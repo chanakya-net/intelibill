@@ -210,6 +210,7 @@ There is no global store. State is held in:
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
+| `reports` | Billing money report: verified receipts, confirmed refunds, net, unavailable settlement, unpaid orders, forecast | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
 
@@ -309,6 +310,21 @@ The view requires a commercial capability and the server-provided detail. Links 
 for one opaque notification Message-ID and open with referrer and opener isolation.
 Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
 The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
+
+## Money report (P07-05)
+
+`BillingMoneyReportPageComponent` (`/reports/money`, `OnPush`) turns inclusive IST days into an offset-qualified
+`[from, to)` window and reads `BillingMoneyReportApi` with `firstValueFrom` held as a `PendingTask`. Amounts stay exact
+paise strings formatted by `formatPaiseText` (the decimal rupee string goes to `Intl.NumberFormat` as an exact numeric
+literal in the active locale); nothing is parsed into a JavaScript number. `formatUtcIn` renders UTC instants in the
+active locale with their sub-second digits. One request generation covers admin, session, session state, grants and
+the applied filter: any change clears every visible finance fact, and a late page from an earlier generation is
+dropped. Only one continuation runs at a time (the button is disabled and `aria-busy`), and a page is accepted only
+for the cursor it continued. A kind filter with no match on the loaded pages shows a partial-results message while a
+cursor remains; the definitive empty message is reserved for a fully loaded selection. The console's Money Report link
+uses the `moneyReport.navLabel` translation. 401, 403, 400 and 409 clear the report and show session, denied,
+invalid or restart states. Settlement is always rendered as unavailable in text, and the forecast is shown in its own
+callout, never summed with verified money.
 
 ## Account access timeline (P07-04)
 

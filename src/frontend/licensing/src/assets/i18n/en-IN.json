@@ -256,5 +256,99 @@
       "TemporaryCoverageStarts": "Temporary access · Term begins",
       "TransitionCoverageStarts": "Transition access · Term begins"
     }
+  },
+  "moneyReport": {
+    "title": "Money report",
+    "subtitle": "Verified receipts, confirmed refunds and unpaid orders from recorded licensing evidence. Nothing here is a bank settlement.",
+    "language": "Language",
+    "from": "From (first day)",
+    "to": "To (last day)",
+    "currency": "Currency",
+    "account": "Account (optional)",
+    "accountHint": "Leave blank for every account, or enter one account ID.",
+    "zone": "Days are India Standard Time calendar days; exact times are shown in UTC.",
+    "apply": "Show report",
+    "loading": "Loading money evidence…",
+    "denied": "Only Billing administrators can read the money report.",
+    "session": "Your provider session ended. Sign in again.",
+    "invalid": "Choose a valid date range (at most 366 days), currency and account ID.",
+    "restart": "Recorded evidence changed since the first page. Start again from the first page.",
+    "retry": "Try again",
+    "unavailable": "The money report could not be read right now. Nothing was changed.",
+    "verifiedHeading": "Verified money",
+    "evaluatedAt": "Evaluated at",
+    "scopeProvider": "All accounts",
+    "scopeAccount": "One account",
+    "gross": "Verified gross receipts",
+    "refunds": "Confirmed refunds",
+    "net": "Net confirmed",
+    "count": "{{count}} recorded",
+    "settlement": "Bank settlement",
+    "settlementUnavailable": "Unavailable",
+    "settlementReason": "no bank settlement evidence is recorded; gateway capture and manual receipts are not settlement.",
+    "uncertainHeading": "Refunds not yet confirmed",
+    "uncertainNote": "These amounts are not deducted from net until a provider read confirms them.",
+    "none": "None",
+    "unpaidHeading": "Unpaid orders and renewals",
+    "unpaidNote": "Accepted orders with no verified payment yet. This is not money received.",
+    "forecast": "If these open orders are paid in full",
+    "forecastNote": "A conditional scenario only; never added to verified or net money.",
+    "detailHeading": "Recorded facts",
+    "forecastEligible": "in forecast",
+    "accountLabel": "Account",
+    "orderLabel": "Order",
+    "empty": "No recorded facts in this selection.",
+    "more": "Show more facts",
+    "shops": "{{count}} shops",
+    "view": {
+      "All": "All",
+      "Receipt": "Receipts",
+      "Refund": "Refunds",
+      "Order": "Unpaid orders"
+    },
+    "kind": {
+      "Receipt": "Verified receipt",
+      "Refund": "Refund",
+      "Order": "Unpaid order"
+    },
+    "source": {
+      "Provider": "Payment provider",
+      "Manual": "Manual receipt"
+    },
+    "orderKind": {
+      "Purchase": "First purchase",
+      "Renewal": "Renewal",
+      "CapacityIncrease": "Capacity increase"
+    },
+    "status": {
+      "Verified": "Verified",
+      "Requested": "Requested by customer",
+      "Reserved": "Approved, not yet sent",
+      "Pending": "Pending at provider",
+      "Unknown": "Outcome unknown",
+      "Failed": "Failed",
+      "Confirmed": "Confirmed",
+      "Open": "Open",
+      "VerificationPending": "Payment being verified",
+      "Expired": "Payment window closed"
+    },
+    "navLabel": "Money Report",
+    "loadingMore": "Loading more facts…",
+    "partial": "No matching facts on the pages loaded so far. Show more facts to keep looking.",
+    "factLabel": "Reference",
+    "eventAt": {
+      "Receipt": "Verified {{at}}",
+      "Refund": "Requested {{at}}",
+      "RefundConfirmed": "Confirmed {{at}}",
+      "Order": "Accepted {{at}}"
+    },
+    "provenance": {
+      "ProviderCapture": "provider capture {{at}}",
+      "ObservedAtVerification": "capture time not reported; observed at verification {{at}}",
+      "ManualReceived": "received {{at}}",
+      "RequestedAmount": "requested amount, requested {{at}}",
+      "ApprovedAmount": "approved amount, decided {{at}}",
+      "FrozenFullPrice": "frozen full price, payable until {{at}}"
+    }
   }
 }

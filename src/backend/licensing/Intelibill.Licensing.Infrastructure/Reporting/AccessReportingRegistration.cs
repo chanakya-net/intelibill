@@ -7,7 +7,7 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 
 internal static class AccessReportingRegistration
 {
-    /// <summary>Both reporting reads evaluate on the keyed status clock and authorise on the application clock.</summary>
+    /// <summary>Every reporting read evaluates on the keyed status clock and authorise on the application clock.</summary>
     internal static void AddAccessReporting(this IServiceCollection services)
     {
         services.AddScoped<IAccessReportingReader, AccessReportingReader>();
@@ -19,6 +19,11 @@ internal static class AccessReportingRegistration
             provider.GetRequiredService<TimeProvider>()));
         services.AddScoped(provider => new AccountTimelineQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IAccessReportingReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
+            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped<IBillingMoneyReportReader, BillingMoneyReportReader>();
+        services.AddScoped(provider => new BillingMoneyReportQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
+            provider.GetRequiredService<IBillingMoneyReportReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
     }

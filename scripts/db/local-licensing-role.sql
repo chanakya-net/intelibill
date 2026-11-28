@@ -220,6 +220,10 @@ DO $$ BEGIN
   IF to_regprocedure('public.account_notification_billing_members(uuid,uuid,integer)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid,uuid,integer) TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
+      TO intelibill_licensing_app;
+  END IF;
 END $$;
 
 
