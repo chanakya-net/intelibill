@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
 import { TranslocoTestingModule } from '@ngneat/transloco';
+import en from '../../../assets/i18n/en-IN.json';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountStatusApi, formatIst, type AccountStatus, type TermStatus } from './account-status-api.service';
@@ -29,17 +30,17 @@ const status = (commercial = false): AccountStatus => ({
     coveredShops: [{ shopId: '11111111-1111-4111-8111-111111111111', shopName: 'Fixture Shop' }], coveredShopCount: 1 }],
 });
 
+const translations = TranslocoTestingModule.forRoot({
+  langs: { 'en-IN': en },
+  translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
+  preloadLangs: true,
+});
+
 function render(read: AccountStatusApi['read'], grants: string[] = ['support']) {
   const capabilities = signal(grants);
   const state = signal<SessionState>('authenticated');
   TestBed.configureTestingModule({
-    imports: [
-      TranslocoTestingModule.forRoot({
-        langs: { 'en-IN': {} },
-        translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
-        preloadLangs: true,
-      }),
-    ],
+    imports: [translations],
     providers: [
       provideRouter([]),
       { provide: SESSION_PORT, useValue: { state, capabilities } },
@@ -208,6 +209,7 @@ describe('provider account access status', () => {
     const capabilities = signal(['security-administrator']);
     const state = signal<SessionState>('authenticated');
     TestBed.configureTestingModule({
+      imports: [translations],
       providers: [
         provideRouter([]),
         { provide: SESSION_PORT, useValue: { state, capabilities } },

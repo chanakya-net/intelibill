@@ -1,0 +1,62 @@
+{
+  "contract": "access-reporting",
+  "version": 1,
+  "routes": {
+    "overview": "/api/admin/accounts/{accountId}/access-overview",
+    "timeline": "/api/admin/accounts/{accountId}/timeline"
+  },
+  "query": { "shop": "uuid, optional", "limit": "1..100, default 50", "after": "opaque cursor from nextCursor" },
+  "cacheControl": "no-store",
+  "errors": {
+    "401": "Admin.SessionEnded",
+    "403": "Reporting.AccessDenied",
+    "404": "Reporting.NotFound",
+    "400": "Reporting.InvalidPage",
+    "409": "Reporting.Restart",
+    "503": "Status.Unavailable"
+  },
+  "partitions": {
+    "support": ["Access", "Restrictions", "Closures", "Devices", "Propagation"],
+    "billing": ["Access", "Commercial", "Finance", "Closures", "Propagation"],
+    "licensing-manager": ["Access", "Commercial", "CoverageReview", "Closures", "Devices", "Propagation"],
+    "security-administrator": ["Restrictions", "Devices", "Propagation"],
+    "platform-owner": []
+  },
+  "overviewFields": ["schemaVersion", "scope", "accountId", "shopId", "evaluatedAt", "partitions", "account", "items", "nextCursor"],
+  "accountOptionalFields": { "restrictions": "Restrictions", "closedAt": "Closures", "blocked": "always" },
+  "shopFields": {
+    "always": ["shopId", "shopName", "trading", "blockedBy"],
+    "trading": ["Allowed", "Blocked", "Unknown"],
+    "blockedBy": { "Agreement": "Access", "Restriction": "always", "Closure": "Closures" },
+    "Access": "access",
+    "Restrictions": "restrictions",
+    "Closures": "closure",
+    "Devices": "devices",
+    "Propagation": "propagation"
+  },
+  "accessFields": ["state", "basis", "evidenceState", "termId", "timeZone", "startsAt", "paidThrough", "graceEndsAt",
+    "accessEndsAt", "graceBoundary", "revision", "nextChange"],
+  "agreementDecisionFields": ["source", "id", "revision"],
+  "decisionReceiptFields": ["shopId", "affiliationId", "state", "appliedAt"],
+  "commercialOnlyFields": ["access.commercial", "items[].commercial.pricePaise", "items[].commercial.currency"],
+  "financeOnlyFields": ["items[].commercial.orderId", "items[].commercial.refundRequestId", "items[].relatedId of RefundAccessDecided"],
+  "coverageReviewOnlyFields": ["items[].exceptionId"],
+  "closureFields": ["state", "closureId", "closedAt"],
+  "propagationFields": ["state", "delivery", "desiredAccountRevision", "desiredShopRevision", "sourceVerifiedAt",
+    "acknowledgedAccountRevision", "acknowledgedShopRevision", "merchantAppliedAt", "attention"],
+  "deviceFields": ["devices", "outstandingPermits", "knownPermitEnd", "lastContactAt", "lastSynchronizedAt",
+    "lastPermitIssuedAt", "authorityVerifiedAt", "accountRevision", "shopRevision", "disconnectedQueues"],
+  "timelineFields": ["schemaVersion", "scope", "accountId", "shopId", "evaluatedAt", "partitions", "items", "nextCursor"],
+  "timelineFamilies": { "Access": "Commercial", "Restrictions": "Restriction", "Closures": "Closure" },
+  "timelineKinds": {
+    "Commercial": ["TrialStarted", "TrialExtended", "ComplimentaryGranted", "PaidTermRecorded", "CancellationScheduled",
+      "CancellationWithdrawn", "RefundAccessDecided", "CoverageHandoff", "CoverageTransferredOut", "CoverageTransferredIn",
+      "CapacityIncreased"],
+    "Restriction": ["SuspensionRecorded", "SuspensionReleased"],
+    "Closure": ["ShopClosed", "AccountClosed", "ShopReopened"]
+  },
+  "timelineItemFields": ["family", "kind", "sourceId", "recordedAt", "effectiveAt", "endsAt", "previousEndsAt", "scope",
+    "shopIds", "revisionSource", "revision"],
+  "timelineItemOptionalFields": ["termId", "mode", "relatedId", "commercial", "exceptionId", "receipts"],
+  "cursor": "integrity-protected, bound to query kind and account; validated only after live authorization"
+}

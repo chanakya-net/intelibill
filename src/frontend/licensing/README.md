@@ -102,6 +102,13 @@ is healthy.
 
 The read-only scheduled notification preview panel (`src/app/features/notifications/`, mounted inside Accounts status) uses the merchant-pinned `@ngneat/transloco` package with `AdminTranslocoLoader` and nine locale JSON assets (`src/assets/i18n/{en,hi,ta,te,bn,ml,kn,mr,gu}-IN.json`). Wider admin localization remains tracked under `#931`.
 
+## Account access timeline (P07-04)
+
+`/accounts/:accountId/timeline?shop=<id>` (linked from Accounts status after a lookup) shows the server-filtered
+overview and paged decision history for Support, Billing, Licensing Manager and Security Administrator grants, with
+exact UTC/IST source times, per-decision receipts and outstanding device permits. Select a shop name to open its scoped timeline.
+Links open the permitted restrictions, reopening, payment, refund, transfer and replacement-exception workflows. Strings live under `reporting` in all nine locale files.
+
 ## Documentation
 
 - [Architecture of this app](architecture_doc/architecture.md)

@@ -205,7 +205,8 @@ There is no global store. State is held in:
 | `admin-users` | Administrator capabilities, invite, accept invitation | `users`, `invitations`, `auth/invitation` |
 | `audit` | Provider-identity audit history with filters and cursor paging | `audit` |
 | `accounts` | Account status, closures, cancellation detail, complimentary grants, trial extensions, device permits | `accounts/{id}/status`, `closures`, `subscriptions/{term}/cancellation`, `grants/complimentary`, `shops/{shop}/trial-extensions`, `device-permits` |
-| `restrictions` | Suspension preview/apply/release, reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
+| `overview` | Account access timeline: current basis, next change, propagation, device windows, decision history | `accounts/{id}/access-overview`, `accounts/{id}/timeline` |
+| `restrictions` | Suspension preview/apply/release (account/shop preselected from a validated link), reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
@@ -308,3 +309,19 @@ The view requires a commercial capability and the server-provided detail. Links 
 for one opaque notification Message-ID and open with referrer and opener isolation.
 Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
 The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
+
+## Account access timeline (P07-04)
+
+`AccountTimelinePageComponent` (`/accounts/:accountId/timeline`, `OnPush`) loads the overview and the first timeline
+page in parallel with `firstValueFrom` reads held as `PendingTasks`. One request generation covers the admin and
+session IDs from `AdminSessionService`, session state, grants, account and shop. Changing any of them clears both
+sections. A response from an earlier generation is discarded. A 409 or a mismatch between the returned partitions
+clears both cursors, evidence and links and triggers a fresh pair of reads. A repeated conflict shows a retry button.
+An invalid shop parameter leaves the page in its missing state. Each shop name links to its scoped timeline.
+The restriction form preselects a scope only when the supplied account and optional shop are valid.
+
+The overview displays one page of up to 100 shops at a labeled evaluation instant. History paging appends immutable
+decisions with their own revision and receipt evidence. The nine admin dictionaries cover access bases, state changes,
+event descriptions, delivery outcomes and workflow links. Billing can follow a payment order or refund reference.
+Licensing Managers can open the recorded replacement exception or source-account transfer. Restrictions, reopening
+and account status retain their existing destination guards. Focus and visibility changes revalidate the page.

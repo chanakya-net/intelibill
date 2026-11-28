@@ -72,6 +72,12 @@ public interface ISubscriptionStatusStore
 
     Task<ErrorOr<T>> InProviderTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct);
 
+    /// <summary>
+    /// Provider reporting only: one repeatable-read snapshot per response. A serialization conflict discards the
+    /// transaction and runs the whole operation, authority included, once more before reporting unavailable.
+    /// </summary>
+    Task<ErrorOr<T>> InReportingTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct);
+
     Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderAsync(AdminSessionCaller caller, CancellationToken ct);
 }
 

@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, type ParamMap, RouterLink } from '@angular/router';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -25,6 +25,7 @@ export class SuspensionPageComponent {
   private readonly api = inject(SuspensionApi);
   private readonly drafts = inject(SuspensionDrafts);
   private readonly destroy = inject(DestroyRef);
+  private readonly linked = toSignal(inject(ActivatedRoute).queryParamMap);
   protected readonly canSuspend = computed(() => this.admin.capabilities().includes('security-administrator'));
   protected readonly canRead = computed(() => this.canSuspend() || this.admin.capabilities().includes('support'));
   protected readonly impact = signal<SuspensionImpact | null>(null);
@@ -56,8 +57,10 @@ export class SuspensionPageComponent {
     effect(() => {
       this.admin.sessionId();
       this.admin.adminId();
+      const linked = this.linked();
       this.form.reset();
       this.clearResults();
+      untracked(() => this.preselect(linked));
     });
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.error.set(null));
     const controls = this.form.controls;
@@ -68,6 +71,15 @@ export class SuspensionPageComponent {
       this.form.patchValue({ shopId: '', customerExplanation: '', internalReason: '', reviewReference: '' });
       this.clearResults();
     });
+  }
+
+  /** A validated account and optional shop from a linked workflow fill the form only; nothing is previewed or sent. */
+  private preselect(linked: ParamMap | undefined): void {
+    const [account, shop] = [linked?.get('account') ?? '', linked?.get('shop') ?? ''];
+    if (!uuid.test(account) || (linked?.has('shop') && !uuid.test(shop))) return;
+    this.form.controls.accountId.setValue(account.toLowerCase());
+    if (!this.canSuspend()) return;
+    this.form.patchValue(uuid.test(shop) ? { scope: 'Shop', shopId: shop.toLowerCase() } : { scope: 'Account' });
   }
 
   protected preview(): void {

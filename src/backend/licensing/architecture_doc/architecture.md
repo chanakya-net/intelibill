@@ -177,6 +177,58 @@ merchant API, stores them in `offline_device_observations`, and exposes a provid
 and outstanding permits (`GET /api/admin/accounts/{account}/device-permits`). Coverage replacement and
 transfer logic also reads these observations.
 
+### Provider access reporting (`Reporting`, P07-04)
+
+`GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` (optional
+`shop`, `limit` 1–100, default 50, opaque `after`) are read-only, no-store provider reads over licensing-owned facts.
+They never call the merchant service or read merchant tables.
+
+- **Authority**: `ReportingReadScope` re-reads the identity and session under the identity → session lock inside the
+  response's transaction and derives sections from the live grant: Access (Support, Billing, Licensing Manager),
+  Commercial (Billing, Licensing Manager), Finance (Billing), CoverageReview (Licensing Manager), Restrictions (Support, Security Administrator), Closures (Support, Billing,
+  Licensing Manager), Devices (Support, Licensing Manager, Security Administrator) and Propagation (all four).
+  Platform Owner alone gets 403; an unrelated account or shop gets 404. Authorization runs first: an ended session
+  (401) or missing grant (403) is answered before `limit` or `after` is judged. Ungranted fields are omitted, not
+  null-filled, and hidden timeline families are excluded before ordering, counting and paging. A section's facts are
+  read only for a grant that may see it: closures and agreements are not queried for Security alone.
+- **Snapshot**: `ISubscriptionStatusStore.InReportingTransactionAsync` runs one repeatable-read transaction per
+  response; a serialization conflict discards it and reauthorizes once before returning `Status.Unavailable`.
+- **Cursor**: `ReportingCursor` is versioned JSON protected by `IReportingCursorProtector` (ASP.NET Core Data
+  Protection, purpose `InteliBill.Licensing.ReportingCursor/1` bound to query kind and account). A tampered, forged,
+  foreign or incomplete cursor is `Reporting.InvalidPage`; a valid one still carries no authority.
+- **Overview**: per current affiliation (seek by shop ID, roster fingerprint in the cursor, `Reporting.Restart` when
+  it changes) it reports the agreement basis from `SubscriptionStatusProjection.Choose`, the earliest future instant at
+  which basis, state or term change (`AgreementBasis`), unreleased account and shop restrictions beside the agreement,
+  closure on the exact affiliation, desired versus merchant-acknowledged entitlement heads with licensing and merchant
+  times, and device permit windows aggregated over every bound observation. Grace end is labelled as a computed
+  boundary. The overview evaluates every distinct future candidate in order until it finds an actual change.
+  An agreement revision carries the immutable identity and native revision of each decision that supplies its terms.
+  A suspension or delivery receipt advances its own revision independently.
+  - `nextChange` is about the agreement only; a scheduled restriction appears in the Restrictions section with its
+    `effectiveAt` and `inForce`, never in `nextChange`. Candidates include term, grant, predecessor, `PaidFrom`,
+    handoff, extension, refund and trial-conversion boundaries; any candidate that would change the evaluation, or a
+    conversion's paid start, is confirmed against the facts read at that instant, so a trial converted by a later paid
+    start or a courtesy-to-paid cutover is reported as `PaidCoverageStarts` at the exact microsecond.
+  - `trading` is `Blocked` with only the causes the grant may see (`Agreement` needs Access, `Closure` needs
+    Closures; whether a restriction blocks trading is always safe). Without both Access and Closures an unblocked
+    shop is `Unknown`, never `Allowed`.
+  - `account.closedAt` is the newest account closure still in force on any current affiliation, read independently
+    of the shop page or filter.
+- **Timeline**: `AccountTimelineSources` unions trial starts and extensions, complimentary grants, paid terms,
+  scheduled cancellations and withdrawals, refund access decisions, paid-slot handoffs, coverage transfers out
+  (source: consume receipt, source term) and in (destination: the carried window only, no source term, order or
+  price), applied capacity increases (`consume_event` as non-financial `sourceId`, `verified_payments`/`manual_payment_receipts`
+  funding timestamps, `target_revision`, Billing-only order ID), suspensions, releases, closures and reopenings, each with
+  its own revision namespace and retained shop roster. A term's roster includes its fulfilment shops, assigned
+  affiliations and shops a P06 handoff moved its slot onto. Capacity decisions use the order roster frozen in the
+  verified payment confirmation. Cancellations use their retained target rows, including on withdrawal.
+  Only Billing receives the order, refund request and approval IDs. Amount and currency remain available to Licensing Managers.
+  Each restriction or closure row carries receipt annotations for its affected affiliations. The signed revision and
+  decision cycle determine application. A later closure cycle cannot acknowledge an earlier closure or reopening. Pages are ordered by
+  `(recorded_at, kind:source_id)` descending; the cursor pins the first page's greatest key and the visible count at
+  or below it, so later facts wait for a refresh and a backdated fact forces `Reporting.Restart`.
+- **Contract**: `tests/contracts/licensing/access-reporting-v1.json`.
+
 ## Payment Provider Resolution
 
 The licensing resolver's synchronous `ForPin` port calls `PaymentProviderBindings.Find` for

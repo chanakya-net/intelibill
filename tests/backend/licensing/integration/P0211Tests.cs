@@ -50,7 +50,7 @@ public sealed partial class P0211Tests(LicensingPostgreSqlFixture database) : IC
         Assert.Equal("AlreadyUsed", eligibility!.Reason);
     }
 
-    private static async Task<(Merchant Owner, Guid Account)> StartTrialAsync(P0210Fixture fixture)
+    internal static async Task<(Merchant Owner, Guid Account)> StartTrialAsync(P0210Fixture fixture)
     {
         var owner = await SignInAsync(fixture.Hosts, Intelibill.Domain.Enums.ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
@@ -59,9 +59,9 @@ public sealed partial class P0211Tests(LicensingPostgreSqlFixture database) : IC
         return (owner, account);
     }
 
-    private static string Path(Guid account, Guid shop) => $"/api/admin/accounts/{account:D}/shops/{shop:D}/trial-extensions";
+    internal static string Path(Guid account, Guid shop) => $"/api/admin/accounts/{account:D}/shops/{shop:D}/trial-extensions";
 
-    private static async Task<JsonElement> PreviewAsync(P0110CookieBrowser manager, string path, DateTimeOffset? end = null)
+    internal static async Task<JsonElement> PreviewAsync(P0110CookieBrowser manager, string path, DateTimeOffset? end = null)
     {
         using var response = await P0212Fixture.PostAsync(manager, path + "/preview",
             new { endsAt = (end ?? End).ToString("O", System.Globalization.CultureInfo.InvariantCulture), reason = Reason, reviewReference = Review });
@@ -69,10 +69,10 @@ public sealed partial class P0211Tests(LicensingPostgreSqlFixture database) : IC
         return await P0206Fixture.BodyAsync(response);
     }
 
-    private static ExtensionCommand Confirm(JsonElement preview, Guid key) => new(key, preview.GetProperty("endsAt").GetString()!,
+    internal static ExtensionCommand Confirm(JsonElement preview, Guid key) => new(key, preview.GetProperty("endsAt").GetString()!,
         Reason, Review, preview.GetProperty("currentVersion").GetInt64(), preview.GetProperty("sourceHash").GetString()!, true);
 
-    private sealed record ExtensionCommand(Guid OperationKey, string EndsAt, string Reason, string ReviewReference,
+    internal sealed record ExtensionCommand(Guid OperationKey, string EndsAt, string Reason, string ReviewReference,
         long CurrentVersion, string SourceHash, bool Confirmed);
 
     internal static async Task<string> OriginalFactsAsync(P0210Fixture fixture, Guid shop) =>

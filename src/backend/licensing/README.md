@@ -16,6 +16,16 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
   [admin web](../../frontend/licensing/architecture_doc/architecture.md),
   [infrastructure](../../../.tofu/architecture_doc/architecture.md).
 
+## Provider access reporting (P07-04)
+
+`GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` explain current
+access, the next exact change, immutable commercial/restriction/closure decisions and merchant propagation from
+licensing facts only, filtered by the live provider grant, with integrity-protected cursors checked after
+authorization. The overview names the current agreement decisions. Timeline rows identify the affected shop bindings
+and their receipt status. Billing can follow financial references, and Licensing Managers can review coverage transfers
+and replacement exceptions. See the architecture note and
+`tests/contracts/licensing/access-reporting-v1.json`.
+
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.

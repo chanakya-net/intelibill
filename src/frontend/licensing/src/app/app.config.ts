@@ -117,6 +117,12 @@ export const appConfig: ApplicationConfig = {
           .then(m => m.TransferReviewPageComponent),
       },
       {
+        path: 'accounts/:accountId/timeline',
+        canActivate: [requireAdminSession],
+        loadComponent: () => import('./features/overview/account-timeline-page.component')
+          .then((m) => m.AccountTimelinePageComponent),
+      },
+      {
         path: 'accounts/:accountId/coverage-exceptions',
         canActivate: [requireAdminSession],
         loadComponent: () => import('./features/coverage-exceptions/coverage-exception-page.component')

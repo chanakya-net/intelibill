@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -23,7 +23,7 @@ const releaseImpact: ReleaseImpact = {
     survivingSuspension: { mode: 'Trading', effectiveAt: savedRestriction.effectiveAt } }],
 };
 
-function render(capabilities = ['security-administrator'], pending: PendingSuspension | null = null) {
+function render(capabilities = ['security-administrator'], pending: PendingSuspension | null = null, url?: string) {
   const impact: SuspensionImpact = {
     accountId: account, accountName: 'Fixture account', selection: { scope: 'Shop', shopId },
     version: 0, alreadySuspended: false, impactDigest: 'a'.repeat(64),
@@ -43,6 +43,7 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
     { provide: SuspensionApi, useValue: { preview, suspend, list, previewRelease, release } },
     { provide: SuspensionDrafts, useValue: { read: async () => pending, claim, clear: async () => {} } },
   ] });
+  if (url) void TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(SuspensionPageComponent);
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
@@ -65,6 +66,30 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
 afterEach(() => TestBed.resetTestingModule());
 
 describe('restriction editor', () => {
+  it('fills a linked account and shop from the timeline without previewing or saving anything', async () => {
+    const view = render(undefined, null, `/?account=${account.toUpperCase()}&shop=${shopId}`);
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe(account);
+    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('Shop');
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-shop')!.value).toBe(shopId);
+    expect(view.preview).not.toHaveBeenCalled();
+    expect(view.suspend).not.toHaveBeenCalled();
+  });
+
+  it('leaves a malformed shop link unselected', async () => {
+    const view = render(undefined, null, `/?account=${account}&shop=invalid`);
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('');
+    expect(view.preview).not.toHaveBeenCalled();
+  });
+
+  it('ignores an invalid linked account', async () => {
+    const view = render(undefined, null, '/?account=not-an-account');
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+  });
+
   it('requires deliberate shop selection and clears the preview when switching to account scope', async () => {
     const view = render();
     view.set('account', account);

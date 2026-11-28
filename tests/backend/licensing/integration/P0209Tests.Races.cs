@@ -124,14 +124,14 @@ public sealed partial class P0209Tests
         return Assert.IsType<Guid>(await sql.ExecuteScalarAsync());
     }
 
-    private static async Task HoldRowAsync(NpgsqlTransaction barrier, string query, Guid id)
+    internal static async Task HoldRowAsync(NpgsqlTransaction barrier, string query, Guid id)
     {
         await using var sql = new NpgsqlCommand(query, barrier.Connection, barrier);
         sql.Parameters.AddWithValue(id);
         Assert.Equal(id, await sql.ExecuteScalarAsync());
     }
 
-    private static async Task WaitForStatusLocksAsync(NpgsqlConnection monitor, string queryPattern,
+    internal static async Task WaitForStatusLocksAsync(NpgsqlConnection monitor, string queryPattern,
         params Task<HttpResponseMessage>[] reads)
     {
         await using var sql = new NpgsqlCommand("""

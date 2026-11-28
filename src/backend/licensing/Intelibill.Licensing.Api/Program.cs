@@ -15,6 +15,7 @@ using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Status;
+using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
 using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -112,6 +113,7 @@ public sealed class Program
         app.MapAdminAudit();
         app.MapCatalogueDrafts();
         app.MapAdminSubscriptionStatus();
+        app.MapAccessReporting();
         app.MapAdminLicenseNotices();
         app.MapComplimentaryGrants();
         app.MapAdminCoverageReplacementExceptions();

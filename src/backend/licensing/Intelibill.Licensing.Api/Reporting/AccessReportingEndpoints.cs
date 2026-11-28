@@ -1,0 +1,44 @@
+using ErrorOr;
+using Intelibill.Licensing.Api.AdminIdentities;
+using Intelibill.Licensing.Api.Catalogue;
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Reporting;
+
+namespace Intelibill.Licensing.Api.Reporting;
+
+/// <summary>
+/// Provider access reporting through a real provider session only. The live grant is re-read under lock inside each
+/// response's transaction and decides which sections exist; responses are no-store and never mutate anything.
+/// </summary>
+internal static class AccessReportingEndpoints
+{
+    internal static void MapAccessReporting(this WebApplication app)
+    {
+        var group = app.MapGroup("/api/admin/accounts/{account:guid}").RequireAuthorization(ProviderSessions.StatusPolicy);
+        group.MapGet("/access-overview", ReadOverviewAsync);
+        group.MapGet("/timeline", ReadTimelineAsync);
+    }
+
+    private static async Task<IResult> ReadOverviewAsync(HttpContext context, Guid account, Guid? shop, int? limit, string? after,
+        AccessOverviewQuery query)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (ProviderSessions.ReadCaller(context.User) is not { } caller)
+            return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        return Respond(context, await query.ReadAsync(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after,
+            context.RequestAborted));
+    }
+
+    private static async Task<IResult> ReadTimelineAsync(HttpContext context, Guid account, Guid? shop, int? limit, string? after,
+        AccountTimelineQuery query)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (ProviderSessions.ReadCaller(context.User) is not { } caller)
+            return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        return Respond(context, await query.ReadAsync(caller, account, shop, limit ?? ReportingPartitions.DefaultPageSize, after,
+            context.RequestAborted));
+    }
+
+    private static IResult Respond<T>(HttpContext context, ErrorOr<T> result) =>
+        result.IsError ? CatalogueDraftEndpoints.Problem(context, result.FirstError) : Results.Json(result.Value);
+}
