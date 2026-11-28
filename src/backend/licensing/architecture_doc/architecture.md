@@ -215,7 +215,8 @@ They never call the merchant service or read merchant tables.
 - **Timeline**: `AccountTimelineSources` unions trial starts and extensions, complimentary grants, paid terms,
   scheduled cancellations and withdrawals, refund access decisions, paid-slot handoffs, coverage transfers out
   (source: consume receipt, source term) and in (destination: the carried window only, no source term, order or
-  price), applied capacity increases (`target_revision`), suspensions, releases, closures and reopenings, each with
+  price), applied capacity increases (`consume_event` as non-financial `sourceId`, `verified_payments`/`manual_payment_receipts`
+  funding timestamps, `target_revision`, order ID only under Commercial), suspensions, releases, closures and reopenings, each with
   its own revision namespace and retained shop roster. A term's roster includes its fulfilment shops, assigned
   affiliations and shops a P06 handoff moved its slot onto. A refund decision's approval reference (`relatedId`) is
   returned only with the Commercial section. Pages are ordered by

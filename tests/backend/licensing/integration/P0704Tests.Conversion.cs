@@ -57,38 +57,102 @@ public sealed partial class P0704Tests
         Assert.Single(history, row => Kind(row) == "CoverageHandoff");
     }
 
-    /// <summary>An applied capacity increase is its own decision with its own target revision and the term's roster.</summary>
+    /// <summary>An applied mid-term capacity increase uses its consume event ID, funding times and target revision.</summary>
     [Fact]
     public async Task AppliedCapacityIncreaseKeepsItsOwnRevision()
     {
-        await using var fixture = await P0308Fixture.StartAsync(database, P0202Fixture.WholeSecondNow());
+        await using var fixture = await P0308Fixture.StartAsync(database, P0601Tests.January31);
         var package = await fixture.PackageAsync(3);
-        // As in P06-02: the published plan is effective once the shared clocks pass its publication.
-        var now = P0202Fixture.WholeSecondNow().AddSeconds(1);
-        fixture.At(now);
-        fixture.Hosts.Fixture.Clock.Now = now;
         var (purchase, term) = await PurchaseAsync(package, "Month");
+        await SeedPaidFactsAsync(fixture.Checkout.Delivery, package.Account, P0601Tests.January31.AddDays(-1), 1);
+
+        using var platform = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
+        using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "p0704-capacity-billing@example.test");
+        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "p0704-capacity-support@example.test");
+        var (beforePage, cursor) = await PageAsync(billing, TimelinePath(package.Account, query: "limit=1"));
+        Assert.Equal("PaidTermRecorded", Kind(Assert.Single(beforePage)));
+        Assert.NotNull(cursor);
+
+        var captureAt = P0601Tests.February14;
+        var verifiedAt = captureAt.AddSeconds(15);
+        fixture.At(captureAt);
         var order = await P0602Tests.IncreaseSeatsAsync(fixture, package, term, purchase.PreviewEndsAt);
         await P0309Tests.DrainAsync(fixture);
-        await PayAsync(package, order);
+        var attempt = await StartPaymentAsync(package, order);
+        await P0302Fixture.CaptureAsync(package.Payer.Client, order, attempt);
+        fixture.At(verifiedAt);
+        await P0302Fixture.VerifyAsync(package.Payer.Client, order, attempt);
         await P0309Tests.DrainAsync(fixture);
         await P0309Tests.DrainAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases", $"order_id='{order.OrderId}' AND state='Applied'"));
 
+        // A mid-term capacity increase commits above the earlier fence, so continuing that cursor does not restart.
+        var (fencedNext, _) = await PageAsync(billing, TimelinePath(package.Account, query: After(cursor!, 1)));
+        Assert.Equal("PaidTermRecorded", Kind(Assert.Single(fencedNext)));
+        await AssertCapacityTimelineAsync(fixture, package, billing, support, term, order.OrderId, verifiedAt, captureAt,
+            purchase.PreviewEndsAt);
+    }
+
+    /// <summary>A manual-receipt capacity increase uses receipt timestamps and never discloses the order ID to Support.</summary>
+    [Fact]
+    public async Task ManualCapacityIncreaseUsesReceiptTimestampsWithoutLeakingOrderId()
+    {
+        await using var fixture = await P0308Fixture.StartAsync(database, P0601Tests.January31, P0306Tests.Settings);
+        var package = await fixture.PackageAsync(3);
+        var (purchase, term) = await PurchaseAsync(package, "Month");
+        var receivedAt = P0601Tests.February14;
+        var verifiedAt = receivedAt.AddMinutes(5);
+        fixture.At(receivedAt);
+        var order = await P0602Tests.IncreaseSeatsAsync(fixture, package, term, purchase.PreviewEndsAt);
+        await P0309Tests.DrainAsync(fixture);
+
+        fixture.At(verifiedAt);
         using var platform = await SignInPlatformAsync(fixture.Checkout.Delivery);
-        using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "p0704-capacity-billing@example.test");
-        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "p0704-capacity-support@example.test");
-        var full = Assert.Single(await ItemsAsync(billing, TimelinePath(package.Account)), row => Kind(row) == "CapacityIncreased");
-        var target = (long)(await fixture.ScalarAsync($"SELECT target_revision FROM capacity_increases WHERE order_id='{order.OrderId}'"))!;
-        Assert.Equal((order.OrderId, "capacity-target", target, term), (Id(full), full.GetProperty("revisionSource").GetString(),
+        using var billing = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "billing", "p0704-manual-billing@example.test");
+        using var support = await SignInRoleAsync(fixture.Checkout.Delivery, platform, "support", "p0704-manual-support@example.test");
+        using (var confirmed = await P0212Fixture.PostAsync(billing, P0306Tests.Path(order), P0306Tests.Receipt(order, receivedAt)))
+            Assert.Equal(HttpStatusCode.Created, confirmed.StatusCode);
+        await P0309Tests.DrainAsync(fixture);
+        await P0309Tests.DrainAsync(fixture);
+        Assert.Equal(1L, await fixture.CountAsync("capacity_increases",
+            $"order_id='{order.OrderId}' AND receipt_id IS NOT NULL AND state='Applied'"));
+        await AssertCapacityTimelineAsync(fixture, package, billing, support, term, order.OrderId, verifiedAt, receivedAt,
+            purchase.PreviewEndsAt);
+    }
+
+    private static async Task AssertCapacityTimelineAsync(P0308Fixture fixture, Package package, P0110CookieBrowser billing,
+        P0110CookieBrowser support, Guid term, Guid orderId, DateTimeOffset verifiedAt, DateTimeOffset effectiveAt,
+        DateTimeOffset endsAt)
+    {
+        var target = (long)(await fixture.ScalarAsync($"SELECT target_revision FROM capacity_increases WHERE order_id='{orderId}'"))!;
+        var consumeEvent = (Guid)(await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{orderId}'"))!;
+        Assert.NotEqual(orderId, consumeEvent);
+
+        var billingItems = await ItemsAsync(billing, TimelinePath(package.Account));
+        var full = Assert.Single(billingItems, row => Kind(row) == "CapacityIncreased");
+        AssertTimelineItemFields(full, commercial: true);
+        var paid = Assert.Single(billingItems, row => Kind(row) == "PaidTermRecorded" && Id(row) == term);
+        Assert.True(Array.IndexOf(billingItems, full) < Array.IndexOf(billingItems, paid));
+        Assert.Equal((consumeEvent, "capacity-target", target, term), (Id(full), full.GetProperty("revisionSource").GetString(),
             full.GetProperty("revision").GetInt64(), full.GetProperty("termId").GetGuid()));
         Assert.Equal(package.Shops.Select(shop => shop.ShopId).Order(),
             full.GetProperty("shopIds").EnumerateArray().Select(shop => shop.GetGuid()).Order());
-        Assert.Equal(JsonValueKind.String, full.GetProperty("recordedAt").ValueKind);
-        Assert.Equal(order.OrderId, full.GetProperty("commercial").GetProperty("orderId").GetGuid());
-        var plain = Assert.Single(await ItemsAsync(support, TimelinePath(package.Account, package.Shops[1].ShopId)),
-            row => Kind(row) == "CapacityIncreased");
+        Assert.Equal((verifiedAt, effectiveAt, endsAt), (full.GetProperty("recordedAt").GetDateTimeOffset(),
+            full.GetProperty("effectiveAt").GetDateTimeOffset(), full.GetProperty("endsAt").GetDateTimeOffset()));
+        Assert.True(verifiedAt > paid.GetProperty("recordedAt").GetDateTimeOffset());
+        Assert.Equal(orderId, full.GetProperty("commercial").GetProperty("orderId").GetGuid());
+
+        var supportItems = await ItemsAsync(support, TimelinePath(package.Account, package.Shops[1].ShopId));
+        var plain = Assert.Single(supportItems, row => Kind(row) == "CapacityIncreased");
+        AssertTimelineItemFields(plain, commercial: false);
+        var supportPaid = Assert.Single(supportItems, row => Kind(row) == "PaidTermRecorded" && Id(row) == term);
+        Assert.True(Array.IndexOf(supportItems, plain) < Array.IndexOf(supportItems, supportPaid));
+        Assert.Equal(consumeEvent, Id(plain));
+        Assert.Equal((verifiedAt, effectiveAt, endsAt), (plain.GetProperty("recordedAt").GetDateTimeOffset(),
+            plain.GetProperty("effectiveAt").GetDateTimeOffset(), plain.GetProperty("endsAt").GetDateTimeOffset()));
         Assert.False(plain.TryGetProperty("commercial", out _));
+        Assert.DoesNotContain(orderId.ToString("D"), plain.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(orderId.ToString("D"), JsonSerializer.Serialize(supportItems), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>One microsecond before the switch the prediction names it; at and after it the new source is read.</summary>

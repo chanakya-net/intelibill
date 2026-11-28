@@ -34,12 +34,16 @@ internal static class AccountTimelineSources
             FROM public.coverage_transfer_bindings b
             WHERE b.destination_account_id = @account
             UNION ALL
-            SELECT 'Commercial', 'CapacityIncreased', i.order_id, (m.body->>'startsAt')::timestamptz,
-                (m.body->>'startsAt')::timestamptz, (m.body->>'paidThrough')::timestamptz, NULL, 'Shop', {TermRoster("i.term_id")},
+            SELECT 'Commercial', 'CapacityIncreased', coalesce(i.consume_event, i.reserve_event),
+                coalesce(vp.verified_at, mr.verified_at), coalesce(vp.captured_at, mr.received_at),
+                (m.body->>'paidThrough')::timestamptz, NULL, 'Shop', {TermRoster("i.term_id")},
                 'capacity-target', i.target_revision, i.term_id, NULL, NULL, i.order_id, NULL, NULL, NULL
             FROM public.capacity_increases i
             CROSS JOIN LATERAL (SELECT convert_from(e.payload, 'UTF8')::jsonb AS body FROM public.entitlement_messages e
                 WHERE e.account_id = i.account_id AND e.event_id = coalesce(i.consume_event, i.reserve_event)) m
+            LEFT JOIN public.verified_payments vp ON vp.account_id = i.account_id AND vp.attempt_id = i.attempt_id
+            LEFT JOIN public.manual_payment_receipts mr
+                ON mr.account_id = i.account_id AND mr.order_id = i.order_id AND mr.receipt_id = i.receipt_id
             WHERE i.account_id = @account AND i.state = 'Applied'
         """;
 
