@@ -26,6 +26,19 @@ and their receipt status. Billing can follow financial references, and Licensing
 and replacement exceptions. See the architecture note and
 `tests/contracts/licensing/access-reporting-v1.json`.
 
+## Provider finance attention (P07-06)
+
+`GET /api/admin/attention/finance[?accountId=…][&kind=…][&limit=…][&after=…]` is a Billing-only, no-store queue of
+current unresolved P03/P06 finance facts: unknown captures (original attempts without a session, with an outstanding
+verification claim after the last proven resume, or with an unresolved original-routing failure), unmatched money cases
+needing a decision or carrying an outstanding refund referral, unknown or failed refunds (including durable sends before
+first observation), and missing accounting invoices grouped once per order from first payment confirmation issuance.
+`Reporting:InvoiceIssuanceTarget` accepts an explicit, representable, nonnegative invariant `TimeSpan` (`c` format,
+PostgreSQL microsecond precision; zero is immediate); missing or invalid configuration is reported explicitly as
+`NotConfigured` or `Invalid` without inventing an SLA. Reads go only through the `finance_attention_facts`
+`SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after migrating (see
+`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/finance-attention-v1.json`.
+
 ## Provider money report (P07-05)
 
 `GET /api/admin/reports/money?from=…&to=…&currency=INR[&accountId=…][&limit=…][&after=…]` is a Billing-only, no-store

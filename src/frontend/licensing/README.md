@@ -109,6 +109,16 @@ overview and paged decision history for Support, Billing, Licensing Manager and 
 exact UTC/IST source times, per-decision receipts and outstanding device permits. Select a shop name to open its scoped timeline.
 Links open the permitted restrictions, reopening, payment, refund, transfer and replacement-exception workflows. Strings live under `reporting` in all nine locale files.
 
+## Finance attention (P07-06)
+
+`/attention/finance` (Billing & Plans → Finance Attention, Billing grant only) surfaces unresolved unknown captures,
+unmatched money cases/referrals, unknown or failed refunds and missing accounting invoices, with server-side category
+and optional account filters, cursor paging and explicit `invoiceIssuancePolicy` status (without inventing an invoice
+SLA). Each row opens its existing authorized workflow (`/payments`, `/payments/review`,
+`/payments/refunds/:account/:request/approve` or `/payments/documents`) via local `RouterLink` mapping without
+duplicating mutation handlers. Strings and the navigation label live under `financeAttention` across all nine shipped
+locales.
+
 ## Money report (P07-05)
 
 `/reports/money` (Billing & Plans → Money Report, Billing grant only) shows verified gross receipts, confirmed refunds,

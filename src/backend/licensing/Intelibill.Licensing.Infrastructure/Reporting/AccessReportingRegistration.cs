@@ -26,5 +26,14 @@ internal static class AccessReportingRegistration
             provider.GetRequiredService<IBillingMoneyReportReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IInvoiceIssuanceTargetPolicy, InvoiceIssuanceTarget>();
+        services.AddScoped<IFinanceAttentionReader, FinanceAttentionReader>();
+        services.AddScoped(provider => new FinanceAttentionQuery(
+            provider.GetRequiredService<ISubscriptionStatusStore>(),
+            provider.GetRequiredService<IFinanceAttentionReader>(),
+            provider.GetRequiredService<IInvoiceIssuanceTargetPolicy>(),
+            provider.GetRequiredService<IReportingCursorProtector>(),
+            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
+            provider.GetRequiredService<TimeProvider>()));
     }
 }

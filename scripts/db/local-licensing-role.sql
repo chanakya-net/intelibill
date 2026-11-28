@@ -224,6 +224,10 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
       TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)
+      TO intelibill_licensing_app;
+  END IF;
 END $$;
 
 
