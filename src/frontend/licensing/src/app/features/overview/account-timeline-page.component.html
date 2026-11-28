@@ -62,7 +62,7 @@
             <h3>{{ item.shopName }}</h3>
             <p data-testid="shop-trading">
               <strong>{{ 'reporting.trading' | transloco }}:</strong>
-              <span data-testid="shop-trading-state">{{ tradingKey(item) | transloco }}</span>
+              &ngsp;<span data-testid="shop-trading-state">{{ tradingKey(item) | transloco }}</span>
               @if (item.blockedBy.length) { · {{ 'reporting.blockedBy' | transloco }}: <code>{{ item.blockedBy.join(', ') }}</code> }
             </p>
             @if (item.access; as access) {

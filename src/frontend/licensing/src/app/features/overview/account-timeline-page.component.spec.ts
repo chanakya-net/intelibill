@@ -248,6 +248,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
       ['security-administrator']);
     await settle(fixture);
     expect(testId(el, 'shop-trading-state')?.textContent).toContain('Not shown for your grant');
+    expect(testId(el, 'shop-trading')?.textContent?.replace(/\s+/g, ' ')).toContain('Trading: Not shown for your grant');
     expect(testId(el, 'access-price')).toBeNull();
   });
 
