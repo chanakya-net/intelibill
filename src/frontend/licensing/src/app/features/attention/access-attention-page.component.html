@@ -222,14 +222,14 @@
             @if (item.freshness; as freshness) {
               <div class="access-detail-block" data-testid="access-row-freshness">
                 <div>
-                  <strong>{{ t('savedLabel') }}:</strong>
+                  <strong>{{ t('savedLabel') }}: </strong>
                   <span data-testid="access-saved-state">{{ t('savedState.' + freshness.savedState) }}</span>
                   @if (freshness.savedShopRevision !== null) {
                     · {{ t('revisions', { account: freshness.savedAccountRevision, shop: freshness.savedShopRevision }) }}
                   }
                 </div>
                 <div>
-                  <strong>{{ t('appliedLabel') }}:</strong>
+                  <strong>{{ t('appliedLabel') }}: </strong>
                   @if (freshness.merchantAppliedAt) {
                     <span data-testid="access-applied-state">
                       {{ t('revisions', { account: freshness.appliedAccountRevision, shop: freshness.appliedShopRevision }) }}
@@ -246,7 +246,7 @@
               <div class="access-detail-block" data-testid="access-row-permit">
                 @if (permit.observationState === 'Observed') {
                   <div>
-                    <strong>{{ t('permitLabel') }}:</strong>
+                    <strong>{{ t('permitLabel') }}: </strong>
                     <span data-testid="access-permit-state">{{ t('permitObserved') }}</span>
                     · {{ t('outstandingPermits', { count: permit.outstandingPermits, devices: permit.devices }) }}
                   </div>
@@ -260,7 +260,7 @@
                   </div>
                 } @else {
                   <div data-testid="access-permit-unavailable">
-                    <strong>{{ t('permitLabel') }}:</strong>
+                    <strong>{{ t('permitLabel') }}: </strong>
                     {{ t('permitUnavailable') }}
                   </div>
                 }

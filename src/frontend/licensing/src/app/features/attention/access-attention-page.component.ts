@@ -172,7 +172,7 @@ export class AccessAttentionPageComponent {
   }
 
   protected link(item: AccessAttentionItem) {
-    return accessResolutionLink(item.action, item.itemId);
+    return accessResolutionLink(item.action, item.itemId, item.itemKind);
   }
 
   protected utc(value: string | null) {

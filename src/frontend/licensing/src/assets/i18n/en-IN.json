@@ -511,13 +511,18 @@
       "Pending": "Pending",
       "NeedsReview": "Needs review",
       "Active": "Active",
-      "Proposed": "Proposed",
-      "Approved": "Approved",
       "Scheduled": "Scheduled",
       "NeedsResolution": "Needs resolution",
       "Applying": "Applying",
       "DeadLetter": "Dead letter",
-      "Open": "Open"
+      "Open": "Open",
+      "Funded": "Funded",
+      "AwaitingConsents": "Awaiting consents",
+      "ReadyForReview": "Ready for review",
+      "Preparing": "Preparing",
+      "Consuming": "Consuming",
+      "Blocked": "Blocked",
+      "Aborting": "Aborting"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "Saved, waiting for merchant confirmation",

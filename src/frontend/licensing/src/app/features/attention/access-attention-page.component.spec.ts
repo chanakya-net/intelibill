@@ -73,6 +73,10 @@ async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges()
 const text = (el: HTMLElement, id: string) =>
   el.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+/** Every status value access_attention_facts can emit; each needs a label in all nine locales. */
+const liveStatuses = ['Aborting', 'Active', 'Applying', 'AwaitingConsents', 'Blocked', 'Consuming', 'DeadLetter', 'Funded',
+  'NeedsResolution', 'NeedsReview', 'Open', 'Pending', 'Preparing', 'ReadyForReview', 'Scheduled'];
+
 function flattenKeys(node: unknown, prefix = ''): string[] {
   if (!node || typeof node !== 'object' || Array.isArray(node)) {
     return [prefix];
@@ -115,17 +119,21 @@ describe('AccessAttentionPageComponent', () => {
     );
     expect(hrefs).toEqual([
       `/restrictions?account=${sample.items[0].accountId}&shop=${sample.items[0].shopId}`,
-      `/accounts?account=${sample.items[1].accountId}&focus=grant&term=${sample.items[1].termId}&item=${sample.items[1].itemId}`,
-      `/accounts?account=${sample.items[2].accountId}&focus=capacity&term=${sample.items[2].termId}&item=${sample.items[2].itemId}`,
-      `/accounts?account=${sample.items[3].accountId}&focus=capacity&term=${sample.items[3].termId}&item=${sample.items[3].itemId}`,
+      `/accounts?account=${sample.items[1].accountId}&focus=grant&term=${sample.items[1].termId}&item=${sample.items[1].itemId}`
+        + '&kind=EndingException',
+      `/accounts?account=${sample.items[2].accountId}&focus=capacity&term=${sample.items[2].termId}&item=${sample.items[2].itemId}`
+        + '&kind=PendingCapacity',
+      `/accounts?account=${sample.items[3].accountId}&focus=capacity&term=${sample.items[3].termId}&item=${sample.items[3].itemId}`
+        + '&kind=DeliveryDeadLetter',
       `/security/recovery?recovery=${sample.items[4].itemId}`,
     ]);
-    expect(accessResolutionLink({ ...sample.items[0].action, shopId: null }, sample.items[0].itemId).queryParams)
+    expect(accessResolutionLink({ ...sample.items[0].action, shopId: null }, sample.items[0].itemId, 'StaleAcknowledgement').queryParams)
       .toEqual({ account: sample.items[0].accountId });
     expect(
       accessResolutionLink(
         { ...sample.items[0].action, kind: 'InspectShopTimeline' },
         sample.items[0].itemId,
+        'StaleAcknowledgement',
       ),
     ).toEqual({
       commands: ['/accounts', sample.items[0].accountId, 'timeline'],
@@ -243,70 +251,106 @@ describe('AccessAttentionPageComponent', () => {
     for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
       const file = JSON.parse(
         readFileSync(join(process.cwd(), `src/assets/i18n/${code}.json`), 'utf-8'),
-      ) as { accessAttention?: unknown };
+      ) as { accessAttention?: { status?: Record<string, string> } };
       expect(file.accessAttention, `${code} missing accessAttention`).toBeTruthy();
       expect(flattenKeys(file.accessAttention), `${code} key mismatch`).toEqual(base);
+      expect(Object.keys(file.accessAttention?.status ?? {}).sort(), `${code} status labels`).toEqual(liveStatuses);
     }
   });
 });
 
+type SampleItem = AccessAttentionResponse['items'][number];
+
+function linkParams(item: SampleItem, focus: string): Record<string, string> {
+  return { account: item.accountId!, focus, term: item.termId!, item: item.itemId };
+}
+
+async function setupAccountStatus(
+  params: Record<string, string>,
+  readItem: AccessAttentionApi['readItem'],
+  grants: string[] = ['licensing-manager'],
+) {
+  const query = new BehaviorSubject(convertToParamMap(params));
+  const readStatus = vi.fn(() => of({ evaluatedAt: sample.evaluatedAt, items: [] }));
+  const state = signal<SessionState>('authenticated');
+  TestBed.configureTestingModule({
+    imports: [i18nModule()],
+    providers: [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
+      { provide: SESSION_PORT, useValue: { state, capabilities: signal(grants) } },
+      { provide: AccountStatusApi, useValue: { read: readStatus, closures: () => of([]) } },
+      { provide: AccessAttentionApi, useValue: { readItem } },
+      { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
+      { provide: ComplimentaryGrantApi, useValue: {} },
+      { provide: DevicePermitApi, useValue: { read: () => NEVER } },
+      { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
+      { provide: TrialExtensionApi, useValue: {} },
+      { provide: TrialExtensionDrafts, useValue: { read: () => Promise.resolve(null) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(AccountStatusPageComponent);
+  fixture.detectChanges();
+  await settle(fixture);
+  return { fixture, el: fixture.nativeElement as HTMLElement, query, readStatus };
+}
+
 describe('Guarded direct-link destinations', () => {
   it('revalidates linked account items on AccountStatusPageComponent and handles resolved or invalid links', async () => {
-    const query = new BehaviorSubject(
-      convertToParamMap({
-        account: sample.items[1].accountId!,
-        focus: 'grant',
-        term: sample.items[1].termId!,
-        item: sample.items[1].itemId,
-      }),
-    );
-    const readStatus = vi.fn(() => of({ evaluatedAt: sample.evaluatedAt, items: [] }));
     const readItem = vi
       .fn<AccessAttentionApi['readItem']>()
       .mockReturnValueOnce(of({ ...sample, items: [sample.items[1]] }))
       .mockReturnValueOnce(of({ ...sample, items: [] }));
-    const capabilities = signal(['licensing-manager']);
-    const state = signal<SessionState>('authenticated');
-    TestBed.configureTestingModule({
-      imports: [i18nModule()],
-      providers: [
-        provideRouter([]),
-        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
-        { provide: SESSION_PORT, useValue: { state, capabilities } },
-        { provide: AccountStatusApi, useValue: { read: readStatus, closures: () => of([]) } },
-        { provide: AccessAttentionApi, useValue: { readItem } },
-        { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
-        { provide: ComplimentaryGrantApi, useValue: {} },
-        { provide: DevicePermitApi, useValue: { read: () => NEVER } },
-        { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
-        { provide: TrialExtensionApi, useValue: {} },
-        { provide: TrialExtensionDrafts, useValue: { read: () => Promise.resolve(null) } },
-      ],
-    });
-    const fixture = TestBed.createComponent(AccountStatusPageComponent);
-    fixture.detectChanges();
-    await settle(fixture);
+    const { fixture, el, query, readStatus } = await setupAccountStatus(linkParams(sample.items[1], 'grant'), readItem);
 
-    const el = fixture.nativeElement as HTMLElement;
     expect(readStatus).toHaveBeenCalledWith(sample.items[1].accountId);
+    expect(readItem).toHaveBeenCalledWith('EndingException', sample.items[1].itemId, sample.items[1].accountId);
     expect(text(el, 'linked-attention-banner')).toContain('ComplimentaryGrant');
     expect(el.querySelector('[data-testid="focused-grant-panel"]')).not.toBeNull();
 
-    query.next(
-      convertToParamMap({
-        account: sample.items[2].accountId!,
-        focus: 'capacity',
-        item: sample.items[2].itemId,
-      }),
-    );
+    query.next(convertToParamMap({ account: sample.items[2].accountId!, focus: 'capacity', item: sample.items[2].itemId }));
     fixture.detectChanges();
     await settle(fixture);
+    expect(readItem).toHaveBeenLastCalledWith('PendingCapacity', sample.items[2].itemId, sample.items[2].accountId);
     expect(text(el, 'linked-attention-resolved')).toContain('no longer open');
 
     query.next(convertToParamMap({ account: 'not-a-uuid', focus: 'grant' }));
     fixture.detectChanges();
     expect(text(el, 'linked-attention-invalid')).toContain('invalid');
     expect(el.querySelector('#status-account')).not.toBeNull();
+  });
+
+  it('revalidates a dead-lettered capacity command under its own kind and rejects focus-incompatible kinds', async () => {
+    const deadLetter = sample.items[3];
+    const params = { ...accessResolutionLink(deadLetter.action, deadLetter.itemId, deadLetter.itemKind).queryParams };
+    expect(params).toEqual({ ...linkParams(deadLetter, 'capacity'), kind: 'DeliveryDeadLetter' });
+    const readItem = vi.fn<AccessAttentionApi['readItem']>(() => of({ ...sample, items: [deadLetter] }));
+    const { fixture, el, query } = await setupAccountStatus(params, readItem);
+
+    expect(readItem).toHaveBeenCalledWith('DeliveryDeadLetter', deadLetter.itemId, deadLetter.accountId);
+    expect(text(el, 'linked-attention-banner')).toContain('CapacityCommandDelivery');
+
+    for (const kind of ['EndingException', 'StaleAcknowledgement', 'Bogus']) {
+      query.next(convertToParamMap({ ...params, kind }));
+      fixture.detectChanges();
+      expect(text(el, 'linked-attention-invalid'), kind).toContain('invalid');
+    }
+    query.next(convertToParamMap({ ...linkParams(sample.items[1], 'grant'), kind: 'DeliveryDeadLetter' }));
+    fixture.detectChanges();
+    expect(text(el, 'linked-attention-invalid')).toContain('invalid');
+    expect(readItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('denies linked items to lookup-only grants and reports an ended session while revalidating', async () => {
+    const readItem = vi.fn<AccessAttentionApi['readItem']>(() => NEVER);
+    const denied = await setupAccountStatus(linkParams(sample.items[3], 'capacity'), readItem, ['security-administrator']);
+    expect(text(denied.el, 'linked-attention-denied')).toContain('does not permit');
+    expect(readItem).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const expired = vi.fn<AccessAttentionApi['readItem']>(() => throwError(() => new HttpErrorResponse({ status: 401 })));
+    const session = await setupAccountStatus(linkParams(sample.items[2], 'capacity'), expired);
+    expect(text(session.el, 'linked-attention-session')).toContain('Sign in again');
   });
 
   it('revalidates opaque open recoveries on ReviewRecoveryPageComponent without PII or auto-submit', async () => {

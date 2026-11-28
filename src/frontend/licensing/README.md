@@ -117,7 +117,8 @@ revisions and `Observed` vs `Unavailable` device permit windows without claiming
 revocation), ending exceptions, pending capacity changes (including merchant billing owner guidance), delivery dead
 letters, and open reviewed administrator recoveries. Each row opens its existing authorized workflow via local
 `RouterLink` mapping without duplicating mutations, and `/accounts` and `/security/recovery` revalidate linked focus
-references under live authority. Strings and the navigation label live under `accessAttention` across all nine shipped
+references under live authority (`/accounts` links carry the item `kind`, so dead-lettered capacity commands revalidate
+as `DeliveryDeadLetter`). Strings and the navigation label live under `accessAttention` across all nine shipped
 locales.
 
 ## Finance attention (P07-06)

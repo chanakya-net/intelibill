@@ -172,10 +172,12 @@ export function allowedAccessKinds(capabilities: readonly string[]): AccessAtten
 /**
  * Maps a typed backend action reference locally to its existing authorized admin route without accepting raw URLs
  * or duplicating mutations. Shop parameters on restrictions are included strictly for shop-scoped decisions.
+ * Account-page links carry the item kind so the destination revalidates the same item family.
  */
 export function accessResolutionLink(
   action: AccessAttentionAction,
   itemId: string,
+  itemKind: AccessAttentionKind,
 ): ResolutionRouteTarget {
   switch (action.kind) {
     case 'ManageComplimentaryGrant':
@@ -186,6 +188,7 @@ export function accessResolutionLink(
           focus: 'grant',
           term: action.termId,
           item: itemId,
+          kind: itemKind,
         }),
       };
     case 'ManageTrialExtension':
@@ -197,6 +200,7 @@ export function accessResolutionLink(
           term: action.termId,
           shop: action.shopId,
           item: itemId,
+          kind: itemKind,
         }),
       };
     case 'ReviewCoverageException':
@@ -217,6 +221,7 @@ export function accessResolutionLink(
           focus: 'capacity',
           term: action.termId,
           item: itemId,
+          kind: itemKind,
         }),
       };
     case 'ReviewUnmatchedMoney':

@@ -234,6 +234,71 @@ public partial class AccessAttention
               AND (p_account IS NULL OR c.account_id = p_account)
               AND coalesce(d.disposition, '') NOT IN ('NoAccessDecisionRecorded', 'AcceptedTermsRecovered')
               AND NOT (
+                  d.case_id IS NULL
+                  AND (
+                      (
+                          c.attempt_id IS NOT NULL
+                          AND EXISTS (
+                              SELECT FROM public.verified_payments v
+                              WHERE v.account_id = c.account_id
+                                AND v.order_id = c.order_id
+                                AND v.attempt_id = c.attempt_id
+                                AND v.provider_id = c.provider_id
+                                AND v.provider_account_id = c.receiving_account_id
+                                AND v.environment = c.environment
+                                AND v.provider_payment_reference = c.provider_payment_reference
+                          )
+                          AND (
+                              EXISTS (
+                                  SELECT FROM public.payment_fulfilments pf
+                                  WHERE pf.account_id = c.account_id
+                                    AND pf.order_id = c.order_id
+                                    AND pf.attempt_id = c.attempt_id
+                              )
+                              OR EXISTS (
+                                  SELECT FROM public.capacity_increases ci
+                                  WHERE ci.account_id = c.account_id
+                                    AND ci.order_id = c.order_id
+                                    AND ci.attempt_id = c.attempt_id
+                                    AND ci.state = 'Applied'
+                              )
+                              OR EXISTS (
+                                  SELECT FROM public.scheduled_capacity_reductions sr
+                                  WHERE sr.account_id = c.account_id
+                                    AND sr.order_id = c.order_id
+                                    AND sr.attempt_id = c.attempt_id
+                                    AND sr.state IN ('Funded', 'Applying', 'Applied')
+                              )
+                          )
+                      )
+                      OR (
+                          c.manual_receipt_id IS NOT NULL
+                          AND (
+                              EXISTS (
+                                  SELECT FROM public.payment_fulfilments pf
+                                  WHERE pf.account_id = c.account_id
+                                    AND pf.order_id = c.order_id
+                                    AND pf.manual_receipt_id = c.manual_receipt_id
+                              )
+                              OR EXISTS (
+                                  SELECT FROM public.capacity_increases ci
+                                  WHERE ci.account_id = c.account_id
+                                    AND ci.order_id = c.order_id
+                                    AND ci.receipt_id = c.manual_receipt_id
+                                    AND ci.state = 'Applied'
+                              )
+                              OR EXISTS (
+                                  SELECT FROM public.scheduled_capacity_reductions sr
+                                  WHERE sr.account_id = c.account_id
+                                    AND sr.order_id = c.order_id
+                                    AND sr.receipt_id = c.manual_receipt_id
+                                    AND sr.state IN ('Funded', 'Applying', 'Applied')
+                              )
+                          )
+                      )
+                  )
+              )
+              AND NOT (
                   d.disposition = 'RefundReviewPending'
                   AND c.attempt_id IS NOT NULL
                   AND EXISTS (
@@ -462,13 +527,13 @@ public partial class AccessAttention
                 prd.source_at,
                 NULL::timestamptz AS expires_at,
                 CASE
-                    WHEN prd.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+                    WHEN eff.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
                     ELSE 'Pending'::text
                 END AS status,
                 prd.mode AS detail,
                 NULL::text AS actor_guidance,
                 CASE
-                    WHEN prd.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+                    WHEN eff.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
                     ELSE 'SavedPendingAcknowledgement'::text
                 END AS saved_state,
                 coalesce(ls.account_revision, prd.target_account_revision) AS saved_account_revision,
@@ -477,11 +542,11 @@ public partial class AccessAttention
                 sc.applied_account_revision,
                 sc.applied_shop_revision,
                 sc.merchant_applied_at,
-                coalesce(prd.event_id, ls.event_id) AS event_id,
-                CASE WHEN coalesce(prd.event_id, ls.event_id) IS NOT NULL THEN 'Snapshot'::text ELSE NULL::text END AS message_kind,
-                CASE WHEN coalesce(prd.event_id, ls.event_id) IS NOT NULL THEN prd.outbox_status ELSE NULL::text END AS outbox_status,
-                prd.last_failure AS failure_code,
-                CASE WHEN coalesce(prd.event_id, ls.event_id) IS NOT NULL THEN prd.attempts ELSE NULL::int END AS attempts,
+                eff.event_id,
+                CASE WHEN eff.event_id IS NOT NULL THEN 'Snapshot'::text ELSE NULL::text END AS message_kind,
+                CASE WHEN eff.event_id IS NOT NULL THEN eff.outbox_status ELSE NULL::text END AS outbox_status,
+                eff.last_failure AS failure_code,
+                CASE WHEN eff.event_id IS NOT NULL THEN eff.attempts ELSE NULL::int END AS attempts,
                 NULL::bigint AS generation,
                 CASE
                     WHEN (p_caps & 13) = 0 THEN NULL::text
@@ -520,6 +585,16 @@ public partial class AccessAttention
                 ON sd.account_id = prd.account_id
                AND sd.shop_id = prd.shop_id
                AND sd.affiliation_id = prd.affiliation_id
+            CROSS JOIN LATERAL (
+                SELECT
+                    coalesce(prd.event_id, ls.event_id) AS event_id,
+                    CASE
+                        WHEN prd.event_id IS NOT NULL THEN prd.outbox_status
+                        ELSE coalesce(ls.outbox_status, 'NotQueued')
+                    END AS outbox_status,
+                    CASE WHEN prd.event_id IS NOT NULL THEN prd.last_failure ELSE ls.last_failure END AS last_failure,
+                    CASE WHEN prd.event_id IS NOT NULL THEN prd.attempts ELSE coalesce(ls.attempts, 0) END AS attempts
+            ) eff
             WHERE p_ack_age_minutes IS NULL
                OR prd.source_at <= p_evaluated_at - pg_catalog.make_interval(mins => p_ack_age_minutes)
         ),
@@ -527,7 +602,7 @@ public partial class AccessAttention
             SELECT
                 'StaleAcknowledgement'::text AS item_kind,
                 'OrdinarySnapshotPending'::text AS sub_kind,
-                earliest.event_id AS item_id,
+                coalesce(earliest.event_id, ls.event_id) AS item_id,
                 ls.account_id,
                 ls.shop_id,
                 ls.affiliation_id,
@@ -537,7 +612,7 @@ public partial class AccessAttention
                 NULL::uuid AS case_id,
                 NULL::uuid AS recovery_id,
                 1::int AS affected_shop_count,
-                earliest.first_saved_at AS source_at,
+                coalesce(earliest.first_saved_at, ls.upstream_verified_at) AS source_at,
                 NULL::timestamptz AS expires_at,
                 CASE
                     WHEN ls.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
@@ -551,7 +626,7 @@ public partial class AccessAttention
                 END AS saved_state,
                 ls.account_revision AS saved_account_revision,
                 ls.shop_revision AS saved_shop_revision,
-                earliest.first_saved_at AS saved_at,
+                coalesce(earliest.first_saved_at, ls.upstream_verified_at) AS saved_at,
                 sc.applied_account_revision,
                 sc.applied_shop_revision,
                 sc.merchant_applied_at,
@@ -594,7 +669,7 @@ public partial class AccessAttention
                 ON sd.account_id = ls.account_id
                AND sd.shop_id = ls.shop_id
                AND sd.affiliation_id = ls.affiliation_id
-            JOIN LATERAL (
+            LEFT JOIN LATERAL (
                 SELECT
                     s.event_id,
                     (convert_from(m.payload, 'UTF8')::jsonb->'shop'->>'upstreamVerifiedAt')::timestamptz AS first_saved_at
@@ -603,7 +678,10 @@ public partial class AccessAttention
                 WHERE s.account_id = ls.account_id
                   AND s.shop_id = ls.shop_id
                   AND s.affiliation_request_id = ls.affiliation_id
-                  AND s.shop_revision > coalesce(sc.applied_shop_revision, 0)
+                  AND (
+                      s.shop_revision > coalesce(sc.applied_shop_revision, 0)
+                      OR s.account_revision > coalesce(sc.applied_account_revision, 0)
+                  )
                 ORDER BY s.shop_revision ASC
                 LIMIT 1
             ) earliest ON true
@@ -627,7 +705,8 @@ public partial class AccessAttention
               )
               AND (
                   p_ack_age_minutes IS NULL
-                  OR earliest.first_saved_at <= p_evaluated_at - pg_catalog.make_interval(mins => p_ack_age_minutes)
+                  OR coalesce(earliest.first_saved_at, ls.upstream_verified_at)
+                      <= p_evaluated_at - pg_catalog.make_interval(mins => p_ack_age_minutes)
               )
         ),
         stale_acknowledgement_rows AS (
@@ -1446,7 +1525,11 @@ public partial class AccessAttention
                AND (
                    sr.reserve_event = o.event_id
                    OR sr.consume_event = o.event_id
-                   OR (m.kind = 'ReductionManifest' AND sr.schedule_id = (convert_from(m.payload, 'UTF8')::jsonb->>'scheduleId')::uuid)
+                   OR (
+                       m.kind = 'ReductionManifest'
+                       AND sr.schedule_id = (convert_from(m.payload, 'UTF8')::jsonb->>'scheduleId')::uuid
+                       AND (convert_from(m.payload, 'UTF8')::jsonb->>'generation')::bigint = sr.resolution_generation
+                   )
                )
             LEFT JOIN LATERAL (
                 SELECT c.case_id

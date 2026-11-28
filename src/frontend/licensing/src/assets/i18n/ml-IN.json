@@ -511,13 +511,18 @@
       "Pending": "തീർപ്പാക്കിയിട്ടില്ല",
       "NeedsReview": "അവലോകനം ആവശ്യമാണ്",
       "Active": "സജീവം",
-      "Proposed": "നിർദ്ദേശിച്ചത്",
-      "Approved": "അംഗീകരിച്ചത്",
       "Scheduled": "ഷെഡ്യൂൾ ചെയ്തു",
       "NeedsResolution": "പരിഹാരം ആവശ്യമാണ്",
       "Applying": "നടപ്പാക്കുന്നു",
       "DeadLetter": "ഡെഡ് ലെറ്റർ",
-      "Open": "തുറന്നത്"
+      "Open": "തുറന്നത്",
+      "Funded": "പണം ലഭിച്ചു",
+      "AwaitingConsents": "സമ്മതങ്ങൾക്കായി കാത്തിരിക്കുന്നു",
+      "ReadyForReview": "അവലോകനത്തിന് തയ്യാർ",
+      "Preparing": "തയ്യാറാക്കുന്നു",
+      "Consuming": "ഉപയോഗിക്കുന്നു",
+      "Blocked": "തടഞ്ഞു",
+      "Aborting": "റദ്ദാക്കുന്നു"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "സംരക്ഷിച്ചു, വ്യാപാരി സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു",

@@ -511,13 +511,18 @@
       "Pending": "लंबित",
       "NeedsReview": "समीक्षा आवश्यक",
       "Active": "सक्रिय",
-      "Proposed": "प्रस्तावित",
-      "Approved": "स्वीकृत",
       "Scheduled": "निर्धारित",
       "NeedsResolution": "समाधान आवश्यक",
       "Applying": "लागू हो रहा है",
       "DeadLetter": "डेड लेटर",
-      "Open": "खुला"
+      "Open": "खुला",
+      "Funded": "वित्तपोषित",
+      "AwaitingConsents": "सहमतियों की प्रतीक्षा",
+      "ReadyForReview": "समीक्षा के लिए तैयार",
+      "Preparing": "तैयार हो रहा है",
+      "Consuming": "उपयोग हो रहा है",
+      "Blocked": "अवरुद्ध",
+      "Aborting": "रद्द हो रहा है"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "सहेजा गया, मर्चेंट पुष्टि की प्रतीक्षा",

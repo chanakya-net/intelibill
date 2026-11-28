@@ -322,7 +322,10 @@ session ID, session state, grants and active filters: any change clears visible 
 discards late replies. `accessResolutionLink` maps typed backend action references locally into `RouterLink` targets
 for `/restrictions` (passing `shop` only for shop-scoped restrictions), `/accounts`, `/accounts/:accountId/timeline`,
 `/accounts/:accountId/coverage-exceptions`, `/accounts/:accountId/coverage-transfers`, `/payments/review` and
-`/security/recovery`. `AccountStatusPageComponent` and `ReviewRecoveryPageComponent` validate linked query parameters,
+`/security/recovery`. `/accounts` links also carry the item `kind`, so `capacity` revalidates `PendingCapacity` or
+`DeliveryDeadLetter` and `grant`/`trial` revalidate `EndingException`; a missing kind defaults to the focus's primary
+family and a focus-incompatible kind is invalid. Lookup-only grants see the linked item as denied, and an ended session
+during revalidation is reported as such. `AccountStatusPageComponent` and `ReviewRecoveryPageComponent` validate linked query parameters,
 re-read the exact item via `AccessAttentionApi.readItem(...)` under live authority (showing resolved/invalid/denied
 states without breaking manual forms or posting mutations), and clear linked state on session/grant change. Strings
 live under `accessAttention` across all nine shipped locales.

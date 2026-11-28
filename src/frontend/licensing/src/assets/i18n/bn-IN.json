@@ -511,13 +511,18 @@
       "Pending": "মুলতুবি",
       "NeedsReview": "পর্যালোচনা প্রয়োজন",
       "Active": "সক্রিয়",
-      "Proposed": "প্রস্তাবিত",
-      "Approved": "অনুমোদিত",
       "Scheduled": "নির্ধারিত",
       "NeedsResolution": "সমাধান প্রয়োজন",
       "Applying": "প্রয়োগ হচ্ছে",
       "DeadLetter": "ডেড লেটার",
-      "Open": "খোলা"
+      "Open": "খোলা",
+      "Funded": "অর্থায়িত",
+      "AwaitingConsents": "সম্মতির অপেক্ষায়",
+      "ReadyForReview": "পর্যালোচনার জন্য প্রস্তুত",
+      "Preparing": "প্রস্তুত হচ্ছে",
+      "Consuming": "ব্যবহার হচ্ছে",
+      "Blocked": "অবরুদ্ধ",
+      "Aborting": "বাতিল হচ্ছে"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "সংরক্ষিত, মার্চেন্ট নিশ্চিতকরণের অপেক্ষায়",

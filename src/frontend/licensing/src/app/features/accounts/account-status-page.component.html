@@ -75,6 +75,11 @@
           Your current provider grant does not permit inspecting this linked attention item.
         </p>
       }
+      @case ('session') {
+        <p class="ib-error-banner" role="alert" data-testid="linked-attention-session">
+          Your provider session ended before this linked attention item could be revalidated. Sign in again.
+        </p>
+      }
       @case ('unavailable') {
         <p class="adm-callout adm-callout--warn" role="status" data-testid="linked-attention-unavailable">
           Linked attention context could not be revalidated right now.

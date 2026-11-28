@@ -511,13 +511,18 @@
       "Pending": "ಬಾಕಿ",
       "NeedsReview": "ಪರಿಶೀಲನೆ ಅಗತ್ಯ",
       "Active": "ಸಕ್ರಿಯ",
-      "Proposed": "ಪ್ರಸ್ತಾವಿತ",
-      "Approved": "ಅನುಮೋದಿತ",
       "Scheduled": "ನಿಗದಿತ",
       "NeedsResolution": "ಪರಿಹಾರ ಅಗತ್ಯ",
       "Applying": "ಜಾರಿಯಾಗುತ್ತಿದೆ",
       "DeadLetter": "ಡೆಡ್ ಲೆಟರ್",
-      "Open": "ತೆರೆದಿದೆ"
+      "Open": "ತೆರೆದಿದೆ",
+      "Funded": "ಹಣ ಪಾವತಿಯಾಗಿದೆ",
+      "AwaitingConsents": "ಸಮ್ಮತಿಗಳಿಗಾಗಿ ಕಾಯುತ್ತಿದೆ",
+      "ReadyForReview": "ಪರಿಶೀಲನೆಗೆ ಸಿದ್ಧ",
+      "Preparing": "ಸಿದ್ಧಗೊಳ್ಳುತ್ತಿದೆ",
+      "Consuming": "ಬಳಕೆಯಾಗುತ್ತಿದೆ",
+      "Blocked": "ತಡೆಹಿಡಿಯಲಾಗಿದೆ",
+      "Aborting": "ರದ್ದಾಗುತ್ತಿದೆ"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "ಉಳಿಸಲಾಗಿದೆ, ವ್ಯಾಪಾರಿ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದೆ",

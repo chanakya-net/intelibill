@@ -142,7 +142,9 @@ async function checkLicensingManager(browser: Browser) {
     await grantRow.getByTestId('access-attention-action').focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(
-      origin + `/accounts?account=${fixture.grantAccount}&focus=grant&term=${fixture.grantTermId}&item=${fixture.grantId}`,
+      origin
+        + `/accounts?account=${fixture.grantAccount}&focus=grant&term=${fixture.grantTermId}&item=${fixture.grantId}`
+        + '&kind=EndingException',
     );
     await expect(page.getByTestId('linked-attention-banner')).toBeVisible();
     await expect(page.getByTestId('focused-grant-panel')).toBeVisible();

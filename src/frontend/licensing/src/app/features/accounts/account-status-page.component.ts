@@ -30,17 +30,16 @@ import { AccountCancellationDetailComponent } from './account-cancellation-detai
 import { ComplimentaryGrantComponent } from './complimentary-grant.component';
 import { devicePermitReaders } from './device-permit-api.service';
 import { DevicePermitPanelComponent } from './device-permit-panel.component';
+import { isLinkedFocus, type LinkedFocus, type LinkedKind, linkedKind } from './linked-attention-link';
 import { TrialExtensionComponent } from './trial-extension.component';
 import { AccessAttentionApi, type AccessAttentionItem } from '../attention/access-attention-api.service';
 import { NotificationPreviewComponent } from '../notifications/notification-preview.component';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
 
 type Outcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'session';
-type LinkedFocus = 'grant' | 'trial' | 'capacity';
 type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denied' | 'session' | 'unavailable';
 
 const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const validFocus = new Set<string>(['grant', 'trial', 'capacity']);
 
 /**
  * Read-only account access status for Support and commercial operators. The server decides redaction and
@@ -177,20 +176,22 @@ export class AccountStatusPageComponent {
     const rawTerm = params.get('term')?.trim().toLowerCase() ?? null;
     const rawShop = params.get('shop')?.trim().toLowerCase() ?? null;
     const rawItem = params.get('item')?.trim().toLowerCase() ?? null;
-    if (!rawAccount && !rawFocus && !rawTerm && !rawShop && !rawItem) return;
+    const rawKind = params.get('kind')?.trim() ?? null;
+    if (!rawAccount && !rawFocus && !rawTerm && !rawShop && !rawItem && !rawKind) return;
 
+    const focus = rawFocus !== null && isLinkedFocus(rawFocus) ? rawFocus : null;
+    const kind = rawFocus !== null && focus === null ? 'invalid' : linkedKind(focus, rawKind);
     const badAccount = !rawAccount || !accountPattern.test(rawAccount);
-    const badFocus = rawFocus !== null && !validFocus.has(rawFocus);
     const badTerm = rawTerm !== null && !accountPattern.test(rawTerm);
     const badShop = rawShop !== null && !accountPattern.test(rawShop);
     const badItem = rawItem !== null && !accountPattern.test(rawItem);
-    if (badAccount || badFocus || badTerm || badShop || badItem) {
+    if (badAccount || kind === 'invalid' || badTerm || badShop || badItem) {
       this.linkedState.set('invalid');
       return;
     }
 
     this.accountId.set(rawAccount);
-    this.focusedSection.set(rawFocus as LinkedFocus | null);
+    this.focusedSection.set(focus);
     this.focusedTerm.set(rawTerm);
     if (!this.mayLookup()) {
       this.linkedState.set(this.session.state() === 'authenticated' ? 'denied' : 'session');
@@ -199,16 +200,16 @@ export class AccountStatusPageComponent {
 
     this.selectedAccount = rawAccount;
     this.selected.set(rawAccount);
-    if (this.mayRead()) {
-      this.read(rawAccount);
-      if (rawFocus && rawItem && this.attentionApi) {
-        const kind = rawFocus === 'capacity' ? 'PendingCapacity' : 'EndingException';
-        void this.revalidateLinkedItem(kind, rawItem, rawAccount);
-      }
+    if (!this.mayRead()) {
+      if (kind && rawItem) this.linkedState.set('denied');
+      return;
     }
+
+    this.read(rawAccount);
+    if (kind && rawItem && this.attentionApi) void this.revalidateLinkedItem(kind, rawItem, rawAccount);
   }
 
-  private async revalidateLinkedItem(kind: 'PendingCapacity' | 'EndingException', itemId: string, accountId: string) {
+  private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string) {
     const generation = ++this.linkGeneration;
     this.linkedState.set('loading');
     const done = this.tasks.add();

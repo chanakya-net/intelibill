@@ -511,13 +511,18 @@
       "Pending": "పెండింగ్",
       "NeedsReview": "సమీక్ష అవసరం",
       "Active": "క్రియాశీలం",
-      "Proposed": "ప్రతిపాదితం",
-      "Approved": "ఆమోదితం",
       "Scheduled": "షెడ్యూల్",
       "NeedsResolution": "పరిష్కారం అవసరం",
       "Applying": "అమలవుతోంది",
       "DeadLetter": "డెడ్ లెటర్",
-      "Open": "తెరిచింది"
+      "Open": "తెరిచింది",
+      "Funded": "నిధులు అందాయి",
+      "AwaitingConsents": "సమ్మతుల కోసం వేచి ఉంది",
+      "ReadyForReview": "సమీక్షకు సిద్ధం",
+      "Preparing": "సిద్ధమవుతోంది",
+      "Consuming": "వినియోగమవుతోంది",
+      "Blocked": "నిరోధించబడింది",
+      "Aborting": "రద్దవుతోంది"
     },
     "savedState": {
       "SavedPendingAcknowledgement": "సేవ్ చేయబడింది, మర్చంట్ నిర్ధారణ కోసం వేచి ఉంది",
