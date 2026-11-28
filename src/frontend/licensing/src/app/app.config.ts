@@ -93,6 +93,12 @@ export const appConfig: ApplicationConfig = {
           .then((m) => m.ManualPaymentPageComponent),
       },
       {
+        path: 'reports/money',
+        canActivate: [requireAdminSession],
+        loadComponent: () => import('./features/reports/billing-money-report-page.component')
+          .then((m) => m.BillingMoneyReportPageComponent),
+      },
+      {
         path: 'restrictions/reopening',
         canActivate: [requireAdminSession],
         loadComponent: () => import('./features/restrictions/reopening-review.component')

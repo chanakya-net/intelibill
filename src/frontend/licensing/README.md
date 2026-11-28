@@ -109,6 +109,13 @@ overview and paged decision history for Support, Billing, Licensing Manager and 
 exact UTC/IST source times, per-decision receipts and outstanding device permits. Select a shop name to open its scoped timeline.
 Links open the permitted restrictions, reopening, payment, refund, transfer and replacement-exception workflows. Strings live under `reporting` in all nine locale files.
 
+## Money report (P07-05)
+
+`/reports/money` (Billing & Plans → Money Report, Billing grant only) shows verified gross receipts, confirmed refunds,
+net confirmations and an always-unavailable bank settlement, then refunds not yet confirmed, unpaid orders and the
+conditional forecast “If these open orders are paid in full”, with a paged drill-down filtered by IST date range,
+currency and optional account. Strings live under `moneyReport` in all nine locale files.
+
 ## Documentation
 
 - [Architecture of this app](architecture_doc/architecture.md)

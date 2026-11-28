@@ -198,6 +198,8 @@ public sealed partial class P0701Tests
             GRANT EXECUTE ON FUNCTION public.advance_notice_email(uuid,uuid,uuid,text,text,timestamptz) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz, uuid, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid, uuid, integer) TO licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid, uuid, uuid, text, timestamptz, timestamptz, timestamptz),
+                public.billing_money_fence(uuid, uuid, uuid, text, timestamptz) TO licensing_runtime;
             """);
     }
 

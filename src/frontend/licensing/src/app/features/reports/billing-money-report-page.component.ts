@@ -1,0 +1,155 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, PendingTasks, computed, effect, inject, signal, untracked } from '@angular/core';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { ButtonDirective } from 'primeng/button';
+import { firstValueFrom } from 'rxjs';
+import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { AdminSessionService } from '../auth/admin-session.service';
+import { formatUtcExact } from '../notifications/notification-preview-api.service';
+import {
+  type BillingMoneyReport, BillingMoneyReportApi, type MoneyFact, type MoneyFactKind, type MoneyReportFilter, formatPaiseText,
+  moneyReportCurrencies,
+} from './billing-money-report-api.service';
+
+type Outcome = 'idle' | 'loading' | 'denied' | 'session' | 'invalid' | 'unavailable' | 'restart';
+type View = 'All' | MoneyFactKind;
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const day = /^\d{4}-\d{2}-\d{2}$/;
+const istOffsetMs = 330 * 60_000;
+
+/** Calendar day in India Standard Time for an instant, as `yyyy-mm-dd`. */
+export function istDay(at: Date): string {
+  return new Date(at.getTime() + istOffsetMs).toISOString().slice(0, 10);
+}
+
+/** Inclusive IST days → offset-qualified `[from, to)`: midnight IST on the first day to midnight after the last. */
+export function istWindow(fromDay: string, toDay: string): { from: string; to: string } | null {
+  if (!day.test(fromDay) || !day.test(toDay) || fromDay > toDay) return null;
+  const next = new Date(`${toDay}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return { from: `${fromDay}T00:00:00+05:30`, to: `${next.toISOString().slice(0, 10)}T00:00:00+05:30` };
+}
+
+/**
+ * Billing-only provider money report. Verified money, uncertain refunds, unpaid orders and the conditional forecast
+ * stay in separate sections; bank settlement is always shown as unavailable. One request generation per admin,
+ * session, grants and filter: a late or stale page is dropped and every change clears the visible finance facts.
+ */
+@Component({
+  selector: 'adm-billing-money-report-page',
+  imports: [ButtonDirective, TranslocoDirective, TranslocoPipe],
+  templateUrl: './billing-money-report-page.component.html',
+  styleUrls: ['../form-page.css', './billing-money-report-page.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class BillingMoneyReportPageComponent {
+  private readonly api = inject(BillingMoneyReportApi);
+  private readonly session = inject(AdminSessionService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly tasks = inject(PendingTasks);
+  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
+  protected readonly currencies = moneyReportCurrencies;
+  protected readonly views: readonly View[] = ['All', 'Receipt', 'Refund', 'Order'];
+  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly fromDay = signal(istDay(new Date()).slice(0, 8) + '01');
+  protected readonly toDay = signal(istDay(new Date()));
+  protected readonly currency = signal<string>('INR');
+  protected readonly account = signal('');
+  protected readonly filter = signal<MoneyReportFilter | null>(null);
+  protected readonly report = signal<BillingMoneyReport | null>(null);
+  protected readonly items = signal<readonly MoneyFact[]>([]);
+  protected readonly view = signal<View>('All');
+  protected readonly outcome = signal<Outcome>('idle');
+  protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
+    && this.session.capabilities().includes('billing'));
+  private readonly authority = computed(() => [this.session.adminId(), this.session.sessionId(), this.session.state(),
+    this.session.capabilities().join(','), this.mayRead()].join('|'));
+  protected readonly visible = computed(() => this.view() === 'All' ? this.items()
+    : this.items().filter(item => item.factKind === this.view()));
+  protected readonly paise = formatPaiseText;
+  protected readonly utc = formatUtcExact;
+  private generation = 0;
+
+  constructor() {
+    // A new admin, session or grant never sees facts read under the previous one.
+    effect(() => {
+      this.authority();
+      untracked(() => this.load(this.filter() ?? this.draft()));
+    });
+    inject(DestroyRef).onDestroy(() => this.generation++);
+  }
+
+  protected onLanguageChange(event: Event) {
+    const code = (event.target as HTMLSelectElement).value;
+    this.language.set(code);
+    this.transloco.setActiveLang(code);
+  }
+
+  protected setText(target: { set(value: string): void }, event: Event) {
+    target.set((event.target as HTMLInputElement | HTMLSelectElement).value);
+  }
+
+  /** Applying a filter discards every page read under the previous one. */
+  protected apply(event: Event) {
+    event.preventDefault();
+    this.load(this.draft());
+  }
+
+  protected retry() {
+    this.load(this.filter() ?? this.draft());
+  }
+
+  protected more() {
+    const [filter, after, generation] = [this.filter(), this.report()?.nextCursor ?? null, this.generation];
+    if (filter && after) void this.read(generation, filter, after);
+  }
+
+  protected statusKey(status: string) {
+    return `moneyReport.status.${status}`;
+  }
+
+  private draft(): MoneyReportFilter | null {
+    const window = istWindow(this.fromDay(), this.toDay());
+    const account = this.account().trim().toLowerCase();
+    if (!window || (account !== '' && !uuid.test(account))) return null;
+    return { ...window, currency: this.currency(), accountId: account === '' ? null : account };
+  }
+
+  private load(filter: MoneyReportFilter | null) {
+    const generation = ++this.generation;
+    this.clear();
+    this.filter.set(filter);
+    if (this.session.state() !== 'authenticated') this.outcome.set('session');
+    else if (!this.mayRead()) this.outcome.set('denied');
+    else if (!filter) this.outcome.set('invalid');
+    else void this.read(generation, filter, null);
+  }
+
+  private async read(generation: number, filter: MoneyReportFilter, after: string | null) {
+    this.outcome.set('loading');
+    const done = this.tasks.add();
+    try {
+      const page = await firstValueFrom(this.api.read(filter, after));
+      if (generation !== this.generation) return;
+      this.report.set(page);
+      this.items.set(after ? [...this.items(), ...page.items] : page.items);
+      this.outcome.set('idle');
+    } catch (error: unknown) {
+      if (generation === this.generation) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+    } finally {
+      done();
+    }
+  }
+
+  private refuse(code: number) {
+    this.generation++;
+    this.clear();
+    this.outcome.set(code === 401 ? 'session' : code === 403 ? 'denied' : code === 400 ? 'invalid'
+      : code === 409 ? 'restart' : 'unavailable');
+  }
+
+  private clear() {
+    this.report.set(null);
+    this.items.set([]);
+  }
+}

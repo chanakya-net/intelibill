@@ -1,0 +1,130 @@
+<main class="money-page" *transloco="let t; read: 'moneyReport'">
+  <header class="adm-page-head">
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
+    <div class="adm-field money-language">
+      <label for="money-locale">{{ t('language') }}</label>
+      <select id="money-locale" data-testid="money-locale" [value]="language()" (change)="onLanguageChange($event)">
+        @for (item of languages; track item.code) { <option [value]="item.code">{{ item.label }}</option> }
+      </select>
+    </div>
+  </header>
+
+  <form class="ib-panel money-filters" data-testid="money-filters" (submit)="apply($event)">
+    <div class="adm-field">
+      <label for="money-from">{{ t('from') }}</label>
+      <input id="money-from" type="date" data-testid="money-from" [value]="fromDay()" (input)="setText(fromDay, $event)" />
+    </div>
+    <div class="adm-field">
+      <label for="money-to">{{ t('to') }}</label>
+      <input id="money-to" type="date" data-testid="money-to" [value]="toDay()" (input)="setText(toDay, $event)" />
+    </div>
+    <div class="adm-field">
+      <label for="money-currency">{{ t('currency') }}</label>
+      <select id="money-currency" data-testid="money-currency" [value]="currency()" (change)="setText(currency, $event)">
+        @for (code of currencies; track code) { <option [value]="code">{{ code }}</option> }
+      </select>
+    </div>
+    <div class="adm-field">
+      <label for="money-account">{{ t('account') }}</label>
+      <input id="money-account" type="text" inputmode="text" autocomplete="off" data-testid="money-account"
+        [value]="account()" (input)="setText(account, $event)" [attr.aria-describedby]="'money-account-hint'" />
+      <small id="money-account-hint">{{ t('accountHint') }}</small>
+    </div>
+    <p class="adm-panel-sub money-filters__zone">{{ t('zone') }}</p>
+    <button pButton type="submit" data-testid="money-apply">{{ t('apply') }}</button>
+  </form>
+
+  @switch (outcome()) {
+    @case ('loading') { <p class="adm-callout adm-callout--info" role="status">{{ t('loading') }}</p> }
+    @case ('denied') { <p class="ib-error-banner" role="alert" data-testid="money-denied">{{ t('denied') }}</p> }
+    @case ('session') { <p class="ib-error-banner" role="alert" data-testid="money-session">{{ t('session') }}</p> }
+    @case ('invalid') { <p class="ib-error-banner" role="alert" data-testid="money-invalid">{{ t('invalid') }}</p> }
+    @case ('restart') {
+      <div class="adm-callout adm-callout--warn" role="alert" data-testid="money-restart">
+        {{ t('restart') }}
+        <button pButton type="button" class="p-button-sm" (click)="retry()">{{ t('retry') }}</button>
+      </div>
+    }
+    @case ('unavailable') {
+      <div class="ib-error-banner" role="alert" data-testid="money-unavailable">
+        {{ t('unavailable') }}
+        <button pButton type="button" class="p-button-sm" (click)="retry()">{{ t('retry') }}</button>
+      </div>
+    }
+  }
+
+  @if (report(); as page) {
+    <section class="ib-panel" aria-labelledby="money-verified-heading" data-testid="money-summary">
+      <h2 id="money-verified-heading" class="ib-panel__title">{{ t('verifiedHeading') }}</h2>
+      <p class="adm-panel-sub" data-testid="money-evaluated-at">
+        {{ t('evaluatedAt') }}: <time [attr.datetime]="page.evaluatedAt">{{ utc(page.evaluatedAt) }}</time> ·
+        {{ page.currency }} · {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
+      </p>
+      <dl class="money-figures">
+        <div data-testid="money-gross"><dt>{{ t('gross') }}</dt>
+          <dd>{{ paise(page.summary.verifiedGross.amountPaise) }} · {{ t('count', { count: page.summary.verifiedGross.count }) }}</dd></div>
+        <div data-testid="money-refunds"><dt>{{ t('refunds') }}</dt>
+          <dd>{{ paise(page.summary.confirmedRefunds.amountPaise) }} · {{ t('count', { count: page.summary.confirmedRefunds.count }) }}</dd></div>
+        <div data-testid="money-net"><dt>{{ t('net') }}</dt><dd>{{ paise(page.summary.netConfirmed.amountPaise) }}</dd></div>
+        <div data-testid="money-settlement"><dt>{{ t('settlement') }}</dt>
+          <dd><strong>{{ t('settlementUnavailable') }}</strong> — {{ t('settlementReason') }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="ib-panel" aria-labelledby="money-uncertain-heading" data-testid="money-uncertain">
+      <h2 id="money-uncertain-heading" class="ib-panel__title">{{ t('uncertainHeading') }}</h2>
+      <p class="adm-panel-sub">{{ t('uncertainNote') }}</p>
+      <ul class="money-totals">
+        @for (total of page.summary.uncertainRefunds; track total.status) {
+          <li data-testid="money-uncertain-total">{{ statusKey(total.status) | transloco }}:
+            {{ t('count', { count: total.count }) }} · {{ paise(total.amountPaise) }}</li>
+        } @empty { <li>{{ t('none') }}</li> }
+      </ul>
+    </section>
+
+    <section class="ib-panel" aria-labelledby="money-unpaid-heading" data-testid="money-unpaid">
+      <h2 id="money-unpaid-heading" class="ib-panel__title">{{ t('unpaidHeading') }}</h2>
+      <p class="adm-panel-sub">{{ t('unpaidNote') }}</p>
+      <ul class="money-totals">
+        @for (total of page.summary.unpaidOrders.byStatus; track total.status) {
+          <li data-testid="money-unpaid-total">{{ statusKey(total.status) | transloco }}:
+            {{ t('count', { count: total.count }) }} · {{ paise(total.amountPaise) }}</li>
+        } @empty { <li>{{ t('none') }}</li> }
+      </ul>
+      <div class="adm-callout adm-callout--warn" data-testid="money-forecast">
+        <strong>{{ t('forecast') }}</strong>: {{ paise(page.summary.forecast.amountPaise) }} ·
+        {{ t('count', { count: page.summary.forecast.count }) }}. {{ t('forecastNote') }}
+      </div>
+    </section>
+
+    <section class="ib-panel" aria-labelledby="money-detail-heading" data-testid="money-detail">
+      <h2 id="money-detail-heading" class="ib-panel__title">{{ t('detailHeading') }}</h2>
+      <div class="money-views" role="group" [attr.aria-label]="t('detailHeading')">
+        @for (option of views; track option) {
+          <button pButton type="button" class="p-button-sm" [class.p-button-outlined]="view() !== option"
+            [attr.aria-pressed]="view() === option" [attr.data-testid]="'money-view-' + option" (click)="view.set(option)">
+            {{ t('view.' + option) }}</button>
+        }
+      </div>
+      <ul class="money-rows">
+        @for (item of visible(); track item.factKind + item.factId) {
+          <li class="money-row" data-testid="money-row" [attr.data-kind]="item.factKind" [attr.data-status]="item.status">
+            <span class="money-row__head"><strong>{{ t('kind.' + item.factKind) }}</strong> ·
+              {{ statusKey(item.status) | transloco }} · {{ paise(item.amountPaise) }} {{ item.currency }}</span>
+            <span><time [attr.datetime]="item.eventAt">{{ utc(item.eventAt) }}</time>
+              @if (item.source) { · {{ t('source.' + item.source) }} }
+              @if (item.shopCount !== null) { · {{ t('shops', { count: item.shopCount }) }} }
+              @if (item.orderKind) { · {{ t('orderKind.' + item.orderKind) }} }
+              @if (item.forecastEligible) { · <em data-testid="money-row-forecast">{{ t('forecastEligible') }}</em> }</span>
+            <span class="money-row__ids">{{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
+              {{ t('orderLabel') }} <code>{{ item.orderId }}</code></span>
+          </li>
+        } @empty { <li data-testid="money-empty">{{ t('empty') }}</li> }
+      </ul>
+      @if (page.nextCursor) {
+        <button pButton type="button" data-testid="money-more" (click)="more()">{{ t('more') }}</button>
+      }
+    </section>
+  }
+</main>

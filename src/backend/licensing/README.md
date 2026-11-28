@@ -26,6 +26,18 @@ and their receipt status. Billing can follow financial references, and Licensing
 and replacement exceptions. See the architecture note and
 `tests/contracts/licensing/access-reporting-v1.json`.
 
+## Provider money report (P07-05)
+
+`GET /api/admin/reports/money?from=…&to=…&currency=INR[&accountId=…][&limit=…][&after=…]` is a Billing-only, no-store
+read of verified gross receipts (simulator/provider captures and manual receipts, each counted once per receipt, never
+per shop), confirmed refunds (booked once at the first independently read `Confirmed` observation), signed net
+confirmations, refunds not yet confirmed, accepted unpaid orders and a conditional forecast labelled
+`IfOpenOrdersPaidInFull`. Bank settlement is always `{status: "Unavailable", amountPaise: null}`: no settlement source
+exists, and gateway capture is not settlement. Trials, complimentary grants and access effects contribute nothing.
+Amounts are exact paise strings. Reads go only through the `billing_money_facts` / `billing_money_fence` `SECURITY
+DEFINER` entry points; deployments must grant the runtime login `EXECUTE` on both after migrating (see
+`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/billing-money-report-v1.json`.
+
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.

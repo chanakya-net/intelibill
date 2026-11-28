@@ -17,6 +17,18 @@ internal static class AccessReportingEndpoints
         var group = app.MapGroup("/api/admin/accounts/{account:guid}").RequireAuthorization(ProviderSessions.StatusPolicy);
         group.MapGet("/access-overview", ReadOverviewAsync);
         group.MapGet("/timeline", ReadTimelineAsync);
+        app.MapGet("/api/admin/reports/money", ReadMoneyAsync).RequireAuthorization(ProviderSessions.StatusPolicy);
+    }
+
+    /// <summary>Every filter arrives as text so a malformed value is judged only after the live Finance grant.</summary>
+    private static async Task<IResult> ReadMoneyAsync(HttpContext context, string? from, string? to, string? currency,
+        string? accountId, string? limit, string? after, BillingMoneyReportQuery query)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (ProviderSessions.ReadCaller(context.User) is not { } caller)
+            return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        return Respond(context, await query.ReadAsync(caller, new(from, to, currency, accountId, limit, after),
+            context.RequestAborted));
     }
 
     private static async Task<IResult> ReadOverviewAsync(HttpContext context, Guid account, Guid? shop, int? limit, string? after,

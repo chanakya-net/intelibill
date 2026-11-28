@@ -177,6 +177,34 @@ merchant API, stores them in `offline_device_observations`, and exposes a provid
 and outstanding permits (`GET /api/admin/accounts/{account}/device-permits`). Coverage replacement and
 transfer logic also reads these observations.
 
+### Provider money report (`Reporting`, P07-05)
+
+`GET /api/admin/reports/money` (`from`/`to` offset-qualified, `[from, to)`, normalised to UTC microseconds, at most 366
+days; `currency` `INR`; optional `accountId`; `limit` 1–100, default 50; opaque `after`) is answered by
+`BillingMoneyReportQuery` inside `InReportingTransactionAsync` (repeatable read). Filters arrive as text and are
+validated only after authority, so a non-Billing grant is refused (`Reporting.FinanceDenied` / `Reporting.AccessDenied`,
+403) before a malformed filter (`Reporting.InvalidFilter`) or cursor (`Reporting.InvalidPage`, 400) is judged.
+
+- **Authority**: `ReportingReadScope.AuthorizeAsync` re-reads identity → session under lock on every page and the
+  grant must include Finance (Billing). The session clock decides authority and is checked again before returning;
+  the keyed status clock fixes `evaluatedAt`.
+- **Facts**: migration `BillingMoneyReporting` adds `public.billing_money_facts(...)` and `public.billing_money_fence(...)`,
+  `SECURITY DEFINER` with `search_path = pg_catalog`. Each checks a live, MFA-enrolled, non-deactivated Billing
+  identity and unrevoked session in SQL (`require_billing_money_reader`), refuses any merchant/account/payment GUC in
+  the transaction, and switches the owner-only `billing_money_report` read policies on for the duration of the call.
+  PUBLIC has no `EXECUTE`; only the two entry points are granted to the runtime. Receipts come from
+  `verified_payments` (provider `captured_at` + `capture_time_basis` as provenance) and `manual_payment_receipts`
+  (`received_at`), at `verified_at`. Refund rows fold `refund_observations` of the approval's own reservation:
+  Confirmed is sticky from its first observation, Failed is retained unless later confirmed, otherwise the latest
+  outcome, `Reserved` once approved, `Requested` before. Unpaid orders are accepted orders with no receipt from either
+  source; the latest payment event marks `VerificationPending`, and `expires_at` at or before the cutoff marks `Expired`.
+  Every fact is judged only on evidence before `to` and at or before the frozen cutoff, so a later payment never
+  erases an earlier unpaid position. Settlement is not stored and is always reported unavailable.
+- **Paging**: totals cover the whole selection on every page. Items seek on `(eventAt, factKind, factId)` descending.
+  `BillingMoneyReportCursor` (Data Protection, kind `money`, bound to provider, session, normalised filters and frozen
+  cutoff) also carries the evidence fence: per-source counts of append-only inputs at or before the cutoff. A
+  backdated insert restarts the walk (`Reporting.Restart`, 409); facts after the cutoff wait for a fresh first page.
+
 ### Provider access reporting (`Reporting`, P07-04)
 
 `GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` (optional

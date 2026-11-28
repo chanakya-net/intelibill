@@ -193,6 +193,7 @@ export class App {
     if (has('billing')) {
       commercial.push({ label: 'Payments', route: '/payments', icon: 'pi-wallet', exact: true });
       commercial.push({ label: 'Funds Review', route: '/payments/review', icon: 'pi-check-circle' });
+      commercial.push({ label: 'Money Report', route: '/reports/money', icon: 'pi-chart-bar' });
     }
     if (has('licensing-manager')) {
       commercial.push({ label: 'Catalogue', route: '/catalogue', icon: 'pi-tags' });
