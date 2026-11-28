@@ -177,6 +177,34 @@ merchant API, stores them in `offline_device_observations`, and exposes a provid
 and outstanding permits (`GET /api/admin/accounts/{account}/device-permits`). Coverage replacement and
 transfer logic also reads these observations.
 
+### Provider access reporting (`Reporting`, P07-04)
+
+`GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` (optional
+`shop`, `limit` 1–100, default 50, opaque `after`) are read-only, no-store provider reads over licensing-owned facts.
+They never call the merchant service or read merchant tables.
+
+- **Authority**: `ReportingReadScope` re-reads the identity and session under the identity → session lock inside the
+  response's transaction and derives sections from the live grant: Access (Support, Billing, Licensing Manager),
+  Commercial (Billing, Licensing Manager), Restrictions (Support, Security Administrator), Closures (Support, Billing,
+  Licensing Manager), Devices (Support, Licensing Manager, Security Administrator) and Propagation (all four).
+  Platform Owner alone gets 403; an unrelated account or shop gets 404. Ungranted fields are omitted, not
+  null-filled, and hidden timeline families are excluded before ordering, counting and paging.
+- **Snapshot**: `ISubscriptionStatusStore.InReportingTransactionAsync` runs one repeatable-read transaction per
+  response; a serialization conflict discards it and reauthorizes once before returning `Status.Unavailable`.
+- **Overview**: per current affiliation (seek by shop ID, roster fingerprint in the cursor, `Reporting.Restart` when
+  it changes) it reports the agreement basis from `SubscriptionStatusProjection.Choose`, the earliest future instant at
+  which basis, state or term change (`AgreementBasis`, with coincident causes), unreleased account and shop
+  restrictions beside the agreement, closure on the exact affiliation, desired versus merchant-acknowledged
+  entitlement heads with licensing and merchant times, and device permit windows aggregated over every bound
+  observation. Grace end is labelled as a computed boundary. An agreement change never acknowledges or releases a
+  restriction.
+- **Timeline**: `AccountTimelineSources` unions trial starts and extensions, complimentary grants, paid terms,
+  scheduled cancellations and withdrawals, refund access decisions, paid-slot handoffs, suspensions, releases,
+  closures and reopenings, each with its own revision namespace and retained shop roster. Pages are ordered by
+  `(recorded_at, kind:source_id)` descending; the cursor pins the first page's greatest key and the visible count at
+  or below it, so later facts wait for a refresh and a backdated fact forces `Reporting.Restart`.
+- **Contract**: `tests/contracts/licensing/access-reporting-v1.json`.
+
 ## Payment Provider Resolution
 
 The licensing resolver's synchronous `ForPin` port calls `PaymentProviderBindings.Find` for

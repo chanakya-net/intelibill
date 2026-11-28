@@ -205,7 +205,8 @@ There is no global store. State is held in:
 | `admin-users` | Administrator capabilities, invite, accept invitation | `users`, `invitations`, `auth/invitation` |
 | `audit` | Provider-identity audit history with filters and cursor paging | `audit` |
 | `accounts` | Account status, closures, cancellation detail, complimentary grants, trial extensions, device permits | `accounts/{id}/status`, `closures`, `subscriptions/{term}/cancellation`, `grants/complimentary`, `shops/{shop}/trial-extensions`, `device-permits` |
-| `restrictions` | Suspension preview/apply/release, reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
+| `overview` | Account access timeline: current basis, next change, propagation, device windows, decision history | `accounts/{id}/access-overview`, `accounts/{id}/timeline` |
+| `restrictions` | Suspension preview/apply/release (account/shop preselected from a validated link), reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
@@ -308,3 +309,14 @@ The view requires a commercial capability and the server-provided detail. Links 
 for one opaque notification Message-ID and open with referrer and opener isolation.
 Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
 The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
+
+## Account access timeline (P07-04)
+
+`AccountTimelinePageComponent` (`/accounts/:accountId/timeline`, `OnPush`) loads the overview and the first timeline
+page in parallel. One request generation covers session state, grants, account and shop; a change cancels in-flight
+requests and clears both sections, so a late answer (including A→B→A) is dropped. 401/403 clear everything; 409
+`Reporting.Restart` asks for an explicit restart; 5xx shows unavailable with retry, never an expiry. Timeline paging
+appends fenced pages from a button; the overview is one evaluated page (up to 100 shops) labelled with its UTC
+evaluation instant. Workflow links follow the live grant: restrictions (`/restrictions?account=&shop=`, which only fills
+the form), reopening (`/restrictions/reopening?account=`), the payment page for a recorded order (Billing) and
+Accounts status. Focus/visibility revalidates like the notification preview.

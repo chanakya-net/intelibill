@@ -1,0 +1,102 @@
+using System.Text.Json;
+using static Intelibill.Licensing.Integration.Tests.P0209Fixture;
+
+namespace Intelibill.Licensing.Integration.Tests;
+
+public sealed partial class P0704Tests
+{
+    private const string Till = "p0704 front counter";
+
+    [Fact]
+    public async Task ReceiptAndPermitKeepIndependentRevisionAndTime()
+    {
+        await using var run = await StartPermitRunAsync();
+        using var platform = await SignInPlatformAsync(run.Fixture);
+        using var manager = await SignInRoleAsync(run.Fixture, platform, "licensing-manager", "p0704-receipt-manager@example.test");
+        using var security = await SignInRoleAsync(run.Fixture, platform, "security-administrator", "p0704-receipt-security@example.test");
+
+        var queued = (await ShopAsync(manager, run.Account)).GetProperty("propagation");
+        Assert.Equal(("Pending", "AwaitingAcknowledgement"),
+            (queued.GetProperty("state").GetString(), queued.GetProperty("delivery").GetString()));
+        Assert.Equal(JsonValueKind.Null, queued.GetProperty("merchantAppliedAt").ValueKind);
+        await run.DeliverAsync();
+        var applied = (await ShopAsync(manager, run.Account)).GetProperty("propagation");
+        Assert.Equal("Applied", applied.GetProperty("state").GetString());
+        Assert.Equal(Revisions(queued, "desired"), Revisions(applied, "acknowledged"));
+        var receivedAt = applied.GetProperty("merchantAppliedAt").GetDateTimeOffset();
+
+        var permit = await run.IssuePermitAsync(Till);
+        run.Clock.Now = permit.NotBefore.AddHours(1).AddTicks(1230);
+        await run.SyncAsync(Till);
+        await run.DeliverAsync();
+        await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: run.Clock.Now);
+
+        var restriction = await P0404Tests.SuspendAsync(security, $"/api/admin/accounts/{run.Account:D}/restrictions", "Account", null);
+        var shop = await ShopAsync(security, run.Account);
+        var pending = shop.GetProperty("propagation");
+        Assert.Equal("Pending", pending.GetProperty("state").GetString());
+        Assert.True(pending.GetProperty("desiredAccountRevision").GetInt64() > applied.GetProperty("desiredAccountRevision").GetInt64());
+        // The last acknowledged heads and receipt time stay until the merchant confirms the newer target.
+        Assert.Equal(Revisions(applied, "acknowledged"), Revisions(pending, "acknowledged"));
+        Assert.Equal(receivedAt, pending.GetProperty("merchantAppliedAt").GetDateTimeOffset());
+        Assert.False(shop.TryGetProperty("access", out _));
+        Assert.Equal(restriction, Assert.Single(shop.GetProperty("restrictions").EnumerateArray().Concat(
+            (await ReadAsync(await security.SendAsync(HttpMethod.Get, OverviewPath(run.Account))))
+                .GetProperty("account").GetProperty("restrictions").EnumerateArray())).GetProperty("id").GetGuid());
+        // A disconnected device keeps its earlier permit: suspension saved is not suspension received.
+        await AssertPermitAsync(security, run, permit, outstanding: 1, synchronized: null);
+
+        run.Clock.Now = permit.ValidUntil;
+        await AssertPermitAsync(manager, run, permit, outstanding: 0, synchronized: null);
+        await AssertLicensingOnlyAsync(run, manager, security);
+    }
+
+    private static async Task AssertPermitAsync(P0110CookieBrowser admin, P0507Tests.Run run, P0507Tests.Permit permit,
+        int outstanding, DateTimeOffset? synchronized)
+    {
+        run.Clock.Now = outstanding == 0 ? run.Clock.Now : permit.ValidUntil - Microsecond;
+        var overview = await ReadAsync(await admin.SendAsync(HttpMethod.Get, OverviewPath(run.Account)));
+        var devices = Assert.Single(overview.GetProperty("items").EnumerateArray()).GetProperty("devices");
+        Assert.Equal(run.Clock.Now, overview.GetProperty("evaluatedAt").GetDateTimeOffset());
+        Assert.Equal((1, outstanding), (devices.GetProperty("devices").GetInt32(), devices.GetProperty("outstandingPermits").GetInt32()));
+        Assert.Equal(permit.ValidUntil, devices.GetProperty("knownPermitEnd").GetDateTimeOffset());
+        Assert.Equal(permit.NotBefore, devices.GetProperty("lastPermitIssuedAt").GetDateTimeOffset());
+        Assert.Equal("Unknown", devices.GetProperty("disconnectedQueues").GetString());
+        Assert.True(devices.GetProperty("shopRevision").GetInt64() > 0);
+        Assert.Equal(JsonValueKind.String, devices.GetProperty("authorityVerifiedAt").ValueKind);
+        if (synchronized is { } at)
+            Assert.Equal(at, devices.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
+    }
+
+    /// <summary>Both reporting reads complete without any request reaching the merchant service.</summary>
+    private static async Task AssertLicensingOnlyAsync(P0507Tests.Run run, params P0110CookieBrowser[] admins)
+    {
+        var before = run.Fixture.MerchantTraffic.Count;
+        foreach (var admin in admins)
+            foreach (var path in new[]
+                     { OverviewPath(run.Account), TimelinePath(run.Account), OverviewPath(run.Account, run.Owner.ShopId) })
+                await ReadAsync(await admin.SendAsync(HttpMethod.Get, path));
+        Assert.Equal(before, run.Fixture.MerchantTraffic.Count);
+    }
+
+    private static (long Account, long Shop) Revisions(JsonElement sync, string prefix) =>
+        (sync.GetProperty(prefix + "AccountRevision").GetInt64(), sync.GetProperty(prefix + "ShopRevision").GetInt64());
+
+    private static async Task<JsonElement> ShopAsync(P0110CookieBrowser admin, Guid account) =>
+        Assert.Single((await ReadAsync(await admin.SendAsync(HttpMethod.Get, OverviewPath(account))))
+            .GetProperty("items").EnumerateArray());
+
+    private async Task<P0507Tests.Run> StartPermitRunAsync()
+    {
+        using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
+        var clock = new P0201Clock { Now = P0202Fixture.WholeSecondNow() };
+        var fixture = await P0213Fixture.StartAsync(database, businessClock: clock, countAllTraffic: true,
+            merchantExtras: new Dictionary<string, string?>
+            {
+                ["OfflineLicensePermit:LocalKeyId"] = "p0704-permit",
+                ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
+            });
+        var (owner, account) = await P0507Tests.Run.OpenShopAsync(fixture, clock.Now);
+        return new(fixture, clock, owner, account);
+    }
+}

@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Reporting;
 using Intelibill.Licensing.Infrastructure.Payments;
 using Intelibill.Licensing.Infrastructure.Entitlements;
 using Intelibill.Licensing.Application.Billing;
@@ -57,6 +58,7 @@ internal static class BillingDelegationRegistration
         services.AddScoped<ListBillingAccountsHandler>();
         services.TryAddScoped<IBillingAccountDelegationAuthority, BillingAccountMembershipAuthority>();
         services.AddSubscriptionStatus();
+        services.AddAccessReporting();
         services.AddCheckout();
         services.AddShopTrials();
         services.AddEntitlementDelivery();

@@ -1,0 +1,63 @@
+.timeline-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.timeline-language {
+  max-width: 14rem;
+}
+
+.timeline-shops,
+.timeline-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-shop,
+.timeline-row {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ib-border, #d0d7de);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.timeline-shop h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.timeline-facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+
+.timeline-facts dd {
+  margin: 0;
+}
+
+.timeline-fact {
+  margin: 0;
+}
+
+.timeline-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.timeline-row__kind code {
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .timeline-facts {
+    grid-template-columns: 1fr;
+  }
+}
