@@ -331,6 +331,24 @@
       "Open": "खुली",
       "VerificationPending": "पेमेंट पडताळले जात आहे",
       "Expired": "कोटेशनची मुदत संपली"
+    },
+    "navLabel": "पैसे अहवाल",
+    "loadingMore": "आणखी तथ्ये लोड होत आहेत…",
+    "partial": "आतापर्यंत लोड केलेल्या पानांमध्ये जुळणारी तथ्ये नाहीत. शोध सुरू ठेवण्यासाठी आणखी तथ्ये दाखवा.",
+    "factLabel": "संदर्भ",
+    "eventAt": {
+      "Receipt": "सत्यापित {{at}}",
+      "Refund": "विनंती केली {{at}}",
+      "RefundConfirmed": "पुष्टी केली {{at}}",
+      "Order": "स्वीकारले {{at}}"
+    },
+    "provenance": {
+      "ProviderCapture": "प्रदात्याचे कॅप्चर {{at}}",
+      "ObservedAtVerification": "कॅप्चरची वेळ कळवली नाही; पडताळणीच्या वेळी दिसले {{at}}",
+      "ManualReceived": "मिळाले {{at}}",
+      "RequestedAmount": "विनंती केलेली रक्कम, विनंती {{at}}",
+      "ApprovedAmount": "मंजूर रक्कम, निर्णय {{at}}",
+      "FrozenFullPrice": "निश्चित पूर्ण किंमत, {{at}} पर्यंत देय"
     }
   }
 }

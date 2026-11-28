@@ -16,7 +16,7 @@ public sealed partial class P0705Tests
     {
         await using var fixture = await P0609Tests.StartAsync(database, Instant);
         var (package, request, _, _) = await RequestedAsync(fixture, 6000);
-        using var billing = await P0306Tests.SignInBillingAsync(fixture.Checkout);
+        using var billing = await SeededBillingAsync(fixture);
         var paid = (long)(await fixture.ScalarAsync("SELECT amount_paise FROM verified_payments"))!;
         var full = Window(Instant.AddDays(-1), Instant.AddDays(1));
 

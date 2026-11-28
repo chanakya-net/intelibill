@@ -54,16 +54,21 @@ public sealed record MoneyFactRow(string FactKind, Guid FactId, Guid AccountId, 
     string Status, long AmountPaise, string Currency, string? Source, DateTimeOffset? ProvenanceAt, string? ProvenanceBasis,
     string? OrderKind, DateTimeOffset? ExpiresAt, int? ShopCount);
 
-public sealed record MoneyTotalRow(string FactKind, string Status, int Count, long AmountPaise);
+/// <summary>One status group; <c>AmountPaise</c> keeps the widened exact sum, which can exceed a 64-bit integer.</summary>
+public sealed record MoneyTotalRow(string FactKind, string Status, int Count, decimal AmountPaise);
 
-/// <summary>Reads only through the restricted report projection, in the caller's repeatable-read transaction.</summary>
+/// <summary>The whole selection's status totals and the digest of every selected fact, read in one pass.</summary>
+public sealed record MoneySelectionRead(string Fence, IReadOnlyList<MoneyTotalRow> Totals);
+
+/// <summary>
+/// Reads only through the restricted report projection, in the caller's repeatable-read transaction. A refusal by
+/// the SQL session check answers the ended-session error instead of any finance fact.
+/// </summary>
 public interface IBillingMoneyReportReader
 {
-    Task<string> ReadFenceAsync(MoneyReportFilter filter, CancellationToken ct);
+    Task<ErrorOr<MoneySelectionRead>> ReadSelectionAsync(MoneyReportFilter filter, CancellationToken ct);
 
-    Task<IReadOnlyList<MoneyTotalRow>> ReadTotalsAsync(MoneyReportFilter filter, CancellationToken ct);
-
-    Task<IReadOnlyList<MoneyFactRow>> ReadPageAsync(MoneyReportFilter filter, MoneyFactKey? after, int take,
+    Task<ErrorOr<IReadOnlyList<MoneyFactRow>>> ReadPageAsync(MoneyReportFilter filter, MoneyFactKey? after, int take,
         CancellationToken ct);
 }
 

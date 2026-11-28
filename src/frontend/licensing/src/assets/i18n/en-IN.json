@@ -331,6 +331,24 @@
       "Open": "Open",
       "VerificationPending": "Payment being verified",
       "Expired": "Quote expired"
+    },
+    "navLabel": "Money Report",
+    "loadingMore": "Loading more facts…",
+    "partial": "No matching facts on the pages loaded so far. Show more facts to keep looking.",
+    "factLabel": "Reference",
+    "eventAt": {
+      "Receipt": "Verified {{at}}",
+      "Refund": "Requested {{at}}",
+      "RefundConfirmed": "Confirmed {{at}}",
+      "Order": "Accepted {{at}}"
+    },
+    "provenance": {
+      "ProviderCapture": "provider capture {{at}}",
+      "ObservedAtVerification": "capture time not reported; observed at verification {{at}}",
+      "ManualReceived": "received {{at}}",
+      "RequestedAmount": "requested amount, requested {{at}}",
+      "ApprovedAmount": "approved amount, decided {{at}}",
+      "FrozenFullPrice": "frozen full price, payable until {{at}}"
     }
   }
 }

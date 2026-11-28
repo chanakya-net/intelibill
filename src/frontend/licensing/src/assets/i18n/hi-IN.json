@@ -331,6 +331,24 @@
       "Open": "खुला",
       "VerificationPending": "भुगतान सत्यापित हो रहा है",
       "Expired": "कोटेशन समाप्त"
+    },
+    "navLabel": "धन रिपोर्ट",
+    "loadingMore": "और तथ्य लोड हो रहे हैं…",
+    "partial": "अब तक लोड किए गए पृष्ठों में कोई मेल खाता तथ्य नहीं है। खोज जारी रखने के लिए और तथ्य दिखाएँ।",
+    "factLabel": "संदर्भ",
+    "eventAt": {
+      "Receipt": "सत्यापित {{at}}",
+      "Refund": "अनुरोधित {{at}}",
+      "RefundConfirmed": "पुष्टि {{at}}",
+      "Order": "स्वीकृत {{at}}"
+    },
+    "provenance": {
+      "ProviderCapture": "प्रदाता कैप्चर {{at}}",
+      "ObservedAtVerification": "कैप्चर समय नहीं बताया गया; सत्यापन पर देखा गया {{at}}",
+      "ManualReceived": "प्राप्त {{at}}",
+      "RequestedAmount": "अनुरोधित राशि, अनुरोध {{at}}",
+      "ApprovedAmount": "स्वीकृत राशि, निर्णय {{at}}",
+      "FrozenFullPrice": "निर्धारित पूरी कीमत, {{at}} तक भुगतान योग्य"
     }
   }
 }

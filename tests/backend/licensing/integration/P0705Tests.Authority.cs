@@ -7,7 +7,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed partial class P0705Tests
 {
     private static readonly string[] NonFinanceRoles = ["support", "licensing-manager", "security-administrator"];
-    private static readonly bool[] EntryPointsOnly = [true, true, false, false];
+    private static readonly bool[] EntryPointOnly = [true, false, false];
 
     /// <summary>
     /// Only a live provider Billing grant obtains finance facts. Other grants are refused before a malformed cursor is
@@ -95,7 +95,7 @@ public sealed partial class P0705Tests
         Assert.Equal("Reporting.FinanceDenied", await P0206Fixture.CodeAsync(narrowed));
     }
 
-    /// <summary>The runtime login reads no money rows itself, cannot forge the report switch and may run only the entry points.</summary>
+    /// <summary>The runtime login reads no money rows itself, cannot forge the report switch and may run only the entry point.</summary>
     private async Task AssertRestrictedProjectionAsync(P0308Fixture fixture)
     {
         var runtime = database.Login(fixture.Hosts.Fixture.Owner.Database!, LicensingPostgreSqlFixture.RuntimeRole);
@@ -111,34 +111,31 @@ public sealed partial class P0705Tests
         await using var privileges = new NpgsqlCommand("""
             SELECT array[
                 has_function_privilege('billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)', 'EXECUTE'),
-                has_function_privilege('billing_money_fence(uuid,uuid,uuid,text,timestamptz)', 'EXECUTE'),
                 has_function_privilege('billing_money_fact_rows(uuid,text,timestamptz,timestamptz,timestamptz)', 'EXECUTE'),
                 has_function_privilege('require_billing_money_reader(uuid,uuid)', 'EXECUTE')]
             """, connection);
-        Assert.Equal(EntryPointsOnly, (bool[])(await privileges.ExecuteScalarAsync())!);
-        await using var stranger = new NpgsqlCommand(
-            "SELECT public.billing_money_fence(gen_random_uuid(), gen_random_uuid(), NULL, 'INR', now())", connection);
+        Assert.Equal(EntryPointOnly, (bool[])(await privileges.ExecuteScalarAsync())!);
+        // The switch forged above is itself a foreign context; a clean connection proves the stranger refusal alone.
+        await using var clean = new NpgsqlConnection(runtime.ConnectionString);
+        await clean.OpenAsync();
+        var stranger = Facts(clean, Guid.NewGuid(), Guid.NewGuid());
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => stranger.ExecuteScalarAsync())).SqlState);
-        await AssertSqlAuthorityAsync(fixture, connection);
+        await AssertSqlAuthorityAsync(fixture, clean);
     }
 
-    /// <summary>SQL itself re-checks the Billing bit and refuses an account-scoped transaction for a live Billing session.</summary>
+    /// <summary>SQL itself re-checks the Billing bit, the whole session lifetime and every foreign context.</summary>
     private static async Task AssertSqlAuthorityAsync(P0308Fixture fixture, NpgsqlConnection runtime)
     {
         const string billing = "(SELECT id FROM admin_identities WHERE email = 'P0705-BILLING@EXAMPLE.TEST')";
         var admin = (Guid)(await fixture.ScalarAsync($"SELECT {billing}"))!;
         var session = (Guid)(await fixture.ScalarAsync($"SELECT id FROM admin_sessions WHERE admin_id = {billing} LIMIT 1"))!;
-        await using var fence = new NpgsqlCommand("SELECT public.billing_money_fence($1, $2, NULL, 'INR', now())", runtime);
-        fence.Parameters.AddWithValue(admin);
-        fence.Parameters.AddWithValue(session);
+        await using var facts = Facts(runtime, admin, session);
         // Narrowed to Support during the race above.
-        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => fence.ExecuteScalarAsync())).SqlState);
+        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => facts.ExecuteScalarAsync())).SqlState);
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner,
             $"UPDATE admin_identities SET capabilities = 2 WHERE id = '{admin:D}'");
-        Assert.StartsWith("INR:", (string)(await fence.ExecuteScalarAsync())!, StringComparison.Ordinal);
-        await using (var scoped = new NpgsqlCommand("SELECT set_config('app.billing_account_id', gen_random_uuid()::text, false)", runtime))
-            await scoped.ExecuteScalarAsync();
-        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => fence.ExecuteScalarAsync())).SqlState);
+        await AssertSessionLifetimeAsync(fixture, runtime, admin, session);
+        await AssertForeignContextsAsync(runtime, admin, session);
     }
 
     private static async Task AssertRefusedAsync(P0110CookieBrowser admin, string path, HttpStatusCode status, string code)
@@ -147,5 +144,17 @@ public sealed partial class P0705Tests
         Assert.True(response.StatusCode == status, $"{path}: {(int)response.StatusCode}");
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
         Assert.Equal(code, await P0206Fixture.CodeAsync(response));
+    }
+
+    /// <summary>One report read on the runtime login; it returns the selected fact count.</summary>
+    private static NpgsqlCommand Facts(NpgsqlConnection runtime, Guid admin, Guid session)
+    {
+        var command = new NpgsqlCommand("""
+            SELECT count(*) FROM public.billing_money_facts($1, $2, NULL, 'INR', now() - interval '400 days',
+                now() + interval '1 day', now())
+            """, runtime);
+        command.Parameters.AddWithValue(admin);
+        command.Parameters.AddWithValue(session);
+        return command;
     }
 }

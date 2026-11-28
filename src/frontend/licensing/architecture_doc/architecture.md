@@ -315,9 +315,14 @@ The component uses a neutral label for an absent or unrecognized code and hides 
 
 `BillingMoneyReportPageComponent` (`/reports/money`, `OnPush`) turns inclusive IST days into an offset-qualified
 `[from, to)` window and reads `BillingMoneyReportApi` with `firstValueFrom` held as a `PendingTask`. Amounts stay exact
-paise strings formatted by `formatPaiseText`; nothing is parsed into a JavaScript number. One request generation covers
-admin, session, session state, grants and the applied filter: any change clears every visible finance fact, and a
-late page from an earlier generation is dropped. 401, 403, 400 and 409 clear the report and show session, denied,
+paise strings formatted by `formatPaiseText` (the decimal rupee string goes to `Intl.NumberFormat` as an exact numeric
+literal in the active locale); nothing is parsed into a JavaScript number. `formatUtcIn` renders UTC instants in the
+active locale with their sub-second digits. One request generation covers admin, session, session state, grants and
+the applied filter: any change clears every visible finance fact, and a late page from an earlier generation is
+dropped. Only one continuation runs at a time (the button is disabled and `aria-busy`), and a page is accepted only
+for the cursor it continued. A kind filter with no match on the loaded pages shows a partial-results message while a
+cursor remains; the definitive empty message is reserved for a fully loaded selection. The console's Money Report link
+uses the `moneyReport.navLabel` translation. 401, 403, 400 and 409 clear the report and show session, denied,
 invalid or restart states. Settlement is always rendered as unavailable in text, and the forecast is shown in its own
 callout, never summed with verified money.
 

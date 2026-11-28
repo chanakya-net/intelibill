@@ -185,25 +185,33 @@ days; `currency` `INR`; optional `accountId`; `limit` 1–100, default 50; opaqu
 validated only after authority, so a non-Billing grant is refused (`Reporting.FinanceDenied` / `Reporting.AccessDenied`,
 403) before a malformed filter (`Reporting.InvalidFilter`) or cursor (`Reporting.InvalidPage`, 400) is judged.
 
-- **Authority**: `ReportingReadScope.AuthorizeAsync` re-reads identity → session under lock on every page and the
-  grant must include Finance (Billing). The session clock decides authority and is checked again before returning;
-  the keyed status clock fixes `evaluatedAt`.
-- **Facts**: migration `BillingMoneyReporting` adds `public.billing_money_facts(...)` and `public.billing_money_fence(...)`,
-  `SECURITY DEFINER` with `search_path = pg_catalog`. Each checks a live, MFA-enrolled, non-deactivated Billing
-  identity and unrevoked session in SQL (`require_billing_money_reader`), refuses any merchant/account/payment GUC in
-  the transaction, and switches the owner-only `billing_money_report` read policies on for the duration of the call.
-  PUBLIC has no `EXECUTE`; only the two entry points are granted to the runtime. Receipts come from
+- **Authority**: `ReportingReadScope.AuthorizeUntilAsync` re-reads identity → session under lock on every page; the
+  grant must include Finance (Billing). The session clock decides authority, and the page is returned only before the
+  locked deadline (earliest of token expiry, idle end and absolute end); the keyed status clock fixes `evaluatedAt`.
+- **Facts**: migration `BillingMoneyReporting` adds the single entry point `public.billing_money_facts(...)`,
+  `SECURITY DEFINER` with `search_path = pg_catalog`. It checks a live, MFA-enrolled, non-deactivated Billing identity
+  and a session inside its MFA start, 30-minute idle and 12-hour absolute windows on trusted credential time
+  (`refund_credential_now()`, never the report cutoff) in `require_billing_money_reader`, refuses every request, worker,
+  payment and account context (including an already active report switch), and switches the owner-only
+  `billing_money_report` read policies on for the duration of the call. A SQL refusal answers `Admin.SessionEnded`
+  (401). PUBLIC has no `EXECUTE`; only the entry point is granted to the runtime. Receipts come from
   `verified_payments` (provider `captured_at` + `capture_time_basis` as provenance) and `manual_payment_receipts`
-  (`received_at`), at `verified_at`. Refund rows fold `refund_observations` of the approval's own reservation:
-  Confirmed is sticky from its first observation, Failed is retained unless later confirmed, otherwise the latest
-  outcome, `Reserved` once approved, `Requested` before. Unpaid orders are accepted orders with no receipt from either
-  source; the latest payment event marks `VerificationPending`, and `expires_at` at or before the cutoff marks `Expired`.
-  Every fact is judged only on evidence before `to` and at or before the frozen cutoff, so a later payment never
-  erases an earlier unpaid position. Settlement is not stored and is always reported unavailable.
-- **Paging**: totals cover the whole selection on every page. Items seek on `(eventAt, factKind, factId)` descending.
-  `BillingMoneyReportCursor` (Data Protection, kind `money`, bound to provider, session, normalised filters and frozen
-  cutoff) also carries the evidence fence: per-source counts of append-only inputs at or before the cutoff. A
-  backdated insert restarts the walk (`Reporting.Restart`, 409); facts after the cutoff wait for a fresh first page.
+  (`received_at`), at `verified_at`. Refund rows book the approved amount at the reservation's first
+  `Confirmed`/`OriginalProviderRead` observation in append order (a later or backdated read cannot move it); otherwise
+  Failed is retained, then the latest read; a durable `refund_sends` marker without a conclusive read is `Unknown`,
+  `Reserved` only before dispatch, `Requested` before approval. Unpaid orders are accepted orders with no receipt from
+  either source, payable until the quote expires or its frozen renewal-grace / capacity window closes. Their attempt
+  history is folded as of the boundary: `CheckoutFailed` is `Failed`; an outstanding `VerificationRequested` (not
+  followed by `ResumeConfirmed`) or a started attempt without a provider session is `VerificationPending`; a closed
+  payment window is `Expired`; otherwise `Open` (forecast). Indexes on observation and order event history keep these
+  folds set-based. Every fact is judged only on evidence before `to` and at or before the frozen cutoff, so a later
+  payment never erases an earlier unpaid position. Settlement is not stored and is always reported unavailable.
+- **Paging**: totals cover the whole selection on every page and are read with the evidence fence in one projection
+  pass; items seek on `(eventAt, factKind, factId)` descending in a second. `BillingMoneyReportCursor` (Data
+  Protection, kind `money`, bound to provider, session, normalised filters and frozen cutoff) carries the fence: a
+  digest of every selected fact (key, time, status, amount, provenance) as of the cutoff. A backdated change to a
+  selected fact restarts the walk (`Reporting.Restart`, 409) even at equal cardinality; a commit outside the window
+  leaves the cursor usable, and facts after the cutoff wait for a fresh first page.
 
 ### Provider access reporting (`Reporting`, P07-04)
 

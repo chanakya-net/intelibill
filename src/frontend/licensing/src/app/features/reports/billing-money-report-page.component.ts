@@ -5,10 +5,9 @@ import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
-import { formatUtcExact } from '../notifications/notification-preview-api.service';
 import {
   type BillingMoneyReport, BillingMoneyReportApi, type MoneyFact, type MoneyFactKind, type MoneyReportFilter, formatPaiseText,
-  moneyReportCurrencies,
+  formatUtcIn, moneyReportCurrencies,
 } from './billing-money-report-api.service';
 
 type Outcome = 'idle' | 'loading' | 'denied' | 'session' | 'invalid' | 'unavailable' | 'restart';
@@ -34,6 +33,7 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
  * Billing-only provider money report. Verified money, uncertain refunds, unpaid orders and the conditional forecast
  * stay in separate sections; bank settlement is always shown as unavailable. One request generation per admin,
  * session, grants and filter: a late or stale page is dropped and every change clears the visible finance facts.
+ * At most one continuation runs at a time, and it is accepted only for the cursor it continued.
  */
 @Component({
   selector: 'adm-billing-money-report-page',
@@ -60,14 +60,15 @@ export class BillingMoneyReportPageComponent {
   protected readonly items = signal<readonly MoneyFact[]>([]);
   protected readonly view = signal<View>('All');
   protected readonly outcome = signal<Outcome>('idle');
+  protected readonly loadingMore = signal(false);
   protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
     && this.session.capabilities().includes('billing'));
   private readonly authority = computed(() => [this.session.adminId(), this.session.sessionId(), this.session.state(),
     this.session.capabilities().join(','), this.mayRead()].join('|'));
   protected readonly visible = computed(() => this.view() === 'All' ? this.items()
     : this.items().filter(item => item.factKind === this.view()));
-  protected readonly paise = formatPaiseText;
-  protected readonly utc = formatUtcExact;
+  /** Nothing matches on the pages loaded so far, but later pages may still hold matching facts. */
+  protected readonly partial = computed(() => this.visible().length === 0 && !!this.report()?.nextCursor);
   private generation = 0;
 
   constructor() {
@@ -101,11 +102,26 @@ export class BillingMoneyReportPageComponent {
 
   protected more() {
     const [filter, after, generation] = [this.filter(), this.report()?.nextCursor ?? null, this.generation];
-    if (filter && after) void this.read(generation, filter, after);
+    if (!filter || !after || this.loadingMore()) return;
+    this.loadingMore.set(true);
+    void this.read(generation, filter, after);
   }
 
   protected statusKey(status: string) {
     return `moneyReport.status.${status}`;
+  }
+
+  /** Booking time label: a confirmed refund is dated by its confirmation, any other refund by its request. */
+  protected eventKey(item: MoneyFact) {
+    return item.factKind === 'Refund' && item.status === 'Confirmed' ? 'eventAt.RefundConfirmed' : `eventAt.${item.factKind}`;
+  }
+
+  protected paise(value: string) {
+    return formatPaiseText(value, this.language());
+  }
+
+  protected utc(value: string | null) {
+    return formatUtcIn(value, this.language());
   }
 
   private draft(): MoneyReportFilter | null {
@@ -126,17 +142,19 @@ export class BillingMoneyReportPageComponent {
   }
 
   private async read(generation: number, filter: MoneyReportFilter, after: string | null) {
-    this.outcome.set('loading');
+    if (!after) this.outcome.set('loading');
     const done = this.tasks.add();
     try {
       const page = await firstValueFrom(this.api.read(filter, after));
-      if (generation !== this.generation) return;
+      // Only the current generation, continuing exactly the cursor the visible page offered.
+      if (generation !== this.generation || (this.report()?.nextCursor ?? null) !== after) return;
       this.report.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
     } catch (error: unknown) {
       if (generation === this.generation) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
     } finally {
+      if (after && generation === this.generation) this.loadingMore.set(false);
       done();
     }
   }
@@ -151,5 +169,6 @@ export class BillingMoneyReportPageComponent {
   private clear() {
     this.report.set(null);
     this.items.set([]);
+    this.loadingMore.set(false);
   }
 }

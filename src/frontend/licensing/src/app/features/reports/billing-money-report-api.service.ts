@@ -60,12 +60,29 @@ export interface MoneyReportFilter {
 
 export const moneyReportCurrencies = ['INR'] as const;
 
-/** `₹1,234.50` / `−₹45.00` from an exact paise string, without floating point. */
-export function formatPaiseText(value: PaiseText): string {
+/**
+ * An exact signed paise string as INR in the locale's own currency format and digit grouping (`₹1,23,456.78` in
+ * en-IN). The decimal rupee string goes to `Intl.NumberFormat` as an exact numeric literal, never a JavaScript number.
+ */
+export function formatPaiseText(value: PaiseText, locale = 'en-IN'): string {
   const negative = value.startsWith('-');
   const digits = (negative ? value.slice(1) : value).padStart(3, '0');
-  const whole = digits.slice(0, -2).replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${negative ? '−' : ''}₹${whole}.${digits.slice(-2)}`;
+  const rupees = `${negative ? '-' : ''}${digits.slice(0, -2).replace(/^0+(?=\d)/, '')}.${digits.slice(-2)}`;
+  // ES2023 Intl accepts a decimal string and formats it exactly; the ES2022 typings only name `number`.
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'INR' }).format(rupees as unknown as number);
+}
+
+/** An exact UTC instant in the locale's date words, keeping the server's sub-second digits and an explicit `UTC`. */
+export function formatUtcIn(value: string | null, locale = 'en-IN'): string | null {
+  const parsed = value === null ? null : new Date(value);
+  if (value === null || parsed === null || Number.isNaN(parsed.getTime())) return null;
+  const fraction = /T\d{2}:\d{2}:\d{2}\.(\d+)/.exec(value)?.[1]?.replace(/0+$/, '') ?? '';
+  const parts = new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(parsed);
+  const text = parts.map(part => part.type === 'second' && fraction ? `${part.value}.${fraction}` : part.value).join('');
+  return `${text} UTC`;
 }
 
 @Injectable({ providedIn: 'root' })

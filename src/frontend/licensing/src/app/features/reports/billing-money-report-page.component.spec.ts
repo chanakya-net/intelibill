@@ -11,7 +11,9 @@ import en from '../../../assets/i18n/en-IN.json';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { ADMIN_SUPPORTED_LANGUAGE_CODES } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
-import { type BillingMoneyReport, BillingMoneyReportApi, type MoneyReportFilter, formatPaiseText } from './billing-money-report-api.service';
+import {
+  type BillingMoneyReport, BillingMoneyReportApi, type MoneyReportFilter, formatPaiseText, formatUtcIn,
+} from './billing-money-report-api.service';
 import { BillingMoneyReportPageComponent, istWindow } from './billing-money-report-page.component';
 
 const contract = JSON.parse(readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/billing-money-report-v1.json'),
@@ -130,6 +132,77 @@ describe('BillingMoneyReportPageComponent', () => {
     expect(el.querySelector('[data-testid="money-summary"]')).toBeNull();
   });
 
+  it('runs one continuation per cursor and drops a stale one', async () => {
+    const late = new Subject<BillingMoneyReport>();
+    const read = vi.fn((_: MoneyReportFilter, after: string | null) => after === null ? of({ ...sample, nextCursor: 'c1' }) : late);
+    const { fixture, el } = setup(read);
+    await settle(fixture);
+    const more = () => el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')!;
+    more().click();
+    more().click();
+    fixture.detectChanges();
+    expect(more().disabled).toBe(true);
+    expect(more().getAttribute('aria-busy')).toBe('true');
+    expect(text(el, 'money-more')).toBe('Loading more facts…');
+    late.next({ ...sample, items: [{ ...sample.items[0], factId: 'next-page' }], nextCursor: 'c2' });
+    late.complete();
+    await settle(fixture);
+    expect(read.mock.calls.filter(([, after]) => after === 'c1')).toHaveLength(1);
+    const ids = [...el.querySelectorAll('[data-testid="money-row-fact"]')].map(node => node.textContent);
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    expect(more().disabled).toBe(false);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('distinguishes an unmatched loaded page from a selection with no matching facts', async () => {
+    const receiptsOnly = { ...sample, items: sample.items.filter(item => item.factKind !== 'Refund'), nextCursor: 'c1' };
+    const read = vi.fn((_: MoneyReportFilter, after: string | null) => after === null ? of(receiptsOnly)
+      : of({ ...sample, items: sample.items.filter(item => item.factKind === 'Refund'), nextCursor: null }));
+    const { fixture, el } = setup(read);
+    await settle(fixture);
+    el.querySelector<HTMLButtonElement>('[data-testid="money-view-Refund"]')!.click();
+    await settle(fixture);
+    expect(text(el, 'money-partial')).toContain('No matching facts on the pages loaded so far');
+    expect(el.querySelector('[data-testid="money-empty"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="money-more"]')!.click();
+    await settle(fixture);
+    expect(el.querySelectorAll('[data-testid="money-row"]')).toHaveLength(1);
+    el.querySelector<HTMLButtonElement>('[data-testid="money-view-Order"]')!.click();
+    await settle(fixture);
+    expect(el.querySelectorAll('[data-testid="money-row"]')).toHaveLength(2);
+  });
+
+  it('shows each fact reference and its evidence basis apart from the booking time', async () => {
+    const requested = { ...sample.items[2], factId: 'requested-refund', status: 'Requested', provenanceBasis: 'RequestedAmount' };
+    const fallback = { ...sample.items[3], factId: 'second-receipt', provenanceBasis: 'ObservedAtVerification',
+      provenanceAt: '2028-01-31T04:31:00.5+00:00' };
+    const manual = { ...sample.items[3], factId: 'manual-receipt', source: 'Manual' as const, provenanceBasis: 'ManualReceived' };
+    const { fixture, el } = setup(vi.fn(() => of({ ...sample, items: [...sample.items, requested, fallback, manual] })));
+    await settle(fixture);
+    const row = (id: string) => [...el.querySelectorAll<HTMLElement>('[data-testid="money-row"]')]
+      .find(node => node.querySelector('[data-testid="money-row-fact"]')?.textContent === id)!.textContent!.replace(/\s+/g, ' ');
+    expect(row(sample.items[3].factId)).toContain('Verified 31 Jan 2028, 04:30:00 UTC · provider capture 31 Jan 2028, 04:30:00 UTC');
+    expect(row('second-receipt')).toContain('capture time not reported; observed at verification 31 Jan 2028, 04:31:00.5 UTC');
+    expect(row('manual-receipt')).toContain('received 31 Jan 2028, 04:30:00 UTC · Manual receipt');
+    expect(row(sample.items[2].factId)).toContain('approved amount, decided');
+    expect(row('requested-refund')).toContain('Requested by customer · ₹45.00');
+    expect(row('requested-refund')).toContain('requested amount, requested');
+    expect(row(sample.items[0].factId)).toContain('frozen full price, payable until 31 Jan 2028, 04:47:00 UTC');
+    expect(text(el, 'money-settlement')).toContain('Unavailable');
+  });
+
+  it('switches dates and amounts to the chosen language', async () => {
+    const { fixture, el } = setup(vi.fn(() => of(sample)));
+    await settle(fixture);
+    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
+    select.value = 'hi-IN';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(text(el, 'money-evaluated-at')).toContain('31 जन॰ 2028, 04:33:00 UTC');
+    expect(text(el, 'money-gross')).toContain('₹120.00');
+  });
+
   it('clears finance facts when the session ends', async () => {
     const { fixture, el, state } = setup(vi.fn(() => of(sample)));
     await settle(fixture);
@@ -141,11 +214,19 @@ describe('BillingMoneyReportPageComponent', () => {
 });
 
 describe('money report formatting and locales', () => {
-  it('formats exact signed paise strings without floating point', () => {
+  it('formats exact signed paise strings in the locale grouping without floating point', () => {
     expect(formatPaiseText('12000')).toBe('₹120.00');
-    expect(formatPaiseText('-4500')).toBe('−₹45.00');
+    expect(formatPaiseText('-4500')).toBe('-₹45.00');
     expect(formatPaiseText('5')).toBe('₹0.05');
-    expect(formatPaiseText('123456789012345678')).toBe('₹1,234,567,890,123,456.78');
+    expect(formatPaiseText('123456789012345678')).toBe('₹1,23,45,67,89,01,23,456.78');
+    expect(formatPaiseText('-922337203685477580799', 'en-IN')).toBe('-₹92,23,37,20,36,85,47,75,807.99');
+    expect(formatPaiseText('12000', 'bn-IN')).toBe('₹১২০.০০');
+  });
+
+  it('formats exact UTC instants in the locale with sub-second digits', () => {
+    expect(formatUtcIn('2028-01-31T04:33:00.123456+00:00', 'en-IN')).toBe('31 Jan 2028, 04:33:00.123456 UTC');
+    expect(formatUtcIn('2028-01-31T04:33:00+00:00', 'hi-IN')).toBe('31 जन॰ 2028, 04:33:00 UTC');
+    expect(formatUtcIn(null)).toBeNull();
   });
 
   it('turns inclusive IST days into an offset-qualified half-open window', () => {

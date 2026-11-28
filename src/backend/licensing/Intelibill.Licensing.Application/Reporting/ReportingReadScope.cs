@@ -29,6 +29,17 @@ public static class ReportingReadScope
     public static async Task<ErrorOr<string[]>> AuthorizeAsync(ISubscriptionStatusStore store, TimeProvider sessionClock,
         AdminSessionCaller caller, CancellationToken ct)
     {
+        var grant = await AuthorizeUntilAsync(store, sessionClock, caller, ct);
+        return grant.IsError ? grant.Errors : grant.Value.Partitions;
+    }
+
+    /// <summary>
+    /// The sections and the instant the locked session stops authorizing them: the earliest of the access token's
+    /// expiry and the session's idle and absolute ends. A read must finish before it to return any fact.
+    /// </summary>
+    public static async Task<ErrorOr<ReportingGrant>> AuthorizeUntilAsync(ISubscriptionStatusStore store,
+        TimeProvider sessionClock, AdminSessionCaller caller, CancellationToken ct)
+    {
         var (actor, session) = await store.LockProviderAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
@@ -36,12 +47,18 @@ public static class ReportingReadScope
             return AdminRefreshErrors.SessionEnded;
         var partitions = Sections.Where(section => (actor.Capabilities & section.Readers) != 0)
             .Select(section => section.Partition).ToArray();
-        return partitions.Length == 0 ? ReportingErrors.Denied : partitions;
+        if (partitions.Length == 0) return ReportingErrors.Denied;
+        var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
+        var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
+        return new ReportingGrant(partitions, deadline);
     }
 
     public static bool ValidPage(Guid account, Guid? shop, int limit) =>
         account != Guid.Empty && shop != Guid.Empty && limit is >= 1 and <= ReportingPartitions.MaxPageSize;
 }
+
+/// <summary>Live reporting sections and the instant the locked session stops authorizing them.</summary>
+public sealed record ReportingGrant(string[] Partitions, DateTimeOffset Deadline);
 
 /// <summary>
 /// Purpose-bound integrity protection for reporting continuations, keyed by query kind and account. Unprotect

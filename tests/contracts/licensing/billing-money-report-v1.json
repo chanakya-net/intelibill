@@ -8,7 +8,7 @@
     "currency": ["INR"],
     "accountId": "uuid, optional; omitted for the whole provider",
     "limit": "1..100, default 50",
-    "after": "opaque cursor from nextCursor, bound to the provider session, selection, frozen evaluatedAt and evidence fence"
+    "after": "opaque cursor from nextCursor, bound to the provider session, selection, frozen evaluatedAt and a digest of every selected fact"
   },
   "cacheControl": "no-store",
   "authority": "live provider Billing grant (Finance partition), re-read on every page",
@@ -37,7 +37,7 @@
   "factKinds": {
     "Receipt": { "statuses": ["Verified"], "sources": ["Provider", "Manual"], "provenanceBasis": ["ProviderCapture", "ObservedAtVerification", "ManualReceived"] },
     "Refund": { "statuses": ["Requested", "Reserved", "Pending", "Unknown", "Failed", "Confirmed"], "provenanceBasis": ["RequestedAmount", "ApprovedAmount"] },
-    "Order": { "statuses": ["Open", "VerificationPending", "Expired"], "orderKinds": ["Purchase", "Renewal", "CapacityIncrease"], "provenanceBasis": ["FrozenFullPrice"] }
+    "Order": { "statuses": ["Open", "VerificationPending", "Failed", "Expired"], "orderKinds": ["Purchase", "Renewal", "CapacityIncrease"], "provenanceBasis": ["FrozenFullPrice"] }
   },
   "sample": {
     "schemaVersion": 1,

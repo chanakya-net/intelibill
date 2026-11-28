@@ -63,9 +63,11 @@
       </p>
       <dl class="money-figures">
         <div data-testid="money-gross"><dt>{{ t('gross') }}</dt>
-          <dd>{{ paise(page.summary.verifiedGross.amountPaise) }} · {{ t('count', { count: page.summary.verifiedGross.count }) }}</dd></div>
+          <dd>{{ paise(page.summary.verifiedGross.amountPaise) }} ·
+            {{ t('count', { count: page.summary.verifiedGross.count }) }}</dd></div>
         <div data-testid="money-refunds"><dt>{{ t('refunds') }}</dt>
-          <dd>{{ paise(page.summary.confirmedRefunds.amountPaise) }} · {{ t('count', { count: page.summary.confirmedRefunds.count }) }}</dd></div>
+          <dd>{{ paise(page.summary.confirmedRefunds.amountPaise) }} ·
+            {{ t('count', { count: page.summary.confirmedRefunds.count }) }}</dd></div>
         <div data-testid="money-net"><dt>{{ t('net') }}</dt><dd>{{ paise(page.summary.netConfirmed.amountPaise) }}</dd></div>
         <div data-testid="money-settlement"><dt>{{ t('settlement') }}</dt>
           <dd><strong>{{ t('settlementUnavailable') }}</strong> — {{ t('settlementReason') }}</dd></div>
@@ -112,18 +114,28 @@
           <li class="money-row" data-testid="money-row" [attr.data-kind]="item.factKind" [attr.data-status]="item.status">
             <span class="money-row__head"><strong>{{ t('kind.' + item.factKind) }}</strong> ·
               {{ statusKey(item.status) | transloco }} · {{ paise(item.amountPaise) }} {{ item.currency }}</span>
-            <span><time [attr.datetime]="item.eventAt">{{ utc(item.eventAt) }}</time>
+            <span data-testid="money-row-evidence">
+              <time [attr.datetime]="item.eventAt">{{ t(eventKey(item), { at: utc(item.eventAt) }) }}</time>
+              @if (item.provenanceBasis) {
+                · <span data-testid="money-row-provenance">
+                  {{ t('provenance.' + item.provenanceBasis, { at: utc(item.provenanceAt) }) }}</span>
+              }
               @if (item.source) { · {{ t('source.' + item.source) }} }
               @if (item.shopCount !== null) { · {{ t('shops', { count: item.shopCount }) }} }
               @if (item.orderKind) { · {{ t('orderKind.' + item.orderKind) }} }
               @if (item.forecastEligible) { · <em data-testid="money-row-forecast">{{ t('forecastEligible') }}</em> }</span>
-            <span class="money-row__ids">{{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
+            <span class="money-row__ids">{{ t('factLabel') }} <code data-testid="money-row-fact">{{ item.factId }}</code> ·
+              {{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
               {{ t('orderLabel') }} <code>{{ item.orderId }}</code></span>
           </li>
-        } @empty { <li data-testid="money-empty">{{ t('empty') }}</li> }
+        } @empty {
+          @if (partial()) { <li data-testid="money-partial">{{ t('partial') }}</li> }
+          @else { <li data-testid="money-empty">{{ t('empty') }}</li> }
+        }
       </ul>
       @if (page.nextCursor) {
-        <button pButton type="button" data-testid="money-more" (click)="more()">{{ t('more') }}</button>
+        <button pButton type="button" data-testid="money-more" [disabled]="loadingMore()" [attr.aria-busy]="loadingMore()"
+          (click)="more()">{{ loadingMore() ? t('loadingMore') : t('more') }}</button>
       }
     </section>
   }

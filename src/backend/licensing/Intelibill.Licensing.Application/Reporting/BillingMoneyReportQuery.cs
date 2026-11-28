@@ -8,7 +8,7 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// <summary>
 /// Verified money for the whole provider or one account, in one repeatable-read transaction per page. The live
 /// grant is re-read under the identity → session lock order and must include Finance; the first page freezes the
-/// evaluation instant, and a later page restarts when any input at or before it changed.
+/// evaluation instant, and a later page restarts when any selected fact as of that instant changed.
 /// </summary>
 public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBillingMoneyReportReader reader,
     IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
@@ -23,9 +23,9 @@ public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBil
         CancellationToken ct) =>
         store.InReportingTransactionAsync<BillingMoneyReportV1>(async token =>
         {
-            var partitions = await ReportingReadScope.AuthorizeAsync(store, sessionClock, caller, token);
-            if (partitions.IsError) return partitions.Errors;
-            if (!partitions.Value.Contains(ReportingPartitions.Finance)) return MoneyReportErrors.FinanceDenied;
+            var grant = await ReportingReadScope.AuthorizeUntilAsync(store, sessionClock, caller, token);
+            if (grant.IsError) return grant.Errors;
+            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance)) return MoneyReportErrors.FinanceDenied;
             var selection = MoneyReportSelection.Parse(request);
             if (selection.IsError) return selection.Errors;
             var cursor = BillingMoneyReportCursor.Decode(protector, request.After, caller, selection.Value);
@@ -33,28 +33,30 @@ public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBil
             var s = selection.Value;
             var filter = new MoneyReportFilter(caller.AdminId, caller.SessionId, s.Account, s.Currency, s.From, s.To,
                 cursor.Value?.Cutoff ?? SubscriptionStatusProjection.EvaluationInstant(statusClock));
-            var fence = await reader.ReadFenceAsync(filter, token);
-            if (cursor.Value is { } prior && prior.Fence != fence) return ReportingErrors.Restart;
-            var totals = await reader.ReadTotalsAsync(filter, token);
+            var read = await reader.ReadSelectionAsync(filter, token);
+            if (read.IsError) return read.Errors;
+            if (cursor.Value is { } prior && prior.Fence != read.Value.Fence) return ReportingErrors.Restart;
             var rows = await reader.ReadPageAsync(filter, cursor.Value?.Last, s.Limit + 1, token);
-            // A token that expired while the read waited never receives the finance facts it gathered.
-            if (sessionClock.GetUtcNow() >= caller.AccessExpiresAt) return AdminRefreshErrors.SessionEnded;
-            return Build(filter, s.Limit, fence, totals, rows);
+            if (rows.IsError) return rows.Errors;
+            // A session that ended while the read waited never receives the finance facts it gathered.
+            if (sessionClock.GetUtcNow() >= grant.Value.Deadline) return AdminRefreshErrors.SessionEnded;
+            return Build(filter, s.Limit, read.Value, rows.Value);
         }, ct);
 
-    private BillingMoneyReportV1 Build(MoneyReportFilter filter, int limit, string fence, IReadOnlyList<MoneyTotalRow> totals,
+    private BillingMoneyReportV1 Build(MoneyReportFilter filter, int limit, MoneySelectionRead read,
         IReadOnlyList<MoneyFactRow> rows)
     {
         var page = rows.Take(limit).ToArray();
         var next = rows.Count > page.Length
             ? new BillingMoneyReportCursor(1, filter.Admin, filter.Session, filter.Account, filter.Currency, filter.From,
-                filter.To, filter.Cutoff, fence, page[^1].EventAt, page[^1].FactKind, page[^1].FactId).Encode(protector)
+                filter.To, filter.Cutoff, read.Fence, page[^1].EventAt, page[^1].FactKind, page[^1].FactId).Encode(protector)
             : null;
         return new(ReportingPartitions.SchemaVersion, filter.Account is null ? "Provider" : "Account", filter.Account,
-            filter.Currency, filter.From, filter.To, filter.Cutoff, Summarize(totals), [.. page.Select(Item)], next);
+            filter.Currency, filter.From, filter.To, filter.Cutoff, Summarize(read.Totals), [.. page.Select(Item)], next);
     }
 
-    internal static MoneySummaryV1 Summarize(IReadOnlyList<MoneyTotalRow> totals)
+    /// <summary>Exact totals of widened per-status sums; no section can overflow a 64-bit integer.</summary>
+    public static MoneySummaryV1 Summarize(IReadOnlyList<MoneyTotalRow> totals)
     {
         var gross = Sum(totals, Receipt, null);
         var refunds = Sum(totals, Refund, Confirmed);
@@ -67,13 +69,13 @@ public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBil
             new(ConditionalForecastV1.IfOpenOrdersPaidInFull, open.Count, Paise(open.Amount)));
     }
 
-    private static (int Count, long Amount) Sum(IReadOnlyList<MoneyTotalRow> totals, string kind, string? status)
+    private static (int Count, decimal Amount) Sum(IReadOnlyList<MoneyTotalRow> totals, string kind, string? status)
     {
         var rows = totals.Where(row => row.FactKind == kind && (status is null || row.Status == status)).ToArray();
         return (rows.Sum(row => row.Count), rows.Sum(row => row.AmountPaise));
     }
 
-    private static MoneyTotalV1 Total((int Count, long Amount) total) => new(Paise(total.Amount), total.Count);
+    private static MoneyTotalV1 Total((int Count, decimal Amount) total) => new(Paise(total.Amount), total.Count);
 
     private static MoneyStatusTotalV1 Status(MoneyTotalRow row) => new(row.Status, row.Count, Paise(row.AmountPaise));
 
@@ -82,5 +84,5 @@ public sealed class BillingMoneyReportQuery(ISubscriptionStatusStore store, IBil
             row.Currency, row.Source, row.ProvenanceAt, row.ProvenanceBasis, row.OrderKind, row.ExpiresAt, row.ShopCount,
             row.FactKind == Order && row.Status == Open);
 
-    private static string Paise(long amount) => amount.ToString(CultureInfo.InvariantCulture);
+    private static string Paise(decimal amount) => decimal.Truncate(amount).ToString("0", CultureInfo.InvariantCulture);
 }

@@ -34,9 +34,9 @@ per shop), confirmed refunds (booked once at the first independently read `Confi
 confirmations, refunds not yet confirmed, accepted unpaid orders and a conditional forecast labelled
 `IfOpenOrdersPaidInFull`. Bank settlement is always `{status: "Unavailable", amountPaise: null}`: no settlement source
 exists, and gateway capture is not settlement. Trials, complimentary grants and access effects contribute nothing.
-Amounts are exact paise strings. Reads go only through the `billing_money_facts` / `billing_money_fence` `SECURITY
-DEFINER` entry points; deployments must grant the runtime login `EXECUTE` on both after migrating (see
-`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/billing-money-report-v1.json`.
+Amounts are exact paise strings (totals keep PostgreSQL's widened sums). Reads go only through the
+`billing_money_facts` `SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after
+migrating (see `scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/billing-money-report-v1.json`.
 
 ## Runtime configuration
 

@@ -331,6 +331,24 @@
       "Open": "ખુલ્લો",
       "VerificationPending": "ચુકવણીની ચકાસણી થઈ રહી છે",
       "Expired": "ક્વોટની મુદત પૂરી"
+    },
+    "navLabel": "નાણાં અહેવાલ",
+    "loadingMore": "વધુ તથ્યો લોડ થઈ રહ્યા છે…",
+    "partial": "અત્યાર સુધી લોડ થયેલાં પાનાંમાં મેળ ખાતાં તથ્યો નથી. શોધ ચાલુ રાખવા વધુ તથ્યો બતાવો.",
+    "factLabel": "સંદર્ભ",
+    "eventAt": {
+      "Receipt": "ચકાસાયેલ {{at}}",
+      "Refund": "વિનંતી કરાઈ {{at}}",
+      "RefundConfirmed": "પુષ્ટિ થઈ {{at}}",
+      "Order": "સ્વીકારાયેલ {{at}}"
+    },
+    "provenance": {
+      "ProviderCapture": "પ્રદાતા કેપ્ચર {{at}}",
+      "ObservedAtVerification": "કેપ્ચર સમય જણાવાયો નથી; ચકાસણી વખતે જોયું {{at}}",
+      "ManualReceived": "પ્રાપ્ત {{at}}",
+      "RequestedAmount": "વિનંતી કરેલી રકમ, વિનંતી {{at}}",
+      "ApprovedAmount": "મંજૂર રકમ, નિર્ણય {{at}}",
+      "FrozenFullPrice": "નિશ્ચિત પૂર્ણ કિંમત, {{at}} સુધી ચૂકવી શકાય"
     }
   }
 }

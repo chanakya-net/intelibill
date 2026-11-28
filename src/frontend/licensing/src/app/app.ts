@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormSectionStylesComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { filter, map, startWith } from 'rxjs';
 import { AdminSessionService } from './features/auth/admin-session.service';
@@ -9,6 +10,8 @@ import { devicePermitReaders } from './features/accounts/device-permit-api.servi
 
 interface NavItem {
   readonly label: string;
+  /** Transloco key for a localized label; `label` stays the untranslated fallback. */
+  readonly labelKey?: string;
   readonly route: string;
   readonly icon: string;
   readonly exact?: boolean;
@@ -23,7 +26,7 @@ const statusReaderGrants = ['support', 'billing', 'licensing-manager'] as const;
 
 @Component({
   selector: 'adm-root',
-  imports: [ButtonDirective, FormSectionStylesComponent, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [ButtonDirective, FormSectionStylesComponent, RouterLink, RouterLinkActive, RouterOutlet, TranslocoPipe],
   styleUrl: './app.css',
   template: `
     <ib-form-section-styles />
@@ -63,7 +66,7 @@ const statusReaderGrants = ['support', 'billing', 'licensing-manager'] as const;
                     (click)="closeMobileNav()"
                   >
                     <i class="pi" [class]="item.icon" aria-hidden="true"></i>
-                    <span>{{ item.label }}</span>
+                    <span>{{ item.labelKey ? (item.labelKey | transloco) : item.label }}</span>
                   </a>
                 }
               </div>
@@ -193,7 +196,7 @@ export class App {
     if (has('billing')) {
       commercial.push({ label: 'Payments', route: '/payments', icon: 'pi-wallet', exact: true });
       commercial.push({ label: 'Funds Review', route: '/payments/review', icon: 'pi-check-circle' });
-      commercial.push({ label: 'Money Report', route: '/reports/money', icon: 'pi-chart-bar' });
+      commercial.push({ label: 'Money Report', labelKey: 'moneyReport.navLabel', route: '/reports/money', icon: 'pi-chart-bar' });
     }
     if (has('licensing-manager')) {
       commercial.push({ label: 'Catalogue', route: '/catalogue', icon: 'pi-tags' });

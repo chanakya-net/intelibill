@@ -580,8 +580,6 @@ The contract in `tests/contracts/licensing/provider-routing-v1.json` and P0310 t
 
 P03-10 acceptance uses the isolated `intelibill-p0310` Compose project (and its test-only suffixes). The harness admits this namespace under the same model, mount and ownership guards as its original P01-05 projects; it never targets the default developer stack.
 
-P07 slices use isolated `intelibill-p07NN[-suffix]` Compose projects (for example `intelibill-p0705-fresh` for the P07-05 fresh-volume migration and runtime-grant check) under the same guards.
-
 ## P03-11 — Immutable payment confirmations
 
 New online verification and full manual confirmation freeze one `payment-confirmation/1` snapshot per receipt inside the existing account-locked transaction, including a receipt held for review. Replay and access restoration never reissue it. Failed/unverified captures get no confirmation. The SQL-owned table has forced RLS, source uniqueness, exact-source guards and retained-row/table triggers; EF's model remains unchanged. Downgrade refuses once confirmations exist. Keep schema and facts on rollback.

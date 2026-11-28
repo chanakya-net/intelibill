@@ -30,7 +30,7 @@ public sealed partial class P0705Tests
         Assert.Equal(1L, await fixture.CountAsync("payment_events", "kind = 'VerificationRequested'"));
         Assert.Equal(4L, await fixture.CountAsync("checkout_orders"));
         Assert.Equal(3L, await fixture.CountAsync("checkout_order_acceptances"));
-        using var billing = await P0306Tests.SignInBillingAsync(fixture.Checkout);
+        using var billing = await SeededBillingAsync(fixture);
         var full = Window(Instant.AddDays(-1), Instant.AddDays(1));
 
         var now = await ReadReportAsync(billing, full);

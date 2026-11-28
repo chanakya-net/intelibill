@@ -17,14 +17,15 @@ public sealed partial class P0705Tests
     {
         await using var fixture = await P0609Tests.StartAsync(database, Instant);
         var (first, request, _, _) = await RequestedAsync(fixture, 6000);
-        using var billing = await P0306Tests.SignInBillingAsync(fixture.Checkout);
+        var second = await fixture.PackageAsync(1, ["Second Account Branch"]);
+        var third = await fixture.PackageAsync(1, ["Backdated Branch"]);
+        using var billing = await SeededBillingAsync(fixture);
         var path = RequestPath(first.Account, request);
         var review = await PreviewAsync(billing, first.Account, request, 4500, "Preserve");
         await ReadAsync(await ApproveAsync(billing, first.Account, request, Command(review, 4500, "Preserve")), HttpStatusCode.Created);
         using (var timeout = await P0212Fixture.PostAsync(billing, path + "/simulator", new { outcome = "Timeout" }))
             Assert.Equal(HttpStatusCode.OK, timeout.StatusCode);
         await P0610Tests.PumpRefundsAsync(fixture);
-        var second = await fixture.PackageAsync(1, ["Second Account Branch"]);
         await PurchaseAsync(second, "Month");
         var full = Window(Instant.AddDays(-1), Instant.AddDays(1));
 
@@ -36,7 +37,8 @@ public sealed partial class P0705Tests
         Assert.Equal(again.GetProperty("items").GetRawText(), repeat.GetProperty("items").GetRawText());
         Assert.Equal(page.GetProperty("summary").GetRawText(), repeat.GetProperty("summary").GetRawText());
         Assert.Equal(page.GetProperty("evaluatedAt").GetString(), repeat.GetProperty("evaluatedAt").GetString());
-        await AssertForeignCursorsAsync(billing, cursor, first.Account);
+        await AssertForeignCursorsAsync(fixture, billing, cursor, first.Account);
+        await AssertAccountScopesAsync(fixture, billing, first.Account, second.Account);
 
         // Confirmed after the frozen cutoff: the walk stays on its snapshot and still sees the refund as unknown.
         fixture.At(Instant.AddMinutes(2));
@@ -56,7 +58,6 @@ public sealed partial class P0705Tests
         fixture.At(Instant.AddMinutes(4));
         var stale = (await ReadReportAsync(billing, full + "&limit=1")).GetProperty("nextCursor").GetString()!;
         fixture.At(Instant.AddMinutes(3));
-        var third = await fixture.PackageAsync(1, ["Backdated Branch"]);
         await PurchaseAsync(third, "Month");
         await AssertRefusedAsync(billing, full + "&limit=1&after=" + stale, HttpStatusCode.Conflict, "Reporting.Restart");
     }
@@ -76,7 +77,9 @@ public sealed partial class P0705Tests
         return rows;
     }
 
-    private static async Task AssertForeignCursorsAsync(P0110CookieBrowser billing, string cursor, Guid account)
+    /// <summary>Another selection, account, tampered token or another session of the same operator is refused.</summary>
+    private static async Task AssertForeignCursorsAsync(P0308Fixture fixture, P0110CookieBrowser billing, string cursor,
+        Guid account)
     {
         await AssertRefusedAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(2)) + "&after=" + cursor,
             HttpStatusCode.BadRequest, "Reporting.InvalidPage");
@@ -84,6 +87,29 @@ public sealed partial class P0705Tests
             HttpStatusCode.BadRequest, "Reporting.InvalidPage");
         await AssertRefusedAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(1)) + "&after=" + cursor[..^4] + "AAAA",
             HttpStatusCode.BadRequest, "Reporting.InvalidPage");
+        using var other = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(fixture.Checkout.Trial.CatalogueManagerSeed!);
+        await AssertRefusedAsync(other, Window(Instant.AddDays(-1), Instant.AddDays(1)) + "&limit=1&after=" + cursor,
+            HttpStatusCode.BadRequest, "Reporting.InvalidPage");
+    }
+
+    /// <summary>Each account's totals reconcile with its own complete drill-down and never include the other account.</summary>
+    private static async Task AssertAccountScopesAsync(P0308Fixture fixture, P0110CookieBrowser billing, Guid refunded,
+        Guid other)
+    {
+        foreach (var account in new[] { refunded, other })
+        {
+            var scoped = await WalkAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(1)) + $"&accountId={account:D}",
+                await ReadReportAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(1)) + $"&accountId={account:D}&limit=1"));
+            Assert.All(scoped, row => Assert.Equal(account, row.GetProperty("accountId").GetGuid()));
+            var paid = (long)(await fixture.ScalarAsync($"SELECT amount_paise FROM verified_payments WHERE account_id = '{account:D}'"))!;
+            var report = await ReadReportAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(1)) + $"&accountId={account:D}");
+            AssertNet(report, paid, 0, paid);
+            Assert.Equal(1, report.GetProperty("summary").GetProperty("verifiedGross").GetProperty("count").GetInt32());
+            Assert.Equal(account == refunded ? 2 : 1, scoped.Count);
+            var uncertain = report.GetProperty("summary").GetProperty("uncertainRefunds");
+            Assert.Equal(account == refunded ? 1 : 0, uncertain.GetArrayLength());
+            Assert.Equal("0", Paise(report.GetProperty("summary"), "unpaidOrders"));
+        }
     }
 
     private static string Key(JsonElement row) =>
