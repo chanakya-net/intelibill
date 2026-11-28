@@ -21,7 +21,9 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
 `GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` explain current
 access, the next exact change, immutable commercial/restriction/closure decisions and merchant propagation from
 licensing facts only, filtered by the live provider grant, with integrity-protected cursors checked after
-authorization. See the architecture note and
+authorization. The overview names the current agreement decisions. Timeline rows identify the affected shop bindings
+and their receipt status. Billing can follow financial references, and Licensing Managers can review coverage transfers
+and replacement exceptions. See the architecture note and
 `tests/contracts/licensing/access-reporting-v1.json`.
 
 ## Runtime configuration

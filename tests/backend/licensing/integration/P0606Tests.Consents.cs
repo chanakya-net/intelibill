@@ -118,10 +118,11 @@ public sealed partial class P0606Tests
 
     internal static async Task<(Guid ExceptionId, JsonElement Created)> CreateExceptionAsync(Package p, Guid term, Guid key,
         DateTimeOffset earlyStart, DateTimeOffset paidCutover, string disposition, DateTimeOffset? observedPermitDeadline,
-        Guid? outgoing = null, Guid? incoming = null)
+        Guid? outgoing = null, Guid? incoming = null, int memberAllowance = 5)
     {
         using var response = await p.Payer.Client.PostAsJsonAsync(PathFor(p, term),
-            BuildRequest(p, key, earlyStart, paidCutover, disposition, observedPermitDeadline, outgoing, incoming));
+            BuildRequest(p, key, earlyStart, paidCutover, disposition, observedPermitDeadline, outgoing, incoming,
+                memberAllowance: memberAllowance));
         var raw = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, raw);
         var body = JsonSerializer.Deserialize<JsonElement>(raw);
@@ -139,12 +140,12 @@ public sealed partial class P0606Tests
 
     internal static async Task<Guid> CreateConsentedExceptionAsync(P0308Fixture f, Package p, Guid term,
         DateTimeOffset earlyStart, DateTimeOffset paidCutover, string disposition, DateTimeOffset? observedPermitDeadline,
-        P0209Fixture.Merchant? outgoingShop = null, P0209Fixture.Merchant? incomingShop = null)
+        P0209Fixture.Merchant? outgoingShop = null, P0209Fixture.Merchant? incomingShop = null, int memberAllowance = 5)
     {
         var outShop = outgoingShop ?? p.Shops[2];
         var inShop = incomingShop ?? p.Shops[3];
         var (id, _) = await CreateExceptionAsync(p, term, Guid.NewGuid(), earlyStart, paidCutover, disposition,
-            observedPermitDeadline, outShop.ShopId, inShop.ShopId);
+            observedPermitDeadline, outShop.ShopId, inShop.ShopId, memberAllowance);
         await GrantAndAcceptAsync(outShop.Client, OwnerConsentPath(p, outShop.ShopId, id));
         await GrantAndAcceptAsync(inShop.Client, OwnerConsentPath(p, inShop.ShopId, id));
         await f.Checkout.Delivery.DrainAsync(false);

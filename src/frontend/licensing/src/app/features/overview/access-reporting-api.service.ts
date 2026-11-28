@@ -5,7 +5,8 @@ import type { Observable } from 'rxjs';
 /** Grants that may open the access overview; the server still decides every section on each read. */
 export const reportingReaders = ['support', 'billing', 'licensing-manager', 'security-administrator'] as const;
 
-export type ReportingPartition = 'Access' | 'Commercial' | 'Restrictions' | 'Closures' | 'Devices' | 'Propagation';
+export type ReportingPartition = 'Access' | 'Commercial' | 'Finance' | 'CoverageReview'
+  | 'Restrictions' | 'Closures' | 'Devices' | 'Propagation';
 
 export interface NextChange {
   readonly at: string | null;
@@ -34,6 +35,7 @@ export interface AgreementBasis {
 export interface SubscriptionRevision {
   readonly source: string;
   readonly termId: string;
+  readonly decisions: readonly { source: string; id: string; revision: number }[];
   readonly cancellationId?: string;
   readonly cancellationRevision?: number;
 }
@@ -110,11 +112,13 @@ export interface TimelineItem {
   readonly termId?: string;
   readonly mode?: string;
   readonly relatedId?: string;
+  readonly exceptionId?: string;
+  readonly receipts?: readonly { shopId: string; affiliationId: string; state: string; appliedAt: string | null }[];
   readonly commercial?: {
-    readonly orderId: string | null;
+    readonly orderId?: string | null;
     readonly pricePaise?: number | null;
     readonly currency?: string | null;
-    readonly refundRequestId: string | null;
+    readonly refundRequestId?: string | null;
   };
 }
 

@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { type Observable, firstValueFrom, map } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
@@ -29,7 +29,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-account-timeline-page',
-  imports: [RouterLink, ButtonDirective, TranslocoPipe],
+  imports: [RouterLink, ButtonDirective, TranslocoDirective, TranslocoPipe],
   templateUrl: './account-timeline-page.component.html',
   styleUrls: ['../form-page.css', './account-timeline-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,9 +44,10 @@ export class AccountTimelinePageComponent {
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
   private readonly params = toSignal(this.route.paramMap.pipe(map(value => value.get('accountId') ?? '')), { initialValue: '' });
-  private readonly queries = toSignal(this.route.queryParamMap.pipe(map(value => value.get('shop') ?? '')), { initialValue: '' });
-  protected readonly account = computed(() => uuid.test(this.params()) ? this.params().toLowerCase() : null);
-  protected readonly shop = computed(() => uuid.test(this.queries()) ? this.queries().toLowerCase() : null);
+  private readonly queries = toSignal(this.route.queryParamMap.pipe(map(value => value.get('shop'))), { initialValue: null });
+  protected readonly account = computed(() => uuid.test(this.params())
+    && (this.queries() === null || this.shop() !== null) ? this.params().toLowerCase() : null);
+  protected readonly shop = computed(() => uuid.test(this.queries() ?? '') ? this.queries()!.toLowerCase() : null);
   protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
     && this.session.capabilities().some(grant => (reportingReaders as readonly string[]).includes(grant)));
   protected readonly overview = signal<AccessOverview | null>(null);
@@ -61,6 +62,8 @@ export class AccountTimelinePageComponent {
   protected readonly ist = formatIstExact;
   protected readonly inr = formatInr;
   private generation = 0;
+  private authority: string | null = null;
+  private retried = false;
   private pending = 0;
 
   constructor() {
@@ -99,7 +102,7 @@ export class AccountTimelinePageComponent {
     if (account) void this.readOverview(this.generation, account, this.shop(), null);
   }
 
-  /** Appends the next fenced timeline page; a changed history asks for an explicit restart instead. */
+  /** Appends the next fenced timeline page; a changed fence reauthorizes both sections. */
   protected more() {
     const [account, after, generation] = [this.account(), this.timelineNext(), this.generation];
     if (!account || !after) return;
@@ -107,7 +110,7 @@ export class AccountTimelinePageComponent {
   }
 
   protected rowLinks(item: TimelineItem): WorkflowLink[] {
-    return timelineLinks(item, this.session.capabilities(), this.account());
+    return timelineLinks(item, this.session.capabilities(), this.account(), this.overview()?.partitions ?? []);
   }
 
   protected shopName(id: string) {
@@ -122,7 +125,8 @@ export class AccountTimelinePageComponent {
     return `reporting.trading${item.trading}`;
   }
 
-  private load(account: string | null, shop: string | null) {
+  private load(account: string | null, shop: string | null, retried = false) {
+    this.retried = retried;
     const generation = ++this.generation;
     this.clear();
     const authenticated = this.session.state() === 'authenticated';
@@ -140,12 +144,11 @@ export class AccountTimelinePageComponent {
       const result = await this.attempt(() => this.api.overview(account, shop, after));
       if (generation !== this.generation) return;
       if (result.ok) {
+        if (!this.acceptAuthority(result.value.partitions)) return;
         this.overview.set(result.value);
         this.laterPage.set(after !== null);
         this.outcome.set('idle');
-      } else if (result.code === 409) {
-        // The roster changed since the first page: show the first page, evaluated now, instead of mixing instants.
-        await this.readOverview(generation, account, shop, null);
+        if (this.timelineOutcome() === 'idle') this.retried = false;
       } else this.refuse(result.code, this.outcome);
     } finally {
       done();
@@ -178,14 +181,40 @@ export class AccountTimelinePageComponent {
   }
 
   private acceptTimeline(page: AccountTimeline, append: boolean) {
+    if (!this.acceptAuthority(page.partitions)) return;
     this.items.set(append ? [...this.items(), ...page.items] : page.items);
     this.timelineNext.set(page.nextCursor);
     this.timelineOutcome.set('idle');
+    if (this.outcome() === 'idle') this.retried = false;
+  }
+
+  private acceptAuthority(partitions: readonly string[]) {
+    const key = [...partitions].sort().join('|');
+    if (this.authority === null || key === this.authority) {
+      this.authority = key;
+      return true;
+    }
+    this.restart();
+    return false;
+  }
+
+  private restart() {
+    if (!this.retried) {
+      this.load(this.account(), this.shop(), true);
+      return;
+    }
+    this.generation++;
+    this.clear();
+    this.outcome.set('restart');
   }
 
   private refuse(code: number, target: { set(value: Outcome): void }) {
+    if (code === 409) {
+      this.restart();
+      return;
+    }
     const outcome: Outcome = code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing'
-      : code === 409 ? 'restart' : 'unavailable';
+      : 'unavailable';
     target.set(outcome);
     if (code === 401 || code === 403) {
       this.generation++;
@@ -195,6 +224,7 @@ export class AccountTimelinePageComponent {
   }
 
   private clear() {
+    this.authority = null;
     this.overview.set(null);
     this.laterPage.set(false);
     this.items.set([]);

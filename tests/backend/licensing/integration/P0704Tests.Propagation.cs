@@ -32,6 +32,9 @@ public sealed partial class P0704Tests
         await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: run.Clock.Now);
 
         var restriction = await P0404Tests.SuspendAsync(security, $"/api/admin/accounts/{run.Account:D}/restrictions", "Account", null);
+        var row = Single(await ItemsAsync(security, TimelinePath(run.Account)), "SuspensionRecorded", restriction);
+        var decision = Assert.Single(row.GetProperty("receipts").EnumerateArray());
+        Assert.Equal((run.Owner.ShopId, "Pending"), (decision.GetProperty("shopId").GetGuid(), decision.GetProperty("state").GetString()));
         var shop = await ShopAsync(security, run.Account);
         var pending = shop.GetProperty("propagation");
         Assert.Equal("Pending", pending.GetProperty("state").GetString());
@@ -46,6 +49,13 @@ public sealed partial class P0704Tests
         // A disconnected device keeps its earlier permit: suspension saved is not suspension received.
         await AssertPermitAsync(security, run, permit, outstanding: 1, synchronized: null);
 
+        await run.Fixture.DrainAsync(source: true);
+        await run.DeliverAsync();
+        var delivered = Single(await ItemsAsync(security, TimelinePath(run.Account)), "SuspensionRecorded", restriction);
+        var receipt = Assert.Single(delivered.GetProperty("receipts").EnumerateArray());
+        Assert.Equal(decision.GetProperty("affiliationId").GetGuid(), receipt.GetProperty("affiliationId").GetGuid());
+        Assert.Equal("Acknowledged", receipt.GetProperty("state").GetString());
+        Assert.Equal(JsonValueKind.String, receipt.GetProperty("appliedAt").ValueKind);
         run.Clock.Now = permit.ValidUntil;
         await AssertPermitAsync(manager, run, permit, outstanding: 0, synchronized: null);
         await AssertLicensingOnlyAsync(run, manager, security);

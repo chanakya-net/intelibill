@@ -20,13 +20,16 @@ public sealed record DeviceWindowRow(Guid ShopId, int Devices, int OutstandingPe
 public sealed record TimelineRow(string Family, string Kind, Guid SourceId, DateTimeOffset RecordedAt,
     DateTimeOffset? EffectiveAt, DateTimeOffset? EndsAt, DateTimeOffset? PreviousEndsAt, string Scope, Guid[] ShopIds,
     string RevisionSource, long? Revision, Guid? TermId, string? Mode, Guid? RelatedId, Guid? OrderId, long? PricePaise,
-    string? Currency, Guid? RefundRequestId, string SortKey);
+    string? Currency, Guid? RefundRequestId, string SortKey, Guid? ExceptionId);
 
 /// <summary>Visible families and the fenced seek window; <c>Fence</c> null on the first page.</summary>
-public sealed record TimelineQuery(Guid Account, Guid? Shop, string[] Families, (DateTimeOffset At, string Key)? Fence,
+public sealed record TimelineQuery(Guid Account, Guid? Shop, string[] Families, string[] Partitions, (DateTimeOffset At, string Key)? Fence,
     (DateTimeOffset At, string Key)? After, int Take);
 
-public sealed record TimelineRead(IReadOnlyList<TimelineRow> Rows, long FenceCount);
+public sealed record TimelineRead(IReadOnlyList<TimelineRow> Rows, long FenceCount,
+    ILookup<Guid, DecisionReceiptV1> Receipts);
+
+public sealed record TermDecisionRow(Guid TermId, string Source, Guid Id, long Revision);
 
 /// <summary>Licensing-owned facts only, read under the account scope already set for the transaction.</summary>
 public interface IAccessReportingReader
@@ -37,6 +40,10 @@ public interface IAccessReportingReader
     Task<ReportingRoster?> ReadRosterAsync(Guid account, Guid? shop, Guid? afterShop, int take, CancellationToken ct);
 
     Task<IReadOnlyList<RestrictionRow>> ReadRestrictionsAsync(Guid account, Guid[] shops, CancellationToken ct);
+
+    Task<Guid?[]> ReadBlockedScopesAsync(Guid account, Guid[] shops, DateTimeOffset at, CancellationToken ct);
+
+    Task<TermDecisionRow[]> ReadAgreementDecisionsAsync(Guid account, Guid[] terms, CancellationToken ct);
 
     Task<IReadOnlyList<ClosureRow>> ReadClosuresAsync(Guid account, Guid[] shops, CancellationToken ct);
 

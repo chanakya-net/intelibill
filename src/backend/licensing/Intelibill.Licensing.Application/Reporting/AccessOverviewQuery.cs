@@ -49,7 +49,11 @@ public sealed class AccessOverviewQuery(ISubscriptionStatusStore store, IAccessR
         var page = request.Roster.Shops.Take(request.Limit).ToArray();
         var ids = page.Select(item => item.ShopId).ToArray();
         // Restrictions are always read: whether trading is blocked is safe to show; their detail is partitioned.
-        var restrictions = await reader.ReadRestrictionsAsync(request.Account, ids, ct);
+        var detailed = request.May(ReportingPartitions.Restrictions);
+        var restrictions = detailed ? await reader.ReadRestrictionsAsync(request.Account, ids, ct) : [];
+        var blockedScopes = detailed
+            ? restrictions.Where(row => row.EffectiveAt <= at).Select(row => row.ShopId).ToHashSet()
+            : (await reader.ReadBlockedScopesAsync(request.Account, ids, at, ct)).ToHashSet();
         var closures = request.May(ReportingPartitions.Closures) ? await reader.ReadClosuresAsync(request.Account, ids, ct) : [];
         var devices = request.May(ReportingPartitions.Devices)
             ? (await reader.ReadDevicesAsync(request.Account, ids, at, ct)).ToDictionary(row => row.ShopId) : [];
@@ -61,15 +65,36 @@ public sealed class AccessOverviewQuery(ISubscriptionStatusStore store, IAccessR
             var (status, change) = request.May(ReportingPartitions.Access)
                 ? await AgreementAsync(item.ShopId, at, request.May(ReportingPartitions.Commercial), ct) : (null, null);
             var applying = restrictions.Where(row => row.ShopId is null || row.ShopId == item.ShopId).ToArray();
-            items.Add(Shop(request, item, at, new(status, change, applying, closures.FirstOrDefault(row => row.ShopId == item.ShopId),
-                sync.GetValueOrDefault(item.ShopId), devices.GetValueOrDefault(item.ShopId))));
+            var facts = new ShopFacts(
+                status,
+                change,
+                applying,
+                closures.FirstOrDefault(row => row.ShopId == item.ShopId),
+                sync.GetValueOrDefault(item.ShopId),
+                devices.GetValueOrDefault(item.ShopId));
+            items.Add(Shop(request, item, at, blockedScopes.Contains(null) || blockedScopes.Contains(item.ShopId), facts));
         }
+        await AttachRevisionsAsync(request.Account, items, ct);
         var cursor = request.Roster.Shops.Count > page.Length
             ? new ReportingCursor(1, Kind, request.Account, request.Shop, request.Partitions, request.Roster.Fingerprint,
                 page[^1].ShopId).Encode(protector) : null;
         var closedAt = request.May(ReportingPartitions.Closures) ? await reader.ReadAccountClosedAtAsync(request.Account, ct) : null;
         return new(ReportingPartitions.SchemaVersion, request.Shop is null ? "Account" : "Shop", request.Account, request.Shop,
-            at, request.Partitions, AccountState(request, restrictions, closedAt, at), [.. items], cursor);
+            at, request.Partitions, AccountState(request, restrictions, closedAt, at, blockedScopes.Contains(null)), [.. items], cursor);
+    }
+
+    private async Task AttachRevisionsAsync(Guid account, List<ShopAccessV1> items, CancellationToken ct)
+    {
+        var terms = items.Select(shop => shop.Access?.TermId).OfType<Guid>().Distinct().ToArray();
+        if (terms.Length == 0) return;
+        var changes = (await reader.ReadAgreementDecisionsAsync(account, terms, ct))
+            .ToLookup(row => row.TermId, row => new AgreementDecisionV1(row.Source, row.Id, row.Revision));
+        for (var index = 0; index < items.Count; index++)
+        {
+            var shop = items[index];
+            if (shop.Access is not { Revision: { } revision } access) continue;
+            items[index] = shop with { Access = access with { Revision = revision with { Decisions = [.. changes[revision.TermId]] } } };
+        }
     }
 
     private async Task<(SubscriptionTermStatusV1? Status, NextChangeV1? Next)> AgreementAsync(Guid shop, DateTimeOffset at,
@@ -87,11 +112,11 @@ public sealed class AccessOverviewQuery(ISubscriptionStatusStore store, IAccessR
     /// Only causes the grant may see are named. Without the agreement and closure sections an unblocked shop is
     /// reported as <c>Unknown</c>, never <c>Allowed</c>, so commercial or closure state cannot be inferred.
     /// </summary>
-    private static ShopAccessV1 Shop(Request request, RosterShop item, DateTimeOffset at, ShopFacts facts)
+    private static ShopAccessV1 Shop(Request request, RosterShop item, DateTimeOffset at, bool restricted, ShopFacts facts)
     {
         var blocked = new List<string>();
         if (request.May(ReportingPartitions.Access) && !AgreementBasis.AllowsTrading(facts.Status)) blocked.Add("Agreement");
-        if (facts.Restrictions.Any(row => row.EffectiveAt <= at)) blocked.Add("Restriction");
+        if (restricted) blocked.Add("Restriction");
         if (facts.Closure is not null) blocked.Add("Closure");
         var known = request.May(ReportingPartitions.Access) && request.May(ReportingPartitions.Closures);
         var trading = blocked.Count > 0 ? "Blocked" : known ? "Allowed" : "Unknown";
@@ -107,11 +132,11 @@ public sealed class AccessOverviewQuery(ISubscriptionStatusStore store, IAccessR
     }
 
     private static AccountRestrictionStateV1 AccountState(Request request, IReadOnlyList<RestrictionRow> restrictions,
-        DateTimeOffset? closedAt, DateTimeOffset at)
+        DateTimeOffset? closedAt, DateTimeOffset at, bool blocked)
     {
         var account = restrictions.Where(row => row.ShopId is null).ToArray();
         return new(request.May(ReportingPartitions.Restrictions) ? [.. account.Select(row => Restriction(row, at))] : null,
-            account.Any(row => row.EffectiveAt <= at), closedAt);
+            blocked, closedAt);
     }
 
     private static RestrictionFactV1 Restriction(RestrictionRow row, DateTimeOffset at) =>

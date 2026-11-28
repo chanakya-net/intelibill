@@ -212,7 +212,7 @@
     @if (selected(); as account) {
       <p class="ib-panel">
         <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'timeline']" data-testid="account-timeline-link">
-          Open the account access timeline
+          {{ 'reporting.title' | transloco }}
         </a>
       </p>
       @if (mayRead()) {

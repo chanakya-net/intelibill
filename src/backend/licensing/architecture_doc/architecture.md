@@ -185,7 +185,7 @@ They never call the merchant service or read merchant tables.
 
 - **Authority**: `ReportingReadScope` re-reads the identity and session under the identity → session lock inside the
   response's transaction and derives sections from the live grant: Access (Support, Billing, Licensing Manager),
-  Commercial (Billing, Licensing Manager), Restrictions (Support, Security Administrator), Closures (Support, Billing,
+  Commercial (Billing, Licensing Manager), Finance (Billing), CoverageReview (Licensing Manager), Restrictions (Support, Security Administrator), Closures (Support, Billing,
   Licensing Manager), Devices (Support, Licensing Manager, Security Administrator) and Propagation (all four).
   Platform Owner alone gets 403; an unrelated account or shop gets 404. Authorization runs first: an ended session
   (401) or missing grant (403) is answered before `limit` or `after` is judged. Ungranted fields are omitted, not
@@ -201,7 +201,9 @@ They never call the merchant service or read merchant tables.
   which basis, state or term change (`AgreementBasis`), unreleased account and shop restrictions beside the agreement,
   closure on the exact affiliation, desired versus merchant-acknowledged entitlement heads with licensing and merchant
   times, and device permit windows aggregated over every bound observation. Grace end is labelled as a computed
-  boundary. An agreement change never acknowledges or releases a restriction.
+  boundary. The overview evaluates every distinct future candidate in order until it finds an actual change.
+  An agreement revision carries the immutable identity and native revision of each decision that supplies its terms.
+  A suspension or delivery receipt advances its own revision independently.
   - `nextChange` is about the agreement only; a scheduled restriction appears in the Restrictions section with its
     `effectiveAt` and `inForce`, never in `nextChange`. Candidates include term, grant, predecessor, `PaidFrom`,
     handoff, extension, refund and trial-conversion boundaries; any candidate that would change the evaluation, or a
@@ -216,10 +218,13 @@ They never call the merchant service or read merchant tables.
   scheduled cancellations and withdrawals, refund access decisions, paid-slot handoffs, coverage transfers out
   (source: consume receipt, source term) and in (destination: the carried window only, no source term, order or
   price), applied capacity increases (`consume_event` as non-financial `sourceId`, `verified_payments`/`manual_payment_receipts`
-  funding timestamps, `target_revision`, order ID only under Commercial), suspensions, releases, closures and reopenings, each with
+  funding timestamps, `target_revision`, Billing-only order ID), suspensions, releases, closures and reopenings, each with
   its own revision namespace and retained shop roster. A term's roster includes its fulfilment shops, assigned
-  affiliations and shops a P06 handoff moved its slot onto. A refund decision's approval reference (`relatedId`) is
-  returned only with the Commercial section. Pages are ordered by
+  affiliations and shops a P06 handoff moved its slot onto. Capacity decisions use the order roster frozen in the
+  verified payment confirmation. Cancellations use their retained target rows, including on withdrawal.
+  Only Billing receives the order, refund request and approval IDs. Amount and currency remain available to Licensing Managers.
+  Each restriction or closure row carries receipt annotations for its affected affiliations. The signed revision and
+  decision cycle determine application. A later closure cycle cannot acknowledge an earlier closure or reopening. Pages are ordered by
   `(recorded_at, kind:source_id)` descending; the cursor pins the first page's greatest key and the visible count at
   or below it, so later facts wait for a refresh and a backdated fact forces `Reporting.Restart`.
 - **Contract**: `tests/contracts/licensing/access-reporting-v1.json`.

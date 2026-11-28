@@ -12,6 +12,8 @@ public static class ReportingPartitions
 {
     public const string Access = "Access";
     public const string Commercial = "Commercial";
+    public const string Finance = "Finance";
+    public const string CoverageReview = "CoverageReview";
     public const string Restrictions = "Restrictions";
     public const string Closures = "Closures";
     public const string Devices = "Devices";
@@ -52,7 +54,10 @@ public sealed record AgreementBasisV1(string State, string? Basis, string Eviden
 /// <summary>Source-qualified agreement revision: the term identity plus its own retained change revisions.</summary>
 public sealed record SubscriptionRevisionV1(string Source, Guid TermId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? CancellationId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? CancellationRevision);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? CancellationRevision,
+    AgreementDecisionV1[] Decisions);
+
+public sealed record AgreementDecisionV1(string Source, Guid Id, long Revision);
 
 /// <summary><c>At</c> is null when the next change needs an operator decision and has no predicted time.</summary>
 public sealed record NextChangeV1(DateTimeOffset? At, string[] Causes, string? StateAfter, string? BasisAfter);
@@ -90,10 +95,18 @@ public sealed record TimelineItemV1(string Family, string Kind, Guid SourceId, D
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TermId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mode,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RelatedId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ExceptionId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DecisionReceiptV1[]? Receipts,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimelineCommercialV1? Commercial);
 
-/// <summary>Finance references, returned only with the Commercial section.</summary>
-public sealed record TimelineCommercialV1(Guid? OrderId, long? PricePaise, string? Currency, Guid? RefundRequestId);
+public sealed record DecisionReceiptV1(Guid ShopId, Guid AffiliationId, string State, DateTimeOffset? AppliedAt);
+
+/// <summary>Frozen prices for commercial readers and payment operation references for Billing.</summary>
+public sealed record TimelineCommercialV1(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? OrderId,
+    long? PricePaise,
+    string? Currency,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? RefundRequestId);
 
 public static class ReportingErrors
 {

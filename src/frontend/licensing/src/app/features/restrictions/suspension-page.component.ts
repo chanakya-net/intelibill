@@ -76,7 +76,7 @@ export class SuspensionPageComponent {
   /** A validated account and optional shop from a linked workflow fill the form only; nothing is previewed or sent. */
   private preselect(linked: ParamMap | undefined): void {
     const [account, shop] = [linked?.get('account') ?? '', linked?.get('shop') ?? ''];
-    if (!uuid.test(account)) return;
+    if (!uuid.test(account) || (linked?.has('shop') && !uuid.test(shop))) return;
     this.form.controls.accountId.setValue(account.toLowerCase());
     if (!this.canSuspend()) return;
     this.form.patchValue(uuid.test(shop) ? { scope: 'Shop', shopId: shop.toLowerCase() } : { scope: 'Account' });

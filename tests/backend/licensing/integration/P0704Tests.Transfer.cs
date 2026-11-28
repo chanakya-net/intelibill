@@ -30,6 +30,9 @@ public sealed partial class P0704Tests
         await ApproveRefundAsync(s, request, seeds[MoveFinance]);
 
         var source = await ItemsAsync(manager, TimelinePath(s.Source.Account));
+        var refund = Assert.Single(source, row => Kind(row) == "RefundAccessDecided");
+        Assert.False(refund.TryGetProperty("relatedId", out _));
+        Assert.DoesNotContain(request.ToString("D"), refund.GetRawText(), StringComparison.OrdinalIgnoreCase);
         var outgoing = Assert.Single(source, row => Kind(row) == "CoverageTransferredOut");
         Assert.Equal((s.Term, "transfer-progress"), (outgoing.GetProperty("termId").GetGuid(),
             outgoing.GetProperty("revisionSource").GetString()));
@@ -46,6 +49,33 @@ public sealed partial class P0704Tests
         Assert.Equal(("Active", "Paid"), (carried.State, carried.Basis));
 
         await AssertRefundReferencesAsync(s, seeds, request);
+        await AssertFinanceGrantChangeAsync(s, seeds[MoveManager], request, doc.Order);
+    }
+
+    private static async Task AssertFinanceGrantChangeAsync(P0607aTests.Scenario s, string seed, Guid refund, Guid order)
+    {
+        var account = s.Source.Account;
+        var catalogue = s.F.Checkout.Trial.Catalogue;
+        using var platform = await catalogue.SignInOwnerAsync();
+        await P0206Fixture.GrantAsync(platform, MoveManager, "billing", "licensing-manager");
+        using var combined = await catalogue.SignInOperatorAsync(seed, MoveManager);
+        var full = await ItemsAsync(combined, TimelinePath(account));
+        var paid = Assert.Single(full, row => Kind(row) == "PaidTermRecorded" && Id(row) == s.Term);
+        Assert.Equal(order, paid.GetProperty("commercial").GetProperty("orderId").GetGuid());
+        var decided = Assert.Single(full, row => Kind(row) == "RefundAccessDecided");
+        Assert.Equal(refund, decided.GetProperty("commercial").GetProperty("refundRequestId").GetGuid());
+        var (_, cursor) = await PageAsync(combined, TimelinePath(account, query: "limit=1"));
+        Assert.NotNull(cursor);
+
+        await P0206Fixture.GrantAsync(platform, MoveManager, "licensing-manager");
+        using var manager = await catalogue.SignInOperatorAsync(seed, MoveManager);
+        using var continuation = await manager.SendAsync(HttpMethod.Get, TimelinePath(account, query: After(cursor!, 1)));
+        Assert.Equal(HttpStatusCode.Conflict, continuation.StatusCode);
+        var narrowed = await ItemsAsync(manager, TimelinePath(account));
+        var price = Assert.Single(narrowed, row => Kind(row) == "PaidTermRecorded" && Id(row) == s.Term).GetProperty("commercial");
+        Assert.True(price.GetProperty("pricePaise").GetInt64() > 0);
+        Assert.False(price.TryGetProperty("orderId", out _));
+        Assert.DoesNotContain(refund.ToString("D"), JsonSerializer.Serialize(narrowed), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Support reads the access decision; only Billing receives its approval and refund references.</summary>

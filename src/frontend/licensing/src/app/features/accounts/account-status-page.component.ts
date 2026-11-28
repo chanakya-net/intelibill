@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import type { Subscription } from 'rxjs';
 import { AccountStatusApi, type AccountStatus, type ProviderClosure, basisLabels, formatIst, formatIstExact, stateLabels, statusReaders } from './account-status-api.service';
@@ -21,8 +22,8 @@ const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
  */
 @Component({
   selector: 'adm-account-status-page',
-  imports: [ButtonDirective, RouterLink, ComplimentaryGrantComponent, TrialExtensionComponent, AccountCancellationDetailComponent,
-    DevicePermitPanelComponent, NotificationPreviewComponent],
+  imports: [TranslocoPipe, ButtonDirective, RouterLink, ComplimentaryGrantComponent, TrialExtensionComponent,
+    AccountCancellationDetailComponent, DevicePermitPanelComponent, NotificationPreviewComponent],
   templateUrl: './account-status-page.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

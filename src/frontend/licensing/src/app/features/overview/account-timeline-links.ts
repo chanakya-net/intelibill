@@ -14,7 +14,7 @@ export function workflowLinks(overview: AccessOverview | null, grants: readonly 
   const links: WorkflowLink[] = [];
   if (has('Restrictions') && grants.some(grant => grant === 'support' || grant === 'security-administrator'))
     links.push({ key: 'restrictions', path: '/restrictions', query: { account, ...(shop ? { shop } : {}) } });
-  if (has('Closures') && grants.includes('licensing-manager'))
+  if (has('CoverageReview') && grants.includes('licensing-manager'))
     links.push({ key: 'reopening', path: '/restrictions/reopening', query: { account } });
   links.push({ key: 'status', path: '/accounts', query: {} });
   return links;
@@ -35,6 +35,16 @@ export function refundLink(item: TimelineItem, grants: readonly string[], accoun
     : null;
 }
 
-export function timelineLinks(item: TimelineItem, grants: readonly string[], account: string | null): WorkflowLink[] {
-  return [paymentLink(item, grants, account), refundLink(item, grants, account)].filter(link => link !== null);
+export function timelineLinks(item: TimelineItem, grants: readonly string[], account: string | null,
+  partitions: readonly string[]): WorkflowLink[] {
+  if (!account) return [];
+  const links = partitions.includes('Finance')
+    ? [paymentLink(item, grants, account), refundLink(item, grants, account)].filter(link => link !== null) : [];
+  if (partitions.includes('CoverageReview') && grants.includes('licensing-manager')) {
+    if (item.kind === 'CoverageTransferredOut')
+      links.push({ key: 'transfer', path: `/accounts/${account}/coverage-transfers`, query: { transfer: item.sourceId } });
+    if (item.kind === 'CoverageHandoff' && item.exceptionId)
+      links.push({ key: 'exception', path: `/accounts/${account}/coverage-exceptions`, query: { exception: item.exceptionId } });
+  }
+  return links;
 }

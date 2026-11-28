@@ -1,9 +1,8 @@
-<main class="timeline-page">
+<main class="timeline-page" *transloco="let label; read: 'reporting.value'">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/accounts">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'reporting.link.status' | transloco }}
     </a>
-    <p class="ib-eyebrow">Merchant Licensing</p>
     <h1 class="ib-page-title">{{ 'reporting.title' | transloco }}</h1>
     <p class="ib-subtitle">{{ 'reporting.subtitle' | transloco }}</p>
     <div class="adm-field timeline-language">
@@ -20,6 +19,12 @@
     @case ('denied') { <p class="ib-error-banner" role="alert" data-testid="timeline-denied">{{ 'reporting.denied' | transloco }}</p> }
     @case ('missing') { <p class="ib-error-banner" role="alert">{{ 'reporting.missing' | transloco }}</p> }
     @case ('session') { <p class="ib-error-banner" role="alert">{{ 'reporting.session' | transloco }}</p> }
+    @case ('restart') {
+        <div class="adm-callout adm-callout--warn" role="alert" data-testid="timeline-restart">
+          {{ 'reporting.restart' | transloco }}
+          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
+        </div>
+    }
     @case ('unavailable') {
       <div class="ib-error-banner" role="alert" data-testid="timeline-unavailable">
         {{ 'reporting.unavailable' | transloco }}
@@ -37,7 +42,8 @@
             {{ 'reporting.evaluatedAt' | transloco }}: <time [attr.datetime]="view.evaluatedAt">{{ utc(view.evaluatedAt) }}</time>
           </p>
           <p class="adm-panel-sub" data-testid="overview-partitions">
-            {{ 'reporting.sections' | transloco }}: {{ view.partitions.join(', ') }}
+            {{ 'reporting.sections' | transloco }}: @for (key of view.partitions; track key; let last = $last) {
+                {{ label(key) }}@if (!last) {, } }
           </p>
         </div>
       </div>
@@ -51,7 +57,7 @@
       }
       @for (restriction of view.account?.restrictions ?? []; track restriction.id) {
         <p class="timeline-fact" data-testid="account-restriction" [attr.data-restriction-id]="restriction.id">
-          <code>{{ restriction.mode }}</code> · v{{ restriction.version }} ·
+          <code>{{ label(restriction.mode) }}</code> · v{{ restriction.version }} ·
           {{ (restriction.inForce ? 'reporting.inForce' : 'reporting.scheduled') | transloco }} · {{ utc(restriction.effectiveAt) }}
         </p>
       }
@@ -59,21 +65,28 @@
       <ul class="timeline-shops">
         @for (item of view.items; track item.shopId) {
           <li class="timeline-shop" [attr.data-shop-id]="item.shopId" data-testid="overview-shop">
-            <h3>{{ item.shopName }}</h3>
+            <h3><a [routerLink]="['/accounts', view.accountId, 'timeline']" [queryParams]="{ shop: item.shopId }"
+              data-testid="shop-timeline-link">{{ item.shopName }}</a></h3>
             <p data-testid="shop-trading">
               <strong>{{ 'reporting.trading' | transloco }}:</strong>
               &ngsp;<span data-testid="shop-trading-state">{{ tradingKey(item) | transloco }}</span>
-              @if (item.blockedBy.length) { · {{ 'reporting.blockedBy' | transloco }}: <code>{{ item.blockedBy.join(', ') }}</code> }
+              @if (item.blockedBy.length) { · {{ 'reporting.blockedBy' | transloco }}:
+                <code>@for (key of item.blockedBy; track key; let last = $last) {
+                {{ label(key) }}@if (!last) {, } }</code> }
             </p>
             @if (item.access; as access) {
               <dl class="timeline-facts" data-testid="shop-access">
-                <dt>{{ 'reporting.basis' | transloco }}</dt><dd data-testid="access-basis"><code>{{ access.basis ?? '—' }}</code></dd>
-                <dt>{{ 'reporting.state' | transloco }}</dt><dd data-testid="access-state"><code>{{ access.state }}</code></dd>
+                <dt>{{ 'reporting.basis' | transloco }}</dt>
+                <dd data-testid="access-basis"><code>{{ access.basis ? label(access.basis) : '—' }}</code></dd>
+                <dt>{{ 'reporting.state' | transloco }}</dt><dd data-testid="access-state"><code>{{ label(access.state) }}</code></dd>
                 <dt>{{ 'reporting.evidence' | transloco }}</dt>
-                <dd data-testid="access-evidence"><code>{{ access.evidenceState }}</code></dd>
+                <dd data-testid="access-evidence"><code>{{ label(access.evidenceState) }}</code></dd>
                 @if (access.revision; as revision) {
                   <dt>{{ 'reporting.revision' | transloco }}</dt>
-                  <dd data-testid="access-revision"><code>{{ revision.source }} {{ revision.termId }}</code>
+                  <dd data-testid="access-revision"><code>{{ label(revision.source) }} {{ revision.termId }}</code>
+                    @for (decision of revision.decisions; track decision.id) {
+                      · {{ label(decision.source) }} <code>{{ decision.id }} v{{ decision.revision }}</code>
+                    }
                     @if (revision.cancellationRevision) { · <code>v{{ revision.cancellationRevision }}</code> }</dd>
                 }
                 @if (access.commercial; as commercial) {
@@ -88,9 +101,11 @@
                 <dt>{{ 'reporting.nextChange' | transloco }}</dt>
                 <dd data-testid="access-next-change">
                   @if (access.nextChange; as next) {
-                    {{ next.at ? ist(next.at) : ('reporting.noNextChange' | transloco) }} · <code>{{ next.causes.join(', ') }}</code>
+                    {{ next.at ? ist(next.at) : ('reporting.noNextChange' | transloco) }} ·
+                    <code>@for (key of next.causes; track key; let last = $last) {
+                {{ label(key) }}@if (!last) {, } }</code>
                     · {{ 'reporting.after' | transloco }}:
-                    <code>{{ next.stateAfter }}@if (next.basisAfter) { / {{ next.basisAfter }} }</code>
+                    <code>{{ next.stateAfter ? label(next.stateAfter) : '—' }}@if (next.basisAfter) { / {{ label(next.basisAfter) }} }</code>
                   } @else { {{ 'reporting.noNextChange' | transloco }} }
                 </dd>
               </dl>
@@ -98,19 +113,19 @@
             @if (item.restrictions?.length) {
               <p class="timeline-fact" data-testid="shop-restrictions"><strong>{{ 'reporting.restrictions' | transloco }}:</strong>
                 @for (restriction of restrictionsFor(item); track restriction.id) {
-                  <code>{{ restriction.mode }}</code> v{{ restriction.version }}
+                  <code>{{ label(restriction.mode) }}</code> v{{ restriction.version }}
                   ({{ (restriction.inForce ? 'reporting.inForce' : 'reporting.scheduled') | transloco }})
                 }
               </p>
             }
             @if (item.closure; as closure) {
               <p class="timeline-fact" data-testid="shop-closure"><strong>{{ 'reporting.closure' | transloco }}:</strong>
-                <code>{{ closure.state }}</code> @if (closure.closedAt) { · {{ utc(closure.closedAt) }} }</p>
+                <code>{{ label(closure.state) }}</code> @if (closure.closedAt) { · {{ utc(closure.closedAt) }} }</p>
             }
             @if (item.propagation; as sync) {
               <dl class="timeline-facts" data-testid="shop-propagation">
                 <dt>{{ 'reporting.propagation' | transloco }}</dt>
-                <dd><code data-testid="propagation-state">{{ sync.state }} / {{ sync.delivery }}</code></dd>
+                <dd><code data-testid="propagation-state">{{ label(sync.state) }} / {{ label(sync.delivery) }}</code></dd>
                 <dt>{{ 'reporting.desired' | transloco }}</dt>
                 <dd data-testid="propagation-desired">{{ sync.desiredAccountRevision }}/{{ sync.desiredShopRevision }}</dd>
                 <dt>{{ 'reporting.acknowledged' | transloco }}</dt>
@@ -161,12 +176,7 @@
   @if (overview()) {
     <section class="ib-panel" aria-labelledby="history-heading" data-testid="account-history">
       <h2 id="history-heading" class="ib-panel__title">{{ 'reporting.history' | transloco }}</h2>
-      @if (timelineOutcome() === 'restart') {
-        <div class="adm-callout adm-callout--warn" role="alert" data-testid="timeline-restart">
-          {{ 'reporting.restart' | transloco }}
-          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
-        </div>
-      } @else if (timelineOutcome() === 'missing') {
+      @if (timelineOutcome() === 'missing') {
         <div class="ib-error-banner" role="alert" data-testid="timeline-missing">{{ 'reporting.missing' | transloco }}
           <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button></div>
       } @else if (timelineOutcome() === 'unavailable') {
@@ -179,19 +189,25 @@
       <ol class="timeline-list">
         @for (row of items(); track row.sourceId + row.kind) {
           <li class="timeline-row" data-testid="timeline-row" [attr.data-kind]="row.kind" [attr.data-source-id]="row.sourceId">
-            <span class="timeline-row__kind"><code>{{ row.family }} · {{ row.kind }}</code></span>
+            <span class="timeline-row__kind"><code>{{ label(row.family) }} · {{ label(row.kind) }}</code></span>
+            <code>{{ row.sourceId }}</code>
             <span>{{ 'reporting.recordedAt' | transloco }}: <time [attr.datetime]="row.recordedAt">{{ utc(row.recordedAt) }}</time></span>
             @if (row.effectiveAt) { <span>{{ 'reporting.effectiveAt' | transloco }}: {{ utc(row.effectiveAt) }}</span> }
             @if (row.endsAt) { <span data-testid="timeline-ends">{{ 'reporting.endsAt' | transloco }}: {{ utc(row.endsAt) }}</span> }
             @if (row.previousEndsAt) {
               <span data-testid="timeline-previous-ends">{{ 'reporting.previousEndsAt' | transloco }}: {{ utc(row.previousEndsAt) }}</span>
             }
-            @if (row.mode) { <span>{{ 'reporting.mode' | transloco }}: <code>{{ row.mode }}</code></span> }
-            @if (row.commercial?.pricePaise; as price) {
-              <span data-testid="timeline-price">{{ 'reporting.price' | transloco }}: {{ inr(price) }}</span>
+            @if (row.mode) { <span>{{ 'reporting.mode' | transloco }}: <code>{{ label(row.mode) }}</code></span> }
+            @if (row.commercial?.pricePaise != null) {
+              <span data-testid="timeline-price">{{ 'reporting.price' | transloco }}: {{ inr(row.commercial!.pricePaise!) }}</span>
             }
-            <span><code>{{ row.scope }}</code> @for (id of row.shopIds; track id) { · {{ shopName(id) }} }</span>
-            <span>{{ 'reporting.revision' | transloco }}: <code>{{ row.revisionSource }} {{ row.revision ?? '' }}</code></span>
+            <span><code>{{ label(row.scope) }}</code> @for (id of row.shopIds; track id) { · {{ shopName(id) }} }</span>
+            <span>{{ 'reporting.revision' | transloco }}: <code>{{ label(row.revisionSource) }} {{ row.revision ?? '' }}</code></span>
+            @for (receipt of row.receipts; track receipt.affiliationId) {
+              <span data-testid="decision-receipt">{{ shopName(receipt.shopId) }} · {{ label(receipt.state) }}
+                @if (receipt.appliedAt) { · <time [attr.datetime]="receipt.appliedAt">{{ utc(receipt.appliedAt) }}</time> }
+              </span>
+            }
             @for (link of rowLinks(row); track link.key) {
               <a [routerLink]="link.path" [queryParams]="link.query" [attr.data-testid]="'workflow-' + link.key">
                 {{ 'reporting.link.' + link.key | transloco }}</a>

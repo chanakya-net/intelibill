@@ -17,9 +17,6 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
     private const string RestrictionFamily = "Restriction";
     private const string ClosureFamily = "Closure";
 
-    /// <summary>Kinds whose related reference is a finance record, returned only with the Commercial section.</summary>
-    private static readonly string[] FinanceRelated = ["RefundAccessDecided"];
-
     public Task<ErrorOr<AccountTimelineV1>> ReadAsync(AdminSessionCaller caller, Guid account, Guid? shop, int limit,
         string? after, CancellationToken ct) =>
         store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
@@ -46,14 +43,13 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
         if (partitions.Contains(ReportingPartitions.Access)) families.Add(CommercialFamily);
         if (partitions.Contains(ReportingPartitions.Restrictions)) families.Add(RestrictionFamily);
         if (partitions.Contains(ReportingPartitions.Closures)) families.Add(ClosureFamily);
-        return new(account, shop, [.. families], cursor is null ? null : (cursor.FenceAt!.Value, cursor.FenceKey!),
+        return new(account, shop, [.. families], partitions, cursor is null ? null : (cursor.FenceAt!.Value, cursor.FenceKey!),
             cursor is null ? null : (cursor.LastAt!.Value, cursor.LastKey!), limit + 1);
     }
 
     private AccountTimelineV1 Build(Guid account, Guid? shop, string[] partitions, int limit, ReportingCursor? cursor,
         TimelineRead read)
     {
-        var commercial = partitions.Contains(ReportingPartitions.Commercial);
         var page = read.Rows.Take(limit).ToArray();
         string? next = null;
         if (read.Rows.Count > page.Length)
@@ -64,13 +60,13 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
         }
         return new(ReportingPartitions.SchemaVersion, shop is null ? "Account" : "Shop", account, shop,
             SubscriptionStatusProjection.EvaluationInstant(statusClock), partitions,
-            [.. page.Select(row => Item(row, commercial))], next);
+            [.. page.Select(row => Item(row, read.Receipts))], next);
     }
 
-    private static TimelineItemV1 Item(TimelineRow row, bool commercial) =>
+    private static TimelineItemV1 Item(TimelineRow row, ILookup<Guid, DecisionReceiptV1> receipts) =>
         new(row.Family, row.Kind, row.SourceId, row.RecordedAt, row.EffectiveAt, row.EndsAt, row.PreviousEndsAt, row.Scope,
             row.ShopIds, row.RevisionSource, row.Revision, row.TermId, row.Mode,
-            commercial || !FinanceRelated.Contains(row.Kind) ? row.RelatedId : null,
-            commercial && (row.OrderId is not null || row.RefundRequestId is not null || row.PricePaise is not null)
+            row.RelatedId, row.ExceptionId, row.Family is RestrictionFamily or ClosureFamily ? [.. receipts[row.SourceId]] : null,
+            row.OrderId is not null || row.RefundRequestId is not null || row.PricePaise is not null
                 ? new TimelineCommercialV1(row.OrderId, row.PricePaise, row.Currency, row.RefundRequestId) : null);
 }

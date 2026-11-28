@@ -1,87 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import type { SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { convertToParamMap } from '@angular/router';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import en from '../../../assets/i18n/en-IN.json';
-import hi from '../../../assets/i18n/hi-IN.json';
 import { ADMIN_SUPPORTED_LANGUAGE_CODES } from '../../core/i18n/admin-languages';
-import { type AccessOverview, AccessReportingApi, type AccountTimeline, type TimelineItem } from './access-reporting-api.service';
-import { AdminSessionService } from '../auth/admin-session.service';
-import { AccountTimelinePageComponent, paymentLink, refundLink, workflowLinks } from './account-timeline-page.component';
+import type { AccessOverview, AccountTimeline } from './access-reporting-api.service';
+import { paymentLink, refundLink, workflowLinks } from './account-timeline-page.component';
 
-const accountA = '33333333-3333-4333-8333-333333333333';
-const accountB = '55555555-5555-4555-8555-555555555555';
-const shop = '66666666-6666-4666-8666-666666666666';
-
-function overview(account: string, partitions: AccessOverview['partitions'], name = 'North Shop'): AccessOverview {
-  return {
-    accountId: account, shopId: null, evaluatedAt: '2027-02-28T18:29:59.999999Z', partitions, nextCursor: null,
-    account: { blocked: false, ...(partitions.includes('Restrictions') ? { restrictions: [] } : {}) },
-    items: [{
-      shopId: shop, shopName: name, trading: 'Allowed', blockedBy: [],
-      ...(partitions.includes('Access') ? { access: {
-        state: 'Active', basis: 'Paid', evidenceState: 'Complete', termId: 't', timeZone: 'Asia/Kolkata',
-        startsAt: '2027-01-31T18:30:00Z', paidThrough: '2027-02-28T18:30:00Z', graceEndsAt: '2027-03-07T18:30:00Z',
-        accessEndsAt: '2027-03-07T18:30:00Z', graceBoundary: 'Computed',
-        revision: { source: 'paid', termId: 't' },
-        nextChange: { at: '2027-02-28T18:30:00Z', causes: ['PaidThroughEnds'], stateAfter: 'Grace', basisAfter: 'Paid' },
-        ...(partitions.includes('Commercial') ? { commercial: { pricePaise: 149900, currency: 'INR' } } : {}),
-      } } : {}),
-      ...(partitions.includes('Propagation') ? { propagation: {
-        state: 'Pending', delivery: 'AwaitingAcknowledgement', desiredAccountRevision: 3, desiredShopRevision: 4,
-        sourceVerifiedAt: '2027-02-28T10:00:00.123456Z', acknowledgedAccountRevision: 2, acknowledgedShopRevision: 4,
-        merchantAppliedAt: '2027-02-27T10:00:00Z', attention: null,
-      } } : {}),
-      ...(partitions.includes('Devices') ? { devices: {
-        devices: 1, outstandingPermits: 1, knownPermitEnd: '2027-03-01T10:00:00Z', lastContactAt: '2027-02-27T10:00:00Z',
-        lastSynchronizedAt: null, lastPermitIssuedAt: '2027-02-27T10:00:00Z', disconnectedQueues: 'Unknown',
-      } } : {}),
-    }],
-  };
-}
-
-function row(id: string, orderId: string | null = null): TimelineItem {
-  return {
-    family: 'Commercial', kind: 'PaidTermRecorded', sourceId: id, recordedAt: '2027-02-01T00:00:00.000123Z',
-    effectiveAt: null, endsAt: null, previousEndsAt: null, scope: 'Shop', shopIds: [shop], revisionSource: 'term-id', revision: null,
-    ...(orderId ? { commercial: { orderId, refundRequestId: null } } : {}),
-  };
-}
-
-function page(items: TimelineItem[], nextCursor: string | null = null): AccountTimeline {
-  return { accountId: accountA, evaluatedAt: '2027-02-28T00:00:00Z', partitions: ['Access'], items, nextCursor };
-}
-
-function setup(api: Partial<AccessReportingApi>, grants: string[] = ['support'], account = accountA) {
-  const capabilities = signal(grants);
-  const state = signal<SessionState>('authenticated');
-  const adminId = signal<string | null>('admin-1');
-  const sessionId = signal<string | null>('session-1');
-  const params = new BehaviorSubject(convertToParamMap({ accountId: account }));
-  const query = new BehaviorSubject(convertToParamMap({}));
-  TestBed.configureTestingModule({
-    imports: [TranslocoTestingModule.forRoot({
-      langs: { 'en-IN': en, 'hi-IN': hi },
-      translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
-      preloadLangs: true,
-    })],
-    providers: [
-      provideRouter([]),
-      { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
-      { provide: AdminSessionService, useValue: { state, capabilities, adminId, sessionId } },
-      { provide: AccessReportingApi, useValue: api },
-    ],
-  });
-  const fixture = TestBed.createComponent(AccountTimelinePageComponent);
-  fixture.detectChanges();
-  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities, state, adminId, sessionId, params, query };
-}
+import { accountA, accountB, shop, overview, row, page, setup, settle, testId } from './account-timeline-test-fixture';
+import { timelineLinks } from './account-timeline-links';
 
 afterEach(() => TestBed.resetTestingModule());
 
@@ -89,12 +18,12 @@ describe('AccountTimelinePageComponent', () => {
   it('renders only the sections the server authorised, with labelled exact source times', async () => {
     const { fixture, el } = setup({
       overview: vi.fn(() => of(overview(accountA, ['Access', 'Restrictions', 'Closures', 'Devices', 'Propagation']))),
-      timeline: vi.fn(() => of(page([row('a')]))),
+      timeline: vi.fn(() => of(page([row('a')], null, ['Access', 'Restrictions', 'Closures', 'Devices', 'Propagation']))),
     });
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="overview-evaluated-at"]')?.textContent).toContain('28 Feb 2027, 18:29:59.999999 UTC');
-    expect(el.querySelector('[data-testid="access-next-change"]')?.textContent).toContain('PaidThroughEnds');
+    expect(el.querySelector('[data-testid="access-next-change"]')?.textContent).toContain('Paid period ends');
     expect(el.querySelector('[data-testid="propagation-acknowledged"]')?.textContent?.trim()).toBe('2/4');
     expect(el.querySelector('[data-testid="devices-outstanding"]')?.textContent?.trim()).toBe('1');
     expect(el.querySelectorAll('[data-testid="timeline-row"]')).toHaveLength(1);
@@ -105,7 +34,7 @@ describe('AccountTimelinePageComponent', () => {
   it('omits commercial and device sections a narrower grant did not receive', async () => {
     const { fixture, el } = setup({
       overview: vi.fn(() => of(overview(accountA, ['Restrictions', 'Devices', 'Propagation']))),
-      timeline: vi.fn(() => of(page([]))),
+      timeline: vi.fn(() => of(page([], null, ['Restrictions', 'Devices', 'Propagation']))),
     }, ['security-administrator']);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -143,7 +72,7 @@ describe('AccountTimelinePageComponent', () => {
     expect(el.querySelector('[data-testid="timeline-denied"]')).not.toBeNull();
   });
 
-  it('appends fenced pages from a keyboard-operable button and asks for an explicit restart on conflict', async () => {
+  it('appends fenced pages from a keyboard-operable button and reauthorizes both sections on conflict', async () => {
     const timeline = vi.fn((_: string, __: string | null, after: string | null) => after === null
       ? of(page([row('a')], 'cursor-1'))
       : after === 'cursor-1' ? of(page([row('b')], 'cursor-2'))
@@ -160,7 +89,8 @@ describe('AccountTimelinePageComponent', () => {
     more().click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="timeline-restart"]')?.textContent).toContain('Start again from the first page.');
+    expect(el.querySelectorAll('[data-testid="timeline-row"]')).toHaveLength(1);
+    expect(timeline.mock.calls.map(call => call[2])).toEqual([null, 'cursor-1', 'cursor-2', null]);
   });
 
   it('shows unavailable with retry rather than an expiry', async () => {
@@ -184,13 +114,15 @@ describe('AccountTimelinePageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('h1')?.textContent).toContain('खाता पहुँच समयरेखा');
+    expect(el.querySelector('[data-testid="access-basis"]')?.textContent).toContain('भुगतान की गई सदस्यता');
     expect(overviewRead).toHaveBeenCalledTimes(1);
   });
 
   it('links only existing permission-checked workflows for the live grant', () => {
-    const view = overview(accountA, ['Access', 'Commercial', 'Closures', 'Propagation']);
+    const view = overview(accountA, ['Access', 'Commercial', 'Finance', 'Closures', 'Propagation']);
     expect(workflowLinks(view, ['billing'], accountA, null).map(link => link.key)).toEqual(['status']);
-    expect(workflowLinks(view, ['licensing-manager'], accountA, null).map(link => link.key)).toEqual(['reopening', 'status']);
+    const managerView = overview(accountA, ['Closures', 'CoverageReview']);
+    expect(workflowLinks(managerView, ['licensing-manager'], accountA, null).map(link => link.key)).toEqual(['reopening', 'status']);
     expect(workflowLinks(overview(accountA, ['Restrictions']), ['security-administrator'], accountA, shop)[0])
       .toEqual({ key: 'restrictions', path: '/restrictions', query: { account: accountA, shop } });
     expect(paymentLink(row('a', 'order-1'), ['billing'], accountA)?.query).toEqual({ account: accountA, order: 'order-1' });
@@ -215,36 +147,30 @@ describe('AccountTimelinePageComponent', () => {
   });
 });
 
-async function settle(fixture: ReturnType<typeof setup>['fixture']) {
-  await fixture.whenStable();
-  fixture.detectChanges();
-}
-
-const testId = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="${id}"]`);
-
 describe('AccountTimelinePageComponent operator facts and lifetime', () => {
   it('renders price, evidence, revision, basis after the change, account closure and row detail for a commercial grant', async () => {
-    const view = { ...overview(accountA, ['Access', 'Commercial', 'Closures', 'Propagation']),
+    const view = { ...overview(accountA, ['Access', 'Commercial', 'Finance', 'Closures', 'Propagation']),
       account: { blocked: false, closedAt: '2027-02-20T10:00:00.000123Z' } };
     const refund = { ...row('r'), kind: 'RefundAccessDecided', mode: 'EndAt', endsAt: '2027-02-25T10:00:00Z',
       previousEndsAt: '2027-03-07T18:30:00Z', commercial: { orderId: null, refundRequestId: 'request-1' } };
-    const { fixture, el } = setup({ overview: vi.fn(() => of(view)), timeline: vi.fn(() => of(page([refund]))) }, ['billing']);
+    const { fixture, el } = setup({ overview: vi.fn(() => of(view)),
+      timeline: vi.fn(() => of(page([refund], null, view.partitions))) }, ['billing']);
     await settle(fixture);
     expect(testId(el, 'access-price')?.textContent).toContain('₹1,499.00');
     expect(testId(el, 'access-evidence')?.textContent).toContain('Complete');
-    expect(testId(el, 'access-revision')?.textContent).toContain('paid t');
-    expect(testId(el, 'access-next-change')?.textContent).toContain('Grace / Paid');
+    expect(testId(el, 'access-revision')?.textContent).toContain('Paid subscription t');
+    expect(testId(el, 'access-next-change')?.textContent).toContain('In grace period / Paid subscription');
     expect(testId(el, 'account-closed-at')?.textContent).toContain('20 Feb 2027, 10:00:00.000123 UTC');
     expect(testId(el, 'timeline-ends')?.textContent).toContain('25 Feb 2027');
     expect(testId(el, 'timeline-previous-ends')?.textContent).toContain('7 Mar 2027');
-    expect(el.querySelector('[data-testid="timeline-row"]')?.textContent).toContain('EndAt');
+    expect(el.querySelector('[data-testid="timeline-row"]')?.textContent).toContain('Access ends on the specified date');
     expect(testId(el, 'workflow-refund')?.getAttribute('href')).toBe(`/payments/refunds/${accountA}/request-1/approve`);
   });
 
   it('says Unknown, not Allowed, when the grant cannot see the agreement and nothing visible blocks trading', async () => {
     const view = overview(accountA, ['Restrictions', 'Devices', 'Propagation']);
     const unknown = { ...view, items: [{ ...view.items[0], trading: 'Unknown' as const }] };
-    const { fixture, el } = setup({ overview: vi.fn(() => of(unknown)), timeline: vi.fn(() => of(page([]))) },
+    const { fixture, el } = setup({ overview: vi.fn(() => of(unknown)), timeline: vi.fn(() => of(page([], null, view.partitions))) },
       ['security-administrator']);
     await settle(fixture);
     expect(testId(el, 'shop-trading-state')?.textContent).toContain('Not shown for your grant');
@@ -341,5 +267,76 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
     expect(overviewRead.mock.calls.map(call => call[2] ?? null)).toEqual([null, 'stale', null]);
     expect(el.textContent).toContain('North Shop');
     expect(testId(el, 'overview-first')).toBeNull();
+  });
+});
+
+describe('Persisted reporting authority and workflow scope', () => {
+  const paid: AccessOverview['partitions'] = ['Access', 'Commercial', 'Finance', 'Closures', 'Propagation'];
+  const support: AccessOverview['partitions'] = ['Access', 'Restrictions', 'Closures', 'Devices', 'Propagation'];
+
+  it.each(['history', 'shops'])('drops a late Billing reply when the %s continuation detects a downgrade', async route => {
+    const lateOverview = new Subject<AccessOverview>();
+    const lateTimeline = new Subject<AccountTimeline>();
+    let partitions = paid;
+    const overviewRead = vi.fn((_: string, __: string | null, after: string | null) => after ? lateOverview
+      : of({ ...overview(accountA, partitions), nextCursor: partitions === paid ? 'shops' : null }));
+    const timeline = vi.fn((_: string, __: string | null, after: string | null) => after ? lateTimeline
+      : of(page([row('decision', partitions === paid ? 'order' : null)], partitions === paid ? 'history' : null, partitions)));
+    const { el, fixture } = setup({ overview: overviewRead, timeline }, ['billing', 'support']);
+    await settle(fixture);
+    expect(testId(el, 'access-price')).not.toBeNull();
+    expect(testId(el, 'workflow-payment')).not.toBeNull();
+    (testId(el, 'overview-next') as HTMLButtonElement).click();
+    (testId(el, 'timeline-more') as HTMLButtonElement).click();
+    partitions = support;
+    const conflict = new HttpErrorResponse({ status: 409 });
+    if (route === 'history') {
+      lateTimeline.error(conflict);
+      lateOverview.next(overview(accountA, paid));
+    } else {
+      lateOverview.error(conflict);
+      lateTimeline.next(page([row('old', 'order')], 'stale', paid));
+    }
+    await settle(fixture);
+    expect(testId(el, 'shop-devices')).not.toBeNull();
+    for (const id of ['access-price', 'workflow-payment', 'overview-next', 'timeline-more']) expect(testId(el, id)).toBeNull();
+    expect(overviewRead.mock.calls.map(call => call[2])).toEqual([null, 'shops', null]);
+    expect(timeline.mock.calls.map(call => call[2])).toEqual([null, 'history', null]);
+  });
+
+  it('reconciles different successful first-page permissions before combining the reads', async () => {
+    const overviewRead = vi.fn().mockReturnValueOnce(of(overview(accountA, paid))).mockReturnValue(of(overview(accountA, support)));
+    const { fixture, el } = setup({ overview: overviewRead, timeline: () => of(page([], null, support)) }, ['billing', 'support']);
+    await settle(fixture);
+    expect(overviewRead).toHaveBeenCalledTimes(2);
+    expect(testId(el, 'access-price')).toBeNull();
+    expect(testId(el, 'shop-devices')).not.toBeNull();
+  });
+
+  it('keeps malformed shop links from requesting account-wide information', async () => {
+    const overviewRead = vi.fn(() => of(overview(accountA, ['Access'])));
+    const timeline = vi.fn(() => of(page([])));
+    const { fixture, el, query } = setup({ overview: overviewRead, timeline });
+    await settle(fixture);
+    expect(testId(el, 'shop-timeline-link')?.getAttribute('href')).toBe(`/accounts/${accountA}/timeline?shop=${shop}`);
+    query.next(convertToParamMap({ shop: 'bad' }));
+    fixture.detectChanges();
+    await settle(fixture);
+    expect(el.textContent).toContain('No access reporting exists');
+    expect(testId(el, 'access-overview')).toBeNull();
+    expect(overviewRead).toHaveBeenCalledTimes(1);
+    expect(timeline).toHaveBeenCalledTimes(1);
+  });
+
+  it('links the source transfer and handoff exception only for a live coverage reviewer', () => {
+    const links = (kind: string, grants = ['licensing-manager'], partitions = ['CoverageReview']) =>
+      timelineLinks({ ...row('decision'), kind, exceptionId: 'exception' }, grants, accountA, partitions);
+    expect(links('CoverageTransferredOut')).toEqual([{ key: 'transfer', path: `/accounts/${accountA}/coverage-transfers`,
+      query: { transfer: 'decision' } }]);
+    expect(links('CoverageHandoff')).toEqual([{ key: 'exception', path: `/accounts/${accountA}/coverage-exceptions`,
+      query: { exception: 'exception' } }]);
+    expect(links('CoverageTransferredIn')).toEqual([]);
+    expect(links('CoverageHandoff', ['support'])).toEqual([]);
+    expect(links('CoverageTransferredOut', ['licensing-manager'], ['Commercial'])).toEqual([]);
   });
 });

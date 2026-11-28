@@ -6,7 +6,7 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 /// </summary>
 internal static class AccountTimelineSources
 {
-    // A paid or cancelled term's retained roster: its fulfilment shops, the affiliations it was assigned to and the
+    // A paid term's historical coverage: its fulfilment shops, the affiliations it was assigned to and the
     // shops a P06 handoff moved its paid slot onto.
     private static string TermRoster(string term) => $"""
         ARRAY(SELECT DISTINCT x.shop_id FROM (
@@ -36,9 +36,12 @@ internal static class AccountTimelineSources
             UNION ALL
             SELECT 'Commercial', 'CapacityIncreased', coalesce(i.consume_event, i.reserve_event),
                 coalesce(vp.verified_at, mr.verified_at), coalesce(vp.captured_at, mr.received_at),
-                (m.body->>'paidThrough')::timestamptz, NULL, 'Shop', {TermRoster("i.term_id")},
-                'capacity-target', i.target_revision, i.term_id, NULL, NULL, i.order_id, NULL, NULL, NULL
+                (m.body->>'paidThrough')::timestamptz, NULL, 'Shop', ARRAY(
+                    SELECT (shop->>'shopId')::uuid FROM jsonb_array_elements(pc.facts->'terms'->'shops') shop ORDER BY 1),
+                'capacity-target', i.target_revision, i.term_id, NULL, NULL, CASE WHEN @finance THEN i.order_id END, NULL, NULL, NULL
             FROM public.capacity_increases i
+            JOIN public.payment_confirmations pc ON pc.account_id = i.account_id AND pc.order_id = i.order_id
+                AND (pc.attempt_id = i.attempt_id OR pc.manual_receipt_id = i.receipt_id)
             CROSS JOIN LATERAL (SELECT convert_from(e.payload, 'UTF8')::jsonb AS body FROM public.entitlement_messages e
                 WHERE e.account_id = i.account_id AND e.event_id = coalesce(i.consume_event, i.reserve_event)) m
             LEFT JOIN public.verified_payments vp ON vp.account_id = i.account_id AND vp.attempt_id = i.attempt_id
@@ -70,21 +73,25 @@ internal static class AccountTimelineSources
             UNION ALL
             SELECT 'Commercial', 'PaidTermRecorded', f.term_id, f.recorded_at, t.starts_at, t.ends_at, NULL, 'Shop',
                 {TermRoster("f.term_id")}, 'term-id', NULL, f.term_id, NULL, NULL,
-                (SELECT pf.order_id FROM public.payment_fulfilments pf WHERE pf.account_id = f.account_id
-                    AND pf.term_id = f.term_id ORDER BY pf.fulfilled_at, pf.order_id LIMIT 1), f.price_paise, f.currency, NULL
+                CASE WHEN @finance THEN (SELECT pf.order_id FROM public.payment_fulfilments pf WHERE pf.account_id = f.account_id
+                    AND pf.term_id = f.term_id ORDER BY pf.fulfilled_at, pf.order_id LIMIT 1) END,
+                CASE WHEN @commercial THEN f.price_paise END, CASE WHEN @commercial THEN f.currency END, NULL
             FROM public.subscription_term_facts f
             JOIN public.subscription_coverage_terms t ON t.account_id = f.account_id AND t.term_id = f.term_id
             WHERE f.account_id = @account AND f.basis = 'Paid'
             UNION ALL
             SELECT 'Commercial', CASE c.kind WHEN 'ScheduleCancellation' THEN 'CancellationScheduled' ELSE 'CancellationWithdrawn' END,
-                c.change_id, c.recorded_at, c.effective_at, NULL, NULL, 'Shop', {TermRoster("c.term_id")},
+                c.change_id, c.recorded_at, c.effective_at, NULL, NULL, 'Shop', ARRAY(
+                    SELECT s.shop_id FROM public.scheduled_subscription_change_shops s WHERE s.account_id = c.account_id
+                        AND s.change_id = coalesce(c.withdraws_change_id, c.change_id) ORDER BY 1),
                 'scheduled-change', c.revision, c.term_id, NULL, c.withdraws_change_id, NULL, NULL, NULL, NULL
             FROM public.scheduled_subscription_changes c WHERE c.account_id = @account
             UNION ALL
             SELECT 'Commercial', 'RefundAccessDecided', d.decision_id, d.decided_at, d.effective_at, d.new_access_ends_at,
                 d.previous_access_ends_at, 'Shop',
                 ARRAY(SELECT DISTINCT (s->>'shopId')::uuid FROM jsonb_array_elements(d.shops) s ORDER BY 1),
-                'refund-term', d.term_revision, d.term_id, d.treatment, d.approval_id, NULL, NULL, NULL, d.refund_request_id
+                'refund-term', d.term_revision, d.term_id, d.treatment, CASE WHEN @finance THEN d.approval_id END, NULL, NULL, NULL,
+                CASE WHEN @finance THEN d.refund_request_id END
             FROM public.refund_access_decisions d WHERE d.account_id = @account
             UNION ALL
             SELECT 'Commercial', 'CoverageHandoff', p.handoff_id, p.recorded_at, p.cutover_at, p.original_ends_at, NULL, 'Shop',
@@ -124,7 +131,9 @@ internal static class AccountTimelineSources
         """;
 
     internal static readonly string Page = Events + """
-        SELECT * FROM visible
+        SELECT visible.*, CASE WHEN @coverage_review AND kind = 'CoverageHandoff' THEN
+            (SELECT h.exception_id FROM public.paid_slot_handoffs h WHERE h.account_id = @account AND h.handoff_id = source_id)
+            END AS exception_id FROM visible
         WHERE (@fence_at::timestamptz IS NULL OR (recorded_at, sort_key) <= (@fence_at::timestamptz, @fence_key::text COLLATE "C"))
             AND (@after_at::timestamptz IS NULL OR (recorded_at, sort_key) < (@after_at::timestamptz, @after_key::text COLLATE "C"))
         ORDER BY recorded_at DESC, sort_key DESC

@@ -9,7 +9,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 public sealed partial class P0704Tests
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
-    private static readonly string[] AllPartitions = ["Access", "Commercial", "Restrictions", "Closures", "Devices", "Propagation"];
+    private static readonly string[] BillingAndSecurity =
+        ["Access", "Commercial", "Finance", "Restrictions", "Closures", "Devices", "Propagation"];
 
     /// <summary>
     /// The live session and grant decide before any page parameter is judged: a reader without a grant gets 403 and an
@@ -69,7 +70,7 @@ public sealed partial class P0704Tests
         using var combined = await catalogue.SignInOperatorAsync(seed, email);
         if (fixture.Transport.LeaseClock.Now < catalogue.Clock.GetUtcNow())
             fixture.Transport.LeaseClock.Now = catalogue.Clock.GetUtcNow();
-        await AssertPartitionsAsync(combined, account, owner.ShopId, AllPartitions);
+        await AssertPartitionsAsync(combined, account, owner.ShopId, BillingAndSecurity);
     }
 
     private static string[] InvalidPages(Guid account) =>

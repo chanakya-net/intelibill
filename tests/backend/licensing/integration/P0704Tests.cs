@@ -15,8 +15,8 @@ public sealed partial class P0704Tests(LicensingPostgreSqlFixture database) : IC
     private static readonly Dictionary<string, string[]> Expected = new()
     {
         ["support"] = ["Access", "Restrictions", "Closures", "Devices", "Propagation"],
-        ["billing"] = ["Access", "Commercial", "Closures", "Propagation"],
-        ["licensing-manager"] = ["Access", "Commercial", "Closures", "Devices", "Propagation"],
+        ["billing"] = ["Access", "Commercial", "Finance", "Closures", "Propagation"],
+        ["licensing-manager"] = ["Access", "Commercial", "CoverageReview", "Closures", "Devices", "Propagation"],
         ["security-administrator"] = ["Restrictions", "Devices", "Propagation"],
     };
 

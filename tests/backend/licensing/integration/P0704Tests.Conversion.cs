@@ -54,7 +54,8 @@ public sealed partial class P0704Tests
         var history = await ItemsAsync(manager, TimelinePath(p.Account, south));
         var paid = Assert.Single(history, row => Kind(row) == "PaidTermRecorded" && Id(row) == term);
         Assert.Contains(south, paid.GetProperty("shopIds").EnumerateArray().Select(shop => shop.GetGuid()));
-        Assert.Single(history, row => Kind(row) == "CoverageHandoff");
+        var handoff = Assert.Single(history, row => Kind(row) == "CoverageHandoff");
+        Assert.Equal(id, handoff.GetProperty("exceptionId").GetGuid());
     }
 
     /// <summary>An applied mid-term capacity increase uses its consume event ID, funding times and target revision.</summary>
@@ -127,6 +128,10 @@ public sealed partial class P0704Tests
         var target = (long)(await fixture.ScalarAsync($"SELECT target_revision FROM capacity_increases WHERE order_id='{orderId}'"))!;
         var consumeEvent = (Guid)(await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{orderId}'"))!;
         Assert.NotEqual(orderId, consumeEvent);
+        var access = await ShopAccessAsync(support, package.Account, package.Payer.ShopId);
+        var revision = Assert.Single(access.Body.GetProperty("revision").GetProperty("decisions").EnumerateArray(),
+            change => change.GetProperty("source").GetString() == "capacity-target");
+        Assert.Equal((consumeEvent, target), (revision.GetProperty("id").GetGuid(), revision.GetProperty("revision").GetInt64()));
 
         var billingItems = await ItemsAsync(billing, TimelinePath(package.Account));
         var full = Assert.Single(billingItems, row => Kind(row) == "CapacityIncreased");

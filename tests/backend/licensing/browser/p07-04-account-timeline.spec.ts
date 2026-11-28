@@ -7,6 +7,10 @@ interface Fixture {
   account: string;
   shop: string;
   restriction: string;
+  transferAccount: string;
+  destinationAccount: string;
+  handoffAccount: string;
+  exception: string;
   permitEnd: string;
   step: number;
   password: string;
@@ -46,7 +50,7 @@ interface ShopView {
   shopId: string;
   access?: { commercial?: { pricePaise: number } };
   devices?: { knownPermitEnd: string };
-  propagation: { state: string; desiredShopRevision: number; acknowledgedShopRevision: number; merchantAppliedAt: string | null };
+  propagation: { state: string; delivery: string; desiredShopRevision: number; acknowledgedShopRevision: number; merchantAppliedAt: string | null };
 }
 
 /** The console's INR display form, e.g. ₹1,499.00, computed independently of the app's formatter. */
@@ -88,19 +92,38 @@ async function checkSupport(page: Page) {
   expect(JSON.stringify(overview)).not.toContain('pricePaise');
   const shop = shopOf(overview);
   expect(shop.propagation.state).toBe('Pending');
+  expect(shop.propagation.delivery).toBe('AwaitingAcknowledgement');
   expect(shop.propagation.desiredShopRevision).toBeGreaterThan(shop.propagation.acknowledgedShopRevision);
   expect(Date.parse(shop.devices!.knownPermitEnd)).toBe(Date.parse(fixture.permitEnd));
   const card = page.locator('[data-shop-id="' + fixture.shop + '"]');
   await expect(card.getByTestId('shop-trading')).toContainText('Blocked');
   await expect(card.getByTestId('shop-trading')).toContainText('Restriction');
-  await expect(card.getByTestId('access-basis')).toHaveText('Paid');
+  await expect(card.getByTestId('access-basis')).toHaveText('Paid subscription');
   await expect(card.getByTestId('access-state')).toHaveText('Active');
-  await expect(card.getByTestId('propagation-state')).toContainText('Pending');
+  await expect(card.getByTestId('propagation-state')).toContainText('waiting for confirmation');
   await expect(card.getByTestId('devices-outstanding')).toHaveText('1');
   await expect(card.getByTestId('devices-known-end')).toContainText('UTC');
   await expect(page.locator('[data-kind="SuspensionRecorded"][data-source-id="' + fixture.restriction + '"]')).toHaveCount(1);
   await expect(page.locator('[data-kind="PaidTermRecorded"]').first()).toBeVisible();
   await expectNoRenderedPrice(page);
+  await expect(card.getByTestId('access-next-change')).toContainText('Paid period ends');
+  await expect(page.getByTestId('decision-receipt').first()).toContainText('waiting for confirmation');
+  await page.getByTestId('account-timeline-locale').selectOption('hi-IN');
+  await expect(card.getByTestId('propagation-state')).toContainText('पावती की प्रतीक्षा');
+  await expect(card.getByTestId('access-next-change')).toContainText('सशुल्क अवधि समाप्त');
+  await expect(page.locator('[data-kind="SuspensionRecorded"]')).toContainText('निलंबन दर्ज किया गया');
+  await page.getByTestId('account-timeline-locale').selectOption('en-IN');
+  await card.getByTestId('shop-timeline-link').focus();
+  const scopeRead = overviewResponse(page);
+  const historyRead = page.waitForResponse(r => r.url().includes('/api/admin/accounts/' + fixture.account + '/timeline?')
+    && new URL(r.url()).searchParams.get('shop') === fixture.shop);
+  await page.keyboard.press('Enter');
+  for (const result of await Promise.all([scopeRead, historyRead])) {
+    expect(new URL(result.url()).searchParams.get('shop')).toBe(fixture.shop);
+    expect((await body(result)).shopId).toBe(fixture.shop);
+  }
+  await expect(page.getByTestId('workflow-restrictions')).toHaveAttribute('href',
+    '/restrictions?account=' + fixture.account + '&shop=' + fixture.shop);
   observations['pending'] = shop.propagation;
   observations['devices'] = shop.devices;
   observations['access'] = shop.access;
@@ -128,8 +151,33 @@ async function checkAcknowledged(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId('account-timeline-locale').selectOption('hi-IN');
   await expect(page.locator('h1')).toHaveText('खाता पहुँच समयरेखा');
+  await expect(card.getByTestId('access-next-change')).toContainText('सशुल्क अवधि समाप्त');
+  await expect(card.getByTestId('access-basis')).toHaveText('भुगतान की गई सदस्यता');
+  await expect(page.locator('[data-kind="SuspensionRecorded"]')).toContainText('निलंबन दर्ज किया गया');
+  await expect(page.getByTestId('decision-receipt').first()).toContainText('पावती मिली');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: join(evidence, 'timeline-support-hi-390.png'), fullPage: true });
+}
+
+async function checkManagerNavigation(page: Page) {
+  await page.goto(origin + '/accounts/' + fixture.transferAccount + '/timeline');
+  const outgoing = page.locator('[data-kind="CoverageTransferredOut"]');
+  const transfer = outgoing.getByTestId('workflow-transfer');
+  await transfer.focus();
+  const id = await outgoing.getAttribute('data-source-id');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(origin + '/accounts/' + fixture.transferAccount + '/coverage-transfers?transfer=' + id);
+  await expect(page.getByTestId('transfer-allocation')).toContainText(fixture.destinationAccount);
+  await page.goto(origin + '/accounts/' + fixture.destinationAccount + '/timeline');
+  const incoming = page.locator('[data-kind="CoverageTransferredIn"]');
+  await expect(incoming).toBeVisible();
+  await expect(incoming.getByRole('link')).toHaveCount(0);
+  await page.goto(origin + '/accounts/' + fixture.handoffAccount + '/timeline');
+  await page.locator('[data-kind="CoverageHandoff"]').getByTestId('workflow-exception').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(origin + '/accounts/' + fixture.handoffAccount + '/coverage-exceptions?exception=' + fixture.exception);
+  await expect(page.getByTestId('exception-preview')).toBeVisible();
+  observations['managerNavigation'] = { transfer: id, exception: fixture.exception };
 }
 
 async function checkRole(browser: Browser, role: string) {
@@ -169,6 +217,7 @@ async function checkRole(browser: Browser, role: string) {
     }
     observations[role] = overview.partitions;
     await page.screenshot({ path: join(evidence, 'timeline-' + role + '.png'), fullPage: true });
+    if (role === 'licensing-manager') await checkManagerNavigation(page);
   } finally {
     await page.close();
   }

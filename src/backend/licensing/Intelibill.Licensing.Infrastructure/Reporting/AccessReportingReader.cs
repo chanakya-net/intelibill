@@ -46,6 +46,32 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
             ORDER BY r.effective_at, r.id
             """).ToListAsync(ct);
 
+    public Task<Guid?[]> ReadBlockedScopesAsync(Guid account, Guid[] shops, DateTimeOffset at, CancellationToken ct) =>
+        db.Database.SqlQuery<Guid?>($"""
+            SELECT DISTINCT r.shop_id AS "Value" FROM public.active_operational_restrictions r
+            WHERE r.account_id = {account} AND (r.shop_id IS NULL OR r.shop_id = ANY({shops})) AND r.effective_at <= {at}
+            """).ToArrayAsync(ct);
+
+    public Task<TermDecisionRow[]> ReadAgreementDecisionsAsync(Guid account, Guid[] terms, CancellationToken ct) =>
+        db.Database.SqlQuery<TermDecisionRow>($"""
+            SELECT DISTINCT ON (term_id, source) term_id, source, id, revision FROM (
+                SELECT term_id, 'trial-extension' AS source, extension_id AS id, revision FROM public.trial_extensions
+                WHERE account_id = {account} AND term_id = ANY({terms})
+                UNION ALL SELECT term_id, 'capacity-target', consume_event, target_revision FROM public.capacity_increases
+                WHERE account_id = {account} AND term_id = ANY({terms}) AND state = 'Applied'
+                UNION ALL SELECT term_id, 'scheduled-change', change_id, revision FROM public.scheduled_subscription_changes
+                WHERE account_id = {account} AND term_id = ANY({terms})
+                UNION ALL SELECT term_id, 'refund-term', decision_id, term_revision FROM public.applied_refund_decisions
+                WHERE account_id = {account} AND term_id = ANY({terms}) AND term_revision IS NOT NULL
+                UNION ALL SELECT term_id, 'trial-policy', event_id, policy_revision FROM public.trial_history
+                WHERE account_id = {account} AND term_id = ANY({terms})
+                UNION ALL SELECT transfer_id, 'transfer-authority', transfer_id, authority_revision FROM public.coverage_transfer_bindings
+                WHERE destination_account_id = {account} AND transfer_id = ANY({terms})
+                UNION ALL SELECT term_id, 'grant', grant_id, granted_version FROM public.complimentary_grants
+                WHERE account_id = {account} AND term_id = ANY({terms})
+            ) decisions ORDER BY term_id, source, revision DESC
+            """).ToArrayAsync(ct);
+
     public async Task<IReadOnlyList<ClosureRow>> ReadClosuresAsync(Guid account, Guid[] shops, CancellationToken ct) =>
         await db.Database.SqlQuery<ClosureRow>($"""
             SELECT t.shop_id, t.closure_id, c.recorded_at AS closed_at, c.shop_id IS NULL AS account_scope

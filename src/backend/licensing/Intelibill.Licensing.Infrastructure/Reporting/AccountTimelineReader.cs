@@ -14,7 +14,7 @@ internal sealed partial class AccessReportingReader
             .ToListAsync(ct);
         var count = await db.Database.SqlQueryRaw<long>(AccountTimelineSources.FenceCount, Parameters(query, false))
             .SingleAsync(ct);
-        return new(rows, count);
+        return new(rows, count, await ReadDecisionReceiptsAsync(query, rows.Take(query.Take - 1), ct));
     }
 
     private static object[] Parameters(TimelineQuery query, bool page)
@@ -24,6 +24,9 @@ internal sealed partial class AccessReportingReader
             new("account", NpgsqlDbType.Uuid) { Value = query.Account },
             new("shop", NpgsqlDbType.Uuid) { Value = (object?)query.Shop ?? DBNull.Value },
             new("families", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = query.Families },
+            new("finance", query.Partitions.Contains(ReportingPartitions.Finance)),
+            new("commercial", query.Partitions.Contains(ReportingPartitions.Commercial)),
+            new("coverage_review", query.Partitions.Contains(ReportingPartitions.CoverageReview)),
             new("fence_at", NpgsqlDbType.TimestampTz) { Value = Instant(query.Fence?.At) },
             new("fence_key", NpgsqlDbType.Text) { Value = (object?)query.Fence?.Key ?? DBNull.Value },
         };

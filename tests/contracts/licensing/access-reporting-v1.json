@@ -17,8 +17,8 @@
   },
   "partitions": {
     "support": ["Access", "Restrictions", "Closures", "Devices", "Propagation"],
-    "billing": ["Access", "Commercial", "Closures", "Propagation"],
-    "licensing-manager": ["Access", "Commercial", "Closures", "Devices", "Propagation"],
+    "billing": ["Access", "Commercial", "Finance", "Closures", "Propagation"],
+    "licensing-manager": ["Access", "Commercial", "CoverageReview", "Closures", "Devices", "Propagation"],
     "security-administrator": ["Restrictions", "Devices", "Propagation"],
     "platform-owner": []
   },
@@ -36,7 +36,11 @@
   },
   "accessFields": ["state", "basis", "evidenceState", "termId", "timeZone", "startsAt", "paidThrough", "graceEndsAt",
     "accessEndsAt", "graceBoundary", "revision", "nextChange"],
-  "commercialOnlyFields": ["access.commercial", "items[].commercial", "items[].relatedId of RefundAccessDecided"],
+  "agreementDecisionFields": ["source", "id", "revision"],
+  "decisionReceiptFields": ["shopId", "affiliationId", "state", "appliedAt"],
+  "commercialOnlyFields": ["access.commercial", "items[].commercial.pricePaise", "items[].commercial.currency"],
+  "financeOnlyFields": ["items[].commercial.orderId", "items[].commercial.refundRequestId", "items[].relatedId of RefundAccessDecided"],
+  "coverageReviewOnlyFields": ["items[].exceptionId"],
   "closureFields": ["state", "closureId", "closedAt"],
   "propagationFields": ["state", "delivery", "desiredAccountRevision", "desiredShopRevision", "sourceVerifiedAt",
     "acknowledgedAccountRevision", "acknowledgedShopRevision", "merchantAppliedAt", "attention"],
@@ -53,6 +57,6 @@
   },
   "timelineItemFields": ["family", "kind", "sourceId", "recordedAt", "effectiveAt", "endsAt", "previousEndsAt", "scope",
     "shopIds", "revisionSource", "revision"],
-  "timelineItemOptionalFields": ["termId", "mode", "relatedId", "commercial"],
+  "timelineItemOptionalFields": ["termId", "mode", "relatedId", "commercial", "exceptionId", "receipts"],
   "cursor": "integrity-protected, bound to query kind and account; validated only after live authorization"
 }

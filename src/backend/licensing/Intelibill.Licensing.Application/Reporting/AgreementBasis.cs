@@ -10,7 +10,6 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// </summary>
 public static class AgreementBasis
 {
-    private const int MaxCandidates = 24;
     private static readonly string[] Trading = ["Active", "Grace"];
 
     public static bool AllowsTrading(SubscriptionTermStatusV1? status) => status is not null && Trading.Contains(status.State);
@@ -21,7 +20,7 @@ public static class AgreementBasis
             return new("PendingActivation", null, "Missing", null, BillingCalendar.Zone, null, null, null, null, "Computed", null,
                 next, null);
         var revision = new SubscriptionRevisionV1(status.Basis?.ToLowerInvariant() ?? "coverage-term", status.TermId,
-            status.Cancellation?.ChangeId, status.Cancellation?.Version);
+            status.Cancellation?.ChangeId, status.Cancellation?.Version, []);
         return new(status.State, status.Basis, status.EvidenceState, status.TermId, status.TimeZone, status.StartsAt,
             status.PaidThrough, status.GraceEndsAt, status.AccessEndsAt, "Computed", revision, next, status.Commercial);
     }
@@ -35,7 +34,7 @@ public static class AgreementBasis
                 row.Trial?.ExtendedEndsAt, row.RefundBoundary?.PaidThrough, row.RefundBoundary?.AccessEndsAt })
             .Concat([coverage?.ConvertedPaidStartsAt, now?.PaidThrough, now?.GraceEndsAt, now?.AccessEndsAt, now?.NextDeadline])
             .OfType<DateTimeOffset>();
-        return [.. instants.Where(instant => instant > at).Distinct().Order().Take(MaxCandidates)];
+        return [.. instants.Where(instant => instant > at).Distinct().Order()];
     }
 
     /// <summary>

@@ -76,6 +76,14 @@ describe('restriction editor', () => {
     expect(view.suspend).not.toHaveBeenCalled();
   });
 
+  it('leaves a malformed shop link unselected', async () => {
+    const view = render(undefined, null, `/?account=${account}&shop=invalid`);
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('');
+    expect(view.preview).not.toHaveBeenCalled();
+  });
+
   it('ignores an invalid linked account', async () => {
     const view = render(undefined, null, '/?account=not-an-account');
     await view.settle();

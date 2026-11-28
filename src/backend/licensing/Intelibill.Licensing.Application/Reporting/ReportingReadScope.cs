@@ -16,6 +16,8 @@ public static class ReportingReadScope
     [
         (ReportingPartitions.Access, AdminCapability.Support | AdminCapability.Billing | AdminCapability.LicensingManager),
         (ReportingPartitions.Commercial, AdminCapability.Billing | AdminCapability.LicensingManager),
+        (ReportingPartitions.Finance, AdminCapability.Billing),
+        (ReportingPartitions.CoverageReview, AdminCapability.LicensingManager),
         (ReportingPartitions.Restrictions, AdminCapability.Support | AdminCapability.SecurityAdministrator),
         (ReportingPartitions.Closures, AdminCapability.Support | AdminCapability.Billing | AdminCapability.LicensingManager),
         (ReportingPartitions.Devices,

@@ -47,6 +47,14 @@ public sealed partial class P0417Tests
             await AssertSnapshotDispositionAsync(fixture, open, "Superseded");
         }
         await AssertClosureHistoryAsync(fixture, manager, account, acknowledgeInOrder);
+        var page = await P0704Tests.ReadAsync(await manager.SendAsync(HttpMethod.Get, P0704Tests.TimelinePath(account, owner.ShopId)));
+        var receipts = page.GetProperty("items").EnumerateArray()
+            .Where(row => row.GetProperty("family").GetString() == "Closure")
+            .Select(row => Assert.Single(row.GetProperty("receipts").EnumerateArray())).ToArray();
+        Assert.Equal(3, receipts.Length);
+        Assert.All(receipts, row => Assert.Equal(owner.ShopId, row.GetProperty("shopId").GetGuid()));
+        Assert.Equal(acknowledgeInOrder ? 3 : 1, receipts.Count(row => row.GetProperty("appliedAt").ValueKind == JsonValueKind.String));
+        Assert.Equal(acknowledgeInOrder ? 0 : 2, receipts.Count(row => row.GetProperty("state").GetString() == "Superseded"));
     }
 
     private static async Task QueueFixtureReclosureAsync(P0213Fixture fixture, Merchant owner, EntitlementSnapshotV1 open)

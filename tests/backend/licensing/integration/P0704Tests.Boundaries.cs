@@ -47,6 +47,24 @@ public sealed partial class P0704Tests
             .GetProperty("account").GetRawText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task ShopOverviewExplainsBasisAtExactBoundariesBeyondTwelveCourtesyWindows()
+    {
+        await using var f = await P0308Fixture.StartAsync(database, P0601Tests.January31);
+        var package = await f.PackageAsync(2);
+        var (purchase, _) = await P0308Fixture.PurchaseAsync(package, "Month");
+        var manager = f.Checkout.Trial.CatalogueManager!;
+        for (var index = 1; index <= 12; index++)
+        {
+            var starts = P0601Tests.January31.AddDays(index);
+            await P0212Fixture.GrantAsync(manager, package.Account, P0212Fixture.Draft([package.Payer.ShopId], starts, starts.AddHours(6)));
+        }
+        var access = await ShopAccessAsync(manager, package.Account, package.Payer.ShopId);
+        Assert.Equal("Paid", access.Basis);
+        Assert.Equal(purchase.PreviewEndsAt, access.Next.GetProperty("at").GetDateTimeOffset());
+        Assert.Equal("Grace", access.Next.GetProperty("stateAfter").GetString());
+    }
+
     /// <summary>An expired agreement blocks trading for readers of Access; Security sees neither the cause nor Allowed.</summary>
     private static async Task AssertExpiredHiddenFromSecurityAsync(P0110CookieBrowser support, P0110CookieBrowser security, Guid account)
     {
@@ -105,6 +123,7 @@ public sealed partial class P0704Tests
     private static async Task AssertRestrictionStaysBesideAgreementAsync(P0110CookieBrowser support, P0110CookieBrowser security,
         Guid account, Guid shop, DateTimeOffset paidEnds)
     {
+        var previous = (await AccessAsync(support, account)).Body.GetProperty("revision");
         var restriction = await P0404Tests.SuspendAsync(security, $"/api/admin/accounts/{account:D}/restrictions", "Account", null);
         var overview = await ReadAsync(await support.SendAsync(HttpMethod.Get, OverviewPath(account)));
         var item = Assert.Single(overview.GetProperty("items").EnumerateArray());
@@ -113,6 +132,7 @@ public sealed partial class P0704Tests
         Assert.Equal(["Restriction"], item.GetProperty("blockedBy").EnumerateArray().Select(entry => entry.GetString()));
         var access = item.GetProperty("access");
         Assert.Equal(("Active", "Paid"), (access.GetProperty("state").GetString(), access.GetProperty("basis").GetString()));
+        Assert.Equal(previous.GetRawText(), access.GetProperty("revision").GetRawText());
         Assert.Equal(paidEnds, access.GetProperty("paidThrough").GetDateTimeOffset());
         var saved = Assert.Single(overview.GetProperty("account").GetProperty("restrictions").EnumerateArray());
         Assert.Equal((restriction, "Account", "Security", true), (saved.GetProperty("id").GetGuid(), saved.GetProperty("scope").GetString(),

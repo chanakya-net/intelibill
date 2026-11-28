@@ -15,6 +15,8 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
 
     private sealed record Operator(string Email, string Seed);
 
+    private sealed record Workflows(Guid TransferAccount, Guid DestinationAccount, Guid HandoffAccount, Guid Exception);
+
     private sealed record Seeded(Package Package, P0507Tests.Permit Permit, Guid Restriction, DateTimeOffset EvaluatedAt);
 
     [P0306BrowserFact]
@@ -40,9 +42,14 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
         Directory.CreateDirectory(evidence);
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
-        await using var f = await P0606Tests.StartPermitFixtureAsync(database, key, P0601Tests.January31, browser: true);
+        await using var transfer = await P0607aTests.StartAsync(database, key, browser: true);
+        var f = transfer.F;
+        var workflows = await SeedWorkflowsAsync(transfer);
+        // Independent fixture accounts share the loopback login bucket while creating their merchant sessions.
+        await LicensingPostgreSqlFixture.ExecuteAsync(f.Checkout.Delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
+        f.At(P0601Tests.January31);
         var seeded = await SeedAsync(f);
-        await WriteCredentialsAsync(f, seeded, scratch, ct);
+        await WriteCredentialsAsync(f, seeded, workflows, scratch, ct);
         await using var relay = await P0310ApiRelay.StartAsync(f.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
         await using var web = await StartAdminWebAsync(root, relay.Origin, ct);
         await P0306BrowserTests.SetFixtureBrowserOriginAsync(f.Checkout, web.Origin, ct);
@@ -57,7 +64,7 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
         await WriteEvidenceAsync(f, seeded, evidence, ct);
     }
 
-    /// <summary>A paid shop with an outstanding observed permit and a saved, not yet delivered, Trading suspension.</summary>
+    /// <summary>A paid shop with an outstanding observed permit and a Trading suspension awaiting its merchant receipt.</summary>
     private static async Task<Seeded> SeedAsync(P0308Fixture f)
     {
         // The proven P06-06 path: three paid shops, an uncovered fourth, and a real permit for the trading shop.
@@ -70,10 +77,39 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
             "p0704-cs-security@example.test");
         var restriction = await P0404Tests.SuspendAsync(security, $"/api/admin/accounts/{package.Account:D}/restrictions", "Shop",
             package.Shops[2].ShopId, "Trading");
+        await DeliverSourceAsync(f);
+        var status = await f.ScalarAsync($"""
+            SELECT o.status FROM public.operational_restriction_deliveries d
+            JOIN public.entitlement_outbox o ON o.event_id = d.event_id WHERE d.restriction_id = '{restriction:D}'
+            """);
+        Assert.Equal("AwaitingAcknowledgement", status);
         return new(package, permit, restriction, f.Checkout.CheckoutClock.Now);
     }
 
-    private static async Task WriteCredentialsAsync(P0308Fixture f, Seeded seeded, string scratch, CancellationToken ct)
+    private static async Task<Workflows> SeedWorkflowsAsync(P0607aTests.Scenario transfer)
+    {
+        var f = transfer.F;
+        var manager = f.Checkout.Trial.CatalogueManager!;
+        await P0607Tests.ApplyTransferAsync(transfer, manager);
+        f.At(P0601Tests.January31);
+        var (package, term) = await P0606Tests.PrepareWithTradingNorthAsync(f);
+        var permit = await P0606Tests.IssueRealPermitAsync(f, package.Shops[2], P0606Tests.EarlyStart, deliverObservation: true);
+        var id = await P0606Tests.CreateConsentedExceptionAsync(f, package, term, P0606Tests.EarlyStart,
+            permit.ValidUntil, "CourtesyBridge", permit.ValidUntil);
+        var preview = await P0606Tests.AdminPreviewAsync(manager, package.Account, id);
+        using var approved = await P0606Tests.AdminApproveAsync(manager, package.Account, id, Guid.NewGuid(), preview,
+            "Approve the reviewed branch replacement.");
+        Assert.True(approved.StatusCode == System.Net.HttpStatusCode.Created, await approved.Content.ReadAsStringAsync());
+        await P0606Tests.DrainExceptionProtocolAsync(f);
+        return new(transfer.Source.Account, transfer.Destination.Account, package.Account, id);
+    }
+
+    private static async Task WriteCredentialsAsync(
+        P0308Fixture f,
+        Seeded seeded,
+        Workflows workflows,
+        string scratch,
+        CancellationToken ct)
     {
         var catalogue = f.Checkout.Trial.Catalogue;
         using var owner = await catalogue.SignInOwnerAsync();
@@ -93,6 +129,8 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
             operators, password = P0114Tests.InviteePassword, step = f.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds() / 30,
             account = seeded.Package.Account, shop = seeded.Package.Shops[2].ShopId, restriction = seeded.Restriction,
             permitEnd = seeded.Permit.ValidUntil, evaluatedAt = seeded.EvaluatedAt,
+            transferAccount = workflows.TransferAccount, destinationAccount = workflows.DestinationAccount,
+            handoffAccount = workflows.HandoffAccount, exception = workflows.Exception,
         }, cancellationToken: ct);
     }
 
@@ -114,13 +152,17 @@ public sealed class P0704BrowserTests(LicensingPostgreSqlFixture database) : ICl
             await Task.Delay(30, ct);
         if (process.HasExited)
             return;
+        await f.Checkout.Delivery.DrainAsync(false);
+        await File.WriteAllTextAsync(Path.Combine(scratch, "ack.ack"), "delivered", ct);
+    }
+
+    private static async Task DeliverSourceAsync(P0308Fixture f)
+    {
         var delivery = f.Checkout.Delivery;
         var latest = new[] { delivery.Transport.LeaseClock.Now, f.Hosts.Fixture.Clock.Now, f.Checkout.CheckoutClock.Now }.Max();
         delivery.Transport.LeaseClock.Now = latest.AddSeconds(1);
         await delivery.ScanAsync(true);
         await delivery.DrainAsync(true);
-        await delivery.DrainAsync(false);
-        await File.WriteAllTextAsync(Path.Combine(scratch, "ack.ack"), "delivered", ct);
     }
 
     private static async Task WriteEvidenceAsync(P0308Fixture f, Seeded seeded, string evidence, CancellationToken ct)
