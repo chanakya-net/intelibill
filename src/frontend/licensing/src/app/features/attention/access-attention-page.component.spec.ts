@@ -1,0 +1,356 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { SESSION_PORT, type SessionState } from '@intelibill/api';
+import { TranslocoTestingModule } from '@ngneat/transloco';
+import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../assets/i18n/en-IN.json';
+import hi from '../../../assets/i18n/hi-IN.json';
+import { ADMIN_SUPPORTED_LANGUAGE_CODES } from '../../core/i18n/admin-languages';
+import { AccountStatusApi } from '../accounts/account-status-api.service';
+import { AccountStatusPageComponent } from '../accounts/account-status-page.component';
+import { ComplimentaryGrantApi } from '../accounts/complimentary-grant-api.service';
+import { DevicePermitApi } from '../accounts/device-permit-api.service';
+import { TrialExtensionApi } from '../accounts/trial-extension-api.service';
+import { TrialExtensionDrafts } from '../accounts/trial-extension-drafts';
+import { AdminSessionService } from '../auth/admin-session.service';
+import { AdminRecoveryApi } from '../auth/recovery/admin-recovery-api.service';
+import { ReviewRecoveryPageComponent } from '../auth/recovery/review-recovery-page.component';
+import { NotificationPreviewApi } from '../notifications/notification-preview-api.service';
+import {
+  AccessAttentionApi,
+  type AccessAttentionFilter,
+  type AccessAttentionResponse,
+  accessResolutionLink,
+} from './access-attention-api.service';
+import { AccessAttentionPageComponent } from './access-attention-page.component';
+
+const contract = JSON.parse(
+  readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/access-attention-v1.json'), 'utf-8'),
+) as { sample: AccessAttentionResponse };
+const sample = contract.sample;
+
+afterEach(() => TestBed.resetTestingModule());
+
+function i18nModule() {
+  return TranslocoTestingModule.forRoot({
+    langs: { 'en-IN': en, 'hi-IN': hi },
+    translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
+    preloadLangs: true,
+  });
+}
+
+function setupQueue(
+  read: AccessAttentionApi['read'],
+  grants: string[] = ['support', 'billing', 'licensing-manager', 'security-administrator', 'admin.recovery.review'],
+) {
+  const capabilities = signal(grants);
+  const state = signal<SessionState>('authenticated');
+  const sessionId = signal<string | null>('session-1');
+  const adminId = signal<string | null>('admin-1');
+  TestBed.configureTestingModule({
+    imports: [i18nModule()],
+    providers: [
+      provideRouter([]),
+      { provide: AdminSessionService, useValue: { state, capabilities, adminId, sessionId } },
+      { provide: AccessAttentionApi, useValue: { read } },
+    ],
+  });
+  const fixture = TestBed.createComponent(AccessAttentionPageComponent);
+  fixture.detectChanges();
+  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities, state, sessionId, adminId };
+}
+
+async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) {
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
+
+const text = (el: HTMLElement, id: string) =>
+  el.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+function flattenKeys(node: unknown, prefix = ''): string[] {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) {
+    return [prefix];
+  }
+
+  return Object.entries(node as Record<string, unknown>)
+    .flatMap(([key, value]) => flattenKeys(value, prefix ? `${prefix}.${key}` : key))
+    .sort();
+}
+
+describe('AccessAttentionPageComponent', () => {
+  it('renders saved-vs-applied state, permit observations, owner guidance, pagination and exact workflow routes', async () => {
+    const read = vi.fn((_: AccessAttentionFilter, after: string | null) =>
+      after === null
+        ? of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' })
+        : of({ ...sample, items: sample.items.slice(3), nextCursor: null }),
+    );
+    const { fixture, el } = setupQueue(read);
+    await settle(fixture);
+
+    expect(text(el, 'access-count-total')).toContain('5');
+    expect(el.querySelectorAll('[data-testid="access-attention-row"]')).toHaveLength(3);
+    expect(text(el, 'access-saved-state')).toContain('Saved, waiting for merchant confirmation');
+    expect(text(el, 'access-applied-state')).toContain('Account rev 1 · Shop rev 2');
+    expect(text(el, 'access-permit-state')).toContain('Observed');
+    expect(text(el, 'access-permit-disclaimer')).toContain('do not revoke an already-issued offline permit');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!.click();
+    await settle(fixture);
+    expect(read).toHaveBeenLastCalledWith(
+      { accountId: null, kind: null, endingWithinMinutes: null, ackAgeMinutes: null },
+      'cursor-1',
+    );
+
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="access-attention-row"]'));
+    expect(rows).toHaveLength(5);
+    expect(text(el, 'access-row-guidance')).toContain('Merchant billing owner action required');
+    const hrefs = rows.map((row) =>
+      row.querySelector<HTMLAnchorElement>('[data-testid="access-attention-action"]')!.getAttribute('href'),
+    );
+    expect(hrefs).toEqual([
+      `/restrictions?account=${sample.items[0].accountId}&shop=${sample.items[0].shopId}`,
+      `/accounts?account=${sample.items[1].accountId}&focus=grant&term=${sample.items[1].termId}&item=${sample.items[1].itemId}`,
+      `/accounts?account=${sample.items[2].accountId}&focus=capacity&term=${sample.items[2].termId}&item=${sample.items[2].itemId}`,
+      `/accounts?account=${sample.items[3].accountId}&focus=capacity&term=${sample.items[3].termId}&item=${sample.items[3].itemId}`,
+      `/security/recovery?recovery=${sample.items[4].itemId}`,
+    ]);
+    expect(accessResolutionLink({ ...sample.items[0].action, shopId: null }, sample.items[0].itemId).queryParams)
+      .toEqual({ account: sample.items[0].accountId });
+    expect(
+      accessResolutionLink(
+        { ...sample.items[0].action, kind: 'InspectShopTimeline' },
+        sample.items[0].itemId,
+      ),
+    ).toEqual({
+      commands: ['/accounts', sample.items[0].accountId, 'timeline'],
+      queryParams: { shop: sample.items[0].shopId },
+    });
+  });
+
+  it('shows unavailable permit observation and unconfirmed applied state without inventing values', async () => {
+    const unavailableItem = {
+      ...sample.items[0],
+      freshness: {
+        ...sample.items[0].freshness!,
+        appliedAccountRevision: null,
+        appliedShopRevision: null,
+        merchantAppliedAt: null,
+      },
+      permit: {
+        ...sample.items[0].permit!,
+        observationState: 'Unavailable' as const,
+        devices: 0,
+        outstandingPermits: 0,
+        knownPermitEnd: null,
+      },
+    };
+    const { fixture, el } = setupQueue(vi.fn(() => of({ ...sample, items: [unavailableItem], nextCursor: null })));
+    await settle(fixture);
+
+    expect(text(el, 'access-applied-state')).toContain('Not confirmed yet');
+    expect(text(el, 'access-permit-unavailable')).toContain('unavailable');
+    expect(el.querySelector('[data-testid="access-permit-state"]')).toBeNull();
+  });
+
+  it('scopes filter controls to live role capabilities and supports window filters and reset', async () => {
+    const read = vi.fn(() =>
+      of({ ...sample, allowedKinds: ['ReviewedRecovery'] as const, items: [sample.items[4]], nextCursor: null }),
+    );
+    const { fixture, el, capabilities } = setupQueue(read, ['admin.recovery.review']);
+    await settle(fixture);
+
+    expect(el.querySelector('[data-testid="access-kind-ReviewedRecovery"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="access-kind-EndingException"]')).toBeNull();
+    expect(el.querySelector('[data-testid="access-ending-window"]')).toBeNull();
+    expect(el.querySelector('[data-testid="access-ack-window"]')).toBeNull();
+
+    capabilities.set(['licensing-manager']);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    expect(el.querySelector('[data-testid="access-ending-window"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="access-ack-window"]')).not.toBeNull();
+
+    const ending = el.querySelector<HTMLSelectElement>('[data-testid="access-ending-window"]')!;
+    ending.value = '10080';
+    ending.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(read).toHaveBeenLastCalledWith(
+      { accountId: null, kind: null, endingWithinMinutes: 10080, ackAgeMinutes: null },
+      null,
+    );
+
+    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-reset"]')!.click();
+    await settle(fixture);
+    expect(read).toHaveBeenLastCalledWith(
+      { accountId: null, kind: null, endingWithinMinutes: null, ackAgeMinutes: null },
+      null,
+    );
+  });
+
+  it('clears rendered rows on authority loss, drops stale A->B->A replies and maps 401/403/400/409/503', async () => {
+    const first = new Subject<AccessAttentionResponse>();
+    const second = new Subject<AccessAttentionResponse>();
+    const read = vi
+      .fn<AccessAttentionApi['read']>()
+      .mockReturnValueOnce(first.asObservable())
+      .mockReturnValueOnce(second.asObservable());
+    const { fixture, el, capabilities } = setupQueue(read, ['support', 'licensing-manager']);
+
+    el.querySelector<HTMLButtonElement>('[data-testid="access-kind-EndingException"]')!.click();
+    fixture.detectChanges();
+    second.next({ ...sample, items: [sample.items[1]], nextCursor: null });
+    second.complete();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    first.next({ ...sample, items: [sample.items[0]], nextCursor: null });
+    first.complete();
+    await settle(fixture);
+    expect(el.querySelectorAll('[data-testid="access-attention-row"]')).toHaveLength(1);
+    expect(el.querySelector('[data-testid="access-attention-row"]')?.getAttribute('data-kind')).toBe('EndingException');
+
+    capabilities.set([]);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[data-testid="access-attention-row"]')).toHaveLength(0);
+    expect(text(el, 'access-attention-denied')).toContain('does not permit');
+
+    for (const [status, testId] of [
+      [401, 'access-attention-session'],
+      [403, 'access-attention-denied'],
+      [400, 'access-attention-invalid'],
+      [409, 'access-attention-restart'],
+      [503, 'access-attention-unavailable'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const errSetup = setupQueue(
+        vi.fn(() => throwError(() => new HttpErrorResponse({ status }))),
+        ['support'],
+      );
+      await settle(errSetup.fixture);
+      expect(errSetup.el.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+    }
+  });
+
+  it('keeps accessAttention translation keys and placeholders aligned across all nine locales', () => {
+    const base = flattenKeys(en.accessAttention);
+    for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
+      const file = JSON.parse(
+        readFileSync(join(process.cwd(), `src/assets/i18n/${code}.json`), 'utf-8'),
+      ) as { accessAttention?: unknown };
+      expect(file.accessAttention, `${code} missing accessAttention`).toBeTruthy();
+      expect(flattenKeys(file.accessAttention), `${code} key mismatch`).toEqual(base);
+    }
+  });
+});
+
+describe('Guarded direct-link destinations', () => {
+  it('revalidates linked account items on AccountStatusPageComponent and handles resolved or invalid links', async () => {
+    const query = new BehaviorSubject(
+      convertToParamMap({
+        account: sample.items[1].accountId!,
+        focus: 'grant',
+        term: sample.items[1].termId!,
+        item: sample.items[1].itemId,
+      }),
+    );
+    const readStatus = vi.fn(() => of({ evaluatedAt: sample.evaluatedAt, items: [] }));
+    const readItem = vi
+      .fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(of({ ...sample, items: [sample.items[1]] }))
+      .mockReturnValueOnce(of({ ...sample, items: [] }));
+    const capabilities = signal(['licensing-manager']);
+    const state = signal<SessionState>('authenticated');
+    TestBed.configureTestingModule({
+      imports: [i18nModule()],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
+        { provide: SESSION_PORT, useValue: { state, capabilities } },
+        { provide: AccountStatusApi, useValue: { read: readStatus, closures: () => of([]) } },
+        { provide: AccessAttentionApi, useValue: { readItem } },
+        { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
+        { provide: ComplimentaryGrantApi, useValue: {} },
+        { provide: DevicePermitApi, useValue: { read: () => NEVER } },
+        { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
+        { provide: TrialExtensionApi, useValue: {} },
+        { provide: TrialExtensionDrafts, useValue: { read: () => Promise.resolve(null) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountStatusPageComponent);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(readStatus).toHaveBeenCalledWith(sample.items[1].accountId);
+    expect(text(el, 'linked-attention-banner')).toContain('ComplimentaryGrant');
+    expect(el.querySelector('[data-testid="focused-grant-panel"]')).not.toBeNull();
+
+    query.next(
+      convertToParamMap({
+        account: sample.items[2].accountId!,
+        focus: 'capacity',
+        item: sample.items[2].itemId,
+      }),
+    );
+    fixture.detectChanges();
+    await settle(fixture);
+    expect(text(el, 'linked-attention-resolved')).toContain('no longer open');
+
+    query.next(convertToParamMap({ account: 'not-a-uuid', focus: 'grant' }));
+    fixture.detectChanges();
+    expect(text(el, 'linked-attention-invalid')).toContain('invalid');
+    expect(el.querySelector('#status-account')).not.toBeNull();
+  });
+
+  it('revalidates opaque open recoveries on ReviewRecoveryPageComponent without PII or auto-submit', async () => {
+    const query = new BehaviorSubject(convertToParamMap({ recovery: sample.items[4].itemId }));
+    const review = vi.fn();
+    const readItem = vi
+      .fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(of({ ...sample, items: [sample.items[4]] }))
+      .mockReturnValueOnce(of({ ...sample, items: [] }));
+    const capabilities = signal(['admin.recovery.review']);
+    const state = signal<SessionState>('authenticated');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
+        {
+          provide: AdminSessionService,
+          useValue: { state, capabilities, adminId: signal('owner-1'), sessionId: signal('session-1') },
+        },
+        { provide: AdminRecoveryApi, useValue: { context: () => of({ requestToken: 'csrf-1' }), review } },
+        { provide: AccessAttentionApi, useValue: { readItem } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReviewRecoveryPageComponent);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text(el, 'linked-recovery-id')).toBe(sample.items[4].itemId);
+    expect(text(el, 'linked-recovery-reason')).toBe('AuthenticatorLost');
+    expect(el.querySelector('[data-testid="reset-code"]')).toBeNull();
+    expect(review).not.toHaveBeenCalled();
+
+    query.next(convertToParamMap({ recovery: '11111111-1111-4111-8111-111111111111' }));
+    fixture.detectChanges();
+    await settle(fixture);
+    expect(text(el, 'linked-recovery-resolved')).toContain('no longer open');
+
+    capabilities.set(['support']);
+    fixture.detectChanges();
+    expect(text(el, 'linked-recovery-denied')).toContain('Platform Owners');
+
+    query.next(convertToParamMap({ recovery: 'bad-id' }));
+    fixture.detectChanges();
+    expect(text(el, 'linked-recovery-invalid')).toContain('invalid');
+  });
+});

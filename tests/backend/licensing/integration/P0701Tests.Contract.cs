@@ -202,6 +202,8 @@ public sealed partial class P0701Tests
                 TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid, uuid, uuid, text, timestamptz, text, interval)
                 TO licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.access_attention_facts(uuid, uuid, uuid, text, uuid, timestamptz, integer, integer)
+                TO licensing_runtime;
             """);
     }
 

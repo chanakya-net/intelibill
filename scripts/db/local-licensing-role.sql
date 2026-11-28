@@ -228,6 +228,10 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)
       TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.access_attention_facts(uuid,uuid,uuid,text,uuid,timestamptz,integer,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.access_attention_facts(uuid,uuid,uuid,text,uuid,timestamptz,integer,integer)
+      TO intelibill_licensing_app;
+  END IF;
 END $$;
 
 

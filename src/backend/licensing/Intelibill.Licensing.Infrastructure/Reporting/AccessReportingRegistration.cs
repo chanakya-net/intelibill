@@ -35,5 +35,12 @@ internal static class AccessReportingRegistration
             provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped<IAccessAttentionReader, AccessAttentionReader>();
+        services.AddScoped(provider => new AccessAttentionQuery(
+            provider.GetRequiredService<ISubscriptionStatusStore>(),
+            provider.GetRequiredService<IAccessAttentionReader>(),
+            provider.GetRequiredService<IReportingCursorProtector>(),
+            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
+            provider.GetRequiredService<TimeProvider>()));
     }
 }

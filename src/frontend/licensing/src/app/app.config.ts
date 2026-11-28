@@ -105,6 +105,12 @@ export const appConfig: ApplicationConfig = {
           .then((m) => m.FinanceAttentionPageComponent),
       },
       {
+        path: 'attention/access',
+        canActivate: [requireAdminSession],
+        loadComponent: () => import('./features/attention/access-attention-page.component')
+          .then((m) => m.AccessAttentionPageComponent),
+      },
+      {
         path: 'restrictions/reopening',
         canActivate: [requireAdminSession],
         loadComponent: () => import('./features/restrictions/reopening-review.component')

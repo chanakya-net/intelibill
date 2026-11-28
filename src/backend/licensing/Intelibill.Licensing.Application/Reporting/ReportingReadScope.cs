@@ -53,12 +53,49 @@ public static class ReportingReadScope
         return new ReportingGrant(partitions, deadline);
     }
 
+    /// <summary>
+    /// Live provider authority for access and delivery attention. Keeps existing reporting permission sets intact
+    /// while admitting PlatformOwner strictly for reviewed provider-identity recovery.
+    /// </summary>
+    public static async Task<ErrorOr<AccessAttentionGrant>> AuthorizeAccessAttentionAsync(
+        ISubscriptionStatusStore store,
+        TimeProvider sessionClock,
+        AdminSessionCaller caller,
+        CancellationToken ct)
+    {
+        var (actor, session) = await store.LockProviderAsync(caller, ct);
+        var now = sessionClock.GetUtcNow();
+        if (session is null
+            || now >= caller.AccessExpiresAt
+            || !session.IsLiveAt(now)
+            || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
+        {
+            return AdminRefreshErrors.SessionEnded;
+        }
+
+        var allowedKinds = AccessAttentionKinds.AllowedFor(actor.Capabilities);
+        if (allowedKinds.Length == 0)
+        {
+            return ReportingErrors.Denied;
+        }
+
+        var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
+        var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
+        return new AccessAttentionGrant(actor.Capabilities, allowedKinds, deadline);
+    }
+
     public static bool ValidPage(Guid account, Guid? shop, int limit) =>
         account != Guid.Empty && shop != Guid.Empty && limit is >= 1 and <= ReportingPartitions.MaxPageSize;
 }
 
 /// <summary>Live reporting sections and the instant the locked session stops authorizing them.</summary>
 public sealed record ReportingGrant(string[] Partitions, DateTimeOffset Deadline);
+
+/// <summary>Live access-attention capabilities, visible kinds and session deadline under lock.</summary>
+public sealed record AccessAttentionGrant(
+    AdminCapability Capabilities,
+    string[] AllowedKinds,
+    DateTimeOffset Deadline);
 
 /// <summary>
 /// Purpose-bound integrity protection for reporting continuations, keyed by query kind and account. Unprotect

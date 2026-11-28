@@ -109,6 +109,17 @@ overview and paged decision history for Support, Billing, Licensing Manager and 
 exact UTC/IST source times, per-decision receipts and outstanding device permits. Select a shop name to open its scoped timeline.
 Links open the permitted restrictions, reopening, payment, refund, transfer and replacement-exception workflows. Strings live under `reporting` in all nine locale files.
 
+## Access and delivery attention (P07-07)
+
+`/attention/access` (Operations → Access Attention, visible to Support, Billing, Licensing Manager, Security
+Administrator and Platform Owner sessions) surfaces role-filtered stale acknowledgements (with saved-vs-applied
+revisions and `Observed` vs `Unavailable` device permit windows without claiming immediate disconnected-device
+revocation), ending exceptions, pending capacity changes (including merchant billing owner guidance), delivery dead
+letters, and open reviewed administrator recoveries. Each row opens its existing authorized workflow via local
+`RouterLink` mapping without duplicating mutations, and `/accounts` and `/security/recovery` revalidate linked focus
+references under live authority. Strings and the navigation label live under `accessAttention` across all nine shipped
+locales.
+
 ## Finance attention (P07-06)
 
 `/attention/finance` (Billing & Plans → Finance Attention, Billing grant only) surfaces unresolved unknown captures,
