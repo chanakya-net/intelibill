@@ -330,7 +330,7 @@
       "Confirmed": "पुष्ट",
       "Open": "खुला",
       "VerificationPending": "भुगतान सत्यापित हो रहा है",
-      "Expired": "कोटेशन समाप्त"
+      "Expired": "भुगतान अवधि बंद"
     },
     "navLabel": "धन रिपोर्ट",
     "loadingMore": "और तथ्य लोड हो रहे हैं…",

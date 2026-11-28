@@ -192,6 +192,43 @@ describe('BillingMoneyReportPageComponent', () => {
     expect(text(el, 'money-settlement')).toContain('Unavailable');
   });
 
+  it('labels a renewal past its grace boundary as payment window closed in summary and detail', async () => {
+    const graceEnd = '2028-01-31T04:30:00+00:00';
+    const closedRenewal = {
+      ...sample.items[0], factId: 'grace-closed-renewal', status: 'Expired', orderKind: 'Renewal',
+      provenanceAt: graceEnd, expiresAt: graceEnd, forecastEligible: false,
+    };
+    const report: BillingMoneyReport = {
+      ...sample, evaluatedAt: graceEnd, items: [closedRenewal], nextCursor: null,
+      summary: {
+        ...sample.summary, verifiedGross: { amountPaise: '0', count: 0 }, netConfirmed: { amountPaise: '0' },
+        uncertainRefunds: [],
+        unpaidOrders: {
+          count: 1,
+          amountPaise: '12000',
+          byStatus: [{ status: 'Expired', count: 1, amountPaise: '12000' }],
+        },
+        forecast: { ...sample.summary.forecast, count: 0, amountPaise: '0' },
+      },
+    };
+    const { fixture, el } = setup(vi.fn(() => of(report)));
+    await settle(fixture);
+    expect(text(el, 'money-unpaid')).toContain('Payment window closed: 1 recorded · ₹120.00');
+    expect(text(el, 'money-unpaid')).not.toContain('Quote expired');
+    expect(text(el, 'money-forecast')).toContain('₹0.00 · 0 recorded');
+    expect(text(el, 'money-row')).toContain('Unpaid order · Payment window closed · ₹120.00 INR');
+    expect(text(el, 'money-row')).toContain('frozen full price, payable until 31 Jan 2028, 04:30:00 UTC');
+    expect(text(el, 'money-row')).toContain('Renewal');
+    expect(el.querySelectorAll('[data-testid="money-row-forecast"]')).toHaveLength(0);
+    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
+    select.value = 'hi-IN';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    expect(text(el, 'money-unpaid')).toContain('भुगतान अवधि बंद');
+    expect(text(el, 'money-row')).toContain('भुगतान अवधि बंद');
+    expect(text(el, 'money-row')).toContain('31 जन॰ 2028, 04:30:00 UTC');
+  });
+
   it('switches dates and amounts to the chosen language', async () => {
     const { fixture, el } = setup(vi.fn(() => of(sample)));
     await settle(fixture);

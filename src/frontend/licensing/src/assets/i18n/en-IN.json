@@ -330,7 +330,7 @@
       "Confirmed": "Confirmed",
       "Open": "Open",
       "VerificationPending": "Payment being verified",
-      "Expired": "Quote expired"
+      "Expired": "Payment window closed"
     },
     "navLabel": "Money Report",
     "loadingMore": "Loading more facts…",

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Intelibill.Shared.Contracts.V1;
 using static Intelibill.Licensing.Integration.Tests.P0308Fixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -46,6 +47,63 @@ public sealed partial class P0705Tests
         Assert.Equal("0", Paise(now.GetProperty("summary"), "verifiedGross"));
     }
 
+    /// <summary>
+    /// Between committing <c>AttemptStarted</c> and recording <c>SessionRecorded</c>, an interrupted checkout stays
+    /// <c>VerificationPending</c>, contributes zero to forecast, and leaves verified gross unchanged; once the
+    /// session is recorded, the order enters forecast only at or after the session timestamp.
+    /// </summary>
+    [Fact]
+    public async Task StartedAttemptWithoutSessionExcludesOrderFromForecast()
+    {
+        await using var fixture = await P0609Tests.StartAsync(database, Instant);
+        var interrupted = await AcceptedAsync(fixture);
+        var attempt = await RecordStartedAttemptWithoutSessionAsync(
+            fixture,
+            interrupted.Package,
+            interrupted.Quote,
+            Instant);
+        P0302Fixture.AssertStatus(
+            await P0302Fixture.StatusAsync(interrupted.Package.Payer.Client, interrupted.Quote),
+            "PendingVerification",
+            "NotFulfilled",
+            "NotApplicable");
+        Assert.Equal(1L, await fixture.CountAsync("payment_attempts"));
+        Assert.Equal(0L, await fixture.CountAsync("payment_attempt_sessions"));
+        Assert.Equal(1L, await fixture.CountAsync("payment_events", "kind = 'AttemptStarted'"));
+        Assert.Equal(0L, await fixture.CountAsync("payment_events", "kind = 'SessionRecorded'"));
+        Assert.Equal(0L, await fixture.CountAsync("payment_events", "kind = 'VerificationRequested'"));
+
+        using var billing = await SeededBillingAsync(fixture);
+        var full = Window(Instant.AddDays(-1), Instant.AddDays(1));
+        var beforeSession = await ReadReportAsync(billing, full);
+        AssertContractShape(beforeSession);
+        AssertOrders(beforeSession, (interrupted.Quote.OrderId, "VerificationPending"));
+        AssertForecast(beforeSession, 0, 0);
+        Assert.Equal("0", Paise(beforeSession.GetProperty("summary"), "verifiedGross"));
+        Assert.Equal(
+            interrupted.Quote.AmountPaise.ToString(CultureInfo.InvariantCulture),
+            Paise(beforeSession.GetProperty("summary"), "unpaidOrders"));
+
+        var sessionAt = Instant.AddMinutes(1);
+        await RecordSessionAsync(
+            fixture,
+            interrupted.Package.Account,
+            attempt,
+            interrupted.Quote.OrderId,
+            sessionAt);
+        fixture.At(sessionAt);
+
+        var historical = await ReadReportAsync(billing, Window(Instant.AddDays(-1), sessionAt));
+        AssertOrders(historical, (interrupted.Quote.OrderId, "VerificationPending"));
+        AssertForecast(historical, 0, 0);
+        Assert.Equal("0", Paise(historical.GetProperty("summary"), "verifiedGross"));
+
+        var afterSession = await ReadReportAsync(billing, full);
+        AssertOrders(afterSession, (interrupted.Quote.OrderId, "Open"));
+        AssertForecast(afterSession, interrupted.Quote.AmountPaise, 1);
+        Assert.Equal("0", Paise(afterSession.GetProperty("summary"), "verifiedGross"));
+    }
+
     /// <summary>A grace renewal leaves the forecast when its frozen grace window closes, before the quote expires.</summary>
     [Fact]
     public async Task RenewalLeavesForecastAtItsGraceEnd()
@@ -73,6 +131,57 @@ public sealed partial class P0705Tests
         Assert.Equal(renewal.AmountPaise.ToString(CultureInfo.InvariantCulture),
             Paise(closed.GetProperty("summary"), "unpaidOrders"));
     }
+
+    /// <summary>
+    /// Persists the exact rows <c>StartCheckoutPaymentHandler.BeginAsync</c> commits before dispatching to the
+    /// gateway, so the pooled test observes a started attempt with no provider session or verification claim.
+    /// </summary>
+    private static async Task<Guid> RecordStartedAttemptWithoutSessionAsync(
+        P0308Fixture fixture,
+        Package package,
+        CheckoutQuoteV1 quote,
+        DateTimeOffset at)
+    {
+        var attempt = Guid.NewGuid();
+        var operation = Guid.NewGuid();
+        var hash = CheckoutPaymentsV1.StartHash(
+            quote.OrderId,
+            new StartCheckoutPaymentV1(operation, quote.Revision, quote.SnapshotHash));
+        await LicensingPostgreSqlFixture.ExecuteAsync(
+            fixture.Hosts.LicensingOwner,
+            $"""
+            INSERT INTO public.payment_attempts (attempt_id, account_id, order_id, operation_key, actor_id,
+                request_hash, replay_id, provider_id, provider_account_id, environment, configuration_version,
+                amount_paise, currency, snapshot_hash, created_at, selection_revision)
+            VALUES ('{attempt:D}', '{package.Account:D}', '{quote.OrderId:D}', '{operation:D}',
+                '{package.Payer.UserId:D}', '{hash}', gen_random_uuid(), 'development-simulator',
+                'local-simulator', 'Development', 'development-simulator/1', {quote.AmountPaise},
+                '{quote.Currency}', '{quote.SnapshotHash}', '{at:O}'::timestamptz,
+                (SELECT max(revision) FROM public.payment_provider_selections));
+            INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, actor_id, recorded_at)
+            VALUES (gen_random_uuid(), '{package.Account:D}', '{attempt:D}', '{quote.OrderId:D}',
+                'AttemptStarted', '{package.Payer.UserId:D}', '{at:O}'::timestamptz);
+            """);
+        return attempt;
+    }
+
+    private static Task RecordSessionAsync(
+        P0308Fixture fixture,
+        Guid account,
+        Guid attempt,
+        Guid order,
+        DateTimeOffset at) =>
+        LicensingPostgreSqlFixture.ExecuteAsync(
+            fixture.Hosts.LicensingOwner,
+            $"""
+            INSERT INTO public.payment_attempt_sessions (attempt_id, account_id, provider_order_reference,
+                launcher_flow, recorded_at)
+            VALUES ('{attempt:D}', '{account:D}', 'dev_order_p0705_{attempt:N}', '{CheckoutPaymentsV1.SimulatorFlow}',
+                '{at:O}'::timestamptz);
+            INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, actor_id, recorded_at)
+            VALUES (gen_random_uuid(), '{account:D}', '{attempt:D}', '{order:D}', 'SessionRecorded', NULL,
+                '{at:O}'::timestamptz);
+            """);
 
     /// <summary>
     /// The immutable event the reconciler appends once an authenticated provider read proves the claimed order unpaid
