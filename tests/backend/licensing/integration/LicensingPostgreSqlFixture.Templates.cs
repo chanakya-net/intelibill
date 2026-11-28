@@ -29,6 +29,8 @@ public partial class LicensingPostgreSqlFixture
             TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)
             TO licensing_runtime;
+        GRANT EXECUTE ON FUNCTION public.access_attention_facts(uuid,uuid,uuid,text,uuid,timestamptz,integer,integer)
+            TO licensing_runtime;
         """;
 
     private static readonly Lazy<Task<SeededProviderTemplate>> SharedOwnerTemplate =

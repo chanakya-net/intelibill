@@ -26,6 +26,19 @@ and their receipt status. Billing can follow financial references, and Licensing
 and replacement exceptions. See the architecture note and
 `tests/contracts/licensing/access-reporting-v1.json`.
 
+## Provider access and delivery attention (P07-07)
+
+`GET /api/admin/attention/access[?accountId=…][&kind=…][&itemId=…][&endingWithinMinutes=…][&ackAgeMinutes=…][&limit=…][&after=…]`
+is a role-filtered, no-store queue of access and delivery work needing review: stale acknowledgements (restrictions,
+releases and ordinary entitlement snapshots, separating saved-vs-applied revisions and observed-vs-unavailable device
+permits without claiming immediate revocation of disconnected offline permits), ending exceptions (latest trial
+extensions, de-duplicated complimentary grants, courtesy bridges and open replacement-exception proposals), pending
+capacity changes (capacity increases and scheduled capacity reductions with owner-action guidance), delivery dead
+letters (`DeadLetter` and `NeedsReview` outbox rows only), and open reviewed administrator MFA recoveries (Platform
+Owner only, opaque metadata without PII or reset secrets). Reads execute solely through the `access_attention_facts`
+`SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after migrating (see
+`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/access-attention-v1.json`.
+
 ## Provider finance attention (P07-06)
 
 `GET /api/admin/attention/finance[?accountId=…][&kind=…][&limit=…][&after=…]` is a Billing-only, no-store queue of

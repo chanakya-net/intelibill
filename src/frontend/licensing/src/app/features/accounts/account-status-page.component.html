@@ -41,6 +41,52 @@
       </div>
     </form>
 
+    @switch (linkedState()) {
+      @case ('invalid') {
+        <p class="ib-error-banner" role="alert" data-testid="linked-attention-invalid">
+          The linked attention reference is invalid. Use manual lookup below to inspect an account.
+        </p>
+      }
+      @case ('resolved') {
+        <p class="adm-callout adm-callout--info" role="status" data-testid="linked-attention-resolved">
+          This linked attention item is no longer open under current facts.
+        </p>
+      }
+      @case ('open') {
+        @if (linkedItem(); as focused) {
+          <section class="ib-panel" data-testid="linked-attention-banner" [attr.data-focus]="focusedSection()">
+            <h2 class="ib-panel__title">Linked attention item</h2>
+            <p class="adm-panel-sub">
+              {{ focused.subKind }} · {{ focused.status }}
+              @if (focused.expiresAt) {
+                · Ends {{ exact(focused.expiresAt) }} ({{ utc(focused.expiresAt) }})
+              }
+            </p>
+            @if (focused.actorGuidance === 'MerchantBillingOwner') {
+              <p class="adm-callout adm-callout--warn" data-testid="linked-attention-guidance">
+                Awaiting merchant billing owner selection or payment resolution before capacity changes take effect.
+              </p>
+            }
+          </section>
+        }
+      }
+      @case ('denied') {
+        <p class="ib-error-banner" role="alert" data-testid="linked-attention-denied">
+          Your current provider grant does not permit inspecting this linked attention item.
+        </p>
+      }
+      @case ('session') {
+        <p class="ib-error-banner" role="alert" data-testid="linked-attention-session">
+          Your provider session ended before this linked attention item could be revalidated. Sign in again.
+        </p>
+      }
+      @case ('unavailable') {
+        <p class="adm-callout adm-callout--warn" role="status" data-testid="linked-attention-unavailable">
+          Linked attention context could not be revalidated right now.
+        </p>
+      }
+    }
+
     @if (mayRead()) {
       @switch (outcome()) {
         @case ('loading') { <p class="adm-callout adm-callout--info" role="status">Loading access status…</p> }
@@ -118,7 +164,12 @@
       }
       <p class="adm-field__hint">Evaluated at {{ instant(current.evaluatedAt) }}. Times are Asia/Kolkata (IST, UTC+05:30); each deadline is the exact end of access.</p>
       @for (item of current.items; track item.status.termId) {
-        <section class="ib-panel" data-testid="provider-term" [attr.aria-label]="'Term ' + item.status.termId">
+        <section
+          class="ib-panel"
+          data-testid="provider-term"
+          [attr.data-focused]="focusedTerm() === item.status.termId ? 'true' : null"
+          [attr.aria-label]="'Term ' + item.status.termId"
+        >
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
               <h2 class="ib-panel__title">{{ states[item.status.state] ?? item.status.state }}</h2>
@@ -229,8 +280,12 @@
           Review inter-account coverage transfers
         </a>
       </section>
-      <adm-complimentary-grant [accountId]="account" (granted)="reload()" />
-      <adm-trial-extension [accountId]="account" [trials]="trialShops()" (extended)="reload()" />
+      <div [attr.data-testid]="focusedSection() === 'grant' ? 'focused-grant-panel' : null">
+        <adm-complimentary-grant [accountId]="account" (granted)="reload()" />
+      </div>
+      <div [attr.data-testid]="focusedSection() === 'trial' ? 'focused-trial-panel' : null">
+        <adm-trial-extension [accountId]="account" [trials]="trialShops()" (extended)="reload()" />
+      </div>
     }
   }
 </main>

@@ -7,6 +7,7 @@ import { ButtonDirective } from 'primeng/button';
 import { filter, map, startWith } from 'rxjs';
 import { AdminSessionService } from './features/auth/admin-session.service';
 import { devicePermitReaders } from './features/accounts/device-permit-api.service';
+import { accessAttentionReaders } from './features/attention/access-attention-api.service';
 
 interface NavItem {
   readonly label: string;
@@ -180,6 +181,14 @@ export class App {
     ];
 
     const operations: NavItem[] = [];
+    if (accessAttentionReaders.some(has)) {
+      operations.push({
+        label: 'Access Attention',
+        labelKey: 'accessAttention.navLabel',
+        route: '/attention/access',
+        icon: 'pi-bell',
+      });
+    }
     if (statusReaderGrants.some(has)) {
       operations.push({ label: 'Accounts', route: '/accounts', icon: 'pi-building' });
     } else if (devicePermitReaders.some(has)) {

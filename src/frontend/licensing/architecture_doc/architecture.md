@@ -312,6 +312,24 @@ for one opaque notification Message-ID and open with referrer and opener isolati
 Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
 The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
 
+## Access and delivery attention (P07-07)
+
+`AccessAttentionPageComponent` (`/attention/access`, `OnPush`) reads `AccessAttentionApi` (`GET /api/admin/attention/access`)
+with `firstValueFrom` tracked via `PendingTasks`. Category buttons and optional search windows (`endingWithinMinutes`,
+`ackAgeMinutes`, defaulting to no cutoff so no unconfigured SLA is invented) adapt to the live session capabilities,
+while the server re-enforces exact per-family and per-subkind authority. One request generation covers admin ID,
+session ID, session state, grants and active filters: any change clears visible items and action links immediately and
+discards late replies. `accessResolutionLink` maps typed backend action references locally into `RouterLink` targets
+for `/restrictions` (passing `shop` only for shop-scoped restrictions), `/accounts`, `/accounts/:accountId/timeline`,
+`/accounts/:accountId/coverage-exceptions`, `/accounts/:accountId/coverage-transfers`, `/payments/review` and
+`/security/recovery`. `/accounts` links also carry the item `kind`, so `capacity` revalidates `PendingCapacity` or
+`DeliveryDeadLetter` and `grant`/`trial` revalidate `EndingException`; a missing kind defaults to the focus's primary
+family and a focus-incompatible kind is invalid. Lookup-only grants see the linked item as denied, and an ended session
+during revalidation is reported as such. `AccountStatusPageComponent` and `ReviewRecoveryPageComponent` validate linked query parameters,
+re-read the exact item via `AccessAttentionApi.readItem(...)` under live authority (showing resolved/invalid/denied
+states without breaking manual forms or posting mutations), and clear linked state on session/grant change. Strings
+live under `accessAttention` across all nine shipped locales.
+
 ## Finance attention (P07-06)
 
 `FinanceAttentionPageComponent` (`/attention/finance`, `OnPush`) reads `FinanceAttentionApi` (`GET /api/admin/attention/finance`)
