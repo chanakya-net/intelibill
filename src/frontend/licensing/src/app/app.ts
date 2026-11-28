@@ -194,6 +194,12 @@ export class App {
 
     const commercial: NavItem[] = [];
     if (has('billing')) {
+      commercial.push({
+        label: 'Finance Attention',
+        labelKey: 'financeAttention.navLabel',
+        route: '/attention/finance',
+        icon: 'pi-exclamation-triangle',
+      });
       commercial.push({ label: 'Payments', route: '/payments', icon: 'pi-wallet', exact: true });
       commercial.push({ label: 'Funds Review', route: '/payments/review', icon: 'pi-check-circle' });
       commercial.push({ label: 'Money Report', labelKey: 'moneyReport.navLabel', route: '/reports/money', icon: 'pi-chart-bar' });

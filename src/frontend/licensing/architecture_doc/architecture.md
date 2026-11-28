@@ -210,6 +210,7 @@ There is no global store. State is held in:
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
+| `attention` | Billing finance attention queue linking existing payment, review, refund and document workflows | `attention/finance` |
 | `reports` | Billing money report: verified receipts, confirmed refunds, net, unavailable settlement, unpaid orders, forecast | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
@@ -310,6 +311,17 @@ The view requires a commercial capability and the server-provided detail. Links 
 for one opaque notification Message-ID and open with referrer and opener isolation.
 Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
 The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
+
+## Finance attention (P07-06)
+
+`FinanceAttentionPageComponent` (`/attention/finance`, `OnPush`) reads `FinanceAttentionApi` (`GET /api/admin/attention/finance`)
+with `firstValueFrom` tracked via `PendingTasks`. A single generation counter and authority signal cover admin ID,
+session ID, session state, grants and active filters: any change clears visible items and action links immediately and
+discards late responses. Category and optional account filters query the server from page 1; continuation appends only
+when the generation and `nextCursor` match. `resolutionLink` maps typed backend action references locally into
+`RouterLink` commands/query parameters for `/payments`, `/payments/review`, `/payments/refunds/:account/:request/approve`
+and `/payments/documents` without duplicating mutations. Missing or invalid `invoiceIssuancePolicy` states are rendered
+explicitly while retaining all other attention items. Strings live under `financeAttention` across all nine locales.
 
 ## Money report (P07-05)
 

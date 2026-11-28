@@ -18,6 +18,30 @@ internal static class AccessReportingEndpoints
         group.MapGet("/access-overview", ReadOverviewAsync);
         group.MapGet("/timeline", ReadTimelineAsync);
         app.MapGet("/api/admin/reports/money", ReadMoneyAsync).RequireAuthorization(ProviderSessions.StatusPolicy);
+        app.MapGet("/api/admin/attention/finance", ReadFinanceAttentionAsync).RequireAuthorization(ProviderSessions.StatusPolicy);
+    }
+
+    /// <summary>Every filter arrives as text so malformed inputs are judged only after the live Billing grant.</summary>
+    private static async Task<IResult> ReadFinanceAttentionAsync(
+        HttpContext context,
+        string? accountId,
+        string? kind,
+        string? limit,
+        string? after,
+        FinanceAttentionQuery query)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (ProviderSessions.ReadCaller(context.User) is not { } caller)
+        {
+            return CatalogueDraftEndpoints.Problem(context, AdminRefreshErrors.SessionEnded);
+        }
+
+        return Respond(
+            context,
+            await query.ReadAsync(
+                caller,
+                new(accountId, kind, limit, after),
+                context.RequestAborted));
     }
 
     /// <summary>Every filter arrives as text so a malformed value is judged only after the live Finance grant.</summary>
