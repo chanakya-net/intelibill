@@ -23,8 +23,11 @@
     "platform-owner": []
   },
   "overviewFields": ["schemaVersion", "scope", "accountId", "shopId", "evaluatedAt", "partitions", "account", "items", "nextCursor"],
+  "accountOptionalFields": { "restrictions": "Restrictions", "closedAt": "Closures", "blocked": "always" },
   "shopFields": {
     "always": ["shopId", "shopName", "trading", "blockedBy"],
+    "trading": ["Allowed", "Blocked", "Unknown"],
+    "blockedBy": { "Agreement": "Access", "Restriction": "always", "Closure": "Closures" },
     "Access": "access",
     "Restrictions": "restrictions",
     "Closures": "closure",
@@ -33,7 +36,8 @@
   },
   "accessFields": ["state", "basis", "evidenceState", "termId", "timeZone", "startsAt", "paidThrough", "graceEndsAt",
     "accessEndsAt", "graceBoundary", "revision", "nextChange"],
-  "commercialOnlyFields": ["access.commercial", "items[].commercial"],
+  "commercialOnlyFields": ["access.commercial", "items[].commercial", "items[].relatedId of RefundAccessDecided"],
+  "closureFields": ["state", "closureId", "closedAt"],
   "propagationFields": ["state", "delivery", "desiredAccountRevision", "desiredShopRevision", "sourceVerifiedAt",
     "acknowledgedAccountRevision", "acknowledgedShopRevision", "merchantAppliedAt", "attention"],
   "deviceFields": ["devices", "outstandingPermits", "knownPermitEnd", "lastContactAt", "lastSynchronizedAt",
@@ -42,10 +46,13 @@
   "timelineFamilies": { "Access": "Commercial", "Restrictions": "Restriction", "Closures": "Closure" },
   "timelineKinds": {
     "Commercial": ["TrialStarted", "TrialExtended", "ComplimentaryGranted", "PaidTermRecorded", "CancellationScheduled",
-      "CancellationWithdrawn", "RefundAccessDecided", "CoverageHandoff"],
+      "CancellationWithdrawn", "RefundAccessDecided", "CoverageHandoff", "CoverageTransferredOut", "CoverageTransferredIn",
+      "CapacityIncreased"],
     "Restriction": ["SuspensionRecorded", "SuspensionReleased"],
     "Closure": ["ShopClosed", "AccountClosed", "ShopReopened"]
   },
   "timelineItemFields": ["family", "kind", "sourceId", "recordedAt", "effectiveAt", "endsAt", "previousEndsAt", "scope",
-    "shopIds", "revisionSource", "revision"]
+    "shopIds", "revisionSource", "revision"],
+  "timelineItemOptionalFields": ["termId", "mode", "relatedId", "commercial"],
+  "cursor": "integrity-protected, bound to query kind and account; validated only after live authorization"
 }

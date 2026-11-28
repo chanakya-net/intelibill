@@ -106,8 +106,8 @@ The read-only scheduled notification preview panel (`src/app/features/notificati
 
 `/accounts/:accountId/timeline?shop=<id>` (linked from Accounts status after a lookup) shows the server-filtered
 overview and paged decision history for Support, Billing, Licensing Manager and Security Administrator grants, with
-exact UTC/IST source times, propagation heads and device permit windows. It never writes; links open the existing
-restrictions, reopening, payment and account workflows. Strings live under `reporting` in all nine locale files.
+exact UTC/IST source times, propagation heads and device permit windows, paging shops 100 at a time. It never writes;
+links open the existing restrictions, reopening, payment, refund approval and account workflows. Strings live under `reporting` in all nine locale files.
 
 ## Documentation
 

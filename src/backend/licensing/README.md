@@ -20,7 +20,8 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
 
 `GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` explain current
 access, the next exact change, immutable commercial/restriction/closure decisions and merchant propagation from
-licensing facts only, filtered by the live provider grant. See the architecture note and
+licensing facts only, filtered by the live provider grant, with integrity-protected cursors checked after
+authorization. See the architecture note and
 `tests/contracts/licensing/access-reporting-v1.json`.
 
 ## Runtime configuration

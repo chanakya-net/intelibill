@@ -40,6 +40,9 @@ public interface IAccessReportingReader
 
     Task<IReadOnlyList<ClosureRow>> ReadClosuresAsync(Guid account, Guid[] shops, CancellationToken ct);
 
+    /// <summary>The newest account closure still in force on any current affiliation, independent of the shop page.</summary>
+    Task<DateTimeOffset?> ReadAccountClosedAtAsync(Guid account, CancellationToken ct);
+
     Task<IReadOnlyList<DeviceWindowRow>> ReadDevicesAsync(Guid account, Guid[] shops, DateTimeOffset at, CancellationToken ct);
 
     Task<TimelineRead> ReadTimelineAsync(TimelineQuery query, CancellationToken ct);

@@ -74,20 +74,47 @@ public sealed partial class P0704Tests(LicensingPostgreSqlFixture database) : IC
         Assert.Equal(partitions, overview.GetProperty("partitions").EnumerateArray().Select(item => item.GetString()));
         var item = Assert.Single(overview.GetProperty("items").EnumerateArray());
         Assert.Equal(shop, item.GetProperty("shopId").GetGuid());
-        Assert.Equal("Allowed", item.GetProperty("trading").GetString());
+        // Without the agreement and closure sections an unblocked shop is not called Allowed.
+        var known = partitions.Contains("Access") && partitions.Contains("Closures");
+        Assert.Equal(known ? "Allowed" : "Unknown", item.GetProperty("trading").GetString());
         foreach (var (partition, field) in ItemFields)
             Assert.True(partitions.Contains(partition) == item.TryGetProperty(field, out _), $"{field}: {item}");
+        AssertSectionFields(item, partitions);
         var commercial = partitions.Contains("Commercial");
-        if (partitions.Contains("Access"))
-            Assert.Equal(commercial, item.GetProperty("access").TryGetProperty("commercial", out _));
         Assert.Equal(commercial, overview.GetRawText().Contains("149900", StringComparison.Ordinal));
 
         var timeline = await ReadAsync(await admin.SendAsync(HttpMethod.Get, TimelinePath(account)));
         AssertFields(timeline, "timelineFields", []);
         Assert.Equal(partitions, timeline.GetProperty("partitions").EnumerateArray().Select(entry => entry.GetString()));
-        var families = timeline.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("family").GetString()).ToHashSet();
+        var rows = timeline.GetProperty("items").EnumerateArray().ToArray();
+        var families = rows.Select(row => row.GetProperty("family").GetString()).ToHashSet();
         Assert.Equal(partitions.Contains("Access"), families.Contains("Commercial"));
+        Assert.All(rows, row => AssertTimelineItemFields(row, commercial));
         Assert.Equal(commercial, timeline.GetRawText().Contains("149900", StringComparison.Ordinal));
+    }
+
+    /// <summary>Every nested section names exactly its contract fields; commercial detail only with Commercial.</summary>
+    private static void AssertSectionFields(JsonElement item, string[] partitions)
+    {
+        var commercial = partitions.Contains("Commercial");
+        if (item.TryGetProperty("access", out var access))
+            AssertFields(access, "accessFields", [], commercial ? ["commercial"] : []);
+        if (item.TryGetProperty("propagation", out var propagation))
+            AssertFields(propagation, "propagationFields", []);
+        if (item.TryGetProperty("devices", out var devices))
+            AssertFields(devices, "deviceFields", []);
+        if (item.TryGetProperty("closure", out var closure))
+            AssertFields(closure, "closureFields", []);
+    }
+
+    private static void AssertTimelineItemFields(JsonElement row, bool commercial)
+    {
+        var names = row.EnumerateObject().Select(field => field.Name).ToHashSet();
+        var required = Contract("timelineItemFields");
+        var optional = Contract("timelineItemOptionalFields");
+        Assert.Superset(required.ToHashSet(), names);
+        Assert.Subset(required.Concat(optional).ToHashSet(), names);
+        if (!commercial) Assert.DoesNotContain("commercial", names);
     }
 
     private static async Task AssertUnrelatedScopesAsync(P0110CookieBrowser admin, Guid account, Guid shop)
@@ -136,12 +163,17 @@ public sealed partial class P0704Tests(LicensingPostgreSqlFixture database) : IC
     }
 
     /// <summary>The response names exactly the contract's fields, apart from sections this grant omits.</summary>
-    private static void AssertFields(JsonElement body, string name, string[] omitted)
+    private static void AssertFields(JsonElement body, string name, string[] omitted, string[]? added = null)
+    {
+        var expected = Contract(name).Except(omitted).Concat(added ?? []);
+        Assert.Equal(expected.Order(), body.EnumerateObject().Select(field => field.Name).Order());
+    }
+
+    private static string[] Contract(string name)
     {
         using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
             "tests/contracts/licensing/access-reporting-v1.json")));
-        var expected = contract.RootElement.GetProperty(name).EnumerateArray().Select(item => item.GetString()!).Except(omitted);
-        Assert.Equal(expected.Order(), body.EnumerateObject().Select(field => field.Name).Order());
+        return [.. contract.RootElement.GetProperty(name).EnumerateArray().Select(item => item.GetString()!)];
     }
 
     internal static string OverviewPath(Guid account, Guid? shop = null, string query = "") =>

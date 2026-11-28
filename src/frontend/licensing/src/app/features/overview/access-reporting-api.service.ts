@@ -25,8 +25,17 @@ export interface AgreementBasis {
   readonly graceEndsAt: string | null;
   readonly accessEndsAt: string | null;
   readonly graceBoundary: string;
+  readonly revision: SubscriptionRevision | null;
   readonly nextChange: NextChange | null;
   readonly commercial?: { readonly pricePaise: number | null; readonly currency: string | null } | null;
+}
+
+/** Source-qualified agreement revision: term identity plus its own retained change revision. */
+export interface SubscriptionRevision {
+  readonly source: string;
+  readonly termId: string;
+  readonly cancellationId?: string;
+  readonly cancellationRevision?: number;
 }
 
 export interface RestrictionFact {
@@ -66,7 +75,8 @@ export interface DeviceWindow {
 export interface ShopAccess {
   readonly shopId: string;
   readonly shopName: string;
-  readonly trading: 'Allowed' | 'Blocked';
+  /** `Unknown` when the grant may not see the agreement or closure sections and nothing visible blocks trading. */
+  readonly trading: 'Allowed' | 'Blocked' | 'Unknown';
   readonly blockedBy: readonly string[];
   readonly access?: AgreementBasis;
   readonly restrictions?: readonly RestrictionFact[];
@@ -92,12 +102,20 @@ export interface TimelineItem {
   readonly recordedAt: string;
   readonly effectiveAt: string | null;
   readonly endsAt: string | null;
+  readonly previousEndsAt: string | null;
   readonly scope: 'Account' | 'Shop';
   readonly shopIds: readonly string[];
   readonly revisionSource: string;
   readonly revision: number | null;
+  readonly termId?: string;
+  readonly mode?: string;
   readonly relatedId?: string;
-  readonly commercial?: { readonly orderId: string | null; readonly refundRequestId: string | null };
+  readonly commercial?: {
+    readonly orderId: string | null;
+    readonly pricePaise?: number | null;
+    readonly currency?: string | null;
+    readonly refundRequestId: string | null;
+  };
 }
 
 export interface AccountTimeline {
@@ -112,9 +130,10 @@ export interface AccountTimeline {
 export class AccessReportingApi {
   private readonly http = inject(HttpClient);
 
-  overview(account: string, shop: string | null): Observable<AccessOverview> {
+  /** One page of shops evaluated at one instant; `after` continues the same roster or answers 409 to restart. */
+  overview(account: string, shop: string | null, after: string | null = null): Observable<AccessOverview> {
     return this.http.get<AccessOverview>(`/api/admin/accounts/${encodeURIComponent(account)}/access-overview`,
-      { params: { limit: 100, ...(shop ? { shop } : {}) } });
+      { params: { limit: 100, ...(shop ? { shop } : {}), ...(after ? { after } : {}) } });
   }
 
   timeline(account: string, shop: string | null, after: string | null): Observable<AccountTimeline> {

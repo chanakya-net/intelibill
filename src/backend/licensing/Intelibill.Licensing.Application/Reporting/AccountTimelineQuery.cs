@@ -9,25 +9,27 @@ namespace Intelibill.Licensing.Application.Reporting;
 /// key and the number of visible decisions at or below it; a later page restarts if either view changed.
 /// Hidden families are excluded before ordering, counting and limiting.
 /// </summary>
-public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccessReportingReader reader, TimeProvider statusClock,
-    TimeProvider sessionClock)
+public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccessReportingReader reader,
+    IReportingCursorProtector protector, TimeProvider statusClock, TimeProvider sessionClock)
 {
     public const string Kind = "timeline";
     private const string CommercialFamily = "Commercial";
     private const string RestrictionFamily = "Restriction";
     private const string ClosureFamily = "Closure";
 
+    /// <summary>Kinds whose related reference is a finance record, returned only with the Commercial section.</summary>
+    private static readonly string[] FinanceRelated = ["RefundAccessDecided"];
+
     public Task<ErrorOr<AccountTimelineV1>> ReadAsync(AdminSessionCaller caller, Guid account, Guid? shop, int limit,
-        string? after, CancellationToken ct)
-    {
-        var cursor = ReportingCursor.Decode(after, Kind, account, shop);
-        if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError ||
-            cursor.Value is { FenceAt: null } or { FenceKey: null } or { FenceCount: null } or { LastAt: null } or { LastKey: null })
-            return Task.FromResult<ErrorOr<AccountTimelineV1>>(ReportingErrors.InvalidPage);
-        return store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
+        string? after, CancellationToken ct) =>
+        store.InReportingTransactionAsync<AccountTimelineV1>(async token =>
         {
             var partitions = await ReportingReadScope.AuthorizeAsync(store, sessionClock, caller, token);
             if (partitions.IsError) return partitions.Errors;
+            var cursor = ReportingCursor.Decode(protector, after, Kind, account, shop);
+            if (!ReportingReadScope.ValidPage(account, shop, limit) || cursor.IsError ||
+                cursor.Value is { FenceAt: null } or { FenceKey: null } or { FenceCount: null } or { LastAt: null } or { LastKey: null })
+                return ReportingErrors.InvalidPage;
             if (cursor.Value is { } prior && !prior.SameView(partitions.Value)) return ReportingErrors.Restart;
             await store.UseAccountAsync(account, token);
             if (!await reader.AccountExistsAsync(account, token)) return ReportingErrors.NotFound;
@@ -37,7 +39,6 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
             if (cursor.Value is { } seen && seen.FenceCount != read.FenceCount) return ReportingErrors.Restart;
             return Build(account, shop, partitions.Value, limit, cursor.Value, read);
         }, ct);
-    }
 
     private static TimelineQuery Query(Guid account, Guid? shop, string[] partitions, ReportingCursor? cursor, int limit)
     {
@@ -59,7 +60,7 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
         {
             var fence = cursor is null ? (page[0].RecordedAt, page[0].SortKey) : (cursor.FenceAt!.Value, cursor.FenceKey!);
             next = new ReportingCursor(1, Kind, account, shop, partitions, FenceAt: fence.Item1, FenceKey: fence.Item2,
-                FenceCount: read.FenceCount, LastAt: page[^1].RecordedAt, LastKey: page[^1].SortKey).Encode();
+                FenceCount: read.FenceCount, LastAt: page[^1].RecordedAt, LastKey: page[^1].SortKey).Encode(protector);
         }
         return new(ReportingPartitions.SchemaVersion, shop is null ? "Account" : "Shop", account, shop,
             SubscriptionStatusProjection.EvaluationInstant(statusClock), partitions,
@@ -68,7 +69,8 @@ public sealed class AccountTimelineQuery(ISubscriptionStatusStore store, IAccess
 
     private static TimelineItemV1 Item(TimelineRow row, bool commercial) =>
         new(row.Family, row.Kind, row.SourceId, row.RecordedAt, row.EffectiveAt, row.EndsAt, row.PreviousEndsAt, row.Scope,
-            row.ShopIds, row.RevisionSource, row.Revision, row.TermId, row.Mode, row.RelatedId,
+            row.ShopIds, row.RevisionSource, row.Revision, row.TermId, row.Mode,
+            commercial || !FinanceRelated.Contains(row.Kind) ? row.RelatedId : null,
             commercial && (row.OrderId is not null || row.RefundRequestId is not null || row.PricePaise is not null)
                 ? new TimelineCommercialV1(row.OrderId, row.PricePaise, row.Currency, row.RefundRequestId) : null);
 }

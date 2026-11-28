@@ -1,26 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, PendingTasks, computed, effect, inject, signal, untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { SESSION_PORT } from '@intelibill/api';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
-import { type Subscription, map } from 'rxjs';
+import { type Observable, firstValueFrom, map } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
+import { AdminSessionService } from '../auth/admin-session.service';
+import { formatInr } from '../catalogue/catalogue-money';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
 import {
   type AccessOverview, AccessReportingApi, type AccountTimeline, type ShopAccess, type TimelineItem, reportingReaders,
 } from './access-reporting-api.service';
+import { type WorkflowLink, timelineLinks, workflowLinks } from './account-timeline-links';
 
+export { paymentLink, refundLink, timelineLinks, workflowLinks, type WorkflowLink } from './account-timeline-links';
+
+type Attempt<T> = { ok: true; value: T } | { ok: false; code: number };
 type Outcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'session' | 'restart';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-export interface WorkflowLink {
-  readonly key: string;
-  readonly path: string;
-  readonly query: Record<string, string>;
-}
 
 /**
  * Read-only account and shop access timeline. The server decides every section from the live grant; this page
@@ -36,9 +37,10 @@ export interface WorkflowLink {
 })
 export class AccountTimelinePageComponent {
   private readonly api = inject(AccessReportingApi);
-  private readonly session = inject(SESSION_PORT);
+  private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
+  private readonly tasks = inject(PendingTasks);
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
   private readonly params = toSignal(this.route.paramMap.pipe(map(value => value.get('accountId') ?? '')), { initialValue: '' });
@@ -48,6 +50,8 @@ export class AccountTimelinePageComponent {
   protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
     && this.session.capabilities().some(grant => (reportingReaders as readonly string[]).includes(grant)));
   protected readonly overview = signal<AccessOverview | null>(null);
+  /** Whether the visible shops are a later page of the roster, evaluated at their own instant. */
+  protected readonly laterPage = signal(false);
   protected readonly items = signal<readonly TimelineItem[]>([]);
   protected readonly timelineNext = signal<string | null>(null);
   protected readonly outcome = signal<Outcome>('idle');
@@ -55,44 +59,55 @@ export class AccountTimelinePageComponent {
   protected readonly links = computed(() => workflowLinks(this.overview(), this.session.capabilities(), this.account(), this.shop()));
   protected readonly utc = formatUtcExact;
   protected readonly ist = formatIstExact;
-  private requests: Subscription[] = [];
+  protected readonly inr = formatInr;
   private generation = 0;
+  private pending = 0;
 
   constructor() {
     effect(() => {
-      const scope = [this.session.state(), this.session.capabilities(), this.account(), this.shop(), this.mayRead()] as const;
-      untracked(() => this.load(scope[2], scope[3], scope[4]));
+      const scope = [this.session.adminId(), this.session.sessionId(), this.session.state(), this.session.capabilities(),
+        this.account(), this.shop(), this.mayRead()] as const;
+      untracked(() => this.load(scope[4], scope[5]));
     });
-    inject(DestroyRef).onDestroy(() => this.cancel());
+    inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
-  protected setLanguage(code: string) {
+  protected onLanguageChange(event: Event) {
+    const code = (event.target as HTMLSelectElement).value;
     this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 
   protected retry() {
-    this.load(this.account(), this.shop(), this.mayRead());
+    this.load(this.account(), this.shop());
   }
 
   protected revalidate() {
-    if (document.visibilityState !== 'visible' || this.requests.some(request => !request.closed)) return;
+    if (document.visibilityState !== 'visible' || this.pending > 0) return;
     if (this.outcome() === 'idle' && this.overview()) this.retry();
+  }
+
+  /** Replaces the visible shops with the next roster page; a changed roster restarts from the first page. */
+  protected nextShops() {
+    const [account, after, generation] = [this.account(), this.overview()?.nextCursor ?? null, this.generation];
+    if (!account || !after) return;
+    void this.readOverview(generation, account, this.shop(), after);
+  }
+
+  protected firstShops() {
+    const account = this.account();
+    if (account) void this.readOverview(this.generation, account, this.shop(), null);
   }
 
   /** Appends the next fenced timeline page; a changed history asks for an explicit restart instead. */
   protected more() {
     const [account, after, generation] = [this.account(), this.timelineNext(), this.generation];
     if (!account || !after) return;
-    this.timelineOutcome.set('loading');
-    this.requests.push(this.api.timeline(account, this.shop(), after).subscribe({
-      next: page => this.acceptTimeline(generation, page, true),
-      error: (error: unknown) => this.refuse(generation, error, this.timelineOutcome),
-    }));
+    void this.readTimeline(generation, account, this.shop(), after);
   }
 
-  protected payment(item: TimelineItem) {
-    return paymentLink(item, this.session.capabilities(), this.account());
+  protected rowLinks(item: TimelineItem): WorkflowLink[] {
+    return timelineLinks(item, this.session.capabilities(), this.account());
   }
 
   protected shopName(id: string) {
@@ -103,74 +118,87 @@ export class AccountTimelinePageComponent {
     return item.restrictions ?? [];
   }
 
-  private load(account: string | null, shop: string | null, allowed: boolean) {
-    this.cancel();
-    const generation = ++this.generation;
-    this.overview.set(null);
-    this.items.set([]);
-    this.timelineNext.set(null);
-    this.timelineOutcome.set('idle');
-    this.outcome.set(account && allowed ? 'loading' : account ? 'denied' : 'missing');
-    if (!account || !allowed) return;
-    this.requests = [
-      this.api.overview(account, shop).subscribe({
-        next: overview => {
-          if (generation !== this.generation) return;
-          this.overview.set(overview);
-          this.outcome.set('idle');
-        },
-        error: (error: unknown) => this.refuse(generation, error, this.outcome),
-      }),
-      this.api.timeline(account, shop, null).subscribe({
-        next: page => this.acceptTimeline(generation, page, false),
-        error: (error: unknown) => this.refuse(generation, error, this.timelineOutcome),
-      }),
-    ];
+  protected tradingKey(item: ShopAccess) {
+    return `reporting.trading${item.trading}`;
   }
 
-  private acceptTimeline(generation: number, page: AccountTimeline, append: boolean) {
-    if (generation !== this.generation) return;
+  private load(account: string | null, shop: string | null) {
+    const generation = ++this.generation;
+    this.clear();
+    const authenticated = this.session.state() === 'authenticated';
+    this.outcome.set(!account ? 'missing' : !authenticated ? 'session' : this.mayRead() ? 'loading' : 'denied');
+    if (!account || !this.mayRead()) return;
+    this.timelineOutcome.set('loading');
+    void this.readOverview(generation, account, shop, null);
+    void this.readTimeline(generation, account, shop, null);
+  }
+
+  private async readOverview(generation: number, account: string, shop: string | null, after: string | null) {
+    this.outcome.set('loading');
+    const done = this.tasks.add();
+    try {
+      const result = await this.attempt(() => this.api.overview(account, shop, after));
+      if (generation !== this.generation) return;
+      if (result.ok) {
+        this.overview.set(result.value);
+        this.laterPage.set(after !== null);
+        this.outcome.set('idle');
+      } else if (result.code === 409) {
+        // The roster changed since the first page: show the first page, evaluated now, instead of mixing instants.
+        await this.readOverview(generation, account, shop, null);
+      } else this.refuse(result.code, this.outcome);
+    } finally {
+      done();
+    }
+  }
+
+  private async readTimeline(generation: number, account: string, shop: string | null, after: string | null) {
+    this.timelineOutcome.set('loading');
+    const done = this.tasks.add();
+    try {
+      const result = await this.attempt(() => this.api.timeline(account, shop, after));
+      if (generation !== this.generation) return;
+      if (result.ok) this.acceptTimeline(result.value, after !== null);
+      else this.refuse(result.code, this.timelineOutcome);
+    } finally {
+      done();
+    }
+  }
+
+  /** Held as a pending task by its caller, so stability waits for the rendered answer. */
+  private async attempt<T>(read: () => Observable<T>): Promise<Attempt<T>> {
+    this.pending++;
+    try {
+      return { ok: true, value: await firstValueFrom(read()) };
+    } catch (error: unknown) {
+      return { ok: false, code: error instanceof HttpErrorResponse ? error.status : 0 };
+    } finally {
+      this.pending--;
+    }
+  }
+
+  private acceptTimeline(page: AccountTimeline, append: boolean) {
     this.items.set(append ? [...this.items(), ...page.items] : page.items);
     this.timelineNext.set(page.nextCursor);
     this.timelineOutcome.set('idle');
   }
 
-  private refuse(generation: number, error: unknown, target: { set(value: Outcome): void }) {
-    if (generation !== this.generation) return;
-    const code = error instanceof HttpErrorResponse ? error.status : 0;
+  private refuse(code: number, target: { set(value: Outcome): void }) {
     const outcome: Outcome = code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing'
       : code === 409 ? 'restart' : 'unavailable';
     target.set(outcome);
     if (code === 401 || code === 403) {
-      this.overview.set(null);
-      this.items.set([]);
+      this.generation++;
+      this.clear();
       this.outcome.set(outcome);
     }
   }
 
-  private cancel() {
-    for (const request of this.requests) request.unsubscribe();
-    this.requests = [];
+  private clear() {
+    this.overview.set(null);
+    this.laterPage.set(false);
+    this.items.set([]);
+    this.timelineNext.set(null);
+    this.timelineOutcome.set('idle');
   }
-}
-
-/** Existing permission-checked destinations only; each still re-checks its own grant and recent MFA. */
-export function workflowLinks(overview: AccessOverview | null, grants: readonly string[], account: string | null,
-  shop: string | null): WorkflowLink[] {
-  if (!overview || !account) return [];
-  const has = (partition: string) => (overview.partitions as readonly string[]).includes(partition);
-  const links: WorkflowLink[] = [];
-  if (has('Restrictions') && grants.some(grant => grant === 'support' || grant === 'security-administrator'))
-    links.push({ key: 'restrictions', path: '/restrictions', query: { account, ...(shop ? { shop } : {}) } });
-  if (has('Closures') && grants.includes('licensing-manager'))
-    links.push({ key: 'reopening', path: '/restrictions/reopening', query: { account } });
-  links.push({ key: 'status', path: '/accounts', query: {} });
-  return links;
-}
-
-/** A recorded payment opens the existing Billing payment review for that exact order. */
-export function paymentLink(item: TimelineItem, grants: readonly string[], account: string | null): WorkflowLink | null {
-  const order = item.commercial?.orderId;
-  return order && account && grants.includes('billing')
-    ? { key: 'payment', path: '/payments', query: { account, order } } : null;
 }

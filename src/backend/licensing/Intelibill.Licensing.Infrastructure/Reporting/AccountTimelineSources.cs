@@ -6,12 +6,41 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 /// </summary>
 internal static class AccountTimelineSources
 {
-    // A paid or cancelled term's retained roster: its fulfilment shops and the affiliations it was assigned to.
+    // A paid or cancelled term's retained roster: its fulfilment shops, the affiliations it was assigned to and the
+    // shops a P06 handoff moved its paid slot onto.
     private static string TermRoster(string term) => $"""
         ARRAY(SELECT DISTINCT x.shop_id FROM (
             SELECT ps.shop_id FROM public.payment_fulfilment_shops ps WHERE ps.account_id = @account AND ps.term_id = {term}
             UNION SELECT sa.shop_id FROM public.shop_affiliations sa WHERE sa.account_id = @account AND sa.term_id = {term}
+            UNION SELECT ph.incoming_shop_id FROM public.paid_slot_handoffs ph WHERE ph.account_id = @account AND ph.term_id = {term}
         ) x ORDER BY 1)
+        """;
+
+    // Coverage moved between accounts. The source records the merchant's consume receipt (its binding is written in the
+    // same transaction) and keeps its term; the destination sees only the carried window from that binding, which is
+    // also its affiliation from the cutover. An applied capacity increase keeps its own revision.
+    private static readonly string Movements = $"""
+            UNION ALL
+            SELECT 'Commercial', 'CoverageTransferredOut', b.transfer_id, p.recorded_at, b.cutover_at, b.paid_through_at, NULL,
+                'Shop', ARRAY[b.shop_id], 'transfer-progress', p.sequence::bigint, b.source_term_id, NULL, NULL, NULL, NULL, NULL, NULL
+            FROM public.coverage_transfer_bindings b
+            CROSS JOIN LATERAL (SELECT g.sequence, g.recorded_at FROM public.coverage_transfer_progress g
+                WHERE g.transfer_id = b.transfer_id AND g.source_account_id = b.source_account_id AND g.state = 'PendingActivation'
+                ORDER BY g.sequence LIMIT 1) p
+            WHERE b.source_account_id = @account
+            UNION ALL
+            SELECT 'Commercial', 'CoverageTransferredIn', b.transfer_id, b.cutover_at, b.cutover_at, b.paid_through_at, NULL,
+                'Shop', ARRAY[b.shop_id], 'transfer-authority', b.authority_revision, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+            FROM public.coverage_transfer_bindings b
+            WHERE b.destination_account_id = @account
+            UNION ALL
+            SELECT 'Commercial', 'CapacityIncreased', i.order_id, (m.body->>'startsAt')::timestamptz,
+                (m.body->>'startsAt')::timestamptz, (m.body->>'paidThrough')::timestamptz, NULL, 'Shop', {TermRoster("i.term_id")},
+                'capacity-target', i.target_revision, i.term_id, NULL, NULL, i.order_id, NULL, NULL, NULL
+            FROM public.capacity_increases i
+            CROSS JOIN LATERAL (SELECT convert_from(e.payload, 'UTF8')::jsonb AS body FROM public.entitlement_messages e
+                WHERE e.account_id = i.account_id AND e.event_id = coalesce(i.consume_event, i.reserve_event)) m
+            WHERE i.account_id = @account AND i.state = 'Applied'
         """;
 
     private const string Columns = """
@@ -58,6 +87,7 @@ internal static class AccountTimelineSources
                 ARRAY[p.outgoing_shop_id, p.incoming_shop_id], 'handoff', p.generation, p.term_id, NULL, p.courtesy_grant_id,
                 NULL, NULL, NULL, NULL
             FROM public.paid_slot_handoffs p WHERE p.account_id = @account
+            {Movements}
             UNION ALL
             SELECT 'Restriction', 'SuspensionRecorded', r.id, r.recorded_at, r.effective_at, NULL, NULL,
                 CASE WHEN r.shop_id IS NULL THEN 'Account' ELSE 'Shop' END,

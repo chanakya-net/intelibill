@@ -313,10 +313,16 @@ The component uses a neutral label for an absent or unrecognized code and hides 
 ## Account access timeline (P07-04)
 
 `AccountTimelinePageComponent` (`/accounts/:accountId/timeline`, `OnPush`) loads the overview and the first timeline
-page in parallel. One request generation covers session state, grants, account and shop; a change cancels in-flight
-requests and clears both sections, so a late answer (including A→B→A) is dropped. 401/403 clear everything; 409
-`Reporting.Restart` asks for an explicit restart; 5xx shows unavailable with retry, never an expiry. Timeline paging
-appends fenced pages from a button; the overview is one evaluated page (up to 100 shops) labelled with its UTC
-evaluation instant. Workflow links follow the live grant: restrictions (`/restrictions?account=&shop=`, which only fills
-the form), reopening (`/restrictions/reopening?account=`), the payment page for a recorded order (Billing) and
-Accounts status. Focus/visibility revalidates like the notification preview.
+page in parallel with `firstValueFrom` reads held as `PendingTasks`. One request generation covers the admin and
+session IDs from `AdminSessionService`, session state, grants, account and shop; a change clears both sections and a
+late answer (including A→B→A) is dropped. An unauthenticated session shows the session banner; 401/403 clear
+everything, including the timeline continuation; 404 shows a retryable missing banner; 409 on the timeline asks for an
+explicit restart; 5xx shows unavailable with retry, never an expiry. The history reads as loading, not empty, until
+its first page answers. Timeline paging appends fenced pages from a button. The overview shows one evaluated page of
+up to 100 shops labelled with its UTC evaluation instant; "Next shops"/"First shops" replace the visible page (never
+merge instants), and a 409 on a later page reloads the first page. It renders price (Commercial only), evidence,
+revision, state and basis after the next change, account closure time, and each row's mode, end and previous end;
+`trading: Unknown` reads "Not shown for your grant". Workflow links follow the live grant: restrictions
+(`/restrictions?account=&shop=`, which only fills the form), reopening (`/restrictions/reopening?account=`), the
+payment page for a recorded order and the refund approval for a recorded refund request (Billing), and Accounts
+status. Focus/visibility revalidates like the notification preview.

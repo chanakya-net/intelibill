@@ -1,4 +1,3 @@
-using System.Buffers.Text;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
@@ -43,27 +42,40 @@ public static class ReportingReadScope
 }
 
 /// <summary>
-/// Versioned continuation. It carries no authority: every field is re-validated against the live grant and the
-/// current snapshot, so an edited cursor can only restart or seek within what the caller may already read.
+/// Purpose-bound integrity protection for reporting continuations, keyed by query kind and account. Unprotect
+/// answers null for any tampered, foreign or malformed token instead of throwing.
+/// </summary>
+public interface IReportingCursorProtector
+{
+    string Protect(string kind, Guid account, byte[] payload);
+
+    byte[]? Unprotect(string kind, Guid account, string token);
+}
+
+/// <summary>
+/// Versioned, integrity-protected continuation. It carries no authority: every field is re-validated against the
+/// live grant and the current snapshot, so even a valid cursor can only restart or seek within what the caller may read.
 /// </summary>
 public sealed record ReportingCursor(int V, string Kind, Guid Account, Guid? Shop, string[] Partitions,
     string? Fingerprint = null, Guid? LastShop = null, DateTimeOffset? FenceAt = null, string? FenceKey = null,
     long? FenceCount = null, DateTimeOffset? LastAt = null, string? LastKey = null)
 {
-    private const int MaxLength = 2048;
+    private const int MaxLength = 4096;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public string Encode() => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(this, Json));
+    public string Encode(IReportingCursorProtector protector) =>
+        protector.Protect(Kind, Account, JsonSerializer.SerializeToUtf8Bytes(this, Json));
 
-    /// <summary>Null when absent; an error when malformed or minted for another query, account or shop.</summary>
-    public static ErrorOr<ReportingCursor?> Decode(string? value, string kind, Guid account, Guid? shop)
+    /// <summary>Null when absent; an error when tampered, malformed or minted for another query, account or shop.</summary>
+    public static ErrorOr<ReportingCursor?> Decode(IReportingCursorProtector protector, string? value, string kind, Guid account,
+        Guid? shop)
     {
         if (value is null) return (ReportingCursor?)null;
         ReportingCursor? cursor = null;
         try
         {
-            if (value.Length is > 0 and <= MaxLength && Base64Url.IsValid(value))
-                cursor = JsonSerializer.Deserialize<ReportingCursor>(Base64Url.DecodeFromChars(value), Json);
+            if (value.Length is > 0 and <= MaxLength && protector.Unprotect(kind, account, value) is { } payload)
+                cursor = JsonSerializer.Deserialize<ReportingCursor>(payload, Json);
         }
         catch (JsonException)
         {

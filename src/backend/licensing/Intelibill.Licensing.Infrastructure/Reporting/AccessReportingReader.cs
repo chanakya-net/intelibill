@@ -57,6 +57,16 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
             ORDER BY c.recorded_at DESC, t.closure_id
             """).ToListAsync(ct);
 
+    public async Task<DateTimeOffset?> ReadAccountClosedAtAsync(Guid account, CancellationToken ct) =>
+        await db.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT max(c.recorded_at) AS "Value"
+            FROM public.active_operational_closure_targets t
+            JOIN public.operational_closures c ON c.id = t.closure_id AND c.account_id = t.account_id
+            JOIN public.current_shop_affiliations a ON a.account_id = t.account_id AND a.shop_id = t.shop_id
+                AND a.request_id = t.affiliation_request_id
+            WHERE t.account_id = {account} AND c.shop_id IS NULL
+            """).SingleAsync(ct);
+
     /// <summary>Counts and maxima cover every bound observation for the selected shops, not one page of devices.</summary>
     public async Task<IReadOnlyList<DeviceWindowRow>> ReadDevicesAsync(Guid account, Guid[] shops, DateTimeOffset at,
         CancellationToken ct) =>

@@ -49,6 +49,25 @@ interface ShopView {
   propagation: { state: string; desiredShopRevision: number; acknowledgedShopRevision: number; merchantAppliedAt: string | null };
 }
 
+/** The console's INR display form, e.g. ₹1,499.00, computed independently of the app's formatter. */
+function inr(paise: number): string {
+  return '₹' + Math.trunc(paise / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + (paise % 100).toString().padStart(2, '0');
+}
+
+/** Commercial readers see the purchased price rendered on the shop and on its paid-term row. */
+async function expectRenderedPrice(page: Page, shop: ShopView) {
+  const card = page.locator('[data-shop-id="' + fixture.shop + '"]');
+  await expect(card.getByTestId('access-price')).toHaveText(inr(shop.access!.commercial!.pricePaise));
+  await expect(page.locator('[data-kind="PaidTermRecorded"]').first().getByTestId('timeline-price')).toBeVisible();
+}
+
+/** Asserted only after the shop card's visible sections rendered, so absence is meaningful. */
+async function expectNoRenderedPrice(page: Page) {
+  await expect(page.getByTestId('access-price')).toHaveCount(0);
+  await expect(page.getByTestId('timeline-price')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('₹');
+}
+
 function shopOf(overview: { items: ShopView[] }): ShopView {
   return overview.items.find(item => item.shopId === fixture.shop)!;
 }
@@ -81,6 +100,7 @@ async function checkSupport(page: Page) {
   await expect(card.getByTestId('devices-known-end')).toContainText('UTC');
   await expect(page.locator('[data-kind="SuspensionRecorded"][data-source-id="' + fixture.restriction + '"]')).toHaveCount(1);
   await expect(page.locator('[data-kind="PaidTermRecorded"]').first()).toBeVisible();
+  await expectNoRenderedPrice(page);
   observations['pending'] = shop.propagation;
   observations['devices'] = shop.devices;
   observations['access'] = shop.access;
@@ -127,6 +147,7 @@ async function checkRole(browser: Browser, role: string) {
       expect(shop.devices).toBeUndefined();
       await expect(card.getByTestId('shop-devices')).toHaveCount(0);
       await expect(page.locator('[data-kind="SuspensionRecorded"]')).toHaveCount(0);
+      await expectRenderedPrice(page, shop);
       const payment = page.getByTestId('workflow-payment').first();
       await payment.focus();
       await page.keyboard.press('Enter');
@@ -134,6 +155,7 @@ async function checkRole(browser: Browser, role: string) {
     } else if (role === 'licensing-manager') {
       expect(shop.access?.commercial?.pricePaise).toBeGreaterThan(0);
       await expect(card.getByTestId('devices-outstanding')).toHaveText('1');
+      await expectRenderedPrice(page, shop);
       await expect(page.getByTestId('workflow-reopening')).toHaveAttribute('href', '/restrictions/reopening?account=' + fixture.account);
     } else {
       expect(JSON.stringify(overview)).not.toContain('pricePaise');
@@ -142,6 +164,8 @@ async function checkRole(browser: Browser, role: string) {
       await expect(card.getByTestId('devices-outstanding')).toHaveText('1');
       await expect(page.locator('[data-kind="PaidTermRecorded"]')).toHaveCount(0);
       await expect(page.locator('[data-kind="SuspensionRecorded"]')).toHaveCount(1);
+      await expect(card.getByTestId('shop-trading-state')).toHaveText('Blocked');
+      await expectNoRenderedPrice(page);
     }
     observations[role] = overview.partitions;
     await page.screenshot({ path: join(evidence, 'timeline-' + role + '.png'), fullPage: true });

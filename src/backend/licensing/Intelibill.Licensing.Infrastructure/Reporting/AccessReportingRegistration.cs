@@ -11,13 +11,14 @@ internal static class AccessReportingRegistration
     internal static void AddAccessReporting(this IServiceCollection services)
     {
         services.AddScoped<IAccessReportingReader, AccessReportingReader>();
+        services.AddSingleton<IReportingCursorProtector, ReportingCursorProtector>();
         services.AddScoped(provider => new AccessOverviewQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredService<IAccessReportingReader>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
-            provider.GetRequiredService<IEntitlementSynchronizationReader>(),
+            provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
         services.AddScoped(provider => new AccountTimelineQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredService<IAccessReportingReader>(),
+            provider.GetRequiredService<IAccessReportingReader>(), provider.GetRequiredService<IReportingCursorProtector>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
             provider.GetRequiredService<TimeProvider>()));
     }

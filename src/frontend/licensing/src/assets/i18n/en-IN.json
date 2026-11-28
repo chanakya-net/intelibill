@@ -148,7 +148,18 @@
       "restrictions": "Open restrictions",
       "reopening": "Review reopening",
       "status": "Account access status",
-      "payment": "Open payment"
-    }
+      "payment": "Open payment",
+      "refund": "Review refund approval"
+    },
+    "tradingUnknown": "Not shown for your grant",
+    "evidence": "Evidence",
+    "price": "Purchased price",
+    "accountClosedAt": "Account closed at",
+    "endsAt": "Ends",
+    "previousEndsAt": "Previously ended",
+    "mode": "Mode",
+    "nextShops": "Next shops",
+    "firstShops": "First shops",
+    "laterShops": "These shops are a later page, evaluated at the time shown above."
   }
 }

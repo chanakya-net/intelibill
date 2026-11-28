@@ -9,7 +9,7 @@
     <div class="adm-field timeline-language">
       <label for="timeline-locale">{{ 'reporting.language' | transloco }}</label>
       <select id="timeline-locale" data-testid="account-timeline-locale" [value]="language()"
-        (change)="setLanguage($any($event.target).value)">
+        (change)="onLanguageChange($event)">
         @for (item of languages; track item.code) { <option [value]="item.code">{{ item.label }}</option> }
       </select>
     </div>
@@ -41,6 +41,11 @@
           </p>
         </div>
       </div>
+      @if (view.account?.closedAt; as closedAt) {
+        <p class="adm-callout adm-callout--warn" data-testid="account-closed-at">
+          {{ 'reporting.accountClosedAt' | transloco }}: <time [attr.datetime]="closedAt">{{ utc(closedAt) }}</time>
+        </p>
+      }
       @if (view.account?.blocked) {
         <p class="adm-callout adm-callout--warn" data-testid="account-restricted">{{ 'reporting.accountRestricted' | transloco }}</p>
       }
@@ -57,13 +62,24 @@
             <h3>{{ item.shopName }}</h3>
             <p data-testid="shop-trading">
               <strong>{{ 'reporting.trading' | transloco }}:</strong>
-              {{ (item.trading === 'Allowed' ? 'reporting.tradingAllowed' : 'reporting.tradingBlocked') | transloco }}
+              <span data-testid="shop-trading-state">{{ tradingKey(item) | transloco }}</span>
               @if (item.blockedBy.length) { · {{ 'reporting.blockedBy' | transloco }}: <code>{{ item.blockedBy.join(', ') }}</code> }
             </p>
             @if (item.access; as access) {
               <dl class="timeline-facts" data-testid="shop-access">
                 <dt>{{ 'reporting.basis' | transloco }}</dt><dd data-testid="access-basis"><code>{{ access.basis ?? '—' }}</code></dd>
                 <dt>{{ 'reporting.state' | transloco }}</dt><dd data-testid="access-state"><code>{{ access.state }}</code></dd>
+                <dt>{{ 'reporting.evidence' | transloco }}</dt>
+                <dd data-testid="access-evidence"><code>{{ access.evidenceState }}</code></dd>
+                @if (access.revision; as revision) {
+                  <dt>{{ 'reporting.revision' | transloco }}</dt>
+                  <dd data-testid="access-revision"><code>{{ revision.source }} {{ revision.termId }}</code>
+                    @if (revision.cancellationRevision) { · <code>v{{ revision.cancellationRevision }}</code> }</dd>
+                }
+                @if (access.commercial; as commercial) {
+                  <dt>{{ 'reporting.price' | transloco }}</dt>
+                  <dd data-testid="access-price">{{ inr(commercial.pricePaise) }}</dd>
+                }
                 <dt>{{ 'reporting.startsAt' | transloco }}</dt><dd>{{ ist(access.startsAt) ?? '—' }}</dd>
                 <dt>{{ 'reporting.paidThrough' | transloco }}</dt>
                 <dd data-testid="access-paid-through">{{ ist(access.paidThrough) ?? '—' }}</dd>
@@ -73,7 +89,8 @@
                 <dd data-testid="access-next-change">
                   @if (access.nextChange; as next) {
                     {{ next.at ? ist(next.at) : ('reporting.noNextChange' | transloco) }} · <code>{{ next.causes.join(', ') }}</code>
-                    · {{ 'reporting.after' | transloco }}: <code>{{ next.stateAfter }}</code>
+                    · {{ 'reporting.after' | transloco }}:
+                    <code>{{ next.stateAfter }}@if (next.basisAfter) { / {{ next.basisAfter }} }</code>
                   } @else { {{ 'reporting.noNextChange' | transloco }} }
                 </dd>
               </dl>
@@ -119,6 +136,19 @@
           </li>
         }
       </ul>
+      @if (view.nextCursor || laterPage()) {
+        <div class="timeline-pager" data-testid="overview-pager">
+          @if (laterPage()) {
+            <p class="adm-panel-sub">{{ 'reporting.laterShops' | transloco }}</p>
+            <button pButton type="button" class="p-button-sm p-button-outlined" data-testid="overview-first"
+              [disabled]="outcome() === 'loading'" (click)="firstShops()">{{ 'reporting.firstShops' | transloco }}</button>
+          }
+          @if (view.nextCursor) {
+            <button pButton type="button" class="p-button-sm" data-testid="overview-next"
+              [disabled]="outcome() === 'loading'" (click)="nextShops()">{{ 'reporting.nextShops' | transloco }}</button>
+          }
+        </div>
+      }
       <nav class="timeline-links" [attr.aria-label]="'reporting.workflows' | transloco" data-testid="timeline-workflows">
         @for (link of links(); track link.key) {
           <a [routerLink]="link.path" [queryParams]="link.query" [attr.data-testid]="'workflow-' + link.key">
@@ -136,6 +166,9 @@
           {{ 'reporting.restart' | transloco }}
           <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
         </div>
+      } @else if (timelineOutcome() === 'missing') {
+        <div class="ib-error-banner" role="alert" data-testid="timeline-missing">{{ 'reporting.missing' | transloco }}
+          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button></div>
       } @else if (timelineOutcome() === 'unavailable') {
         <div class="ib-error-banner" role="alert">{{ 'reporting.unavailable' | transloco }}
           <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button></div>
@@ -149,11 +182,19 @@
             <span class="timeline-row__kind"><code>{{ row.family }} · {{ row.kind }}</code></span>
             <span>{{ 'reporting.recordedAt' | transloco }}: <time [attr.datetime]="row.recordedAt">{{ utc(row.recordedAt) }}</time></span>
             @if (row.effectiveAt) { <span>{{ 'reporting.effectiveAt' | transloco }}: {{ utc(row.effectiveAt) }}</span> }
+            @if (row.endsAt) { <span data-testid="timeline-ends">{{ 'reporting.endsAt' | transloco }}: {{ utc(row.endsAt) }}</span> }
+            @if (row.previousEndsAt) {
+              <span data-testid="timeline-previous-ends">{{ 'reporting.previousEndsAt' | transloco }}: {{ utc(row.previousEndsAt) }}</span>
+            }
+            @if (row.mode) { <span>{{ 'reporting.mode' | transloco }}: <code>{{ row.mode }}</code></span> }
+            @if (row.commercial?.pricePaise; as price) {
+              <span data-testid="timeline-price">{{ 'reporting.price' | transloco }}: {{ inr(price) }}</span>
+            }
             <span><code>{{ row.scope }}</code> @for (id of row.shopIds; track id) { · {{ shopName(id) }} }</span>
             <span>{{ 'reporting.revision' | transloco }}: <code>{{ row.revisionSource }} {{ row.revision ?? '' }}</code></span>
-            @if (payment(row); as link) {
-              <a [routerLink]="link.path" [queryParams]="link.query" data-testid="workflow-payment">
-                {{ 'reporting.link.payment' | transloco }}</a>
+            @for (link of rowLinks(row); track link.key) {
+              <a [routerLink]="link.path" [queryParams]="link.query" [attr.data-testid]="'workflow-' + link.key">
+                {{ 'reporting.link.' + link.key | transloco }}</a>
             }
           </li>
         }
