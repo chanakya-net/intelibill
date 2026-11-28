@@ -1,0 +1,220 @@
+<main class="attention-page" *transloco="let t; read: 'financeAttention'">
+  <header class="adm-page-head">
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
+    <div class="adm-field attention-language">
+      <label for="attention-locale">{{ t('language') }}</label>
+      <select
+        id="attention-locale"
+        data-testid="attention-locale"
+        [value]="language()"
+        (change)="onLanguageChange($event)"
+      >
+        @for (item of languages; track item.code) {
+          <option [value]="item.code">{{ item.label }}</option>
+        }
+      </select>
+    </div>
+  </header>
+
+  <form class="ib-panel attention-filters" data-testid="attention-filters" (submit)="apply($event)">
+    <div class="adm-field">
+      <label for="attention-account">{{ t('account') }}</label>
+      <input
+        id="attention-account"
+        type="text"
+        inputmode="text"
+        autocomplete="off"
+        data-testid="attention-account"
+        [value]="accountInput()"
+        (input)="onAccountInput($event)"
+        [attr.aria-describedby]="'attention-account-hint'"
+      />
+      <small id="attention-account-hint">{{ t('accountHint') }}</small>
+    </div>
+
+    <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
+      @for (option of kindOptions; track option) {
+        <button
+          pButton
+          type="button"
+          class="p-button-sm"
+          [class.p-button-outlined]="selectedKind() !== option"
+          [attr.aria-pressed]="selectedKind() === option"
+          [attr.data-testid]="'attention-kind-' + option"
+          (click)="selectKind(option)"
+        >
+          {{ t('kind.' + option) }}
+        </button>
+      }
+    </div>
+
+    <div class="attention-filter-actions">
+      <button pButton type="submit" data-testid="attention-apply">{{ t('apply') }}</button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        data-testid="attention-refresh"
+        (click)="refresh()"
+      >
+        {{ t('refresh') }}
+      </button>
+    </div>
+  </form>
+
+  @switch (outcome()) {
+    @case ('loading') {
+      <p class="adm-callout adm-callout--info" role="status" data-testid="attention-loading">{{ t('loading') }}</p>
+    }
+    @case ('denied') {
+      <p class="ib-error-banner" role="alert" data-testid="attention-denied">{{ t('denied') }}</p>
+    }
+    @case ('session') {
+      <p class="ib-error-banner" role="alert" data-testid="attention-session">{{ t('session') }}</p>
+    }
+    @case ('invalid') {
+      <p class="ib-error-banner" role="alert" data-testid="attention-invalid">{{ t('invalid') }}</p>
+    }
+    @case ('restart') {
+      <div class="adm-callout adm-callout--warn" role="alert" data-testid="attention-restart">
+        {{ t('restart') }}
+        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+      </div>
+    }
+    @case ('unavailable') {
+      <div class="ib-error-banner" role="alert" data-testid="attention-unavailable">
+        {{ t('unavailable') }}
+        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+      </div>
+    }
+  }
+
+  @if (response(); as page) {
+    <section class="ib-panel" aria-labelledby="attention-summary-heading" data-testid="attention-summary">
+      <h2 id="attention-summary-heading" class="ib-panel__title">{{ t('summaryHeading') }}</h2>
+      <p class="adm-panel-sub" data-testid="attention-evaluated-at">
+        {{ t('evaluatedAt') }}: <time [attr.datetime]="page.evaluatedAt">{{ utc(page.evaluatedAt) }}</time> ·
+        {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
+      </p>
+
+      @if (page.invoiceIssuancePolicy.status === 'Configured') {
+        <p class="adm-callout adm-callout--info" data-testid="attention-policy-configured">
+          <strong>{{ t('policyLabel') }}</strong>:
+          {{ t('policyConfigured', { duration: page.invoiceIssuancePolicy.targetDuration }) }}
+        </p>
+      } @else {
+        <p class="adm-callout adm-callout--warn" role="status" data-testid="attention-policy-gap">
+          <strong>{{ t('policyLabel') }}</strong>:
+          {{ t(page.invoiceIssuancePolicy.status === 'Invalid' ? 'policyInvalid' : 'policyNotConfigured') }}
+        </p>
+      }
+
+      <dl class="attention-counts">
+        <div data-testid="attention-count-total">
+          <dt>{{ t('countTotal') }}</dt>
+          <dd>{{ page.counts.total }}</dd>
+        </div>
+        <div data-testid="attention-count-unknown-capture">
+          <dt>{{ t('kind.UnknownCapture') }}</dt>
+          <dd>{{ page.counts.unknownCapture }}</dd>
+        </div>
+        <div data-testid="attention-count-unmatched-money">
+          <dt>{{ t('kind.UnmatchedMoney') }}</dt>
+          <dd>{{ page.counts.unmatchedMoney }}</dd>
+        </div>
+        <div data-testid="attention-count-refund">
+          <dt>{{ t('kind.RefundAttention') }}</dt>
+          <dd>{{ page.counts.refundAttention }}</dd>
+        </div>
+        <div data-testid="attention-count-missing-invoice">
+          <dt>{{ t('kind.MissingInvoice') }}</dt>
+          <dd>{{ page.counts.missingInvoice }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="ib-panel" aria-labelledby="attention-queue-heading" data-testid="attention-queue">
+      <h2 id="attention-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
+      <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+
+      <ul class="attention-rows">
+        @for (item of items(); track item.itemKind + ':' + item.itemId) {
+          <li
+            class="attention-row"
+            data-testid="attention-row"
+            [attr.data-kind]="item.itemKind"
+            [attr.data-status]="item.status"
+          >
+            <div class="attention-row__top">
+              <span class="attention-row__title">
+                <strong>{{ t('kind.' + item.itemKind) }}</strong>
+                <span class="attention-badge" data-testid="attention-row-status">
+                  {{ statusKey(item.status) | transloco }}
+                </span>
+                <span class="attention-amount">{{ paise(item.amountPaise) }} {{ item.currency }}</span>
+              </span>
+
+              <a
+                class="attention-action-link"
+                data-testid="attention-action"
+                [routerLink]="link(item.action).commands"
+                [queryParams]="link(item.action).queryParams"
+              >
+                {{ actionKey(item.action.kind) | transloco }}
+              </a>
+            </div>
+
+            <div class="attention-row__meta">
+              <time [attr.datetime]="item.sourceAt">{{ t('recordedAt', { at: utc(item.sourceAt) }) }}</time>
+              @if (item.dueAt) {
+                · <time data-testid="attention-row-due" [attr.datetime]="item.dueAt">
+                  {{ t('dueAt', { at: utc(item.dueAt) }) }}
+                </time>
+              }
+              @if (item.detail) {
+                · <span data-testid="attention-row-detail">{{ t('detailLabel') }}: <code>{{ item.detail }}</code></span>
+              }
+            </div>
+
+            <div class="attention-row__ids">
+              <span>{{ t('accountLabel') }} <code data-testid="attention-row-account">{{ item.accountId }}</code></span>
+              <span>{{ t('orderLabel') }} <code data-testid="attention-row-order">{{ item.orderId }}</code></span>
+              @if (item.caseId) {
+                <span>{{ t('caseLabel') }} <code data-testid="attention-row-case">{{ item.caseId }}</code></span>
+              }
+              @if (item.refundRequestId) {
+                <span>
+                  {{ t('refundLabel') }}
+                  <code data-testid="attention-row-refund">{{ item.refundRequestId }}</code>
+                </span>
+              }
+              @if (item.attemptId && !item.caseId && !item.refundRequestId) {
+                <span>
+                  {{ t('attemptLabel') }}
+                  <code data-testid="attention-row-attempt">{{ item.attemptId }}</code>
+                </span>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li data-testid="attention-empty">{{ t('empty') }}</li>
+        }
+      </ul>
+
+      @if (page.nextCursor) {
+        <button
+          pButton
+          type="button"
+          data-testid="attention-more"
+          [disabled]="loadingMore()"
+          [attr.aria-busy]="loadingMore()"
+          (click)="more()"
+        >
+          {{ loadingMore() ? t('loadingMore') : t('more') }}
+        </button>
+      }
+    </section>
+  }
+</main>

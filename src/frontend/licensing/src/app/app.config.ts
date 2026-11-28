@@ -99,6 +99,12 @@ export const appConfig: ApplicationConfig = {
           .then((m) => m.BillingMoneyReportPageComponent),
       },
       {
+        path: 'attention/finance',
+        canActivate: [requireAdminSession],
+        loadComponent: () => import('./features/attention/finance-attention-page.component')
+          .then((m) => m.FinanceAttentionPageComponent),
+      },
+      {
         path: 'restrictions/reopening',
         canActivate: [requireAdminSession],
         loadComponent: () => import('./features/restrictions/reopening-review.component')
