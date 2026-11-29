@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize } from 'rxjs';
 import { AdminInvitationsApi } from './admin-invitations-api.service';
 
@@ -25,7 +25,7 @@ function takeInvitationToken(fragment: string | null): string | undefined {
 
 @Component({
   selector: 'adm-accept-invitation-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, RouterLink],
   templateUrl: './accept-invitation-page.component.html',
   styleUrl: '../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

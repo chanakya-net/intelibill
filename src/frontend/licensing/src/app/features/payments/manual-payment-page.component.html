@@ -1,7 +1,8 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <div class="adm-page-head__row">
       <div>
@@ -26,7 +27,7 @@
         <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
       </div>
       <div class="adm-actions">
-        <button pButton type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button>
       </div>
     </form>
 
@@ -48,8 +49,8 @@
           <span class="adm-pill adm-pill--warn">Awaiting confirmation</span>
         </div>
         <div class="adm-actions">
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="recover(false)">{{ 'resolution.payments.checkOriginal' | transloco }}</button>
-          <button pButton type="button" [disabled]="busy()" (click)="recover(true)">{{ (view()?.status?.restorationHeld ? 'resolution.payments.checkRestoration' : 'resolution.payments.retryOriginal') | transloco }}</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover(false)">{{ 'resolution.payments.checkOriginal' | transloco }}</button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="recover(true)">{{ (view()?.status?.restorationHeld ? 'resolution.payments.checkRestoration' : 'resolution.payments.retryOriginal') | transloco }}</button>
         </div>
       </section>
     }
@@ -94,7 +95,10 @@
             <h2 class="ib-panel__title" id="order-heading">{{ 'resolution.documents.orderHeading' | transloco }}</h2>
             <p class="adm-panel-sub">{{ item.order.planName }} · {{ item.order.period }} · {{ item.order.shopCount }} shops · <strong>{{ money(item.order.amountPaise) }}</strong></p>
           </div>
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="reload()">{{ 'resolution.payments.refreshOrder' | transloco }}</button>
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="reload()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            <span>{{ 'resolution.payments.refreshOrder' | transloco }}</span>
+          </button>
         </div>
         @if (item.status.attemptId) {
           <p class="adm-callout adm-callout--info">Online payment · {{ paymentStateLabel(item.status.payment) }} @if (item.onlineFundsNeedReview) { · Funds need review }</p>
@@ -130,7 +134,7 @@
                 <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
                 <div class="adm-panel-sub">MFA {{ instant(record.mfaVerifiedAt) }} · Policy {{ record.evidencePolicyVersion }} · Configuration {{ record.configurationVersion }}</div>
                 <div class="adm-actions">
-                  <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="inspect(record.receiptId)">
+                  <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="inspect(record.receiptId)">
                     {{ evidence()?.receipt === record.receiptId ? 'Hide receipt evidence' : 'View verified evidence' }}
                   </button>
                 </div>
@@ -168,7 +172,7 @@
               </div>
             </fieldset>
             <div class="adm-actions">
-              <button pButton type="submit" [disabled]="busy()">{{ 'resolution.payments.previewAction' | transloco }}</button>
+              <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.payments.previewAction' | transloco }}</button>
             </div>
           </form>
         }
@@ -197,7 +201,7 @@
           </ul>
           @if (review.order.nextShop) {
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="nextShops()">Review next shops</button>
+              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="nextShops()">Review next shops</button>
             </div>
           }
         </div>
@@ -213,7 +217,7 @@
           <span>{{ 'resolution.payments.confirmAttestation' | transloco }}</span>
         </label>
         <div class="adm-actions">
-          <button pButton type="button" [disabled]="busy() || !confirmed() || !!review.order.nextShop" (click)="confirm()">
+          <button ibButton variant="primary" type="button" [disabled]="busy() || !confirmed() || !!review.order.nextShop" (click)="confirm()">
             {{ 'resolution.payments.confirmAction' | transloco }}
           </button>
         </div>

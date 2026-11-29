@@ -1,7 +1,8 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Provider Console</span>
     </a>
     <p class="ib-eyebrow">Access Control</p>
     <h1 class="ib-page-title">Administrator access</h1>
@@ -36,13 +37,13 @@
       </div>
       @if (hasPrevious() || nextCursor()) {
         <nav class="adm-actions" aria-label="Administrator pages">
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="previous()" [disabled]="busy() || !hasPrevious()">Previous page</button>
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="next()" [disabled]="busy() || !nextCursor()">Next page</button>
+          <button ibButton variant="secondary" type="button" (click)="previous()" [disabled]="busy() || !hasPrevious()">Previous page</button>
+          <button ibButton variant="secondary" type="button" (click)="next()" [disabled]="busy() || !nextCursor()">Next page</button>
         </nav>
       }
       @if (reloadRequired()) {
         <div class="adm-actions">
-          <button pButton type="button" (click)="reload()">Reload administrators</button>
+          <button ibButton variant="primary" type="button" (click)="reload()">Reload administrators</button>
         </div>
       }
     </section>
@@ -108,7 +109,7 @@
                 <span>I confirm these access changes.</span>
               </label>
               <div class="adm-actions">
-                <button pButton type="submit">Save administrator access</button>
+                <button ibButton variant="primary" type="submit">Save administrator access</button>
               </div>
             </fieldset>
           }
@@ -120,11 +121,11 @@
       @switch (notice()) {
         @case ('expired') {
           <p class="adm-callout adm-callout--warn" role="alert">Your provider access paused.</p>
-          <div class="adm-actions"><button pButton type="button" (click)="reconfirm()">Continue session</button></div>
+          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="reconfirm()">Continue session</button></div>
         }
         @case ('uncertain') {
           <p class="ib-error-banner" role="alert">We could not confirm your provider session.</p>
-          <div class="adm-actions"><button pButton type="button" (click)="reconfirm()">Try again</button></div>
+          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="reconfirm()">Try again</button></div>
         }
         @case ('ended') {
           <p class="ib-error-banner" role="alert">Your provider session ended.</p>

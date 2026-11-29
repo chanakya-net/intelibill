@@ -4,7 +4,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft } from '@lucide/angular';
 import { EMPTY, finalize, switchMap } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { AdminInvitationsApi } from './admin-invitations-api.service';
@@ -23,7 +24,7 @@ const messages: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'adm-invite-admin-page',
-  imports: [ButtonDirective, DatePipe, RouterLink],
+  imports: [IbButtonDirective, LucideArrowLeft, DatePipe, RouterLink],
   templateUrl: './invite-admin-page.component.html',
   styleUrl: '../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

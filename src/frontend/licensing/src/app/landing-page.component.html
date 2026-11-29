@@ -15,13 +15,13 @@
     </div>
     @if (authenticated()) {
       <div class="landing-hero__meta">
-        <span class="adm-pill adm-pill--success">
-          <i class="pi pi-shield" aria-hidden="true"></i>
+        <ib-tag tone="success">
+          <svg lucideShield [size]="13" aria-hidden="true" />
           {{ 'console.landing.authenticated' | transloco }}
-        </span>
-        <span class="adm-pill adm-pill--accent">
+        </ib-tag>
+        <ib-tag tone="primary">
           {{ grantSummaryKey() | transloco: { count: capabilities().length } }}
-        </span>
+        </ib-tag>
       </div>
     }
   </header>
@@ -36,72 +36,78 @@
       <div class="landing-card-grid">
         <article class="adm-action-card">
           <span class="adm-action-card__icon" aria-hidden="true">
-            <i class="pi pi-desktop"></i>
+            <svg lucideMonitor [size]="18" />
           </span>
           <div class="adm-action-card__body">
             <a class="adm-action-card__link" routerLink="/security/sessions">{{ 'console.landing.deviceSessions' | transloco }}</a>
             <p class="adm-action-card__desc">{{ 'console.landing.deviceSessionsDesc' | transloco }}</p>
           </div>
-          <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+          <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
         </article>
 
         @if (canReadStatus()) {
           <article class="adm-action-card">
             <span class="adm-action-card__icon" aria-hidden="true">
-              <i class="pi pi-building"></i>
+              <svg lucideBuilding [size]="18" />
             </span>
             <div class="adm-action-card__body">
-              <a class="adm-action-card__link" routerLink="/accounts">{{ 'console.landing.accountStatus' | transloco }}</a>
+              <div class="adm-action-card__title-row">
+                <a class="adm-action-card__link" routerLink="/accounts">{{ 'console.landing.accountStatus' | transloco }}</a>
+                <ib-kbd [keys]="accountsShortcut" />
+              </div>
               <p class="adm-action-card__desc">{{ 'console.landing.accountStatusDesc' | transloco }}</p>
             </div>
-            <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </article>
         } @else if (canReadDevicePermitsOnly()) {
           <article class="adm-action-card">
             <span class="adm-action-card__icon" aria-hidden="true">
-              <i class="pi pi-mobile"></i>
+              <svg lucideSmartphone [size]="18" />
             </span>
             <div class="adm-action-card__body">
-              <a class="adm-action-card__link" routerLink="/accounts">{{ 'console.nav.devicePermissions' | transloco }}</a>
+              <div class="adm-action-card__title-row">
+                <a class="adm-action-card__link" routerLink="/accounts">{{ 'console.nav.devicePermissions' | transloco }}</a>
+                <ib-kbd [keys]="accountsShortcut" />
+              </div>
               <p class="adm-action-card__desc">{{ 'console.landing.devicePermitsDesc' | transloco }}</p>
             </div>
-            <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </article>
         }
 
         @if (capabilities().includes('security-administrator') || capabilities().includes('support')) {
           <article class="adm-action-card">
             <span class="adm-action-card__icon adm-action-card__icon--warn" aria-hidden="true">
-              <i class="pi pi-ban"></i>
+              <svg lucideBan [size]="18" />
             </span>
             <div class="adm-action-card__body">
               <a class="adm-action-card__link" routerLink="/restrictions">{{ 'console.landing.restrictions' | transloco }}</a>
               <p class="adm-action-card__desc">{{ 'console.landing.restrictionsDesc' | transloco }}</p>
             </div>
-            <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </article>
         }
 
         @if (capabilities().includes(licensingManager)) {
           <article class="adm-action-card">
             <span class="adm-action-card__icon" aria-hidden="true">
-              <i class="pi pi-arrows-h"></i>
+              <svg lucideArrowLeftRight [size]="18" />
             </span>
             <div class="adm-action-card__body">
               <a class="adm-action-card__link" routerLink="/coverage-exceptions">{{ 'console.landing.earlyReplacement' | transloco }}</a>
               <p class="adm-action-card__desc">{{ 'console.landing.earlyReplacementDesc' | transloco }}</p>
             </div>
-            <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </article>
           <article class="adm-action-card">
             <span class="adm-action-card__icon" aria-hidden="true">
-              <i class="pi pi-refresh"></i>
+              <svg lucideRefreshCw [size]="18" />
             </span>
             <div class="adm-action-card__body">
               <a class="adm-action-card__link" routerLink="/restrictions/reopening">{{ 'console.landing.reopening' | transloco }}</a>
               <p class="adm-action-card__desc">{{ 'console.landing.reopeningDesc' | transloco }}</p>
             </div>
-            <i class="pi pi-arrow-right adm-action-card__arrow" aria-hidden="true"></i>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </article>
         }
       </div>
@@ -120,50 +126,53 @@
           @for (capability of capabilities(); track capability) {
             <li class="capability-card">
               <div class="capability-card__head">
-                <span class="adm-pill adm-pill--accent">{{ capabilityLabel(capability) }}</span>
+                <ib-tag tone="primary">{{ capabilityLabel(capability) }}</ib-tag>
               </div>
               <div class="capability-card__links">
                 @if (capability === invitationCapability) {
                   <a class="capability-link" routerLink="/admin-users/invite">
-                    <i class="pi pi-envelope" aria-hidden="true"></i>
+                    <svg lucideMail [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.manageInvitations' | transloco }}</span>
                   </a>
                 } @else if (capability === auditCapability) {
                   <a class="capability-link" routerLink="/audit">
-                    <i class="pi pi-history" aria-hidden="true"></i>
-                    <span>{{ 'console.landing.auditHistory' | transloco }}</span>
+                    <svg lucideHistory [size]="15" aria-hidden="true" />
+                    <span class="capability-link__label">{{ 'console.landing.auditHistory' | transloco }}</span>
+                    <ib-kbd [keys]="auditShortcut" />
                   </a>
                 } @else if (capability === recoveryCapability) {
                   <a class="capability-link" routerLink="/security/recovery">
-                    <i class="pi pi-key" aria-hidden="true"></i>
+                    <svg lucideKeyRound [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.reviewRecovery' | transloco }}</span>
                   </a>
                 } @else if (capability === accessManagementCapability) {
                   <a class="capability-link" routerLink="/admin-users">
-                    <i class="pi pi-users" aria-hidden="true"></i>
+                    <svg lucideUsers [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.manageAccess' | transloco }}</span>
                   </a>
                 } @else if (capability === 'billing') {
                   <a class="capability-link" routerLink="/payments">
-                    <i class="pi pi-wallet" aria-hidden="true"></i>
-                    <span>{{ 'console.landing.manualPayments' | transloco }}</span>
+                    <svg lucideWallet [size]="15" aria-hidden="true" />
+                    <span class="capability-link__label">{{ 'console.landing.manualPayments' | transloco }}</span>
+                    <ib-kbd [keys]="paymentsShortcut" />
                   </a>
                   <a class="capability-link" routerLink="/payments/review">
-                    <i class="pi pi-check-circle" aria-hidden="true"></i>
+                    <svg lucideCircleCheck [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.reviewFunds' | transloco }}</span>
                   </a>
                   <a class="capability-link" routerLink="/payments/documents">
-                    <i class="pi pi-file-pdf" aria-hidden="true"></i>
+                    <svg lucideFileText [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.accountingInvoices' | transloco }}</span>
                   </a>
                   <a class="capability-link" routerLink="/payments/refunds">
-                    <i class="pi pi-undo" aria-hidden="true"></i>
+                    <svg lucideUndo2 [size]="15" aria-hidden="true" />
                     <span>{{ 'console.landing.refundRequests' | transloco }}</span>
                   </a>
                 } @else if (capability === licensingManager) {
                   <a class="capability-link" routerLink="/catalogue">
-                    <i class="pi pi-tags" aria-hidden="true"></i>
-                    <span>{{ 'console.landing.catalogueDrafts' | transloco }}</span>
+                    <svg lucideTags [size]="15" aria-hidden="true" />
+                    <span class="capability-link__label">{{ 'console.landing.catalogueDrafts' | transloco }}</span>
+                    <ib-kbd [keys]="catalogueShortcut" />
                   </a>
                 } @else {
                   <span class="capability-static">{{ capabilityLabel(capability) }}</span>
@@ -182,7 +191,7 @@
         @case ('expired') {
           <div class="session-notice__head">
             <span class="adm-action-card__icon adm-action-card__icon--warn" aria-hidden="true">
-              <i class="pi pi-clock"></i>
+              <svg lucideClock [size]="18" />
             </span>
             <div>
               <h2 class="ib-panel__title">{{ 'console.landing.sessionPaused' | transloco }}</h2>
@@ -190,19 +199,19 @@
             </div>
           </div>
           <div class="adm-actions">
-            <button pButton type="button" (click)="resume()">{{ 'console.landing.continueSession' | transloco }}</button>
+            <button ibButton variant="primary" type="button" (click)="resume()">{{ 'console.landing.continueSession' | transloco }}</button>
           </div>
         }
         @case ('uncertain') {
           <p class="ib-error-banner" role="alert">{{ 'console.landing.uncertain' | transloco }}</p>
           <div class="adm-actions">
-            <button pButton type="button" (click)="resume()">{{ 'console.landing.tryAgain' | transloco }}</button>
+            <button ibButton variant="primary" type="button" (click)="resume()">{{ 'console.landing.tryAgain' | transloco }}</button>
           </div>
         }
         @default {
           <p class="ib-error-banner" role="alert">{{ 'console.landing.ended' | transloco }}</p>
           <div class="adm-actions">
-            <a routerLink="/auth/sign-in">{{ 'console.landing.signInAgain' | transloco }}</a>
+            <a ibButton variant="primary" routerLink="/auth/sign-in">{{ 'console.landing.signInAgain' | transloco }}</a>
           </div>
         }
       }

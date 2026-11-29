@@ -4,8 +4,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowLeft } from '@lucide/angular';
 import { type Observable, firstValueFrom, map } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -29,7 +30,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-account-timeline-page',
-  imports: [RouterLink, ButtonDirective, TranslocoDirective, TranslocoPipe],
+  imports: [RouterLink, IbButtonDirective, LucideArrowLeft, TranslocoDirective, TranslocoPipe],
   templateUrl: './account-timeline-page.component.html',
   styleUrls: ['../form-page.css', './account-timeline-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

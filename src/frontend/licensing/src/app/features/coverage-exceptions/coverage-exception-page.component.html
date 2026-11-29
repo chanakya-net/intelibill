@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <p class="ib-eyebrow">{{ 'resolution.coverageExceptions.eyebrow' | transloco }}</p>
     <h1 class="ib-page-title">{{ 'resolution.coverageExceptions.title' | transloco }}</h1>
@@ -23,11 +24,16 @@
             placeholder="00000000-0000-0000-0000-000000000000"
             [value]="accountInput()" (input)="accountInput.set($any($event.target).value)" />
         </div>
-        <button pButton type="submit" data-testid="exception-lookup" [disabled]="busy()">{{ 'resolution.coverageExceptions.loadRequests' | transloco }}</button>
-        @if (account()) {
-          <button pButton type="button" class="p-button-outlined" data-testid="exception-refresh"
-            [disabled]="busy()" (click)="refresh()">{{ 'resolution.coverageExceptions.refresh' | transloco }}</button>
-        }
+        <div class="adm-actions">
+          <button ibButton variant="primary" type="submit" data-testid="exception-lookup" [disabled]="busy()">{{ 'resolution.coverageExceptions.loadRequests' | transloco }}</button>
+          @if (account()) {
+            <button ibButton variant="secondary" type="button" data-testid="exception-refresh"
+              [disabled]="busy()" (click)="refresh()">
+              <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+              <span>{{ 'resolution.coverageExceptions.refresh' | transloco }}</span>
+            </button>
+          }
+        </div>
       </div>
     </form>
 
@@ -61,7 +67,7 @@
                     zoneLabel="IST" precision="exact" [trimFraction]="true" />
                 </p>
               </div>
-              <button pButton type="button" data-testid="exception-select" [disabled]="busy()"
+              <button ibButton variant="secondary" size="sm" type="button" data-testid="exception-select" [disabled]="busy()"
                 (click)="select(item.exceptionId)">{{ 'resolution.coverageExceptions.reviewAction' | transloco }}</button>
             </li>
           } @empty {
@@ -80,10 +86,10 @@
           {{ 'resolution.coverageExceptions.pendingNoticeTail' | transloco }}
         </p>
         <div class="adm-actions">
-          <button pButton type="button" data-testid="exception-check" [disabled]="busy()" (click)="resolvePending(true)">
+          <button ibButton variant="primary" type="button" data-testid="exception-check" [disabled]="busy()" (click)="resolvePending(true)">
             {{ 'resolution.coverageExceptions.checkSaved' | transloco }}
           </button>
-          <button pButton type="button" class="p-button-outlined" data-testid="exception-retry" [disabled]="busy()" (click)="resolvePending(false)">
+          <button ibButton variant="secondary" type="button" data-testid="exception-retry" [disabled]="busy()" (click)="resolvePending(false)">
             {{ 'resolution.coverageExceptions.retryOriginal' | transloco }}
           </button>
         </div>
@@ -198,21 +204,21 @@
         }
 
         @if (p.canApprove && !pending()) {
-          <div data-testid="exception-approval-form">
+          <div class="ib-form-section exc-approval-form" data-testid="exception-approval-form">
             <div class="adm-field">
               <label for="exception-review-reason">{{ 'resolution.coverageExceptions.reviewReasonLabel' | transloco }}</label>
               <textarea id="exception-review-reason" rows="3" maxlength="500" data-testid="exception-reason"
                 [value]="reason()" (input)="editReason($event)"
                 [placeholder]="'resolution.coverageExceptions.reasonPlaceholder' | transloco"></textarea>
             </div>
-            <label class="exc-check">
+            <label class="adm-choice-card exc-check">
               <input type="checkbox" data-testid="exception-confirm-check" [checked]="confirmed()" (change)="toggleConfirm($event)" />
               <span>
                 {{ (p.courtesyGrantWillBeCreated ? 'resolution.coverageExceptions.confirmCourtesy' : 'resolution.coverageExceptions.confirmWait') | transloco }}
               </span>
             </label>
             <div class="adm-actions">
-              <button pButton type="button" data-testid="exception-approve" [disabled]="!canSubmit()" (click)="approve()">
+              <button ibButton variant="primary" type="button" data-testid="exception-approve" [disabled]="!canSubmit()" (click)="approve()">
                 {{ 'resolution.coverageExceptions.approveAction' | transloco }}
               </button>
             </div>

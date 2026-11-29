@@ -19,7 +19,7 @@
     @if (result.publishedAt) {
       <p class="adm-callout adm-callout--success" role="status">Version published</p>
       <div class="adm-actions">
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="close()">Close publication</button>
+        <button ibButton variant="secondary" type="button" (click)="close()">Close publication</button>
       </div>
     } @else {
       <p class="adm-callout">Publication reason · <strong>{{ result.reason }}</strong><br />Existing agreements retain their accepted prices, capacity and policy.</p>
@@ -29,18 +29,18 @@
         <span>I approve publication of these exact terms.</span>
       </label>
       <div class="actions adm-actions">
-        <button pButton type="button" (click)="confirm()"
+        <button ibButton variant="primary" type="button" (click)="confirm()"
           [disabled]="!acknowledged() || busy() || stale() || mfaNeeded()">Confirm publication</button>
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
+        <button ibButton variant="secondary" type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
         @if (!error() || stale()) {
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="close()" [disabled]="busy()">Close preview</button>
+          <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">Close preview</button>
         }
       </div>
     }
   } @else if (key()) {
     <p class="adm-callout adm-callout--warn">Operation <code>{{ key() }}</code></p>
     <div class="adm-actions">
-      <button pButton type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
+      <button ibButton variant="primary" type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
     </div>
   } @else if (target(); as draft) {
     <form class="ib-form-section" (submit)="prepare($event, reasonForm)" #reasonForm>
@@ -49,14 +49,14 @@
         <textarea id="publication-reason" name="publicationReason" required maxlength="500"></textarea>
       </div>
       <div class="actions adm-actions">
-        <button pButton type="submit" [disabled]="busy()">Prepare {{ draft.planId ? 'plan' : 'trial policy' }} preview</button>
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="close()" [disabled]="busy()">Cancel preview</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">Prepare {{ draft.planId ? 'plan' : 'trial policy' }} preview</button>
+        <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">Cancel preview</button>
       </div>
     </form>
   } @else {
     <div class="actions adm-actions">
-      <button pButton severity="secondary" [outlined]="true" type="button" (click)="chooseTrial()" [disabled]="!trial()?.complete">Review trial policy draft</button>
-      <button pButton type="button" (click)="choosePlan()" [disabled]="!planReady()">Review selected plan draft</button>
+      <button ibButton variant="secondary" type="button" (click)="chooseTrial()" [disabled]="!trial()?.complete">Review trial policy draft</button>
+      <button ibButton variant="primary" type="button" (click)="choosePlan()" [disabled]="!planReady()">Review selected plan draft</button>
     </div>
     @if (plan()?.draft?.complete && !currentTrialVersionId()) {
       <p class="adm-callout adm-callout--info">Publish a trial policy before preparing a plan.</p>

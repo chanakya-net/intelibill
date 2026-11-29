@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Provider Console</span>
     </a>
     <p class="ib-eyebrow">Compliance &amp; Forensics</p>
     <h1 class="ib-page-title">Audit history</h1>
@@ -12,7 +13,10 @@
     <section class="ib-panel" aria-label="Provider identity audit history" [attr.aria-busy]="loading()">
       <form class="ib-form-section audit-filters" (submit)="apply($event, action.value, from.value, to.value, size.value)">
         <div class="audit-field">
-          <label for="audit-action">Action</label>
+          <label class="audit-label-row" for="audit-action">
+            <span>Action</span>
+            <ib-kbd [keys]="['/']" />
+          </label>
           <select #action id="audit-action">
             <option value="">All routine actions</option>
             @for (entry of actions; track entry[0]) {
@@ -37,7 +41,7 @@
           </select>
         </div>
         <div class="audit-filter-submit">
-          <button pButton type="submit">Apply filters</button>
+          <button ibButton variant="primary" type="submit">Apply filters</button>
         </div>
       </form>
 
@@ -45,7 +49,7 @@
         <p class="adm-callout adm-callout--info" role="status">Loading audit history…</p>
       } @else if (error()) {
         <p class="ib-error-banner" role="alert">{{ error() }}</p>
-        <div class="adm-actions"><button pButton type="button" (click)="retry()">Try again</button></div>
+        <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Try again</button></div>
       } @else if (page(); as history) {
         @if (history.items.length) {
           <ul class="audit-events" aria-label="Audit events">
@@ -79,9 +83,9 @@
           <p class="adm-callout" role="status">No audit events match these filters.</p>
         }
         <nav class="audit-paging" aria-label="Audit pages">
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="previous()" [disabled]="pageIndex() === 0">Previous page</button>
-          <span class="audit-page-label" aria-live="polite">Page {{ pageIndex() + 1 }}</span>
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="next()" [disabled]="!history.nextCursor">Next page</button>
+          <button ibButton variant="secondary" type="button" (click)="previous()" [disabled]="pageIndex() === 0">Previous page</button>
+          <span class="audit-page-label ib-num" aria-live="polite">Page {{ pageIndex() + 1 }}</span>
+          <button ibButton variant="secondary" type="button" (click)="next()" [disabled]="!history.nextCursor">Next page</button>
         </nav>
       }
     </section>
@@ -90,11 +94,11 @@
       @switch (notice()) {
         @case ('expired') {
           <p class="adm-callout adm-callout--warn" role="alert">Your provider access paused.</p>
-          <div class="adm-actions"><button pButton type="button" (click)="retry()">Continue session</button></div>
+          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Continue session</button></div>
         }
         @case ('uncertain') {
           <p class="ib-error-banner" role="alert">We could not confirm your provider session.</p>
-          <div class="adm-actions"><button pButton type="button" (click)="retry()">Try again</button></div>
+          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Try again</button></div>
         }
         @case ('ended') {
           <p class="ib-error-banner" role="alert">Your provider session ended.</p>

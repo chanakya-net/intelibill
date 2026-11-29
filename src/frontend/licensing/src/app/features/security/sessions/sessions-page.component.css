@@ -1,0 +1,21 @@
+dl {
+  display: grid;
+  gap: 0.3rem 0.9rem;
+  grid-template-columns: max-content 1fr;
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+form > div,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+select {
+  min-height: var(--ib-touch-min);
+}

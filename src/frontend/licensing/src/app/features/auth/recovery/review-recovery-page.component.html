@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <p class="ib-eyebrow">Security Governance</p>
     <h1 class="ib-page-title">{{ 'resolution.recovery.title' | transloco }}</h1>
@@ -37,7 +38,7 @@
     @case ('unavailable') {
       <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-recovery-unavailable">
         {{ 'resolution.recovery.unavailable' | transloco }}
-        <button #linkedRetry pButton type="button" class="p-button-sm" data-testid="linked-recovery-retry" (click)="retryLinkedRecovery(linkedRetry)">
+        <button #linkedRetry ibButton variant="secondary" size="sm" type="button" data-testid="linked-recovery-retry" (click)="retryLinkedRecovery(linkedRetry)">
           {{ 'resolution.common.retry' | transloco }}
         </button>
       </div>
@@ -101,7 +102,7 @@
         {{ 'resolution.recovery.oneTimeWarning' | transloco }}
       </p>
       <div class="adm-actions">
-        <button pButton type="button" (click)="done()">{{ 'resolution.recovery.handedOver' | transloco }}</button>
+        <button ibButton variant="primary" type="button" (click)="done()">{{ 'resolution.recovery.handedOver' | transloco }}</button>
       </div>
     } @else {
       <p class="adm-callout adm-callout--warn">
@@ -142,7 +143,7 @@
           <span>{{ 'resolution.recovery.fields.confirmCheck' | transloco }}</span>
         </label>
         <div class="adm-actions">
-          <button pButton severity="danger" type="submit" [disabled]="busy()">{{ 'resolution.recovery.submit' | transloco }}</button>
+          <button ibButton variant="danger" type="submit" [disabled]="busy()">{{ 'resolution.recovery.submit' | transloco }}</button>
         </div>
       </form>
     }

@@ -1,7 +1,8 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/payments/refunds" [queryParams]="{ account: account() || null }">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Refund requests
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Refund requests</span>
     </a>
     <p class="ib-eyebrow">Finance Approval</p>
     <h1 class="ib-page-title">{{ 'resolution.refunds.title' | transloco }}</h1>
@@ -45,10 +46,15 @@
           <dd>{{ shown.paymentSource }} · {{ shown.providerId }} · {{ shown.providerAccountId }} · {{ shown.environment }}</dd>
         </dl>
         @if (shown.status !== 'Requested') {
-          <button pButton type="button" [disabled]="busy()" (click)="refreshOutcome()">{{ 'resolution.refunds.refreshStatus' | transloco }}</button>
-          @if (shown.providerState === 'Pending' || shown.providerState === 'Unknown' || shown.providerState === 'Failed') {
-            <button pButton type="button" [disabled]="busy()" (click)="checkProvider()">{{ 'resolution.refunds.checkProvider' | transloco }}</button>
-          }
+          <div class="adm-actions">
+            <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="refreshOutcome()">
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              <span>{{ 'resolution.refunds.refreshStatus' | transloco }}</span>
+            </button>
+            @if (shown.providerState === 'Pending' || shown.providerState === 'Unknown' || shown.providerState === 'Failed') {
+              <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="checkProvider()">{{ 'resolution.refunds.checkProvider' | transloco }}</button>
+            }
+          </div>
         }
       </section>
     } @else if (loaded()) {
@@ -67,8 +73,8 @@
           <dt>Finance reason</dt><dd>{{ frozen.reason }}</dd>
         </dl>
         <div class="adm-actions">
-          <button pButton type="button" data-testid="refund-approval-check" [disabled]="busy()" (click)="resolve(true)">{{ 'resolution.refunds.checkApproval' | transloco }}</button>
-          <button pButton type="button" severity="secondary" [outlined]="true" data-testid="refund-approval-retry"
+          <button ibButton variant="primary" type="button" data-testid="refund-approval-check" [disabled]="busy()" (click)="resolve(true)">{{ 'resolution.refunds.checkApproval' | transloco }}</button>
+          <button ibButton variant="secondary" type="button" data-testid="refund-approval-retry"
             [disabled]="busy()" (click)="resolve(false)">{{ 'resolution.refunds.retryApproval' | transloco }}</button>
         </div>
       </section>
@@ -104,7 +110,7 @@
         <fieldset>
           <legend>Access treatment — choose one</legend>
           @for (choice of choices; track choice.value) {
-            <label>
+            <label class="adm-choice-card">
               <input type="radio" name="treatment" [value]="choice.value" [checked]="treatment() === choice.value"
                 (change)="choose(choice.value)" />
               <span><strong>{{ choice.label }}</strong> — {{ choice.detail }}</span>
@@ -123,7 +129,7 @@
           <textarea id="refund-approval-reason" rows="3" maxlength="500" [value]="reason()" (input)="edit('reason', $event)"></textarea>
         </div>
         <div class="adm-actions">
-          <button pButton type="submit" data-testid="refund-approval-preview" [disabled]="busy() || !input()">{{ 'resolution.refunds.previewAction' | transloco }}</button>
+          <button ibButton variant="primary" type="submit" data-testid="refund-approval-preview" [disabled]="busy() || !input()">{{ 'resolution.refunds.previewAction' | transloco }}</button>
         </div>
       </form>
 
@@ -169,12 +175,12 @@
               }
             </dd>
           </dl>
-          <label>
+          <label class="adm-choice-card">
             <input id="refund-approval-confirm" type="checkbox" [checked]="confirmed()" (change)="confirm($event)" />
-            {{ 'resolution.refunds.confirmAttestation' | transloco }}
+            <span>{{ 'resolution.refunds.confirmAttestation' | transloco }}</span>
           </label>
           <div class="adm-actions">
-            <button pButton type="button" data-testid="refund-approval-submit" [disabled]="busy() || !confirmed()" (click)="submit()">
+            <button ibButton variant="primary" type="button" data-testid="refund-approval-submit" [disabled]="busy() || !confirmed()" (click)="submit()">
               {{ 'resolution.refunds.approveAction' | transloco }}
             </button>
           </div>

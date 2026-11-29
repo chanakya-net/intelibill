@@ -1,16 +1,16 @@
 .cap-form {
   display: grid;
-  gap: 1.1rem;
+  gap: 1.05rem;
 }
 
 .cap-grant-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 .choice--danger:has(input:checked) {
-  border-color: var(--adm-danger-border);
-  background: var(--adm-danger-bg);
-  color: var(--adm-danger-fg);
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
 }

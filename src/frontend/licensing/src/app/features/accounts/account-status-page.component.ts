@@ -1,27 +1,46 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, PendingTasks,
-  computed, effect, inject, signal, untracked,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  PendingTasks,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
-import { ZonedInstantComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowLeft, LucideArrowRight } from '@lucide/angular';
 import { firstValueFrom, type Subscription } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
-  AccountStatusApi, type AccountStatus, type ProviderClosure,
-  basisLabels, formatIstExact, stateLabels, statusReaders,
+  AccountStatusApi,
+  type AccountStatus,
+  type ProviderClosure,
+  basisLabels,
+  formatIstExact,
+  stateLabels,
+  statusReaders,
 } from './account-status-api.service';
 import { AccountCancellationDetailComponent } from './account-cancellation-detail.component';
 import { ComplimentaryGrantComponent } from './complimentary-grant.component';
 import { devicePermitReaders } from './device-permit-api.service';
 import { DevicePermitPanelComponent } from './device-permit-panel.component';
 import {
-  accountUuidPattern, linkedAttentionFocusSelectors, parseAccountQueryLink, statusRetryFocusSelectors,
-  type LinkedFocus, type LinkedKind,
+  accountUuidPattern,
+  linkedAttentionFocusSelectors,
+  parseAccountQueryLink,
+  statusRetryFocusSelectors,
+  type LinkedFocus,
+  type LinkedKind,
 } from './linked-attention-link';
 import { TrialExtensionComponent } from './trial-extension.component';
 import { AccessAttentionApi, type AccessAttentionItem } from '../attention/access-attention-api.service';
@@ -39,9 +58,18 @@ type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denie
 @Component({
   selector: 'adm-account-status-page',
   imports: [
-    TranslocoPipe, ZonedInstantComponent, ButtonDirective, RouterLink,
-    ComplimentaryGrantComponent, TrialExtensionComponent, AccountCancellationDetailComponent,
-    DevicePermitPanelComponent, NotificationPreviewComponent,
+    TranslocoPipe,
+    ZonedInstantComponent,
+    IbButtonDirective,
+    IbKbdComponent,
+    LucideArrowLeft,
+    LucideArrowRight,
+    RouterLink,
+    ComplimentaryGrantComponent,
+    TrialExtensionComponent,
+    AccountCancellationDetailComponent,
+    DevicePermitPanelComponent,
+    NotificationPreviewComponent,
   ],
   templateUrl: './account-status-page.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
@@ -57,6 +85,9 @@ export class AccountStatusPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly transloco = inject(TranslocoService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
 
   protected readonly language = injectAdminLanguage();
   protected readonly mayRead = computed(
@@ -89,16 +120,21 @@ export class AccountStatusPageComponent {
   protected readonly closures = signal<readonly ProviderClosure[] | null>(null);
   protected readonly closureUnavailable = signal(false);
   protected readonly closureStates = {
-    Superseded: 'Superseded without merchant acknowledgement', Pending: 'Pending merchant acknowledgement',
-    Applied: 'Acknowledged by merchant service', NeedsReview: 'Needs review',
+    Superseded: 'Superseded without merchant acknowledgement',
+    Pending: 'Pending merchant acknowledgement',
+    Applied: 'Acknowledged by merchant service',
+    NeedsReview: 'Needs review',
   };
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly states = stateLabels;
   protected readonly bases = basisLabels;
   protected readonly syncStates = { Pending: 'Saved, waiting for confirmation', Applied: 'Applied', NeedsReview: 'Needs review' };
   protected readonly deliveries = {
-    Queued: 'Queued', Retrying: 'Retrying', AwaitingAcknowledgement: 'Awaiting acknowledgement',
-    Acknowledged: 'Acknowledged', DeadLetter: 'Delivery attempts exhausted',
+    Queued: 'Queued',
+    Retrying: 'Retrying',
+    AwaitingAcknowledgement: 'Awaiting acknowledgement',
+    Acknowledged: 'Acknowledged',
+    DeadLetter: 'Delivery attempts exhausted',
   };
   protected readonly hasSynchronization = computed(() =>
     this.status()?.items.some((item) => item.coveredShops.some((shop) => shop.synchronization)),
@@ -131,14 +167,27 @@ export class AccountStatusPageComponent {
         }
       });
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'accounts-focus-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('resolution.common.accountId'),
+          group: this.transloco.translate('resolution.account.title'),
+          run: () => this.accountInputEl()?.nativeElement.focus(),
+        },
+      ],
+      this.destroyRef,
+    );
+    this.destroyRef.onDestroy(() => {
       this.request?.unsubscribe();
       this.closureRequest?.unsubscribe();
       this.linkGeneration++;
     });
   }
 
-  protected lookup(event: Event) {
+  protected lookup(event: Event): void {
     event.preventDefault();
     const account = this.accountId().trim().toLowerCase();
     if (!accountUuidPattern.test(account) || !this.mayLookup()) return;
@@ -149,24 +198,24 @@ export class AccountStatusPageComponent {
   }
 
   /** Refresh the evaluated account terms after an access change. */
-  protected reload(trigger?: HTMLElement) {
+  protected reload(trigger?: HTMLElement): void {
     const account = this.selectedAccount;
     if (account && this.mayRead()) this.read(account, trigger);
   }
 
-  protected retryLinked(trigger?: HTMLElement) {
+  protected retryLinked(trigger?: HTMLElement): void {
     if (!this.linkedTarget || !this.mayRead() || !this.attentionApi) return;
     void this.revalidateLinkedItem(this.linkedTarget.kind, this.linkedTarget.itemId, this.linkedTarget.accountId, trigger);
   }
 
-  protected revalidate() {
+  protected revalidate(): void {
     const account = this.selectedAccount;
     if (!account || account !== this.accountId().trim().toLowerCase() || !this.mayRead()) return;
     if (document.visibilityState !== 'visible' || (this.request && !this.request.closed)) return;
     this.read(account);
   }
 
-  private applyQueryLink(params: { get(name: string): string | null }) {
+  private applyQueryLink(params: { get(name: string): string | null }): void {
     const parsed = parseAccountQueryLink(params);
     if (parsed.state === 'empty') return;
     if (parsed.state === 'invalid') {
@@ -196,7 +245,7 @@ export class AccountStatusPageComponent {
     }
   }
 
-  private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string, trigger?: HTMLElement) {
+  private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string, trigger?: HTMLElement): Promise<void> {
     const generation = ++this.linkGeneration;
     this.linkedState.set('loading');
     const done = this.tasks.add();
@@ -217,7 +266,7 @@ export class AccountStatusPageComponent {
     }
   }
 
-  private read(account: string, trigger?: HTMLElement) {
+  private read(account: string, trigger?: HTMLElement): void {
     this.reset();
     const generation = this.generation;
     this.outcome.set('loading');
@@ -246,15 +295,15 @@ export class AccountStatusPageComponent {
   }
 
   /** Deadlines and recorded timestamps are shown to the exact recorded second and fraction in the active language. */
-  protected exact(value: string | null) {
+  protected exact(value: string | null): string | null {
     return formatIstExact(value, this.language());
   }
 
-  protected utc(value: string | null) {
+  protected utc(value: string | null): string | null {
     return formatUtcExact(value, this.language());
   }
 
-  protected rupees(paise: number | null) {
+  protected rupees(paise: number | null): string {
     this.language();
     return paise === null
       ? this.transloco.translate('resolution.account.notRecorded')
@@ -275,7 +324,7 @@ export class AccountStatusPageComponent {
     return value === key ? fallback : value;
   }
 
-  private clearLink() {
+  private clearLink(): void {
     this.linkGeneration++;
     this.linkedTarget = null;
     this.focusedSection.set(null);
@@ -284,7 +333,7 @@ export class AccountStatusPageComponent {
     this.linkedState.set('none');
   }
 
-  private reset() {
+  private reset(): void {
     this.request?.unsubscribe();
     this.closureRequest?.unsubscribe();
     this.generation++;

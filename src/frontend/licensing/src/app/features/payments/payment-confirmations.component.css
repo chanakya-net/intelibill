@@ -1,0 +1,22 @@
+section {
+  display: grid;
+  gap: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.confirmation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}

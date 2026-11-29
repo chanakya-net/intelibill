@@ -3,14 +3,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize, switchMap } from 'rxjs';
 
 const path = '/api/admin/auth/bootstrap/enrollment/mfa';
 
 @Component({
   selector: 'adm-mfa-enrollment-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, RouterLink],
   templateUrl: './mfa-enrollment-page.component.html',
   styleUrl: '../../form-page.css',
   host: { '(window:pagehide)': 'clearOnPageHide()' },

@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { type Observable, finalize } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { CatalogueApi } from './catalogue-api.service';
@@ -21,7 +21,7 @@ interface PendingRetirement {
 
 @Component({
   selector: 'adm-catalogue-retirement',
-  imports: [ButtonDirective, RouterLink, CatalogueSnapshotComponent],
+  imports: [IbButtonDirective, RouterLink, CatalogueSnapshotComponent],
   templateUrl: './catalogue-retirement.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

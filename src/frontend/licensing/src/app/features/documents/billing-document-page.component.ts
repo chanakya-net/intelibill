@@ -2,8 +2,9 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowLeft } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
@@ -25,7 +26,7 @@ type Invocation = InvoiceScope & { current: () => boolean };
 
 @Component({
   selector: 'adm-billing-document-page',
-  imports: [ButtonDirective, NgTemplateOutlet, RouterLink, TranslocoPipe],
+  imports: [IbButtonDirective, LucideArrowLeft, NgTemplateOutlet, RouterLink, TranslocoPipe],
   templateUrl: './billing-document-page.component.html',
   styleUrls: ['../form-page.css', './billing-document-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,18 +1,34 @@
 import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ChangeDetectionStrategy, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
+import { LucideArrowLeft } from '@lucide/angular';
 import type { Subscription } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
-  AdminAuditApi, type AuditFilters, type AuditPage, auditActions, identityAuditCapability,
+  AdminAuditApi,
+  type AuditFilters,
+  type AuditPage,
+  auditActions,
+  identityAuditCapability,
 } from './admin-audit-api.service';
 
 @Component({
   selector: 'adm-audit-page',
-  imports: [ButtonDirective, NgTemplateOutlet, TitleCasePipe, RouterLink],
+  imports: [IbButtonDirective, IbKbdComponent, LucideArrowLeft, NgTemplateOutlet, TitleCasePipe, RouterLink],
   templateUrl: './audit-page.component.html',
   styleUrls: ['../form-page.css', './audit-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,15 +36,21 @@ import {
 export class AuditPageComponent {
   private readonly api = inject(AdminAuditApi);
   private readonly session = inject(AdminSessionService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroy = inject(DestroyRef);
+  private readonly actionSelect = viewChild<ElementRef<HTMLSelectElement>>('action');
   private readonly serverDenied = signal(false);
   private filters: AuditFilters = { pageSize: 25 };
   private cursors: (string | null)[] = [null];
   private request?: Subscription;
   private requestVersion = 0;
 
-  protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
-    && this.session.capabilities().includes(identityAuditCapability) && !this.serverDenied());
+  protected readonly mayRead = computed(
+    () =>
+      this.session.state() === 'authenticated' &&
+      this.session.capabilities().includes(identityAuditCapability) &&
+      !this.serverDenied(),
+  );
   protected readonly notice = this.session.notice;
   protected readonly actions = Object.entries(auditActions);
   protected readonly actionTitles = auditActions;
@@ -46,17 +68,38 @@ export class AuditPageComponent {
         else this.clear();
       });
     });
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'audit-focus-filter',
+          keys: '/',
+          displayKeys: ['/'],
+          label: 'Filter audit action',
+          group: 'Audit history',
+          run: () => this.actionSelect()?.nativeElement.focus(),
+        },
+        {
+          id: 'audit-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: 'Refresh audit history',
+          group: 'Audit history',
+          run: () => this.retry(),
+        },
+      ],
+      this.destroy,
+    );
     this.destroy.onDestroy(() => this.cancel());
   }
 
-  protected apply(event: Event, action: string, from: string, to: string, pageSize: string) {
+  protected apply(event: Event, action: string, from: string, to: string, pageSize: string): void {
     event.preventDefault();
     this.filters = { action, fromUtc: utc(from), toUtc: utc(to), pageSize: Number(pageSize) };
     this.cursors = [null];
     this.load(0);
   }
 
-  protected next() {
+  protected next(): void {
     const cursor = this.page()?.nextCursor;
     if (!cursor) return;
     const index = this.pageIndex() + 1;
@@ -64,16 +107,16 @@ export class AuditPageComponent {
     this.load(index);
   }
 
-  protected previous() {
+  protected previous(): void {
     if (this.pageIndex() > 0) this.load(this.pageIndex() - 1);
   }
 
-  protected retry() {
+  protected retry(): void {
     if (this.mayRead()) this.load(this.pageIndex());
     else this.session.check(true).pipe(takeUntilDestroyed(this.destroy)).subscribe();
   }
 
-  private load(index: number) {
+  private load(index: number): void {
     if (!this.mayRead()) return;
     this.cancel();
     const version = this.requestVersion;
@@ -90,15 +133,20 @@ export class AuditPageComponent {
       error: (error: unknown) => {
         if (version !== this.requestVersion || !this.mayRead()) return;
         this.loading.set(false);
-        if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403))
+        if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
           this.serverDenied.set(true);
-        else this.error.set(error instanceof HttpErrorResponse && error.status === 400
-          ? 'Check your filters and apply them again.' : 'Audit history could not be loaded.');
+        } else {
+          this.error.set(
+            error instanceof HttpErrorResponse && error.status === 400
+              ? 'Check your filters and apply them again.'
+              : 'Audit history could not be loaded.',
+          );
+        }
       },
     });
   }
 
-  private clear() {
+  private clear(): void {
     this.cancel();
     this.filters = { pageSize: 25 };
     this.cursors = [null];
@@ -108,7 +156,7 @@ export class AuditPageComponent {
     this.error.set('');
   }
 
-  private cancel() {
+  private cancel(): void {
     this.requestVersion++;
     this.request?.unsubscribe();
     this.request = undefined;

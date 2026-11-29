@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize, from } from 'rxjs';
 import { AdminRefreshCoordinator } from '../../core/auth/admin-refresh-coordinator';
 
@@ -12,7 +12,7 @@ const path = '/api/admin/auth/sign-in';
 
 @Component({
   selector: 'adm-sign-in-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, RouterLink],
   templateUrl: './sign-in-page.component.html',
   styleUrl: '../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

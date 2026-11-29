@@ -16,8 +16,8 @@
           Saved operation <code>{{ saved.command.operationKey }}</code>
         </p>
         <div class="adm-actions">
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="recover()">Check extension outcome</button>
-          <button pButton type="button" [disabled]="busy()" (click)="retry()">Retry original extension</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover()">Check extension outcome</button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry()">Retry original extension</button>
         </div>
       </div>
     } @else if (result(); as approved) {
@@ -27,12 +27,12 @@
         </p>
         <p class="adm-panel-sub">Saved in licensing. Merchant confirmation is shown in the covered shop’s status.</p>
         <div class="adm-actions">
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="reset()">Review another extension</button>
+          <button ibButton variant="secondary" type="button" (click)="reset()">Review another extension</button>
         </div>
       </div>
     } @else if (phase() === 'storage') {
       <div class="adm-actions">
-        <button pButton type="button" (click)="reset()">Check saved extensions</button>
+        <button ibButton variant="primary" type="button" (click)="reset()">Check saved extensions</button>
       </div>
     } @else if (phase() === 'loading' || phase() === 'sending') {
       <p class="adm-callout adm-callout--info" role="status">Checking saved extension requests…</p>
@@ -65,7 +65,7 @@
           </div>
         </div>
         <div class="adm-actions">
-          <button pButton type="submit" [disabled]="busy()">Preview extension</button>
+          <button ibButton variant="primary" type="submit" [disabled]="busy()">Preview extension</button>
         </div>
       </form>
       @if (preview(); as exact) {
@@ -88,7 +88,7 @@
             <span>I approve this exact deadline and review reference.</span>
           </label>
           <div class="adm-actions">
-            <button pButton type="button" [disabled]="!confirmed() || busy()" (click)="approve()">Approve extension</button>
+            <button ibButton variant="primary" type="button" [disabled]="!confirmed() || busy()" (click)="approve()">Approve extension</button>
           </div>
         </section>
       }

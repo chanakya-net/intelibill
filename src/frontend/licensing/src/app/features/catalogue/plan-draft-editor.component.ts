@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize } from 'rxjs';
 import {
   CatalogueApi, draftTarget, factLabels, planKinds, type PlanDraftCommand, type PlanItem, type PlanKind,
@@ -20,7 +20,7 @@ const refusals: Record<string, string> = {
 
 @Component({
   selector: 'adm-plan-draft-editor',
-  imports: [ButtonDirective],
+  imports: [IbButtonDirective],
   templateUrl: './plan-draft-editor.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

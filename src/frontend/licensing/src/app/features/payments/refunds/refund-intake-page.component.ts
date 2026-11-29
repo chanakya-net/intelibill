@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { formatIstExact } from '../../accounts/account-status-api.service';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import {
@@ -11,10 +12,9 @@ import {
 
 @Component({
   selector: 'adm-refund-intake-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink],
   templateUrl: './refund-intake-page.component.html',
   styleUrl: '../../form-page.css',
-  styles: `section { overflow-wrap: anywhere; }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RefundIntakePageComponent {

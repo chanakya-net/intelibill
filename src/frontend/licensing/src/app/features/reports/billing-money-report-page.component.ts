@@ -1,13 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, PendingTasks, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  PendingTasks,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
-  type BillingMoneyReport, BillingMoneyReportApi, type MoneyFact, type MoneyFactKind, type MoneyReportFilter, formatPaiseText,
-  formatUtcIn, moneyReportCurrencies,
+  type BillingMoneyReport,
+  BillingMoneyReportApi,
+  type MoneyFact,
+  type MoneyFactKind,
+  type MoneyReportFilter,
+  formatPaiseText,
+  formatUtcIn,
+  moneyReportCurrencies,
 } from './billing-money-report-api.service';
 
 type Outcome = 'idle' | 'loading' | 'denied' | 'session' | 'invalid' | 'unavailable' | 'restart';
@@ -37,7 +55,7 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
  */
 @Component({
   selector: 'adm-billing-money-report-page',
-  imports: [ButtonDirective, TranslocoDirective, TranslocoPipe],
+  imports: [IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
   templateUrl: './billing-money-report-page.component.html',
   styleUrls: ['../form-page.css', './billing-money-report-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +65,10 @@ export class BillingMoneyReportPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly tasks = inject(PendingTasks);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
+
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly currencies = moneyReportCurrencies;
   protected readonly views: readonly View[] = ['All', 'Receipt', 'Refund', 'Order'];
@@ -61,65 +83,95 @@ export class BillingMoneyReportPageComponent {
   protected readonly view = signal<View>('All');
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
-  protected readonly mayRead = computed(() => this.session.state() === 'authenticated'
-    && this.session.capabilities().includes('billing'));
-  private readonly authority = computed(() => [this.session.adminId(), this.session.sessionId(), this.session.state(),
-    this.session.capabilities().join(','), this.mayRead()].join('|'));
-  protected readonly visible = computed(() => this.view() === 'All' ? this.items()
-    : this.items().filter(item => item.factKind === this.view()));
+  protected readonly mayRead = computed(
+    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing'),
+  );
+  private readonly authority = computed(() =>
+    [
+      this.session.adminId(),
+      this.session.sessionId(),
+      this.session.state(),
+      this.session.capabilities().join(','),
+      this.mayRead(),
+    ].join('|'),
+  );
+  protected readonly visible = computed(() =>
+    this.view() === 'All' ? this.items() : this.items().filter((item) => item.factKind === this.view()),
+  );
   /** Nothing matches on the pages loaded so far, but later pages may still hold matching facts. */
   protected readonly partial = computed(() => this.visible().length === 0 && !!this.report()?.nextCursor);
   private generation = 0;
 
   constructor() {
-    // A new admin, session or grant never sees facts read under the previous one.
     effect(() => {
       this.authority();
       untracked(() => this.load(this.filter() ?? this.draft()));
     });
-    inject(DestroyRef).onDestroy(() => this.generation++);
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'money-report-focus-account',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('moneyReport.account'),
+          group: this.transloco.translate('moneyReport.title'),
+          run: () => this.accountInputEl()?.nativeElement.focus(),
+        },
+        {
+          id: 'money-report-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('moneyReport.apply'),
+          group: this.transloco.translate('moneyReport.title'),
+          run: () => this.retry(),
+        },
+      ],
+      this.destroyRef,
+    );
+    this.destroyRef.onDestroy(() => this.generation++);
   }
 
-  protected onLanguageChange(event: Event) {
-    const code = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(code);
+  protected onLanguageChange(event: Event): void {
+    this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }
 
-  protected setText(target: { set(value: string): void }, event: Event) {
+  protected setText(target: { set(value: string): void }, event: Event): void {
     target.set((event.target as HTMLInputElement | HTMLSelectElement).value);
   }
 
   /** Applying a filter discards every page read under the previous one. */
-  protected apply(event: Event) {
+  protected apply(event: Event): void {
     event.preventDefault();
     this.load(this.draft());
   }
 
-  protected retry() {
+  protected retry(): void {
     this.load(this.filter() ?? this.draft());
   }
 
-  protected more() {
+  protected more(): void {
     const [filter, after, generation] = [this.filter(), this.report()?.nextCursor ?? null, this.generation];
     if (!filter || !after || this.loadingMore()) return;
     this.loadingMore.set(true);
     void this.read(generation, filter, after);
   }
 
-  protected statusKey(status: string) {
+  protected statusKey(status: string): string {
     return `moneyReport.status.${status}`;
   }
 
   /** Booking time label: a confirmed refund is dated by its confirmation, any other refund by its request. */
-  protected eventKey(item: MoneyFact) {
-    return item.factKind === 'Refund' && item.status === 'Confirmed' ? 'eventAt.RefundConfirmed' : `eventAt.${item.factKind}`;
+  protected eventKey(item: MoneyFact): string {
+    return item.factKind === 'Refund' && item.status === 'Confirmed'
+      ? 'eventAt.RefundConfirmed'
+      : `eventAt.${item.factKind}`;
   }
 
-  protected paise(value: string) {
+  protected paise(value: string): string {
     return formatPaiseText(value, this.language());
   }
 
-  protected utc(value: string | null) {
+  protected utc(value: string | null): string | null {
     return formatUtcIn(value, this.language());
   }
 
@@ -130,7 +182,7 @@ export class BillingMoneyReportPageComponent {
     return { ...window, currency: this.currency(), accountId: account === '' ? null : account };
   }
 
-  private load(filter: MoneyReportFilter | null) {
+  private load(filter: MoneyReportFilter | null): void {
     const generation = ++this.generation;
     this.clear();
     this.filter.set(filter);
@@ -140,12 +192,11 @@ export class BillingMoneyReportPageComponent {
     else void this.read(generation, filter, null);
   }
 
-  private async read(generation: number, filter: MoneyReportFilter, after: string | null) {
+  private async read(generation: number, filter: MoneyReportFilter, after: string | null): Promise<void> {
     if (!after) this.outcome.set('loading');
     const done = this.tasks.add();
     try {
       const page = await firstValueFrom(this.api.read(filter, after));
-      // Only the current generation, continuing exactly the cursor the visible page offered.
       if (generation !== this.generation || (this.report()?.nextCursor ?? null) !== after) return;
       this.report.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
@@ -158,14 +209,23 @@ export class BillingMoneyReportPageComponent {
     }
   }
 
-  private refuse(code: number) {
+  private refuse(code: number): void {
     this.generation++;
     this.clear();
-    this.outcome.set(code === 401 ? 'session' : code === 403 ? 'denied' : code === 400 ? 'invalid'
-      : code === 409 ? 'restart' : 'unavailable');
+    this.outcome.set(
+      code === 401
+        ? 'session'
+        : code === 403
+          ? 'denied'
+          : code === 400
+            ? 'invalid'
+            : code === 409
+              ? 'restart'
+              : 'unavailable',
+    );
   }
 
-  private clear() {
+  private clear(): void {
     this.report.set(null);
     this.items.set([]);
     this.loadingMore.set(false);

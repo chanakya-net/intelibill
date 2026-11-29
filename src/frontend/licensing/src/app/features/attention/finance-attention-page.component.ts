@@ -11,10 +11,18 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -44,7 +52,16 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-finance-attention-page',
-  imports: [ButtonDirective, RouterLink, TranslocoDirective, TranslocoPipe],
+  imports: [
+    IbButtonDirective,
+    IbKbdComponent,
+    IbTagComponent,
+    LucideArrowRight,
+    LucideRefreshCw,
+    RouterLink,
+    TranslocoDirective,
+    TranslocoPipe,
+  ],
   templateUrl: './finance-attention-page.component.html',
   styleUrls: ['../form-page.css', './finance-attention-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +73,9 @@ export class FinanceAttentionPageComponent {
   private readonly tasks = inject(PendingTasks);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accountField = viewChild<ElementRef<HTMLInputElement>>('accountField');
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly kindOptions: readonly KindOption[] = ['All', ...financeAttentionKinds];
@@ -88,19 +108,40 @@ export class FinanceAttentionPageComponent {
       this.authority();
       untracked(() => this.load(this.activeFilter() ?? this.draftFilter()));
     });
-    inject(DestroyRef).onDestroy(() => this.generation++);
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'finance-attention-focus-filter',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('financeAttention.account'),
+          group: this.transloco.translate('financeAttention.title'),
+          run: () => this.accountField()?.nativeElement.focus(),
+        },
+        {
+          id: 'finance-attention-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('financeAttention.refresh'),
+          group: this.transloco.translate('financeAttention.title'),
+          run: () => this.refresh(),
+        },
+      ],
+      this.destroyRef,
+    );
+    this.destroyRef.onDestroy(() => this.generation++);
   }
 
-  protected onLanguageChange(event: Event) {
+  protected onLanguageChange(event: Event): void {
     const code = (event.target as HTMLSelectElement).value;
     this.transloco.setActiveLang(code);
   }
 
-  protected onAccountInput(event: Event) {
+  protected onAccountInput(event: Event): void {
     this.accountInput.set((event.target as HTMLInputElement).value);
   }
 
-  protected selectKind(option: KindOption) {
+  protected selectKind(option: KindOption): void {
     if (this.selectedKind() === option) {
       return;
     }
@@ -109,20 +150,20 @@ export class FinanceAttentionPageComponent {
     this.load(this.draftFilter());
   }
 
-  protected apply(event: Event) {
+  protected apply(event: Event): void {
     event.preventDefault();
     this.load(this.draftFilter());
   }
 
-  protected refresh() {
+  protected refresh(): void {
     this.load(this.activeFilter() ?? this.draftFilter());
   }
 
-  protected retry(trigger?: HTMLElement) {
+  protected retry(trigger?: HTMLElement): void {
     this.load(this.activeFilter() ?? this.draftFilter(), trigger);
   }
 
-  protected more(trigger?: HTMLElement) {
+  protected more(trigger?: HTMLElement): void {
     const filter = this.activeFilter();
     const after = this.response()?.nextCursor ?? null;
     const generation = this.generation;
@@ -140,23 +181,38 @@ export class FinanceAttentionPageComponent {
 
   protected readonly invoiceTarget = computed(() => {
     const policy = this.response()?.invoiceIssuancePolicy;
-    if (!policy || policy.status === 'NotConfigured') return null;
-    return policy.status === 'Configured' ? describeInvoiceTarget(policy.targetDuration, this.language()) : { kind: 'invalid' as const };
+    if (!policy || policy.status === 'NotConfigured') {
+      return null;
+    }
+    return policy.status === 'Configured'
+      ? describeInvoiceTarget(policy.targetDuration, this.language())
+      : { kind: 'invalid' as const };
   });
 
-  protected paise(value: string) {
+  protected paise(value: string): string {
     return formatPaiseText(value, this.language());
   }
 
-  protected utc(value: string | null) {
+  protected utc(value: string | null): string | null {
     return formatUtcIn(value, this.language());
   }
 
-  protected statusKey(status: string) {
+  protected statusKey(status: string): string {
     return `financeAttention.status.${status}`;
   }
 
-  protected actionKey(kind: FinanceAttentionAction['kind']) {
+  protected statusTone(status: string): IbTagTone {
+    const lower = status.toLowerCase();
+    if (lower.includes('fail') || lower.includes('overdue') || lower.includes('missing') || lower.includes('unmatched')) {
+      return 'danger';
+    }
+    if (lower.includes('unknown') || lower.includes('pending') || lower.includes('open') || lower.includes('hold')) {
+      return 'warn';
+    }
+    return 'info';
+  }
+
+  protected actionKey(kind: FinanceAttentionAction['kind']): string {
     return `financeAttention.action.${kind}`;
   }
 
@@ -173,7 +229,7 @@ export class FinanceAttentionPageComponent {
     };
   }
 
-  private load(filter: FinanceAttentionFilter | null, trigger?: HTMLElement) {
+  private load(filter: FinanceAttentionFilter | null, trigger?: HTMLElement): void {
     const generation = ++this.generation;
     this.clear();
     this.activeFilter.set(filter);
@@ -195,7 +251,12 @@ export class FinanceAttentionPageComponent {
     void this.read(generation, filter, null, trigger);
   }
 
-  private async read(generation: number, filter: FinanceAttentionFilter, after: string | null, trigger?: HTMLElement) {
+  private async read(
+    generation: number,
+    filter: FinanceAttentionFilter,
+    after: string | null,
+    trigger?: HTMLElement,
+  ): Promise<void> {
     if (!after) {
       this.outcome.set('loading');
     }
@@ -211,12 +272,17 @@ export class FinanceAttentionPageComponent {
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
-      if (after) this.manageFocus(trigger, { kind: 'row', index: shown });
-      else if (trigger) this.manageFocus(trigger, { kind: 'results' });
+      if (after) {
+        this.manageFocus(trigger, { kind: 'row', index: shown });
+      } else if (trigger) {
+        this.manageFocus(trigger, { kind: 'results' });
+      }
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
-        if (after || trigger) this.manageFocus(trigger, { kind: 'retry' });
+        if (after || trigger) {
+          this.manageFocus(trigger, { kind: 'retry' });
+        }
       }
     } finally {
       if (after && generation === this.generation) {
@@ -229,16 +295,25 @@ export class FinanceAttentionPageComponent {
 
   private manageFocus(
     trigger: HTMLElement | undefined,
-    target: { readonly kind: 'row'; readonly index: number } | { readonly kind: 'retry' } | { readonly kind: 'results' },
-  ) {
-    restoreAttentionFocus(this.host.nativeElement, this.injector, trigger, {
-      row: '[data-testid="attention-row"]',
-      retry: '[data-testid="attention-retry"]',
-      resultCount: '[data-testid="attention-result-count"]',
-    }, target);
+    target:
+      | { readonly kind: 'row'; readonly index: number }
+      | { readonly kind: 'retry' }
+      | { readonly kind: 'results' },
+  ): void {
+    restoreAttentionFocus(
+      this.host.nativeElement,
+      this.injector,
+      trigger,
+      {
+        row: '[data-testid="attention-row"]',
+        retry: '[data-testid="attention-retry"]',
+        resultCount: '[data-testid="attention-result-count"]',
+      },
+      target,
+    );
   }
 
-  private refuse(status: number) {
+  private refuse(status: number): void {
     this.generation++;
     this.clear();
     if (status === 401) {
@@ -254,7 +329,7 @@ export class FinanceAttentionPageComponent {
     }
   }
 
-  private clear() {
+  private clear(): void {
     this.response.set(null);
     this.items.set([]);
     this.loadingMore.set(false);

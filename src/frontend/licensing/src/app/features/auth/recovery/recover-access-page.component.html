@@ -56,12 +56,12 @@
           </div>
         }
         <div class="adm-actions">
-          <button pButton type="submit" [disabled]="busy()">Recover access</button>
+          <button ibButton variant="primary" type="submit" [disabled]="busy()">Recover access</button>
         </div>
       </form>
     } @else {
       <div class="adm-actions">
-        <button pButton type="button" (click)="prepare()">Try again</button>
+        <button ibButton variant="primary" type="button" (click)="prepare()">Try again</button>
       </div>
     }
     <div class="adm-footer-links">

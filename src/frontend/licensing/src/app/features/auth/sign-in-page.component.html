@@ -13,7 +13,7 @@
       <div class="adm-subcard">
         <p class="ib-error-banner" role="alert">Local access ended. Server sign-out could not be confirmed.</p>
         <div class="adm-actions">
-          <button pButton type="button" (click)="session.retrySignOut()">Retry sign-out</button>
+          <button ibButton variant="primary" type="button" (click)="session.retrySignOut()">Retry sign-out</button>
         </div>
       </div>
     }
@@ -45,12 +45,12 @@
             placeholder="000000" pattern="[0-9]{6}" maxlength="6" required />
         </div>
         <div class="adm-actions">
-          <button pButton type="submit" [disabled]="busy()">Sign in</button>
+          <button ibButton variant="primary" type="submit" [disabled]="busy()">Sign in</button>
         </div>
       </form>
     } @else {
       <div class="adm-actions">
-        <button pButton type="button" (click)="prepare()">Try again</button>
+        <button ibButton variant="primary" type="button" (click)="prepare()">Try again</button>
       </div>
     }
     <div class="adm-footer-links">

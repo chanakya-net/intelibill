@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ZonedInstantComponent } from '@intelibill/ui';
+import { IbButtonDirective, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowLeft } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -18,13 +18,9 @@ import { TransferDrafts, TransferReviewApi, type TransferCommand, type TransferR
 
 @Component({
   selector: 'adm-transfer-review',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
+  imports: [IbButtonDirective, LucideArrowLeft, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './transfer-review-page.component.html',
-  styleUrl: '../form-page.css',
-  styles: `
-    section, p, li, a, dd { overflow-wrap: anywhere; }
-    @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
-  `,
+  styleUrls: ['../form-page.css', './transfer-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransferReviewPageComponent {

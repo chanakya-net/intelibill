@@ -30,8 +30,8 @@
         ending {{ instant(original.command.endsAt) }}.
       </p>
       <div class="adm-actions actions">
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="checkOutcome()" [disabled]="busy()">Check grant outcome</button>
-        <button pButton type="button" (click)="retryOriginal()" [disabled]="busy()">Retry original grant</button>
+        <button ibButton variant="secondary" type="button" (click)="checkOutcome()" [disabled]="busy()">Check grant outcome</button>
+        <button ibButton variant="primary" type="button" (click)="retryOriginal()" [disabled]="busy()">Retry original grant</button>
       </div>
     </div>
   } @else {
@@ -68,7 +68,7 @@
         </div>
       </div>
       <div class="adm-actions">
-        <button pButton type="submit" [disabled]="busy()">Preview grant</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">Preview grant</button>
       </div>
     </form>
 
@@ -103,7 +103,7 @@
           <span>I confirm these exact dates, shops and capacity, with no payment and no grace.</span>
         </label>
         <div class="adm-actions">
-          <button pButton type="button" (click)="confirm()" [disabled]="!confirmed() || busy()">Confirm grant</button>
+          <button ibButton variant="primary" type="button" (click)="confirm()" [disabled]="!confirmed() || busy()">Confirm grant</button>
         </div>
       </div>
     }

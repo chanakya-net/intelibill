@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft } from '@lucide/angular';
 import type { Subscription } from 'rxjs';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import {
@@ -12,15 +13,9 @@ import {
 
 @Component({
   selector: 'adm-sessions-page',
-  imports: [ButtonDirective, DatePipe, RouterLink],
+  imports: [IbButtonDirective, LucideArrowLeft, DatePipe, RouterLink],
   templateUrl: './sessions-page.component.html',
-  styleUrl: '../../form-page.css',
-  styles: `
-    dl { display: grid; gap: .25rem .75rem; grid-template-columns: max-content 1fr; }
-    dd { margin: 0; }
-    form > div, nav { display: flex; flex-wrap: wrap; gap: .5rem; }
-    select { min-height: 2.75rem; }
-  `,
+  styleUrls: ['../../form-page.css', './sessions-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SessionsPageComponent {
