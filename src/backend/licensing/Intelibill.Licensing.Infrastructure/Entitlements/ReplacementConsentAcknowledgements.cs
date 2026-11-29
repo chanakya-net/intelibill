@@ -6,6 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
+/// <summary>
+/// A replacement moves AwaitingConsent -> Scheduled -> Applied, or to Blocked before it applies. The consent and
+/// revoke events are written once; a revocation after Applied only records its event.
+/// </summary>
 internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, ICapacityChangeQuoteStore terms,
     [FromKeyedServices(CheckoutOrdersV1.Policy)] TimeProvider clock)
 {
@@ -25,7 +29,7 @@ internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, 
             return await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.coverage_replacements SET revoke_event={receipt.EventId}, reason='ConsentRevoked',
                     state=CASE WHEN state='Applied' THEN state ELSE 'Blocked' END
-                WHERE replacement_id={receipt.ReplacementId} AND revoke_event IS NULL
+                WHERE replacement_id={receipt.ReplacementId} AND revoke_event IS NULL AND state<>'Blocked'
                 """, ct) == 1;
         if (row.State != "AwaitingConsent") return false;
         var source = await terms.SourceAsync(receipt.AccountId, receipt.TermId, now, ct);

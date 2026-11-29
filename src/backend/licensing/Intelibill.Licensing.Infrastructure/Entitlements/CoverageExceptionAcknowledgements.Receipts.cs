@@ -294,6 +294,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
             UPDATE public.coverage_replacement_exceptions
             SET state = {exceptionState}, reason = {reason}
             WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId} AND state = {row.ExceptionState}
+                AND state IN ('Preparing', 'Consuming')
             """, ct);
     }
 
