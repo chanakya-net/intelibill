@@ -203,12 +203,3 @@
 .landing-language {
   max-width: 16rem;
 }
-
-.landing-attention-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}

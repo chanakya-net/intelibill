@@ -586,8 +586,6 @@
       "authenticated": "Authenticated session",
       "workspacesTitle": "Operational workspaces",
       "workspacesSub": "Direct tools available under your current session and role grants.",
-      "attentionTitle": "Attention and reporting",
-      "attentionSub": "Open the queues and reports your grants allow; each page checks your access again.",
       "deviceSessions": "Device sessions",
       "deviceSessionsDesc": "Inspect active sign-ins and revoke unrecognized administrator devices.",
       "accountStatus": "Account access status",

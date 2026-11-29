@@ -107,25 +107,6 @@
       </div>
     </section>
 
-    @if (attentionLinks().length) {
-      <section aria-labelledby="attention-links-heading" class="landing-section" data-testid="landing-attention">
-        <div class="landing-section__head">
-          <h2 id="attention-links-heading" class="landing-section__title">{{ 'console.landing.attentionTitle' | transloco }}</h2>
-          <p class="adm-panel-sub">{{ 'console.landing.attentionSub' | transloco }}</p>
-        </div>
-        <ul class="landing-attention-links">
-          @for (link of attentionLinks(); track link.route) {
-            <li>
-              <a class="capability-link" [routerLink]="link.route">
-                <i class="pi" [class]="link.icon" aria-hidden="true"></i>
-                <span>{{ link.labelKey | transloco }}</span>
-              </a>
-            </li>
-          }
-        </ul>
-      </section>
-    }
-
     <section class="ib-panel" aria-labelledby="access-heading">
       <div class="adm-panel-head">
         <div class="adm-panel-head__copy">

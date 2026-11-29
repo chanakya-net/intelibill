@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
-import { consoleNavGroups } from './console-navigation';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from './core/i18n/admin-languages';
 import { adminGrants, manageAdminAccess, type AdminGrant } from './features/admin-users/admin-capabilities-api.service';
 import { statusReaders } from './features/accounts/account-status-api.service';
@@ -47,11 +46,6 @@ export class LandingPageComponent {
     const count = this.capabilities().length;
     return count === 0 ? 'console.shell.noGrants' : count === 1 ? 'console.shell.oneGrant' : 'console.shell.grantCount';
   });
-  /** The attention queues and money report the sidebar offers for these grants, reachable from the overview too. */
-  protected readonly attentionLinks = computed(() => consoleNavGroups(this.capabilities())
-    .flatMap(group => group.items)
-    .filter(item => ['/attention/finance', '/attention/access', '/reports/money'].includes(item.route)));
-
   protected onLanguageChange(event: Event) {
     this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }

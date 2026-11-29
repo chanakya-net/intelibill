@@ -388,7 +388,8 @@ and account status retain their existing destination guards. Focus and visibilit
   close button or the backdrop close it and return focus to the toggle. Resizing to desktop closes it.
 - After a change of route path (query changes excluded), focus moves to the destination's `h1`, or to the labelled
   content region when there is no `h1`.
-- The overview offers the console language and the finance, access and money-report links allowed by the grants.
+- The overview offers the console language. Queues are reached from the sidebar only, so each destination has one
+  link with that accessible name on the page.
 - Finance attention shows the invoice issuance target through `describeInvoiceTarget`
   (`features/attention/invoice-target-duration.ts`): a nonnegative invariant `TimeSpan` becomes localized
   `Intl.NumberFormat` units joined by `Intl.ListFormat`. Zero is *immediately*; anything else is *invalid*.

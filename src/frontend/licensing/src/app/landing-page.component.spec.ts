@@ -94,10 +94,8 @@ describe('provider console landing', () => {
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
   });
 
-  it('offers the console language and the granted attention queues from the overview', () => {
+  it('offers the console language from the overview and translates it', () => {
     const { view, page } = render('none', ['billing', 'support']);
-    const links = Array.from(page.querySelectorAll('[data-testid="landing-attention"] a')).map(a => a.getAttribute('href'));
-    expect(links).toEqual(['/attention/access', '/attention/finance', '/reports/money']);
 
     const select = page.querySelector<HTMLSelectElement>('[data-testid="console-language"]')!;
     select.value = 'ta-IN';
@@ -105,12 +103,7 @@ describe('provider console landing', () => {
     view.detectChanges();
     expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('ta-IN');
     expect(page.querySelector('h1')?.textContent).toBe(ta.console.shell.eyebrow);
-    expect(page.textContent).toContain(ta.financeAttention.navLabel);
+    expect(page.textContent).toContain(ta.console.landing.workspacesTitle);
     expect(page.textContent).toContain(ta.console.shell.grantCount.replace('{{count}}', '2'));
-  });
-
-  it('shows no attention queue without a reading grant', () => {
-    const { page } = render('none', ['admin.audit.identity.read']);
-    expect(page.querySelector('[data-testid="landing-attention"]')).toBeNull();
   });
 });
