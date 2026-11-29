@@ -55,25 +55,47 @@ function defaultDisplayKeys(combo: string, isMac: boolean): string[] {
     .split('+')
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
-    .map((part) => {
-      const lower = part.toLowerCase();
-      if (lower === 'mod') {
-        return isMac ? '⌘' : 'Ctrl';
-      }
-      if (lower === 'escape') {
-        return 'Esc';
-      }
-      if (lower === 'enter') {
-        return '↵';
-      }
-      if (lower === 'alt') {
-        return isMac ? '⌥' : 'Alt';
-      }
-      if (lower === 'shift') {
-        return '⇧';
-      }
-      return part.length === 1 ? part.toUpperCase() : part;
-    });
+    .map((part) => formatShortcutToken(part, isMac));
+}
+
+export function formatShortcutToken(token: string, isMac: boolean): string {
+  const lower = token.toLowerCase();
+  if (lower === 'mod' || lower === 'cmd' || lower === 'meta') {
+    return isMac ? '⌘' : 'Ctrl';
+  }
+  if (lower === 'ctrl' || lower === 'control') {
+    return isMac ? '⌃' : 'Ctrl';
+  }
+  if (lower === 'escape' || lower === 'esc') {
+    return 'Esc';
+  }
+  if (lower === 'enter') {
+    return '↵';
+  }
+  if (lower === 'alt' || lower === 'option') {
+    return isMac ? '⌥' : 'Alt';
+  }
+  if (lower === 'shift') {
+    return isMac ? '⇧' : 'Shift';
+  }
+  return token.length === 1 ? token.toUpperCase() : token;
+}
+
+function matchesPhysicalKey(event: KeyboardEvent, targetKey: string): boolean {
+  const code = event.code;
+  if (!code) {
+    return false;
+  }
+  if (targetKey.length === 1 && targetKey >= 'a' && targetKey <= 'z') {
+    return code === `Key${targetKey.toUpperCase()}`;
+  }
+  if (targetKey.length === 1 && targetKey >= '0' && targetKey <= '9') {
+    return code === `Digit${targetKey}`;
+  }
+  if (/^f([1-9]|1[0-2])$/.test(targetKey)) {
+    return code.toLowerCase() === targetKey;
+  }
+  return false;
 }
 
 function matchesEvent(event: KeyboardEvent, parsed: ParsedCombo, isMac: boolean): boolean {
@@ -81,7 +103,8 @@ function matchesEvent(event: KeyboardEvent, parsed: ParsedCombo, isMac: boolean)
   const keyMatches =
     eventKey === parsed.key ||
     (parsed.key === '?' && event.key === '?') ||
-    (parsed.key === '/' && event.key === '/');
+    (parsed.key === '/' && event.key === '/') ||
+    matchesPhysicalKey(event, parsed.key);
   if (!keyMatches) {
     return false;
   }
@@ -221,8 +244,8 @@ export class IbShortcutRegistryService {
       return;
     }
     const handler = (event: KeyboardEvent) => this.handleKeydown(event);
-    win.addEventListener('keydown', handler);
-    this.destroyRef.onDestroy(() => win.removeEventListener('keydown', handler));
+    win.addEventListener('keydown', handler, { capture: true });
+    this.destroyRef.onDestroy(() => win.removeEventListener('keydown', handler, { capture: true }));
   }
 
   private handleKeydown(event: KeyboardEvent): void {
@@ -233,6 +256,7 @@ export class IbShortcutRegistryService {
 
     if (matchesEvent(event, parseCombo('Mod+K'), this.isMac)) {
       event.preventDefault();
+      event.stopPropagation();
       this.togglePalette();
       return;
     }
@@ -240,11 +264,13 @@ export class IbShortcutRegistryService {
     if (event.key === 'Escape') {
       if (this.paletteOpenSignal()) {
         event.preventDefault();
+        event.stopPropagation();
         this.closePalette();
         return;
       }
       if (this.cheatsheetOpenSignal()) {
         event.preventDefault();
+        event.stopPropagation();
         this.closeCheatsheet();
         return;
       }
@@ -252,6 +278,7 @@ export class IbShortcutRegistryService {
 
     if (!inInput && event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
+      event.stopPropagation();
       this.toggleCheatsheet();
       return;
     }
@@ -276,6 +303,7 @@ export class IbShortcutRegistryService {
         continue;
       }
       event.preventDefault();
+      event.stopPropagation();
       entry.run();
       return;
     }

@@ -48,7 +48,7 @@ export function consoleNavGroups(capabilities: readonly string[]): readonly Cons
       id: 'workspace',
       headingKey: 'console.groups.workspace',
       items: [
-        { labelKey: 'console.nav.overview', route: '/', icon: LucideHouse.icon, exact: true, shortcut: ['Alt', 'H'] },
+        { labelKey: 'console.nav.overview', route: '/', icon: LucideHouse.icon, exact: true, shortcut: ['Alt', 'Shift', 'H'] },
         { labelKey: 'console.nav.sessions', route: '/security/sessions', icon: LucideMonitor.icon },
       ],
     },
@@ -73,7 +73,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'accessAttention.navLabel',
       route: '/attention/access',
       icon: LucideBell.icon,
-      shortcut: ['Alt', 'X'],
+      shortcut: ['Alt', 'Shift', 'X'],
     });
   }
   if (statusReaderGrants.some(has)) {
@@ -81,14 +81,14 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'console.nav.accounts',
       route: '/accounts',
       icon: LucideBuilding.icon,
-      shortcut: ['Alt', 'A'],
+      shortcut: ['Alt', 'Shift', 'A'],
     });
   } else if (devicePermitReaders.some(has)) {
     items.push({
       labelKey: 'console.nav.devicePermissions',
       route: '/accounts',
       icon: LucideSmartphone.icon,
-      shortcut: ['Alt', 'A'],
+      shortcut: ['Alt', 'Shift', 'A'],
     });
   }
   if (has('security-administrator') || has('support')) {
@@ -117,14 +117,14 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         labelKey: 'financeAttention.navLabel',
         route: '/attention/finance',
         icon: LucideAlertTriangle.icon,
-        shortcut: ['Alt', 'F'],
+        shortcut: ['Alt', 'Shift', 'F'],
       },
       {
         labelKey: 'console.nav.payments',
         route: '/payments',
         icon: LucideWallet.icon,
         exact: true,
-        shortcut: ['Alt', 'P'],
+        shortcut: ['Alt', 'Shift', 'P'],
       },
       {
         labelKey: 'console.nav.fundsReview',
@@ -135,7 +135,7 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         labelKey: 'moneyReport.navLabel',
         route: '/reports/money',
         icon: LucideChartBar.icon,
-        shortcut: ['Alt', 'R'],
+        shortcut: ['Alt', 'Shift', 'R'],
       },
     );
   }
@@ -144,7 +144,7 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'console.nav.catalogue',
       route: '/catalogue',
       icon: LucideTag.icon,
-      shortcut: ['Alt', 'C'],
+      shortcut: ['Alt', 'Shift', 'C'],
     });
   }
   return items;
@@ -157,7 +157,7 @@ function governanceItems(has: (grant: string) => boolean): ConsoleNavItem[] {
     ['admin.recovery.review', { labelKey: 'console.nav.recovery', route: '/security/recovery', icon: LucideKeyRound.icon }],
     [
       'admin.audit.identity.read',
-      { labelKey: 'console.nav.auditLog', route: '/audit', icon: LucideClock.icon, shortcut: ['Alt', 'L'] },
+      { labelKey: 'console.nav.auditLog', route: '/audit', icon: LucideClock.icon, shortcut: ['Alt', 'Shift', 'L'] },
     ],
   ];
   return candidates.filter(([grant]) => has(grant)).map(([, item]) => item);

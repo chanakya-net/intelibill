@@ -235,19 +235,19 @@
             <table class="ib-table">
               <thead>
                 <tr>
-                  <th>{{ 'sales.profitLoss.table.reference' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.date' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.type' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.customer' | transloco }}</th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.netSales' | transloco }}</th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.stockLoss' | transloco }}</th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
-                  <th class="ib-table__num">
+                  <th class="col-ref">{{ 'sales.profitLoss.table.reference' | transloco }}</th>
+                  <th class="col-date">{{ 'sales.profitLoss.table.date' | transloco }}</th>
+                  <th class="col-type">{{ 'sales.profitLoss.table.type' | transloco }}</th>
+                  <th class="col-customer">{{ 'sales.profitLoss.table.customer' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.netSales' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.stockLoss' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
+                  <th class="ib-table__num col-wastage">
                     {{ 'sales.profitLoss.economics.returnWastage' | transloco }}
                   </th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
-                  <th class="ib-table__num">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -281,13 +281,13 @@
                           </small>
                         }
                       </td>
-                      <td class="ib-num">{{ item.occurredAt | date: 'dd MMM yyyy, h:mm a' }}</td>
-                      <td>
+                      <td class="date-cell ib-num">{{ item.occurredAt | date: 'dd MMM yyyy, h:mm a' }}</td>
+                      <td class="type-cell">
                         <ib-tag [tone]="getTypeBadgeTone(item.rowType)">
                           {{ getRowTypeTranslationKey(item.rowType) | transloco }}
                         </ib-tag>
                       </td>
-                      <td>
+                      <td class="customer-cell">
                         @if (item.partyName) {
                           {{ item.partyName }}
                         } @else {
@@ -452,7 +452,7 @@
             </label>
             <select
               id="profit-loss-page-size"
-              class="ib-select w-20"
+              class="ib-select page-size-select"
               [ngModel]="pageSize()"
               (ngModelChange)="onPageSizeChange($event)"
               [disabled]="isLoading()"

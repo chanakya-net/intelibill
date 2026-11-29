@@ -29,9 +29,11 @@
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.04em;
+    line-height: 1.3;
     text-transform: uppercase;
     text-align: left;
-    white-space: nowrap;
+    vertical-align: bottom;
+    white-space: normal;
   }
 
   .ib-table tbody td {
@@ -53,9 +55,13 @@
     cursor: pointer;
   }
 
-  .ib-table__num {
+  .ib-table__num,
+  .ib-table thead th.ib-table__num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  .ib-table td.ib-table__num {
     white-space: nowrap;
   }
 

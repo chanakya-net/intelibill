@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+
+import { IbShortcutRegistryService, formatShortcutToken } from './ib-shortcut-registry.service';
 
 @Component({
   selector: 'ib-kbd',
@@ -11,16 +13,17 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
   templateUrl: './ib-kbd.component.html',
 })
 export class IbKbdComponent {
+  private readonly registry = inject(IbShortcutRegistryService);
   readonly keys = input.required<string | readonly string[]>();
 
   readonly tokens = computed<readonly string[]>(() => {
     const raw = this.keys();
-    if (Array.isArray(raw)) {
-      return raw;
-    }
-    return String(raw)
-      .split('+')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
+    const parts = Array.isArray(raw)
+      ? raw
+      : String(raw)
+          .split('+')
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0);
+    return parts.map((part) => formatShortcutToken(part, this.registry.isMac));
   });
 }

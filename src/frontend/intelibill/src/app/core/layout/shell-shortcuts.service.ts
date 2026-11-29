@@ -53,7 +53,7 @@ export class ShellShortcutsService {
         },
         {
           id: 'shell-theme',
-          keys: 'Alt+M',
+          keys: 'Alt+Shift+M',
           label: this.t('shell.theme.cycle'),
           group: globalGroup,
           run: () => {
@@ -97,8 +97,8 @@ export class ShellShortcutsService {
             run: () => void this.router.navigateByUrl(item.route),
           });
 
-          if (item.shortcut && item.shortcut.length === 2 && item.shortcut[0] === 'Alt') {
-            const combo = `Alt+${item.shortcut[1]}`;
+          if (item.shortcut?.length) {
+            const combo = item.shortcut.join('+');
             shortcuts.push({
               id: `nav-${item.id}`,
               keys: combo,
@@ -116,7 +116,7 @@ export class ShellShortcutsService {
           label: this.t('shell.theme.cycle'),
           group: globalGroup,
           icon: LucideMoon.icon,
-          shortcut: this.registry.formatCombo('Alt+M'),
+          shortcut: this.registry.formatCombo('Alt+Shift+M'),
           keywords: ['dark', 'light', 'theme', 'appearance'],
           run: () => {
             this.theme.cyclePreference();

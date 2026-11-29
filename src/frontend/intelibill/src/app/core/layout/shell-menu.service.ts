@@ -240,30 +240,6 @@ export class ShellMenuService {
       });
     }
 
-    if (this.permissions.canManageDiscounts()) {
-      list.push({
-        id: 'discounts',
-        label: this.t('shell.manageDiscounts'),
-        icon: LucidePercent.icon,
-        run: () => {
-          actions.closeMenus();
-          actions.navigate('/discounts');
-        },
-      });
-    }
-
-    if (this.permissions.isOwnerOfActiveShop()) {
-      list.push({
-        id: 'bank-accounts',
-        label: this.t('shell.manageBankAccounts'),
-        icon: LucideLandmark.icon,
-        run: () => {
-          actions.closeMenus();
-          actions.navigate('/bank-accounts');
-        },
-      });
-    }
-
     list.push({
       id: 'logout',
       label: this.t('shell.logout'),
@@ -309,7 +285,7 @@ export class ShellMenuService {
         route: '/dashboard',
         icon: LucideLayoutDashboard.icon,
         exact: true,
-        shortcut: ['Alt', 'D'],
+        shortcut: ['Alt', 'Shift', 'D'],
       },
     ];
     if (this.permissions.canManageSales()) {
@@ -320,7 +296,7 @@ export class ShellMenuService {
           route: '/sales',
           icon: LucideReceiptIndianRupee.icon,
           exact: true,
-          shortcut: ['Alt', 'S'],
+          shortcut: ['Alt', 'Shift', 'S'],
         },
         {
           id: 'credit-notes',
@@ -350,7 +326,7 @@ export class ShellMenuService {
             route: '/inventory',
             icon: LucidePackage.icon,
             exact: true,
-            shortcut: ['Alt', 'I'],
+            shortcut: ['Alt', 'Shift', 'I'],
           },
           {
             id: 'services',
@@ -384,7 +360,7 @@ export class ShellMenuService {
           label: this.t('shell.purchaseOrders'),
           route: '/inventory/purchase-orders',
           icon: LucideClipboardList.icon,
-          shortcut: ['Alt', 'P'],
+          shortcut: ['Alt', 'Shift', 'P'],
         },
       );
     }
@@ -414,7 +390,7 @@ export class ShellMenuService {
         label: this.t('tills.title'),
         route: '/tills',
         icon: LucideBanknote.icon,
-        shortcut: ['Alt', 'T'],
+        shortcut: ['Alt', 'Shift', 'T'],
       },
     ];
     if (this.permissions.canManageExpenses()) {
@@ -423,7 +399,7 @@ export class ShellMenuService {
         label: this.t('shell.manageExpenses'),
         route: '/expenses',
         icon: LucideWallet.icon,
-        shortcut: ['Alt', 'E'],
+        shortcut: ['Alt', 'Shift', 'E'],
       });
     }
     if (this.permissions.canManageCustomers()) {
@@ -432,7 +408,7 @@ export class ShellMenuService {
         label: this.t('shell.manageCustomers'),
         route: '/customers',
         icon: LucideUsers.icon,
-        shortcut: ['Alt', 'C'],
+        shortcut: ['Alt', 'Shift', 'C'],
       });
     }
     if (this.permissions.canManageSales() && this.permissions.isOwnerOrManagerOfActiveShop()) {

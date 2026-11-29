@@ -232,7 +232,7 @@ export class App {
         },
         {
           id: 'adm-theme',
-          keys: 'Alt+M',
+          keys: 'Alt+Shift+M',
           label: this.transloco.translate('console.shell.themeCycle'),
           group: globalGroup,
           run: () => {
@@ -256,10 +256,10 @@ export class App {
             run: () => void this.router.navigateByUrl(item.route),
           });
 
-          if (item.shortcut?.length === 2 && item.shortcut[0] === 'Alt') {
+          if (item.shortcut?.length) {
             shortcuts.push({
               id: `adm-nav-${item.route}`,
-              keys: `Alt+${item.shortcut[1]}`,
+              keys: item.shortcut.join('+'),
               label: itemLabel,
               group: navGroup,
               run: () => void this.router.navigateByUrl(item.route),
@@ -274,7 +274,7 @@ export class App {
           label: this.transloco.translate('console.shell.themeCycle'),
           group: globalGroup,
           icon: LucideMoon.icon,
-          shortcut: this.shortcutsRegistry.formatCombo('Alt+M'),
+          shortcut: this.shortcutsRegistry.formatCombo('Alt+Shift+M'),
           keywords: ['theme', 'dark', 'light'],
           run: () => {
             this.theme.cyclePreference();

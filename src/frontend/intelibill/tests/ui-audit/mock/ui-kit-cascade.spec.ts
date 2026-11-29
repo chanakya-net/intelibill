@@ -151,6 +151,10 @@ test.describe('ui kit cascade', () => {
 
     // The kit stays while routes change inside the shell.
     if (testInfo.project.name.includes('desktop')) {
+      const moneyToggle = page.locator('.shell-sidebar button[data-nav-group="money-accounts"]');
+      if ((await moneyToggle.getAttribute('aria-expanded')) === 'false') {
+        await moneyToggle.click();
+      }
       await page.locator('.shell-sidebar a.ib-nav-link[href="/expenses"]').first().click();
       await expect(page).toHaveURL(/\/expenses$/);
       await waitForStablePage(page);

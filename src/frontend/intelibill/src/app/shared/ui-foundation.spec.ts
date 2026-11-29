@@ -115,6 +115,28 @@ describe('@intelibill/ui foundation', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(registry.cheatsheetOpen()).toBe(false);
 
+    const onDashboard = vi.fn();
+    const unregisterNav = registry.register({
+      id: 'nav-dashboard',
+      keys: 'Alt+Shift+D',
+      label: 'Dashboard',
+      group: 'Navigation',
+      run: onDashboard,
+    });
+    // macOS Option+Shift+D emits a composed glyph ("Î") in event.key while event.code stays "KeyD".
+    const macEvent = new KeyboardEvent('keydown', {
+      key: 'Î',
+      code: 'KeyD',
+      altKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(macEvent);
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(macEvent.defaultPrevented).toBe(true);
+    unregisterNav();
+
     unregister();
   });
 
