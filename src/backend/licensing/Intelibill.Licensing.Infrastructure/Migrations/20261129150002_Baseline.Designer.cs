@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Intelibill.Licensing.Infrastructure.Migrations
 {
     [DbContext(typeof(LicensingDbContext))]
-    [Migration("20261129094811_QueuePendingPaymentsInApplication")]
-    partial class QueuePendingPaymentsInApplication
+    [Migration("20261129150002_Baseline")]
+    partial class Baseline
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

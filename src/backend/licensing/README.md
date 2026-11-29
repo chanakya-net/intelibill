@@ -73,8 +73,8 @@ The API never migrates. The `licensing-migrate` image
 as the identity that owns the licensing database. Provision the database and
 roles before it runs and grant the runtime login afterwards.
 
-The schema starts from a single migration, `20261127074702_Baseline`, which
-runs the embedded `Migrations/20261127074702_Baseline.sql` script. Never edit
+The schema starts from a single migration, `20261129150002_Baseline`, which
+runs the embedded `Migrations/20261129150002_Baseline.sql` script. Never edit
 that script; add new migrations after it. Its `Down` is unsupported: drop and
 recreate the database instead. With the `LicensingMigrationDatabase__*`
 environment variables set, run the explicit migration from the repository root

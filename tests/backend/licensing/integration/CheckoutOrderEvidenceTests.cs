@@ -4,8 +4,8 @@ using Intelibill.Shared.Contracts.V1;
 namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
-/// The rules a checkout order must meet before it is written, without a database. They replace the checkout triggers
-/// dropped by <c>MoveCheckoutRulesToApplication</c>; the P03 and P06 checkout tests prove the writers end to end.
+/// The rules a checkout order must meet before it is written, without a database. They replace the former checkout
+/// triggers; the P03 and P06 checkout tests prove the writers end to end.
 /// </summary>
 public sealed class CheckoutOrderEvidenceTests
 {

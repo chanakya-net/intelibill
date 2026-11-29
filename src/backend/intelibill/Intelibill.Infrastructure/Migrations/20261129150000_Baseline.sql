@@ -14,25 +14,6 @@ SET LOCAL client_min_messages = warning;
 
 
 --
--- Name: bound_entitlement_reconciliation_schedule(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.bound_entitlement_reconciliation_schedule() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.last_queued_at IS NULL THEN
-        NEW.last_queued_at := NEW.next_check_at - interval '1 hour';
-    ELSIF TG_OP = 'UPDATE' AND NEW.event_id <> OLD.event_id AND NEW.last_queued_at = OLD.last_queued_at THEN
-        NEW.last_queued_at := NEW.next_check_at - interval '55 seconds';
-    END IF;
-    NEW.next_check_at := least(NEW.next_check_at, NEW.last_queued_at + interval '55 seconds');
-    RETURN NEW;
-END $$;
-
-
---
 -- Name: capacity_fence_shops(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -374,105 +355,6 @@ $$;
 
 
 --
--- Name: expiry_validate_batch_quarantine(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.expiry_validate_batch_quarantine() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE retained numeric;
-BEGIN
-    SELECT COALESCE(sum(CASE WHEN root_change_id IS NULL THEN quantity ELSE -quantity END),0) INTO retained
-        FROM batch_disposition_changes WHERE shop_id = NEW.shop_id AND inventory_batch_id = NEW.id;
-    IF (SELECT quarantined_quantity FROM inventory_batches WHERE id = NEW.id AND shop_id = NEW.shop_id) IS DISTINCT FROM retained THEN
-        RAISE EXCEPTION 'Quarantine must equal retained root balances' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END; $$;
-
-
---
--- Name: expiry_validate_disposition(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.expiry_validate_disposition() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE root batch_disposition_changes; balance numeric; aggregate_hold numeric; physical_hold numeric; valid_source boolean;
-BEGIN
-    IF NEW.root_change_id IS NULL THEN
-        root := NEW;
-    ELSE
-        SELECT * INTO root FROM batch_disposition_changes WHERE id = NEW.root_change_id AND shop_id = NEW.shop_id;
-        IF root.root_change_id IS NOT NULL OR root.action <> 'Quarantine' OR root.source_kind <> NEW.source_kind
-            OR root.source_id <> NEW.source_id OR root.source_line_id <> NEW.source_line_id
-            OR root.reason_code <> NEW.reason_code OR root.expiry_date IS DISTINCT FROM NEW.expiry_date
-            OR root.manufacturing_date IS DISTINCT FROM NEW.manufacturing_date OR root.policy_json <> NEW.policy_json THEN
-            RAISE EXCEPTION 'Disposition must retain its original root' USING ERRCODE = '23514';
-        END IF;
-    END IF;
-    SELECT root.quantity - COALESCE(sum(quantity),0) INTO balance FROM batch_disposition_changes WHERE root_change_id = root.id AND shop_id = root.shop_id;
-    IF balance < 0 THEN RAISE EXCEPTION 'Disposition root is exhausted' USING ERRCODE = '23514'; END IF;
-    SELECT COALESCE(sum(CASE WHEN root_change_id IS NULL THEN quantity ELSE -quantity END),0) INTO aggregate_hold
-        FROM batch_disposition_changes WHERE shop_id = NEW.shop_id AND inventory_batch_id = NEW.inventory_batch_id;
-    SELECT quarantined_quantity INTO physical_hold FROM inventory_batches WHERE id = NEW.inventory_batch_id AND shop_id = NEW.shop_id;
-    IF physical_hold IS DISTINCT FROM aggregate_hold THEN RAISE EXCEPTION 'Quarantine must equal retained root balances' USING ERRCODE = '23514'; END IF;
-    IF root.source_kind = 'SaleReturn' THEN
-        SELECT EXISTS (SELECT 1 FROM sale_return_items ri JOIN sale_items si ON si.id = ri.sale_item_id
-            WHERE ri.id = root.source_line_id AND ri.sale_return_id = root.source_id AND ri.shop_id = root.shop_id
-                AND si.inventory_batch_id = root.inventory_batch_id AND ri.quarantine_change_id = root.id
-                AND ri.quarantined_quantity = root.quantity AND ri.disposition_reason_code = root.reason_code) INTO valid_source;
-    ELSE
-        SELECT EXISTS (SELECT 1 FROM sale_cancellation_lines cl WHERE cl.id = root.source_line_id AND cl.sale_cancellation_id = root.source_id
-            AND cl.shop_id = root.shop_id AND cl.inventory_batch_id = root.inventory_batch_id AND cl.quarantine_change_id = root.id
-            AND cl.quarantined_quantity = root.quantity AND cl.disposition_reason_code = root.reason_code) INTO valid_source;
-    END IF;
-    IF NOT valid_source THEN RAISE EXCEPTION 'Disposition source must name its exact recovered goods' USING ERRCODE = '23514'; END IF;
-    IF NEW.action = 'Dispose' AND NOT EXISTS (SELECT 1 FROM inventory_adjustments a WHERE a.id = NEW.inventory_adjustment_id
-        AND a.shop_id = NEW.shop_id AND a.inventory_batch_id = NEW.inventory_batch_id AND a.disposition_change_id = NEW.id
-        AND a.quantity = NEW.quantity AND NOT a.is_voided) THEN
-        RAISE EXCEPTION 'Disposal must have its original independent loss adjustment' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.stock_movement_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM stock_transactions m WHERE m.id = NEW.stock_movement_id
-        AND m.shop_id = NEW.shop_id AND m.inventory_batch_id = NEW.inventory_batch_id
-        AND m.quantity = CASE WHEN NEW.action = 'Quarantine' THEN NEW.quantity ELSE -NEW.quantity END) THEN
-        RAISE EXCEPTION 'Disposition movement must retain exact physical effect' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END; $$;
-
-
---
--- Name: expiry_validate_source_disposition(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.expiry_validate_source_disposition() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE expected_source_id uuid; expected_source_kind text;
-BEGIN
-    IF NEW.quarantine_change_id IS NULL THEN
-        IF NEW.quarantined_quantity <> 0 OR NEW.disposition_reason_code IS NOT NULL THEN
-            RAISE EXCEPTION 'Held source goods need their exact root' USING ERRCODE = '23514';
-        END IF;
-        RETURN NEW;
-    END IF;
-    IF TG_TABLE_NAME = 'sale_return_items' THEN
-        expected_source_id := NEW.sale_return_id; expected_source_kind := 'SaleReturn';
-    ELSE
-        expected_source_id := NEW.sale_cancellation_id; expected_source_kind := 'SaleCancellation';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM batch_disposition_changes root WHERE root.id = NEW.quarantine_change_id
-        AND root.shop_id = NEW.shop_id AND root.source_id = expected_source_id AND root.source_kind = expected_source_kind
-        AND root.source_line_id = NEW.id AND root.root_change_id IS NULL AND root.action = 'Quarantine'
-        AND root.quantity = NEW.quarantined_quantity AND root.quantity <= NEW.quantity AND root.reason_code = NEW.disposition_reason_code) THEN
-        RAISE EXCEPTION 'Held source goods must retain their own exact quarantine root' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END; $$;
-
-
---
 -- Name: finish_entitlement_delivery(uuid, uuid, timestamp with time zone, boolean, boolean, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -493,165 +375,6 @@ CREATE FUNCTION public.finish_entitlement_delivery(p_event uuid, p_lease uuid, p
 AND nullif(current_setting('app.current_user_id', true), '') IS NULL
 AND nullif(current_setting('app.billing_account_id', true), '') IS NULL
 AND nullif(current_setting('app.entitlement_account_id', true), '') IS NULL
-$$;
-
-
---
--- Name: guard_enforcement_activation(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_enforcement_activation() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF TG_OP = 'INSERT' THEN
-        IF NEW.enforcement_activated_at IS NOT NULL THEN
-            RAISE EXCEPTION 'New projections are observe-only' USING ERRCODE = '55000';
-        END IF;
-        RETURN NEW;
-    END IF;
-    IF TG_OP = 'DELETE' OR (OLD.enforcement_activated_at IS NOT NULL
-        AND NEW.enforcement_activated_at IS DISTINCT FROM OLD.enforcement_activated_at) THEN
-        RAISE EXCEPTION 'Enforcement activation is retained' USING ERRCODE = '55000';
-    END IF;
-    IF NEW.enforcement_activated_at IS DISTINCT FROM OLD.enforcement_activated_at
-        AND current_user <> (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = TG_RELID) THEN
-        RAISE EXCEPTION 'Only the schema owner can preserve historical activation' USING ERRCODE = '55000';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_license_projection(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_license_projection() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    account_scope boolean := TG_TABLE_NAME = 'account_license_restrictions';
-    active_shop uuid := nullif(current_setting('app.active_shop_id', true), '')::uuid;
-    prior_issued_at timestamptz;
-BEGIN
-    IF NEW.revision < OLD.revision OR (NEW.revision = OLD.revision AND (to_jsonb(NEW) - 'enforcement_activated_at')
-        IS DISTINCT FROM (to_jsonb(OLD) - 'enforcement_activated_at')) THEN
-        RAISE EXCEPTION 'Entitlement head cannot go backwards' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.upstream_verified_at < OLD.upstream_verified_at THEN
-        SELECT CASE WHEN account_scope THEN account_issued_at ELSE shop_issued_at END INTO prior_issued_at
-        FROM public.merchant_licence_proof_issuance(active_shop)
-        WHERE EXISTS (SELECT FROM public.shop_affiliation_consent_events c
-            WHERE c.kind = 'Accepted' AND c.account_id = OLD.account_id AND c.shop_id = active_shop)
-            AND (account_scope OR active_shop = (to_jsonb(OLD)->>'shop_id')::uuid);
-        IF prior_issued_at IS NULL OR OLD.upstream_verified_at < prior_issued_at + interval '1 second'
-            OR NOT EXISTS (SELECT FROM public.license_grant_evidence e
-                WHERE e.event_id = NEW.evidence_id AND e.shop_id = active_shop
-                    AND e.account_id = NEW.account_id AND NEW.account_id = OLD.account_id
-                    AND NEW.upstream_verified_at < e.issued_at + interval '1 second'
-                    AND NEW.upstream_verified_at = CASE WHEN account_scope THEN e.account_upstream_verified_at
-                        ELSE e.shop_upstream_verified_at END
-                    AND NEW.revision = CASE WHEN account_scope THEN e.account_revision ELSE e.shop_revision END)
-        THEN
-            RAISE EXCEPTION 'Entitlement stamp correction requires coherent higher evidence' USING ERRCODE = '23514';
-        END IF;
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_offline_permit_exception_cutoff(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_offline_permit_exception_cutoff() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (
-        SELECT FROM public.merchant_coverage_exception_cutoffs c
-        JOIN public.offline_license_grants g ON g.id = NEW.grant_id
-            AND g.shop_id = c.shop_id AND g.account_id = c.account_id
-            AND g.affiliation_request_id = c.affiliation_request_id
-        LEFT JOIN public.shop_license_states s ON s.shop_id = c.shop_id
-            AND s.account_id = c.account_id AND s.affiliation_request_id = c.affiliation_request_id
-        LEFT JOIN public.license_grant_evidence e ON e.event_id = g.shop_evidence_id
-            AND e.shop_id = g.shop_id AND e.account_id = g.account_id
-        WHERE c.shop_id = NEW.shop_id
-            AND (s.term_id = c.term_id
-                OR (convert_from(e.payload, 'UTF8')::jsonb->'shop'->>'termId')::uuid = c.term_id)
-            AND (NEW.not_before >= c.cutoff_at OR NEW.valid_until > c.cutoff_at)
-    ) THEN
-        RAISE EXCEPTION 'Offline permit exceeds coverage exception cutoff' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_shop_affiliation_consent(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_shop_affiliation_consent() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    -- The application already holds this shop fence after the user and session locks.
-    PERFORM 1 FROM public.shops WHERE id = NEW.shop_id FOR UPDATE;
-    IF NOT EXISTS (
-        SELECT FROM public.shop_memberships m
-        WHERE m.id = NEW.membership_id AND m.user_id = NEW.actor_id AND m.shop_id = NEW.shop_id
-            AND m.role = 'Owner' AND m.status = 'Active' AND m.authority_version = NEW.authority_version
-    ) OR (NEW.kind IN ('Accepted', 'Revoked') AND NOT EXISTS (
-        SELECT FROM public.shop_affiliation_consent_events g
-        WHERE g.shop_id = NEW.shop_id AND g.request_id = NEW.request_id AND g.kind = 'Granted'
-            AND g.account_id = NEW.account_id AND g.term_id IS NOT DISTINCT FROM NEW.term_id
-            AND g.actor_id = NEW.actor_id AND g.membership_id = NEW.membership_id
-            AND g.authority_version = NEW.authority_version AND g.recorded_at <= NEW.recorded_at
-            AND g.request_expires_at = NEW.request_expires_at
-    )) OR EXISTS (
-        SELECT FROM public.shop_affiliation_consent_events e
-        WHERE e.shop_id = NEW.shop_id AND (e.kind = 'Accepted'
-            OR (e.request_id = NEW.request_id AND e.kind = 'Revoked'))
-    ) THEN
-        RAISE EXCEPTION 'Shop affiliation consent is invalid' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_transfer_permit(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_transfer_permit() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.valid_until > (SELECT public.transfer_source_cutoff(NEW.shop_id,g.affiliation_request_id)
-        FROM public.offline_license_grants g WHERE g.id=NEW.grant_id AND g.shop_id=NEW.shop_id) THEN
-        RAISE EXCEPTION 'Permit crosses coverage transfer' USING ERRCODE='23514'; END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: mark_identity_business_access(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.mark_identity_business_access() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'public'
-    AS $$
-BEGIN
-    UPDATE public.users SET requires_operator_recovery = true WHERE id = NEW.user_id;
-    RETURN NEW;
-END;
 $$;
 
 
@@ -729,21 +452,6 @@ CREATE FUNCTION public.pending_shop_trial_consents(p_after uuid) RETURNS TABLE(e
         AND c.event_id > p_after
         AND NOT EXISTS (SELECT FROM public.shop_trial_receipts r WHERE r.event_id = c.event_id)
     ORDER BY c.event_id LIMIT 20
-$$;
-
-
---
--- Name: preserve_identity_business_history(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.preserve_identity_business_history() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'public'
-    AS $$
-BEGIN
-    NEW.requires_operator_recovery := OLD.requires_operator_recovery OR NEW.requires_operator_recovery;
-    RETURN NEW;
-END;
 $$;
 
 
@@ -962,25 +670,6 @@ CREATE FUNCTION public.till_guard_closed_session() RETURNS trigger
 BEGIN
     IF TG_OP = 'DELETE' OR OLD.state = 2 THEN
         RAISE EXCEPTION 'A closed till session is immutable' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-
---
--- Name: till_guard_source_session(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.till_guard_source_session() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE session_state integer;
-BEGIN
-    SELECT state INTO session_state FROM till_sessions
-        WHERE shop_id = NEW.shop_id AND id = NEW.session_id FOR NO KEY UPDATE;
-    IF session_state IS DISTINCT FROM 1 THEN
-        RAISE EXCEPTION 'An open till session is required' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END;
@@ -8153,24 +7842,10 @@ CREATE TRIGGER batch_disposition_changes_immutable BEFORE DELETE OR UPDATE ON pu
 
 
 --
--- Name: batch_disposition_changes batch_disposition_conservation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER batch_disposition_conservation AFTER INSERT ON public.batch_disposition_changes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.expiry_validate_disposition();
-
-
---
 -- Name: batch_expiry_revisions batch_expiry_revisions_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER batch_expiry_revisions_immutable BEFORE DELETE OR UPDATE ON public.batch_expiry_revisions FOR EACH ROW EXECUTE FUNCTION public.expiry_reject_revision_mutation();
-
-
---
--- Name: entitlement_reconciliation_requests bound_entitlement_reconciliation_schedule; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER bound_entitlement_reconciliation_schedule BEFORE INSERT OR UPDATE ON public.entitlement_reconciliation_requests FOR EACH ROW EXECUTE FUNCTION public.bound_entitlement_reconciliation_schedule();
 
 
 --
@@ -8188,59 +7863,10 @@ CREATE TRIGGER expiry_policy_revisions_immutable BEFORE DELETE OR UPDATE ON publ
 
 
 --
--- Name: account_license_restrictions guard_account_license_revision; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_account_license_revision BEFORE UPDATE ON public.account_license_restrictions FOR EACH ROW EXECUTE FUNCTION public.guard_license_projection();
-
-
---
--- Name: offline_license_permits guard_offline_permit_exception_cutoff; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_offline_permit_exception_cutoff BEFORE INSERT ON public.offline_license_permits FOR EACH ROW EXECUTE FUNCTION public.guard_offline_permit_exception_cutoff();
-
-
---
--- Name: shop_license_states guard_shop_activation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_shop_activation BEFORE INSERT OR DELETE OR UPDATE ON public.shop_license_states FOR EACH ROW EXECUTE FUNCTION public.guard_enforcement_activation();
-
-
---
--- Name: shop_license_states guard_shop_license_revision; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_shop_license_revision BEFORE UPDATE ON public.shop_license_states FOR EACH ROW EXECUTE FUNCTION public.guard_license_projection();
-
-
---
--- Name: offline_license_permits guard_transfer_permit; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_transfer_permit BEFORE INSERT ON public.offline_license_permits FOR EACH ROW EXECUTE FUNCTION public.guard_transfer_permit();
-
-
---
 -- Name: inventory_adjustments inventory_adjustments_disposal_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER inventory_adjustments_disposal_immutable BEFORE DELETE OR UPDATE ON public.inventory_adjustments FOR EACH ROW EXECUTE FUNCTION public.expiry_protect_disposal_adjustment();
-
-
---
--- Name: inventory_batches inventory_batches_quarantine_conservation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER inventory_batches_quarantine_conservation AFTER INSERT OR UPDATE ON public.inventory_batches DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.expiry_validate_batch_quarantine();
-
-
---
--- Name: shop_memberships mark_identity_business_access; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER mark_identity_business_access AFTER INSERT ON public.shop_memberships FOR EACH ROW EXECUTE FUNCTION public.mark_identity_business_access();
 
 
 --
@@ -8255,13 +7881,6 @@ CREATE TRIGGER offline_expiry_evidence_immutable BEFORE DELETE OR UPDATE ON publ
 --
 
 CREATE TRIGGER payment_reversals_settlement_evidence_immutable BEFORE DELETE OR UPDATE ON public.payment_reversals FOR EACH ROW EXECUTE FUNCTION public.protect_source_settlement_evidence();
-
-
---
--- Name: users preserve_identity_business_history; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER preserve_identity_business_history BEFORE UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION public.preserve_identity_business_history();
 
 
 --
@@ -8580,24 +8199,10 @@ CREATE TRIGGER sale_cancellation_lines_disposition_immutable BEFORE DELETE OR UP
 
 
 --
--- Name: sale_cancellation_lines sale_cancellation_lines_disposition_source; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER sale_cancellation_lines_disposition_source AFTER INSERT ON public.sale_cancellation_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.expiry_validate_source_disposition();
-
-
---
 -- Name: sale_return_items sale_return_items_disposition_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER sale_return_items_disposition_immutable BEFORE DELETE OR UPDATE ON public.sale_return_items FOR EACH ROW EXECUTE FUNCTION public.expiry_protect_source_disposition();
-
-
---
--- Name: sale_return_items sale_return_items_disposition_source; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER sale_return_items_disposition_source AFTER INSERT ON public.sale_return_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.expiry_validate_source_disposition();
 
 
 --
@@ -8612,13 +8217,6 @@ CREATE TRIGGER sale_returns_settlement_evidence_immutable BEFORE DELETE OR UPDAT
 --
 
 CREATE TRIGGER sales_expiry_evidence_immutable BEFORE DELETE OR UPDATE ON public.sales FOR EACH ROW EXECUTE FUNCTION public.expiry_reject_sale_evidence_mutation();
-
-
---
--- Name: shop_affiliation_consent_events shop_affiliation_consent_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER shop_affiliation_consent_guard BEFORE INSERT ON public.shop_affiliation_consent_events FOR EACH ROW EXECUTE FUNCTION public.guard_shop_affiliation_consent();
 
 
 --
@@ -8657,13 +8255,6 @@ CREATE TRIGGER till_movements_immutable BEFORE DELETE OR UPDATE ON public.till_m
 
 
 --
--- Name: till_movements till_movements_open_session; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER till_movements_open_session BEFORE INSERT ON public.till_movements FOR EACH ROW EXECUTE FUNCTION public.till_guard_source_session();
-
-
---
 -- Name: till_sessions till_session_closed_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -8675,13 +8266,6 @@ CREATE TRIGGER till_session_closed_immutable BEFORE DELETE OR UPDATE ON public.t
 --
 
 CREATE TRIGGER till_source_records_immutable BEFORE DELETE OR UPDATE ON public.till_source_records FOR EACH ROW EXECUTE FUNCTION public.till_reject_fact_mutation();
-
-
---
--- Name: till_source_records till_sources_open_session; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER till_sources_open_session BEFORE INSERT ON public.till_source_records FOR EACH ROW EXECUTE FUNCTION public.till_guard_source_session();
 
 
 --

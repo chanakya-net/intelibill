@@ -8,8 +8,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 /// <summary>
 /// The rules a capacity quote, reduction preview, scheduled reduction and cancellation change must meet before they are
-/// written, and the scheduled reduction lifecycle, without a database. They replace the triggers dropped by
-/// <c>MoveCapacityChangeRulesToApplication</c>; the P02-15/16 and P06-01..03 tests prove the writers end to end.
+/// written, and the scheduled reduction lifecycle, without a database. They replace the former database
+/// triggers; the P02-15/16 and P06-01..03 tests prove the writers end to end.
 /// </summary>
 public sealed class CapacityChangeEvidenceTests
 {

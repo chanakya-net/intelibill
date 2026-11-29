@@ -68,6 +68,1751 @@ BEGIN
 END $$;
 
 
+--
+-- Name: access_attention_fact_rows(integer, uuid, text, uuid, timestamp with time zone, timestamp with time zone, integer, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.access_attention_fact_rows(p_caps integer, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_credential_now timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer) RETURNS TABLE(item_kind text, sub_kind text, item_id uuid, account_id uuid, shop_id uuid, affiliation_id uuid, term_id uuid, exception_id uuid, transfer_id uuid, case_id uuid, recovery_id uuid, affected_shop_count integer, source_at timestamp with time zone, expires_at timestamp with time zone, status text, detail text, actor_guidance text, saved_state text, saved_account_revision bigint, saved_shop_revision bigint, saved_at timestamp with time zone, applied_account_revision bigint, applied_shop_revision bigint, merchant_applied_at timestamp with time zone, event_id uuid, message_kind text, outbox_status text, failure_code text, attempts integer, generation bigint, device_observation_state text, observed_devices integer, outstanding_permits integer, known_permit_end timestamp with time zone, last_contact_at timestamp with time zone, last_synchronized_at timestamp with time zone, last_permit_issued_at timestamp with time zone, authority_verified_at timestamp with time zone, permit_account_revision bigint, permit_shop_revision bigint, disconnected_queues text, recovery_reason text, recovery_verification text, action_kind text, action_shop_id uuid, action_focus text)
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+    WITH
+    shop_confirmed AS (
+    SELECT
+        a.account_id,
+        a.shop_id,
+        a.request_id AS affiliation_id,
+        conf.applied_account_revision,
+        conf.applied_shop_revision,
+        conf.merchant_applied_at
+    FROM public.current_shop_affiliations a
+    LEFT JOIN LATERAL (
+        SELECT
+            (ack.body->>'appliedAccountRevision')::bigint AS applied_account_revision,
+            (ack.body->>'appliedShopRevision')::bigint AS applied_shop_revision,
+            (ack.body->>'appliedAt')::timestamptz AS merchant_applied_at
+        FROM public.entitlement_snapshots s
+        JOIN public.entitlement_outbox o
+            ON o.event_id = s.event_id AND o.status = 'Applied'
+        JOIN public.entitlement_merchant_inbox i
+            ON i.event_id = s.event_id
+           AND i.account_id = s.account_id
+           AND i.kind = 'Acknowledgement'
+        CROSS JOIN LATERAL (SELECT convert_from(i.payload, 'UTF8')::jsonb AS body) ack
+        WHERE s.account_id = a.account_id
+          AND s.shop_id = a.shop_id
+          AND s.affiliation_request_id = a.request_id
+          AND ack.body->>'outcome' = 'Applied'
+          AND ack.body->>'disposition' IN ('Applied', 'Superseded')
+          AND (ack.body->>'accountRevision')::bigint > 0
+          AND (ack.body->>'shopRevision')::bigint > 0
+          AND (ack.body->>'appliedAccountRevision')::bigint >= (ack.body->>'accountRevision')::bigint
+          AND (ack.body->>'appliedShopRevision')::bigint >= (ack.body->>'shopRevision')::bigint
+          AND (ack.body->>'appliedAt') IS NOT NULL
+        ORDER BY s.shop_revision DESC
+        LIMIT 1
+    ) conf ON true
+    WHERE (p_caps & 15) <> 0
+      AND (p_kind IS NULL OR p_kind IN ('StaleAcknowledgement', 'DeliveryDeadLetter'))
+      AND (p_account IS NULL OR a.account_id = p_account)
+),
+shop_latest AS (
+    SELECT
+        a.account_id,
+        a.shop_id,
+        a.request_id AS affiliation_id,
+        latest.event_id,
+        latest.account_revision,
+        latest.shop_revision,
+        latest.upstream_verified_at,
+        o.status AS outbox_status,
+        o.last_failure,
+        o.attempts
+    FROM public.current_shop_affiliations a
+    JOIN LATERAL (
+        SELECT
+            s.event_id,
+            s.account_revision,
+            s.shop_revision,
+            (convert_from(m.payload, 'UTF8')::jsonb->'shop'->>'upstreamVerifiedAt')::timestamptz AS upstream_verified_at
+        FROM public.entitlement_snapshots s
+        JOIN public.entitlement_messages m ON m.event_id = s.event_id
+        WHERE s.account_id = a.account_id
+          AND s.shop_id = a.shop_id
+          AND s.affiliation_request_id = a.request_id
+        ORDER BY s.shop_revision DESC
+        LIMIT 1
+    ) latest ON true
+    JOIN public.entitlement_outbox o ON o.event_id = latest.event_id
+    WHERE (p_caps & 15) <> 0
+      AND (p_kind IS NULL OR p_kind IN ('StaleAcknowledgement', 'DeliveryDeadLetter'))
+      AND (p_account IS NULL OR a.account_id = p_account)
+),
+shop_devices AS (
+    SELECT
+        s.account_id,
+        s.shop_id,
+        s.affiliation_id,
+        s.devices,
+        s.outstanding_permits,
+        s.known_permit_end,
+        s.last_contact_at,
+        s.last_synchronized_at,
+        s.last_permit_issued_at,
+        deciding.authority_verified_at,
+        deciding.account_revision,
+        deciding.shop_revision
+    FROM (
+        SELECT
+            o.account_id,
+            o.shop_id,
+            o.affiliation_request_id AS affiliation_id,
+            count(DISTINCT o.device_ref)::int AS devices,
+            (count(*) FILTER (WHERE o.valid_until > p_evaluated_at))::int AS outstanding_permits,
+            max(o.valid_until) AS known_permit_end,
+            max(o.observed_at) AS last_contact_at,
+            max(o.observed_at) FILTER (WHERE o.observation = 'OfflineSync') AS last_synchronized_at,
+            max(o.observed_at) FILTER (WHERE o.observation = 'PermitIssued') AS last_permit_issued_at
+        FROM public.offline_device_observations o
+        JOIN public.current_shop_affiliations a
+            ON a.account_id = o.account_id
+           AND a.shop_id = o.shop_id
+           AND a.request_id = o.affiliation_request_id
+        WHERE (p_caps & 13) <> 0
+          AND (p_kind IS NULL OR p_kind IN ('StaleAcknowledgement', 'DeliveryDeadLetter'))
+          AND (p_account IS NULL OR o.account_id = p_account)
+        GROUP BY o.account_id, o.shop_id, o.affiliation_request_id
+    ) s
+    LEFT JOIN LATERAL (
+        SELECT b.authority_verified_at, b.account_revision, b.shop_revision
+        FROM public.offline_device_observations b
+        WHERE b.account_id = s.account_id
+          AND b.shop_id = s.shop_id
+          AND b.affiliation_request_id = s.affiliation_id
+          AND b.valid_until = s.known_permit_end
+        ORDER BY b.observed_at DESC, b.event_id
+        LIMIT 1
+    ) deciding ON true
+),
+open_unmatched_cases AS (
+    SELECT
+        c.account_id,
+        c.order_id,
+        c.attempt_id,
+        c.manual_receipt_id,
+        c.case_id,
+        c.classification,
+        c.observed_at,
+        coalesce(d.disposition, '') AS disposition
+    FROM public.unmatched_payments c
+    LEFT JOIN public.payment_review_decisions d
+        ON d.account_id = c.account_id AND d.case_id = c.case_id
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind IN ('PendingCapacity', 'DeliveryDeadLetter'))
+      AND (p_account IS NULL OR c.account_id = p_account)
+      AND coalesce(d.disposition, '') NOT IN ('NoAccessDecisionRecorded', 'AcceptedTermsRecovered')
+      AND NOT (
+          d.case_id IS NULL
+          AND (
+              (
+                  c.attempt_id IS NOT NULL
+                  AND EXISTS (
+                      SELECT FROM public.verified_payments v
+                      WHERE v.account_id = c.account_id
+                        AND v.order_id = c.order_id
+                        AND v.attempt_id = c.attempt_id
+                        AND v.provider_id = c.provider_id
+                        AND v.provider_account_id = c.receiving_account_id
+                        AND v.environment = c.environment
+                        AND v.provider_payment_reference = c.provider_payment_reference
+                  )
+                  AND (
+                      EXISTS (
+                          SELECT FROM public.payment_fulfilments pf
+                          WHERE pf.account_id = c.account_id
+                            AND pf.order_id = c.order_id
+                            AND pf.attempt_id = c.attempt_id
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.capacity_increases ci
+                          WHERE ci.account_id = c.account_id
+                            AND ci.order_id = c.order_id
+                            AND ci.attempt_id = c.attempt_id
+                            AND ci.state = 'Applied'
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.scheduled_capacity_reductions sr
+                          WHERE sr.account_id = c.account_id
+                            AND sr.order_id = c.order_id
+                            AND sr.attempt_id = c.attempt_id
+                            AND sr.state IN ('Funded', 'Applying', 'Applied')
+                      )
+                  )
+              )
+              OR (
+                  c.manual_receipt_id IS NOT NULL
+                  AND (
+                      EXISTS (
+                          SELECT FROM public.payment_fulfilments pf
+                          WHERE pf.account_id = c.account_id
+                            AND pf.order_id = c.order_id
+                            AND pf.manual_receipt_id = c.manual_receipt_id
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.capacity_increases ci
+                          WHERE ci.account_id = c.account_id
+                            AND ci.order_id = c.order_id
+                            AND ci.receipt_id = c.manual_receipt_id
+                            AND ci.state = 'Applied'
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.scheduled_capacity_reductions sr
+                          WHERE sr.account_id = c.account_id
+                            AND sr.order_id = c.order_id
+                            AND sr.receipt_id = c.manual_receipt_id
+                            AND sr.state IN ('Funded', 'Applying', 'Applied')
+                      )
+                  )
+              )
+          )
+      )
+      AND NOT (
+          d.disposition = 'RefundReviewPending'
+          AND c.attempt_id IS NOT NULL
+          AND EXISTS (
+              SELECT FROM public.verified_payments v
+              WHERE v.account_id = c.account_id
+                AND v.order_id = c.order_id
+                AND v.attempt_id = c.attempt_id
+                AND v.provider_id = c.provider_id
+                AND v.provider_account_id = c.receiving_account_id
+                AND v.environment = c.environment
+                AND v.provider_payment_reference = c.provider_payment_reference
+          )
+          AND EXISTS (
+              SELECT FROM public.refund_approvals ra
+              JOIN public.refund_work rw ON rw.reservation_id = ra.reservation_id
+              WHERE ra.account_id = c.account_id
+                AND ra.order_id = c.order_id
+                AND ra.attempt_id = c.attempt_id
+                AND rw.state = 'Confirmed'
+          )
+      )
+),
+settled_unmatched_cases AS (
+    SELECT
+        c.account_id,
+        c.order_id,
+        c.attempt_id,
+        c.manual_receipt_id
+    FROM public.unmatched_payments c
+    JOIN public.payment_review_decisions d
+        ON d.account_id = c.account_id AND d.case_id = c.case_id
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind IN ('PendingCapacity', 'DeliveryDeadLetter'))
+      AND (p_account IS NULL OR c.account_id = p_account)
+      AND (
+          d.disposition IN ('NoAccessDecisionRecorded', 'AcceptedTermsRecovered')
+          OR (
+              d.disposition = 'RefundReviewPending'
+              AND c.attempt_id IS NOT NULL
+              AND EXISTS (
+                  SELECT FROM public.verified_payments v
+                  WHERE v.account_id = c.account_id
+                    AND v.order_id = c.order_id
+                    AND v.attempt_id = c.attempt_id
+                    AND v.provider_id = c.provider_id
+                    AND v.provider_account_id = c.receiving_account_id
+                    AND v.environment = c.environment
+                    AND v.provider_payment_reference = c.provider_payment_reference
+              )
+              AND EXISTS (
+                  SELECT FROM public.refund_approvals ra
+                  JOIN public.refund_work rw ON rw.reservation_id = ra.reservation_id
+                  WHERE ra.account_id = c.account_id
+                    AND ra.order_id = c.order_id
+                    AND ra.attempt_id = c.attempt_id
+                    AND rw.state = 'Confirmed'
+              )
+          )
+      )
+),
+    restriction_decisions AS (
+    SELECT
+        r.id AS decision_id,
+        r.account_id,
+        r.shop_id AS scope_shop,
+        r.mode,
+        r.effective_at,
+        r.customer_explanation,
+        r.version,
+        l.prior_revision,
+        false AS is_release,
+        r.recorded_at AS source_at
+    FROM public.operational_restrictions r
+    LEFT JOIN public.operational_restriction_releases l ON l.restriction_id = r.id
+    WHERE (p_caps & 9) <> 0
+      AND (p_kind IS NULL OR p_kind = 'StaleAcknowledgement')
+      AND (p_account IS NULL OR r.account_id = p_account)
+      AND l.prior_revision IS NULL
+    UNION ALL
+    SELECT
+        l.id AS decision_id,
+        r.account_id,
+        r.shop_id AS scope_shop,
+        r.mode,
+        r.effective_at,
+        r.customer_explanation,
+        r.version,
+        l.prior_revision,
+        true AS is_release,
+        l.released_at AS source_at
+    FROM public.operational_restriction_releases l
+    JOIN public.operational_restrictions r ON r.id = l.restriction_id
+    WHERE (p_caps & 9) <> 0
+      AND (p_kind IS NULL OR p_kind = 'StaleAcknowledgement')
+      AND (p_account IS NULL OR l.account_id = p_account)
+),
+restriction_publications AS (
+    SELECT restriction_id AS decision_id, event_id
+    FROM public.operational_restriction_deliveries
+    WHERE (p_caps & 9) <> 0
+      AND (p_kind IS NULL OR p_kind = 'StaleAcknowledgement')
+      AND (p_account IS NULL OR account_id = p_account)
+    UNION ALL
+    SELECT release_id AS decision_id, event_id
+    FROM public.operational_restriction_release_deliveries
+    WHERE (p_caps & 9) <> 0
+      AND (p_kind IS NULL OR p_kind = 'StaleAcknowledgement')
+      AND (p_account IS NULL OR account_id = p_account)
+),
+restriction_targets AS (
+    SELECT
+        p.decision_id,
+        s.shop_id,
+        s.affiliation_request_id AS affiliation_id,
+        s.account_revision,
+        s.shop_revision,
+        s.event_id
+    FROM restriction_publications p
+    JOIN public.entitlement_snapshots s USING (event_id)
+    JOIN public.current_shop_affiliations a
+        ON a.account_id = s.account_id
+       AND a.shop_id = s.shop_id
+       AND a.request_id = s.affiliation_request_id
+    UNION ALL
+    SELECT
+        d.decision_id,
+        a.shop_id,
+        a.request_id AS affiliation_id,
+        0::bigint,
+        0::bigint,
+        NULL::uuid
+    FROM restriction_decisions d
+    JOIN public.current_shop_affiliations a ON a.account_id = d.account_id
+    WHERE d.scope_shop IS NULL
+      AND NOT d.is_release
+      AND d.prior_revision IS NULL
+      AND NOT EXISTS (
+          SELECT FROM restriction_publications p
+          JOIN public.entitlement_snapshots s USING (event_id)
+          WHERE p.decision_id = d.decision_id
+            AND s.affiliation_request_id = a.request_id
+      )
+),
+pending_restriction_decisions AS (
+    SELECT
+        d.decision_id,
+        d.account_id,
+        d.scope_shop,
+        d.mode,
+        d.is_release,
+        d.source_at,
+        t.shop_id,
+        t.affiliation_id,
+        t.event_id,
+        t.account_revision AS target_account_revision,
+        t.shop_revision AS target_shop_revision,
+        coalesce(delivery.status, 'NotQueued') AS outbox_status,
+        delivery.last_failure,
+        coalesce(delivery.attempts, 0) AS attempts
+    FROM restriction_decisions d
+    JOIN restriction_targets t USING (decision_id)
+    LEFT JOIN public.entitlement_outbox delivery ON delivery.event_id = t.event_id
+    LEFT JOIN LATERAL (
+        SELECT (ack.body->>'appliedAt')::timestamptz AS applied_at
+        FROM public.entitlement_snapshots s
+        JOIN public.entitlement_messages m USING (event_id)
+        JOIN public.entitlement_merchant_inbox i
+            ON i.event_id = s.event_id
+           AND i.kind = 'Acknowledgement'
+           AND i.account_id = s.account_id
+        CROSS JOIN LATERAL (SELECT convert_from(i.payload, 'UTF8')::jsonb AS body) ack
+        CROSS JOIN LATERAL (
+            SELECT
+                convert_from(m.payload, 'UTF8')::jsonb -> (CASE WHEN d.scope_shop IS NULL THEN 'account' ELSE 'shop' END) AS scope,
+                CASE WHEN d.scope_shop IS NULL THEN s.account_revision ELSE s.shop_revision END AS revision
+        ) wire
+        WHERE s.account_id = d.account_id
+          AND s.shop_id = t.shop_id
+          AND s.affiliation_request_id = t.affiliation_id
+          AND s.account_revision >= t.account_revision
+          AND s.shop_revision >= t.shop_revision
+          AND ack.body->>'disposition' = 'Applied'
+          AND wire.revision = CASE
+              WHEN d.scope_shop IS NULL THEN (ack.body->>'appliedAccountRevision')::bigint
+              ELSE (ack.body->>'appliedShopRevision')::bigint
+          END
+          AND CASE
+              WHEN d.is_release THEN coalesce(
+                  (wire.scope->>'releasedRevision')::bigint,
+                  (wire.scope->>'previousReleaseRevision')::bigint) >= d.prior_revision
+              ELSE wire.scope->'suspension'->>'mode' = d.mode
+                  AND (wire.scope->'suspension'->>'effectiveAt')::timestamptz = d.effective_at
+                  AND wire.scope->'suspension'->>'customerExplanation' = d.customer_explanation
+                  AND (d.prior_revision IS NULL OR wire.revision <= d.prior_revision)
+                  AND NOT EXISTS (
+                      SELECT FROM public.operational_restrictions prior
+                      JOIN public.operational_restriction_releases pl ON pl.restriction_id = prior.id
+                      WHERE prior.account_id = d.account_id
+                        AND prior.shop_id IS NOT DISTINCT FROM d.scope_shop
+                        AND prior.version < d.version
+                        AND wire.revision <= pl.prior_revision + 1
+                  )
+          END
+        ORDER BY applied_at
+        LIMIT 1
+    ) confirmed ON true
+    WHERE confirmed.applied_at IS NULL
+),
+stale_restriction_rows AS (
+    SELECT
+        'StaleAcknowledgement'::text AS item_kind,
+        CASE WHEN prd.is_release THEN 'ReleasePending'::text ELSE 'RestrictionPending'::text END AS sub_kind,
+        prd.decision_id AS item_id,
+        prd.account_id,
+        prd.shop_id,
+        prd.affiliation_id,
+        NULL::uuid AS term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        prd.source_at,
+        NULL::timestamptz AS expires_at,
+        CASE
+            WHEN eff.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+            ELSE 'Pending'::text
+        END AS status,
+        prd.mode AS detail,
+        NULL::text AS actor_guidance,
+        CASE
+            WHEN eff.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+            ELSE 'SavedPendingAcknowledgement'::text
+        END AS saved_state,
+        coalesce(ls.account_revision, prd.target_account_revision) AS saved_account_revision,
+        coalesce(ls.shop_revision, prd.target_shop_revision) AS saved_shop_revision,
+        prd.source_at AS saved_at,
+        sc.applied_account_revision,
+        sc.applied_shop_revision,
+        sc.merchant_applied_at,
+        eff.event_id,
+        CASE WHEN eff.event_id IS NOT NULL THEN 'Snapshot'::text ELSE NULL::text END AS message_kind,
+        CASE WHEN eff.event_id IS NOT NULL THEN eff.outbox_status ELSE NULL::text END AS outbox_status,
+        eff.last_failure AS failure_code,
+        CASE WHEN eff.event_id IS NOT NULL THEN eff.attempts ELSE NULL::int END AS attempts,
+        NULL::bigint AS generation,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Observed'::text
+            ELSE 'Unavailable'::text
+        END AS device_observation_state,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.devices, 0) END AS observed_devices,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.outstanding_permits, 0) END AS outstanding_permits,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.known_permit_end END AS known_permit_end,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_contact_at END AS last_contact_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_synchronized_at END AS last_synchronized_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_permit_issued_at END AS last_permit_issued_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.authority_verified_at END AS authority_verified_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.account_revision END AS permit_account_revision,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.shop_revision END AS permit_shop_revision,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Unknown'::text
+            ELSE 'Unavailable'::text
+        END AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'InspectRestriction'::text AS action_kind,
+        prd.scope_shop AS action_shop_id,
+        NULL::text AS action_focus
+    FROM pending_restriction_decisions prd
+    LEFT JOIN shop_latest ls
+        ON ls.account_id = prd.account_id
+       AND ls.shop_id = prd.shop_id
+       AND ls.affiliation_id = prd.affiliation_id
+    LEFT JOIN shop_confirmed sc
+        ON sc.account_id = prd.account_id
+       AND sc.shop_id = prd.shop_id
+       AND sc.affiliation_id = prd.affiliation_id
+    LEFT JOIN shop_devices sd
+        ON sd.account_id = prd.account_id
+       AND sd.shop_id = prd.shop_id
+       AND sd.affiliation_id = prd.affiliation_id
+    CROSS JOIN LATERAL (
+        SELECT
+            coalesce(prd.event_id, ls.event_id) AS event_id,
+            CASE
+                WHEN prd.event_id IS NOT NULL THEN prd.outbox_status
+                ELSE coalesce(ls.outbox_status, 'NotQueued')
+            END AS outbox_status,
+            CASE WHEN prd.event_id IS NOT NULL THEN prd.last_failure ELSE ls.last_failure END AS last_failure,
+            CASE WHEN prd.event_id IS NOT NULL THEN prd.attempts ELSE coalesce(ls.attempts, 0) END AS attempts
+    ) eff
+    WHERE p_ack_age_minutes IS NULL
+       OR prd.source_at <= p_evaluated_at - pg_catalog.make_interval(mins => p_ack_age_minutes)
+),
+stale_ordinary_rows AS (
+    SELECT
+        'StaleAcknowledgement'::text AS item_kind,
+        'OrdinarySnapshotPending'::text AS sub_kind,
+        coalesce(earliest.event_id, ls.event_id) AS item_id,
+        ls.account_id,
+        ls.shop_id,
+        ls.affiliation_id,
+        NULL::uuid AS term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        coalesce(earliest.first_saved_at, ls.upstream_verified_at) AS source_at,
+        NULL::timestamptz AS expires_at,
+        CASE
+            WHEN ls.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+            ELSE 'Pending'::text
+        END AS status,
+        ls.last_failure AS detail,
+        NULL::text AS actor_guidance,
+        CASE
+            WHEN ls.outbox_status IN ('NeedsReview', 'DeadLetter') THEN 'NeedsReview'::text
+            ELSE 'SavedPendingAcknowledgement'::text
+        END AS saved_state,
+        ls.account_revision AS saved_account_revision,
+        ls.shop_revision AS saved_shop_revision,
+        coalesce(earliest.first_saved_at, ls.upstream_verified_at) AS saved_at,
+        sc.applied_account_revision,
+        sc.applied_shop_revision,
+        sc.merchant_applied_at,
+        ls.event_id,
+        'Snapshot'::text AS message_kind,
+        ls.outbox_status,
+        ls.last_failure AS failure_code,
+        ls.attempts,
+        NULL::bigint AS generation,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Observed'::text
+            ELSE 'Unavailable'::text
+        END AS device_observation_state,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.devices, 0) END AS observed_devices,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.outstanding_permits, 0) END AS outstanding_permits,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.known_permit_end END AS known_permit_end,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_contact_at END AS last_contact_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_synchronized_at END AS last_synchronized_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_permit_issued_at END AS last_permit_issued_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.authority_verified_at END AS authority_verified_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.account_revision END AS permit_account_revision,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.shop_revision END AS permit_shop_revision,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Unknown'::text
+            ELSE 'Unavailable'::text
+        END AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'InspectShopTimeline'::text AS action_kind,
+        ls.shop_id AS action_shop_id,
+        NULL::text AS action_focus
+    FROM shop_latest ls
+    LEFT JOIN shop_confirmed sc
+        ON sc.account_id = ls.account_id
+       AND sc.shop_id = ls.shop_id
+       AND sc.affiliation_id = ls.affiliation_id
+    LEFT JOIN shop_devices sd
+        ON sd.account_id = ls.account_id
+       AND sd.shop_id = ls.shop_id
+       AND sd.affiliation_id = ls.affiliation_id
+    LEFT JOIN LATERAL (
+        SELECT
+            s.event_id,
+            (convert_from(m.payload, 'UTF8')::jsonb->'shop'->>'upstreamVerifiedAt')::timestamptz AS first_saved_at
+        FROM public.entitlement_snapshots s
+        JOIN public.entitlement_messages m ON m.event_id = s.event_id
+        WHERE s.account_id = ls.account_id
+          AND s.shop_id = ls.shop_id
+          AND s.affiliation_request_id = ls.affiliation_id
+          AND (
+              s.shop_revision > coalesce(sc.applied_shop_revision, 0)
+              OR s.account_revision > coalesce(sc.applied_account_revision, 0)
+          )
+        ORDER BY s.shop_revision ASC
+        LIMIT 1
+    ) earliest ON true
+    WHERE (p_caps & 15) <> 0
+      AND (p_kind IS NULL OR p_kind = 'StaleAcknowledgement')
+      AND (
+          ls.outbox_status <> 'Applied'
+          OR sc.applied_account_revision IS NULL
+          OR sc.applied_account_revision < ls.account_revision
+          OR sc.applied_shop_revision < ls.shop_revision
+      )
+      AND NOT (
+          (p_caps & 9) <> 0
+          AND EXISTS (
+              SELECT FROM pending_restriction_decisions prd
+              WHERE prd.account_id = ls.account_id
+                AND prd.shop_id = ls.shop_id
+                AND prd.affiliation_id = ls.affiliation_id
+                AND (prd.event_id = ls.event_id OR prd.event_id IS NULL)
+          )
+      )
+      AND (
+          p_ack_age_minutes IS NULL
+          OR coalesce(earliest.first_saved_at, ls.upstream_verified_at)
+              <= p_evaluated_at - pg_catalog.make_interval(mins => p_ack_age_minutes)
+      )
+),
+stale_acknowledgement_rows AS (
+    SELECT * FROM stale_restriction_rows
+    UNION ALL
+    SELECT * FROM stale_ordinary_rows
+),
+    ending_extended_trials AS (
+    SELECT
+        'EndingException'::text AS item_kind,
+        'ExtendedTrial'::text AS sub_kind,
+        latest.extension_id AS item_id,
+        h.account_id,
+        h.shop_id,
+        a.request_id AS affiliation_id,
+        h.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        latest.recorded_at AS source_at,
+        latest.ends_at AS expires_at,
+        'Active'::text AS status,
+        NULL::text AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        NULL::uuid AS event_id,
+        NULL::text AS message_kind,
+        NULL::text AS outbox_status,
+        NULL::text AS failure_code,
+        NULL::int AS attempts,
+        latest.revision AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ManageTrialExtension'::text AS action_kind,
+        h.shop_id AS action_shop_id,
+        'trial'::text AS action_focus
+    FROM public.trial_history h
+    JOIN public.current_shop_affiliations a
+        ON a.account_id = h.account_id AND a.shop_id = h.shop_id
+    JOIN LATERAL (
+        SELECT e.extension_id, e.ends_at, e.recorded_at, e.revision
+        FROM public.trial_extensions e
+        WHERE e.account_id = h.account_id
+          AND e.shop_id = h.shop_id
+          AND e.term_id = h.term_id
+        ORDER BY e.revision DESC
+        LIMIT 1
+    ) latest ON true
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'EndingException')
+      AND (p_account IS NULL OR h.account_id = p_account)
+      AND a.term_id IS NULL
+      AND h.starts_at <= p_evaluated_at
+      AND p_evaluated_at < latest.ends_at
+      AND (
+          p_ending_within_minutes IS NULL
+          OR latest.ends_at <= p_evaluated_at + pg_catalog.make_interval(mins => p_ending_within_minutes)
+      )
+      AND NOT EXISTS (
+          SELECT FROM public.payment_trial_conversions x
+          WHERE x.account_id = h.account_id
+            AND x.shop_id = h.shop_id
+            AND x.paid_starts_at <= p_evaluated_at
+      )
+      AND NOT EXISTS (
+          SELECT FROM public.active_operational_closure_targets ct
+          WHERE ct.account_id = a.account_id
+            AND ct.shop_id = a.shop_id
+            AND ct.affiliation_request_id = a.request_id
+      )
+),
+ending_complimentary_grants AS (
+    SELECT
+        'EndingException'::text AS item_kind,
+        'ComplimentaryGrant'::text AS sub_kind,
+        g.grant_id AS item_id,
+        g.account_id,
+        CASE WHEN active.shop_count = 1 THEN active.single_shop_id ELSE NULL::uuid END AS shop_id,
+        CASE WHEN active.shop_count = 1 THEN active.single_affiliation_id ELSE NULL::uuid END AS affiliation_id,
+        g.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        active.shop_count AS affected_shop_count,
+        g.recorded_at AS source_at,
+        g.ends_at AS expires_at,
+        'Active'::text AS status,
+        g.coverage_mode AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        NULL::uuid AS event_id,
+        NULL::text AS message_kind,
+        NULL::text AS outbox_status,
+        NULL::text AS failure_code,
+        NULL::int AS attempts,
+        g.granted_version AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ManageComplimentaryGrant'::text AS action_kind,
+        CASE WHEN active.shop_count = 1 THEN active.single_shop_id ELSE NULL::uuid END AS action_shop_id,
+        'grant'::text AS action_focus
+    FROM public.complimentary_grants g
+    JOIN LATERAL (
+        SELECT
+            count(*)::int AS shop_count,
+            min(l.shop_id::text)::uuid AS single_shop_id,
+            min(l.affiliation_request_id::text)::uuid AS single_affiliation_id
+        FROM public.complimentary_grant_shops l
+        JOIN public.current_shop_affiliations a
+            ON a.account_id = l.account_id
+           AND a.shop_id = l.shop_id
+           AND a.request_id = l.affiliation_request_id
+        WHERE l.account_id = g.account_id
+          AND l.grant_id = g.grant_id
+          AND NOT EXISTS (
+              SELECT FROM public.active_operational_closure_targets ct
+              WHERE ct.account_id = a.account_id
+                AND ct.shop_id = a.shop_id
+                AND ct.affiliation_request_id = a.request_id
+          )
+    ) active ON active.shop_count > 0
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'EndingException')
+      AND (p_account IS NULL OR g.account_id = p_account)
+      AND g.starts_at <= p_evaluated_at
+      AND p_evaluated_at < g.ends_at
+      AND (
+          p_ending_within_minutes IS NULL
+          OR g.ends_at <= p_evaluated_at + pg_catalog.make_interval(mins => p_ending_within_minutes)
+      )
+      AND NOT EXISTS (
+          SELECT FROM public.paid_slot_handoffs h
+          WHERE h.account_id = g.account_id
+            AND h.courtesy_grant_id = g.grant_id
+      )
+),
+ending_courtesy_bridges AS (
+    SELECT
+        'EndingException'::text AS item_kind,
+        'CourtesyBridge'::text AS sub_kind,
+        h.handoff_id AS item_id,
+        h.account_id,
+        h.incoming_shop_id AS shop_id,
+        h.incoming_affiliation_id AS affiliation_id,
+        h.courtesy_term_id AS term_id,
+        h.exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        h.recorded_at AS source_at,
+        h.cutover_at AS expires_at,
+        'Active'::text AS status,
+        'CourtesyBridge'::text AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        NULL::uuid AS event_id,
+        NULL::text AS message_kind,
+        NULL::text AS outbox_status,
+        NULL::text AS failure_code,
+        NULL::int AS attempts,
+        h.generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ReviewCoverageException'::text AS action_kind,
+        h.incoming_shop_id AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.paid_slot_handoffs h
+    JOIN public.current_shop_affiliations a
+        ON a.account_id = h.account_id
+       AND a.shop_id = h.incoming_shop_id
+       AND a.request_id = h.incoming_affiliation_id
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'EndingException')
+      AND (p_account IS NULL OR h.account_id = p_account)
+      AND h.courtesy_grant_id IS NOT NULL
+      AND h.courtesy_starts_at IS NOT NULL
+      AND h.courtesy_starts_at <= p_evaluated_at
+      AND p_evaluated_at < h.cutover_at
+      AND (
+          p_ending_within_minutes IS NULL
+          OR h.cutover_at <= p_evaluated_at + pg_catalog.make_interval(mins => p_ending_within_minutes)
+      )
+      AND NOT EXISTS (
+          SELECT FROM public.active_operational_closure_targets ct
+          WHERE ct.account_id = a.account_id
+            AND ct.shop_id = a.shop_id
+            AND ct.affiliation_request_id = a.request_id
+      )
+),
+ending_exception_proposals AS (
+    SELECT
+        'EndingException'::text AS item_kind,
+        'ReplacementExceptionProposal'::text AS sub_kind,
+        ex.exception_id AS item_id,
+        ex.account_id,
+        ex.incoming_shop_id AS shop_id,
+        ex.incoming_affiliation_id AS affiliation_id,
+        ex.term_id,
+        ex.exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        ex.created_at AS source_at,
+        ex.expires_at,
+        ex.state AS status,
+        ex.overlap_disposition AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        NULL::uuid AS event_id,
+        NULL::text AS message_kind,
+        NULL::text AS outbox_status,
+        NULL::text AS failure_code,
+        NULL::int AS attempts,
+        ex.proposal_revision AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ReviewCoverageException'::text AS action_kind,
+        ex.incoming_shop_id AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.coverage_replacement_exceptions ex
+    JOIN public.current_shop_affiliations out_a
+        ON out_a.account_id = ex.account_id
+       AND out_a.shop_id = ex.outgoing_shop_id
+       AND out_a.request_id = ex.outgoing_affiliation_id
+    JOIN public.current_shop_affiliations in_a
+        ON in_a.account_id = ex.account_id
+       AND in_a.shop_id = ex.incoming_shop_id
+       AND in_a.request_id = ex.incoming_affiliation_id
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'EndingException')
+      AND (p_account IS NULL OR ex.account_id = p_account)
+      AND ex.state IN ('AwaitingConsents', 'ReadyForReview', 'Preparing', 'Consuming', 'Blocked', 'Aborting')
+      AND ex.created_at <= p_evaluated_at
+      AND p_evaluated_at < ex.expires_at
+      AND (
+          p_ending_within_minutes IS NULL
+          OR ex.expires_at <= p_evaluated_at + pg_catalog.make_interval(mins => p_ending_within_minutes)
+      )
+      AND NOT EXISTS (
+          SELECT FROM public.active_operational_closure_targets ct
+          WHERE ct.account_id = ex.account_id
+            AND (
+                (ct.shop_id = out_a.shop_id AND ct.affiliation_request_id = out_a.request_id)
+                OR (ct.shop_id = in_a.shop_id AND ct.affiliation_request_id = in_a.request_id)
+            )
+      )
+),
+ending_exception_rows AS (
+    SELECT * FROM ending_extended_trials
+    UNION ALL
+    SELECT * FROM ending_complimentary_grants
+    UNION ALL
+    SELECT * FROM ending_courtesy_bridges
+    UNION ALL
+    SELECT * FROM ending_exception_proposals
+),
+    pending_capacity_increases AS (
+    SELECT
+        'PendingCapacity'::text AS item_kind,
+        'CapacityIncrease'::text AS sub_kind,
+        ci.order_id AS item_id,
+        ci.account_id,
+        NULL::uuid AS shop_id,
+        NULL::uuid AS affiliation_id,
+        ci.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        CASE WHEN (p_caps & 2) <> 0 THEN oc.case_id ELSE NULL::uuid END AS case_id,
+        NULL::uuid AS recovery_id,
+        ci.capacity AS affected_shop_count,
+        coalesce(vp.verified_at, mr.verified_at, co.created_at) AS source_at,
+        NULL::timestamptz AS expires_at,
+        ci.state AS status,
+        coalesce(ci.reason, oc.classification) AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        coalesce(ci.consume_event, ci.reserve_event) AS event_id,
+        em.kind AS message_kind,
+        eo.status AS outbox_status,
+        eo.last_failure AS failure_code,
+        eo.attempts,
+        ci.target_revision AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN 'ReviewUnmatchedMoney'::text
+            ELSE 'InspectCapacity'::text
+        END AS action_kind,
+        NULL::uuid AS action_shop_id,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN NULL::text
+            ELSE 'capacity'::text
+        END AS action_focus
+    FROM public.capacity_increases ci
+    JOIN public.checkout_orders co
+        ON co.account_id = ci.account_id AND co.order_id = ci.order_id
+    LEFT JOIN public.verified_payments vp
+        ON ci.attempt_id IS NOT NULL AND vp.account_id = ci.account_id AND vp.attempt_id = ci.attempt_id
+    LEFT JOIN public.manual_payment_receipts mr
+        ON ci.receipt_id IS NOT NULL AND mr.account_id = ci.account_id AND mr.receipt_id = ci.receipt_id
+    LEFT JOIN public.entitlement_outbox eo ON eo.event_id = coalesce(ci.consume_event, ci.reserve_event)
+    LEFT JOIN public.entitlement_messages em ON em.event_id = coalesce(ci.consume_event, ci.reserve_event)
+    LEFT JOIN LATERAL (
+        SELECT c.case_id, c.classification
+        FROM open_unmatched_cases c
+        WHERE c.account_id = ci.account_id
+          AND c.order_id = ci.order_id
+          AND (
+              (ci.attempt_id IS NOT NULL AND c.attempt_id = ci.attempt_id)
+              OR (ci.receipt_id IS NOT NULL AND c.manual_receipt_id = ci.receipt_id)
+          )
+        ORDER BY c.observed_at DESC, c.case_id DESC
+        LIMIT 1
+    ) oc ON true
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind = 'PendingCapacity')
+      AND (p_account IS NULL OR ci.account_id = p_account)
+      AND ci.state IN ('Pending', 'NeedsReview')
+      AND NOT (
+          ci.state = 'NeedsReview'
+          AND EXISTS (
+              SELECT FROM settled_unmatched_cases sc
+              WHERE sc.account_id = ci.account_id
+                AND sc.order_id = ci.order_id
+                AND (
+                    (ci.attempt_id IS NOT NULL AND sc.attempt_id = ci.attempt_id)
+                    OR (ci.receipt_id IS NOT NULL AND sc.manual_receipt_id = ci.receipt_id)
+                )
+          )
+      )
+),
+pending_capacity_reductions AS (
+    SELECT
+        'PendingCapacity'::text AS item_kind,
+        'ScheduledCapacityReduction'::text AS sub_kind,
+        sr.schedule_id AS item_id,
+        sr.account_id,
+        NULL::uuid AS shop_id,
+        NULL::uuid AS affiliation_id,
+        sr.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        CASE WHEN (p_caps & 2) <> 0 THEN oc.case_id ELSE NULL::uuid END AS case_id,
+        NULL::uuid AS recovery_id,
+        sr.retained_shop_count AS affected_shop_count,
+        coalesce(sr.funded_at, sr.created_at) AS source_at,
+        sr.effective_at AS expires_at,
+        sr.state AS status,
+        coalesce(sr.reason, oc.classification) AS detail,
+        CASE
+            WHEN sr.state = 'NeedsResolution' THEN 'MerchantBillingOwner'::text
+            ELSE NULL::text
+        END AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        coalesce(sr.consume_event, sr.reserve_event) AS event_id,
+        em.kind AS message_kind,
+        eo.status AS outbox_status,
+        eo.last_failure AS failure_code,
+        eo.attempts,
+        sr.resolution_generation AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN 'ReviewUnmatchedMoney'::text
+            ELSE 'InspectCapacity'::text
+        END AS action_kind,
+        NULL::uuid AS action_shop_id,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN NULL::text
+            ELSE 'capacity'::text
+        END AS action_focus
+    FROM public.scheduled_capacity_reductions sr
+    LEFT JOIN public.entitlement_outbox eo ON eo.event_id = coalesce(sr.consume_event, sr.reserve_event)
+    LEFT JOIN public.entitlement_messages em ON em.event_id = coalesce(sr.consume_event, sr.reserve_event)
+    LEFT JOIN LATERAL (
+        SELECT c.case_id, c.classification
+        FROM open_unmatched_cases c
+        WHERE sr.order_id IS NOT NULL
+          AND c.account_id = sr.account_id
+          AND c.order_id = sr.order_id
+          AND (
+              (sr.attempt_id IS NOT NULL AND c.attempt_id = sr.attempt_id)
+              OR (sr.receipt_id IS NOT NULL AND c.manual_receipt_id = sr.receipt_id)
+          )
+        ORDER BY c.observed_at DESC, c.case_id DESC
+        LIMIT 1
+    ) oc ON true
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind = 'PendingCapacity')
+      AND (p_account IS NULL OR sr.account_id = p_account)
+      AND sr.state IN ('Scheduled', 'Funded', 'Applying', 'NeedsResolution', 'NeedsReview')
+      AND NOT (
+          sr.state = 'NeedsReview'
+          AND sr.order_id IS NOT NULL
+          AND EXISTS (
+              SELECT FROM settled_unmatched_cases sc
+              WHERE sc.account_id = sr.account_id
+                AND sc.order_id = sr.order_id
+                AND (
+                    (sr.attempt_id IS NOT NULL AND sc.attempt_id = sr.attempt_id)
+                    OR (sr.receipt_id IS NOT NULL AND sc.manual_receipt_id = sr.receipt_id)
+                )
+          )
+      )
+),
+pending_capacity_rows AS (
+    SELECT * FROM pending_capacity_increases
+    UNION ALL
+    SELECT * FROM pending_capacity_reductions
+),
+    dead_letter_snapshots AS (
+    SELECT
+        'DeliveryDeadLetter'::text AS item_kind,
+        CASE
+            WHEN rd.restriction_id IS NOT NULL OR rrd.release_id IS NOT NULL THEN 'RestrictionSnapshotDelivery'::text
+            ELSE 'SnapshotDelivery'::text
+        END AS sub_kind,
+        o.event_id AS item_id,
+        o.account_id,
+        s.shop_id,
+        s.affiliation_request_id AS affiliation_id,
+        NULL::uuid AS term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        (convert_from(m.payload, 'UTF8')::jsonb->'shop'->>'upstreamVerifiedAt')::timestamptz AS source_at,
+        NULL::timestamptz AS expires_at,
+        o.status,
+        coalesce(
+            CASE
+                WHEN o.status = 'NeedsReview'
+                     AND inbox_disp.disposition IN (
+                         'AffiliationUnresolved', 'MissingScope', 'InvalidAccountScope',
+                         'InvalidShopScope', 'ConflictingAccountScope', 'ConflictingShopScope',
+                         'InvalidAcknowledgement')
+                    THEN inbox_disp.disposition
+                ELSE NULL::text
+            END,
+            o.last_failure,
+            CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'InvalidAcknowledgement'::text END
+        ) AS detail,
+        NULL::text AS actor_guidance,
+        'NeedsReview'::text AS saved_state,
+        s.account_revision AS saved_account_revision,
+        s.shop_revision AS saved_shop_revision,
+        (convert_from(m.payload, 'UTF8')::jsonb->'shop'->>'upstreamVerifiedAt')::timestamptz AS saved_at,
+        sc.applied_account_revision,
+        sc.applied_shop_revision,
+        sc.merchant_applied_at,
+        o.event_id,
+        m.kind AS message_kind,
+        o.status AS outbox_status,
+        coalesce(
+            CASE
+                WHEN o.status = 'NeedsReview'
+                     AND inbox_disp.disposition IN (
+                         'AffiliationUnresolved', 'MissingScope', 'InvalidAccountScope',
+                         'InvalidShopScope', 'ConflictingAccountScope', 'ConflictingShopScope',
+                         'InvalidAcknowledgement')
+                    THEN inbox_disp.disposition
+                ELSE NULL::text
+            END,
+            o.last_failure,
+            CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'InvalidAcknowledgement'::text END
+        ) AS failure_code,
+        o.attempts,
+        NULL::bigint AS generation,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Observed'::text
+            ELSE 'Unavailable'::text
+        END AS device_observation_state,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.devices, 0) END AS observed_devices,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::int ELSE coalesce(sd.outstanding_permits, 0) END AS outstanding_permits,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.known_permit_end END AS known_permit_end,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_contact_at END AS last_contact_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_synchronized_at END AS last_synchronized_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.last_permit_issued_at END AS last_permit_issued_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::timestamptz ELSE sd.authority_verified_at END AS authority_verified_at,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.account_revision END AS permit_account_revision,
+        CASE WHEN (p_caps & 13) = 0 THEN NULL::bigint ELSE sd.shop_revision END AS permit_shop_revision,
+        CASE
+            WHEN (p_caps & 13) = 0 THEN NULL::text
+            WHEN sd.devices IS NOT NULL THEN 'Unknown'::text
+            ELSE 'Unavailable'::text
+        END AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        CASE
+            WHEN rd.restriction_id IS NOT NULL OR rrd.release_id IS NOT NULL THEN 'InspectRestriction'::text
+            ELSE 'InspectShopTimeline'::text
+        END AS action_kind,
+        CASE
+            WHEN rd.restriction_id IS NOT NULL THEN r_restr.shop_id
+            WHEN rrd.release_id IS NOT NULL THEN r_rel.shop_id
+            ELSE s.shop_id
+        END AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.entitlement_outbox o
+    JOIN public.entitlement_messages m ON m.event_id = o.event_id AND m.kind = 'Snapshot'
+    JOIN public.entitlement_snapshots s ON s.event_id = o.event_id
+    JOIN public.current_shop_affiliations a
+        ON a.account_id = s.account_id
+       AND a.shop_id = s.shop_id
+       AND a.request_id = s.affiliation_request_id
+    LEFT JOIN shop_confirmed sc
+        ON sc.account_id = s.account_id
+       AND sc.shop_id = s.shop_id
+       AND sc.affiliation_id = s.affiliation_request_id
+    LEFT JOIN shop_devices sd
+        ON sd.account_id = s.account_id
+       AND sd.shop_id = s.shop_id
+       AND sd.affiliation_id = s.affiliation_request_id
+    LEFT JOIN public.operational_restriction_deliveries rd ON rd.event_id = o.event_id
+    LEFT JOIN public.operational_restrictions r_restr ON r_restr.id = rd.restriction_id
+    LEFT JOIN public.operational_restriction_releases r_restr_rel ON r_restr_rel.restriction_id = r_restr.id
+    LEFT JOIN public.operational_restriction_release_deliveries rrd ON rrd.event_id = o.event_id
+    LEFT JOIN public.operational_restriction_releases rel_row ON rel_row.id = rrd.release_id
+    LEFT JOIN public.operational_restrictions r_rel ON r_rel.id = rel_row.restriction_id
+    LEFT JOIN LATERAL (
+        SELECT convert_from(i.payload, 'UTF8')::jsonb->>'disposition' AS disposition
+        FROM public.entitlement_merchant_inbox i
+        WHERE i.event_id = o.event_id AND i.account_id = o.account_id AND i.kind = 'Acknowledgement'
+        LIMIT 1
+    ) inbox_disp ON true
+    WHERE (p_caps & 15) <> 0
+      AND (p_kind IS NULL OR p_kind = 'DeliveryDeadLetter')
+      AND (p_account IS NULL OR o.account_id = p_account)
+      AND o.status IN ('DeadLetter', 'NeedsReview')
+      AND (
+          sc.applied_account_revision IS NULL
+          OR sc.applied_account_revision < s.account_revision
+          OR sc.applied_shop_revision < s.shop_revision
+      )
+      AND NOT (rd.restriction_id IS NOT NULL AND r_restr_rel.prior_revision IS NOT NULL)
+      AND (
+          CASE
+              WHEN rd.restriction_id IS NOT NULL OR rrd.release_id IS NOT NULL THEN (p_caps & 9) <> 0
+              ELSE (p_caps & 15) <> 0
+          END
+      )
+),
+dead_letter_capacity_commands AS (
+    SELECT
+        'DeliveryDeadLetter'::text AS item_kind,
+        'CapacityCommandDelivery'::text AS sub_kind,
+        o.event_id AS item_id,
+        o.account_id,
+        o.shop_id,
+        NULL::uuid AS affiliation_id,
+        ci.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        CASE WHEN (p_caps & 2) <> 0 THEN oc.case_id ELSE NULL::uuid END AS case_id,
+        NULL::uuid AS recovery_id,
+        ci.capacity AS affected_shop_count,
+        coalesce(vp.verified_at, mr.verified_at, co.created_at) AS source_at,
+        NULL::timestamptz AS expires_at,
+        o.status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        o.event_id,
+        m.kind AS message_kind,
+        o.status AS outbox_status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS failure_code,
+        o.attempts,
+        ci.target_revision AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN 'ReviewUnmatchedMoney'::text
+            ELSE 'InspectCapacity'::text
+        END AS action_kind,
+        NULL::uuid AS action_shop_id,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN NULL::text
+            ELSE 'capacity'::text
+        END AS action_focus
+    FROM public.entitlement_outbox o
+    JOIN public.entitlement_messages m
+        ON m.event_id = o.event_id AND m.kind IN ('CapacityReserve', 'CapacityConsume')
+    JOIN public.capacity_increases ci
+        ON ci.account_id = o.account_id
+       AND (ci.reserve_event = o.event_id OR ci.consume_event = o.event_id)
+    JOIN public.checkout_orders co
+        ON co.account_id = ci.account_id AND co.order_id = ci.order_id
+    LEFT JOIN public.verified_payments vp
+        ON ci.attempt_id IS NOT NULL AND vp.account_id = ci.account_id AND vp.attempt_id = ci.attempt_id
+    LEFT JOIN public.manual_payment_receipts mr
+        ON ci.receipt_id IS NOT NULL AND mr.account_id = ci.account_id AND mr.receipt_id = ci.receipt_id
+    LEFT JOIN LATERAL (
+        SELECT c.case_id
+        FROM open_unmatched_cases c
+        WHERE c.account_id = ci.account_id
+          AND c.order_id = ci.order_id
+          AND (
+              (ci.attempt_id IS NOT NULL AND c.attempt_id = ci.attempt_id)
+              OR (ci.receipt_id IS NOT NULL AND c.manual_receipt_id = ci.receipt_id)
+          )
+        ORDER BY c.observed_at DESC, c.case_id DESC
+        LIMIT 1
+    ) oc ON true
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind = 'DeliveryDeadLetter')
+      AND (p_account IS NULL OR o.account_id = p_account)
+      AND o.status IN ('DeadLetter', 'NeedsReview')
+      AND ci.state IN ('Pending', 'NeedsReview')
+      AND NOT (
+          ci.state = 'NeedsReview'
+          AND EXISTS (
+              SELECT FROM settled_unmatched_cases sc
+              WHERE sc.account_id = ci.account_id
+                AND sc.order_id = ci.order_id
+                AND (
+                    (ci.attempt_id IS NOT NULL AND sc.attempt_id = ci.attempt_id)
+                    OR (ci.receipt_id IS NOT NULL AND sc.manual_receipt_id = ci.receipt_id)
+                )
+          )
+      )
+),
+dead_letter_reduction_commands AS (
+    SELECT
+        'DeliveryDeadLetter'::text AS item_kind,
+        'ReductionCommandDelivery'::text AS sub_kind,
+        o.event_id AS item_id,
+        o.account_id,
+        o.shop_id,
+        NULL::uuid AS affiliation_id,
+        sr.term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        CASE WHEN (p_caps & 2) <> 0 THEN oc.case_id ELSE NULL::uuid END AS case_id,
+        NULL::uuid AS recovery_id,
+        sr.retained_shop_count AS affected_shop_count,
+        coalesce(sr.funded_at, sr.created_at) AS source_at,
+        sr.effective_at AS expires_at,
+        o.status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS detail,
+        CASE WHEN sr.state = 'NeedsResolution' THEN 'MerchantBillingOwner'::text ELSE NULL::text END AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        o.event_id,
+        m.kind AS message_kind,
+        o.status AS outbox_status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS failure_code,
+        o.attempts,
+        sr.resolution_generation AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN 'ReviewUnmatchedMoney'::text
+            ELSE 'InspectCapacity'::text
+        END AS action_kind,
+        NULL::uuid AS action_shop_id,
+        CASE
+            WHEN (p_caps & 2) <> 0 AND oc.case_id IS NOT NULL THEN NULL::text
+            ELSE 'capacity'::text
+        END AS action_focus
+    FROM public.entitlement_outbox o
+    JOIN public.entitlement_messages m
+        ON m.event_id = o.event_id AND m.kind IN ('ReductionManifest', 'ReductionReserve', 'ReductionConsume')
+    JOIN public.scheduled_capacity_reductions sr
+        ON sr.account_id = o.account_id
+       AND (
+           sr.reserve_event = o.event_id
+           OR sr.consume_event = o.event_id
+           OR (
+               m.kind = 'ReductionManifest'
+               AND sr.schedule_id = (convert_from(m.payload, 'UTF8')::jsonb->>'scheduleId')::uuid
+               AND (convert_from(m.payload, 'UTF8')::jsonb->>'generation')::bigint = sr.resolution_generation
+           )
+       )
+    LEFT JOIN LATERAL (
+        SELECT c.case_id
+        FROM open_unmatched_cases c
+        WHERE sr.order_id IS NOT NULL
+          AND c.account_id = sr.account_id
+          AND c.order_id = sr.order_id
+          AND (
+              (sr.attempt_id IS NOT NULL AND c.attempt_id = sr.attempt_id)
+              OR (sr.receipt_id IS NOT NULL AND c.manual_receipt_id = sr.receipt_id)
+          )
+        ORDER BY c.observed_at DESC, c.case_id DESC
+        LIMIT 1
+    ) oc ON true
+    WHERE (p_caps & 6) <> 0
+      AND (p_kind IS NULL OR p_kind = 'DeliveryDeadLetter')
+      AND (p_account IS NULL OR o.account_id = p_account)
+      AND o.status IN ('DeadLetter', 'NeedsReview')
+      AND sr.state IN ('Scheduled', 'Funded', 'Applying', 'NeedsResolution', 'NeedsReview')
+      AND NOT (
+          sr.state = 'NeedsReview'
+          AND sr.order_id IS NOT NULL
+          AND EXISTS (
+              SELECT FROM settled_unmatched_cases sc
+              WHERE sc.account_id = sr.account_id
+                AND sc.order_id = sr.order_id
+                AND (
+                    (sr.attempt_id IS NOT NULL AND sc.attempt_id = sr.attempt_id)
+                    OR (sr.receipt_id IS NOT NULL AND sc.manual_receipt_id = sr.receipt_id)
+                )
+          )
+      )
+),
+dead_letter_exception_commands AS (
+    SELECT
+        'DeliveryDeadLetter'::text AS item_kind,
+        'CoverageExceptionCommandDelivery'::text AS sub_kind,
+        o.event_id AS item_id,
+        o.account_id,
+        o.shop_id,
+        NULL::uuid AS affiliation_id,
+        ea.term_id,
+        ea.exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        ea.decided_at AS source_at,
+        ea.prepare_expires_at AS expires_at,
+        o.status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        o.event_id,
+        m.kind AS message_kind,
+        o.status AS outbox_status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS failure_code,
+        o.attempts,
+        ea.generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ReviewCoverageException'::text AS action_kind,
+        o.shop_id AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.entitlement_outbox o
+    JOIN public.entitlement_messages m
+        ON m.event_id = o.event_id
+       AND m.kind IN ('CoverageExceptionPrepare', 'CoverageExceptionConsume', 'CoverageExceptionAbort')
+    JOIN public.coverage_replacement_exception_approvals ea
+        ON ea.account_id = o.account_id
+       AND (ea.prepare_event = o.event_id OR ea.consume_event = o.event_id OR ea.abort_event = o.event_id)
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'DeliveryDeadLetter')
+      AND (p_account IS NULL OR o.account_id = p_account)
+      AND o.status IN ('DeadLetter', 'NeedsReview')
+      AND ea.state NOT IN ('Applied', 'Aborted', 'Refused')
+),
+dead_letter_transfer_commands AS (
+    SELECT
+        'DeliveryDeadLetter'::text AS item_kind,
+        'CoverageTransferCommandDelivery'::text AS sub_kind,
+        o.event_id AS item_id,
+        o.account_id,
+        tp.shop_id,
+        tp.source_affiliation_id AS affiliation_id,
+        tp.source_term_id AS term_id,
+        NULL::uuid AS exception_id,
+        tp.transfer_id,
+        NULL::uuid AS case_id,
+        NULL::uuid AS recovery_id,
+        1::int AS affected_shop_count,
+        coalesce(latest_prog.recorded_at, tp.created_at) AS source_at,
+        tp.expires_at,
+        o.status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        o.event_id,
+        m.kind AS message_kind,
+        o.status AS outbox_status,
+        coalesce(o.last_failure, CASE WHEN o.status = 'DeadLetter' THEN 'DeliveryUnconfirmed'::text ELSE 'NeedsReview'::text END) AS failure_code,
+        o.attempts,
+        tp.proposal_revision AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        NULL::text AS recovery_reason,
+        NULL::text AS recovery_verification,
+        'ReviewCoverageTransfer'::text AS action_kind,
+        tp.shop_id AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.entitlement_outbox o
+    JOIN public.entitlement_messages m
+        ON m.event_id = o.event_id
+       AND m.kind IN ('TransferPrepare', 'TransferConsume', 'TransferAbort')
+    JOIN public.coverage_transfer_proposals tp
+        ON tp.source_account_id = o.account_id
+       AND tp.transfer_id = (convert_from(m.payload, 'UTF8')::jsonb->>'transferId')::uuid
+    LEFT JOIN LATERAL (
+        SELECT p.state, p.recorded_at
+        FROM public.coverage_transfer_progress p
+        WHERE p.source_account_id = tp.source_account_id AND p.transfer_id = tp.transfer_id
+        ORDER BY p.sequence DESC
+        LIMIT 1
+    ) latest_prog ON true
+    WHERE (p_caps & 4) <> 0
+      AND (p_kind IS NULL OR p_kind = 'DeliveryDeadLetter')
+      AND (p_account IS NULL OR o.account_id = p_account)
+      AND o.status IN ('DeadLetter', 'NeedsReview')
+      AND tp.state <> 'Retired'
+      AND coalesce(latest_prog.state, '') <> 'Applied'
+),
+delivery_dead_letter_rows AS (
+    SELECT * FROM dead_letter_snapshots
+    UNION ALL
+    SELECT * FROM dead_letter_capacity_commands
+    UNION ALL
+    SELECT * FROM dead_letter_reduction_commands
+    UNION ALL
+    SELECT * FROM dead_letter_exception_commands
+    UNION ALL
+    SELECT * FROM dead_letter_transfer_commands
+),
+    reviewed_recovery_rows AS (
+    SELECT
+        'ReviewedRecovery'::text AS item_kind,
+        'ReviewedReset'::text AS sub_kind,
+        ar.id AS item_id,
+        NULL::uuid AS account_id,
+        NULL::uuid AS shop_id,
+        NULL::uuid AS affiliation_id,
+        NULL::uuid AS term_id,
+        NULL::uuid AS exception_id,
+        NULL::uuid AS transfer_id,
+        NULL::uuid AS case_id,
+        ar.id AS recovery_id,
+        0::int AS affected_shop_count,
+        ar.started_at AS source_at,
+        ar.grant_expires_at AS expires_at,
+        'Open'::text AS status,
+        CASE ar.reason
+            WHEN 1 THEN 'AuthenticatorLost'::text
+            WHEN 2 THEN 'RecoveryCodesLost'::text
+            WHEN 3 THEN 'SuspectedCompromise'::text
+            ELSE 'Unknown'::text
+        END AS detail,
+        NULL::text AS actor_guidance,
+        NULL::text AS saved_state,
+        NULL::bigint AS saved_account_revision,
+        NULL::bigint AS saved_shop_revision,
+        NULL::timestamptz AS saved_at,
+        NULL::bigint AS applied_account_revision,
+        NULL::bigint AS applied_shop_revision,
+        NULL::timestamptz AS merchant_applied_at,
+        NULL::uuid AS event_id,
+        NULL::text AS message_kind,
+        NULL::text AS outbox_status,
+        NULL::text AS failure_code,
+        NULL::int AS attempts,
+        NULL::bigint AS generation,
+        NULL::text AS device_observation_state,
+        NULL::int AS observed_devices,
+        NULL::int AS outstanding_permits,
+        NULL::timestamptz AS known_permit_end,
+        NULL::timestamptz AS last_contact_at,
+        NULL::timestamptz AS last_synchronized_at,
+        NULL::timestamptz AS last_permit_issued_at,
+        NULL::timestamptz AS authority_verified_at,
+        NULL::bigint AS permit_account_revision,
+        NULL::bigint AS permit_shop_revision,
+        NULL::text AS disconnected_queues,
+        CASE ar.reason
+            WHEN 1 THEN 'AuthenticatorLost'::text
+            WHEN 2 THEN 'RecoveryCodesLost'::text
+            WHEN 3 THEN 'SuspectedCompromise'::text
+            ELSE 'Unknown'::text
+        END AS recovery_reason,
+        CASE ar.verification
+            WHEN 1 THEN 'VideoCall'::text
+            WHEN 2 THEN 'InPerson'::text
+            WHEN 3 THEN 'VerifiedCallback'::text
+            ELSE 'Unknown'::text
+        END AS recovery_verification,
+        'ReviewAdminRecovery'::text AS action_kind,
+        NULL::uuid AS action_shop_id,
+        NULL::text AS action_focus
+    FROM public.admin_recoveries ar
+    WHERE (p_caps & 16) <> 0
+      AND p_account IS NULL
+      AND (p_kind IS NULL OR p_kind = 'ReviewedRecovery')
+      AND ar.kind = 2
+      AND ar.redeemed_at IS NULL
+      AND ar.retired_at IS NULL
+      AND ar.grant_expires_at > p_credential_now
+),
+    all_rows AS (
+        SELECT * FROM stale_acknowledgement_rows
+        UNION ALL
+        SELECT * FROM ending_exception_rows
+        UNION ALL
+        SELECT * FROM pending_capacity_rows
+        UNION ALL
+        SELECT * FROM delivery_dead_letter_rows
+        UNION ALL
+        SELECT * FROM reviewed_recovery_rows
+    )
+    SELECT *
+    FROM all_rows r
+    WHERE (p_kind IS NULL OR r.item_kind = p_kind)
+      AND (p_item_id IS NULL OR r.item_id = p_item_id)
+$$;
+
+
+--
+-- Name: access_attention_facts(uuid, uuid, uuid, text, uuid, timestamp with time zone, integer, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.access_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer) RETURNS TABLE(item_kind text, sub_kind text, item_id uuid, account_id uuid, shop_id uuid, affiliation_id uuid, term_id uuid, exception_id uuid, transfer_id uuid, case_id uuid, recovery_id uuid, affected_shop_count integer, source_at timestamp with time zone, expires_at timestamp with time zone, status text, detail text, actor_guidance text, saved_state text, saved_account_revision bigint, saved_shop_revision bigint, saved_at timestamp with time zone, applied_account_revision bigint, applied_shop_revision bigint, merchant_applied_at timestamp with time zone, event_id uuid, message_kind text, outbox_status text, failure_code text, attempts integer, generation bigint, device_observation_state text, observed_devices integer, outstanding_permits integer, known_permit_end timestamp with time zone, last_contact_at timestamp with time zone, last_synchronized_at timestamp with time zone, last_permit_issued_at timestamp with time zone, authority_verified_at timestamp with time zone, permit_account_revision bigint, permit_shop_revision bigint, disconnected_queues text, recovery_reason text, recovery_verification text, action_kind text, action_shop_id uuid, action_focus text)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE
+    v_caps integer;
+    v_credential timestamp with time zone;
+BEGIN
+    v_caps := public.require_access_attention_reader(p_admin, p_session);
+    v_credential := public.refund_credential_now();
+    PERFORM set_config('app.access_attention_report', 'on', true);
+    BEGIN
+        RETURN QUERY SELECT * FROM public.access_attention_fact_rows(
+            v_caps,
+            p_account,
+            p_kind,
+            p_item_id,
+            p_evaluated_at,
+            v_credential,
+            p_ending_within_minutes,
+            p_ack_age_minutes);
+    EXCEPTION WHEN OTHERS THEN
+        PERFORM set_config('app.access_attention_report', '', true);
+        RAISE;
+    END;
+    PERFORM set_config('app.access_attention_report', '', true);
+END $$;
+
+
+--
+-- Name: account_notification_billing_members(uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.account_notification_billing_members(p_account uuid, p_after_user uuid, p_limit integer) RETURNS TABLE(id uuid, merchant_user_id uuid, role integer, revision integer)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+    SELECT m.id, m.merchant_user_id, m.role, m.revision
+    FROM public.billing_account_members m
+    WHERE m.account_id = p_account
+      AND m.status = 1
+      AND m.role IN (1, 2)
+      AND (p_after_user IS NULL OR m.merchant_user_id > p_after_user)
+      AND public.notification_planner_context(p_account)
+    ORDER BY m.merchant_user_id
+    LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
+$$;
+
+
 
 --
 -- Name: refund_attempts; Type: TABLE; Schema: public; Owner: -
@@ -158,6 +1903,120 @@ CREATE FUNCTION public.billing_inviter_is_current(p_invitation uuid) RETURNS boo
         FOR SHARE OF issuer
     )
 $$;
+
+
+--
+-- Name: billing_money_fact_rows(uuid, text, timestamp with time zone, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.billing_money_fact_rows(p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone) RETURNS TABLE(fact_kind text, fact_id uuid, account_id uuid, order_id uuid, event_at timestamp with time zone, status text, amount_paise bigint, currency text, source text, provenance_at timestamp with time zone, provenance_basis text, order_kind text, expires_at timestamp with time zone, shop_count integer)
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+    WITH requests AS (
+    SELECT r.refund_request_id, r.account_id, r.order_id, r.requested_at, r.amount_paise AS requested_paise,
+        r.currency, a.amount_paise AS approved_paise, a.decided_at, t.reservation_id
+    FROM public.refund_requests r
+    LEFT JOIN public.refund_approvals a ON a.account_id = r.account_id
+        AND a.refund_request_id = r.refund_request_id AND a.decided_at < p_to AND a.decided_at <= p_cutoff
+    LEFT JOIN public.refund_attempts t ON t.reservation_id = a.reservation_id
+        AND t.account_id = a.account_id AND t.approval_id = a.approval_id
+    WHERE (p_account IS NULL OR r.account_id = p_account) AND r.currency = p_currency
+      AND r.requested_at < p_to AND r.requested_at <= p_cutoff
+), booked AS (
+    SELECT DISTINCT ON (o.reservation_id) o.reservation_id, o.observed_at
+    FROM public.refund_observations o JOIN requests q ON q.reservation_id = o.reservation_id
+    WHERE o.outcome = 'Confirmed' AND o.reason = 'OriginalProviderRead'
+    ORDER BY o.reservation_id, o.observation_id
+), seen AS (
+    SELECT o.reservation_id, bool_or(o.outcome = 'Failed') AS failed,
+        (array_agg(o.outcome ORDER BY o.observation_id DESC))[1] AS latest
+    FROM public.refund_observations o JOIN requests q ON q.reservation_id = o.reservation_id
+    WHERE o.outcome <> 'Confirmed' AND o.observed_at < p_to AND o.observed_at <= p_cutoff
+    GROUP BY o.reservation_id
+), refunds AS (
+    SELECT q.*, CASE WHEN b.observed_at < p_to AND b.observed_at <= p_cutoff THEN b.observed_at END AS confirmed_at,
+        coalesce(s.failed, false) AS failed, s.latest, d.reservation_id IS NOT NULL AS sent
+    FROM requests q
+    LEFT JOIN booked b ON b.reservation_id = q.reservation_id
+    LEFT JOIN seen s ON s.reservation_id = q.reservation_id
+    LEFT JOIN public.refund_sends d ON d.reservation_id = q.reservation_id
+        AND d.started_at < p_to AND d.started_at <= p_cutoff
+), orders AS (
+    SELECT o.order_id, o.account_id, c.accepted_at, o.amount_paise, o.shop_count,
+        CASE WHEN o.term_id IS NULL THEN 'Purchase'
+            WHEN o.snapshot->>'startRule' = 'CapacityIncrease' THEN 'CapacityIncrease' ELSE 'Renewal' END AS kind,
+        least(o.expires_at, CASE
+            WHEN o.term_id IS NOT NULL AND o.snapshot->>'startRule' = 'CapacityIncrease'
+                THEN (o.snapshot->>'previewEndsAt')::timestamptz
+            WHEN o.term_id IS NOT NULL AND o.snapshot->>'startRule' = 'PriorPaidThrough'
+                THEN (o.snapshot->>'previewStartsAt')::timestamptz + interval '168 hours'
+            ELSE 'infinity'::timestamptz END) AS payable_until
+    FROM public.checkout_order_acceptances c
+    JOIN public.checkout_orders o ON o.account_id = c.account_id AND o.order_id = c.order_id
+    WHERE (p_account IS NULL OR c.account_id = p_account) AND coalesce(o.snapshot->>'currency', 'INR') = p_currency
+      AND c.accepted_at >= p_from AND c.accepted_at < p_to AND c.accepted_at <= p_cutoff
+      AND NOT EXISTS (SELECT FROM public.verified_payments v WHERE v.account_id = o.account_id
+          AND v.order_id = o.order_id AND v.verified_at < p_to AND v.verified_at <= p_cutoff)
+      AND NOT EXISTS (SELECT FROM public.manual_payment_receipts m WHERE m.account_id = o.account_id
+          AND m.order_id = o.order_id AND m.verified_at < p_to AND m.verified_at <= p_cutoff)
+), order_history AS (
+    SELECT e.account_id, e.order_id, bool_or(e.kind = 'AttemptStarted') AS started,
+        bool_or(e.kind = 'SessionRecorded') AS session, bool_or(e.kind = 'CheckoutFailed') AS failed,
+        max(e.sequence) FILTER (WHERE e.kind = 'VerificationRequested') AS claimed,
+        max(e.sequence) FILTER (WHERE e.kind = 'ResumeConfirmed') AS resumed
+    FROM public.payment_events e JOIN orders d ON d.account_id = e.account_id AND d.order_id = e.order_id
+    WHERE e.recorded_at < p_to AND e.recorded_at <= p_cutoff
+    GROUP BY e.account_id, e.order_id
+)
+    SELECT 'Receipt', v.attempt_id, v.account_id, v.order_id, v.verified_at, 'Verified', v.amount_paise, v.currency,
+        'Provider', v.captured_at, v.capture_time_basis, NULL::text, NULL::timestamptz, o.shop_count
+    FROM public.verified_payments v
+    JOIN public.checkout_orders o ON o.account_id = v.account_id AND o.order_id = v.order_id
+    WHERE (p_account IS NULL OR v.account_id = p_account) AND v.currency = p_currency
+      AND v.verified_at >= p_from AND v.verified_at < p_to AND v.verified_at <= p_cutoff
+    UNION ALL
+    SELECT 'Receipt', m.receipt_id, m.account_id, m.order_id, m.verified_at, 'Verified', m.amount_paise, m.currency,
+        'Manual', m.received_at, 'ManualReceived', NULL, NULL, o.shop_count
+    FROM public.manual_payment_receipts m
+    JOIN public.checkout_orders o ON o.account_id = m.account_id AND o.order_id = m.order_id
+    WHERE (p_account IS NULL OR m.account_id = p_account) AND m.currency = p_currency
+      AND m.verified_at >= p_from AND m.verified_at < p_to AND m.verified_at <= p_cutoff
+    UNION ALL
+    SELECT 'Refund', f.refund_request_id, f.account_id, f.order_id, coalesce(f.confirmed_at, f.requested_at),
+        CASE WHEN f.confirmed_at IS NOT NULL THEN 'Confirmed' WHEN f.failed THEN 'Failed'
+            WHEN f.latest IS NOT NULL AND f.latest <> 'Reserved' THEN f.latest
+            WHEN f.sent THEN 'Unknown' WHEN f.decided_at IS NOT NULL THEN 'Reserved' ELSE 'Requested' END,
+        coalesce(f.approved_paise, f.requested_paise), f.currency, NULL, coalesce(f.decided_at, f.requested_at),
+        CASE WHEN f.decided_at IS NULL THEN 'RequestedAmount' ELSE 'ApprovedAmount' END, NULL, NULL, NULL
+    FROM refunds f
+    WHERE coalesce(f.confirmed_at, f.requested_at) >= p_from
+    UNION ALL
+    SELECT 'Order', d.order_id, d.account_id, d.order_id, d.accepted_at,
+        CASE WHEN coalesce(h.failed, false) THEN 'Failed'
+            WHEN h.claimed > coalesce(h.resumed, 0) THEN 'VerificationPending'
+            WHEN coalesce(h.started AND NOT h.session AND h.resumed IS NULL, false) THEN 'VerificationPending'
+            WHEN d.payable_until <= least(p_cutoff, p_to) THEN 'Expired' ELSE 'Open' END,
+        d.amount_paise, p_currency, NULL, d.payable_until, 'FrozenFullPrice', d.kind, d.payable_until, d.shop_count
+    FROM orders d
+    LEFT JOIN order_history h ON h.account_id = d.account_id AND h.order_id = d.order_id
+$$;
+
+
+--
+-- Name: billing_money_facts(uuid, uuid, uuid, text, timestamp with time zone, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.billing_money_facts(p_admin uuid, p_session uuid, p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone) RETURNS TABLE(fact_kind text, fact_id uuid, account_id uuid, order_id uuid, event_at timestamp with time zone, status text, amount_paise bigint, currency text, source text, provenance_at timestamp with time zone, provenance_basis text, order_kind text, expires_at timestamp with time zone, shop_count integer)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    PERFORM public.require_billing_money_reader(p_admin, p_session);
+    PERFORM set_config('app.billing_money_report', 'on', true);
+    RETURN QUERY SELECT * FROM public.billing_money_fact_rows(p_account, p_currency, p_from, p_to, p_cutoff);
+    PERFORM set_config('app.billing_money_report', '', true);
+END $$;
 
 
 --
@@ -256,55 +2115,6 @@ CREATE FUNCTION public.catalogue_manager_id() RETURNS uuid
       AND admin.deactivated_at IS NULL AND admin.mfa_enrolled_at IS NOT NULL
       AND admin.capabilities & 4 = 4
 $$;
-
-
---
--- Name: check_billing_active_owner(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.check_billing_active_owner() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    account uuid;
-BEGIN
-    IF TG_TABLE_NAME = 'billing_accounts' THEN
-        account := NEW.id;
-    ELSIF TG_OP = 'UPDATE' THEN
-        IF NEW.account_id <> OLD.account_id THEN
-            RAISE EXCEPTION 'Billing member account is immutable' USING ERRCODE = '23514';
-        END IF;
-        account := NEW.account_id;
-    ELSE
-        account := NEW.account_id;
-    END IF;
-    IF NOT EXISTS (SELECT FROM public.billing_account_members
-                   WHERE account_id = account AND role = 1 AND status = 1) THEN
-        RAISE EXCEPTION 'Billing account requires an active owner' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: check_billing_invitation_grant(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.check_billing_invitation_grant() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.billing_account_members m WHERE m.id = NEW.accepted_member_id
-            AND m.account_id = NEW.account_id AND m.merchant_user_id = NEW.invited_actor_id
-            AND m.role = 2 AND m.status = 1 AND m.revision = 1 AND m.created_at = NEW.accepted_at
-    ) THEN
-        RAISE EXCEPTION 'Billing invitation grant is missing' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
 
 
 --
@@ -450,79 +2260,6 @@ AND nullif(current_setting('app.entitlement_account_id', true), '') IS NULL AND 
         a.environment,a.configuration_version,a.payment_reference,a.order_reference,a.amount_paise,
         a.payment_amount_paise,a.currency,s.reservation_id IS NOT NULL,l.refund_reference,l.candidate_reference
     FROM leased l JOIN public.refund_attempts a USING(reservation_id) LEFT JOIN public.refund_sends s USING(reservation_id)
-$$;
-
-
---
--- Name: payment_fulfilments; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.payment_fulfilments (
-    account_id uuid NOT NULL,
-    order_id uuid NOT NULL,
-    attempt_id uuid,
-    term_id uuid NOT NULL,
-    policy_version text NOT NULL,
-    fulfilled_at timestamp with time zone NOT NULL,
-    manual_receipt_id uuid,
-    predecessor_term_id uuid,
-    payment_effective_at timestamp with time zone,
-    grace_days_included integer,
-    renewal_policy_version text,
-    CONSTRAINT payment_fulfilment_one_source CHECK (((attempt_id IS NULL) <> (manual_receipt_id IS NULL))),
-    CONSTRAINT payment_fulfilment_renewal_evidence CHECK ((((predecessor_term_id IS NULL) AND (payment_effective_at IS NULL) AND (grace_days_included IS NULL) AND (renewal_policy_version IS NULL)) OR ((predecessor_term_id IS NOT NULL) AND (payment_effective_at IS NOT NULL) AND (grace_days_included IS NOT NULL) AND (renewal_policy_version IS NOT NULL) AND (predecessor_term_id <> term_id)))),
-    CONSTRAINT payment_fulfilments_fulfilled_at_check CHECK (isfinite(fulfilled_at)),
-    CONSTRAINT payment_fulfilments_grace_days_included_check CHECK (((grace_days_included >= 0) AND (grace_days_included <= 7))),
-    CONSTRAINT payment_fulfilments_payment_effective_at_check CHECK (isfinite(payment_effective_at)),
-    CONSTRAINT payment_fulfilments_policy_version_check CHECK ((policy_version = 'payment-fulfilment/1'::text)),
-    CONSTRAINT payment_fulfilments_renewal_policy_version_check CHECK ((renewal_policy_version = 'renewal/1'::text))
-);
-
-ALTER TABLE ONLY public.payment_fulfilments FORCE ROW LEVEL SECURITY;
-
-
---
--- Name: complete_fresh_start(public.payment_fulfilments); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.complete_fresh_start(p public.payment_fulfilments) RETURNS boolean
-    LANGUAGE sql STABLE
-    SET search_path TO 'pg_catalog'
-    AS $$
-    SELECT CASE WHEN f.order_id IS NULL THEN h.order_id IS NULL AND q.snapshot->>'startRule' = 'PriorPaidThrough'
-        ELSE f.term_id = p.term_id AND f.ready_at = p.fulfilled_at
-            AND f.effective_at = coalesce(v.captured_at, r.received_at)
-            AND (h.order_id IS NULL OR (h.attempt_id IS NOT DISTINCT FROM p.attempt_id
-                AND h.manual_receipt_id IS NOT DISTINCT FROM p.manual_receipt_id
-                AND f.ready_at >= h.held_at AND (h.restriction IS NULL OR h.restriction = 'Unrestricted'
-                    OR h.restriction IN ('Trading', 'Security')
-                        AND coalesce(f.released_revision >= h.account_revision, false))))
-            AND t.period_ordinal = 0 AND t.billing_period = q.snapshot->>'period'
-            AND c.starts_at = (CASE WHEN q.snapshot->'freshStart' IS NULL
-                THEN date_trunc('second', f.ready_at)
-                ELSE date_trunc('second', f.ready_at) + CASE WHEN date_trunc('second', f.ready_at) = f.ready_at
-                    THEN interval '0 seconds' ELSE interval '1 second' END END)
-            AND t.anchor_local = c.starts_at AT TIME ZONE 'Asia/Kolkata'
-            AND c.ends_at = (t.anchor_local + CASE WHEN t.billing_period = 'Month'
-                THEN interval '1 month' ELSE interval '1 year' END) AT TIME ZONE 'Asia/Kolkata'
-            AND (CASE f.kind WHEN 'RestoredAccess' THEN q.snapshot->>'startRule' = 'RestoredAccess'
-                AND p.predecessor_term_id IS NOT NULL AND p.payment_effective_at = f.effective_at
-                WHEN 'TrialConversion' THEN q.snapshot->>'startRule' = 'Fulfilment' AND p.predecessor_term_id IS NULL
-                    AND (q.snapshot->'freshStart'->>'trialShopCount')::int > 0
-                ELSE q.snapshot->>'startRule' = 'Fulfilment' AND p.predecessor_term_id IS NULL
-                    AND coalesce((q.snapshot->'freshStart'->>'trialShopCount')::int, 0) = 0 END)
-            AND coalesce((q.snapshot->'freshStart'->>'trialShopCount')::int, 0) =
-                (SELECT count(*) FROM public.payment_trial_conversions x
-                WHERE x.account_id = p.account_id AND x.order_id = p.order_id AND x.paid_starts_at = c.starts_at)
-        END
-    FROM public.checkout_orders q
-    JOIN public.subscription_term_facts t ON t.account_id = p.account_id AND t.term_id = p.term_id
-    JOIN public.subscription_coverage_terms c ON c.account_id = p.account_id AND c.term_id = p.term_id
-    LEFT JOIN public.paid_fresh_starts f ON f.account_id = q.account_id AND f.order_id = q.order_id
-    LEFT JOIN public.payment_restoration_holds h ON h.account_id = q.account_id AND h.order_id = q.order_id
-    LEFT JOIN public.verified_payments v ON v.attempt_id = p.attempt_id
-    LEFT JOIN public.manual_payment_receipts r ON r.receipt_id = p.manual_receipt_id
-    WHERE q.account_id = p.account_id AND q.order_id = p.order_id
 $$;
 
 
@@ -881,6 +2618,91 @@ $$;
 
 
 --
+-- Name: due_notice_email_candidates(timestamp with time zone, timestamp with time zone, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.due_notice_email_candidates(p_due timestamp with time zone, p_clock timestamp with time zone, p_limit integer) RETURNS TABLE(id uuid, account_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+    SELECT c.id, c.account_id
+    FROM (
+        (SELECT d.id, d.account_id, d.lease_expires_at AS ready_at FROM public.notification_email_deliveries d
+         WHERE d.state IN ('Sending','Leased') AND d.lease_expires_at <= p_clock
+         ORDER BY d.lease_expires_at, d.id LIMIT least(greatest(p_limit, 0), 32))
+        UNION ALL
+        (SELECT d.id, d.account_id, d.next_attempt_at FROM public.notification_email_deliveries d
+         WHERE d.state = 'RetryPending' AND d.next_attempt_at <= p_clock AND d.due_at <= p_due
+         ORDER BY d.next_attempt_at, d.id LIMIT least(greatest(p_limit, 0), 32))
+        UNION ALL
+        (SELECT d.id, d.account_id, d.due_at FROM public.notification_email_deliveries d
+         WHERE d.state = 'Pending' AND d.due_at <= p_due
+         ORDER BY d.due_at, d.id LIMIT least(greatest(p_limit, 0), 32))
+    ) c
+    WHERE coalesce(public.notification_planner_context(NULL)
+        AND current_setting('app.notice_email_worker', true) = 'on', false)
+    ORDER BY c.ready_at, c.id
+    LIMIT least(greatest(p_limit, 0), 32)
+$$;
+
+
+--
+-- Name: due_notification_planning(timestamp with time zone, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.due_notification_planning(p_now timestamp with time zone, p_after_account uuid, p_limit integer) RETURNS TABLE(account_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+    SELECT DISTINCT t.account_id
+    FROM public.subscription_coverage_terms t
+    LEFT JOIN public.subscription_term_facts f
+        ON f.account_id = t.account_id AND f.term_id = t.term_id
+    LEFT JOIN public.trial_history h
+        ON h.account_id = t.account_id AND h.term_id = t.term_id
+    LEFT JOIN LATERAL (
+        SELECT e.ends_at
+        FROM public.trial_extensions e
+        WHERE e.account_id = h.account_id AND e.shop_id = h.shop_id
+        ORDER BY e.revision DESC
+        LIMIT 1
+    ) ext ON true
+    LEFT JOIN public.payment_trial_conversions x
+        ON x.account_id = h.account_id AND x.shop_id = h.shop_id
+    LEFT JOIN public.complimentary_grants g
+        ON g.account_id = t.account_id AND g.term_id = t.term_id
+    WHERE (p_after_account IS NULL OR t.account_id > p_after_account)
+      AND g.grant_id IS NULL
+      AND NOT EXISTS (
+          SELECT FROM public.operational_closures oc
+          WHERE oc.account_id = t.account_id AND oc.shop_id IS NULL
+      )
+      AND (
+          (f.basis = 'Paid'
+              AND t.ends_at + interval '7 days' >= p_now
+              AND NOT EXISTS (
+                  SELECT FROM public.payment_fulfilments pf
+                  WHERE pf.account_id = t.account_id
+                    AND pf.predecessor_term_id = t.term_id
+                    AND pf.fulfilled_at <= p_now
+                    AND NOT EXISTS (
+                        SELECT FROM public.paid_fresh_starts pfs
+                        WHERE pfs.account_id = pf.account_id
+                          AND pfs.order_id = pf.order_id
+                          AND pfs.kind = 'RestoredAccess'
+                    )
+              ))
+          OR (h.term_id IS NOT NULL
+              AND COALESCE(ext.ends_at, t.ends_at) > p_now
+              AND (x.paid_starts_at IS NULL OR x.paid_starts_at > p_now))
+      )
+      AND public.notification_planner_context(NULL)
+    ORDER BY t.account_id
+    LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100)
+$$;
+
+
+--
 -- Name: due_scheduled_capacity_reductions(timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -915,6 +2737,334 @@ AND nullif(current_setting('app.billing_account_id', true), '') IS NULL
 AND nullif(current_setting('app.entitlement_account_id', true), '') IS NULL
     ORDER BY a.cutover_at,a.transfer_id LIMIT 20
 $$;
+
+
+--
+-- Name: finance_attention_fact_rows(uuid, text, timestamp with time zone, text, interval); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.finance_attention_fact_rows(p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval) RETURNS TABLE(item_kind text, item_id uuid, account_id uuid, order_id uuid, attempt_id uuid, case_id uuid, refund_request_id uuid, source_at timestamp with time zone, due_at timestamp with time zone, status text, detail text, amount_paise bigint, currency text)
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+    WITH attempt_events AS (
+    SELECT
+        e.attempt_id,
+        bool_or(e.kind = 'CheckoutFailed') AS failed,
+        max(e.sequence) FILTER (WHERE e.kind = 'VerificationRequested') AS claim_seq,
+        max(e.recorded_at) FILTER (WHERE e.kind = 'VerificationRequested') AS claim_at,
+        max(e.sequence) FILTER (WHERE e.kind = 'ResumeConfirmed') AS resume_seq
+    FROM public.payment_events e
+    WHERE (p_kind IS NULL OR p_kind = 'UnknownCapture')
+      AND (p_account IS NULL OR e.account_id = p_account)
+    GROUP BY e.attempt_id
+),
+unknown_captures AS (
+    SELECT
+        a.attempt_id,
+        a.account_id,
+        a.order_id,
+        a.amount_paise,
+        a.currency,
+        CASE
+            WHEN rt.kind = 'Unavailable' THEN 'RoutingUnavailable'
+            WHEN s.attempt_id IS NULL THEN 'SessionUnknown'
+            ELSE 'VerificationPending'
+        END AS status,
+        CASE
+            WHEN rt.kind = 'Unavailable' THEN rt.reason
+            ELSE NULL::text
+        END AS detail,
+        CASE
+            WHEN rt.kind = 'Unavailable' THEN rt.recorded_at
+            WHEN coalesce(ev.claim_seq, 0) > coalesce(ev.resume_seq, 0) THEN ev.claim_at
+            ELSE a.created_at
+        END AS source_at
+    FROM public.payment_attempts a
+    LEFT JOIN public.payment_attempt_sessions s
+        ON s.account_id = a.account_id AND s.attempt_id = a.attempt_id
+    LEFT JOIN attempt_events ev ON ev.attempt_id = a.attempt_id
+    LEFT JOIN LATERAL (
+        SELECT r.kind, r.reason, r.recorded_at
+        FROM public.payment_routing_events r
+        WHERE r.attempt_id = a.attempt_id
+        ORDER BY r.sequence DESC
+        LIMIT 1
+    ) rt ON true
+    WHERE (p_kind IS NULL OR p_kind = 'UnknownCapture')
+      AND (p_account IS NULL OR a.account_id = p_account)
+      AND NOT coalesce(ev.failed, false)
+      AND NOT EXISTS (
+          SELECT FROM public.verified_payments v
+          WHERE v.attempt_id = a.attempt_id
+      )
+      AND (
+          rt.kind = 'Unavailable'
+          OR (s.attempt_id IS NULL AND coalesce(ev.resume_seq, 0) = 0)
+          OR coalesce(ev.claim_seq, 0) > coalesce(ev.resume_seq, 0)
+      )
+),
+    unmatched_cases AS (
+    SELECT
+        c.case_id,
+        c.account_id,
+        c.order_id,
+        c.attempt_id,
+        c.observed_at,
+        c.observed_amount_paise,
+        c.observed_currency,
+        c.classification,
+        CASE
+            WHEN d.disposition = 'RefundReviewPending' THEN 'RefundReviewPending'
+            ELSE 'NeedsReview'
+        END AS status
+    FROM public.unmatched_payments c
+    LEFT JOIN public.payment_review_decisions d
+        ON d.account_id = c.account_id AND d.case_id = c.case_id
+    WHERE (p_kind IS NULL OR p_kind = 'UnmatchedMoney')
+      AND (p_account IS NULL OR c.account_id = p_account)
+      AND coalesce(d.disposition, '') NOT IN ('NoAccessDecisionRecorded', 'AcceptedTermsRecovered')
+      AND NOT (
+          d.case_id IS NULL
+          AND (
+              (
+                  c.attempt_id IS NOT NULL
+                  AND EXISTS (
+                      SELECT FROM public.verified_payments v
+                      WHERE v.account_id = c.account_id
+                        AND v.order_id = c.order_id
+                        AND v.attempt_id = c.attempt_id
+                        AND v.provider_id = c.provider_id
+                        AND v.provider_account_id = c.receiving_account_id
+                        AND v.environment = c.environment
+                        AND v.provider_payment_reference = c.provider_payment_reference
+                  )
+                  AND (
+                      EXISTS (
+                          SELECT FROM public.payment_fulfilments pf
+                          WHERE pf.account_id = c.account_id
+                            AND pf.order_id = c.order_id
+                            AND pf.attempt_id = c.attempt_id
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.capacity_increases ci
+                          WHERE ci.account_id = c.account_id
+                            AND ci.order_id = c.order_id
+                            AND ci.attempt_id = c.attempt_id
+                            AND ci.state = 'Applied'
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.scheduled_capacity_reductions sr
+                          WHERE sr.account_id = c.account_id
+                            AND sr.order_id = c.order_id
+                            AND sr.attempt_id = c.attempt_id
+                            AND sr.state IN ('Funded', 'Applying', 'Applied')
+                      )
+                  )
+              )
+              OR (
+                  c.manual_receipt_id IS NOT NULL
+                  AND (
+                      EXISTS (
+                          SELECT FROM public.payment_fulfilments pf
+                          WHERE pf.account_id = c.account_id
+                            AND pf.order_id = c.order_id
+                            AND pf.manual_receipt_id = c.manual_receipt_id
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.capacity_increases ci
+                          WHERE ci.account_id = c.account_id
+                            AND ci.order_id = c.order_id
+                            AND ci.receipt_id = c.manual_receipt_id
+                            AND ci.state = 'Applied'
+                      )
+                      OR EXISTS (
+                          SELECT FROM public.scheduled_capacity_reductions sr
+                          WHERE sr.account_id = c.account_id
+                            AND sr.order_id = c.order_id
+                            AND sr.receipt_id = c.manual_receipt_id
+                            AND sr.state IN ('Funded', 'Applying', 'Applied')
+                      )
+                  )
+              )
+          )
+      )
+      AND NOT (
+          d.disposition = 'RefundReviewPending'
+          AND c.attempt_id IS NOT NULL
+          AND EXISTS (
+              SELECT FROM public.verified_payments v
+              WHERE v.account_id = c.account_id
+                AND v.order_id = c.order_id
+                AND v.attempt_id = c.attempt_id
+                AND v.provider_id = c.provider_id
+                AND v.provider_account_id = c.receiving_account_id
+                AND v.environment = c.environment
+                AND v.provider_payment_reference = c.provider_payment_reference
+          )
+          AND EXISTS (
+              SELECT FROM public.refund_approvals ra
+              JOIN public.refund_work rw ON rw.reservation_id = ra.reservation_id
+              WHERE ra.account_id = c.account_id
+                AND ra.order_id = c.order_id
+                AND ra.attempt_id = c.attempt_id
+                AND rw.state = 'Confirmed'
+          )
+      )
+),
+    refund_attention AS (
+    SELECT
+        t.refund_request_id,
+        t.account_id,
+        t.order_id,
+        t.attempt_id,
+        t.amount_paise,
+        t.currency,
+        CASE
+            WHEN w.state = 'Failed' THEN 'Failed'
+            ELSE 'Unknown'
+        END AS status,
+        w.reason AS detail,
+        coalesce(w.last_check, s.started_at, a.decided_at) AS source_at
+    FROM public.refund_work w
+    JOIN public.refund_attempts t ON t.reservation_id = w.reservation_id
+    JOIN public.refund_approvals a ON a.reservation_id = w.reservation_id
+    LEFT JOIN public.refund_sends s ON s.reservation_id = w.reservation_id
+    WHERE (p_kind IS NULL OR p_kind = 'RefundAttention')
+      AND (p_account IS NULL OR t.account_id = p_account)
+      AND (
+          w.state IN ('Unknown', 'Failed')
+          OR (w.state = 'Reserved' AND s.reservation_id IS NOT NULL)
+      )
+),
+    missing_invoices AS (
+    SELECT
+        pc.account_id,
+        pc.order_id,
+        min(pc.issued_at) AS first_issued_at,
+        o.amount_paise,
+        coalesce(o.snapshot->>'currency', 'INR') AS currency,
+        CASE
+            WHEN p_policy_status = 'Configured' AND p_invoice_target IS NOT NULL
+                THEN min(pc.issued_at) + p_invoice_target
+            ELSE NULL::timestamptz
+        END AS due_at,
+        CASE
+            WHEN p_policy_status = 'Configured' AND p_invoice_target IS NOT NULL
+                THEN CASE
+                    WHEN p_evaluated_at >= min(pc.issued_at) + p_invoice_target THEN 'Due'
+                    ELSE 'WithinTarget'
+                END
+            WHEN p_policy_status = 'Invalid' THEN 'TargetInvalid'
+            ELSE 'TargetNotConfigured'
+        END AS status
+    FROM public.payment_confirmations pc
+    JOIN public.checkout_orders o
+        ON o.account_id = pc.account_id AND o.order_id = pc.order_id
+    WHERE (p_kind IS NULL OR p_kind = 'MissingInvoice')
+      AND (p_account IS NULL OR pc.account_id = p_account)
+      AND NOT EXISTS (
+          SELECT FROM public.billing_document_versions d
+          WHERE d.account_id = pc.account_id
+            AND d.order_id = pc.order_id
+            AND d.kind = 'AccountingInvoice'
+      )
+    GROUP BY pc.account_id, pc.order_id, o.amount_paise, coalesce(o.snapshot->>'currency', 'INR')
+)
+    SELECT
+        'UnknownCapture'::text,
+        u.attempt_id,
+        u.account_id,
+        u.order_id,
+        u.attempt_id,
+        NULL::uuid,
+        NULL::uuid,
+        u.source_at,
+        NULL::timestamptz,
+        u.status,
+        u.detail,
+        u.amount_paise,
+        u.currency
+    FROM unknown_captures u
+    WHERE p_kind IS NULL OR p_kind = 'UnknownCapture'
+    UNION ALL
+    SELECT
+        'UnmatchedMoney'::text,
+        m.case_id,
+        m.account_id,
+        m.order_id,
+        m.attempt_id,
+        m.case_id,
+        NULL::uuid,
+        m.observed_at,
+        NULL::timestamptz,
+        m.status,
+        m.classification,
+        m.observed_amount_paise,
+        m.observed_currency
+    FROM unmatched_cases m
+    WHERE p_kind IS NULL OR p_kind = 'UnmatchedMoney'
+    UNION ALL
+    SELECT
+        'RefundAttention'::text,
+        r.refund_request_id,
+        r.account_id,
+        r.order_id,
+        r.attempt_id,
+        NULL::uuid,
+        r.refund_request_id,
+        r.source_at,
+        NULL::timestamptz,
+        r.status,
+        r.detail,
+        r.amount_paise,
+        r.currency
+    FROM refund_attention r
+    WHERE p_kind IS NULL OR p_kind = 'RefundAttention'
+    UNION ALL
+    SELECT
+        'MissingInvoice'::text,
+        i.order_id,
+        i.account_id,
+        i.order_id,
+        NULL::uuid,
+        NULL::uuid,
+        NULL::uuid,
+        i.first_issued_at,
+        i.due_at,
+        i.status,
+        NULL::text,
+        i.amount_paise,
+        i.currency
+    FROM missing_invoices i
+    WHERE p_kind IS NULL OR p_kind = 'MissingInvoice'
+$$;
+
+
+--
+-- Name: finance_attention_facts(uuid, uuid, uuid, text, timestamp with time zone, text, interval); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.finance_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval) RETURNS TABLE(item_kind text, item_id uuid, account_id uuid, order_id uuid, attempt_id uuid, case_id uuid, refund_request_id uuid, source_at timestamp with time zone, due_at timestamp with time zone, status text, detail text, amount_paise bigint, currency text)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+BEGIN
+    PERFORM public.require_billing_money_reader(p_admin, p_session);
+    PERFORM set_config('app.billing_money_report', 'on', true);
+    BEGIN
+        RETURN QUERY SELECT * FROM public.finance_attention_fact_rows(
+            p_account,
+            p_kind,
+            p_evaluated_at,
+            p_policy_status,
+            p_invoice_target);
+    EXCEPTION WHEN OTHERS THEN
+        PERFORM set_config('app.billing_money_report', '', true);
+        RAISE;
+    END;
+    PERFORM set_config('app.billing_money_report', '', true);
+END $$;
 
 
 --
@@ -1069,450 +3219,6 @@ END $$;
 
 
 --
--- Name: guard_billing_document_supersession(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_billing_document_supersession() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    parent public.billing_document_versions%ROWTYPE;
-BEGIN
-    IF NEW.version_number = 1 THEN
-        RETURN NULL;
-    END IF;
-    SELECT * INTO parent
-    FROM public.billing_document_versions p
-    WHERE p.account_id = NEW.account_id AND p.version_id = NEW.supersedes_version_id;
-    IF NOT FOUND THEN
-        RETURN NULL;
-    END IF;
-    IF parent.order_id <> NEW.order_id
-        OR parent.document_id <> NEW.document_id
-        OR parent.kind <> NEW.kind
-        OR parent.version_number <> NEW.version_number - 1 THEN
-        RAISE EXCEPTION 'Superseding billing document predecessor mismatch' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END;
-$$;
-
-
---
--- Name: guard_billing_invitation_transition(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_billing_invitation_transition() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF OLD.revision <> 1 OR NEW.revision <> 2 OR
-        (OLD.id, OLD.account_id, OLD.invited_actor_id, OLD.issuer_actor_id, OLD.issuer_revision,
-            OLD.account_name, OLD.proof_hash, OLD.created_at, OLD.expires_at)
-        IS DISTINCT FROM
-        (NEW.id, NEW.account_id, NEW.invited_actor_id, NEW.issuer_actor_id, NEW.issuer_revision,
-            NEW.account_name, NEW.proof_hash, NEW.created_at, NEW.expires_at) THEN
-        RAISE EXCEPTION 'Invalid billing invitation transition' USING ERRCODE = '55000';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_capacity_increase(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_capacity_increase() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF TG_OP='INSERT' THEN
-        IF NOT EXISTS (SELECT FROM public.capacity_change_quotes q JOIN public.checkout_orders o
-            ON o.account_id=q.account_id AND o.order_id=q.quote_id
-            JOIN public.entitlement_messages e ON e.event_id=NEW.reserve_event AND e.account_id=q.account_id
-            WHERE q.quote_id=NEW.order_id AND q.account_id=NEW.account_id AND q.term_id=NEW.term_id AND q.outcome='Payable'
-                AND q.snapshot_hash=o.snapshot->'increase'->>'quoteHash' AND q.amount_paise=o.amount_paise
-                AND NEW.target_revision-1=(o.snapshot->'increase'->>'sourceRevision')::bigint
-                AND NEW.capacity=q.target_capacity AND NEW.members=q.target_member_allowance AND NEW.gross=q.target_gross_paise
-                AND NEW.plan_version=q.target_plan_version_id AND e.kind='CapacityReserve'
-                AND convert_from(e.payload,'UTF8')::jsonb @> jsonb_build_object('orderId',NEW.order_id,
-                    'termId',NEW.term_id,'accountId',NEW.account_id,'targetRevision',NEW.target_revision,
-                    'capacity',NEW.capacity,'members',NEW.members,'phase',e.kind)
-                AND (EXISTS (SELECT FROM public.verified_payments v WHERE v.attempt_id=NEW.attempt_id
-                    AND v.order_id=o.order_id AND v.account_id=o.account_id AND v.amount_paise=q.amount_paise)
-                 OR EXISTS (SELECT FROM public.manual_payment_receipts r WHERE r.receipt_id=NEW.receipt_id
-                    AND r.account_id=o.account_id AND r.order_id=o.order_id AND r.amount_paise=q.amount_paise))) THEN
-            RAISE EXCEPTION 'Capacity increase requires its verified order' USING ERRCODE='23514';
-        END IF;
-    ELSIF OLD.state<>'Pending' OR (to_jsonb(NEW)-'state'-'reason'-'consume_event') IS DISTINCT FROM
-        (to_jsonb(OLD)-'state'-'reason'-'consume_event') OR OLD.consume_event IS NOT NULL AND
-        NEW.consume_event IS DISTINCT FROM OLD.consume_event OR NEW.state='Applied' AND NEW.consume_event IS NULL THEN
-        RAISE EXCEPTION 'Capacity receipt conflicts with original operation' USING ERRCODE='23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_capacity_quote(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_capacity_quote() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE named bigint;
-DECLARE hash text;
-BEGIN
-    SELECT count(*), encode(sha256(convert_to(string_agg(s.shop_id::text, ',' ORDER BY s.shop_id), 'UTF8')), 'hex')
-    INTO named, hash FROM public.capacity_change_quote_shops s
-    WHERE s.account_id = NEW.account_id AND s.quote_id = NEW.quote_id AND s.replay_id = NEW.replay_id;
-    IF NEW.actor_id IS DISTINCT FROM nullif(current_setting('app.billing_actor_id', true), '')::uuid OR named <> NEW.shop_count OR hash IS DISTINCT FROM NEW.shop_hash
-        OR (SELECT count(*) FROM public.capacity_change_quote_shops s
-            WHERE s.account_id = NEW.account_id AND s.quote_id = NEW.quote_id) <> named
-        OR NOT EXISTS (SELECT FROM public.subscription_coverage_terms t
-            LEFT JOIN public.trial_history h ON h.account_id = t.account_id AND h.term_id = t.term_id
-            LEFT JOIN LATERAL (SELECT e.ends_at FROM public.trial_extensions e
-                WHERE e.account_id = h.account_id AND e.shop_id = h.shop_id ORDER BY e.revision DESC LIMIT 1) e ON true
-            WHERE t.account_id = NEW.account_id AND t.term_id = NEW.term_id AND coalesce((SELECT i.capacity FROM public.capacity_increases i WHERE i.account_id=t.account_id AND i.term_id=t.term_id
-    AND i.state='Applied' ORDER BY i.target_revision DESC LIMIT 1),t.capacity) = NEW.prior_capacity
-                AND t.starts_at = NEW.interval_starts_at AND coalesce(e.ends_at, t.ends_at) = NEW.paid_through)
-        OR EXISTS (SELECT FROM public.payment_fulfilments f
-            WHERE f.account_id = NEW.account_id AND f.predecessor_term_id = NEW.term_id)
-        OR EXISTS (SELECT FROM public.payment_trial_conversions c
-            WHERE c.account_id = NEW.account_id AND c.trial_term_id = NEW.term_id)
-        OR EXISTS (SELECT FROM public.capacity_change_quote_shops s
-            JOIN public.shop_affiliations a ON a.account_id = s.account_id AND a.shop_id = s.shop_id
-                AND a.request_id = s.affiliation_request_id
-            WHERE s.account_id = NEW.account_id AND s.quote_id = NEW.quote_id AND NOT (
-                a.term_id IS NOT DISTINCT FROM NEW.term_id
-                OR EXISTS (SELECT FROM public.payment_fulfilment_shops p WHERE p.account_id = s.account_id
-                    AND p.term_id = NEW.term_id AND p.shop_id = s.shop_id
-                    AND p.affiliation_request_id = s.affiliation_request_id)
-                OR (a.term_id IS NULL AND EXISTS (SELECT FROM public.trial_history h
-                    WHERE h.account_id = s.account_id AND h.term_id = NEW.term_id AND h.shop_id = s.shop_id))))
-        OR (NEW.snapshot->>'accountId')::uuid IS DISTINCT FROM NEW.account_id
-        OR (NEW.snapshot->>'quoteId')::uuid IS DISTINCT FROM NEW.quote_id
-        OR (NEW.snapshot->>'termId')::uuid IS DISTINCT FROM NEW.term_id
-        OR NEW.snapshot->>'outcome' IS DISTINCT FROM NEW.outcome
-        OR (NEW.snapshot->>'amountPaise')::bigint IS DISTINCT FROM NEW.amount_paise
-        OR (NEW.snapshot->>'purchasedGrossPaise')::bigint IS DISTINCT FROM NEW.purchased_gross_paise
-        OR (NEW.snapshot->>'targetGrossPaise')::bigint IS DISTINCT FROM NEW.target_gross_paise
-        OR (NEW.snapshot->>'priorCapacity')::int IS DISTINCT FROM NEW.prior_capacity
-        OR (NEW.snapshot->>'targetCapacity')::int IS DISTINCT FROM NEW.target_capacity
-        OR (NEW.snapshot->>'shopCount')::int IS DISTINCT FROM NEW.shop_count
-        OR NEW.snapshot->>'shopHash' IS DISTINCT FROM NEW.shop_hash
-        OR NEW.snapshot->>'snapshotHash' IS DISTINCT FROM NEW.snapshot_hash
-        OR NEW.snapshot->>'currency' IS DISTINCT FROM 'INR'
-        OR (NEW.snapshot->>'createdAt')::timestamptz IS DISTINCT FROM NEW.created_at
-        OR (NEW.snapshot->>'expiresAt')::timestamptz IS DISTINCT FROM NEW.expires_at THEN
-        RAISE EXCEPTION 'Capacity quote must contain complete coherent evidence' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_capacity_quote_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_capacity_quote_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.capacity_change_quotes q WHERE q.account_id = NEW.account_id AND q.quote_id = NEW.quote_id)
-        OR NOT EXISTS (SELECT FROM public.shop_affiliations a
-            WHERE a.account_id = NEW.account_id AND a.shop_id = NEW.shop_id
-                AND a.request_id = NEW.affiliation_request_id AND a.shop_name = NEW.shop_name) THEN
-        RAISE EXCEPTION 'Capacity quote shop must be affiliated and inserted before its quote' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_catalogue_draft_version(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_catalogue_draft_version() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    old_facts jsonb := to_jsonb(OLD) - ARRAY['status', 'revision', 'updated_at', 'updated_by_admin_id'];
-    new_facts jsonb := to_jsonb(NEW) - ARRAY['status', 'revision', 'updated_at', 'updated_by_admin_id'];
-    plan_key uuid := (new_facts ->> 'plan_id')::uuid;
-    plan_kind integer;
-BEGIN
-    IF NEW.revision <> OLD.revision + 1 OR NEW.updated_at < OLD.updated_at OR
-        ROW(NEW.id, NEW.version_number, NEW.created_at, NEW.created_by_admin_id, NEW.source, NEW.source_version_id,
-            NEW.source_expected_version, plan_key)
-        IS DISTINCT FROM
-        ROW(OLD.id, OLD.version_number, OLD.created_at, OLD.created_by_admin_id, OLD.source, OLD.source_version_id,
-            OLD.source_expected_version, (old_facts ->> 'plan_id')::uuid) THEN
-        RAISE EXCEPTION 'A catalogue version keeps its identity' USING ERRCODE = '55000';
-    END IF;
-    IF OLD.status = 1 AND NEW.status = 1 THEN RETURN NEW; END IF;
-    IF old_facts IS DISTINCT FROM new_facts OR NOT (
-        (OLD.status = 1 AND NEW.status = 2) OR (OLD.status = 2 AND NEW.status = 3)) THEN
-        RAISE EXCEPTION 'Published catalogue facts are immutable' USING ERRCODE = '55000';
-    END IF;
-    IF NEW.status = 3 THEN RETURN NEW; END IF;
-    IF NEW.source = 0 OR NOT EXISTS (
-        SELECT FROM public.catalogue_publications publication
-        JOIN public.catalogue_preparations prepared USING (admin_id, operation_key)
-        WHERE publication.version_id = NEW.id AND prepared.version_id = NEW.id
-            AND prepared.plan_id IS NOT DISTINCT FROM plan_key AND prepared.expected_version = OLD.revision
-            AND publication.admin_id = NEW.updated_by_admin_id AND publication.published_at = NEW.updated_at
-            AND (plan_key IS NULL OR EXISTS (
-                SELECT FROM public.trial_policy_versions trial
-                WHERE trial.id = prepared.trial_policy_version_id AND trial.status = 2
-                    AND trial.source = NEW.source))) THEN
-        RAISE EXCEPTION 'Publication requires matching confirmation evidence' USING ERRCODE = '55000';
-    END IF;
-    IF plan_key IS NULL THEN
-        IF NEW.active_member_cap IS NULL OR NEW.max_concurrent_trial_shops IS NULL OR NEW.trial_terms_version IS NULL THEN
-            RAISE EXCEPTION 'Publication requires complete trial terms' USING ERRCODE = '55000';
-        END IF;
-    ELSE
-        SELECT kind INTO STRICT plan_kind FROM public.plans WHERE id = plan_key;
-        IF NEW.included_shops IS NULL OR NEW.members_per_shop IS NULL OR NEW.extra_shops_offered IS NULL
-            OR NEW.customer_terms_version IS NULL OR NEW.refund_policy_version IS NULL
-            OR (plan_kind = 3 AND (NEW.negotiation_reason IS NULL OR
-                (NEW.monthly_price_paise IS NULL AND NEW.annual_price_paise IS NULL)))
-            OR (plan_kind IN (1, 2) AND (NEW.monthly_price_paise IS NULL OR NEW.annual_price_paise IS NULL))
-            OR (plan_kind = 1 AND (NEW.included_shops <> 1 OR NEW.extra_shops_offered))
-            OR (plan_kind = 2 AND NEW.included_shops < 2)
-            OR (plan_kind = 3 AND NEW.extra_shops_offered)
-            OR (NEW.extra_shops_offered AND
-                (NEW.extra_shop_monthly_price_paise IS NULL OR NEW.extra_shop_annual_price_paise IS NULL)) THEN
-            RAISE EXCEPTION 'Publication requires complete plan terms' USING ERRCODE = '55000';
-        END IF;
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_catalogue_version_insert(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_catalogue_version_insert() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-DECLARE
-    plan_key uuid := (to_jsonb(NEW) ->> 'plan_id')::uuid;
-    valid_source boolean;
-BEGIN
-    IF NEW.status IN (2, 3) THEN
-        RAISE EXCEPTION 'A new catalogue version begins as a draft' USING ERRCODE = '55000';
-    END IF;
-    IF NEW.source_version_id IS NULL THEN RETURN NEW; END IF;
-
-    IF plan_key IS NULL THEN
-        SELECT EXISTS (SELECT FROM public.trial_policy_versions source_version
-            WHERE source_version.id = NEW.source_version_id AND source_version.status IN (2, 3)
-                AND source_version.revision = NEW.source_expected_version AND source_version.source = NEW.source
-                AND source_version.version_number < NEW.version_number) INTO valid_source;
-    ELSE
-        SELECT EXISTS (SELECT FROM public.plan_versions source_version
-            WHERE source_version.id = NEW.source_version_id AND source_version.plan_id = plan_key AND source_version.status IN (2, 3)
-                AND source_version.revision = NEW.source_expected_version AND source_version.source = NEW.source
-                AND source_version.version_number < NEW.version_number) INTO valid_source;
-    END IF;
-    IF NOT valid_source THEN
-        RAISE EXCEPTION 'A successor retains its published source' USING ERRCODE = '55000';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_checkout_acceptance(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_checkout_acceptance() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.actor_id IS DISTINCT FROM nullif(current_setting('app.billing_actor_id', true), '')::uuid OR NOT EXISTS (
-        SELECT FROM public.checkout_orders q
-        JOIN public.billing_account_members m ON m.account_id = q.account_id AND m.merchant_user_id = NEW.actor_id
-        JOIN public.merchant_billing_delegation_uses u ON u.replay_id = NEW.replay_id AND u.account_id = q.account_id
-        WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id
-            AND m.role IN (1, 2) AND m.status = 1 AND m.revision = NEW.membership_revision
-            AND u.action = 'billing.checkout.accept' AND u.actor_id = NEW.actor_id AND u.request_id = NEW.request_id
-            AND q.created_at <= NEW.accepted_at AND NEW.accepted_at < q.expires_at
-            AND q.quote_revision = NEW.quote_revision AND q.snapshot_hash = NEW.snapshot_hash
-            AND q.snapshot->>'customerTermsVersion' = NEW.customer_terms_version
-            AND q.snapshot->>'refundPolicyVersion' = NEW.refund_policy_version) THEN
-        RAISE EXCEPTION 'Checkout acceptance must match retained quote and live billing authority' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_checkout_order(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_checkout_order() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE named bigint;
-DECLARE hash text;
-DECLARE reduction_id uuid;
-DECLARE replacement public.coverage_replacements%ROWTYPE;
-BEGIN
-    IF NEW.snapshot->'replacement' IS NOT NULL THEN
-        SELECT * INTO STRICT replacement FROM public.coverage_replacements r
-        WHERE r.account_id=NEW.account_id AND r.term_id=NEW.term_id AND r.state='Scheduled'
-            AND r.replacement_id=(NEW.snapshot->'replacement'->>'replacementId')::uuid
-            AND r.outgoing_shop_id=(NEW.snapshot->'replacement'->>'outgoingShopId')::uuid
-            AND r.incoming_shop_id=(NEW.snapshot->'replacement'->>'incomingShopId')::uuid
-            AND r.incoming_affiliation_id=(NEW.snapshot->'replacement'->>'incomingAffiliationId')::uuid
-            AND r.consent_event=(NEW.snapshot->'replacement'->>'consentEvent')::uuid
-            AND r.effective_at=(NEW.snapshot->>'previewStartsAt')::timestamptz
-            AND r.capacity=(NEW.snapshot->>'capacity')::int AND r.member_allowance=(NEW.snapshot->>'membersPerShop')::int
-            AND NEW.snapshot->>'startRule'='PriorPaidThrough' AND NEW.snapshot->'reduction' IS NULL
-            AND EXISTS(SELECT FROM public.checkout_order_shops s WHERE s.order_id=NEW.order_id AND s.shop_id=r.incoming_shop_id)
-            AND NOT EXISTS(SELECT FROM public.checkout_order_shops s WHERE s.order_id=NEW.order_id AND s.shop_id=r.outgoing_shop_id);
-    END IF;
-    reduction_id := (NEW.snapshot->'reduction'->>'scheduleId')::uuid;
-    SELECT count(*), encode(sha256(convert_to(string_agg(s.shop_id::text, ',' ORDER BY s.shop_id), 'UTF8')), 'hex')
-    INTO named, hash
-    FROM public.checkout_order_shops s JOIN public.current_shop_affiliations a
-        ON a.request_id = s.affiliation_request_id
-    WHERE s.account_id = NEW.account_id AND s.order_id = NEW.order_id AND s.replay_id = NEW.replay_id
-        AND a.applied_at <= NEW.created_at
-        AND ((s.shop_id=replacement.incoming_shop_id AND s.affiliation_request_id=replacement.incoming_affiliation_id)
-            OR (NEW.term_id IS NULL AND (a.term_id IS NULL OR EXISTS (
-                SELECT FROM public.paid_slot_handoffs h WHERE h.account_id = a.account_id AND h.term_id = a.term_id
-                    AND h.outgoing_shop_id = a.shop_id AND h.cutover_at <= NEW.created_at)))
-            OR (NEW.term_id IS NOT NULL AND EXISTS (
-                SELECT FROM public.term_effective_roster(NEW.account_id, NEW.term_id, NULL) er
-                WHERE er.shop_id = s.shop_id AND er.affiliation_request_id = s.affiliation_request_id)));
-    IF NEW.actor_id IS DISTINCT FROM nullif(current_setting('app.billing_actor_id', true), '')::uuid
-        OR named <> NEW.shop_count OR hash IS DISTINCT FROM NEW.shop_hash
-        OR (SELECT count(*) FROM public.checkout_order_shops s
-            WHERE s.account_id = NEW.account_id AND s.order_id = NEW.order_id) <> named
-        OR (NEW.term_id IS NOT NULL AND reduction_id IS NULL AND (SELECT count(*)
-            FROM public.term_effective_roster(NEW.account_id, NEW.term_id, NULL)) <> named)
-        OR (reduction_id IS NOT NULL AND (NEW.term_id IS NULL OR NOT EXISTS (
-            SELECT FROM public.scheduled_capacity_reductions r
-            WHERE r.account_id = NEW.account_id AND r.schedule_id = reduction_id AND r.term_id = NEW.term_id
-                AND r.state = 'Scheduled' AND r.amount_paise = NEW.amount_paise
-                AND r.retained_shop_count = NEW.shop_count AND r.retained_shop_hash = NEW.shop_hash
-                AND r.snapshot_hash = NEW.snapshot->'reduction'->>'scheduleHash'
-                AND (SELECT count(*) FROM public.checkout_order_shops os
-                    JOIN public.scheduled_capacity_reduction_shops rs
-                        ON rs.account_id = os.account_id AND rs.schedule_id = r.schedule_id
-                        AND rs.shop_id = os.shop_id AND rs.affiliation_request_id = os.affiliation_request_id
-                        AND rs.retained
-                    WHERE os.account_id = NEW.account_id AND os.order_id = NEW.order_id) = NEW.shop_count)))
-        OR (NEW.term_id IS NOT NULL AND EXISTS (SELECT FROM public.payment_fulfilments f
-            WHERE f.account_id = NEW.account_id AND f.predecessor_term_id = NEW.term_id))
-        OR (NEW.snapshot->>'accountId')::uuid IS DISTINCT FROM NEW.account_id
-        OR (NEW.snapshot->>'orderId')::uuid IS DISTINCT FROM NEW.order_id
-        OR (NEW.snapshot->>'termId')::uuid IS DISTINCT FROM NEW.term_id
-        OR (NEW.snapshot->>'amountPaise')::bigint IS DISTINCT FROM NEW.amount_paise
-        OR (NEW.snapshot->>'revision')::int IS DISTINCT FROM NEW.quote_revision
-        OR coalesce((NEW.snapshot->>'capacity')::int, 0) NOT BETWEEN NEW.shop_count AND 100000
-        OR coalesce((NEW.snapshot->>'membersPerShop')::int, 0) NOT BETWEEN 1 AND 100000
-        OR (NEW.snapshot->>'shopCount')::int IS DISTINCT FROM NEW.shop_count
-        OR NEW.snapshot->>'shopHash' IS DISTINCT FROM NEW.shop_hash
-        OR NEW.snapshot->>'snapshotHash' IS DISTINCT FROM NEW.snapshot_hash
-        OR NEW.snapshot->>'currency' IS DISTINCT FROM 'INR'
-        OR NEW.snapshot->>'priceBasis' IS DISTINCT FROM 'TaxInclusiveFinal'
-        OR NEW.snapshot->>'acceptance' IS NOT NULL
-        OR (NEW.snapshot->>'createdAt')::timestamptz IS DISTINCT FROM NEW.created_at
-        OR (NEW.snapshot->>'expiresAt')::timestamptz IS DISTINCT FROM NEW.expires_at THEN
-        RAISE EXCEPTION 'Checkout quote must contain complete coherent evidence' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_checkout_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_checkout_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id=NEW.account_id AND q.order_id=NEW.order_id)
-        OR NOT EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.account_id=NEW.account_id
-            AND a.shop_id=NEW.shop_id AND a.request_id=NEW.affiliation_request_id AND a.shop_name=NEW.shop_name) THEN
-        RAISE EXCEPTION 'Checkout shop must be affiliated and inserted before the quote' USING ERRCODE='23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_checkout_trial_source(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_checkout_trial_source() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id)
-        OR NOT EXISTS (SELECT FROM public.trial_history h
-            LEFT JOIN LATERAL (SELECT revision, ends_at FROM public.trial_extensions e
-                WHERE e.account_id = h.account_id AND e.shop_id = h.shop_id ORDER BY revision DESC LIMIT 1) e ON true
-            WHERE h.account_id = NEW.account_id AND h.shop_id = NEW.shop_id AND h.term_id = NEW.trial_term_id
-                AND NEW.revision = coalesce(e.revision, 0) AND NEW.ends_at = coalesce(e.ends_at, h.ends_at)) THEN
-        RAISE EXCEPTION 'Checkout trial source must be current and unsealed' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_closure_reopening(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_closure_reopening() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog', 'public'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF NOT EXISTS (
-        SELECT FROM public.active_operational_closure_targets t
-        JOIN public.operational_closures c ON c.id = t.closure_id AND c.account_id = t.account_id
-        JOIN public.shop_affiliations a ON a.account_id = t.account_id AND a.shop_id = t.shop_id
-            AND a.request_id = t.affiliation_request_id
-        JOIN public.entitlement_shop_heads h ON h.shop_id = t.shop_id AND h.account_id = t.account_id
-        WHERE t.closure_id = NEW.closure_id AND t.account_id = NEW.account_id AND t.shop_id = NEW.shop_id
-            AND t.affiliation_request_id = NEW.affiliation_request_id AND h.revision = NEW.prior_revision
-            AND NEW.owner_consent_at > c.recorded_at
-    ) OR NEW.version <> 1 + (
-        SELECT count(*) FROM public.operational_closure_targets t
-        WHERE t.account_id = NEW.account_id AND t.shop_id = NEW.shop_id
-    ) + (
-        SELECT count(*) FROM public.operational_closure_reopenings r
-        WHERE r.account_id = NEW.account_id AND r.shop_id = NEW.shop_id
-    ) OR NEW.opens_shop <> (NOT EXISTS (
-        SELECT FROM public.active_operational_closure_targets t
-        WHERE t.account_id = NEW.account_id AND t.shop_id = NEW.shop_id
-            AND t.affiliation_request_id = NEW.affiliation_request_id AND t.closure_id <> NEW.closure_id
-    )) THEN
-        RAISE EXCEPTION 'Reopening requires the active closure and its current entitlement head' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
 -- Name: guard_complimentary_grant_scope(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1526,1122 +3232,6 @@ BEGIN
     END IF;
     IF NEW.account_id <> OLD.account_id OR NEW.revision <> OLD.revision + 1 THEN
         RAISE EXCEPTION 'Complimentary grant revisions only advance' USING ERRCODE = '55000';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_complimentary_grant_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_complimentary_grant_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('g' || NEW.shop_id::text, 0));
-    IF NOT EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.request_id = NEW.affiliation_request_id
-            AND a.shop_id = NEW.shop_id AND a.account_id = NEW.account_id)
-        OR EXISTS (SELECT FROM public.complimentary_grant_shops l WHERE l.shop_id = NEW.shop_id
-            AND l.starts_at < NEW.ends_at AND NEW.starts_at < l.ends_at)
-        OR EXISTS (SELECT FROM public.coverage_replacement_exceptions e
-            WHERE e.account_id = NEW.account_id AND e.incoming_shop_id = NEW.shop_id
-                AND e.overlap_disposition = 'CourtesyBridge'
-                AND e.state IN ('Preparing', 'Consuming', 'Aborting')
-                AND e.exception_id IS DISTINCT FROM nullif(current_setting('app.coverage_exception_applying_id', true), '')::uuid
-                AND e.requested_early_start_at < NEW.ends_at AND NEW.starts_at < e.paid_cutover_at) THEN
-        RAISE EXCEPTION 'Complimentary grant shop is invalid' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_coverage_exception(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_coverage_exception() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF (to_jsonb(NEW) - ARRAY['state','reason','outgoing_consent_event','outgoing_revoke_event','outgoing_actor_id',
-            'outgoing_authority_version','outgoing_active_members','outgoing_seat_hash','outgoing_consented_at',
-            'incoming_consent_event','incoming_revoke_event','incoming_actor_id','incoming_authority_version',
-            'incoming_active_members','incoming_seat_hash','incoming_consented_at','approved_at','applied_at'])
-        IS DISTINCT FROM
-       (to_jsonb(OLD) - ARRAY['state','reason','outgoing_consent_event','outgoing_revoke_event','outgoing_actor_id',
-            'outgoing_authority_version','outgoing_active_members','outgoing_seat_hash','outgoing_consented_at',
-            'incoming_consent_event','incoming_revoke_event','incoming_actor_id','incoming_authority_version',
-            'incoming_active_members','incoming_seat_hash','incoming_consented_at','approved_at','applied_at'])
-        OR OLD.outgoing_consent_event IS NOT NULL AND NEW.outgoing_consent_event IS DISTINCT FROM OLD.outgoing_consent_event
-        OR OLD.incoming_consent_event IS NOT NULL AND NEW.incoming_consent_event IS DISTINCT FROM OLD.incoming_consent_event
-        OR OLD.outgoing_revoke_event IS NOT NULL AND NEW.outgoing_revoke_event IS DISTINCT FROM OLD.outgoing_revoke_event
-        OR OLD.incoming_revoke_event IS NOT NULL AND NEW.incoming_revoke_event IS DISTINCT FROM OLD.incoming_revoke_event
-        OR OLD.state IN ('Applied','Refused','Blocked')
-        OR OLD.state = 'AwaitingConsents' AND NEW.state NOT IN ('AwaitingConsents','ReadyForReview','Blocked')
-        OR OLD.state = 'ReadyForReview' AND NEW.state NOT IN ('Preparing','Refused','Blocked')
-        OR OLD.state = 'Preparing' AND NEW.state NOT IN ('Consuming','Aborting','Refused','Blocked')
-        OR OLD.state = 'Consuming' AND NEW.state NOT IN ('Applied','Refused','Blocked')
-        OR OLD.state = 'Aborting' AND NEW.state NOT IN ('Refused','Blocked')
-    THEN
-        RAISE EXCEPTION 'Invalid coverage exception transition' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_coverage_exception_approval(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_coverage_exception_approval() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF (to_jsonb(NEW) - ARRAY['consume_event','abort_event','state','outcome_reason','merchant_permit_count',
-            'merchant_max_permit_end','merchant_permit_digest','consume_receipt_event','courtesy_grant_id',
-            'courtesy_term_id','applied_at'])
-        IS DISTINCT FROM
-       (to_jsonb(OLD) - ARRAY['consume_event','abort_event','state','outcome_reason','merchant_permit_count',
-            'merchant_max_permit_end','merchant_permit_digest','consume_receipt_event','courtesy_grant_id',
-            'courtesy_term_id','applied_at'])
-        OR OLD.consume_event IS NOT NULL AND NEW.consume_event IS DISTINCT FROM OLD.consume_event
-        OR OLD.abort_event IS NOT NULL AND NEW.abort_event IS DISTINCT FROM OLD.abort_event
-        OR OLD.state IN ('Applied','Refused','Aborted')
-        OR OLD.state = 'Preparing' AND NEW.state NOT IN ('Consuming','Aborting','Refused')
-        OR OLD.state = 'Consuming' AND NEW.state NOT IN ('Applied','Refused')
-        OR OLD.state = 'Aborting' AND NEW.state NOT IN ('Aborted','Refused')
-        OR NEW.state = 'Applied' AND (NEW.consume_event IS NULL OR NEW.consume_receipt_event IS NULL)
-    THEN
-        RAISE EXCEPTION 'Invalid coverage exception approval transition' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_coverage_replacement(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_coverage_replacement() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF (to_jsonb(NEW)-ARRAY['state','reason','consent_event','revoke_event','successor_term_id','incoming_coverage_from'])
-        IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['state','reason','consent_event','revoke_event','successor_term_id','incoming_coverage_from'])
-        OR OLD.consent_event IS NOT NULL AND NEW.consent_event IS DISTINCT FROM OLD.consent_event
-        OR OLD.revoke_event IS NOT NULL OR OLD.state='Blocked'
-        OR OLD.state='AwaitingConsent' AND NEW.state NOT IN ('Scheduled','Blocked')
-        OR OLD.state='Scheduled' AND NEW.state NOT IN ('Applied','Blocked')
-        OR OLD.state='Applied' AND (NEW.state<>'Applied' OR NEW.revoke_event IS NULL
-            OR NEW.successor_term_id IS DISTINCT FROM OLD.successor_term_id
-            OR NEW.incoming_coverage_from IS DISTINCT FROM OLD.incoming_coverage_from)
-    THEN RAISE EXCEPTION 'Invalid replacement transition' USING ERRCODE='23514'; END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_coverage_transfer_proposal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_coverage_transfer_proposal() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF (to_jsonb(NEW) - ARRAY['state','retired_reason','retired_at'])
-            IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['state','retired_reason','retired_at'])
-        OR OLD.state <> 'Open' OR NEW.state <> 'Retired' THEN
-        RAISE EXCEPTION 'Invalid coverage transfer proposal transition' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_entitlement_source_revision(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_entitlement_source_revision() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.revision <> OLD.revision + 1 THEN
-        RAISE EXCEPTION 'Entitlement source revisions must advance by one' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_manual_payment_receipt(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_manual_payment_receipt() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.checkout_orders q JOIN public.checkout_order_acceptances a USING (account_id, order_id)
-        WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id
-            AND ((q.term_id IS NULL AND q.snapshot->>'startRule' = 'Fulfilment')
-                OR (q.term_id IS NOT NULL AND (
-                    (q.snapshot->>'startRule' = 'PriorPaidThrough' AND (q.snapshot->'reduction' IS NULL
-                        OR EXISTS (SELECT FROM public.scheduled_capacity_reductions r
-                            WHERE r.account_id = q.account_id AND r.term_id = q.term_id
-                                AND r.schedule_id = (q.snapshot->'reduction'->>'scheduleId')::uuid
-                                AND r.snapshot_hash = q.snapshot->'reduction'->>'scheduleHash'
-                                AND r.amount_paise = q.amount_paise)))
-                    OR q.snapshot->>'startRule' = 'CapacityIncrease' AND EXISTS (SELECT FROM public.capacity_change_quotes z
-                        WHERE z.account_id=q.account_id AND z.quote_id=q.order_id AND z.term_id=q.term_id
-                            AND z.snapshot_hash=q.snapshot->'increase'->>'quoteHash' AND z.amount_paise=q.amount_paise
-                            AND z.outcome='Payable')
-                    OR q.snapshot->>'startRule' = 'RestoredAccess' AND q.snapshot->'freshStart'->>'policy' = 'paid-fresh-start/1')))
-            AND q.amount_paise = NEW.amount_paise AND q.snapshot->>'currency' = NEW.currency
-            AND q.quote_revision = NEW.quote_revision AND q.snapshot_hash = NEW.snapshot_hash
-            AND a.accepted_at < q.expires_at) THEN
-        RAISE EXCEPTION 'Manual receipt must match the accepted order' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_paid_fresh_start(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_paid_fresh_start() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.payment_fulfilments f WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id)
-        OR NOT EXISTS (SELECT FROM public.entitlement_account_heads h
-            WHERE h.account_id = NEW.account_id
-                AND (h.restriction = 'Unrestricted' OR EXISTS (SELECT FROM public.active_operational_restrictions r
-    WHERE r.account_id = h.account_id AND r.shop_id IS NULL AND r.mode = h.restriction
-        AND r.recorded_at <= NEW.ready_at AND NEW.ready_at < r.effective_at))
-                AND h.revision = NEW.account_revision AND h.upstream_verified_at = NEW.upstream_verified_at
-                AND h.released_revision IS NOT DISTINCT FROM NEW.released_revision FOR SHARE) THEN
-        RAISE EXCEPTION 'Paid fresh start needs current unrestricted restoration evidence' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_paid_slot_handoff(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_paid_slot_handoff() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    win_end timestamptz;
-    expected_gen int;
-    prev_holder uuid;
-    prev_start timestamptz;
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    PERFORM pg_advisory_xact_lock(hashtextextended('g' || least(NEW.outgoing_shop_id, NEW.incoming_shop_id)::text, 0));
-    PERFORM pg_advisory_xact_lock(hashtextextended('g' || greatest(NEW.outgoing_shop_id, NEW.incoming_shop_id)::text, 0));
-
-    SELECT count(*)::int + 1 INTO expected_gen
-    FROM public.paid_slot_handoffs h
-    WHERE h.account_id = NEW.account_id AND h.term_id = NEW.term_id
-        AND h.slot_origin_shop_id = NEW.slot_origin_shop_id;
-    IF NEW.slot_generation <> expected_gen THEN
-        RAISE EXCEPTION 'Paid slot handoff generation mismatch' USING ERRCODE = '23514';
-    END IF;
-
-    SELECT r.shop_id, r.interval_starts_at INTO prev_holder, prev_start
-    FROM public.term_paid_slot_intervals(NEW.account_id, NEW.term_id) r
-    WHERE r.slot_origin_shop_id = NEW.slot_origin_shop_id AND r.is_final_holder;
-    IF prev_holder IS DISTINCT FROM NEW.outgoing_shop_id OR prev_start IS DISTINCT FROM NEW.previous_starts_at THEN
-        RAISE EXCEPTION 'Outgoing shop does not hold the target paid slot' USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.original_ends_at IS DISTINCT FROM public.term_effective_paid_through(NEW.account_id, NEW.term_id) THEN
-        RAISE EXCEPTION 'Paid slot handoff end disagrees with effective paid-through' USING ERRCODE = '23514';
-    END IF;
-
-    win_end := public.term_effective_access_end(NEW.account_id, NEW.term_id);
-    IF public.shop_has_conflicting_paid_coverage(NEW.account_id, NEW.incoming_shop_id, NULL, NEW.cutover_at, win_end) THEN
-        RAISE EXCEPTION 'Incoming shop has conflicting paid coverage' USING ERRCODE = '23514';
-    END IF;
-
-    IF NEW.courtesy_grant_id IS NOT NULL AND NOT EXISTS (
-        SELECT FROM public.complimentary_grants g
-        JOIN public.complimentary_grant_shops s USING (grant_id, account_id, term_id)
-        WHERE g.grant_id = NEW.courtesy_grant_id AND g.account_id = NEW.account_id
-            AND g.term_id = NEW.courtesy_term_id AND s.shop_id = NEW.incoming_shop_id
-            AND s.affiliation_request_id = NEW.incoming_affiliation_id
-            AND g.starts_at = NEW.courtesy_starts_at AND g.ends_at = NEW.cutover_at
-    ) THEN
-        RAISE EXCEPTION 'Linked courtesy grant does not match handoff' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_attempt(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_attempt() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.checkout_orders q
-        JOIN public.checkout_order_acceptances c ON c.account_id = q.account_id AND c.order_id = q.order_id
-        WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id
-            AND ((q.term_id IS NULL AND q.snapshot->>'startRule' = 'Fulfilment')
-                OR (q.term_id IS NOT NULL AND (
-                    (q.snapshot->>'startRule' = 'PriorPaidThrough' AND (q.snapshot->'reduction' IS NULL
-                        OR EXISTS (SELECT FROM public.scheduled_capacity_reductions r
-                            WHERE r.account_id = q.account_id AND r.term_id = q.term_id
-                                AND r.schedule_id = (q.snapshot->'reduction'->>'scheduleId')::uuid
-                                AND r.snapshot_hash = q.snapshot->'reduction'->>'scheduleHash'
-                                AND r.amount_paise = q.amount_paise AND r.state = 'Scheduled')))
-                    OR q.snapshot->>'startRule' = 'CapacityIncrease' AND EXISTS (SELECT FROM public.capacity_change_quotes z
-                        WHERE z.account_id=q.account_id AND z.quote_id=q.order_id AND z.term_id=q.term_id
-                            AND z.snapshot_hash=q.snapshot->'increase'->>'quoteHash' AND z.amount_paise=q.amount_paise
-                            AND z.outcome='Payable' AND NEW.created_at < z.paid_through
-                            AND (NEW.provider_id, NEW.provider_account_id, NEW.environment, NEW.configuration_version) =
-                            (z.provider_id, z.provider_account_id, z.provider_environment, z.provider_configuration_version)
-                            AND coalesce(NEW.selection_revision,0)=z.routing_revision)
-                    OR q.snapshot->>'startRule' = 'RestoredAccess' AND q.snapshot->'freshStart'->>'policy' = 'paid-fresh-start/1')))
-            AND q.amount_paise = NEW.amount_paise AND q.snapshot->>'currency' = NEW.currency
-            AND q.snapshot_hash = NEW.snapshot_hash AND NEW.created_at < q.expires_at) THEN
-        RAISE EXCEPTION 'Payment attempt must match its accepted order' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_confirmation(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_confirmation() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.facts IS DISTINCT FROM public.payment_confirmation_snapshot(NEW.confirmation_id, NEW.account_id,
-        NEW.order_id, NEW.attempt_id, NEW.manual_receipt_id, NEW.issued_at, 'Verification') THEN
-        RAISE EXCEPTION 'Confirmation must match verified receipt and accepted order' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_fulfilment_renewal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_fulfilment_renewal() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    -- A row without exactly one money source is refused by payment_fulfilment_one_source itself.
-    IF (NEW.attempt_id IS NULL) = (NEW.manual_receipt_id IS NULL) THEN
-        RETURN NEW;
-    END IF;
-    IF NOT EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id = NEW.account_id
-            AND q.order_id = NEW.order_id AND q.term_id IS NOT DISTINCT FROM NEW.predecessor_term_id) THEN
-        RAISE EXCEPTION 'A renewal fulfilment must extend exactly its quoted term' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_fulfilment_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_fulfilment_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    prior uuid;
-    is_restored boolean;
-    win_start timestamptz;
-    win_end timestamptz;
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    PERFORM pg_advisory_xact_lock(hashtextextended('g' || NEW.shop_id::text, 0));
-    NEW.replacement_id := NULL;
-    IF nullif(current_setting('app.slot_assignment_id',true),'') IS NOT NULL AND EXISTS
-        (SELECT FROM public.coverage_slot_assignments a WHERE a.assignment_id=nullif(current_setting('app.slot_assignment_id',true),'')::uuid
-            AND a.account_id=NEW.account_id AND a.term_id=NEW.term_id AND a.order_id=NEW.order_id AND a.shop_id=NEW.shop_id
-            AND a.affiliation_request_id=NEW.affiliation_request_id AND a.state='Applied' AND a.xmin=pg_current_xact_id()::xid)
-    THEN
-        SELECT applied_at, assignment_id INTO NEW.coverage_from, NEW.slot_assignment_id
-        FROM public.coverage_slot_assignments
-        WHERE assignment_id=nullif(current_setting('app.slot_assignment_id',true),'')::uuid;
-        RETURN NEW;
-    END IF;
-    SELECT f.predecessor_term_id,
-           EXISTS (SELECT FROM public.paid_fresh_starts pf
-               WHERE pf.account_id = f.account_id AND pf.order_id = f.order_id AND pf.kind = 'RestoredAccess')
-    INTO prior, is_restored
-    FROM public.payment_fulfilments f
-    WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id AND f.term_id = NEW.term_id;
-
-    IF prior IS NOT NULL AND NOT coalesce(is_restored, false) THEN
-        SELECT link.coverage_from, link.slot_assignment_id, link.replacement_id
-        INTO NEW.coverage_from, NEW.slot_assignment_id, NEW.replacement_id
-        FROM public.payment_fulfilment_shops link
-        WHERE link.account_id = NEW.account_id AND link.term_id = prior AND link.shop_id = NEW.shop_id;
-        IF NOT FOUND THEN
-            SELECT er.interval_starts_at, er.slot_assignment_id INTO NEW.coverage_from, NEW.slot_assignment_id
-            FROM public.term_effective_roster(NEW.account_id, prior, NULL) er
-            WHERE er.shop_id = NEW.shop_id AND er.affiliation_request_id = NEW.affiliation_request_id
-                AND er.handoff_id IS NOT NULL;
-            IF NOT FOUND THEN
-                SELECT r.incoming_coverage_from, r.replacement_id INTO NEW.coverage_from, NEW.replacement_id
-                FROM public.coverage_replacements r WHERE r.account_id=NEW.account_id AND r.term_id=prior
-                    AND r.successor_term_id=NEW.term_id AND r.state='Applied' AND r.xmin=pg_current_xact_id()::xid
-                    AND r.incoming_shop_id=NEW.shop_id AND r.incoming_affiliation_id=NEW.affiliation_request_id;
-            END IF;
-        END IF;
-    ELSE
-        NEW.coverage_from := NULL;
-        NEW.slot_assignment_id := NULL;
-    END IF;
-
-    IF NOT EXISTS (SELECT FROM public.payment_fulfilments f
-            JOIN public.checkout_order_shops s ON s.account_id = f.account_id AND s.order_id = f.order_id
-            WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id AND f.term_id = NEW.term_id
-                AND s.shop_id = NEW.shop_id AND s.affiliation_request_id = NEW.affiliation_request_id)
-        OR NOT EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.account_id = NEW.account_id
-            AND a.shop_id = NEW.shop_id AND a.request_id = NEW.affiliation_request_id
-            AND (prior IS NOT NULL OR a.term_id IS NULL OR EXISTS (
-                SELECT FROM public.paid_slot_handoffs h WHERE h.account_id = a.account_id AND h.term_id = a.term_id
-                    AND h.outgoing_shop_id = a.shop_id)))
-        OR (prior IS NULL AND EXISTS (SELECT FROM public.payment_fulfilment_shops p WHERE p.shop_id = NEW.shop_id
-            AND NOT EXISTS (SELECT FROM public.paid_slot_handoffs h WHERE h.account_id = p.account_id
-                AND h.term_id = p.term_id AND h.outgoing_shop_id = p.shop_id)))
-        OR (prior IS NOT NULL AND NEW.replacement_id IS NULL AND NOT EXISTS (
-            SELECT FROM public.term_effective_roster(NEW.account_id, prior, NULL) er
-            WHERE er.shop_id = NEW.shop_id AND er.affiliation_request_id = NEW.affiliation_request_id))
-        OR (EXISTS (SELECT FROM public.trial_history h WHERE h.shop_id = NEW.shop_id)
-            AND NOT EXISTS (SELECT FROM public.payment_trial_conversions c
-                WHERE c.account_id = NEW.account_id AND c.shop_id = NEW.shop_id
-                    AND (prior IS NOT NULL OR c.order_id = NEW.order_id))) THEN
-        RAISE EXCEPTION 'Paid shop coverage is invalid' USING ERRCODE = '23514';
-    END IF;
-
-    SELECT greatest(t.starts_at, coalesce(NEW.coverage_from, t.starts_at)),
-           public.term_effective_access_end(t.account_id, t.term_id)
-    INTO win_start, win_end
-    FROM public.subscription_coverage_terms t
-    WHERE t.account_id = NEW.account_id AND t.term_id = NEW.term_id;
-
-    IF public.shop_has_conflicting_paid_coverage(NEW.account_id, NEW.shop_id, NEW.term_id, win_start, win_end) THEN
-        RAISE EXCEPTION 'Paid shop coverage overlaps existing coverage' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_provider_selection(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_provider_selection() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.id <> OLD.id OR NEW.revision <> OLD.revision + 1 OR NOT EXISTS (
-        SELECT FROM public.payment_provider_selections e WHERE e.revision = NEW.revision
-            AND e.profile_id = NEW.profile_id AND e.pin = NEW.pin
-            AND coalesce(e.previous_pin, 'null'::jsonb) = coalesce(OLD.pin, 'null'::jsonb)) THEN
-        RAISE EXCEPTION 'An immutable selection audit is required' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_restoration_hold(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_restoration_hold() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.payment_fulfilments f WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id)
-        OR NOT EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id
-            AND q.snapshot->>'startRule' IN ('Fulfilment', 'RestoredAccess'))
-        OR (NEW.attempt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.verified_payments v
-            WHERE v.attempt_id = NEW.attempt_id AND v.account_id = NEW.account_id AND v.order_id = NEW.order_id
-                AND v.captured_at = NEW.effective_at AND v.verified_at = NEW.held_at))
-        OR (NEW.manual_receipt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.manual_payment_receipts r
-            WHERE r.receipt_id = NEW.manual_receipt_id AND r.account_id = NEW.account_id AND r.order_id = NEW.order_id
-                AND r.received_at = NEW.effective_at AND r.review_reason = 'RestorationPending'))
-        OR (NEW.account_revision IS NULL AND EXISTS (SELECT FROM public.entitlement_account_heads h
-            WHERE h.account_id = NEW.account_id))
-        OR (NEW.account_revision IS NOT NULL AND NOT EXISTS (SELECT FROM public.entitlement_account_heads h
-            WHERE h.account_id = NEW.account_id AND h.revision = NEW.account_revision AND h.restriction = NEW.restriction
-                AND h.upstream_verified_at = NEW.upstream_verified_at)) THEN
-        RAISE EXCEPTION 'Payment restoration hold needs verified funds and current restriction evidence' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_payment_trial_conversion(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_payment_trial_conversion() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.payment_fulfilment_shops p
-            WHERE p.account_id = NEW.account_id AND p.order_id = NEW.order_id AND p.shop_id = NEW.shop_id)
-        OR NOT EXISTS (SELECT FROM public.paid_fresh_starts f
-            JOIN public.checkout_trial_sources s USING (account_id, order_id)
-            JOIN public.trial_history h ON h.account_id = s.account_id AND h.shop_id = s.shop_id
-            LEFT JOIN LATERAL (SELECT revision, ends_at FROM public.trial_extensions e
-                WHERE e.account_id = h.account_id AND e.shop_id = h.shop_id ORDER BY revision DESC LIMIT 1) e ON true
-            WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id AND f.kind = 'TrialConversion'
-                AND s.shop_id = NEW.shop_id AND s.trial_term_id = NEW.trial_term_id
-                AND s.revision = coalesce(e.revision, 0) AND s.ends_at = coalesce(e.ends_at, h.ends_at)
-                AND NEW.paid_starts_at >= h.starts_at) THEN
-        RAISE EXCEPTION 'Trial conversion must use the accepted trial evidence' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_reduction_preview(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_reduction_preview() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE named bigint;
-DECLARE hash text;
-BEGIN
-    SELECT count(*), encode(sha256(convert_to(string_agg(s.shop_id::text, ',' ORDER BY s.shop_id), 'UTF8')), 'hex')
-    INTO named, hash FROM public.capacity_reduction_preview_shops s
-    WHERE s.account_id = NEW.account_id AND s.preview_id = NEW.preview_id AND s.replay_id = NEW.replay_id;
-    IF NEW.actor_id IS DISTINCT FROM nullif(current_setting('app.billing_actor_id', true), '')::uuid OR named <> NEW.source_shop_count OR hash IS DISTINCT FROM NEW.source_shop_hash
-        OR (SELECT count(*) FROM public.capacity_reduction_preview_shops s
-            WHERE s.account_id = NEW.account_id AND s.preview_id = NEW.preview_id) <> named
-        OR NOT EXISTS (SELECT FROM public.subscription_coverage_terms t
-            JOIN public.subscription_term_facts f USING (account_id, term_id)
-            WHERE t.account_id = NEW.account_id AND t.term_id = NEW.term_id AND f.basis = 'Paid'
-                AND coalesce((SELECT i.capacity FROM public.capacity_increases i WHERE i.account_id = t.account_id
-    AND i.term_id = t.term_id AND i.state = 'Applied' ORDER BY i.target_revision DESC LIMIT 1), t.capacity) = NEW.prior_capacity
-                AND t.starts_at = NEW.current_starts_at AND t.ends_at = NEW.current_paid_through)
-        OR EXISTS (SELECT FROM public.payment_fulfilments pf
-            WHERE pf.account_id = NEW.account_id AND pf.predecessor_term_id = NEW.term_id)
-        OR (NEW.snapshot->>'accountId')::uuid IS DISTINCT FROM NEW.account_id
-        OR (NEW.snapshot->>'previewId')::uuid IS DISTINCT FROM NEW.preview_id
-        OR (NEW.snapshot->>'termId')::uuid IS DISTINCT FROM NEW.term_id
-        OR (NEW.snapshot->>'amountPaise')::bigint IS DISTINCT FROM NEW.amount_paise
-        OR NEW.snapshot->>'snapshotHash' IS DISTINCT FROM NEW.snapshot_hash THEN
-        RAISE EXCEPTION 'Reduction preview evidence is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_reduction_preview_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_reduction_preview_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.capacity_reduction_previews p WHERE p.account_id = NEW.account_id AND p.preview_id = NEW.preview_id)
-        OR NOT EXISTS (SELECT FROM public.shop_affiliations a
-            WHERE a.account_id = NEW.account_id AND a.shop_id = NEW.shop_id
-                AND a.request_id = NEW.affiliation_request_id AND a.shop_name = NEW.shop_name) THEN
-        RAISE EXCEPTION 'Reduction preview shop must be affiliated and inserted before its header' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_refund_access_decision(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_refund_access_decision() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    approval record;
-    funded uuid;
-    expected_count integer;
-    actual_paid timestamptz;
-    actual_end timestamptz;
-    prior bigint;
-BEGIN
-    SELECT a.order_id, a.attempt_id, a.manual_receipt_id INTO approval FROM public.refund_approvals a
-        WHERE a.account_id = NEW.account_id AND a.approval_id = NEW.approval_id
-            AND a.refund_request_id = NEW.refund_request_id AND a.decided_at = NEW.decided_at
-            AND a.xmin = pg_current_xact_id()::xid;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Access decision must be recorded with its refund approval' USING ERRCODE = '23514';
-    END IF;
-    -- Normal writers already hold this account fence. A direct writer may hold a receipt lock,
-    -- so never wait in the opposite order.
-    IF NOT pg_try_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0)) THEN
-        RAISE EXCEPTION 'Refund account is busy' USING ERRCODE = '55P03';
-    END IF;
-    SELECT coalesce((SELECT f.term_id FROM public.payment_fulfilments f
-        WHERE f.account_id = NEW.account_id AND f.order_id = approval.order_id
-            AND (f.attempt_id = approval.attempt_id OR f.manual_receipt_id = approval.manual_receipt_id)),
-        (SELECT i.term_id FROM public.capacity_increases i WHERE i.account_id = NEW.account_id
-            AND i.order_id = approval.order_id AND i.state = 'Applied'
-            AND (i.attempt_id = approval.attempt_id OR i.receipt_id = approval.manual_receipt_id))) INTO funded;
-    IF funded IS DISTINCT FROM NEW.term_id THEN
-        RAISE EXCEPTION 'Decision must identify its funded term' USING ERRCODE = '23514';
-    END IF;
-    SELECT count(*) INTO expected_count FROM public.refund_target_shops(NEW.account_id, funded, NEW.decided_at);
-    IF NEW.shop_count <> expected_count OR EXISTS (
-        SELECT x.shop_id, x.shop_name, x.restricted, x.closed, x.scheduled_restriction_at, x.courtesy_ends_at
-        FROM public.refund_target_shops(NEW.account_id, funded, NEW.decided_at) x
-        EXCEPT ALL
-        SELECT j."shopId", j."shopName", j.restricted, j.closed, j."scheduledRestrictionAt", j."courtesyEndsAt"
-        FROM jsonb_to_recordset(NEW.shops) j("shopId" uuid, "shopName" text, restricted boolean, closed boolean,
-            "scheduledRestrictionAt" timestamptz, "courtesyEndsAt" timestamptz)
-    ) THEN
-        RAISE EXCEPTION 'Decision must name the current funded shops' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.treatment = 'Preserve' THEN
-        RETURN NEW;
-    END IF;
-    SELECT (SELECT coalesce(max(r.term_revision), 0) FROM public.refund_access_decisions r WHERE r.account_id = t.account_id AND r.term_id = t.term_id), coalesce(d.new_paid_through, t.ends_at),
-        coalesce(d.new_access_ends_at, CASE WHEN c.kind = 'ScheduleCancellation' THEN t.ends_at
-            ELSE t.ends_at + interval '168 hours' END)
-    INTO prior, actual_paid, actual_end
-    FROM public.subscription_coverage_terms t JOIN public.subscription_term_facts f USING (account_id, term_id)
-    LEFT JOIN LATERAL (SELECT * FROM public.applied_refund_decisions d WHERE d.account_id = t.account_id
-        AND d.term_id = t.term_id AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1) d ON true
-    LEFT JOIN LATERAL (SELECT kind FROM public.scheduled_subscription_changes c WHERE c.account_id = t.account_id
-        AND c.term_id = t.term_id ORDER BY revision DESC LIMIT 1) c ON true
-    WHERE t.account_id = NEW.account_id AND t.term_id = funded AND f.basis = 'Paid' AND NEW.effective_at > t.starts_at;
-    IF NOT FOUND OR NEW.term_revision <> prior + 1 OR NEW.previous_paid_through <> actual_paid
-        OR NEW.previous_access_ends_at <> actual_end OR public.refund_term_committed(NEW.account_id, funded)
-        OR (NEW.treatment = 'TermAdjustment' AND NEW.new_access_ends_at <> CASE WHEN actual_end > actual_paid
-            THEN least(NEW.effective_at + interval '168 hours', actual_end) ELSE NEW.effective_at END) THEN
-        RAISE EXCEPTION 'Access decision must apply to the current unrenewed paid term' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_refund_approval(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_refund_approval() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    prior bigint;
-    occupied bigint;
-BEGIN
-    IF NEW.admin_id IS DISTINCT FROM nullif(current_setting('app.manual_admin_id', true), '')::uuid
-        OR NEW.session_id IS DISTINCT FROM nullif(current_setting('app.manual_session_id', true), '')::uuid
-        OR NEW.mfa_verified_at IS DISTINCT FROM public.live_refund_session() THEN
-        RAISE EXCEPTION 'Live Billing authorization required' USING ERRCODE = '42501';
-    END IF;
-    PERFORM public.lock_refund_receipt(NEW.confirmation_id);
-    IF NOT EXISTS (
-        SELECT FROM public.refund_requests r
-        JOIN public.payment_confirmations c ON c.confirmation_id = r.confirmation_id
-            AND c.account_id = r.account_id AND c.order_id = r.order_id
-        WHERE r.account_id = NEW.account_id AND r.refund_request_id = NEW.refund_request_id
-            AND r.order_id = NEW.order_id AND r.confirmation_id = NEW.confirmation_id
-            AND r.attempt_id IS NOT DISTINCT FROM NEW.attempt_id
-            AND r.manual_receipt_id IS NOT DISTINCT FROM NEW.manual_receipt_id
-            AND r.payment_amount_paise = NEW.payment_amount_paise AND r.amount_paise = NEW.requested_amount_paise
-            AND r.currency = NEW.currency AND r.provider_id = NEW.provider_id
-            AND r.provider_account_id = NEW.provider_account_id AND r.environment = NEW.environment
-            AND r.configuration_version = NEW.configuration_version
-            AND (c.facts->'receipt'->>'amountPaise')::bigint = NEW.payment_amount_paise
-            AND coalesce(c.facts->'terms'->>'refundPolicyVersion', 'unrecorded') = NEW.refund_policy_version) THEN
-        RAISE EXCEPTION 'Refund approval must match its request and the original verified payment'
-            USING ERRCODE = '23514';
-    END IF;
-    -- Read after the lock in a subsequent statement: an earlier READ COMMITTED snapshot can be stale.
-    SELECT coalesce(max(a.receipt_revision), 0) INTO prior FROM public.refund_approvals a
-        WHERE a.account_id = NEW.account_id AND a.confirmation_id = NEW.confirmation_id;
-    SELECT public.refund_receipt_occupied_paise(NEW.account_id, NEW.confirmation_id) INTO occupied;
-    IF NEW.receipt_revision <> prior + 1 OR NEW.remaining_before_paise <> NEW.payment_amount_paise - occupied
-        OR NEW.amount_paise > NEW.remaining_before_paise THEN
-        RAISE EXCEPTION 'Refund approval exceeds or misstates the verified receipt' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_refund_request(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_refund_request() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.payment_confirmations c
-        WHERE c.confirmation_id = NEW.confirmation_id
-            AND c.account_id = NEW.account_id
-            AND c.order_id = NEW.order_id
-            AND c.attempt_id IS NOT DISTINCT FROM NEW.attempt_id
-            AND c.manual_receipt_id IS NOT DISTINCT FROM NEW.manual_receipt_id
-            AND (c.facts->'receipt'->>'amountPaise')::bigint = NEW.payment_amount_paise
-            AND c.facts->'receipt'->>'currency' = NEW.currency
-            AND c.facts->>'providerId' = NEW.provider_id
-            AND c.facts->>'providerAccountId' = NEW.provider_account_id
-            AND c.facts->>'environment' = NEW.environment
-            AND c.facts->>'configurationVersion' = NEW.configuration_version) THEN
-        RAISE EXCEPTION 'Refund request must match a verified payment confirmation for the same account and order'
-            USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_scheduled_reduction(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_scheduled_reduction() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE all_count bigint;
-DECLARE all_hash text;
-DECLARE kept_count bigint;
-DECLARE kept_hash text;
-BEGIN
-    IF TG_OP = 'INSERT' THEN
-        SELECT count(*), encode(sha256(convert_to(string_agg(s.shop_id::text, ',' ORDER BY s.shop_id), 'UTF8')), 'hex'),
-            count(*) FILTER (WHERE s.retained),
-            encode(sha256(convert_to(string_agg(s.shop_id::text, ',' ORDER BY s.shop_id) FILTER (WHERE s.retained), 'UTF8')), 'hex')
-        INTO all_count, all_hash, kept_count, kept_hash
-        FROM public.scheduled_capacity_reduction_shops s
-        WHERE s.account_id = NEW.account_id AND s.schedule_id = NEW.schedule_id AND s.replay_id = NEW.replay_id;
-        IF NEW.actor_id IS DISTINCT FROM nullif(current_setting('app.billing_actor_id', true), '')::uuid OR NEW.state <> 'Scheduled'
-            OR all_count <> NEW.source_shop_count OR all_hash IS DISTINCT FROM NEW.source_shop_hash
-            OR kept_count <> NEW.retained_shop_count OR kept_hash IS DISTINCT FROM NEW.retained_shop_hash
-            OR EXISTS (SELECT FROM public.scheduled_capacity_reduction_shops s
-                WHERE s.account_id = NEW.account_id AND s.schedule_id = NEW.schedule_id AND s.retained
-                    AND (s.active_members <= 0 OR s.active_members > NEW.target_member_allowance))
-            OR NOT EXISTS (SELECT FROM public.capacity_reduction_previews p
-                WHERE p.account_id = NEW.account_id AND p.preview_id = NEW.preview_id AND p.term_id = NEW.term_id
-                    AND p.amount_paise = NEW.amount_paise AND p.target_plan_version_id = NEW.target_plan_version_id
-                    AND p.target_capacity = NEW.target_capacity AND p.target_member_allowance = NEW.target_member_allowance
-                    AND p.target_mode = NEW.target_mode AND p.source_shop_count = NEW.source_shop_count
-                    AND p.source_shop_hash = NEW.source_shop_hash AND p.source_hash = NEW.source_hash
-                    AND p.current_paid_through = NEW.effective_at AND p.renewal_ends_at = NEW.renewal_ends_at
-                    AND NEW.created_at >= p.created_at AND NEW.created_at < p.expires_at) THEN
-            RAISE EXCEPTION 'Scheduled reduction must match its unexpired preview and resolved counts' USING ERRCODE = '23514';
-        END IF;
-    ELSE
-        IF OLD.state IN ('Applied', 'NeedsReview')
-            OR (to_jsonb(NEW) - 'state' - 'reason' - 'conflicts' - 'resolution_generation' - 'order_id' - 'attempt_id'
-                - 'receipt_id' - 'payment_effective_at' - 'grace_days_included' - 'funded_at' - 'reserve_event'
-                - 'consume_event' - 'reserve_expires_at' - 'successor_term_id' - 'applied_at')
-            IS DISTINCT FROM (to_jsonb(OLD) - 'state' - 'reason' - 'conflicts' - 'resolution_generation' - 'order_id'
-                - 'attempt_id' - 'receipt_id' - 'payment_effective_at' - 'grace_days_included' - 'funded_at'
-                - 'reserve_event' - 'consume_event' - 'reserve_expires_at' - 'successor_term_id' - 'applied_at')
-            OR (OLD.order_id IS NOT NULL AND NEW.order_id IS DISTINCT FROM OLD.order_id)
-            OR (OLD.attempt_id IS NOT NULL AND NEW.attempt_id IS DISTINCT FROM OLD.attempt_id)
-            OR (OLD.receipt_id IS NOT NULL AND NEW.receipt_id IS DISTINCT FROM OLD.receipt_id)
-            OR NEW.resolution_generation < OLD.resolution_generation
-            OR (NEW.state = 'Applied' AND (NEW.consume_event IS NULL OR NEW.successor_term_id IS NULL)) THEN
-            RAISE EXCEPTION 'Scheduled reduction state transition is invalid' USING ERRCODE = '23514';
-        END IF;
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_scheduled_reduction_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_scheduled_reduction_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF EXISTS (SELECT FROM public.scheduled_capacity_reductions s WHERE s.account_id = NEW.account_id AND s.schedule_id = NEW.schedule_id)
-        OR NOT EXISTS (SELECT FROM public.shop_affiliations a
-            WHERE a.account_id = NEW.account_id AND a.shop_id = NEW.shop_id
-                AND a.request_id = NEW.affiliation_request_id AND a.shop_name = NEW.shop_name) THEN
-        RAISE EXCEPTION 'Scheduled reduction shop must be affiliated and inserted before its schedule' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_service_restoration_adjustment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_service_restoration_adjustment() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.complimentary_grant_receipts r
-            JOIN public.payment_fulfilments f ON f.account_id = r.account_id AND f.order_id = r.payment_order_id
-            JOIN public.complimentary_grants g ON g.grant_id = r.grant_id AND g.account_id = r.account_id
-            WHERE r.grant_id = NEW.grant_id AND r.account_id = NEW.account_id AND f.order_id = NEW.order_id
-                AND f.term_id = NEW.paid_term_id AND r.admin_id = nullif(current_setting('app.grant_admin_id', true), '')::uuid
-                AND g.shop_capacity = (SELECT count(*) FROM public.complimentary_grant_shops s
-                    JOIN public.payment_fulfilment_shops p ON p.account_id = s.account_id AND p.shop_id = s.shop_id
-                        AND p.affiliation_request_id = s.affiliation_request_id
-                    WHERE s.grant_id = NEW.grant_id AND p.order_id = NEW.order_id)) THEN
-        RAISE EXCEPTION 'Restoration adjustment must match the approved grant and paid coverage' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_shop_affiliation_before_increases(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_shop_affiliation_before_increases() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF NOT EXISTS (SELECT FROM public.shop_affiliation_requests r
-            WHERE r.account_id = NEW.account_id AND r.shop_id = NEW.shop_id AND r.request_id = NEW.request_id
-            AND r.term_id IS NOT DISTINCT FROM NEW.term_id
-            AND r.created_at <= NEW.accepted_at AND NEW.accepted_at < r.expires_at)
-        OR (NEW.term_id IS NOT NULL AND NOT EXISTS (
-            SELECT FROM public.subscription_coverage_terms t
-            WHERE t.account_id = NEW.account_id AND t.term_id = NEW.term_id
-            AND t.starts_at <= NEW.applied_at AND NEW.coverage_ends_at = t.ends_at
-            AND t.capacity > (SELECT count(*) FROM public.shop_affiliations a WHERE a.term_id = NEW.term_id)
-        )) THEN
-        RAISE EXCEPTION 'Shop affiliation selection is invalid' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_shop_affiliation_coverage(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_shop_affiliation_coverage() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF NOT EXISTS (SELECT FROM public.shop_affiliation_requests r
-            LEFT JOIN public.subscription_coverage_terms t
-                ON t.account_id = r.account_id AND t.term_id = r.term_id
-            WHERE r.account_id = NEW.account_id AND r.shop_id = NEW.shop_id AND r.request_id = NEW.request_id
-            AND r.term_id IS NOT DISTINCT FROM NEW.term_id
-            AND r.created_at <= NEW.accepted_at AND NEW.accepted_at < r.expires_at
-            AND ((NEW.term_id IS NULL AND r.reviewed_refund_paid_through IS NULL)
-                OR (NEW.term_id IS NOT NULL AND t.term_id IS NOT NULL
-                    AND r.reviewed_refund_paid_through IS NOT DISTINCT FROM (
-                        SELECT new_paid_through FROM public.refund_boundary(t.account_id, t.term_id))
-                    AND NEW.coverage_ends_at = coalesce(r.reviewed_refund_paid_through, t.ends_at)
-                    AND t.starts_at <= NEW.applied_at AND NEW.applied_at < NEW.coverage_ends_at
-                    AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)))) THEN
-        RAISE EXCEPTION 'Shop affiliation selection is invalid' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_slot_assignment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_slot_assignment() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE
-    at_time timestamptz;
-    effective_paid timestamptz;
-    cancel_rev bigint;
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b'||NEW.account_id::text,0));
-    IF TG_OP='UPDATE' THEN
-        IF OLD.state<>'AwaitingConsent' OR NEW.state='AwaitingConsent'
-            OR (to_jsonb(OLD)-ARRAY['state','reason','applied_at','consent_event']) <>
-               (to_jsonb(NEW)-ARRAY['state','reason','applied_at','consent_event']) THEN
-            RAISE EXCEPTION 'Slot request is immutable' USING ERRCODE='23514';
-        END IF;
-        IF NEW.state<>'Applied' THEN RETURN NEW; END IF;
-    ELSIF NEW.state<>'AwaitingConsent' THEN
-        RAISE EXCEPTION 'Owner consent required' USING ERRCODE='23514';
-    END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('g'||NEW.shop_id::text,0));
-    at_time := coalesce(NEW.applied_at,NEW.created_at);
-    effective_paid := public.term_effective_paid_through(NEW.account_id,NEW.term_id);
-    SELECT coalesce(max(c.revision),0) INTO cancel_rev
-    FROM public.scheduled_subscription_changes c WHERE c.account_id=NEW.account_id AND c.term_id=NEW.term_id;
-    IF effective_paid IS NULL OR cancel_rev % 2 <> 0 OR NEW.cancellation_revision <> cancel_rev
-        OR NOT public.slot_shop_eligible(NEW.account_id,NEW.shop_id,at_time,
-            public.term_effective_access_end(NEW.account_id,NEW.term_id))
-        OR NOT EXISTS(SELECT FROM public.shop_affiliations a WHERE a.account_id=NEW.account_id
-            AND a.shop_id=NEW.shop_id AND a.request_id=NEW.affiliation_request_id)
-        OR NOT EXISTS(SELECT FROM public.billing_account_members m WHERE m.account_id=NEW.account_id
-            AND m.merchant_user_id=NEW.requester_id AND m.status=1 AND m.role IN (1,2) AND m.revision=NEW.requester_revision)
-        OR NOT EXISTS(SELECT FROM public.payment_fulfilments f JOIN public.subscription_coverage_terms t USING(account_id,term_id)
-            JOIN public.subscription_term_facts s USING(account_id,term_id)
-            LEFT JOIN LATERAL (SELECT i.capacity,i.members FROM public.capacity_increases i
-                WHERE i.account_id=t.account_id AND i.term_id=t.term_id AND i.state='Applied'
-                ORDER BY target_revision DESC LIMIT 1) adj ON true
-            WHERE f.order_id=NEW.order_id AND f.account_id=NEW.account_id AND f.term_id=NEW.term_id AND s.basis='Paid'
-            AND t.starts_at<=at_time AND NEW.coverage_ends_at=effective_paid AND at_time<effective_paid
-            AND NEW.capacity=coalesce(adj.capacity,t.capacity) AND NEW.member_allowance=coalesce(adj.members,s.member_allowance)
-            AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)) THEN
-        RAISE EXCEPTION 'Paid slot unavailable' USING ERRCODE='23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_subscription_cancellation(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_subscription_cancellation() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.subscription_coverage_terms t JOIN public.subscription_term_facts f USING (account_id, term_id)
-        WHERE t.account_id = NEW.account_id AND t.term_id = NEW.term_id AND f.basis = 'Paid'
-            AND f.price_paise IS NOT NULL AND t.starts_at <= NEW.recorded_at
-            AND t.ends_at = NEW.effective_at AND t.capacity >= NEW.shop_count
-    ) OR NOT EXISTS (
-        SELECT FROM public.subscription_cancellation_receipts r
-        JOIN public.billing_account_members m ON m.account_id = r.account_id AND m.merchant_user_id = r.actor_id
-        WHERE r.change_id = NEW.change_id AND m.status = 1 AND m.role IN (1, 2)
-            AND m.revision = r.membership_revision
-    ) OR EXISTS (SELECT FROM public.payment_fulfilments r
-        WHERE r.account_id = NEW.account_id AND r.predecessor_term_id = NEW.term_id) THEN
-        RAISE EXCEPTION 'Cancellation requires the paid boundary and an acceptance receipt' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.kind = 'WithdrawCancellation' THEN
-        IF NOT EXISTS (
-            SELECT FROM public.scheduled_subscription_changes s
-            WHERE s.account_id = NEW.account_id AND s.change_id = NEW.withdraws_change_id
-                AND s.term_id = NEW.term_id AND s.kind = 'ScheduleCancellation' AND s.revision = NEW.revision - 1
-                AND s.effective_at = NEW.effective_at AND s.policy_version = NEW.policy_version
-                AND s.shop_count = NEW.shop_count AND s.shop_hash = NEW.shop_hash AND s.recorded_at <= NEW.recorded_at
-        ) OR EXISTS (SELECT FROM public.scheduled_subscription_change_shops x WHERE x.change_id = NEW.change_id) THEN
-            RAISE EXCEPTION 'Withdrawal must follow the scheduled cancellation it withdraws' USING ERRCODE = '23514';
-        END IF;
-    ELSIF (NEW.revision > 1 AND NOT EXISTS (
-            SELECT FROM public.scheduled_subscription_changes w
-            WHERE w.account_id = NEW.account_id AND w.term_id = NEW.term_id
-                AND w.revision = NEW.revision - 1 AND w.kind = 'WithdrawCancellation'))
-        OR NEW.shop_count <> (SELECT count(*) FROM public.scheduled_subscription_change_shops s WHERE s.change_id = NEW.change_id)
-        OR NEW.shop_count <> (SELECT count(*)
-            FROM public.subscription_cancellation_scope(NEW.account_id, NEW.term_id)) THEN
-        RAISE EXCEPTION 'Cancellation requires complete shop scope after any earlier withdrawal' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: guard_subscription_cancellation_shop(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_subscription_cancellation_shop() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.scheduled_subscription_changes c
-        CROSS JOIN LATERAL public.subscription_cancellation_scope(c.account_id, c.term_id) a
-        WHERE c.change_id = NEW.change_id AND c.kind = 'ScheduleCancellation' AND a.shop_id = NEW.shop_id
-            AND a.request_id = NEW.request_id AND a.shop_name = NEW.shop_name
-            AND a.applied_at <= c.recorded_at AND a.coverage_ends_at = c.effective_at
-    ) OR EXISTS (SELECT FROM public.subscription_cancellation_receipts r WHERE r.change_id = NEW.change_id) THEN
-        RAISE EXCEPTION 'Cancellation shop must belong to the active scope before acceptance' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_suspension_apply(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_suspension_apply() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE next_version bigint;
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    SELECT COALESCE(max(l.version), 0) + 1 INTO next_version
-    FROM public.operational_restrictions r LEFT JOIN public.operational_restriction_releases l ON l.restriction_id = r.id
-    WHERE r.account_id = NEW.account_id AND r.shop_id IS NOT DISTINCT FROM NEW.shop_id;
-    IF NEW.version <> next_version OR EXISTS (
-        SELECT FROM public.active_operational_restrictions r
-        WHERE r.account_id = NEW.account_id AND r.shop_id IS NOT DISTINCT FROM NEW.shop_id
-    ) THEN
-        RAISE EXCEPTION 'Suspension requires next scope version' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_suspension_release(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_suspension_release() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF NOT EXISTS (
-        SELECT FROM public.active_operational_restrictions r
-        WHERE r.id = NEW.restriction_id AND r.account_id = NEW.account_id
-            AND NEW.version = r.version + 1 AND NEW.released_at >= r.recorded_at
-            AND NEW.prior_revision = CASE WHEN r.shop_id IS NULL THEN
-                (SELECT revision FROM public.entitlement_account_heads h WHERE h.account_id = r.account_id)
-            ELSE (SELECT revision FROM public.entitlement_shop_heads h
-                WHERE h.account_id = r.account_id AND h.shop_id = r.shop_id) END
-    ) THEN
-        RAISE EXCEPTION 'Release requires current suspension and revision' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_trial_against_paid_coverage(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_trial_against_paid_coverage() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF EXISTS (SELECT FROM public.payment_fulfilment_shops p WHERE p.shop_id = NEW.shop_id) THEN
-        RAISE EXCEPTION 'Trial coverage conflicts with paid coverage' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_trial_extension(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_trial_extension() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE original_end timestamptz; last_end timestamptz; last_revision bigint;
-BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('t' || NEW.shop_id::text, 0));
-    SELECT h.ends_at INTO original_end FROM public.trial_history h
-    JOIN public.shop_affiliations a ON a.shop_id = h.shop_id AND a.account_id = h.account_id
-    WHERE h.shop_id = NEW.shop_id AND h.account_id = NEW.account_id AND h.term_id = NEW.term_id AND a.term_id IS NULL;
-    SELECT e.ends_at, e.revision INTO last_end, last_revision FROM public.trial_extensions e
-    WHERE e.shop_id = NEW.shop_id AND e.account_id = NEW.account_id ORDER BY e.revision DESC LIMIT 1;
-    IF original_end IS NULL OR NEW.revision <> coalesce(last_revision, 0) + 1
-        OR NEW.previous_ends_at <> coalesce(last_end, original_end) THEN
-        RAISE EXCEPTION 'Trial extension must advance its original trial' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_unmatched_payment_source(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_unmatched_payment_source() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.attempt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.payment_attempts a
-        WHERE a.account_id = NEW.account_id AND a.order_id = NEW.order_id AND a.attempt_id = NEW.attempt_id
-            AND a.amount_paise = NEW.expected_amount_paise AND a.currency = NEW.expected_currency) THEN
-        RAISE EXCEPTION 'Review evidence must match the original attempt' USING ERRCODE = '23514';
-    END IF;
-    IF NEW.manual_receipt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.manual_payment_receipts r
-        WHERE r.account_id = NEW.account_id AND r.order_id = NEW.order_id AND r.receipt_id = NEW.manual_receipt_id
-            AND (r.review_reason = NEW.classification OR r.review_reason='CapacityPending' AND EXISTS (SELECT FROM public.capacity_increases i
-    WHERE i.account_id=r.account_id AND i.order_id=r.order_id AND i.receipt_id=r.receipt_id
-      AND i.state='NeedsReview' AND i.reason=NEW.classification)OR r.review_reason = 'ReductionPending' AND EXISTS (SELECT FROM public.scheduled_capacity_reductions s
-    WHERE s.account_id = r.account_id AND s.order_id = r.order_id AND s.receipt_id = r.receipt_id
-        AND s.state = 'NeedsReview' AND s.reason = NEW.classification)) AND r.amount_paise = NEW.expected_amount_paise
-            AND r.amount_paise = NEW.observed_amount_paise AND r.currency = NEW.expected_currency
-            AND r.currency = NEW.observed_currency AND r.received_at = NEW.captured_at
-            AND r.verified_at = NEW.observed_at AND r.receiving_account_id = NEW.receiving_account_id
-            AND r.environment = NEW.environment AND r.configuration_version = NEW.configuration_version
-            AND NEW.provider_id = 'manual') THEN
-        RAISE EXCEPTION 'Review evidence must match the original manual receipt' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: guard_verified_payment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.guard_verified_payment() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.payment_attempts a JOIN public.payment_attempt_sessions s USING (account_id, attempt_id)
-        WHERE a.account_id = NEW.account_id AND a.attempt_id = NEW.attempt_id AND a.order_id = NEW.order_id
-            AND a.provider_id = NEW.provider_id AND a.provider_account_id = NEW.provider_account_id
-            AND a.environment = NEW.environment AND a.configuration_version = NEW.configuration_version
-            AND a.amount_paise = NEW.amount_paise AND a.currency = NEW.currency) THEN
-        RAISE EXCEPTION 'Verified payment must equal its pinned attempt' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;
 END $$;
@@ -2759,6 +3349,39 @@ CREATE FUNCTION public.lock_refund_receipt(confirmation uuid) RETURNS void
     SET search_path TO 'pg_catalog'
     AS $$
     SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('refund-receipt:' || confirmation::text, 0));
+$$;
+
+
+--
+-- Name: notification_planner_context(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.notification_planner_context(p_account uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog'
+    AS $$
+    SELECT current_setting('app.notification_planner', true) = 'on'
+        AND nullif(current_setting('app.billing_account_id', true), '') IS NOT DISTINCT FROM p_account::text
+        AND NOT EXISTS (SELECT FROM unnest(ARRAY[
+            'app.active_shop_id', 'app.affiliation_request_id',
+            'app.affiliation_shop_id', 'app.billing_actor_id',
+            'app.catalogue_admin_id', 'app.catalogue_public_read',
+            'app.coverage_exception_applying_id', 'app.coverage_exception_id',
+            'app.coverage_transfer_id', 'app.current_user_id',
+            'app.development_gateway', 'app.entitlement_account_id',
+            'app.entitlement_replay_id', 'app.exception_admin_id',
+            'app.exception_evaluated_at', 'app.exception_session_id',
+            'app.gateway_account', 'app.gateway_configuration',
+            'app.gateway_environment', 'app.grant_admin_id',
+            'app.manual_admin_id', 'app.manual_order_id',
+            'app.manual_receipt_id', 'app.manual_session_id',
+            'app.payment_attempt_id', 'app.provider_admin_id',
+            'app.provider_session_id', 'app.reduction_due_scan',
+            'app.replacement_evaluated_at', 'app.replacement_id',
+            'app.restriction_account_id', 'app.slot_assignment_id',
+            'app.status_shop_id', 'app.trial_delivery_id',
+            'app.trial_extension_admin_id', 'app.trial_preview_replay'
+        ]) AS scope(name) WHERE nullif(current_setting(scope.name, true), '') IS NOT NULL)
 $$;
 
 
@@ -2985,44 +3608,6 @@ $$;
 
 
 --
--- Name: prepare_approved_refund(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.prepare_approved_refund() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE a public.refund_approvals;
-BEGIN
-    SELECT * INTO STRICT a FROM public.refund_approvals WHERE account_id = NEW.account_id AND approval_id = NEW.approval_id;
-    IF a.attempt_id IS NULL THEN
-        INSERT INTO public.refund_applications VALUES (a.account_id, NEW.decision_id,'Applied',NEW.decided_at);
-        RETURN NULL;
-    END IF;
-    INSERT INTO public.refund_attempts SELECT a.reservation_id,a.account_id,a.approval_id,NEW.decision_id,
-        a.refund_request_id,a.confirmation_id,a.order_id,a.attempt_id,a.provider_id,a.provider_account_id,
-        a.environment,a.configuration_version,s.provider_order_reference,v.provider_payment_reference,
-        coalesce((SELECT jsonb_object_agg(shop_id,request_id) FROM public.refund_target_shops(
-            a.account_id, NEW.term_id, NEW.decided_at)), '{}'::jsonb),
-        (SELECT decision_id FROM public.applied_refund_decisions WHERE account_id=a.account_id AND term_id=NEW.term_id
-            AND term_revision IS NOT NULL ORDER BY term_revision DESC LIMIT 1),
-        coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
-            WHERE i.account_id=a.account_id AND i.term_id=NEW.term_id AND i.state='Applied'), 0),
-        a.amount_paise,a.currency,a.payment_amount_paise
-    FROM public.payment_confirmations c JOIN public.verified_payments v USING (account_id,order_id,attempt_id)
-    JOIN public.payment_attempt_sessions s USING (account_id,attempt_id)
-    WHERE c.confirmation_id=a.confirmation_id AND c.account_id=a.account_id AND c.attempt_id=a.attempt_id
-        AND s.provider_order_reference=c.facts->>'providerOrderReference'
-        AND v.provider_payment_reference=c.facts->>'providerPaymentReference'
-        AND (v.provider_id,v.provider_account_id,v.environment,v.configuration_version,v.amount_paise,v.currency)
-            = (a.provider_id,a.provider_account_id,a.environment,a.configuration_version,a.payment_amount_paise,a.currency);
-    IF NOT FOUND THEN RAISE EXCEPTION 'Original verified payment required' USING ERRCODE='23514'; END IF;
-    INSERT INTO public.refund_work(reservation_id,due_at) VALUES(a.reservation_id,a.decided_at);
-    RETURN NULL;
-END $$;
-
-
---
 -- Name: preserve_admin_invitation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3085,21 +3670,6 @@ BEGIN
         END IF;
     END IF;
     RAISE EXCEPTION 'Administrator recovery evidence is immutable' USING ERRCODE = '55000';
-END $$;
-
-
---
--- Name: queue_pending_payment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.queue_pending_payment() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    INSERT INTO public.pending_payment_attempts (attempt_id, account_id, next_attempt_at)
-    VALUES (NEW.attempt_id, NEW.account_id, NEW.created_at + interval '30 seconds');
-    RETURN NEW;
 END $$;
 
 
@@ -3358,21 +3928,17 @@ END $$;
 
 
 --
--- Name: refuse_converted_trial_extension(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: refuse_notification_evidence_mutation(); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.refuse_converted_trial_extension() RETURNS trigger
+CREATE FUNCTION public.refuse_notification_evidence_mutation() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
-    PERFORM pg_advisory_xact_lock(hashtextextended('b' || NEW.account_id::text, 0));
-    IF EXISTS (SELECT FROM public.payment_trial_conversions x WHERE x.account_id = NEW.account_id
-        AND x.shop_id = NEW.shop_id) THEN
-        RAISE EXCEPTION 'A converted trial cannot be extended' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
+    RAISE EXCEPTION 'Notification job and consent history are append-only' USING ERRCODE = '55000';
+END;
+$$;
 
 
 --
@@ -3560,471 +4126,61 @@ $$;
 
 
 --
--- Name: require_capacity_quote_seal(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: require_access_attention_reader(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.require_capacity_quote_seal() RETURNS trigger
+CREATE FUNCTION public.require_access_attention_reader(p_admin uuid, p_session uuid) RETURNS integer
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog'
     AS $$
+DECLARE
+    credential timestamp with time zone := public.refund_credential_now();
+    caps integer;
 BEGIN
-    IF NOT EXISTS (SELECT FROM public.capacity_change_quotes q WHERE q.account_id = NEW.account_id
-          AND q.quote_id = NEW.quote_id AND q.xmin = pg_current_xact_id()::xid AND q.replay_id = NEW.replay_id) THEN
-        RAISE EXCEPTION 'Capacity quote shop and its sealed quote must be inserted together' USING ERRCODE = '23514';
+    IF EXISTS (SELECT FROM unnest(ARRAY['app.access_attention_report', 'app.active_shop_id', 'app.affiliation_request_id', 'app.affiliation_shop_id', 'app.billing_account_id', 'app.billing_actor_id', 'app.billing_money_report', 'app.catalogue_admin_id', 'app.catalogue_public_read', 'app.coverage_exception_applying_id', 'app.coverage_exception_id', 'app.coverage_transfer_id', 'app.current_user_id', 'app.development_gateway', 'app.entitlement_account_id', 'app.entitlement_replay_id', 'app.exception_admin_id', 'app.exception_evaluated_at', 'app.exception_session_id', 'app.gateway_account', 'app.gateway_configuration', 'app.gateway_environment', 'app.grant_admin_id', 'app.manual_admin_id', 'app.manual_order_id', 'app.manual_receipt_id', 'app.manual_session_id', 'app.notice_email_clock', 'app.notice_email_reason', 'app.notice_email_worker', 'app.notification_planner', 'app.payment_attempt_id', 'app.provider_admin_id', 'app.provider_session_id', 'app.reduction_due_scan', 'app.replacement_evaluated_at', 'app.replacement_id', 'app.restriction_account_id', 'app.slot_assignment_id', 'app.status_shop_id', 'app.trial_delivery_id', 'app.trial_extension_admin_id', 'app.trial_preview_replay']) AS scope(name)
+            WHERE nullif(current_setting(scope.name, true), '') IS NOT NULL) THEN
+        RAISE EXCEPTION 'Access attention refuses active foreign or report context' USING ERRCODE = '42501';
     END IF;
-    RETURN NULL;
+    SELECT i.capabilities INTO caps
+    FROM public.admin_identities i
+    JOIN public.admin_sessions s ON s.admin_id = i.id
+    WHERE i.id = p_admin
+      AND s.id = p_session
+      AND s.revoked_at IS NULL
+      AND s.mfa_verified_at <= credential
+      AND credential < s.created_at + interval '12 hours'
+      AND credential < s.last_seen_at + interval '30 minutes'
+      AND i.deactivated_at IS NULL
+      AND i.mfa_enrolled_at IS NOT NULL
+      AND (i.capabilities & 31) <> 0;
+    IF caps IS NULL THEN
+        RAISE EXCEPTION 'Access attention requires a live authorized provider session' USING ERRCODE = '42501';
+    END IF;
+    RETURN caps;
 END $$;
 
 
 --
--- Name: require_catalogue_offer(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: require_billing_money_reader(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.require_catalogue_offer() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF OLD.status = 1 AND NEW.status = 2
-        AND EXISTS (SELECT FROM public.plans WHERE id = NEW.plan_id AND kind IN (1, 2))
-        AND NOT EXISTS (SELECT FROM public.published_catalogue_offers WHERE version_id = NEW.id) THEN
-        RAISE EXCEPTION 'A public version requires a catalogue offer' USING ERRCODE = '55000';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_catalogue_publication_state(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_catalogue_publication_state() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.catalogue_preparations prepared
-        WHERE prepared.admin_id = NEW.admin_id AND prepared.operation_key = NEW.operation_key
-            AND prepared.version_id = NEW.version_id
-            AND ((prepared.plan_id IS NULL AND EXISTS (
-                SELECT FROM public.trial_policy_versions version
-                WHERE version.id = NEW.version_id AND version.status = 2
-                    AND version.revision = prepared.expected_version + 1))
-              OR (prepared.plan_id IS NOT NULL AND EXISTS (
-                SELECT FROM public.plan_versions version
-                WHERE version.id = NEW.version_id AND version.plan_id = prepared.plan_id AND version.status = 2
-                    AND version.revision = prepared.expected_version + 1)))) THEN
-        RAISE EXCEPTION 'Catalogue confirmation requires a published version' USING ERRCODE = '55000';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_catalogue_retirement_state(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_catalogue_retirement_state() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT FROM public.plan_versions version JOIN public.catalogue_publications publication ON publication.version_id = version.id
-        WHERE version.id = NEW.version_id AND version.plan_id = NEW.plan_id AND version.status = 3
-            AND version.revision - 1 = NEW.expected_version
-            AND version.updated_by_admin_id = NEW.admin_id AND version.updated_at = NEW.retired_at
-            AND publication.published_at <= NEW.retired_at)
-        OR (EXISTS (SELECT FROM public.published_catalogue_offers WHERE version_id = NEW.version_id)
-            AND NOT EXISTS (SELECT FROM public.withdrawn_catalogue_offers WHERE version_id = NEW.version_id)) THEN
-        RAISE EXCEPTION 'A retirement needs matching version state and public withdrawal' USING ERRCODE = '55000';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_checkout_shop_seal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_checkout_shop_seal() RETURNS trigger
+CREATE FUNCTION public.require_billing_money_reader(p_admin uuid, p_session uuid) RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog'
     AS $$
+DECLARE credential timestamp with time zone := public.refund_credential_now();
 BEGIN
-    IF NOT EXISTS (SELECT FROM public.checkout_orders q WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id
-          AND q.xmin = pg_current_xact_id()::xid AND q.replay_id = NEW.replay_id) THEN
-        RAISE EXCEPTION 'Checkout shop and its sealed quote must be inserted in the same transaction' USING ERRCODE = '23514';
+    IF EXISTS (SELECT FROM unnest(ARRAY['app.active_shop_id', 'app.affiliation_request_id', 'app.affiliation_shop_id', 'app.billing_account_id', 'app.billing_actor_id', 'app.billing_money_report', 'app.catalogue_admin_id', 'app.catalogue_public_read', 'app.coverage_exception_applying_id', 'app.coverage_exception_id', 'app.coverage_transfer_id', 'app.current_user_id', 'app.development_gateway', 'app.entitlement_account_id', 'app.entitlement_replay_id', 'app.exception_admin_id', 'app.exception_evaluated_at', 'app.exception_session_id', 'app.gateway_account', 'app.gateway_configuration', 'app.gateway_environment', 'app.grant_admin_id', 'app.manual_admin_id', 'app.manual_order_id', 'app.manual_receipt_id', 'app.manual_session_id', 'app.notice_email_clock', 'app.notice_email_reason', 'app.notice_email_worker', 'app.notification_planner', 'app.payment_attempt_id', 'app.provider_admin_id', 'app.provider_session_id', 'app.reduction_due_scan', 'app.replacement_evaluated_at', 'app.replacement_id', 'app.restriction_account_id', 'app.slot_assignment_id', 'app.status_shop_id', 'app.trial_delivery_id', 'app.trial_extension_admin_id', 'app.trial_preview_replay']) AS scope(name)
+            WHERE nullif(current_setting(scope.name, true), '') IS NOT NULL)
+        OR NOT EXISTS (
+            SELECT FROM public.admin_identities i
+            JOIN public.admin_sessions s ON s.admin_id = i.id
+            WHERE i.id = p_admin AND s.id = p_session AND s.revoked_at IS NULL
+              AND s.mfa_verified_at <= credential AND credential < s.created_at + interval '12 hours'
+              AND credential < s.last_seen_at + interval '30 minutes'
+              AND i.deactivated_at IS NULL AND i.mfa_enrolled_at IS NOT NULL AND (i.capabilities & 2) <> 0) THEN
+        RAISE EXCEPTION 'Money reporting requires a live Billing session' USING ERRCODE = '42501';
     END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_checkout_trial_sources(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_checkout_trial_sources() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE summary jsonb := NEW.snapshot->'freshStart';
-DECLARE frozen bigint;
-DECLARE trial_count bigint;
-DECLARE digest text;
-BEGIN
-    SELECT count(*), encode(sha256(convert_to('["paid-fresh-start/1","trials",[' ||
-        coalesce(string_agg('["' || s.shop_id || '","' || s.trial_term_id || '",' || s.revision ||
-            ',"' || to_char(s.ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '"]',
-            ',' ORDER BY s.shop_id), '') || ']]', 'UTF8')), 'hex')
-    INTO frozen, digest FROM public.checkout_trial_sources s
-    WHERE s.account_id = NEW.account_id AND s.order_id = NEW.order_id;
-    SELECT count(*) INTO trial_count FROM public.checkout_order_shops s
-    JOIN public.trial_history h USING (account_id, shop_id)
-    WHERE s.account_id = NEW.account_id AND s.order_id = NEW.order_id;
-    IF (summary IS NULL AND frozen <> 0)
-        OR (summary IS NOT NULL AND (summary->>'policy' IS DISTINCT FROM 'paid-fresh-start/1'
-            OR summary->>'trialSourceHash' IS DISTINCT FROM digest
-            OR (summary->>'trialShopCount')::int IS DISTINCT FROM frozen
-            OR (NEW.term_id IS NULL AND (NEW.snapshot->>'startRule' IS DISTINCT FROM 'Fulfilment' OR frozen <> trial_count))
-            OR (NEW.term_id IS NOT NULL AND (NEW.snapshot->>'startRule' IS DISTINCT FROM 'RestoredAccess' OR frozen <> 0)))) THEN
-        RAISE EXCEPTION 'Checkout fresh-start source set is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: require_complete_complimentary_grant(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_complete_complimentary_grant() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.complimentary_grant_receipts r WHERE r.grant_id = NEW.grant_id)
-        OR (SELECT count(*) FROM public.complimentary_grant_shops l WHERE l.grant_id = NEW.grant_id) <> NEW.shop_capacity
-        OR NOT EXISTS (SELECT FROM public.complimentary_grant_scopes s
-            WHERE s.account_id = NEW.account_id AND s.revision >= NEW.granted_version) THEN
-        RAISE EXCEPTION 'Complimentary grant evidence is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_complete_manual_payment_receipt(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_complete_manual_payment_receipt() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.term_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.payment_fulfilments f
-        WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id AND f.manual_receipt_id = NEW.receipt_id
-            AND f.term_id = NEW.term_id) THEN
-        RAISE EXCEPTION 'Manual receipt fulfilment is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_complete_payment_fulfilment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_complete_payment_fulfilment() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE fresh_kind text;
-DECLARE applied_reduction uuid;
-BEGIN
-    SELECT kind INTO fresh_kind FROM public.paid_fresh_starts f
-    WHERE f.account_id = NEW.account_id AND f.order_id = NEW.order_id;
-    SELECT r.schedule_id INTO applied_reduction FROM public.scheduled_capacity_reductions r
-    WHERE r.account_id = NEW.account_id AND r.order_id = NEW.order_id AND r.term_id = NEW.predecessor_term_id
-        AND r.successor_term_id = NEW.term_id AND r.state = 'Applied' AND r.consume_event IS NOT NULL
-        AND r.attempt_id IS NOT DISTINCT FROM NEW.attempt_id
-        AND r.receipt_id IS NOT DISTINCT FROM NEW.manual_receipt_id
-        AND EXISTS (SELECT FROM public.entitlement_merchant_inbox e
-            WHERE e.account_id = r.account_id AND e.event_id = r.consume_event AND e.kind = 'ReductionReceipt');
-    IF NOT EXISTS (SELECT FROM public.checkout_orders q
-            JOIN public.subscription_term_facts t ON t.account_id = q.account_id AND t.term_id = NEW.term_id
-            JOIN public.subscription_coverage_terms c ON c.account_id = q.account_id AND c.term_id = NEW.term_id
-            WHERE q.account_id = NEW.account_id AND q.order_id = NEW.order_id AND t.basis = 'Paid'
-                AND t.price_paise = q.amount_paise AND c.capacity = (q.snapshot->>'capacity')::int
-                AND (SELECT count(*) FROM public.payment_fulfilment_shops l
-                    WHERE l.account_id = NEW.account_id AND l.order_id = NEW.order_id) = q.shop_count)
-        OR ((NEW.attempt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.payment_events e
-            WHERE e.attempt_id = NEW.attempt_id AND e.account_id = NEW.account_id
-                AND e.order_id = NEW.order_id AND e.kind = 'OrderFulfilled'))
-            OR (NEW.manual_receipt_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.manual_payment_receipts r
-                WHERE r.receipt_id = NEW.manual_receipt_id AND r.account_id = NEW.account_id
-                    AND r.order_id = NEW.order_id AND (r.term_id = NEW.term_id AND r.review_reason IS NULL
-                        OR r.review_reason = 'ReductionPending' AND applied_reduction IS NOT NULL
-                        OR r.review_reason = 'RestorationPending' AND EXISTS (SELECT FROM public.payment_restoration_holds h
-                            WHERE h.account_id = r.account_id AND h.order_id = r.order_id AND h.manual_receipt_id = r.receipt_id)
-                        OR r.review_reason = 'CoverageChanged' AND EXISTS (SELECT FROM public.unmatched_payments c
-                            JOIN public.payment_review_decisions d USING (account_id, case_id)
-                            WHERE c.account_id = r.account_id AND c.order_id = r.order_id AND c.manual_receipt_id = r.receipt_id
-                                AND c.classification = 'CoverageChanged' AND c.observed_amount_paise = r.amount_paise
-                                AND c.observed_currency = r.currency AND c.captured_at = r.received_at
-                                AND d.action = 'RecoverAcceptedTerms' AND d.term_id = NEW.term_id)))))
-        OR EXISTS (SELECT FROM public.unmatched_payments c
-            JOIN public.verified_payments v ON v.attempt_id = c.attempt_id
-                AND v.provider_payment_reference = c.provider_payment_reference AND v.account_id = c.account_id
-            WHERE c.account_id = NEW.account_id AND c.order_id = NEW.order_id AND c.attempt_id = NEW.attempt_id
-                AND c.classification = 'CoverageChanged'
-                AND NOT EXISTS (SELECT FROM public.payment_restoration_holds h
-                    WHERE h.account_id = NEW.account_id AND h.order_id = NEW.order_id AND h.attempt_id = NEW.attempt_id)
-                AND NOT EXISTS (SELECT FROM public.payment_review_decisions d WHERE d.account_id = c.account_id
-                    AND d.case_id = c.case_id AND d.action = 'RecoverAcceptedTerms' AND d.term_id = NEW.term_id))
-        OR EXISTS (SELECT FROM public.unmatched_payments c JOIN public.payment_review_decisions d USING (account_id, case_id)
-            WHERE c.account_id = NEW.account_id AND c.order_id = NEW.order_id
-                AND (c.attempt_id = NEW.attempt_id OR c.manual_receipt_id = NEW.manual_receipt_id)
-                AND c.classification = 'RestorationPending'
-                AND d.action IN ('RecordNoAccessDecision', 'ReferForRefundReview'))
-        OR NOT public.complete_fresh_start(NEW)
-        OR (NEW.predecessor_term_id IS NOT NULL AND NOT EXISTS (SELECT FROM public.subscription_term_facts pf
-            JOIN public.subscription_coverage_terms pc ON pc.account_id = pf.account_id AND pc.term_id = pf.term_id
-            JOIN public.subscription_term_facts sf ON sf.account_id = pf.account_id AND sf.term_id = NEW.term_id
-            JOIN public.subscription_coverage_terms sc ON sc.account_id = pf.account_id AND sc.term_id = NEW.term_id
-            WHERE pf.account_id = NEW.account_id AND pf.term_id = NEW.predecessor_term_id AND pf.basis = 'Paid'
-                AND sf.time_zone = pf.time_zone AND sf.billing_period = pf.billing_period
-                AND sf.calendar_version = pf.calendar_version
-                AND (CASE WHEN fresh_kind = 'RestoredAccess' THEN sf.period_ordinal = 0
-                    AND sc.starts_at >= coalesce((SELECT d.new_access_ends_at FROM public.applied_refund_decisions d WHERE d.account_id = pc.account_id AND d.term_id = pc.term_id AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1), pc.ends_at + interval '168 hours')
-                    AND NEW.payment_effective_at >= coalesce((SELECT d.new_access_ends_at FROM public.applied_refund_decisions d WHERE d.account_id = pc.account_id AND d.term_id = pc.term_id AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1), pc.ends_at + interval '168 hours')
-                    AND NEW.grace_days_included = 0
-                    ELSE sf.anchor_local = pf.anchor_local AND sf.period_ordinal = pf.period_ordinal + 1
-                        AND sc.starts_at = pc.ends_at END)
-                AND (CASE WHEN applied_reduction IS NOT NULL THEN EXISTS (
-                        SELECT FROM public.scheduled_capacity_reductions r
-                        WHERE r.account_id = NEW.account_id AND r.schedule_id = applied_reduction
-                            AND sc.capacity = r.target_capacity AND sc.mode = r.target_mode
-                            AND sf.member_allowance = r.target_member_allowance
-                            AND (SELECT count(*) FROM public.payment_fulfilment_shops l
-                                WHERE l.account_id = NEW.account_id AND l.order_id = NEW.order_id) = r.retained_shop_count
-                            AND (SELECT count(*) FROM public.payment_fulfilment_shops l
-                                JOIN public.scheduled_capacity_reduction_shops rs
-                                    ON rs.account_id = l.account_id AND rs.schedule_id = r.schedule_id
-                                    AND rs.shop_id = l.shop_id AND rs.affiliation_request_id = l.affiliation_request_id
-                                    AND rs.retained
-                                WHERE l.account_id = NEW.account_id AND l.order_id = NEW.order_id) = r.retained_shop_count)
-                    ELSE sc.capacity = coalesce((SELECT i.capacity FROM public.capacity_increases i WHERE i.account_id = pc.account_id
-    AND i.term_id = pc.term_id AND i.state = 'Applied' ORDER BY i.target_revision DESC LIMIT 1), pc.capacity)
-                        AND sc.mode = CASE WHEN (SELECT i.capacity FROM public.capacity_increases i WHERE i.account_id = pc.account_id
-    AND i.term_id = pc.term_id AND i.state = 'Applied' ORDER BY i.target_revision DESC LIMIT 1) > 1 THEN 'Grouped' ELSE pc.mode END
-                        AND NOT EXISTS (SELECT FROM public.scheduled_capacity_reductions r
-                            WHERE r.account_id = NEW.account_id AND r.term_id = NEW.predecessor_term_id
-                                AND (r.state IN ('Funded', 'Applying', 'NeedsResolution')
-                                    OR (r.state = 'NeedsReview' AND (fresh_kind IS DISTINCT FROM 'RestoredAccess'
-                                        OR NOT public.reduction_review_settled(r.account_id, r.schedule_id)))))
-                        AND (SELECT count(*) FROM public.payment_fulfilment_shops l
-                            WHERE l.account_id = NEW.account_id AND l.order_id = NEW.order_id)
-                            = (SELECT count(*) FROM public.shop_affiliations a
-                                WHERE a.account_id = NEW.account_id AND a.term_id = NEW.predecessor_term_id)
-                            + (SELECT count(*) FROM public.payment_fulfilment_shops p
-                                WHERE p.account_id = NEW.account_id AND p.term_id = NEW.predecessor_term_id)
-                    END))) THEN
-        RAISE EXCEPTION 'Payment fulfilment evidence is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_payment_review_recovery(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_payment_review_recovery() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.action = 'RecoverAcceptedTerms' AND NOT EXISTS (SELECT FROM public.unmatched_payments c
-        JOIN public.checkout_orders q USING (account_id, order_id)
-        JOIN public.payment_fulfilments f USING (account_id, order_id)
-        WHERE c.account_id = NEW.account_id AND c.case_id = NEW.case_id AND f.term_id = NEW.term_id
-            AND q.snapshot->>'sourceHash' = NEW.accepted_source_hash
-            AND c.classification IN ('CoverageChanged', 'RestorationPending')
-            AND c.attempt_id IS NOT DISTINCT FROM f.attempt_id
-            AND c.manual_receipt_id IS NOT DISTINCT FROM f.manual_receipt_id) THEN
-        RAISE EXCEPTION 'Reviewed recovery must fulfil the selected original receipt' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_plan_retirement_evidence(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_plan_retirement_evidence() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.catalogue_retirements retirement WHERE retirement.version_id = NEW.id)
-        AND NOT EXISTS (SELECT FROM public.plan_versions successor
-            WHERE successor.plan_id = NEW.plan_id AND successor.version_number > NEW.version_number AND successor.status = 2) THEN
-        RAISE EXCEPTION 'A plan retirement needs evidence or a published successor' USING ERRCODE = '55000';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_recovery_enrollment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_recovery_enrollment() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-BEGIN
-    IF NOT NEW.issued_for_recovery AND EXISTS (
-        SELECT FROM public.admin_recoveries WHERE admin_id = NEW.owner_id
-    ) THEN
-        RAISE EXCEPTION 'Recovery enrollment proof is required' USING ERRCODE = '55000';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: require_reduction_preview_seal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_reduction_preview_seal() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.capacity_reduction_previews p WHERE p.account_id = NEW.account_id
-        AND p.preview_id = NEW.preview_id AND p.xmin = pg_current_xact_id()::xid AND p.replay_id = NEW.replay_id) THEN
-        RAISE EXCEPTION 'Reduction preview shop and header must be inserted together' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_refund_access_decision(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_refund_access_decision() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF (SELECT count(*) FROM public.refund_access_decisions d
-        WHERE d.account_id = NEW.account_id AND d.approval_id = NEW.approval_id
-            AND d.refund_request_id = NEW.refund_request_id) <> 1 THEN
-        RAISE EXCEPTION 'Refund approval requires its explicit access decision' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_scheduled_reduction_seal(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_scheduled_reduction_seal() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.scheduled_capacity_reductions s WHERE s.account_id = NEW.account_id
-        AND s.schedule_id = NEW.schedule_id AND s.xmin = pg_current_xact_id()::xid AND s.replay_id = NEW.replay_id) THEN
-        RAISE EXCEPTION 'Scheduled reduction shop and header must be inserted together' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_service_restoration_adjustment(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_service_restoration_adjustment() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.service_restoration_adjustments a
-        WHERE a.grant_id = NEW.grant_id AND a.account_id = NEW.account_id AND a.order_id = NEW.payment_order_id) THEN
-        RAISE EXCEPTION 'Restoration grant linkage is incomplete' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: require_trial_extension_receipt(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.require_trial_extension_receipt() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NOT EXISTS (SELECT FROM public.trial_extension_receipts r WHERE r.extension_id = NEW.extension_id
-        AND r.expected_version = NEW.revision - 1) THEN
-        RAISE EXCEPTION 'Trial extension requires a matching receipt' USING ERRCODE = '23514';
-    END IF;
-    RETURN NULL;
-END $$;
-
-
---
--- Name: reserve_complimentary_coverage(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.reserve_complimentary_coverage() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.term_id IS NOT NULL AND EXISTS (SELECT FROM public.complimentary_grants g
-        WHERE g.account_id = NEW.account_id AND g.term_id = NEW.term_id) THEN
-        RAISE EXCEPTION 'Complimentary coverage belongs to its named shops' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: reserve_paid_fulfilment_coverage(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.reserve_paid_fulfilment_coverage() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.term_id IS NOT NULL AND EXISTS (SELECT FROM public.payment_fulfilments f
-        WHERE f.account_id = NEW.account_id AND f.term_id = NEW.term_id) THEN
-        RAISE EXCEPTION 'Paid coverage belongs to its named shops' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
-END $$;
-
-
---
--- Name: reserve_trial_coverage(); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.reserve_trial_coverage() RETURNS trigger
-    LANGUAGE plpgsql
-    SET search_path TO 'pg_catalog'
-    AS $$
-BEGIN
-    IF NEW.term_id IS NOT NULL AND EXISTS (SELECT FROM public.trial_history h
-        WHERE h.account_id = NEW.account_id AND h.term_id = NEW.term_id) THEN
-        RAISE EXCEPTION 'Trial coverage belongs to its originating shop' USING ERRCODE = '23514';
-    END IF;
-    RETURN NEW;
 END $$;
 
 
@@ -5066,6 +5222,7 @@ CREATE TABLE public.billing_document_versions (
     mfa_verified_at timestamp with time zone NOT NULL,
     uploaded_at timestamp with time zone NOT NULL,
     supersession_reason text,
+    supersedes_version_number integer GENERATED ALWAYS AS ((version_number - 1)) STORED,
     CONSTRAINT billing_document_bytes CHECK (((octet_length(content) = byte_length) AND (content_sha256 = encode(sha256(content), 'hex'::text)) AND (SUBSTRING(content FROM 1 FOR 5) = '\x255044462d'::bytea))),
     CONSTRAINT billing_document_issue_date CHECK (((issued_on >= '2000-01-01'::date) AND (issued_on <= ((uploaded_at AT TIME ZONE 'Asia/Kolkata'::text))::date))),
     CONSTRAINT billing_document_lineage CHECK (((version_number = 1) = (supersedes_version_id IS NULL))),
@@ -5156,6 +5313,76 @@ CREATE TABLE public.billing_member_removals (
 );
 
 ALTER TABLE ONLY public.billing_member_removals FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: billing_notice_contact_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.billing_notice_contact_events (
+    id uuid NOT NULL,
+    contact_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    event_kind text NOT NULL,
+    actor_id uuid,
+    revision integer NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT ck_billing_notice_contact_events_ids CHECK (((id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (contact_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (account_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND ((actor_id IS NULL) OR (actor_id <> '00000000-0000-0000-0000-000000000000'::uuid)))),
+    CONSTRAINT ck_billing_notice_contact_events_kind CHECK (((event_kind = ANY (ARRAY['Approved'::text, 'Verified'::text, 'OptedIn'::text, 'OptedOut'::text, 'Revoked'::text])) AND (revision >= 1)))
+);
+
+ALTER TABLE ONLY public.billing_notice_contact_events FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: billing_notice_contact_operations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.billing_notice_contact_operations (
+    account_id uuid NOT NULL,
+    action text NOT NULL,
+    operation_key uuid NOT NULL,
+    contact_id uuid NOT NULL,
+    actor_id uuid,
+    payload_hash bytea NOT NULL,
+    resulting_revision integer NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT ck_billing_notice_contact_operations_action CHECK (((action = ANY (ARRAY['Approve'::text, 'SelfConsent'::text, 'StandaloneConsent'::text, 'OwnerRevoke'::text, 'HolderRevoke'::text])) AND (octet_length(payload_hash) = 32) AND (resulting_revision >= 1))),
+    CONSTRAINT ck_billing_notice_contact_operations_ids CHECK (((account_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (contact_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (operation_key <> '00000000-0000-0000-0000-000000000000'::uuid) AND ((actor_id IS NULL) OR (actor_id <> '00000000-0000-0000-0000-000000000000'::uuid))))
+);
+
+ALTER TABLE ONLY public.billing_notice_contact_operations FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: billing_notice_contacts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.billing_notice_contacts (
+    id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    merchant_user_id uuid,
+    destination_hash bytea NOT NULL,
+    protected_destination text NOT NULL,
+    destination_hint text NOT NULL,
+    locale text NOT NULL,
+    approved_by_actor_id uuid NOT NULL,
+    approved_at timestamp with time zone NOT NULL,
+    operation_key uuid NOT NULL,
+    verification_token_hash bytea,
+    verification_expires_at timestamp with time zone,
+    verified_at timestamp with time zone,
+    opted_in_at timestamp with time zone,
+    revoked_at timestamp with time zone,
+    revoked_by_actor_id uuid,
+    revision integer NOT NULL,
+    CONSTRAINT ck_billing_notice_contacts_consent CHECK (((revision >= 1) AND ((opted_in_at IS NULL) OR (verified_at IS NOT NULL)))),
+    CONSTRAINT ck_billing_notice_contacts_hashes CHECK (((octet_length(destination_hash) = 32) AND ((verification_token_hash IS NULL) OR (octet_length(verification_token_hash) = 32)) AND (length(btrim(protected_destination)) > 0) AND ((length(btrim(destination_hint)) >= 3) AND (length(btrim(destination_hint)) <= 128)))),
+    CONSTRAINT ck_billing_notice_contacts_ids CHECK (((id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (account_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (approved_by_actor_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (operation_key <> '00000000-0000-0000-0000-000000000000'::uuid) AND ((merchant_user_id IS NULL) OR (merchant_user_id <> '00000000-0000-0000-0000-000000000000'::uuid)) AND ((revoked_by_actor_id IS NULL) OR (revoked_by_actor_id <> '00000000-0000-0000-0000-000000000000'::uuid)))),
+    CONSTRAINT ck_billing_notice_contacts_locale CHECK ((locale = ANY (ARRAY['en-IN'::text, 'hi-IN'::text, 'ta-IN'::text, 'te-IN'::text, 'bn-IN'::text, 'ml-IN'::text, 'kn-IN'::text, 'mr-IN'::text, 'gu-IN'::text])))
+);
+
+ALTER TABLE ONLY public.billing_notice_contacts FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -6336,6 +6563,116 @@ ALTER TABLE ONLY public.development_refund_controls FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: notification_channel_additions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notification_channel_additions (
+    job_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    channel text NOT NULL,
+    recipient_user_id uuid NOT NULL,
+    authority_revision integer NOT NULL,
+    destination_hash bytea,
+    protected_destination text,
+    destination_hint text,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT notification_channel_additions_authority_revision_check CHECK ((authority_revision > 0)),
+    CONSTRAINT notification_channel_additions_channel_check CHECK ((channel = ANY (ARRAY['Email'::text, 'InApp'::text]))),
+    CONSTRAINT notification_channel_additions_check CHECK ((((channel = 'Email'::text) AND (destination_hash IS NOT NULL) AND (octet_length(destination_hash) = 32) AND (protected_destination IS NOT NULL) AND (destination_hint IS NOT NULL)) OR ((channel = 'InApp'::text) AND (destination_hash IS NULL) AND (protected_destination IS NULL) AND (destination_hint IS NULL))))
+);
+
+ALTER TABLE ONLY public.notification_channel_additions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: notification_jobs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notification_jobs (
+    id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    scope_kind text NOT NULL,
+    scope_id uuid NOT NULL,
+    recipient_key text NOT NULL,
+    recipient_user_id uuid,
+    contact_id uuid,
+    audience text NOT NULL,
+    purpose text NOT NULL,
+    source_kind text NOT NULL,
+    source_id uuid NOT NULL,
+    source_revision text NOT NULL,
+    threshold text NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    effective_deadline_at timestamp with time zone NOT NULL,
+    time_zone text NOT NULL,
+    locale text NOT NULL,
+    allowed_channels text[] NOT NULL,
+    status text NOT NULL,
+    template_key text NOT NULL,
+    template_arguments jsonb NOT NULL,
+    destination_hash bytea,
+    protected_destination text,
+    destination_hint text,
+    planned_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT ck_notification_jobs_channels CHECK (((cardinality(allowed_channels) >= 1) AND (allowed_channels <@ ARRAY['InApp'::text, 'Email'::text]) AND ((audience <> 'ShopStaffOperational'::text) OR (allowed_channels = ARRAY['InApp'::text])) AND ((audience <> 'CommercialContact'::text) OR (allowed_channels = ARRAY['Email'::text])) AND ((NOT ('Email'::text = ANY (allowed_channels))) OR ((protected_destination IS NOT NULL) AND (destination_hint IS NOT NULL) AND (destination_hash IS NOT NULL) AND (octet_length(destination_hash) = 32))) AND (('Email'::text = ANY (allowed_channels)) OR (destination_hash IS NULL)))),
+    CONSTRAINT ck_notification_jobs_dates CHECK (((effective_deadline_at >= due_at) AND (time_zone = 'Asia/Kolkata'::text))),
+    CONSTRAINT ck_notification_jobs_ids CHECK (((id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (account_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (scope_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (source_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND ((recipient_user_id IS NULL) OR (recipient_user_id <> '00000000-0000-0000-0000-000000000000'::uuid)) AND ((contact_id IS NULL) OR (contact_id <> '00000000-0000-0000-0000-000000000000'::uuid)))),
+    CONSTRAINT ck_notification_jobs_locale CHECK ((locale = ANY (ARRAY['en-IN'::text, 'hi-IN'::text, 'ta-IN'::text, 'te-IN'::text, 'bn-IN'::text, 'ml-IN'::text, 'kn-IN'::text, 'mr-IN'::text, 'gu-IN'::text]))),
+    CONSTRAINT ck_notification_jobs_purpose CHECK ((purpose = ANY (ARRAY['TrialReminder'::text, 'PaidRenewalReminder'::text, 'GraceNotice'::text]))),
+    CONSTRAINT ck_notification_jobs_recipient_key CHECK (((length(btrim(recipient_key)) >= 1) AND (length(btrim(recipient_key)) <= 128))),
+    CONSTRAINT ck_notification_jobs_scope CHECK ((((scope_kind = 'Account'::text) AND (scope_id = account_id) AND (audience = ANY (ARRAY['CommercialBillingRole'::text, 'CommercialContact'::text]))) OR ((scope_kind = 'Shop'::text) AND (audience = ANY (ARRAY['ShopOwnerOperational'::text, 'ShopStaffOperational'::text]))))),
+    CONSTRAINT ck_notification_jobs_source CHECK (((source_kind = ANY (ARRAY['Trial'::text, 'Paid'::text, 'Complimentary'::text])) AND ((length(btrim(source_revision)) >= 1) AND (length(btrim(source_revision)) <= 128)))),
+    CONSTRAINT ck_notification_jobs_status CHECK ((status = 'Scheduled'::text)),
+    CONSTRAINT ck_notification_jobs_template CHECK ((((length(btrim(template_key)) >= 1) AND (length(btrim(template_key)) <= 128)) AND (jsonb_typeof(template_arguments) = 'object'::text))),
+    CONSTRAINT ck_notification_jobs_threshold CHECK ((threshold = ANY (ARRAY['TrialMinus3Days'::text, 'TrialMinus1Day'::text, 'PaidMinus7Days'::text, 'PaidMinus1Day'::text, 'GraceStart'::text, 'GraceMinus1Day'::text, 'GraceExpiry'::text])))
+);
+
+ALTER TABLE ONLY public.notification_jobs FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: effective_notification_jobs; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.effective_notification_jobs WITH (security_invoker='true') AS
+ SELECT j.id,
+    j.account_id,
+    j.scope_kind,
+    j.scope_id,
+    j.recipient_key,
+    COALESCE(j.recipient_user_id, a.recipient_user_id) AS recipient_user_id,
+    j.contact_id,
+        CASE
+            WHEN ((a.channel = 'InApp'::text) AND (j.scope_kind = 'Account'::text)) THEN 'CommercialBillingRole'::text
+            ELSE j.audience
+        END AS audience,
+    j.purpose,
+    j.source_kind,
+    j.source_id,
+    j.source_revision,
+    j.threshold,
+    j.due_at,
+    j.effective_deadline_at,
+    j.time_zone,
+    j.locale,
+        CASE
+            WHEN (a.job_id IS NULL) THEN j.allowed_channels
+            ELSE ARRAY['InApp'::text, 'Email'::text]
+        END AS allowed_channels,
+    j.status,
+    j.template_key,
+    j.template_arguments,
+    COALESCE(j.destination_hint, a.destination_hint) AS destination_hint,
+    COALESCE(j.destination_hash, a.destination_hash) AS destination_hash,
+    COALESCE(j.protected_destination, a.protected_destination) AS protected_destination,
+    j.planned_at,
+    j.created_at
+   FROM (public.notification_jobs j
+     LEFT JOIN public.notification_channel_additions a ON (((a.job_id = j.id) AND (a.account_id = j.account_id))));
+
+
+--
 -- Name: entitlement_account_heads; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -6576,6 +6913,51 @@ CREATE TABLE public.merchant_billing_delegation_uses (
 );
 
 ALTER TABLE ONLY public.merchant_billing_delegation_uses FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: notification_email_deliveries; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notification_email_deliveries (
+    id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    job_id uuid,
+    proof_contact_id uuid,
+    affiliation_request_id uuid,
+    protected_proof text,
+    due_at timestamp with time zone NOT NULL,
+    next_attempt_at timestamp with time zone,
+    state text NOT NULL,
+    attempts integer NOT NULL,
+    lease_token uuid,
+    lease_expires_at timestamp with time zone,
+    last_attempt_at timestamp with time zone,
+    outcome_at timestamp with time zone,
+    CONSTRAINT ck_email_source CHECK ((((job_id IS NOT NULL) AND (proof_contact_id IS NULL) AND (protected_proof IS NULL)) OR ((job_id IS NULL) AND (proof_contact_id IS NOT NULL) AND (protected_proof IS NOT NULL) AND (affiliation_request_id IS NULL)))),
+    CONSTRAINT ck_email_state CHECK (((state = ANY (ARRAY['Pending'::text, 'Leased'::text, 'Sending'::text, 'RetryPending'::text, 'SmtpAccepted'::text, 'Uncertain'::text, 'Suppressed'::text, 'Failed'::text])) AND ((attempts >= 0) AND (attempts <= 5)) AND ((state = ANY (ARRAY['Leased'::text, 'Sending'::text])) = (lease_token IS NOT NULL)) AND ((lease_token IS NULL) = (lease_expires_at IS NULL)) AND ((state = ANY (ARRAY['Pending'::text, 'RetryPending'::text])) = (next_attempt_at IS NOT NULL)) AND ((state = ANY (ARRAY['SmtpAccepted'::text, 'Uncertain'::text, 'Suppressed'::text, 'Failed'::text])) = (outcome_at IS NOT NULL)) AND ((attempts = 0) = (last_attempt_at IS NULL))))
+);
+
+ALTER TABLE ONLY public.notification_email_deliveries FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: notification_email_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.notification_email_events (
+    id uuid NOT NULL,
+    delivery_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    attempt integer NOT NULL,
+    state text NOT NULL,
+    reason text NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    CONSTRAINT notification_email_events_attempt_check CHECK (((attempt >= 1) AND (attempt <= 5))),
+    CONSTRAINT notification_email_events_state_check CHECK ((state = ANY (ARRAY['Leased'::text, 'Sending'::text, 'RetryPending'::text, 'SmtpAccepted'::text, 'Uncertain'::text, 'Suppressed'::text, 'Failed'::text])))
+);
+
+ALTER TABLE ONLY public.notification_email_events FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -6926,6 +7308,34 @@ CREATE TABLE public.payment_fulfilment_shops (
 );
 
 ALTER TABLE ONLY public.payment_fulfilment_shops FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: payment_fulfilments; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.payment_fulfilments (
+    account_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    attempt_id uuid,
+    term_id uuid NOT NULL,
+    policy_version text NOT NULL,
+    fulfilled_at timestamp with time zone NOT NULL,
+    manual_receipt_id uuid,
+    predecessor_term_id uuid,
+    payment_effective_at timestamp with time zone,
+    grace_days_included integer,
+    renewal_policy_version text,
+    CONSTRAINT payment_fulfilment_one_source CHECK (((attempt_id IS NULL) <> (manual_receipt_id IS NULL))),
+    CONSTRAINT payment_fulfilment_renewal_evidence CHECK ((((predecessor_term_id IS NULL) AND (payment_effective_at IS NULL) AND (grace_days_included IS NULL) AND (renewal_policy_version IS NULL)) OR ((predecessor_term_id IS NOT NULL) AND (payment_effective_at IS NOT NULL) AND (grace_days_included IS NOT NULL) AND (renewal_policy_version IS NOT NULL) AND (predecessor_term_id <> term_id)))),
+    CONSTRAINT payment_fulfilments_fulfilled_at_check CHECK (isfinite(fulfilled_at)),
+    CONSTRAINT payment_fulfilments_grace_days_included_check CHECK (((grace_days_included >= 0) AND (grace_days_included <= 7))),
+    CONSTRAINT payment_fulfilments_payment_effective_at_check CHECK (isfinite(payment_effective_at)),
+    CONSTRAINT payment_fulfilments_policy_version_check CHECK ((policy_version = 'payment-fulfilment/1'::text)),
+    CONSTRAINT payment_fulfilments_renewal_policy_version_check CHECK ((renewal_policy_version = 'renewal/1'::text))
+);
+
+ALTER TABLE ONLY public.payment_fulfilments FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -8052,6 +8462,24 @@ ALTER TABLE ONLY public.withdrawn_catalogue_offers FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Data for Name: billing_notice_contact_events; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: billing_notice_contact_operations; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: billing_notice_contacts; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: billing_ownership_acceptances; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -8342,6 +8770,30 @@ INSERT INTO public.initial_admin_bootstrap (id, proof_digest, verified_email, ve
 
 --
 -- Data for Name: merchant_billing_delegation_uses; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: notification_channel_additions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: notification_email_deliveries; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: notification_email_events; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
+-- Data for Name: notification_jobs; Type: TABLE DATA; Schema: public; Owner: -
 --
 
 
@@ -8748,6 +9200,22 @@ SELECT pg_catalog.setval('public.refund_observations_observation_id_seq', 1, fal
 
 
 --
+-- Name: billing_notice_contacts ak_billing_notice_contact_account_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contacts
+    ADD CONSTRAINT ak_billing_notice_contact_account_id_id UNIQUE (account_id, id);
+
+
+--
+-- Name: notification_jobs ak_notification_jobs_account_id_id; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_jobs
+    ADD CONSTRAINT ak_notification_jobs_account_id_id UNIQUE (account_id, id);
+
+
+--
 -- Name: billing_account_invitations billing_account_invitations_accepted_member_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8761,6 +9229,14 @@ ALTER TABLE ONLY public.billing_account_invitations
 
 ALTER TABLE ONLY public.billing_account_invitations
     ADD CONSTRAINT billing_account_invitations_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: billing_document_versions billing_document_lineage_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_document_versions
+    ADD CONSTRAINT billing_document_lineage_key UNIQUE (account_id, version_id, order_id, document_id, kind, version_number);
 
 
 --
@@ -8876,6 +9352,14 @@ ALTER TABLE ONLY public.capacity_change_quotes
 
 
 --
+-- Name: capacity_change_quotes capacity_change_quotes_quote_replay_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.capacity_change_quotes
+    ADD CONSTRAINT capacity_change_quotes_quote_replay_key UNIQUE (account_id, quote_id, replay_id);
+
+
+--
 -- Name: capacity_change_quotes capacity_change_quotes_replay_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8948,6 +9432,14 @@ ALTER TABLE ONLY public.capacity_reduction_previews
 
 
 --
+-- Name: capacity_reduction_previews capacity_reduction_previews_preview_replay_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.capacity_reduction_previews
+    ADD CONSTRAINT capacity_reduction_previews_preview_replay_key UNIQUE (account_id, preview_id, replay_id);
+
+
+--
 -- Name: capacity_reduction_previews capacity_reduction_previews_replay_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8993,6 +9485,14 @@ ALTER TABLE ONLY public.checkout_order_shops
 
 ALTER TABLE ONLY public.checkout_orders
     ADD CONSTRAINT checkout_orders_account_id_operation_key_key UNIQUE (account_id, operation_key);
+
+
+--
+-- Name: checkout_orders checkout_orders_order_replay_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.checkout_orders
+    ADD CONSTRAINT checkout_orders_order_replay_key UNIQUE (account_id, order_id, replay_id);
 
 
 --
@@ -9572,6 +10072,22 @@ ALTER TABLE ONLY public.manual_payment_receipts
 
 
 --
+-- Name: notification_channel_additions notification_channel_additions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_channel_additions
+    ADD CONSTRAINT notification_channel_additions_pkey PRIMARY KEY (job_id);
+
+
+--
+-- Name: notification_email_events notification_email_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_email_events
+    ADD CONSTRAINT notification_email_events_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: offline_device_observations offline_device_observations_permit_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9956,6 +10472,14 @@ ALTER TABLE ONLY public.payment_fulfilment_deliveries
 
 
 --
+-- Name: payment_fulfilments payment_fulfilment_manual_receipt_term; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.payment_fulfilments
+    ADD CONSTRAINT payment_fulfilment_manual_receipt_term UNIQUE (account_id, order_id, manual_receipt_id, term_id);
+
+
+--
 -- Name: payment_fulfilments payment_fulfilment_one_successor; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10196,6 +10720,30 @@ ALTER TABLE ONLY public.billing_accounts
 
 
 --
+-- Name: billing_notice_contact_events pk_billing_notice_contact_events; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_events
+    ADD CONSTRAINT pk_billing_notice_contact_events PRIMARY KEY (id);
+
+
+--
+-- Name: billing_notice_contact_operations pk_billing_notice_contact_operations; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_operations
+    ADD CONSTRAINT pk_billing_notice_contact_operations PRIMARY KEY (account_id, action, operation_key);
+
+
+--
+-- Name: billing_notice_contacts pk_billing_notice_contacts; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contacts
+    ADD CONSTRAINT pk_billing_notice_contacts PRIMARY KEY (id);
+
+
+--
 -- Name: bootstrap_enrollment_credentials pk_bootstrap_enrollment_credentials; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10260,6 +10808,22 @@ ALTER TABLE ONLY public.merchant_billing_delegation_uses
 
 
 --
+-- Name: notification_email_deliveries pk_notification_email_deliveries; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_email_deliveries
+    ADD CONSTRAINT pk_notification_email_deliveries PRIMARY KEY (id);
+
+
+--
+-- Name: notification_jobs pk_notification_jobs; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_jobs
+    ADD CONSTRAINT pk_notification_jobs PRIMARY KEY (id);
+
+
+--
 -- Name: plan_versions pk_plan_versions; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10305,6 +10869,14 @@ ALTER TABLE ONLY public.trial_policy_versions
 
 ALTER TABLE ONLY public.withdrawn_catalogue_offers
     ADD CONSTRAINT pk_withdrawn_catalogue_offers PRIMARY KEY (version_id);
+
+
+--
+-- Name: refund_access_decisions refund_access_decision_request; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refund_access_decisions
+    ADD CONSTRAINT refund_access_decision_request UNIQUE (account_id, approval_id, refund_request_id);
 
 
 --
@@ -10580,6 +11152,14 @@ ALTER TABLE ONLY public.scheduled_capacity_reductions
 
 
 --
+-- Name: scheduled_capacity_reductions scheduled_capacity_reductions_schedule_replay_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.scheduled_capacity_reductions
+    ADD CONSTRAINT scheduled_capacity_reductions_schedule_replay_key UNIQUE (account_id, schedule_id, replay_id);
+
+
+--
 -- Name: scheduled_subscription_change_shops scheduled_subscription_change_shops_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10617,6 +11197,14 @@ ALTER TABLE ONLY public.scheduled_subscription_changes
 
 ALTER TABLE ONLY public.scheduled_subscription_changes
     ADD CONSTRAINT scheduled_subscription_changes_withdraws_once UNIQUE (withdraws_change_id);
+
+
+--
+-- Name: service_restoration_adjustments service_restoration_adjustment_order; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_restoration_adjustments
+    ADD CONSTRAINT service_restoration_adjustment_order UNIQUE (grant_id, account_id, order_id);
 
 
 --
@@ -10788,6 +11376,14 @@ ALTER TABLE ONLY public.subscription_term_facts
 
 
 --
+-- Name: trial_extension_receipts trial_extension_receipt_extension; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trial_extension_receipts
+    ADD CONSTRAINT trial_extension_receipt_extension UNIQUE (extension_id, account_id, shop_id);
+
+
+--
 -- Name: trial_extension_receipts trial_extension_receipts_account_id_operation_key_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10868,6 +11464,14 @@ ALTER TABLE ONLY public.unmatched_payments
 
 
 --
+-- Name: notification_jobs uq_notification_job_account; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_jobs
+    ADD CONSTRAINT uq_notification_job_account UNIQUE (account_id, id);
+
+
+--
 -- Name: verified_payments verified_payments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -10895,6 +11499,13 @@ CREATE UNIQUE INDEX account_closure_once ON public.operational_closures USING bt
 --
 
 CREATE INDEX account_closure_proposals ON public.operational_closure_proposals USING btree (account_id, ordinal DESC);
+
+
+--
+-- Name: admin_recoveries_open_reviewed; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX admin_recoveries_open_reviewed ON public.admin_recoveries USING btree (grant_expires_at, id) WHERE ((kind = 2) AND (redeemed_at IS NULL) AND (retired_at IS NULL));
 
 
 --
@@ -10951,6 +11562,13 @@ CREATE INDEX capacity_delivery_retry ON public.entitlement_outbox USING btree (n
 --
 
 CREATE UNIQUE INDEX capacity_increase_source ON public.capacity_increases USING btree (account_id, term_id, target_revision) WHERE (state = ANY (ARRAY['Pending'::text, 'Applied'::text]));
+
+
+--
+-- Name: capacity_increases_attention_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX capacity_increases_attention_open ON public.capacity_increases USING btree (account_id, order_id) WHERE (state = ANY (ARRAY['Pending'::text, 'NeedsReview'::text]));
 
 
 --
@@ -11056,6 +11674,13 @@ CREATE INDEX coverage_transfer_destination ON public.coverage_transfer_proposals
 --
 
 CREATE UNIQUE INDEX coverage_transfer_open_shop ON public.coverage_transfer_proposals USING btree (shop_id) WHERE (state = 'Open'::text);
+
+
+--
+-- Name: entitlement_outbox_attention_unresolved; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX entitlement_outbox_attention_unresolved ON public.entitlement_outbox USING btree (status, account_id, event_id) WHERE (status = ANY (ARRAY['DeadLetter'::text, 'NeedsReview'::text]));
 
 
 --
@@ -11206,6 +11831,27 @@ CREATE UNIQUE INDEX ix_billing_accounts_created_by_merchant_user_id_creation_key
 
 
 --
+-- Name: ix_billing_notice_contact_events_account_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_billing_notice_contact_events_account_id ON public.billing_notice_contact_events USING btree (account_id);
+
+
+--
+-- Name: ix_billing_notice_contact_operations_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_billing_notice_contact_operations_contact_id ON public.billing_notice_contact_operations USING btree (contact_id);
+
+
+--
+-- Name: ix_billing_notice_contacts_account; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_billing_notice_contacts_account ON public.billing_notice_contacts USING btree (account_id, approved_at, id);
+
+
+--
 -- Name: ix_billing_ownership_proposal_recipient; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11255,6 +11901,13 @@ CREATE UNIQUE INDEX ix_catalogue_retirements_admin_id_operation_key ON public.ca
 
 
 --
+-- Name: ix_email_pending_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_email_pending_due ON public.notification_email_deliveries USING btree (due_at, id) WHERE (state = 'Pending'::text);
+
+
+--
 -- Name: ix_initial_admin_bootstrap_owner_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11266,6 +11919,69 @@ CREATE UNIQUE INDEX ix_initial_admin_bootstrap_owner_id ON public.initial_admin_
 --
 
 CREATE INDEX ix_merchant_billing_delegation_uses_account_id_actor_id ON public.merchant_billing_delegation_uses USING btree (account_id, actor_id);
+
+
+--
+-- Name: ix_notification_email_deliveries_account_id_job_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_email_deliveries_account_id_job_id ON public.notification_email_deliveries USING btree (account_id, job_id);
+
+
+--
+-- Name: ix_notification_email_deliveries_account_id_proof_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_email_deliveries_account_id_proof_contact_id ON public.notification_email_deliveries USING btree (account_id, proof_contact_id);
+
+
+--
+-- Name: ix_notification_email_deliveries_job_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_notification_email_deliveries_job_id ON public.notification_email_deliveries USING btree (job_id);
+
+
+--
+-- Name: ix_notification_email_deliveries_lease_expires_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_email_deliveries_lease_expires_at ON public.notification_email_deliveries USING btree (lease_expires_at) WHERE (state = ANY (ARRAY['Leased'::text, 'Sending'::text]));
+
+
+--
+-- Name: ix_notification_email_deliveries_next_attempt_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_email_deliveries_next_attempt_at ON public.notification_email_deliveries USING btree (next_attempt_at) WHERE (state = ANY (ARRAY['Pending'::text, 'RetryPending'::text]));
+
+
+--
+-- Name: ix_notification_email_deliveries_proof_contact_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ix_notification_email_deliveries_proof_contact_id ON public.notification_email_deliveries USING btree (proof_contact_id);
+
+
+--
+-- Name: ix_notification_jobs_account_actor_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_jobs_account_actor_due ON public.notification_jobs USING btree (account_id, recipient_user_id, due_at, id) WHERE ((scope_kind = 'Account'::text) AND (recipient_user_id IS NOT NULL));
+
+
+--
+-- Name: ix_notification_jobs_account_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_jobs_account_due ON public.notification_jobs USING btree (account_id, due_at, id);
+
+
+--
+-- Name: ix_notification_jobs_shop_actor_due; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_notification_jobs_shop_actor_due ON public.notification_jobs USING btree (scope_id, recipient_user_id, due_at, id) WHERE ((scope_kind = 'Shop'::text) AND (recipient_user_id IS NOT NULL));
 
 
 --
@@ -11325,6 +12041,13 @@ CREATE INDEX manual_receipt_order ON public.manual_payment_receipts USING btree 
 
 
 --
+-- Name: notification_email_events_delivery; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX notification_email_events_delivery ON public.notification_email_events USING btree (delivery_id, attempt);
+
+
+--
 -- Name: offline_device_observations_device; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11360,10 +12083,31 @@ CREATE INDEX paid_slot_handoffs_term ON public.paid_slot_handoffs USING btree (a
 
 
 --
+-- Name: payment_attempts_account_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payment_attempts_account_created ON public.payment_attempts USING btree (account_id, created_at, attempt_id);
+
+
+--
+-- Name: payment_confirmations_issued_account_order; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payment_confirmations_issued_account_order ON public.payment_confirmations USING btree (issued_at, account_id, order_id);
+
+
+--
 -- Name: payment_events_attempt; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX payment_events_attempt ON public.payment_events USING btree (attempt_id, kind);
+
+
+--
+-- Name: payment_events_order_sequence; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payment_events_order_sequence ON public.payment_events USING btree (account_id, order_id, sequence);
 
 
 --
@@ -11378,6 +12122,13 @@ CREATE INDEX payment_fulfilment_shops_account_shop ON public.payment_fulfilment_
 --
 
 CREATE INDEX payment_fulfilment_shops_term ON public.payment_fulfilment_shops USING btree (term_id);
+
+
+--
+-- Name: payment_routing_events_unavailable; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX payment_routing_events_unavailable ON public.payment_routing_events USING btree (attempt_id, sequence DESC) WHERE (kind = 'Unavailable'::text);
 
 
 --
@@ -11409,6 +12160,13 @@ CREATE INDEX refund_attempt_payment ON public.refund_attempts USING btree (provi
 
 
 --
+-- Name: refund_observations_reservation_sequence; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX refund_observations_reservation_sequence ON public.refund_observations USING btree (reservation_id, observation_id);
+
+
+--
 -- Name: refund_requests_account_order; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11420,6 +12178,13 @@ CREATE INDEX refund_requests_account_order ON public.refund_requests USING btree
 --
 
 CREATE INDEX refund_work_due ON public.refund_work USING btree (due_at, reservation_id);
+
+
+--
+-- Name: refund_work_finance_attention; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX refund_work_finance_attention ON public.refund_work USING btree (state, reservation_id) WHERE (state = ANY (ARRAY['Unknown'::text, 'Failed'::text]));
 
 
 --
@@ -11441,6 +12206,13 @@ CREATE UNIQUE INDEX replacement_open_term ON public.coverage_replacements USING 
 --
 
 CREATE INDEX routing_event_attempt ON public.payment_routing_events USING btree (attempt_id, sequence DESC);
+
+
+--
+-- Name: scheduled_capacity_reductions_attention_open; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX scheduled_capacity_reductions_attention_open ON public.scheduled_capacity_reductions USING btree (account_id, schedule_id) WHERE (state = ANY (ARRAY['Scheduled'::text, 'Funded'::text, 'Applying'::text, 'NeedsResolution'::text, 'NeedsReview'::text]));
 
 
 --
@@ -11521,6 +12293,13 @@ CREATE UNIQUE INDEX unmatched_manual_identity ON public.unmatched_payments USING
 
 
 --
+-- Name: unmatched_payments_observed_case; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unmatched_payments_observed_case ON public.unmatched_payments USING btree (observed_at, case_id);
+
+
+--
 -- Name: ux_billing_account_members_active_member; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -11532,6 +12311,48 @@ CREATE UNIQUE INDEX ux_billing_account_members_active_member ON public.billing_a
 --
 
 CREATE UNIQUE INDEX ux_billing_account_members_active_owner ON public.billing_account_members USING btree (account_id) WHERE ((role = 1) AND (status = 1));
+
+
+--
+-- Name: ux_billing_notice_contact_events_revision; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_billing_notice_contact_events_revision ON public.billing_notice_contact_events USING btree (contact_id, revision, event_kind);
+
+
+--
+-- Name: ux_billing_notice_contacts_active_destination; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_billing_notice_contacts_active_destination ON public.billing_notice_contacts USING btree (account_id, destination_hash) WHERE (revoked_at IS NULL);
+
+
+--
+-- Name: ux_billing_notice_contacts_active_user; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_billing_notice_contacts_active_user ON public.billing_notice_contacts USING btree (account_id, merchant_user_id) WHERE ((merchant_user_id IS NOT NULL) AND (revoked_at IS NULL));
+
+
+--
+-- Name: ux_billing_notice_contacts_operation; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_billing_notice_contacts_operation ON public.billing_notice_contacts USING btree (account_id, operation_key);
+
+
+--
+-- Name: ux_notification_jobs_email_destination; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_notification_jobs_email_destination ON public.notification_jobs USING btree (account_id, scope_kind, scope_id, destination_hash, purpose, source_kind, source_id, source_revision, threshold) WHERE (destination_hash IS NOT NULL);
+
+
+--
+-- Name: ux_notification_jobs_semantic_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX ux_notification_jobs_semantic_key ON public.notification_jobs USING btree (account_id, scope_kind, scope_id, recipient_key, purpose, source_kind, source_id, source_revision, threshold);
 
 
 --
@@ -11598,13 +12419,6 @@ CREATE TRIGGER billing_account_members_retained BEFORE DELETE OR TRUNCATE ON pub
 
 
 --
--- Name: billing_accounts billing_account_owner_required; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER billing_account_owner_required AFTER INSERT ON public.billing_accounts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_billing_active_owner();
-
-
---
 -- Name: billing_accounts billing_accounts_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11616,13 +12430,6 @@ CREATE TRIGGER billing_accounts_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON 
 --
 
 CREATE TRIGGER billing_invitation_audit_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.billing_invitation_audit FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
-
-
---
--- Name: billing_account_invitations billing_invitation_grant_complete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER billing_invitation_grant_complete AFTER UPDATE ON public.billing_account_invitations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_billing_invitation_grant();
 
 
 --
@@ -11640,17 +12447,24 @@ CREATE TRIGGER billing_invitation_retained BEFORE DELETE OR TRUNCATE ON public.b
 
 
 --
--- Name: billing_account_invitations billing_invitation_transition; Type: TRIGGER; Schema: public; Owner: -
+-- Name: billing_notice_contact_events billing_notice_contact_events_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER billing_invitation_transition BEFORE UPDATE ON public.billing_account_invitations FOR EACH ROW EXECUTE FUNCTION public.guard_billing_invitation_transition();
+CREATE TRIGGER billing_notice_contact_events_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.billing_notice_contact_events FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
 
 
 --
--- Name: billing_account_members billing_member_owner_required; Type: TRIGGER; Schema: public; Owner: -
+-- Name: billing_notice_contact_operations billing_notice_contact_operations_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER billing_member_owner_required AFTER INSERT OR UPDATE ON public.billing_account_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.check_billing_active_owner();
+CREATE TRIGGER billing_notice_contact_operations_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.billing_notice_contact_operations FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
+
+
+--
+-- Name: billing_notice_contacts billing_notice_contacts_retain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER billing_notice_contacts_retain BEFORE DELETE OR TRUNCATE ON public.billing_notice_contacts FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
 
 
 --
@@ -11675,13 +12489,6 @@ CREATE TRIGGER billing_transfer_proposal_retained BEFORE DELETE OR UPDATE OR TRU
 
 
 --
--- Name: capacity_change_quotes capacity_quote_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER capacity_quote_guard BEFORE INSERT ON public.capacity_change_quotes FOR EACH ROW EXECUTE FUNCTION public.guard_capacity_quote();
-
-
---
 -- Name: capacity_change_quote_shops capacity_quote_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11693,20 +12500,6 @@ CREATE TRIGGER capacity_quote_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON pu
 --
 
 CREATE TRIGGER capacity_quote_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.capacity_change_quotes FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
-
-
---
--- Name: capacity_change_quote_shops capacity_quote_shop_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER capacity_quote_shop_guard BEFORE INSERT ON public.capacity_change_quote_shops FOR EACH ROW EXECUTE FUNCTION public.guard_capacity_quote_shop();
-
-
---
--- Name: capacity_change_quote_shops capacity_quote_shop_sealed; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER capacity_quote_shop_sealed AFTER INSERT ON public.capacity_change_quote_shops DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_capacity_quote_seal();
 
 
 --
@@ -11724,13 +12517,6 @@ CREATE TRIGGER catalogue_preparations_retained BEFORE DELETE OR UPDATE OR TRUNCA
 
 
 --
--- Name: catalogue_publications catalogue_publication_state_required; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER catalogue_publication_state_required AFTER INSERT ON public.catalogue_publications DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_catalogue_publication_state();
-
-
---
 -- Name: catalogue_publications catalogue_publications_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11738,38 +12524,10 @@ CREATE TRIGGER catalogue_publications_retained BEFORE DELETE OR UPDATE OR TRUNCA
 
 
 --
--- Name: catalogue_retirements catalogue_retirement_state_required; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER catalogue_retirement_state_required AFTER INSERT ON public.catalogue_retirements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_catalogue_retirement_state();
-
-
---
 -- Name: catalogue_retirements catalogue_retirements_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER catalogue_retirements_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.catalogue_retirements FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_catalogue_evidence_loss();
-
-
---
--- Name: billing_document_versions check_billing_document_supersession; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER check_billing_document_supersession AFTER INSERT ON public.billing_document_versions FOR EACH ROW EXECUTE FUNCTION public.guard_billing_document_supersession();
-
-
---
--- Name: checkout_order_acceptances checkout_acceptance_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER checkout_acceptance_guard BEFORE INSERT ON public.checkout_order_acceptances FOR EACH ROW EXECUTE FUNCTION public.guard_checkout_acceptance();
-
-
---
--- Name: checkout_orders checkout_order_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER checkout_order_guard BEFORE INSERT ON public.checkout_orders FOR EACH ROW EXECUTE FUNCTION public.guard_checkout_order();
 
 
 --
@@ -11794,34 +12552,6 @@ CREATE TRIGGER checkout_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.c
 
 
 --
--- Name: checkout_order_shops checkout_shop_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER checkout_shop_guard BEFORE INSERT ON public.checkout_order_shops FOR EACH ROW EXECUTE FUNCTION public.guard_checkout_shop();
-
-
---
--- Name: checkout_order_shops checkout_shop_sealed; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER checkout_shop_sealed AFTER INSERT ON public.checkout_order_shops DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_checkout_shop_seal();
-
-
---
--- Name: complimentary_grants complimentary_grant_complete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER complimentary_grant_complete AFTER INSERT ON public.complimentary_grants DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_complete_complimentary_grant();
-
-
---
--- Name: bootstrap_enrollment_credentials enrollment_requires_recovery_proof; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER enrollment_requires_recovery_proof AFTER INSERT ON public.bootstrap_enrollment_credentials DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_recovery_enrollment();
-
-
---
 -- Name: gateway_inbox_events gateway_event_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -11836,185 +12566,10 @@ CREATE TRIGGER gateway_work_retained BEFORE DELETE OR TRUNCATE ON public.gateway
 
 
 --
--- Name: capacity_increases guard_capacity_increase; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_capacity_increase BEFORE INSERT OR UPDATE ON public.capacity_increases FOR EACH ROW EXECUTE FUNCTION public.guard_capacity_increase();
-
-
---
--- Name: checkout_trial_sources guard_checkout_trial_source; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_checkout_trial_source BEFORE INSERT ON public.checkout_trial_sources FOR EACH ROW EXECUTE FUNCTION public.guard_checkout_trial_source();
-
-
---
 -- Name: complimentary_grant_scopes guard_complimentary_grant_scope; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER guard_complimentary_grant_scope BEFORE DELETE OR UPDATE ON public.complimentary_grant_scopes FOR EACH ROW EXECUTE FUNCTION public.guard_complimentary_grant_scope();
-
-
---
--- Name: complimentary_grant_shops guard_complimentary_grant_shop; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_complimentary_grant_shop BEFORE INSERT ON public.complimentary_grant_shops FOR EACH ROW EXECUTE FUNCTION public.guard_complimentary_grant_shop();
-
-
---
--- Name: payment_confirmations guard_confirmation; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_confirmation BEFORE INSERT ON public.payment_confirmations FOR EACH ROW EXECUTE FUNCTION public.guard_payment_confirmation();
-
-
---
--- Name: coverage_replacement_exceptions guard_coverage_exception; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_coverage_exception BEFORE UPDATE ON public.coverage_replacement_exceptions FOR EACH ROW EXECUTE FUNCTION public.guard_coverage_exception();
-
-
---
--- Name: coverage_replacement_exception_approvals guard_coverage_exception_approval; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_coverage_exception_approval BEFORE UPDATE ON public.coverage_replacement_exception_approvals FOR EACH ROW EXECUTE FUNCTION public.guard_coverage_exception_approval();
-
-
---
--- Name: coverage_transfer_proposals guard_coverage_transfer_proposal; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_coverage_transfer_proposal BEFORE UPDATE ON public.coverage_transfer_proposals FOR EACH ROW EXECUTE FUNCTION public.guard_coverage_transfer_proposal();
-
-
---
--- Name: manual_payment_receipts guard_manual_payment_receipt; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_manual_payment_receipt BEFORE INSERT ON public.manual_payment_receipts FOR EACH ROW EXECUTE FUNCTION public.guard_manual_payment_receipt();
-
-
---
--- Name: paid_fresh_starts guard_paid_fresh_start; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_paid_fresh_start BEFORE INSERT ON public.paid_fresh_starts FOR EACH ROW EXECUTE FUNCTION public.guard_paid_fresh_start();
-
-
---
--- Name: paid_slot_handoffs guard_paid_slot_handoff; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_paid_slot_handoff BEFORE INSERT ON public.paid_slot_handoffs FOR EACH ROW EXECUTE FUNCTION public.guard_paid_slot_handoff();
-
-
---
--- Name: payment_attempts guard_payment_attempt; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_payment_attempt BEFORE INSERT ON public.payment_attempts FOR EACH ROW EXECUTE FUNCTION public.guard_payment_attempt();
-
-
---
--- Name: payment_fulfilments guard_payment_fulfilment_renewal; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_payment_fulfilment_renewal BEFORE INSERT ON public.payment_fulfilments FOR EACH ROW EXECUTE FUNCTION public.guard_payment_fulfilment_renewal();
-
-
---
--- Name: payment_fulfilment_shops guard_payment_fulfilment_shop; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_payment_fulfilment_shop BEFORE INSERT ON public.payment_fulfilment_shops FOR EACH ROW EXECUTE FUNCTION public.guard_payment_fulfilment_shop();
-
-
---
--- Name: payment_restoration_holds guard_payment_restoration_hold; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_payment_restoration_hold BEFORE INSERT ON public.payment_restoration_holds FOR EACH ROW EXECUTE FUNCTION public.guard_payment_restoration_hold();
-
-
---
--- Name: payment_trial_conversions guard_payment_trial_conversion; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_payment_trial_conversion BEFORE INSERT ON public.payment_trial_conversions FOR EACH ROW EXECUTE FUNCTION public.guard_payment_trial_conversion();
-
-
---
--- Name: operational_closure_reopenings guard_reopening; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_reopening BEFORE INSERT ON public.operational_closure_reopenings FOR EACH ROW EXECUTE FUNCTION public.guard_closure_reopening();
-
-
---
--- Name: coverage_replacements guard_replacement; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_replacement BEFORE UPDATE ON public.coverage_replacements FOR EACH ROW EXECUTE FUNCTION public.guard_coverage_replacement();
-
-
---
--- Name: payment_provider_routing guard_selection; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_selection BEFORE UPDATE ON public.payment_provider_routing FOR EACH ROW EXECUTE FUNCTION public.guard_payment_provider_selection();
-
-
---
--- Name: service_restoration_adjustments guard_service_restoration_adjustment; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_service_restoration_adjustment BEFORE INSERT ON public.service_restoration_adjustments FOR EACH ROW EXECUTE FUNCTION public.guard_service_restoration_adjustment();
-
-
---
--- Name: coverage_slot_assignments guard_slot_assignment; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_slot_assignment BEFORE INSERT OR UPDATE ON public.coverage_slot_assignments FOR EACH ROW EXECUTE FUNCTION public.guard_slot_assignment();
-
-
---
--- Name: entitlement_account_heads guard_source_account_revision; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_source_account_revision BEFORE UPDATE ON public.entitlement_account_heads FOR EACH ROW EXECUTE FUNCTION public.guard_entitlement_source_revision();
-
-
---
--- Name: entitlement_shop_heads guard_source_shop_revision; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_source_shop_revision BEFORE UPDATE ON public.entitlement_shop_heads FOR EACH ROW EXECUTE FUNCTION public.guard_entitlement_source_revision();
-
-
---
--- Name: trial_history guard_trial_against_paid_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_trial_against_paid_coverage BEFORE INSERT ON public.trial_history FOR EACH ROW EXECUTE FUNCTION public.guard_trial_against_paid_coverage();
-
-
---
--- Name: unmatched_payments guard_unmatched_payment_source; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_unmatched_payment_source BEFORE INSERT ON public.unmatched_payments FOR EACH ROW EXECUTE FUNCTION public.guard_unmatched_payment_source();
-
-
---
--- Name: verified_payments guard_verified_payment; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER guard_verified_payment BEFORE INSERT ON public.verified_payments FOR EACH ROW EXECUTE FUNCTION public.guard_verified_payment();
 
 
 --
@@ -12032,13 +12587,6 @@ CREATE TRIGGER initial_admin_bootstrap_terminal BEFORE DELETE OR UPDATE ON publi
 
 
 --
--- Name: manual_payment_receipts manual_receipt_complete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER manual_receipt_complete AFTER INSERT ON public.manual_payment_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_complete_manual_payment_receipt();
-
-
---
 -- Name: merchant_billing_delegation_uses merchant_billing_delegation_use_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -12046,31 +12594,31 @@ CREATE TRIGGER merchant_billing_delegation_use_immutable BEFORE DELETE OR UPDATE
 
 
 --
--- Name: payment_fulfilments payment_fulfilment_complete; Type: TRIGGER; Schema: public; Owner: -
+-- Name: notification_email_events notice_email_history_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE CONSTRAINT TRIGGER payment_fulfilment_complete AFTER INSERT ON public.payment_fulfilments DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_complete_payment_fulfilment();
-
-
---
--- Name: plan_versions plan_retirement_evidence_required; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER plan_retirement_evidence_required AFTER UPDATE ON public.plan_versions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.status = 2) AND (new.status = 3))) EXECUTE FUNCTION public.require_plan_retirement_evidence();
+CREATE TRIGGER notice_email_history_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.notification_email_events FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
 
 
 --
--- Name: plan_versions plan_successor_source; Type: TRIGGER; Schema: public; Owner: -
+-- Name: notification_email_deliveries notice_email_retain; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER plan_successor_source BEFORE INSERT ON public.plan_versions FOR EACH ROW EXECUTE FUNCTION public.guard_catalogue_version_insert();
+CREATE TRIGGER notice_email_retain BEFORE DELETE OR TRUNCATE ON public.notification_email_deliveries FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
 
 
 --
--- Name: plan_versions plan_versions_draft_guard; Type: TRIGGER; Schema: public; Owner: -
+-- Name: notification_channel_additions notification_channel_additions_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER plan_versions_draft_guard BEFORE UPDATE ON public.plan_versions FOR EACH ROW EXECUTE FUNCTION public.guard_catalogue_draft_version();
+CREATE TRIGGER notification_channel_additions_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.notification_channel_additions FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
+
+
+--
+-- Name: notification_jobs notification_jobs_immutable; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER notification_jobs_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON public.notification_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_notification_evidence_mutation();
 
 
 --
@@ -12088,13 +12636,6 @@ CREATE TRIGGER plans_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.plan
 
 
 --
--- Name: refund_access_decisions prepare_approved_refund; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER prepare_approved_refund AFTER INSERT ON public.refund_access_decisions FOR EACH ROW EXECUTE FUNCTION public.prepare_approved_refund();
-
-
---
 -- Name: provider_audit_events provider_audit_immutable; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -12102,31 +12643,10 @@ CREATE TRIGGER provider_audit_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON p
 
 
 --
--- Name: plan_versions public_catalogue_offer_required; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER public_catalogue_offer_required AFTER UPDATE ON public.plan_versions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_catalogue_offer();
-
-
---
 -- Name: published_catalogue_offers published_catalogue_offers_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER published_catalogue_offers_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.published_catalogue_offers FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_catalogue_evidence_loss();
-
-
---
--- Name: payment_attempts queue_pending_payment; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER queue_pending_payment AFTER INSERT ON public.payment_attempts FOR EACH ROW EXECUTE FUNCTION public.queue_pending_payment();
-
-
---
--- Name: capacity_reduction_previews reduction_preview_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reduction_preview_guard BEFORE INSERT ON public.capacity_reduction_previews FOR EACH ROW EXECUTE FUNCTION public.guard_reduction_preview();
 
 
 --
@@ -12141,20 +12661,6 @@ CREATE TRIGGER reduction_preview_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON
 --
 
 CREATE TRIGGER reduction_preview_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.capacity_reduction_previews FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
-
-
---
--- Name: capacity_reduction_preview_shops reduction_preview_shop_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reduction_preview_shop_guard BEFORE INSERT ON public.capacity_reduction_preview_shops FOR EACH ROW EXECUTE FUNCTION public.guard_reduction_preview_shop();
-
-
---
--- Name: capacity_reduction_preview_shops reduction_preview_shop_sealed; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER reduction_preview_shop_sealed AFTER INSERT ON public.capacity_reduction_preview_shops DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_reduction_preview_seal();
 
 
 --
@@ -12179,13 +12685,6 @@ CREATE TRIGGER reduction_shop_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON pu
 
 
 --
--- Name: refund_access_decisions refund_access_decision_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER refund_access_decision_guard BEFORE INSERT ON public.refund_access_decisions FOR EACH ROW EXECUTE FUNCTION public.guard_refund_access_decision();
-
-
---
 -- Name: refund_access_decisions refund_access_decision_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -12197,20 +12696,6 @@ CREATE TRIGGER refund_access_decision_retained BEFORE DELETE OR UPDATE OR TRUNCA
 --
 
 CREATE TRIGGER refund_application_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.refund_applications FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
-
-
---
--- Name: refund_approvals refund_approval_complete; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER refund_approval_complete AFTER INSERT ON public.refund_approvals DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_refund_access_decision();
-
-
---
--- Name: refund_approvals refund_approval_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER refund_approval_guard BEFORE INSERT ON public.refund_approvals FOR EACH ROW EXECUTE FUNCTION public.guard_refund_approval();
 
 
 --
@@ -12228,101 +12713,10 @@ CREATE TRIGGER refund_attempt_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON pu
 
 
 --
--- Name: refund_requests refund_request_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER refund_request_guard BEFORE INSERT ON public.refund_requests FOR EACH ROW EXECUTE FUNCTION public.guard_refund_request();
-
-
---
 -- Name: refund_requests refund_request_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER refund_request_retained BEFORE DELETE OR UPDATE OR TRUNCATE ON public.refund_requests FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_billing_account_evidence_loss();
-
-
---
--- Name: trial_extensions refuse_converted_trial_extension; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER refuse_converted_trial_extension BEFORE INSERT ON public.trial_extensions FOR EACH ROW EXECUTE FUNCTION public.refuse_converted_trial_extension();
-
-
---
--- Name: scheduled_subscription_changes require_cancellation_evidence; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER require_cancellation_evidence AFTER INSERT ON public.scheduled_subscription_changes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.guard_subscription_cancellation();
-
-
---
--- Name: scheduled_subscription_change_shops require_cancellation_shop; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER require_cancellation_shop BEFORE INSERT ON public.scheduled_subscription_change_shops FOR EACH ROW EXECUTE FUNCTION public.guard_subscription_cancellation_shop();
-
-
---
--- Name: checkout_orders require_checkout_trial_sources; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER require_checkout_trial_sources BEFORE INSERT ON public.checkout_orders FOR EACH ROW EXECUTE FUNCTION public.require_checkout_trial_sources();
-
-
---
--- Name: payment_review_decisions require_payment_review_recovery; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER require_payment_review_recovery AFTER INSERT ON public.payment_review_decisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_payment_review_recovery();
-
-
---
--- Name: complimentary_grant_receipts require_service_restoration_adjustment; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER require_service_restoration_adjustment AFTER INSERT ON public.complimentary_grant_receipts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((new.payment_order_id IS NOT NULL)) EXECUTE FUNCTION public.require_service_restoration_adjustment();
-
-
---
--- Name: shop_affiliation_requests reserve_complimentary_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_complimentary_coverage BEFORE INSERT ON public.shop_affiliation_requests FOR EACH ROW EXECUTE FUNCTION public.reserve_complimentary_coverage();
-
-
---
--- Name: shop_affiliations reserve_complimentary_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_complimentary_coverage BEFORE INSERT ON public.shop_affiliations FOR EACH ROW EXECUTE FUNCTION public.reserve_complimentary_coverage();
-
-
---
--- Name: shop_affiliation_requests reserve_paid_fulfilment_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_paid_fulfilment_coverage BEFORE INSERT ON public.shop_affiliation_requests FOR EACH ROW EXECUTE FUNCTION public.reserve_paid_fulfilment_coverage();
-
-
---
--- Name: shop_affiliations reserve_paid_fulfilment_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_paid_fulfilment_coverage BEFORE INSERT ON public.shop_affiliations FOR EACH ROW EXECUTE FUNCTION public.reserve_paid_fulfilment_coverage();
-
-
---
--- Name: shop_affiliation_requests reserve_trial_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_trial_coverage BEFORE INSERT ON public.shop_affiliation_requests FOR EACH ROW EXECUTE FUNCTION public.reserve_trial_coverage();
-
-
---
--- Name: shop_affiliations reserve_trial_coverage; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER reserve_trial_coverage BEFORE INSERT ON public.shop_affiliations FOR EACH ROW EXECUTE FUNCTION public.reserve_trial_coverage();
 
 
 --
@@ -13180,80 +13574,10 @@ CREATE TRIGGER retain_table BEFORE TRUNCATE ON public.verified_payments FOR EACH
 
 
 --
--- Name: scheduled_capacity_reductions scheduled_reduction_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER scheduled_reduction_guard BEFORE INSERT OR UPDATE ON public.scheduled_capacity_reductions FOR EACH ROW EXECUTE FUNCTION public.guard_scheduled_reduction();
-
-
---
--- Name: scheduled_capacity_reduction_shops scheduled_reduction_shop_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER scheduled_reduction_shop_guard BEFORE INSERT ON public.scheduled_capacity_reduction_shops FOR EACH ROW EXECUTE FUNCTION public.guard_scheduled_reduction_shop();
-
-
---
--- Name: scheduled_capacity_reduction_shops scheduled_reduction_shop_sealed; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER scheduled_reduction_shop_sealed AFTER INSERT ON public.scheduled_capacity_reduction_shops DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_scheduled_reduction_seal();
-
-
---
--- Name: operational_restriction_releases sequence_release; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER sequence_release BEFORE INSERT ON public.operational_restriction_releases FOR EACH ROW EXECUTE FUNCTION public.guard_suspension_release();
-
-
---
--- Name: operational_restrictions sequence_restriction; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER sequence_restriction BEFORE INSERT ON public.operational_restrictions FOR EACH ROW EXECUTE FUNCTION public.guard_suspension_apply();
-
-
---
--- Name: shop_affiliations shop_affiliation_coverage_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER shop_affiliation_coverage_guard BEFORE INSERT ON public.shop_affiliations FOR EACH ROW EXECUTE FUNCTION public.guard_shop_affiliation_coverage();
-
-
---
--- Name: trial_extensions trial_extension_chain; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER trial_extension_chain BEFORE INSERT ON public.trial_extensions FOR EACH ROW EXECUTE FUNCTION public.guard_trial_extension();
-
-
---
--- Name: trial_extensions trial_extension_receipt; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE CONSTRAINT TRIGGER trial_extension_receipt AFTER INSERT ON public.trial_extensions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.require_trial_extension_receipt();
-
-
---
--- Name: trial_policy_versions trial_policy_versions_draft_guard; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER trial_policy_versions_draft_guard BEFORE UPDATE ON public.trial_policy_versions FOR EACH ROW EXECUTE FUNCTION public.guard_catalogue_draft_version();
-
-
---
 -- Name: trial_policy_versions trial_policy_versions_retained; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trial_policy_versions_retained BEFORE DELETE OR TRUNCATE ON public.trial_policy_versions FOR EACH STATEMENT EXECUTE FUNCTION public.refuse_catalogue_evidence_loss();
-
-
---
--- Name: trial_policy_versions trial_successor_source; Type: TRIGGER; Schema: public; Owner: -
---
-
-CREATE TRIGGER trial_successor_source BEFORE INSERT ON public.trial_policy_versions FOR EACH ROW EXECUTE FUNCTION public.guard_catalogue_version_insert();
 
 
 --
@@ -13277,6 +13601,14 @@ ALTER TABLE ONLY public.shop_trial_inbox
 
 ALTER TABLE ONLY public.billing_account_invitations
     ADD CONSTRAINT billing_account_invitations_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.billing_accounts(id);
+
+
+--
+-- Name: billing_document_versions billing_document_predecessor_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_document_versions
+    ADD CONSTRAINT billing_document_predecessor_fkey FOREIGN KEY (account_id, supersedes_version_id, order_id, document_id, kind, supersedes_version_number) REFERENCES public.billing_document_versions(account_id, version_id, order_id, document_id, kind, version_number);
 
 
 --
@@ -13360,19 +13692,19 @@ ALTER TABLE ONLY public.billing_ownership_proposals
 
 
 --
--- Name: capacity_change_quote_shops capacity_change_quote_shops_account_id_quote_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.capacity_change_quote_shops
-    ADD CONSTRAINT capacity_change_quote_shops_account_id_quote_id_fkey FOREIGN KEY (account_id, quote_id) REFERENCES public.capacity_change_quotes(account_id, quote_id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
 -- Name: capacity_change_quote_shops capacity_change_quote_shops_account_id_shop_id_affiliation_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.capacity_change_quote_shops
     ADD CONSTRAINT capacity_change_quote_shops_account_id_shop_id_affiliation_fkey FOREIGN KEY (account_id, shop_id, affiliation_request_id) REFERENCES public.shop_affiliation_requests(account_id, shop_id, request_id);
+
+
+--
+-- Name: capacity_change_quote_shops capacity_change_quote_shops_quote_replay_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.capacity_change_quote_shops
+    ADD CONSTRAINT capacity_change_quote_shops_quote_replay_fkey FOREIGN KEY (account_id, quote_id, replay_id) REFERENCES public.capacity_change_quotes(account_id, quote_id, replay_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -13456,11 +13788,11 @@ ALTER TABLE ONLY public.capacity_reduction_preview_shops
 
 
 --
--- Name: capacity_reduction_preview_shops capacity_reduction_preview_shops_account_id_preview_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: capacity_reduction_preview_shops capacity_reduction_preview_shops_preview_replay_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.capacity_reduction_preview_shops
-    ADD CONSTRAINT capacity_reduction_preview_shops_account_id_preview_id_fkey FOREIGN KEY (account_id, preview_id) REFERENCES public.capacity_reduction_previews(account_id, preview_id) DEFERRABLE INITIALLY DEFERRED;
+    ADD CONSTRAINT capacity_reduction_preview_shops_preview_replay_fkey FOREIGN KEY (account_id, preview_id, replay_id) REFERENCES public.capacity_reduction_previews(account_id, preview_id, replay_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -13488,19 +13820,19 @@ ALTER TABLE ONLY public.checkout_order_acceptances
 
 
 --
--- Name: checkout_order_shops checkout_order_shops_account_id_order_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.checkout_order_shops
-    ADD CONSTRAINT checkout_order_shops_account_id_order_id_fkey FOREIGN KEY (account_id, order_id) REFERENCES public.checkout_orders(account_id, order_id) DEFERRABLE INITIALLY DEFERRED;
-
-
---
 -- Name: checkout_order_shops checkout_order_shops_account_id_shop_id_affiliation_reques_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.checkout_order_shops
     ADD CONSTRAINT checkout_order_shops_account_id_shop_id_affiliation_reques_fkey FOREIGN KEY (account_id, shop_id, affiliation_request_id) REFERENCES public.shop_affiliation_requests(account_id, shop_id, request_id);
+
+
+--
+-- Name: checkout_order_shops checkout_order_shops_order_replay_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.checkout_order_shops
+    ADD CONSTRAINT checkout_order_shops_order_replay_fkey FOREIGN KEY (account_id, order_id, replay_id) REFERENCES public.checkout_orders(account_id, order_id, replay_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -13533,6 +13865,14 @@ ALTER TABLE ONLY public.checkout_trial_sources
 
 ALTER TABLE ONLY public.checkout_trial_sources
     ADD CONSTRAINT checkout_trial_sources_shop_id_fkey FOREIGN KEY (shop_id) REFERENCES public.trial_history(shop_id);
+
+
+--
+-- Name: complimentary_grants complimentary_grant_receipted; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.complimentary_grants
+    ADD CONSTRAINT complimentary_grant_receipted FOREIGN KEY (grant_id) REFERENCES public.complimentary_grant_receipts(grant_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -13976,6 +14316,46 @@ ALTER TABLE ONLY public.billing_account_members
 
 
 --
+-- Name: billing_notice_contact_events fk_billing_notice_contact_events_billing_accounts_account_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_events
+    ADD CONSTRAINT fk_billing_notice_contact_events_billing_accounts_account_id FOREIGN KEY (account_id) REFERENCES public.billing_accounts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: billing_notice_contact_events fk_billing_notice_contact_events_billing_notice_contacts_conta; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_events
+    ADD CONSTRAINT fk_billing_notice_contact_events_billing_notice_contacts_conta FOREIGN KEY (contact_id) REFERENCES public.billing_notice_contacts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: billing_notice_contact_operations fk_billing_notice_contact_operations_billing_accounts_account_; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_operations
+    ADD CONSTRAINT fk_billing_notice_contact_operations_billing_accounts_account_ FOREIGN KEY (account_id) REFERENCES public.billing_accounts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: billing_notice_contact_operations fk_billing_notice_contact_operations_billing_notice_contacts_c; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contact_operations
+    ADD CONSTRAINT fk_billing_notice_contact_operations_billing_notice_contacts_c FOREIGN KEY (contact_id) REFERENCES public.billing_notice_contacts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: billing_notice_contacts fk_billing_notice_contacts_billing_accounts_account_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.billing_notice_contacts
+    ADD CONSTRAINT fk_billing_notice_contacts_billing_accounts_account_id FOREIGN KEY (account_id) REFERENCES public.billing_accounts(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: bootstrap_enrollment_credentials fk_bootstrap_enrollment_credentials_admin_identities_owner_id; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -14013,6 +14393,30 @@ ALTER TABLE ONLY public.catalogue_retirements
 
 ALTER TABLE ONLY public.initial_admin_bootstrap
     ADD CONSTRAINT fk_initial_admin_bootstrap_admin_identity_owner_id FOREIGN KEY (owner_id) REFERENCES public.admin_identities(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: notification_email_deliveries fk_notification_email_deliveries_billing_notice_contact_accoun; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_email_deliveries
+    ADD CONSTRAINT fk_notification_email_deliveries_billing_notice_contact_accoun FOREIGN KEY (account_id, proof_contact_id) REFERENCES public.billing_notice_contacts(account_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: notification_email_deliveries fk_notification_email_deliveries_notification_jobs_account_id_; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_email_deliveries
+    ADD CONSTRAINT fk_notification_email_deliveries_notification_jobs_account_id_ FOREIGN KEY (account_id, job_id) REFERENCES public.notification_jobs(account_id, id) ON DELETE RESTRICT;
+
+
+--
+-- Name: notification_jobs fk_notification_jobs_billing_accounts_account_id; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_jobs
+    ADD CONSTRAINT fk_notification_jobs_billing_accounts_account_id FOREIGN KEY (account_id) REFERENCES public.billing_accounts(id) ON DELETE RESTRICT;
 
 
 --
@@ -14085,6 +14489,30 @@ ALTER TABLE ONLY public.gateway_inbox_work
 
 ALTER TABLE ONLY public.gateway_inbox_work
     ADD CONSTRAINT gateway_inbox_work_inbox_id_fkey FOREIGN KEY (inbox_id) REFERENCES public.gateway_inbox_events(inbox_id);
+
+
+--
+-- Name: manual_payment_receipts manual_receipt_term_fulfilled; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.manual_payment_receipts
+    ADD CONSTRAINT manual_receipt_term_fulfilled FOREIGN KEY (account_id, order_id, receipt_id, term_id) REFERENCES public.payment_fulfilments(account_id, order_id, manual_receipt_id, term_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: notification_channel_additions notification_channel_additions_account_id_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_channel_additions
+    ADD CONSTRAINT notification_channel_additions_account_id_job_id_fkey FOREIGN KEY (account_id, job_id) REFERENCES public.notification_jobs(account_id, id);
+
+
+--
+-- Name: notification_email_events notification_email_events_delivery_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.notification_email_events
+    ADD CONSTRAINT notification_email_events_delivery_id_fkey FOREIGN KEY (delivery_id) REFERENCES public.notification_email_deliveries(id);
 
 
 --
@@ -14536,6 +14964,14 @@ ALTER TABLE ONLY public.refund_applications
 
 
 --
+-- Name: refund_approvals refund_approval_decided; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.refund_approvals
+    ADD CONSTRAINT refund_approval_decided FOREIGN KEY (account_id, approval_id, refund_request_id) REFERENCES public.refund_access_decisions(account_id, approval_id, refund_request_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: refund_approvals refund_approvals_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -14616,6 +15052,14 @@ ALTER TABLE ONLY public.refund_work
 
 
 --
+-- Name: complimentary_grant_receipts restoration_grant_adjusted; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.complimentary_grant_receipts
+    ADD CONSTRAINT restoration_grant_adjusted FOREIGN KEY (grant_id, account_id, payment_order_id) REFERENCES public.service_restoration_adjustments(grant_id, account_id, order_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: scheduled_capacity_reduction_shops scheduled_capacity_reduction__account_id_shop_id_affiliati_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -14632,11 +15076,11 @@ ALTER TABLE ONLY public.scheduled_capacity_reduction_resolutions
 
 
 --
--- Name: scheduled_capacity_reduction_shops scheduled_capacity_reduction_shops_account_id_schedule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: scheduled_capacity_reduction_shops scheduled_capacity_reduction_shops_schedule_replay_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.scheduled_capacity_reduction_shops
-    ADD CONSTRAINT scheduled_capacity_reduction_shops_account_id_schedule_id_fkey FOREIGN KEY (account_id, schedule_id) REFERENCES public.scheduled_capacity_reductions(account_id, schedule_id) DEFERRABLE INITIALLY DEFERRED;
+    ADD CONSTRAINT scheduled_capacity_reduction_shops_schedule_replay_fkey FOREIGN KEY (account_id, schedule_id, replay_id) REFERENCES public.scheduled_capacity_reductions(account_id, schedule_id, replay_id) DEFERRABLE INITIALLY DEFERRED;
 
 
 --
@@ -14856,6 +15300,14 @@ ALTER TABLE ONLY public.subscription_term_facts
 
 
 --
+-- Name: trial_extensions trial_extension_receipted; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.trial_extensions
+    ADD CONSTRAINT trial_extension_receipted FOREIGN KEY (extension_id, account_id, shop_id) REFERENCES public.trial_extension_receipts(extension_id, account_id, shop_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
 -- Name: trial_extension_receipts trial_extension_receipts_admin_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -14934,6 +15386,321 @@ ALTER TABLE ONLY public.unmatched_payments
 ALTER TABLE ONLY public.verified_payments
     ADD CONSTRAINT verified_payments_account_id_attempt_id_fkey FOREIGN KEY (account_id, attempt_id) REFERENCES public.payment_attempts(account_id, attempt_id);
 
+
+--
+-- Name: billing_accounts access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.billing_accounts FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: capacity_increases access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.capacity_increases FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: checkout_orders access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.checkout_orders FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: complimentary_grant_shops access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.complimentary_grant_shops FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: complimentary_grants access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.complimentary_grants FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: coverage_replacement_exception_approvals access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.coverage_replacement_exception_approvals FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: coverage_replacement_exceptions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.coverage_replacement_exceptions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: coverage_transfer_bindings access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.coverage_transfer_bindings FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: coverage_transfer_progress access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.coverage_transfer_progress FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: coverage_transfer_proposals access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.coverage_transfer_proposals FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: entitlement_merchant_inbox access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.entitlement_merchant_inbox FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: entitlement_messages access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.entitlement_messages FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: entitlement_outbox access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.entitlement_outbox FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: entitlement_snapshots access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.entitlement_snapshots FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: manual_payment_receipts access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.manual_payment_receipts FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: offline_device_observations access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.offline_device_observations FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_closure_reopenings access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_closure_reopenings FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_closure_targets access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_closure_targets FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_closures access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_closures FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_restriction_deliveries access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_restriction_deliveries FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_restriction_release_deliveries access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_restriction_release_deliveries FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_restriction_releases access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_restriction_releases FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_restrictions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.operational_restrictions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: paid_slot_handoffs access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.paid_slot_handoffs FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_fulfilments access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.payment_fulfilments FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_review_decisions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.payment_review_decisions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_trial_conversions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.payment_trial_conversions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: refund_approvals access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.refund_approvals FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: refund_work access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.refund_work FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: scheduled_capacity_reductions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.scheduled_capacity_reductions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: shop_affiliations access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.shop_affiliations FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: trial_extensions access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.trial_extensions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: trial_history access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.trial_history FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: unmatched_payments access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.unmatched_payments FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: verified_payments access_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY access_attention_report ON public.verified_payments FOR SELECT TO baseline_owner_zq USING ((current_setting('app.access_attention_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
 
 --
 -- Name: complimentary_grant_shops account_read; Type: POLICY; Schema: public; Owner: -
@@ -15175,6 +15942,18 @@ CREATE POLICY apply_renewal ON public.coverage_replacements FOR UPDATE USING (((
 
 
 --
+-- Name: refund_attempts approval_attempt; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY approval_attempt ON public.refund_attempts FOR INSERT WITH CHECK (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT
+   FROM (((public.refund_approvals a
+     JOIN public.refund_access_decisions d USING (account_id, approval_id))
+     JOIN public.verified_payments v ON (((v.account_id = a.account_id) AND (v.order_id = a.order_id) AND (v.attempt_id = a.attempt_id))))
+     JOIN public.payment_attempt_sessions s ON (((s.account_id = a.account_id) AND (s.attempt_id = a.attempt_id))))
+  WHERE ((a.account_id = refund_attempts.account_id) AND (a.reservation_id = refund_attempts.reservation_id) AND (a.approval_id = refund_attempts.approval_id) AND (d.decision_id = refund_attempts.decision_id) AND ((a.refund_request_id = refund_attempts.refund_request_id) AND (a.confirmation_id = refund_attempts.confirmation_id) AND (a.order_id = refund_attempts.order_id) AND (a.attempt_id = refund_attempts.attempt_id) AND (a.provider_id = refund_attempts.provider_id) AND (a.provider_account_id = refund_attempts.provider_account_id) AND (a.environment = refund_attempts.environment) AND (a.configuration_version = refund_attempts.configuration_version) AND (a.amount_paise = refund_attempts.amount_paise) AND (a.currency = refund_attempts.currency) AND (a.payment_amount_paise = refund_attempts.payment_amount_paise)) AND ((v.provider_payment_reference)::text = refund_attempts.payment_reference) AND ((s.provider_order_reference)::text = refund_attempts.order_reference) AND (d.xmin = (pg_current_xact_id())::xid))))));
+
+
+--
 -- Name: payment_routing_events attempt_append; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -15210,12 +15989,31 @@ CREATE POLICY attempt_insert ON public.verified_payments FOR INSERT WITH CHECK (
 
 
 --
+-- Name: pending_payment_attempts attempt_queue; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY attempt_queue ON public.pending_payment_attempts FOR INSERT WITH CHECK (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (NOT completed) AND (attempts = 0) AND (lease_token IS NULL) AND (lease_expires_at IS NULL) AND (EXISTS ( SELECT
+   FROM public.payment_attempts a
+  WHERE ((a.account_id = pending_payment_attempts.account_id) AND (a.attempt_id = pending_payment_attempts.attempt_id) AND (a.xmin = (pg_current_xact_id())::xid))))));
+
+
+--
 -- Name: payment_attempts attempt_start; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY attempt_start ON public.payment_attempts FOR INSERT WITH CHECK (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (actor_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid) AND (EXISTS ( SELECT
    FROM public.merchant_billing_delegation_uses u
   WHERE ((u.replay_id = payment_attempts.replay_id) AND (u.account_id = payment_attempts.account_id) AND (u.actor_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid) AND (u.xmin = (pg_current_xact_id())::xid) AND ((u.action)::text = 'billing.checkout.payment.start'::text))))));
+
+
+--
+-- Name: refund_work attempt_work; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY attempt_work ON public.refund_work FOR INSERT WITH CHECK (((token IS NULL) AND (lease_until IS NULL) AND (state = 'Reserved'::text) AND (checks = 0) AND (NOT wake_pending) AND (refund_reference IS NULL) AND (candidate_reference IS NULL) AND (last_check IS NULL) AND (reason IS NULL) AND (EXISTS ( SELECT
+   FROM (public.refund_attempts r
+     JOIN public.refund_approvals a ON (((a.reservation_id = r.reservation_id) AND (a.account_id = r.account_id))))
+  WHERE ((r.reservation_id = refund_work.reservation_id) AND (r.account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (a.decided_at = refund_work.due_at) AND (r.xmin = (pg_current_xact_id())::xid))))));
 
 
 --
@@ -15384,6 +16182,154 @@ ALTER TABLE public.billing_member_removals ENABLE ROW LEVEL SECURITY;
 --
 DO $baseline$ BEGIN
     EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_member_remove ON public.billing_account_members FOR UPDATE TO baseline_owner_zq USING (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (role = 2) AND (status = 1))) WITH CHECK (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (role = 2) AND (status = 2)))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: checkout_order_acceptances billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.checkout_order_acceptances FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: checkout_orders billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.checkout_orders FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: manual_payment_receipts billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.manual_payment_receipts FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_events billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.payment_events FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: refund_requests billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.refund_requests FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: verified_payments billing_money_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_money_report ON public.verified_payments FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: billing_notice_contact_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.billing_notice_contact_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: billing_notice_contact_events billing_notice_contact_events_account_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contact_events_account_insert ON public.billing_notice_contact_events FOR INSERT WITH CHECK ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contact_events billing_notice_contact_events_account_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contact_events_account_read ON public.billing_notice_contact_events FOR SELECT USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contact_events billing_notice_contact_events_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_notice_contact_events_owner ON public.billing_notice_contact_events TO baseline_owner_zq USING (true) WITH CHECK (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: billing_notice_contact_operations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.billing_notice_contact_operations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: billing_notice_contact_operations billing_notice_contact_operations_account_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contact_operations_account_insert ON public.billing_notice_contact_operations FOR INSERT WITH CHECK ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contact_operations billing_notice_contact_operations_account_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contact_operations_account_read ON public.billing_notice_contact_operations FOR SELECT USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contact_operations billing_notice_contact_operations_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_notice_contact_operations_owner ON public.billing_notice_contact_operations TO baseline_owner_zq USING (true) WITH CHECK (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: billing_notice_contacts; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.billing_notice_contacts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: billing_notice_contacts billing_notice_contacts_account_scope; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contacts_account_scope ON public.billing_notice_contacts USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid)) WITH CHECK ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contacts billing_notice_contacts_holder_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contacts_holder_read ON public.billing_notice_contacts FOR SELECT USING ((merchant_user_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contacts billing_notice_contacts_holder_update; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY billing_notice_contacts_holder_update ON public.billing_notice_contacts FOR UPDATE USING ((merchant_user_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid)) WITH CHECK ((merchant_user_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: billing_notice_contacts billing_notice_contacts_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY billing_notice_contacts_owner ON public.billing_notice_contacts TO baseline_owner_zq USING (true) WITH CHECK (true)$baseline_policy$,
         '''baseline_owner_zq''', quote_literal(current_user)),
         'baseline_owner_zq', quote_ident(current_user));
 END $baseline$;
@@ -15824,6 +16770,29 @@ CREATE POLICY catalogue_withdrawal_read ON public.withdrawn_catalogue_offers FOR
 
 
 --
+-- Name: notification_channel_additions channel_additions_account_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY channel_additions_account_insert ON public.notification_channel_additions FOR INSERT WITH CHECK ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: notification_channel_additions channel_additions_account_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY channel_additions_account_read ON public.notification_channel_additions FOR SELECT USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: notification_channel_additions channel_additions_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY channel_additions_owner ON public.notification_channel_additions TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
 -- Name: published_catalogue_offers checkout_catalogue_read; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -16165,6 +17134,31 @@ ALTER TABLE public.development_gateway_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.development_refund_controls ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: notification_email_deliveries email_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY email_discovery ON public.notification_email_deliveries TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: notification_email_events email_event_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY email_event_owner ON public.notification_email_events TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: notification_email_deliveries enqueue_email_delivery; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY enqueue_email_delivery ON public.notification_email_deliveries FOR INSERT WITH CHECK ((((account_id)::text = current_setting('app.billing_account_id'::text, true)) AND (state = 'Pending'::text) AND (attempts = 0)));
+
+
+--
 -- Name: entitlement_account_heads; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -16425,6 +17419,78 @@ CREATE POLICY expire_request ON public.coverage_slot_assignments FOR UPDATE USIN
 
 
 --
+-- Name: billing_document_versions finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.billing_document_versions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: capacity_increases finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.capacity_increases FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_attempt_sessions finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.payment_attempt_sessions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_attempts finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.payment_attempts FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_confirmations finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.payment_confirmations FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_fulfilments finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.payment_fulfilments FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_routing_events finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.payment_routing_events FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: scheduled_capacity_reductions finance_attention_report; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY finance_attention_report ON public.scheduled_capacity_reductions FOR SELECT TO baseline_owner_zq USING ((current_setting('app.billing_money_report'::text, true) = 'on'::text))$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
 -- Name: billing_document_versions finance_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -16587,6 +17653,13 @@ CREATE POLICY increase_read ON public.capacity_increases FOR SELECT USING (((acc
 
 
 --
+-- Name: notification_email_deliveries lease_email_delivery; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY lease_email_delivery ON public.notification_email_deliveries FOR UPDATE USING (((current_setting('app.notice_email_worker'::text, true) = 'on'::text) AND (state = ANY (ARRAY['Pending'::text, 'Leased'::text, 'Sending'::text, 'RetryPending'::text])) AND public.notification_planner_context(account_id))) WITH CHECK (((current_setting('app.notice_email_worker'::text, true) = 'on'::text) AND (state <> 'Pending'::text) AND public.notification_planner_context(account_id)));
+
+
+--
 -- Name: complimentary_grant_shops link_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -16603,6 +17676,16 @@ CREATE POLICY manager_decision ON public.coverage_transfer_approvals FOR INSERT 
   WHERE ((s.id = coverage_transfer_approvals.session_id) AND (a.id = coverage_transfer_approvals.admin_id) AND (s.revoked_at IS NULL) AND (a.deactivated_at IS NULL) AND (a.mfa_enrolled_at IS NOT NULL) AND ((a.capabilities & 4) = 4) AND (s.mfa_verified_at = coverage_transfer_approvals.mfa_verified_at)))) AND (EXISTS ( SELECT
    FROM public.coverage_transfer_proposals p
   WHERE ((p.transfer_id = coverage_transfer_approvals.transfer_id) AND (p.source_account_id = coverage_transfer_approvals.source_account_id) AND (p.destination_account_id = coverage_transfer_approvals.destination_account_id) AND (p.source_term_id = coverage_transfer_approvals.source_term_id) AND (p.shop_id = coverage_transfer_approvals.shop_id) AND (p.source_affiliation_id = coverage_transfer_approvals.affiliation_id) AND (p.source_paid_through_at = coverage_transfer_approvals.paid_through_at) AND (COALESCE(p.cutover_at, p.source_paid_through_at) = coverage_transfer_approvals.cutover_at) AND (p.state = 'Open'::text) AND (p.expires_at > coverage_transfer_approvals.decided_at))))));
+
+
+--
+-- Name: refund_applications manual_decision_application; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY manual_decision_application ON public.refund_applications FOR INSERT WITH CHECK (((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid) AND (disposition = 'Applied'::text) AND (EXISTS ( SELECT
+   FROM (public.refund_access_decisions d
+     JOIN public.refund_approvals a USING (account_id, approval_id))
+  WHERE ((d.account_id = refund_applications.account_id) AND (d.decision_id = refund_applications.decision_id) AND (d.decided_at = refund_applications.observed_at) AND (a.attempt_id IS NULL) AND (a.manual_receipt_id IS NOT NULL) AND (d.xmin = (pg_current_xact_id())::xid))))));
 
 
 --
@@ -16701,6 +17784,141 @@ CREATE POLICY member_read ON public.billing_document_versions FOR SELECT USING (
 --
 
 ALTER TABLE public.merchant_billing_delegation_uses ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_channel_additions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_channel_additions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_email_deliveries; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_email_deliveries ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_email_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_email_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_jobs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.notification_jobs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: notification_jobs notification_jobs_account_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notification_jobs_account_insert ON public.notification_jobs FOR INSERT WITH CHECK ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: notification_jobs notification_jobs_account_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notification_jobs_account_read ON public.notification_jobs FOR SELECT USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid));
+
+
+--
+-- Name: notification_jobs notification_jobs_owner; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_jobs_owner ON public.notification_jobs TO baseline_owner_zq USING (true) WITH CHECK (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: notification_jobs notification_jobs_shop_actor_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY notification_jobs_shop_actor_read ON public.notification_jobs FOR SELECT USING (((scope_kind = 'Shop'::text) AND (scope_id = (NULLIF(current_setting('app.status_shop_id'::text, true), ''::text))::uuid) AND (recipient_user_id = (NULLIF(current_setting('app.billing_actor_id'::text, true), ''::text))::uuid)));
+
+
+--
+-- Name: complimentary_grants notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.complimentary_grants FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: operational_closures notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.operational_closures FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: paid_fresh_starts notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.paid_fresh_starts FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_fulfilments notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.payment_fulfilments FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: payment_trial_conversions notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.payment_trial_conversions FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: subscription_coverage_terms notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.subscription_coverage_terms FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: subscription_term_facts notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.subscription_term_facts FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: trial_extensions notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.trial_extensions FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
+
+--
+-- Name: trial_history notification_planner_discovery; Type: POLICY; Schema: public; Owner: -
+--
+DO $baseline$ BEGIN
+    EXECUTE replace(replace($baseline_policy$CREATE POLICY notification_planner_discovery ON public.trial_history FOR SELECT TO baseline_owner_zq USING (true)$baseline_policy$,
+        '''baseline_owner_zq''', quote_literal(current_user)),
+        'baseline_owner_zq', quote_ident(current_user));
+END $baseline$;
 
 --
 -- Name: offline_device_observations; Type: ROW SECURITY; Schema: public; Owner: -
@@ -17110,6 +18328,20 @@ CREATE POLICY provider_read ON public.complimentary_grant_receipts FOR SELECT US
 ALTER TABLE public.published_catalogue_offers ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: notification_email_deliveries read_email_delivery; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY read_email_delivery ON public.notification_email_deliveries FOR SELECT USING (((account_id)::text = current_setting('app.billing_account_id'::text, true)));
+
+
+--
+-- Name: notification_email_events read_email_event; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY read_email_event ON public.notification_email_events FOR SELECT USING (((account_id)::text = current_setting('app.billing_account_id'::text, true)));
+
+
+--
 -- Name: complimentary_grant_receipts receipt_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -17163,6 +18395,15 @@ CREATE POLICY receipt_update ON public.coverage_replacement_exception_approvals 
 CREATE POLICY receipt_update ON public.coverage_replacement_exceptions FOR UPDATE USING ((account_id = (NULLIF(current_setting('app.billing_account_id'::text, true), ''::text))::uuid)) WITH CHECK ((EXISTS ( SELECT
    FROM public.entitlement_merchant_inbox i
   WHERE ((i.kind = 'CoverageReplacementExceptionReceipt'::text) AND (i.account_id = coverage_replacement_exceptions.account_id) AND (i.xmin = (pg_current_xact_id())::xid) AND ((((convert_from(i.payload, 'UTF8'::name))::jsonb ->> 'exceptionId'::text))::uuid = coverage_replacement_exceptions.exception_id)))));
+
+
+--
+-- Name: notification_email_events record_email_event; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY record_email_event ON public.notification_email_events FOR INSERT WITH CHECK (((current_setting('app.notice_email_worker'::text, true) = 'on'::text) AND public.notification_planner_context(account_id) AND (EXISTS ( SELECT
+   FROM public.notification_email_deliveries d
+  WHERE ((d.id = notification_email_events.delivery_id) AND (d.account_id = notification_email_events.account_id) AND (d.state = notification_email_events.state) AND (d.attempts = notification_email_events.attempt) AND (d.xmin = (pg_current_xact_id())::xid))))));
 
 
 --
@@ -18146,10 +19387,45 @@ ALTER TABLE public.verified_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.withdrawn_catalogue_offers ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: FUNCTION access_attention_fact_rows(p_caps integer, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_credential_now timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.access_attention_fact_rows(p_caps integer, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_credential_now timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION access_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.access_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_item_id uuid, p_evaluated_at timestamp with time zone, p_ending_within_minutes integer, p_ack_age_minutes integer) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION account_notification_billing_members(p_account uuid, p_after_user uuid, p_limit integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.account_notification_billing_members(p_account uuid, p_after_user uuid, p_limit integer) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION apply_confirmed_refund(a public.refund_attempts, at_time timestamp with time zone); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.apply_confirmed_refund(a public.refund_attempts, at_time timestamp with time zone) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION billing_money_fact_rows(p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.billing_money_fact_rows(p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION billing_money_facts(p_admin uuid, p_session uuid, p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.billing_money_facts(p_admin uuid, p_session uuid, p_account uuid, p_currency text, p_from timestamp with time zone, p_to timestamp with time zone, p_cutoff timestamp with time zone) FROM PUBLIC;
 
 
 --
@@ -18209,6 +19485,20 @@ REVOKE ALL ON FUNCTION public.due_entitlement_verification(p_now timestamp with 
 
 
 --
+-- Name: FUNCTION due_notice_email_candidates(p_due timestamp with time zone, p_clock timestamp with time zone, p_limit integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.due_notice_email_candidates(p_due timestamp with time zone, p_clock timestamp with time zone, p_limit integer) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION due_notification_planning(p_now timestamp with time zone, p_after_account uuid, p_limit integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.due_notification_planning(p_now timestamp with time zone, p_after_account uuid, p_limit integer) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION due_scheduled_capacity_reductions(p_now timestamp with time zone); Type: ACL; Schema: public; Owner: -
 --
 
@@ -18220,6 +19510,20 @@ REVOKE ALL ON FUNCTION public.due_scheduled_capacity_reductions(p_now timestamp 
 --
 
 REVOKE ALL ON FUNCTION public.due_transfer_applications(p_now timestamp with time zone) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION finance_attention_fact_rows(p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.finance_attention_fact_rows(p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION finance_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.finance_attention_facts(p_admin uuid, p_session uuid, p_account uuid, p_kind text, p_evaluated_at timestamp with time zone, p_policy_status text, p_invoice_target interval) FROM PUBLIC;
 
 
 --
@@ -18265,17 +19569,10 @@ REVOKE ALL ON FUNCTION public.lock_pending_payment(p_token uuid, p_now timestamp
 
 
 --
--- Name: FUNCTION prepare_approved_refund(); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION notification_planner_context(p_account uuid); Type: ACL; Schema: public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION public.prepare_approved_refund() FROM PUBLIC;
-
-
---
--- Name: FUNCTION queue_pending_payment(); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.queue_pending_payment() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notification_planner_context(p_account uuid) FROM PUBLIC;
 
 
 --
@@ -18318,6 +19615,20 @@ REVOKE ALL ON FUNCTION public.refund_outcome(acct uuid, request uuid) FROM PUBLI
 --
 
 REVOKE ALL ON FUNCTION public.requeue_gateway_inbox_event(p_inbox uuid, p_now timestamp with time zone) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION require_access_attention_reader(p_admin uuid, p_session uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.require_access_attention_reader(p_admin uuid, p_session uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION require_billing_money_reader(p_admin uuid, p_session uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.require_billing_money_reader(p_admin uuid, p_session uuid) FROM PUBLIC;
 
 
 --

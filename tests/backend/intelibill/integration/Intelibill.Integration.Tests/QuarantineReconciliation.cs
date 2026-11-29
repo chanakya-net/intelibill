@@ -3,8 +3,8 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 /// <summary>
-/// Reconciles the quarantine ledger of a whole test database. The application owns these rules (they were deferred
-/// triggers until <c>MoveExpiryDispositionChecksToApplication</c>); this read proves no path lets them diverge: each
+/// Reconciles the quarantine ledger of a whole test database. The application owns these rules (they were once deferred
+/// triggers); this read proves no path lets them diverge: each
 /// batch's quarantined quantity equals its open holds, no root is overdrawn, every held source line names its own
 /// exact root and every root is named by its line, children keep their root's facts, and each disposition's
 /// movement and loss adjustment match it.

@@ -14,12 +14,6 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class P0701Tests
 {
-    /// <summary>
-    /// The last P07 migration. The schema contract and its rollback replay stop here: the trigger-removal migrations
-    /// after it are irreversible by design, so a rollback must never cross them.
-    /// </summary>
-    internal const string LastP07Migration = "20261129040000_AccessAttention";
-
     [Fact]
     public void LicenseNoticesContractV1MatchesWireVocabulariesPathsAndTimeVectors()
     {
@@ -39,7 +33,7 @@ public sealed partial class P0701Tests
     }
 
     [Fact]
-    public async Task FreshSchemaMigrationEnforcesRlsProductionGrantsDiscoveryIsolationAndRollbackReplay()
+    public async Task FreshSchemaMigrationEnforcesRlsProductionGrantsAndDiscoveryIsolation()
     {
         var dbName = "p0701_fresh_" + Guid.NewGuid().ToString("N");
         await database.CreateEmptyLicensingDatabaseAsync(dbName);
@@ -47,14 +41,12 @@ public sealed partial class P0701Tests
         var runtime = database.Login(dbName, LicensingPostgreSqlFixture.RuntimeRole);
         await ApplyFreshMigrationAndProductionGrantsAsync(dbName, migrator);
 
+        await P0702Tests.AssertRuntimePrivilegesAsync(runtime);
         await AssertForcedRlsAndUniqueIndexesAsync(migrator);
         var (accountId, ownerId) = await P0209Fixture.SeedAccountAsync(database.Bootstrap(dbName));
         await AssertRuntimeRlsAndImmutabilityAsync(runtime, accountId, ownerId);
         await AssertDiscoveryIsolationAcrossScopesAsync(database.Bootstrap(dbName), runtime, accountId);
         await AssertPlannerMemberContextAsync(runtime, accountId, ownerId);
-        await AssertRollbackAndReplayAsync(migrator);
-        await MigrateToLatestWithProductionGrantsAsync(migrator);
-        await P0702Tests.AssertRuntimePrivilegesAsync(runtime);
     }
 
     private static void AssertActionsAndVocabularies(JsonElement root)
@@ -191,32 +183,12 @@ public sealed partial class P0701Tests
             .Options;
         await using (var context = new LicensingDbContext(options))
         {
-            await context.Database.GetService<IMigrator>().MigrateAsync(LastP07Migration);
+            await context.Database.MigrateAsync();
             Assert.False(context.Database.HasPendingModelChanges());
         }
 
         await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants);
     }
-
-    /// <summary>
-    /// Notice email delivery privileges are checked on the latest schema, after the rollback replay: the migration that
-    /// moved delivery into the application comes after the P07 migrations and cannot be reverted.
-    /// </summary>
-    private static async Task MigrateToLatestWithProductionGrantsAsync(NpgsqlConnectionStringBuilder migrator)
-    {
-        var options = new DbContextOptionsBuilder<LicensingDbContext>()
-            .UseNpgsql(migrator.ConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
-        await using (var context = new LicensingDbContext(options))
-            await context.Database.MigrateAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants + DeliveryCandidateGrant);
-    }
-
-    private const string DeliveryCandidateGrant = """
-
-            GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz, timestamptz, integer) TO licensing_runtime;
-            """;
 
     private const string ProductionGrants = """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;
@@ -225,6 +197,7 @@ public sealed partial class P0701Tests
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO licensing_runtime;
             GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz, timestamptz, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz, uuid, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid, uuid, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid, uuid, uuid, text, timestamptz, timestamptz, timestamptz)
@@ -301,23 +274,6 @@ public sealed partial class P0701Tests
             });
             await tx.RollbackAsync();
         }
-    }
-
-    private static async Task AssertRollbackAndReplayAsync(NpgsqlConnectionStringBuilder migrator)
-    {
-        var options = new DbContextOptionsBuilder<LicensingDbContext>()
-            .UseNpgsql(migrator.ConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
-        await using var context = new LicensingDbContext(options);
-        var migratorService = context.Database.GetService<IMigrator>();
-        await migratorService.MigrateAsync("20261127074702_Baseline");
-        Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
-        Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
-
-        await migratorService.MigrateAsync(LastP07Migration);
-        Assert.Equal("notification_jobs", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
-        Assert.Equal("billing_notice_contact_operations", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
     }
 
     private static async Task<int> InsertRawJobAsync(

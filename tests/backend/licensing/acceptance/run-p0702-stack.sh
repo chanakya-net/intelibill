@@ -43,5 +43,5 @@ stack_up
 compose ps -a >"$evidence/services.txt"
 compose images >"$evidence/images.txt"
 sql intelibill_licensing_dev -c 'SELECT migration_id FROM "__EFMigrationsHistory" ORDER BY migration_id' >"$evidence/migrations.txt"
-grep -Fxq 20261128100620_DeliverBillingNoticeEmails "$evidence/migrations.txt"
+grep -Fxq 20261129150002_Baseline "$evidence/migrations.txt"
 source "$fixture_dir/demo.sh"
