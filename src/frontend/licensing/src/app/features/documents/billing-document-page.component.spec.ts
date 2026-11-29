@@ -1,5 +1,8 @@
+import { TestBed } from '@angular/core/testing';
 import { convertToParamMap } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { MAX_PDF_BYTES, type InvoiceIntent } from './billing-document-file';
 import {
   account,
@@ -239,6 +242,28 @@ describe('accounting invoice attachment and supersession', () => {
     (await post(h, '')).flush({ code: 'BillingDocument.ContentInvalid' }, { status: 400, statusText: 'Bad Request' });
     await h.waitForText('Select a valid PDF.');
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
+    h.http.verify();
+  });
+
+  it('localizes heading, unresolved upload error, retry controls and saved confirmation in hi-IN', async () => {
+    const h = await open();
+    const upload = await confirm(h);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+    expect(h.page().querySelector('h1')?.textContent?.trim()).toBe(hi.resolution.documents.title);
+
+    upload.error(new ProgressEvent('network error'));
+    await h.waitForText(hi.resolution.documents.errors.unresolved);
+    expect(h.page().textContent).toContain(hi.resolution.documents.checkUpload);
+    expect(h.page().textContent).toContain(hi.resolution.documents.retryUpload);
+
+    click(h, hi.resolution.documents.retryUpload);
+    const retry = await post(h, '');
+    const v1 = savedVersion(session);
+    retry.flush(v1);
+    (await h.take('GET', path)).flush(view([v1]));
+    await h.waitForText(hi.resolution.documents.savedAttached);
+    expect(h.page().querySelector('[role="status"]')?.textContent?.trim()).toBe(hi.resolution.documents.savedAttached);
     h.http.verify();
   });
 });

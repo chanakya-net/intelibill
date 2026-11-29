@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../../../app.config';
+import en from '../../../../assets/i18n/en-IN.json';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../../core/auth/admin-browser-coordination.testing';
 
 const context = '/api/admin/auth/sign-in/context';
@@ -127,6 +128,8 @@ describe('administrator recovery', () => {
     }));
     await navigation;
     http.expectOne(context).flush({ requestToken: 'owner-csrf' });
+    await vi.waitFor(() => http.expectOne('/assets/i18n/en-IN.json').flush(en));
+    await harness.fixture.whenStable();
     harness.detectChanges();
     const page: HTMLElement = harness.routeNativeElement!;
     fill(page, '#review-email', 'admin@example.test');

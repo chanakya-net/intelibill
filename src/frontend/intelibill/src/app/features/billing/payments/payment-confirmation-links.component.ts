@@ -1,12 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { problemCode } from '@intelibill/api';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 import { CONFIRMATION_PAGE_SIZE, type PaymentConfirmation } from './payment-confirmation.models';
 
@@ -16,6 +19,23 @@ type Announcement =
   | { readonly kind: 'started'; readonly reference: string };
 
 const KEY = 'billing.checkout.payment.confirmation.';
+const ACCOUNT_ACCESS_DENIED = 'Billing.AccountAccessDenied';
+
+function isAuthorizationLoss(error: unknown): error is HttpErrorResponse {
+  return error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403);
+}
+
+async function readProblemCode(error: HttpErrorResponse): Promise<string | null> {
+  const direct = problemCode(error.error);
+  if (direct) return direct;
+  try {
+    if (error.error instanceof Blob) return problemCode(JSON.parse(await error.error.text()));
+    if (typeof error.error === 'string') return problemCode(JSON.parse(error.error));
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 /**
  * Verified payment confirmations of one accepted order. One status line says what the last action did (loaded,
@@ -50,7 +70,9 @@ const KEY = 'billing.checkout.payment.confirmation.';
         <button #moreButton pButton type="button" data-testid="confirmation-more" [disabled]="busy()"
           [label]="t + 'more' | transloco" (click)="load(true, moreButton)"></button>
       }
-      @if (error(); as failure) { <p role="alert">{{ t + failure | transloco }}</p> }
+      @if (error(); as failure) {
+        <p role="alert">{{ (failure === 'denied' ? 'billing.checkout.payment.errors.denied' : t + failure) | transloco }}</p>
+      }
     </section>
   `,})
 export class PaymentConfirmationLinksComponent {
@@ -59,6 +81,7 @@ export class PaymentConfirmationLinksComponent {
   private readonly context = inject(ShopContextService);
   private readonly api = inject(PaymentConfirmationService);
   private readonly blobs = inject(BlobDownloadService);
+  private readonly authority = inject(BillingAccountAuthority);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
   private readonly scope = computed(() => {
@@ -68,7 +91,7 @@ export class PaymentConfirmationLinksComponent {
   protected readonly rows = signal<readonly PaymentConfirmation[]>([]);
   protected readonly busy = signal(false);
   protected readonly hasMore = signal(false);
-  protected readonly error = signal<'listError' | 'error' | null>(null);
+  protected readonly error = signal<'listError' | 'error' | 'denied' | null>(null);
   private readonly status = signal<Announcement>({ kind: 'none' });
   private readonly language = toSignal(this.transloco.langChanges$, { initialValue: this.transloco.getActiveLang() });
   protected readonly announcement = computed(() => {
@@ -125,12 +148,7 @@ export class PaymentConfirmationLinksComponent {
     this.error.set(null);
     let next: number | undefined;
     try { next = await work(scope); }
-    catch {
-      if (!this.destroyed && this.scope() === scope) {
-        this.error.set(failure);
-        this.status.set({ kind: 'none' });
-      }
-    }
+    catch (caught) { await this.handleFailure(scope, failure, caught); }
     finally {
       if (!this.destroyed && this.scope() === scope) {
         this.busy.set(false);
@@ -138,14 +156,35 @@ export class PaymentConfirmationLinksComponent {
       }
     }
   }
-  /** A disabled button drops focus; give it back (or move to the first new receipt) once the view re-renders. */
+  private async handleFailure(scope: NonNullable<ReturnType<typeof this.scope>>, failure: 'listError' | 'error', caught: unknown) {
+    if (this.destroyed || this.scope() !== scope) return;
+    this.status.set({ kind: 'none' });
+    if (!isAuthorizationLoss(caught)) {
+      this.error.set(failure);
+      return;
+    }
+    this.rows.set([]);
+    this.hasMore.set(false);
+    this.error.set('denied');
+    if (caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED && !this.destroyed && this.scope() === scope) {
+      this.authority.deny(scope.userId, scope.account, new HttpErrorResponse({
+        status: 403, error: { code: ACCOUNT_ACCESS_DENIED },
+      }));
+    }
+  }
+  /** A disabled or removed trigger drops focus; return to the next receipt, trigger, last receipt, or list control. */
   private restoreFocus(trigger: HTMLElement | undefined, row: number | undefined) {
     const section = trigger?.closest('section');
     afterNextRender(() => {
-      const target = row === undefined ? trigger
-        : section?.querySelectorAll<HTMLElement>('[data-testid="confirmation-download"]')[row];
-      const lost = document.activeElement === document.body || document.activeElement === null || document.activeElement === trigger;
-      if (target?.isConnected && lost) (target.querySelector<HTMLElement>('button') ?? target).focus();
+      const active = document.activeElement;
+      const lost = active === document.body || active === null || active === trigger || !!trigger?.contains(active);
+      if (!lost) return;
+      const downloads = section?.querySelectorAll<HTMLElement>('[data-testid="confirmation-download"]');
+      const fallback = downloads && downloads.length > 0
+        ? downloads[downloads.length - 1]
+        : section?.querySelector<HTMLElement>('[data-testid="confirmation-list"]') ?? undefined;
+      const target = row !== undefined ? downloads?.[row] : (trigger?.isConnected ? trigger : fallback);
+      if (target?.isConnected) (target.querySelector<HTMLElement>('button') ?? target).focus();
     }, { injector: this.injector });
   }
 }

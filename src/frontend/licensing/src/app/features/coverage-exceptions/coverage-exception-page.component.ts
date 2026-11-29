@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
@@ -27,7 +29,7 @@ interface RunScope {
 
 @Component({
   selector: 'adm-coverage-exception-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe],
   templateUrl: './coverage-exception-page.component.html',
   styleUrl: '../form-page.css',
   styles: `
@@ -59,9 +61,10 @@ export class CoverageExceptionPageComponent {
   protected readonly reason = signal('');
   protected readonly confirmed = signal(false);
   protected readonly busy = signal(false);
+  protected readonly language = injectAdminLanguage();
   protected readonly error = signal('');
   protected readonly reauthenticate = signal(false);
-  protected readonly instant = formatIstExact;
+  protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
 
   protected readonly canSubmit = computed(() => {
     const p = this.preview();

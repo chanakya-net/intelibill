@@ -1,10 +1,10 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Merchant Licensing</p>
-    <h1 class="ib-page-title">{{ !mayRead() && mayReadDevicePermits() ? 'Device contact and offline permission' : 'Account access status' }}</h1>
+    <h1 class="ib-page-title">{{ (!mayRead() && mayReadDevicePermits() ? 'resolution.account.deviceTitle' : 'resolution.account.title') | transloco }}</h1>
     <p class="ib-subtitle">
       @if (!mayRead() && mayReadDevicePermits()) {
         Inspect observed device last contact and known offline permission windows before suspension, replacement or transfer.
@@ -21,50 +21,53 @@
   }
 
   @if (!mayLookup()) {
-    <p class="ib-error-banner" role="alert">Only Support, Billing or Licensing Manager administrators can read access status.</p>
+    <p class="ib-error-banner" role="alert">{{ 'resolution.account.denied' | transloco }}</p>
   } @else {
     @if (!mayRead()) {
       <p class="adm-callout adm-callout--info" data-testid="device-permits-only-notice">
-        Only Support, Billing or Licensing Manager administrators can read access status. Your Security Administrator grant
+        {{ 'resolution.account.denied' | transloco }} Your Security Administrator grant
         permits read-only device contact and offline permission lookup only; commercial and subscription terms are not loaded.
       </p>
     }
     <form class="ib-panel status-lookup" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="status-account">Billing account ID</label>
+          <label for="status-account">{{ 'resolution.common.accountId' | transloco }}</label>
           <input id="status-account" autocomplete="off" spellcheck="false"
             placeholder="00000000-0000-0000-0000-000000000000"
             [value]="accountId()" (input)="accountId.set($any($event.target).value)" />
         </div>
-        <button pButton type="submit" [disabled]="outcome() === 'loading'">{{ mayRead() ? 'Read access status' : 'Read device permission' }}</button>
+        <button pButton type="submit" [disabled]="outcome() === 'loading'">{{ (mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco }}</button>
       </div>
     </form>
 
     @switch (linkedState()) {
       @case ('invalid') {
         <p class="ib-error-banner" role="alert" data-testid="linked-attention-invalid">
-          The linked attention reference is invalid. Use manual lookup below to inspect an account.
+          {{ 'resolution.account.linkedInvalid' | transloco }}
         </p>
       }
       @case ('resolved') {
         <p class="adm-callout adm-callout--info" role="status" data-testid="linked-attention-resolved">
-          This linked attention item is no longer open under current facts.
+          {{ 'resolution.account.linkedResolved' | transloco }}
         </p>
       }
       @case ('open') {
         @if (linkedItem(); as focused) {
           <section class="ib-panel" data-testid="linked-attention-banner" [attr.data-focus]="focusedSection()">
-            <h2 class="ib-panel__title">Linked attention item</h2>
+            <h2 class="ib-panel__title">{{ 'resolution.account.linkedHeading' | transloco }}</h2>
             <p class="adm-panel-sub">
-              {{ focused.subKind }} · {{ focused.status }}
+              {{ 'accessAttention.subKind.' + focused.subKind | transloco }} (<code>{{ focused.subKind }}</code>) ·
+              {{ 'accessAttention.status.' + focused.status | transloco }}
               @if (focused.expiresAt) {
-                · Ends {{ exact(focused.expiresAt) }} ({{ utc(focused.expiresAt) }})
+                · {{ 'resolution.account.linkedEnds' | transloco }}
+                <ib-zoned-instant [value]="focused.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+                (<ib-zoned-instant [value]="focused.expiresAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
               }
             </p>
             @if (focused.actorGuidance === 'MerchantBillingOwner') {
               <p class="adm-callout adm-callout--warn" data-testid="linked-attention-guidance">
-                Awaiting merchant billing owner selection or payment resolution before capacity changes take effect.
+                {{ 'resolution.account.linkedOwnerGuidance' | transloco }}
               </p>
             }
           </section>
@@ -72,28 +75,38 @@
       }
       @case ('denied') {
         <p class="ib-error-banner" role="alert" data-testid="linked-attention-denied">
-          Your current provider grant does not permit inspecting this linked attention item.
+          {{ 'resolution.account.linkedDenied' | transloco }}
         </p>
       }
       @case ('session') {
         <p class="ib-error-banner" role="alert" data-testid="linked-attention-session">
-          Your provider session ended before this linked attention item could be revalidated. Sign in again.
+          {{ 'resolution.account.linkedSession' | transloco }}
         </p>
       }
       @case ('unavailable') {
-        <p class="adm-callout adm-callout--warn" role="status" data-testid="linked-attention-unavailable">
-          Linked attention context could not be revalidated right now.
-        </p>
+        <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-attention-unavailable">
+          {{ 'resolution.account.linkedUnavailable' | transloco }}
+          <button pButton type="button" class="p-button-sm" data-testid="linked-attention-retry" (click)="retryLinked()">
+            {{ 'resolution.common.retry' | transloco }}
+          </button>
+        </div>
       }
     }
 
     @if (mayRead()) {
       @switch (outcome()) {
-        @case ('loading') { <p class="adm-callout adm-callout--info" role="status">Loading access status…</p> }
-        @case ('denied') { <p class="ib-error-banner" role="alert">Only Support, Billing or Licensing Manager administrators can read access status.</p> }
-        @case ('missing') { <p class="ib-error-banner" role="alert">No access status exists for that account.</p> }
-        @case ('session') { <p class="ib-error-banner" role="alert">Your provider session ended. Sign in again.</p> }
-        @case ('unavailable') { <p class="ib-error-banner" role="alert">Access status could not be verified right now. This is not an expiry; try again.</p> }
+        @case ('loading') { <p class="adm-callout adm-callout--info" role="status">{{ 'resolution.account.loading' | transloco }}</p> }
+        @case ('denied') { <p class="ib-error-banner" role="alert">{{ 'resolution.account.denied' | transloco }}</p> }
+        @case ('missing') { <p class="ib-error-banner" role="alert">{{ 'resolution.account.missing' | transloco }}</p> }
+        @case ('session') { <p class="ib-error-banner" role="alert">{{ 'resolution.common.sessionEnded' | transloco }}</p> }
+        @case ('unavailable') {
+          <div class="ib-error-banner" role="alert">
+            {{ 'resolution.account.unavailable' | transloco }}
+            <button pButton type="button" class="p-button-sm" data-testid="account-status-retry" (click)="reload()">
+              {{ 'resolution.common.retry' | transloco }}
+            </button>
+          </div>
+        }
       }
     }
 
@@ -162,7 +175,11 @@
       @if (!hasSynchronization()) {
         <p class="adm-callout adm-callout--warn">Entitlement delivery to devices is not available yet.</p>
       }
-      <p class="adm-field__hint">Evaluated at {{ instant(current.evaluatedAt) }}. Times are Asia/Kolkata (IST, UTC+05:30); each deadline is the exact end of access.</p>
+      <p class="adm-field__hint" data-testid="provider-zone-note">
+        {{ 'resolution.account.evaluatedAt' | transloco }}
+        <ib-zoned-instant [value]="current.evaluatedAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />.
+        {{ 'resolution.account.zoneNote' | transloco }}
+      </p>
       @for (item of current.items; track item.status.termId) {
         <section
           class="ib-panel"
@@ -198,20 +215,36 @@
           <dl class="status-facts">
             <dt>Access basis</dt><dd>{{ item.status.basis ? bases[item.status.basis] : 'Not recorded' }}</dd>
             @if (item.status.basis === 'Complimentary') {
-              <dt>Courtesy access starts</dt><dd>{{ exact(item.status.startsAt) }}</dd>
-              <dt>Courtesy access ends</dt><dd data-testid="provider-courtesy-ends">{{ exact(item.status.accessEndsAt) }}</dd>
+              <dt>Courtesy access starts</dt>
+              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
+              <dt>Courtesy access ends</dt>
+              <dd data-testid="provider-courtesy-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
               <dt>Payment</dt><dd>None recorded (complimentary)</dd>
             } @else if (item.status.basis === 'Trial') {
-              <dt>Trial starts</dt><dd>{{ exact(item.status.startsAt) }}</dd>
-              <dt>Trial ends</dt><dd data-testid="provider-trial-ends">{{ exact(item.status.accessEndsAt) }}</dd>
+              <dt>Trial starts</dt>
+              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
+              <dt>Trial ends</dt>
+              <dd data-testid="provider-trial-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
               <dt>Payment</dt><dd>None recorded (trial)</dd>
             } @else {
-              <dt>Starts</dt><dd>{{ instant(item.status.startsAt) }}</dd>
-              <dt>Paid through</dt><dd>{{ instant(item.status.paidThrough) }}</dd>
+              <dt>Starts</dt>
+              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
+              <dt>{{ 'resolution.account.paidThrough' | transloco }}</dt>
+              <dd data-testid="provider-paid-through">
+                <ib-zoned-instant [value]="item.status.paidThrough" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+                  [fallback]="'resolution.account.notRecorded' | transloco" />
+              </dd>
             }
-            <dt>Grace ends</dt><dd>{{ instant(item.status.graceEndsAt)
-              ?? (item.status.evidenceState === 'Complete' ? 'No grace period' : 'Not recorded') }}</dd>
-            <dt>Next deadline</dt><dd>{{ (item.status.basis === 'Complimentary' || item.status.basis === 'Trial' ? exact(item.status.nextDeadline) : instant(item.status.nextDeadline)) ?? 'None' }}</dd>
+            <dt>{{ 'resolution.account.graceEnds' | transloco }}</dt>
+            <dd data-testid="provider-grace-ends">
+              <ib-zoned-instant [value]="item.status.graceEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+                [fallback]="(item.status.evidenceState === 'Complete' ? 'resolution.account.noGrace' : 'resolution.account.notRecorded') | transloco" />
+            </dd>
+            <dt>{{ 'resolution.account.nextDeadline' | transloco }}</dt>
+            <dd data-testid="provider-next-deadline">
+              <ib-zoned-instant [value]="item.status.nextDeadline" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+                [fallback]="'resolution.account.none' | transloco" />
+            </dd>
             <dt>{{ item.status.basis === 'Complimentary' || item.status.basis === 'Trial' ? 'Included capacity' : 'Purchased capacity' }}</dt>
             <dd>{{ item.status.coverageMode }}, {{ item.status.purchasedCapacity }}</dd>
             <dt>Members per shop</dt><dd>{{ item.status.memberAllowance ?? 'Not recorded' }}</dd>

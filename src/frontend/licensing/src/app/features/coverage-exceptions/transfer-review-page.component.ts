@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { normalizeReviewReason } from './coverage-exception-api.service';
@@ -12,7 +14,7 @@ import { TransferDrafts, TransferReviewApi, type TransferCommand, type TransferR
 
 @Component({
   selector: 'adm-transfer-review',
-  imports: [ButtonDirective, RouterLink],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe],
   templateUrl: './transfer-review-page.component.html',
   styleUrl: '../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,8 +36,9 @@ export class TransferReviewPageComponent {
   protected readonly error = signal('');
   protected readonly reason = signal('');
   protected readonly confirmed = signal(false);
+  protected readonly language = injectAdminLanguage();
   protected readonly busy = signal(false);
-  protected readonly instant = formatIstExact;
+  protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected label(value: string | null | undefined) {
     return value?.replace(/([a-z])([A-Z])/g, '$1 $2') ?? '';
   }

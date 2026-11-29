@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { TransferDrafts, TransferReviewApi, type TransferCommand } from './transfer-review-api';
 import { TransferReviewPageComponent } from './transfer-review-page.component';
@@ -33,7 +34,7 @@ function mount(capabilities = ['licensing-manager']) {
     }),
   };
   const paramMap = convertToParamMap({ accountId: source }), queryParamMap = convertToParamMap({ transfer });
-  TestBed.configureTestingModule({ imports: [TransferReviewPageComponent], providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n(), TransferReviewPageComponent], providers: [
     provideRouter([]), { provide: AdminSessionService, useValue: {
       adminId: signal('reviewer'), sessionId: signal('session'), capabilities: signal(capabilities),
     } }, { provide: TransferDrafts, useValue: drafts }, { provide: TransferReviewApi, useValue: api },

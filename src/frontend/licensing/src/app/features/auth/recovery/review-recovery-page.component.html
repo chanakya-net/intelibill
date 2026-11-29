@@ -1,63 +1,74 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Return to the Provider Console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Security Governance</p>
-    <h1 class="ib-page-title">Review administrator recovery</h1>
-    <p class="ib-subtitle">Issue a one-use authenticator reset after completing out-of-band identity verification.</p>
+    <h1 class="ib-page-title">{{ 'resolution.recovery.title' | transloco }}</h1>
+    <p class="ib-subtitle">{{ 'resolution.recovery.subtitle' | transloco }}</p>
   </header>
 
   @switch (linkedState()) {
     @case ('loading') {
       <p class="adm-callout adm-callout--info" role="status" data-testid="linked-recovery-loading">
-        Checking linked reviewed recovery case…
+        {{ 'resolution.recovery.loading' | transloco }}
       </p>
     }
     @case ('invalid') {
       <p class="ib-error-banner" role="alert" data-testid="linked-recovery-invalid">
-        The linked recovery case identifier is invalid.
+        {{ 'resolution.recovery.invalid' | transloco }}
       </p>
     }
     @case ('denied') {
       <p class="ib-error-banner" role="alert" data-testid="linked-recovery-denied">
-        Only Platform Owners with administrator recovery review access can inspect open reviewed recoveries.
+        {{ 'resolution.recovery.denied' | transloco }}
       </p>
     }
     @case ('session') {
       <p class="ib-error-banner" role="alert" data-testid="linked-recovery-session">
-        Your provider session ended. Sign in again.
+        {{ 'resolution.common.sessionEnded' | transloco }}
       </p>
     }
     @case ('resolved') {
       <p class="adm-callout adm-callout--info" role="status" data-testid="linked-recovery-resolved">
-        This reviewed recovery case is no longer open under current records.
+        {{ 'resolution.recovery.resolved' | transloco }}
       </p>
     }
     @case ('unavailable') {
-      <p class="adm-callout adm-callout--warn" role="status" data-testid="linked-recovery-unavailable">
-        The linked recovery case could not be checked right now.
-      </p>
+      <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-recovery-unavailable">
+        {{ 'resolution.recovery.unavailable' | transloco }}
+        <button pButton type="button" class="p-button-sm" data-testid="linked-recovery-retry" (click)="retryLinkedRecovery()">
+          {{ 'resolution.common.retry' | transloco }}
+        </button>
+      </div>
     }
     @case ('open') {
       @if (linkedRecovery(); as item) {
         <section class="ib-panel" aria-labelledby="linked-recovery-heading" data-testid="linked-recovery-card">
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
-              <h2 id="linked-recovery-heading" class="ib-panel__title">Open reviewed recovery</h2>
+              <h2 id="linked-recovery-heading" class="ib-panel__title">{{ 'resolution.recovery.openHeading' | transloco }}</h2>
               <p class="adm-panel-sub">
-                Opaque recovery case metadata only. No email, reset code or evidence notes are displayed here.
+                {{ 'resolution.recovery.openSubtitle' | transloco }}
               </p>
             </div>
-            <span class="adm-pill adm-pill--warn">{{ item.status }}</span>
+            <span class="adm-pill adm-pill--warn">{{ 'accessAttention.status.' + item.status | transloco }}</span>
           </div>
           <dl class="adm-meta-list">
-            <dt>Recovery case</dt><dd><code data-testid="linked-recovery-id">{{ item.itemId }}</code></dd>
+            <dt>{{ 'resolution.recovery.caseLabel' | transloco }}</dt><dd><code data-testid="linked-recovery-id">{{ item.itemId }}</code></dd>
             @if (item.recovery; as recovery) {
-              <dt>Reason</dt><dd data-testid="linked-recovery-reason"><code>{{ recovery.reason }}</code></dd>
-              <dt>Verification</dt><dd data-testid="linked-recovery-verification"><code>{{ recovery.verification }}</code></dd>
-              <dt>Started</dt><dd data-testid="linked-recovery-started">{{ exactIst(recovery.startedAt) }} ({{ exactUtc(recovery.startedAt) }})</dd>
-              <dt>Expires</dt><dd data-testid="linked-recovery-expires">{{ exactIst(recovery.expiresAt) }} ({{ exactUtc(recovery.expiresAt) }})</dd>
+              <dt>{{ 'resolution.recovery.reasonLabel' | transloco }}</dt><dd data-testid="linked-recovery-reason"><code>{{ recovery.reason }}</code></dd>
+              <dt>{{ 'resolution.recovery.verificationLabel' | transloco }}</dt><dd data-testid="linked-recovery-verification"><code>{{ recovery.verification }}</code></dd>
+              <dt>{{ 'resolution.recovery.startedLabel' | transloco }}</dt>
+              <dd data-testid="linked-recovery-started">
+                <ib-zoned-instant [value]="recovery.startedAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+                (<ib-zoned-instant [value]="recovery.startedAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
+              </dd>
+              <dt>{{ 'resolution.recovery.expiresLabel' | transloco }}</dt>
+              <dd data-testid="linked-recovery-expires">
+                <ib-zoned-instant [value]="recovery.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+                (<ib-zoned-instant [value]="recovery.expiresAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
+              </dd>
             }
           </dl>
         </section>
@@ -65,21 +76,23 @@
     }
   }
 
-  <section class="ib-panel" aria-label="Review administrator recovery" [attr.aria-busy]="busy()">
-    @if (error()) {
-      <p class="ib-error-banner" role="alert">{{ error() }}</p>
+  <section class="ib-panel" [attr.aria-label]="'resolution.recovery.title' | transloco" [attr.aria-busy]="busy()">
+    @if (errorKey(); as errKey) {
+      <p class="ib-error-banner" role="alert">{{ errKey | transloco }}</p>
     }
     @if (issued(); as reset) {
       <div class="adm-panel-head">
         <div class="adm-panel-head__copy">
-          <h2 class="ib-panel__title">Reset issued</h2>
+          <h2 class="ib-panel__title">{{ 'resolution.recovery.resetIssued' | transloco }}</h2>
         </div>
-        <span class="adm-pill adm-pill--success">One-use code ready</span>
+        <span class="adm-pill adm-pill--success">{{ 'resolution.recovery.codeReady' | transloco }}</span>
       </div>
       <p class="adm-callout adm-callout--success" role="status">
         Every session of {{ reset.email }} has ended and their authenticator was removed.
         Hand this one-use reset code to them over the channel you verified. It expires
-        {{ reset.expiresAt | date: 'medium' }} and works only with their own password.
+        <ib-zoned-instant [value]="reset.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+        (<ib-zoned-instant [value]="reset.expiresAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
+        and works only with their own password.
       </p>
       <div class="adm-field">
         <span class="ib-section-label">Reset code</span>
@@ -89,7 +102,7 @@
         This is the only time the code is shown. It is never stored in audit history.
       </p>
       <div class="adm-actions">
-        <button pButton type="button" (click)="done()">I handed over the code</button>
+        <button pButton type="button" (click)="done()">{{ 'resolution.recovery.handedOver' | transloco }}</button>
       </div>
     } @else {
       <p class="adm-callout adm-callout--warn">
@@ -131,7 +144,7 @@
           <span>I verified this person out of band and reviewed this reset.</span>
         </label>
         <div class="adm-actions">
-          <button pButton severity="danger" type="submit" [disabled]="busy()">Reset authenticator</button>
+          <button pButton severity="danger" type="submit" [disabled]="busy()">{{ 'resolution.recovery.submit' | transloco }}</button>
         </div>
       </form>
     }

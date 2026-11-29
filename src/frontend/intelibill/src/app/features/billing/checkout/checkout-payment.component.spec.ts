@@ -107,6 +107,7 @@ function mount() {
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
   const page = {
+    root,
     text: (testId: string) => root.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? null,
     click: (testId: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click(),
     blocksNewQuote: () => fixture.componentInstance.blocksNewQuote(),
@@ -869,5 +870,41 @@ describe('payment confirmation availability', () => {
     expect(after.text('billing-documents-heading')).toBe(en.billing.documents.heading);
     expect(after.text('billing-documents-list')).toBe(en.billing.documents.view);
     after.close();
+  });
+
+  it('announces access application transitions and restoration hold in a dedicated live status region without repeating payment confirmation', async () => {
+    const page = await render(verified('Applying', 0));
+    const confirmed = page.root.querySelector('[data-testid="payment-confirmed"]')!;
+    const accessLive = page.root.querySelector('[data-testid="payment-access-status"]')!;
+    expect(confirmed.getAttribute('role')).toBe('status');
+    expect(accessLive).not.toBeNull();
+    expect(accessLive.getAttribute('role')).toBe('status');
+    expect(accessLive.contains(confirmed)).toBe(false);
+    expect(accessLive.textContent?.trim()).toBe('Applying access to 0 of 3 shops');
+
+    await vi.advanceTimersByTimeAsync(5000);
+    http.expectOne({ method: 'GET', url: path }).flush(verified('Applied', 3));
+    await page.update();
+    expect(page.root.querySelector('[data-testid="payment-confirmed"]')).toBe(confirmed);
+    expect(accessLive.textContent?.trim()).toBe('Access applied to all 3 shops');
+    page.close();
+
+    const review = await render(verified('Applying', 1));
+    const reviewLive = review.root.querySelector('[data-testid="payment-access-status"]')!;
+    await vi.advanceTimersByTimeAsync(5000);
+    http.expectOne({ method: 'GET', url: path }).flush(verified('NeedsReview', 1));
+    await review.update();
+    expect(reviewLive.textContent?.trim()).toBe(t.reviewAccess);
+    review.close();
+
+    const held = await render(status({
+      payment: 'Verified', fulfilment: 'NeedsReview', restorationHeld: true,
+      verifiedAt: '2026-11-16T12:02:00Z', launch: null,
+    }));
+    const heldLive = held.root.querySelector('[data-testid="payment-access-status"]')!;
+    expect(heldLive.getAttribute('role')).toBe('status');
+    expect(heldLive.textContent?.trim()).toBe(t.restorationHeld);
+    expect(heldLive.querySelector('button')).toBeNull();
+    held.close();
   });
 });

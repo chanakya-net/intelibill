@@ -1,13 +1,22 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
+import { RAZORPAY_SCRIPT_URL } from '../../../src/app/features/billing/checkout/razorpay-checkout';
 import { SHOP_A, session, shops, startPurchaseReceivingServer } from './purchase-receiving-server';
 
-// P07-08 merchant matrix: the real production bundle and the real nine dictionaries. Licensing responses are
-// contract-shaped routed HTTP fixtures (subscription-status-v1, shop-trading-authority-v1, license-notices-v1);
-// PostgreSQL authority and privacy are proven separately by the licensing integration tests (P0209, P0701).
+// P07-08 merchant matrix: the real production bundle and the real nine dictionaries. Licensing and billing read
+// responses are contract-shaped routed HTTP fixtures; PostgreSQL authority, receipt cursor scope and privacy are
+// proven separately by the licensing integration tests (P0209, P0311, P0701).
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
+const ACCOUNT = '51000000-0000-4000-8000-000000000001';
+const ORDER = '52000000-0000-4000-8000-000000000002';
+const ATTEMPT = '53000000-0000-4000-8000-000000000003';
+const CONF_ONLINE = '55555555-5555-4555-8555-555555555551';
+const CONF_MANUAL = '55555555-5555-4555-8555-555555555552';
+const SHOP_HASH = createHash('sha256').update(SHOP_A).digest('hex');
+
 type Dictionary = Record<string, unknown>;
 const dictionary = (lang: string) =>
   JSON.parse(readFileSync(resolve(__dirname, `../../../public/assets/i18n/${lang}.json`), 'utf8')) as Dictionary;
@@ -32,6 +41,32 @@ const shopStatus = {
 const authority = {
   schemaVersion: 1, shopId: SHOP_A, authorityVerifiedAt: '2028-02-20T04:30:00Z', validUntil: '2028-02-22T04:30:00Z', enforced: false,
 };
+const acceptedQuote = {
+  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, revision: 1, planVersionId: '54000000-0000-4000-8000-000000000004',
+  planName: 'Starter Monthly', planVersion: 1, period: 'Month', termId: null, amountPaise: 12000, currency: 'INR',
+  priceBasis: 'TaxInclusiveFinal', capacity: 1, membersPerShop: 5, shopCount: 1, shopHash: SHOP_HASH,
+  snapshotHash: 'a'.repeat(64), customerTermsVersion: 'terms-v1', refundPolicyVersion: 'refund-v1',
+  billingTimeZone: 'Asia/Kolkata', previewStartsAt: '2028-02-20T04:30:00Z', previewEndsAt: '2028-03-20T04:30:00Z',
+  expiresAt: '2028-02-21T04:30:00Z', startRule: 'Fulfilment', graceDaysIncluded: 0, developmentFixture: false,
+  acceptance: { operationKey: '55000000-0000-4000-8000-000000000005', snapshotHash: 'a'.repeat(64), acceptedAt: '2028-02-20T04:30:00Z' },
+};
+const verifiedPendingAccess = {
+  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, attemptId: ATTEMPT, payment: 'Verified', fulfilment: 'Fulfilled',
+  access: 'Applying', amountPaise: 12000, currency: 'INR', startedAt: '2028-02-20T04:31:00Z', verifiedAt: '2028-02-20T04:32:00Z',
+  termId: term.termId, termStartsAt: '2028-02-20T04:32:00Z', termEndsAt: '2028-03-20T04:32:00Z',
+  shopsTotal: 1, shopsApplied: 0, canStart: false, launch: null,
+};
+const receiptRows = [
+  { confirmationId: CONF_ONLINE, accountId: ACCOUNT, orderId: ORDER, source: 'Online', amountPaise: 12000, currency: 'INR',
+    verifiedAt: '2028-02-20T04:32:00Z', issuedAt: '2028-02-20T04:32:01Z', issuanceBasis: 'Verification' },
+  { confirmationId: CONF_MANUAL, accountId: ACCOUNT, orderId: ORDER, source: 'Manual', amountPaise: 12000, currency: 'INR',
+    verifiedAt: '2028-02-20T04:33:00Z', issuedAt: '2028-02-20T04:33:01Z', issuanceBasis: 'Verification' },
+];
+const allowedStaffLicensing = new Set([
+  `/api/licensing/shops/${SHOP_A}/status`,
+  `/api/licensing/shops/${SHOP_A}/trading-authority`,
+  `/api/licensing/shops/${SHOP_A}/notices`,
+]);
 
 /** Independently computed day/month/year and clock in Kolkata for the locale, with the source fraction appended. */
 function exactIst(lang: string, instant: string, fraction: string) {
@@ -43,14 +78,47 @@ function exactIst(lang: string, instant: string, fraction: string) {
   return { day: part({ day: 'numeric' }), clock: `${clock}.${digits} IST` };
 }
 
-interface Ledger { readonly licensing: string[]; readonly commercial: string[]; readonly errors: string[] }
+interface Ledger {
+  readonly licensing: string[];
+  readonly commercial: string[];
+  readonly provider: string[];
+  readonly mutations: string[];
+  readonly errors: string[];
+}
 
-async function install(page: Page, lang: string, width: number, statusFailures = 0): Promise<Ledger> {
-  const ledger: Ledger = { licensing: [], commercial: [], errors: [] };
+function isProviderRequest(url: string, appOrigin: string): boolean {
+  if (url === RAZORPAY_SCRIPT_URL) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.origin !== appOrigin && /razorpay|checkout|payment/i.test(parsed.href);
+  } catch {
+    return /razorpay/i.test(url);
+  }
+}
+
+async function attachProviderGuards(page: Page, origin: string, ledger: Ledger) {
   page.on('pageerror', error => ledger.errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error' && message.text().includes('ERROR')) ledger.errors.push(message.text());
   });
+  page.on('request', request => {
+    if (isProviderRequest(request.url(), origin) && !ledger.provider.includes(request.url())) {
+      ledger.provider.push(request.url());
+    }
+  });
+  await page.route('https://checkout.razorpay.com/**', route => {
+    if (!ledger.provider.includes(route.request().url())) ledger.provider.push(route.request().url());
+    return route.abort();
+  });
+  await page.route(url => isProviderRequest(url.href, origin), route => {
+    if (!ledger.provider.includes(route.request().url())) ledger.provider.push(route.request().url());
+    return route.abort();
+  });
+}
+
+async function installStaff(page: Page, origin: string, lang: string, width: number, statusFailures = 0): Promise<Ledger> {
+  const ledger: Ledger = { licensing: [], commercial: [], provider: [], mutations: [], errors: [] };
+  await attachProviderGuards(page, origin, ledger);
   const staff = { ...session(SHOP_A), shops: shops.map(shop => ({ ...shop, role: 'Staff' })) };
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(([value, language]) => {
@@ -72,17 +140,51 @@ async function install(page: Page, lang: string, width: number, statusFailures =
     }
     if (path.endsWith(`/shops/${SHOP_A}/trading-authority`)) return route.fulfill({ json: authority });
     if (path.endsWith(`/shops/${SHOP_A}/notices`)) {
-      const notices = {
-        schemaVersion: 1, shopId: SHOP_A, evaluatedAt: shopStatus.evaluatedAt, notices: [], nextDueAt: null, nextCursor: null,
-      };
-      return route.fulfill({ json: notices });
+      return route.fulfill({ json: { schemaVersion: 1, shopId: SHOP_A, evaluatedAt: shopStatus.evaluatedAt, notices: [], nextDueAt: null, nextCursor: null } });
     }
     return route.fulfill({ status: 404, json: { code: 'Fixture.NotFound', status: 404 } });
   });
   return ledger;
 }
 
-async function press(page: Page, target: Locator, key = 'Tab', limit = 80) {
+async function installBillingReceipt(page: Page, origin: string, lang: string, width: number): Promise<Ledger> {
+  const ledger: Ledger = { licensing: [], commercial: [], provider: [], mutations: [], errors: [] };
+  await attachProviderGuards(page, origin, ledger);
+  const owner = session(SHOP_A);
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(([value, language]) => {
+    localStorage.setItem('inventory.auth.session.local', JSON.stringify(value));
+    localStorage.setItem('inventory.preferences.language', language as string);
+  }, [owner, lang] as const);
+  let listAttempts = 0;
+  let docAttempts = 0;
+  await page.route('**/api/billing/**', route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== 'GET') {
+      ledger.mutations.push(`${req.method()} ${path}`);
+      return route.fulfill({ status: 403, json: { code: 'Fixture.UnexpectedMutation' } });
+    }
+    if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}`)) return route.fulfill({ json: acceptedQuote });
+    if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/shops`)) {
+      return route.fulfill({ json: { accountId: ACCOUNT, orderId: ORDER, items: [{ shopId: SHOP_A, name: 'Shop A', termId: null }], nextCursor: null } });
+    }
+    if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/payment`)) return route.fulfill({ json: verifiedPendingAccess });
+    if (path.endsWith(`/accounts/${ACCOUNT}/orders/${ORDER}/payment/confirmations`)) {
+      if (listAttempts++ === 0) return route.fulfill({ status: 503, json: { code: 'Billing.Unavailable', status: 503 } });
+      return route.fulfill({ json: receiptRows });
+    }
+    if (path.endsWith(`/confirmations/${CONF_ONLINE}/document`)) {
+      if (docAttempts++ === 0) return route.fulfill({ status: 503, json: { code: 'Billing.Unavailable', status: 503 } });
+      return route.fulfill({ status: 200, contentType: 'text/plain; charset=utf-8', body: `PAYMENT CONFIRMATION ${CONF_ONLINE}\n` });
+    }
+    if (path.endsWith(`/orders/${ORDER}/documents`)) return route.fulfill({ json: [] });
+    return route.fulfill({ status: 404, json: { code: 'Fixture.NotFound', status: 404 } });
+  });
+  return ledger;
+}
+
+async function press(page: Page, target: Locator, key = 'Tab', limit = 100) {
   for (let step = 0; step < limit; step++) {
     if (await target.evaluate(node => node === document.activeElement || node.contains(document.activeElement)).catch(() => false)) return;
     await page.keyboard.press(key);
@@ -106,7 +208,6 @@ async function openStatusByKeyboard(page: Page, dict: Dictionary, narrow: boolea
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/billing\/status$/);
   if (narrow) {
-    // The modal drawer closes after navigation and hands focus back to its trigger.
     await expect(page.locator('.mobile-nav-drawer')).toHaveCount(0);
     await expect(page.locator('.mobile-menu-trigger')).toBeFocused();
   }
@@ -118,14 +219,23 @@ async function noOverflow(page: Page, width: number) {
 
 test.use({ serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US' });
 
-for (const width of [320, 1440]) {
-  for (const lang of SUPPORTED_LANGUAGES) {
-    test(`staff reaches shop access status by keyboard in ${lang} at ${width}px`, async ({ page }, info) => {
-      const server = await startPurchaseReceivingServer(BUILD);
-      const dict = dictionary(lang);
-      try {
-        const ledger = await install(page, lang, width, 1);
-        // Start from an ordinary operational page in the shell (the POS), cold, with the selected language.
+test.describe('P07-08 merchant billing navigation matrix', () => {
+  let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
+
+  test.beforeAll(async () => {
+    server = await startPurchaseReceivingServer(BUILD);
+  });
+
+  test.afterAll(async () => {
+    await server.close();
+  });
+
+  for (const width of [320, 1440]) {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      test(`staff reaches shop access status by keyboard in ${lang} at ${width}px`, async ({ page }, info) => {
+        const dict = dictionary(lang);
+        expect(isProviderRequest(RAZORPAY_SCRIPT_URL, server.origin)).toBe(true);
+        const ledger = await installStaff(page, server.origin, lang, width, 1);
         await page.goto(`${server.origin}/sales/new`);
         await page.locator('.shell-main').waitFor();
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
@@ -148,19 +258,80 @@ for (const width of [320, 1440]) {
         expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
         await noOverflow(page, width);
 
-        // Ordinary staff: operational status only, no prices, payment actions or commercial requests.
+        // Ordinary staff: operational status only, no prices, payment actions, commercial reads or provider scripts.
         const text = await page.locator('main, app-subscription-status-page').first().innerText();
         expect(text).not.toMatch(/₹|INR/);
         await expect(page.getByTestId('commercial-price')).toHaveCount(0);
         await expect(page.getByTestId('confirmation-list')).toHaveCount(0);
+        await expect(page.locator('script[src*="razorpay"]')).toHaveCount(0);
+        expect(ledger.provider).toEqual([]);
         expect(ledger.commercial).toEqual([]);
+        expect(ledger.licensing.length).toBeGreaterThanOrEqual(3);
+        expect(ledger.licensing.filter(path => !allowedStaffLicensing.has(path))).toEqual([]);
         expect(ledger.errors).toEqual([]);
         if (lang === 'ta-IN' || lang === 'hi-IN') {
           await page.screenshot({ path: info.outputPath(`p07-08-status-${lang}-${width}.png`), fullPage: true });
         }
-      } finally {
-        await server.close();
-      }
-    });
+      });
+
+      test(`billing member traverses verified receipt retry and confirmation by keyboard in ${lang} at ${width}px`, async ({ page }, info) => {
+        const dict = dictionary(lang);
+        const ledger = await installBillingReceipt(page, server.origin, lang, width);
+        await page.goto(`${server.origin}/billing/accounts/${ACCOUNT}/checkout?order=${ORDER}`);
+        await page.locator('.shell-main').waitFor();
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+
+        // Verified payment receipt and pending access application are distinct live status regions.
+        await expect(page.getByTestId('payment-confirmed')).toHaveText(tr(dict, 'billing.checkout.payment.confirmed'));
+        await expect(page.getByTestId('payment-access-status')).toHaveAttribute('role', 'status');
+        await expect(page.getByTestId('payment-access-status'))
+          .toContainText(tr(dict, 'billing.checkout.payment.applying', { applied: '0', total: '1' }));
+
+        const listButton = page.getByRole('button', { name: tr(dict, 'billing.checkout.payment.confirmation.view') });
+        await press(page, listButton);
+        await page.keyboard.press('Enter');
+        const receiptSection = page.locator('app-payment-confirmation-links');
+        await expect(receiptSection.getByRole('alert'))
+          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.listError'));
+        await expect(listButton).toBeFocused();
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('confirmation-status'))
+          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.shown', { count: '2' }));
+        await expect(receiptSection).toContainText(tr(dict, 'billing.checkout.payment.confirmation.sources.Online'));
+        await expect(receiptSection).toContainText(tr(dict, 'billing.checkout.payment.confirmation.sources.Manual'));
+        const refCode = receiptSection.locator('code').first();
+        await expect(refCode).toHaveText(CONF_ONLINE);
+        const refBox = await refCode.boundingBox();
+        expect(refBox && refBox.x >= 0 && refBox.x + refBox.width <= width).toBe(true);
+
+        const firstDownload = page.getByRole('button', {
+          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: CONF_ONLINE }),
+        });
+        const secondDownload = page.getByRole('button', {
+          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: CONF_MANUAL }),
+        });
+        await expect(secondDownload).toBeVisible();
+        await press(page, firstDownload);
+        await page.keyboard.press('Enter');
+        await expect(receiptSection.getByRole('alert'))
+          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.error'));
+        await expect(page.getByTestId('confirmation-status')).toHaveText('');
+        await expect(firstDownload).toBeFocused();
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByTestId('confirmation-status'))
+          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.downloadStarted', { reference: CONF_ONLINE }));
+        await expect(receiptSection.getByRole('alert')).toHaveCount(0);
+        await expect(firstDownload).toBeFocused();
+        await noOverflow(page, width);
+        expect(ledger.mutations).toEqual([]);
+        expect(ledger.provider).toEqual([]);
+        expect(ledger.errors).toEqual([]);
+        if (lang === 'hi-IN' || lang === 'ta-IN') {
+          await page.screenshot({ path: info.outputPath(`p07-08-receipt-${lang}-${width}.png`), fullPage: true });
+        }
+      });
+    }
   }
-}
+});

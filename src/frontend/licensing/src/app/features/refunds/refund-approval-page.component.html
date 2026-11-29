@@ -4,7 +4,7 @@
       <i class="pi pi-arrow-left" aria-hidden="true"></i>Refund requests
     </a>
     <p class="ib-eyebrow">Finance Approval</p>
-    <h1 class="ib-page-title">Approve a refund</h1>
+    <h1 class="ib-page-title">{{ 'resolution.refunds.title' | transloco }}</h1>
     <p class="ib-subtitle">
       Approving reserves an amount against the original verified payment and records one explicit access decision.
       Online refunds use the original payment provider.
@@ -12,7 +12,7 @@
   </header>
 
   @if (!allowed()) {
-    <section class="ib-panel"><p class="ib-error-banner">Billing access is required to approve refunds.</p></section>
+    <section class="ib-panel"><p class="ib-error-banner" role="alert">{{ 'resolution.refunds.denied' | transloco }}</p></section>
   } @else {
     @if (error()) {
       <p role="alert" class="ib-error-banner" data-testid="refund-approval-error">{{ error() }}</p>
@@ -20,7 +20,7 @@
     @if (reauthenticate()) {
       <p class="adm-callout">
         <a routerLink="/auth/sign-in" data-testid="refund-approval-sign-in"
-          [queryParams]="{ refundAccount: account(), refundRequest: request() }">Sign in with MFA</a>
+          [queryParams]="{ refundAccount: account(), refundRequest: request() }">{{ 'resolution.common.signInMfa' | transloco }}</a>
         to continue with this refund request.
       </p>
     }
@@ -45,19 +45,19 @@
           <dd>{{ shown.paymentSource }} · {{ shown.providerId }} · {{ shown.providerAccountId }} · {{ shown.environment }}</dd>
         </dl>
         @if (shown.status !== 'Requested') {
-          <button pButton type="button" [disabled]="busy()" (click)="refreshOutcome()">Refresh status</button>
+          <button pButton type="button" [disabled]="busy()" (click)="refreshOutcome()">{{ 'resolution.refunds.refreshStatus' | transloco }}</button>
           @if (shown.providerState === 'Pending' || shown.providerState === 'Unknown' || shown.providerState === 'Failed') {
-            <button pButton type="button" [disabled]="busy()" (click)="checkProvider()">Check original provider</button>
+            <button pButton type="button" [disabled]="busy()" (click)="checkProvider()">{{ 'resolution.refunds.checkProvider' | transloco }}</button>
           }
         }
       </section>
     } @else if (loaded()) {
-      <section class="ib-panel"><p class="adm-callout" data-testid="refund-approval-missing">This refund request is unavailable for this billing account.</p></section>
+      <section class="ib-panel"><p class="adm-callout" role="status" data-testid="refund-approval-missing">{{ 'resolution.refunds.missing' | transloco }}</p></section>
     }
 
     @if (pending(); as frozen) {
       <section class="ib-panel" data-testid="refund-approval-pending" aria-labelledby="refund-approval-pending-title">
-        <h2 class="ib-panel__title" id="refund-approval-pending-title">Approval sent — outcome not confirmed</h2>
+        <h2 class="ib-panel__title" id="refund-approval-pending-title">{{ 'resolution.refunds.pendingHeading' | transloco }}</h2>
         <p class="adm-panel-sub">This exact approval is saved on this device. Check it or retry it; a different approval cannot be started.</p>
         <dl>
           <dt>Operation key</dt><dd data-testid="refund-approval-operation">{{ frozen.operationKey }}</dd>
@@ -67,14 +67,14 @@
           <dt>Finance reason</dt><dd>{{ frozen.reason }}</dd>
         </dl>
         <div class="adm-actions">
-          <button pButton type="button" data-testid="refund-approval-check" [disabled]="busy()" (click)="resolve(true)">Check original approval</button>
+          <button pButton type="button" data-testid="refund-approval-check" [disabled]="busy()" (click)="resolve(true)">{{ 'resolution.refunds.checkApproval' | transloco }}</button>
           <button pButton type="button" severity="secondary" [outlined]="true" data-testid="refund-approval-retry"
-            [disabled]="busy()" (click)="resolve(false)">Retry original approval</button>
+            [disabled]="busy()" (click)="resolve(false)">{{ 'resolution.refunds.retryApproval' | transloco }}</button>
         </div>
       </section>
     } @else if (receipt(); as saved) {
       <section class="ib-panel" data-testid="refund-approval-receipt" aria-labelledby="refund-approval-receipt-title">
-        <h2 class="ib-panel__title" id="refund-approval-receipt-title">Original approval receipt</h2>
+        <h2 class="ib-panel__title" id="refund-approval-receipt-title">{{ 'resolution.refunds.receiptHeading' | transloco }}</h2>
         <dl>
           <dt>Approved amount</dt><dd>{{ money(saved.approvedAmountPaise) }} of {{ money(saved.requestedAmountPaise) }} requested</dd>
           <dt>Remaining refundable</dt><dd>{{ money(saved.remainingAfterPaise) }} of {{ money(saved.verifiedAmountPaise) }} verified</dd>

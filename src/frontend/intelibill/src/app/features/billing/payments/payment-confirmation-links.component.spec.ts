@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -159,6 +160,114 @@ describe('immutable confirmation downloads', () => {
     await page.settle();
     expect(document.activeElement).toBe(list);
     el.remove();
+  });
+
+  it('moves focus to the last surviving receipt when More returns an empty final page, without stealing user-moved focus', async () => {
+    const fullPage = Array.from({ length: 25 }, (_, i) => ({ ...row,
+      confirmationId: `00000000-0000-4000-8000-${String(i + 10).padStart(12, '0')}` }));
+    let finishSecond!: (rows: PaymentConfirmation[]) => void;
+    const list = vi.fn((_scope?: unknown, _order?: string, after?: string) =>
+      after ? new Promise<PaymentConfirmation[]>(resolve => { finishSecond = resolve; }) : Promise.resolve(fullPage));
+    const page = setup(async () => new Blob(['receipt']), list);
+    const el = page.fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    try {
+      page.click('confirmation-list');
+      await page.settle();
+      const more = el.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]')!;
+      more.focus();
+      more.click();
+      // Simulate disabled button losing focus to body as real browsers do.
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      finishSecond([]);
+      await page.settle();
+      await page.settle();
+      expect(el.querySelector('[data-testid="confirmation-more"]')).toBeNull();
+      const downloads = el.querySelectorAll<HTMLElement>('[data-testid="confirmation-download"]');
+      expect(downloads).toHaveLength(25);
+      expect(document.activeElement).toBe(downloads[24]);
+    } finally {
+      el.remove();
+    }
+
+    TestBed.resetTestingModule();
+    let finishSlow!: (rows: PaymentConfirmation[]) => void;
+    const slowList = vi.fn((_scope?: unknown, _order?: string, after?: string) =>
+      after ? new Promise<PaymentConfirmation[]>(resolve => { finishSlow = resolve; }) : Promise.resolve(fullPage));
+    const held = setup(async () => new Blob(['receipt']), slowList);
+    const heldEl = held.fixture.nativeElement as HTMLElement;
+    document.body.appendChild(heldEl);
+    try {
+      held.click('confirmation-list');
+      await held.settle();
+      const more = heldEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]')!;
+      const firstRefund = heldEl.querySelector<HTMLAnchorElement>('[data-testid="confirmation-request-refund"]')!;
+      more.focus();
+      more.click();
+      firstRefund.focus();
+      finishSlow([]);
+      await held.settle();
+      await held.settle();
+      expect(document.activeElement).toBe(firstRefund);
+    } finally {
+      heldEl.remove();
+    }
+  });
+
+  it('clears previously rendered commercial receipt rows on 403 membership denial for list refresh and document download', async () => {
+    const denied = () => new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } });
+
+    // Denial on list refresh.
+    let denyList = false;
+    const page = setup(async () => new Blob(['receipt']), async () => {
+      if (denyList) throw denied();
+      return [row];
+    });
+    const el = page.fixture.nativeElement as HTMLElement;
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(el.textContent).toContain('Online payment');
+    expect(el.textContent).toContain(id);
+
+    denyList = true;
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelectorAll('[data-testid="confirmation-request-refund"]')).toHaveLength(0);
+    expect(el.querySelector('[data-testid="confirmation-more"]')).toBeNull();
+    expect(el.textContent).not.toContain('Online payment');
+    expect(el.textContent).not.toContain(id);
+    expect(el.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+    TestBed.resetTestingModule();
+
+    // Denial on document download (with Blob error body as responseType: 'blob' emits).
+    const blobDenied = new HttpErrorResponse({
+      status: 403,
+      error: new Blob([JSON.stringify({ code: 'Billing.AccountAccessDenied' })], { type: 'application/json' }),
+    });
+    const docPage = setup(async () => { throw blobDenied; }, async () => [row]);
+    const docEl = docPage.fixture.nativeElement as HTMLElement;
+    document.body.appendChild(docEl);
+    try {
+      docPage.click('confirmation-list');
+      await docPage.settle();
+      const dl = docEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-download"]')!;
+      dl.focus();
+      dl.click();
+      await docPage.settle();
+      await docPage.settle();
+      expect(docEl.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+      expect(docEl.querySelectorAll('[data-testid="confirmation-request-refund"]')).toHaveLength(0);
+      expect(docEl.textContent).not.toContain('Online payment');
+      expect(docEl.textContent).not.toContain(id);
+      expect(docEl.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
+      expect(docEl.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+      expect(document.activeElement).toBe(docEl.querySelector('[data-testid="confirmation-list"]'));
+    } finally {
+      docEl.remove();
+    }
   });
 
   it('rejects cross-account, malformed and non-full-amount list records', () => {

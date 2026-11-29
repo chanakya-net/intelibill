@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentView } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
@@ -35,7 +36,7 @@ describe('manual payment restoration', () => {
       source: 'Manual', payment: 'Verified', fulfilment: 'NeedsReview',
     }));
     const settle = vi.fn(async () => {});
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
       { provide: AdminSessionService, useValue: {
@@ -78,7 +79,7 @@ describe('manual payment restoration', () => {
 
 describe('original payment routing', () => {
   it('distinguishes original identity A from current selection B and shows the recovery blocker', async () => {
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
       { provide: AdminSessionService, useValue: {

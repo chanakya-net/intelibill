@@ -13,15 +13,16 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
+import { ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom, type Subscription } from 'rxjs';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
   AccountStatusApi,
   type AccountStatus,
   type ProviderClosure,
   basisLabels,
-  formatIst,
   formatIstExact,
   stateLabels,
   statusReaders,
@@ -49,6 +50,7 @@ const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
   selector: 'adm-account-status-page',
   imports: [
     TranslocoPipe,
+    ZonedInstantComponent,
     ButtonDirective,
     RouterLink,
     ComplimentaryGrantComponent,
@@ -69,6 +71,7 @@ export class AccountStatusPageComponent {
   private readonly session = inject(SESSION_PORT);
   private readonly tasks = inject(PendingTasks);
 
+  protected readonly language = injectAdminLanguage();
   protected readonly mayRead = computed(
     () =>
       this.session.state() === 'authenticated' &&
@@ -122,6 +125,7 @@ export class AccountStatusPageComponent {
   private request?: Subscription;
   private closureRequest?: Subscription;
   private selectedAccount?: string;
+  private linkedTarget: { readonly kind: LinkedKind; readonly itemId: string; readonly accountId: string } | null = null;
   private generation = 0;
   private linkGeneration = 0;
 
@@ -161,6 +165,11 @@ export class AccountStatusPageComponent {
   protected reload() {
     const account = this.selectedAccount;
     if (account && this.mayRead()) this.read(account);
+  }
+
+  protected retryLinked() {
+    if (!this.linkedTarget || !this.mayRead() || !this.attentionApi) return;
+    void this.revalidateLinkedItem(this.linkedTarget.kind, this.linkedTarget.itemId, this.linkedTarget.accountId);
   }
 
   protected revalidate() {
@@ -206,7 +215,10 @@ export class AccountStatusPageComponent {
     }
 
     this.read(rawAccount);
-    if (kind && rawItem && this.attentionApi) void this.revalidateLinkedItem(kind, rawItem, rawAccount);
+    if (kind && rawItem && this.attentionApi) {
+      this.linkedTarget = { kind, itemId: rawItem, accountId: rawAccount };
+      void this.revalidateLinkedItem(kind, rawItem, rawAccount);
+    }
   }
 
   private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string) {
@@ -254,27 +266,24 @@ export class AccountStatusPageComponent {
     });
   }
 
-  protected instant(value: string | null) {
-    return formatIst(value);
-  }
-
-  /** Courtesy (complimentary) deadlines are shown to the exact recorded second and fraction. */
+  /** Deadlines and recorded timestamps are shown to the exact recorded second and fraction in the active language. */
   protected exact(value: string | null) {
-    return formatIstExact(value);
+    return formatIstExact(value, this.language());
   }
 
   protected utc(value: string | null) {
-    return formatUtcExact(value);
+    return formatUtcExact(value, this.language());
   }
 
   protected rupees(paise: number | null) {
     return paise === null
       ? 'Not recorded'
-      : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(paise / 100);
+      : new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(paise / 100);
   }
 
   private clearLink() {
     this.linkGeneration++;
+    this.linkedTarget = null;
     this.focusedSection.set(null);
     this.focusedTerm.set(null);
     this.linkedItem.set(null);

@@ -3,8 +3,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import en from '../../../assets/i18n/en-IN.json';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountStatusApi, formatIst, type AccountStatus, type TermStatus } from './account-status-api.service';
@@ -31,8 +32,8 @@ const status = (commercial = false): AccountStatus => ({
 });
 
 const translations = TranslocoTestingModule.forRoot({
-  langs: { 'en-IN': en },
-  translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
+  langs: { 'en-IN': en, 'hi-IN': hi },
+  translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
   preloadLangs: true,
 });
 
@@ -99,8 +100,8 @@ describe('provider account access status', () => {
     expect(read).toHaveBeenCalledWith(account);
     const text = page.querySelector('[data-testid="provider-term"]')!.textContent!;
     expect(text).toContain('In grace period');
-    expect(text).toContain('28 Feb 2027, 10:00 IST');
-    expect(text).toContain('7 Mar 2027, 10:00 IST');
+    expect(text).toContain('28 Feb 2027, 10:00:00 IST');
+    expect(text).toContain('7 Mar 2027, 10:00:00 IST');
     expect(text).toContain('Fixture Shop');
     expect(page.querySelector('[data-testid="provider-price"]')).toBeNull();
     expect(page.textContent).toContain('Observe-only');
@@ -193,6 +194,30 @@ describe('provider account access status', () => {
     manager.capabilities.set(['support']);
     manager.view.detectChanges();
     expect(manager.page.querySelector('[data-testid="grant-editor"]')).toBeNull();
+  });
+
+  it('renders exact subsecond paid-through, grace and next deadlines in the active language with source instant and day rollover', () => {
+    const current = status();
+    const paid: TermStatus = {
+      ...term, state: 'Grace', evidenceState: 'Complete', basis: 'Paid',
+      paidThrough: '2028-02-29T18:30:59.123456Z',
+      graceEndsAt: '2028-03-07T18:30:59.654321Z',
+      nextDeadline: '2028-03-07T18:30:59.654321Z',
+    };
+    const { view, page, lookup } = render(() => of({ ...current, items: [{ ...current.items[0], status: paid }] }));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.detectChanges();
+    lookup();
+
+    const paidCell = page.querySelector('[data-testid="provider-paid-through"]');
+    const graceCell = page.querySelector('[data-testid="provider-grace-ends"]');
+    const nextCell = page.querySelector('[data-testid="provider-next-deadline"]');
+    expect(paidCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-02-29T18:30:59.123456Z');
+    expect(paidCell?.textContent).toContain('1 मार्च 2028, 00:00:59.123456 IST');
+    expect(graceCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
+    expect(graceCell?.textContent).toContain('8 मार्च 2028, 00:00:59.654321 IST');
+    expect(nextCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
+    expect(page.querySelector('[data-testid="provider-zone-note"]')?.textContent).toContain('Asia/Kolkata (IST, UTC+05:30)');
   });
 
   it('formats the billing zone whatever the browser zone is', () => {

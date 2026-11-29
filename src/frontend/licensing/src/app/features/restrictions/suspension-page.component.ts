@@ -3,8 +3,10 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, type ParamMap, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { exactIstInstant } from '../accounts/trial-extension-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -15,7 +17,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Component({
   selector: 'adm-suspension-page',
-  imports: [ReactiveFormsModule, RouterLink, ButtonDirective],
+  imports: [ReactiveFormsModule, RouterLink, ButtonDirective, TranslocoPipe],
   templateUrl: './suspension-page.component.html',
   styleUrls: ['../form-page.css', './suspension-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,8 +38,9 @@ export class SuspensionPageComponent {
   protected readonly saved = signal<readonly SuspensionStatus[]>([]);
   protected readonly pending = signal<PendingSuspension | null>(null);
   protected readonly busy = signal(false);
+  protected readonly language = injectAdminLanguage();
   protected readonly error = signal<string | null>(null);
-  protected readonly format = formatIstExact;
+  protected readonly format = (value: string | null) => formatIstExact(value, this.language());
   protected readonly labels = {
     Pending: 'Pending merchant acknowledgement', Acknowledged: 'Acknowledged by merchant service',
     NeedsReview: 'Delivery needs review', NoShops: 'Saved for future affiliated shops',

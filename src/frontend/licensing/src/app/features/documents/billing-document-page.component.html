@@ -1,34 +1,34 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/"><i class="pi pi-arrow-left" aria-hidden="true"></i>Provider console</a>
-    <h1 class="ib-page-title">Accounting invoices</h1>
-    <p class="ib-subtitle">Attach or supersede the externally issued invoice for an accepted order. Earlier versions remain immutable; payment confirmations are issued separately.</p>
+    <a class="adm-back-link" routerLink="/"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}</a>
+    <h1 class="ib-page-title">{{ 'resolution.documents.title' | transloco }}</h1>
+    <p class="ib-subtitle">{{ 'resolution.documents.subtitle' | transloco }}</p>
   </header>
 
   @if (authorityLost() === 'session') {
-    <p class="ib-error-banner" role="alert">{{ error() }}</p>
-    <a routerLink="/auth/sign-in" [queryParams]="{ invoiceAccount: account(), invoiceOrder: order() }">Sign in with MFA</a>
+    <p class="ib-error-banner" role="alert">{{ errorText() }}</p>
+    <a routerLink="/auth/sign-in" [queryParams]="{ invoiceAccount: account(), invoiceOrder: order() }">{{ 'resolution.common.signInMfa' | transloco }}</a>
   } @else if (!allowed()) {
-    <p class="ib-error-banner" role="alert">Billing capability is required.</p>
+    <p class="ib-error-banner" role="alert">{{ 'resolution.common.billingRequired' | transloco }}</p>
   } @else {
     <form class="ib-panel" (submit)="search($event, accountId.value, orderId.value)">
       <div class="adm-grid-2">
-        <label>Billing account ID <input #accountId required [value]="account()"></label>
-        <label>Accepted order ID <input #orderId required [value]="order()"></label>
+        <label>{{ 'resolution.common.accountId' | transloco }} <input #accountId required [value]="account()"></label>
+        <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
       </div>
-      <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">Load order</button></div>
+      <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button></div>
     </form>
 
-    @if (error()) {
-      <p role="alert" class="ib-error-banner">{{ error() }}</p>
+    @if (errorText()) {
+      <p role="alert" class="ib-error-banner">{{ errorText() }}</p>
     }
     @if (reauthenticate()) {
-      <a routerLink="/auth/sign-in" [queryParams]="{ invoiceAccount: account(), invoiceOrder: order() }">Sign in with MFA</a>
+      <a routerLink="/auth/sign-in" [queryParams]="{ invoiceAccount: account(), invoiceOrder: order() }">{{ 'resolution.common.signInMfa' | transloco }}</a>
     }
     @if (pending(); as intent) {
       <section class="ib-panel" aria-labelledby="pending-heading">
         <h2 class="ib-panel__title" id="pending-heading">
-          {{ isCorrection(intent) ? 'Saved correction operation' : 'Saved upload operation' }}
+          {{ (isCorrection(intent) ? 'resolution.documents.pendingCorrectionHeading' : 'resolution.documents.pendingUploadHeading') | transloco }}
         </h2>
         <p>{{ intent.metadata.fileName }} · {{ intent.metadata.issuerReference }}</p>
         @if (isCorrection(intent)) {
@@ -37,22 +37,22 @@
         <p>Operation <code>{{ intent.operationKey }}</code></p>
         <div class="adm-actions">
           <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="recover(true)">
-            {{ isCorrection(intent) ? 'Check original correction' : 'Check original upload' }}
+            {{ (isCorrection(intent) ? 'resolution.documents.checkCorrection' : 'resolution.documents.checkUpload') | transloco }}
           </button>
           <button pButton type="button" [disabled]="busy()" (click)="recover(false)">
-            {{ isCorrection(intent) ? 'Retry original correction' : 'Retry original upload' }}
+            {{ (isCorrection(intent) ? 'resolution.documents.retryCorrection' : 'resolution.documents.retryUpload') | transloco }}
           </button>
         </div>
       </section>
     }
 
-    @if (savedMessage()) {
-      <p class="adm-callout adm-callout--success" role="status">{{ savedMessage() }}</p>
+    @if (savedMessage(); as savedKey) {
+      <p class="adm-callout adm-callout--success" role="status">{{ savedKey | transloco }}</p>
     }
 
     @if (historyStale()) {
       <section class="ib-panel" aria-labelledby="stale-history-heading">
-        <h2 class="ib-panel__title" id="stale-history-heading">Invoice history awaiting refresh</h2>
+        <h2 class="ib-panel__title" id="stale-history-heading">{{ 'resolution.documents.staleHistoryHeading' | transloco }}</h2>
         @if (confirmedVersion(); as saved) {
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: saved, version: saved.version }" />
           <p>Operation <code>{{ saved.operationKey }}</code></p>
@@ -60,14 +60,14 @@
           <p>Local draft cleanup pending for operation <code>{{ key }}</code>.</p>
         }
         <div class="adm-actions">
-          <button pButton type="button" [disabled]="busy()" (click)="refreshHistory()">Refresh invoice history</button>
+          <button pButton type="button" [disabled]="busy()" (click)="refreshHistory()">{{ 'resolution.documents.refreshHistory' | transloco }}</button>
         </div>
       </section>
     }
 
     @if (view(); as item) {
       <section class="ib-panel" aria-labelledby="order-heading">
-        <h2 class="ib-panel__title" id="order-heading">Accepted order</h2>
+        <h2 class="ib-panel__title" id="order-heading">{{ 'resolution.documents.orderHeading' | transloco }}</h2>
         <dl>
           <dt>Billing account</dt><dd><code>{{ item.accountId }}</code></dd>
           <dt>Order ID</dt><dd><code>{{ item.orderId }}</code></dd>
@@ -92,8 +92,8 @@
               <label>Correction reason (finance only) <textarea name="reason" maxlength="400" rows="3" required></textarea></label>
             </fieldset>
             <div class="adm-actions">
-              <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="cancelCorrection()">Cancel</button>
-              <button pButton type="submit" [disabled]="busy()">Preview correction</button>
+              <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="cancelCorrection()">{{ 'resolution.documents.cancel' | transloco }}</button>
+              <button pButton type="submit" [disabled]="busy()">{{ 'resolution.documents.previewCorrection' | transloco }}</button>
             </div>
           </form>
         }
@@ -112,7 +112,7 @@
             I confirm this corrective invoice supersedes version {{ reviewed.supersedesVersion }} for the displayed account and order.
           </label>
           <div class="adm-actions">
-            <button pButton type="button" [disabled]="busy() || !confirmed()" (click)="supersede()">Attach corrective invoice</button>
+            <button pButton type="button" [disabled]="busy() || !confirmed()" (click)="supersede()">{{ 'resolution.documents.attachCorrection' | transloco }}</button>
           </div>
         </section>
       }
@@ -128,7 +128,7 @@
               Attached accounting invoice · Version {{ document.version }}
             </h2>
             <span class="adm-version-badge">
-              {{ document.versionId === currentDocument()?.versionId ? 'Current' : 'Historical' }}
+              {{ (document.versionId === currentDocument()?.versionId ? 'resolution.documents.current' : 'resolution.documents.historical') | transloco }}
             </span>
           </div>
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: document, version: document.version }" />
@@ -141,7 +141,7 @@
           @if (document.versionId === currentDocument()?.versionId && !pending() && !correcting()) {
             <div class="adm-actions">
               <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="startCorrection()">
-                Supersede current invoice
+                {{ 'resolution.documents.supersedeAction' | transloco }}
               </button>
             </div>
           }
@@ -149,7 +149,7 @@
       } @empty {
         @if (!pending()) {
           <form class="ib-panel" (submit)="review($event, pdf.files?.item(0) ?? null)" (input)="clearPreview()">
-            <h2 class="ib-panel__title">Attach an invoice</h2>
+            <h2 class="ib-panel__title">{{ 'resolution.documents.attachHeading' | transloco }}</h2>
             <fieldset [disabled]="busy()">
               <label>Invoice PDF (up to 10 MiB) <input #pdf name="pdf" type="file" accept=".pdf,application/pdf" required></label>
               <div class="adm-grid-2">
@@ -158,7 +158,7 @@
               </div>
               <label>Issue date <input name="issuedOn" type="date" min="2000-01-01" required></label>
             </fieldset>
-            <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">Preview invoice metadata</button></div>
+            <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">{{ 'resolution.documents.previewAction' | transloco }}</button></div>
           </form>
         }
       }
@@ -166,7 +166,7 @@
       @if (nextBeforeVersion() !== null) {
         <div class="adm-actions">
           <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="loadOlder()">
-            Load older versions
+            {{ 'resolution.documents.loadOlder' | transloco }}
           </button>
         </div>
       }
@@ -180,7 +180,7 @@
           <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set(confirmation.checked)" #confirmation>
           I confirm this invoice and its metadata belong to the displayed account and order.
         </label>
-        <div class="adm-actions"><button pButton type="button" [disabled]="busy() || !confirmed()" (click)="attach()">Attach accounting invoice</button></div>
+        <div class="adm-actions"><button pButton type="button" [disabled]="busy() || !confirmed()" (click)="attach()">{{ 'resolution.documents.attachAction' | transloco }}</button></div>
       </section>
     }
   }

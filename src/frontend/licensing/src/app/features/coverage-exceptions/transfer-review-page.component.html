@@ -1,10 +1,10 @@
 <main>
   <header class="adm-page-head">
-    <a routerLink="/">Provider Console</a>
-    <h1 class="ib-page-title">Review coverage transfers</h1>
+    <a routerLink="/">{{ 'resolution.common.backToConsole' | transloco }}</a>
+    <h1 class="ib-page-title">{{ 'resolution.coverageTransfers.title' | transloco }}</h1>
   </header>
   @if (!allowed()) {
-    <p role="alert">Licensing Manager access is required.</p>
+    <p role="alert">{{ 'resolution.coverageTransfers.denied' | transloco }}</p>
   } @else {
     <section class="ib-panel">
       <h2>Transfer requests</h2>
@@ -53,8 +53,8 @@
     }
     @if (pending(); as intent) {
       <section class="ib-panel"><p>Saved approval · {{ intent.operationKey }}</p>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">Check saved decision</button>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">Retry same decision</button>
+        <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">{{ 'resolution.coverageTransfers.checkSaved' | transloco }}</button>
+        <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">{{ 'resolution.coverageTransfers.retryOriginal' | transloco }}</button>
       </section>
     }
     @if (error()) { <p role="alert">{{ error() }}</p> }

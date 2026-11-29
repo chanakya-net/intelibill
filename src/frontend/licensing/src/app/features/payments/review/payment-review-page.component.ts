@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
+import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
 import { formatIstExact } from '../../accounts/account-status-api.service';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import { PaymentReviewApi, type ReviewAction, type ReviewCase, type ReviewCommand, type ReviewDetail } from './payment-review-api.service';
@@ -42,7 +44,7 @@ interface Invocation {
 
 @Component({
   selector: 'adm-payment-review-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe],
   templateUrl: './payment-review-page.component.html',
   styleUrl: '../../form-page.css',
   styles: `
@@ -65,6 +67,8 @@ export class PaymentReviewPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
+  protected readonly language = injectAdminLanguage();
   private readonly params = toSignal(this.route.queryParamMap);
   protected readonly account = computed(() => this.params()?.get('account')?.toLowerCase() ?? '');
   protected readonly order = computed(() => this.params()?.get('order')?.toLowerCase() ?? '');
@@ -77,8 +81,12 @@ export class PaymentReviewPageComponent {
   protected readonly ready = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly errorText = computed(() => {
+    this.language();
+    return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
+  });
   protected readonly reauthenticate = signal(false);
-  protected readonly instant = formatIstExact;
+  protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected readonly label = (code: string) => caseLabels[code] ?? code;
   protected readonly money = (amount: number, currency: string) => currency === 'INR'
     ? new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(amount / 100)
@@ -102,7 +110,7 @@ export class PaymentReviewPageComponent {
   protected search(event: Event, account: string) {
     event.preventDefault();
     if (!identifier.test(account.trim())) {
-      this.error.set('Enter a valid billing account ID.');
+      this.error.set('resolution.paymentReview.errors.accountInvalid');
       return;
     }
     void this.router.navigate([], { relativeTo: this.route, queryParams: { account: account.trim() } });
@@ -231,15 +239,15 @@ export class PaymentReviewPageComponent {
         await this.drafts.settle(this.scope(invocation), pending.operationKey);
         if (invocation.current()) await this.loadDetail(invocation);
       } catch {
-        if (invocation.current()) this.error.set('The saved decision could not be refreshed. Reload the case.');
+        if (invocation.current()) this.error.set('resolution.paymentReview.errors.cleanupFailed');
         return;
       }
     }
     if (!invocation.current()) return;
     this.reauthenticate.set(code === 'ManualPayment.RecentMfaRequired');
-    this.error.set(this.reauthenticate() ? 'Sign in with MFA again to review payment evidence.' :
-      this.pending() ? 'Decision is unresolved. Check or retry the original operation.' :
-      code && rejected.has(code) ? 'The decision was declined. Review the refreshed case before submitting.' :
-      'Payment review is unavailable. Refresh the case to try again.');
+    this.error.set(this.reauthenticate() ? 'resolution.paymentReview.errors.recentMfa' :
+      this.pending() ? 'resolution.paymentReview.errors.unresolved' :
+      code && rejected.has(code) ? 'resolution.paymentReview.errors.declined' :
+      'resolution.paymentReview.errors.unavailable');
   }
 }

@@ -6,7 +6,6 @@ import {
   ElementRef,
   Injector,
   PendingTasks,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -21,6 +20,7 @@ import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i1
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
+import { restoreAttentionFocus } from './attention-focus';
 import {
   AccessAttentionApi,
   type AccessAttentionAction,
@@ -153,6 +153,10 @@ export class AccessAttentionPageComponent {
     this.load(this.activeFilter() ?? this.draftFilter());
   }
 
+  protected retry(trigger?: HTMLElement) {
+    this.load(this.activeFilter() ?? this.draftFilter(), trigger);
+  }
+
   protected revalidate() {
     if (document.visibilityState !== 'visible' || this.inFlight || !this.mayRead()) {
       return;
@@ -163,7 +167,7 @@ export class AccessAttentionPageComponent {
     }
   }
 
-  protected more() {
+  protected more(trigger?: HTMLElement) {
     const filter = this.activeFilter();
     const after = this.response()?.nextCursor ?? null;
     const generation = this.generation;
@@ -172,7 +176,7 @@ export class AccessAttentionPageComponent {
     }
 
     this.loadingMore.set(true);
-    void this.read(generation, filter, after);
+    void this.read(generation, filter, after, trigger);
   }
 
   protected link(item: AccessAttentionItem) {
@@ -220,7 +224,7 @@ export class AccessAttentionPageComponent {
     };
   }
 
-  private load(filter: AccessAttentionFilter | null) {
+  private load(filter: AccessAttentionFilter | null, trigger?: HTMLElement) {
     const generation = ++this.generation;
     this.clear();
     this.activeFilter.set(filter);
@@ -239,10 +243,10 @@ export class AccessAttentionPageComponent {
       return;
     }
 
-    void this.read(generation, filter, null);
+    void this.read(generation, filter, null, trigger);
   }
 
-  private async read(generation: number, filter: AccessAttentionFilter, after: string | null) {
+  private async read(generation: number, filter: AccessAttentionFilter, after: string | null, trigger?: HTMLElement) {
     if (!after) {
       this.outcome.set('loading');
     }
@@ -259,10 +263,12 @@ export class AccessAttentionPageComponent {
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
-      if (after && page.items.length) this.focusRow(shown);
+      if (after) this.manageFocus(trigger, { kind: 'row', index: shown });
+      else if (trigger) this.manageFocus(trigger, { kind: 'results' });
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+        if (after || trigger) this.manageFocus(trigger, { kind: 'retry' });
       }
     } finally {
       if (generation === this.generation) {
@@ -276,11 +282,15 @@ export class AccessAttentionPageComponent {
     }
   }
 
-  /** After More, focus moves to the first new row, so it stays predictable when the button disappears. */
-  private focusRow(index: number) {
-    afterNextRender(() => {
-      this.host.nativeElement.querySelectorAll<HTMLElement>('[data-testid="access-attention-row"]')[index]?.focus();
-    }, { injector: this.injector });
+  private manageFocus(
+    trigger: HTMLElement | undefined,
+    target: { readonly kind: 'row'; readonly index: number } | { readonly kind: 'retry' } | { readonly kind: 'results' },
+  ) {
+    restoreAttentionFocus(this.host.nativeElement, this.injector, trigger, {
+      row: '[data-testid="access-attention-row"]',
+      retry: '[data-testid="access-attention-retry"]',
+      resultCount: '[data-testid="access-attention-result-count"]',
+    }, target);
   }
 
   private refuse(status: number) {

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,11 +13,12 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { ZonedInstantComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { finalize, firstValueFrom } from 'rxjs';
-import { formatIstExact } from '../../accounts/account-status-api.service';
+import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
 import { AccessAttentionApi, type AccessAttentionItem } from '../../attention/access-attention-api.service';
-import { formatUtcExact } from '../../notifications/notification-preview-api.service';
 import { AdminSessionService } from '../admin-session.service';
 import { AdminRecoveryApi, type IssuedRecoveryReset, type RecoveryReview } from './admin-recovery-api.service';
 
@@ -26,16 +26,16 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type LinkedRecoveryState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denied' | 'session' | 'unavailable';
 
-const messages: Readonly<Record<string, string>> = {
-  'Admin.RecoveryReviewInvalid': 'Select the reason and verification, enter a ticket-style reference and confirm the review.',
-  'Admin.RecoveryTargetUnavailable': 'No active administrator uses that email.',
-  'Admin.LastRecoverableOwner': 'This reset would leave no platform owner able to recover access.',
-  'Admin.RecoverySelfReview': 'Use your own recovery codes to recover your access.',
-  'Admin.RecentMfaRequired': 'Sign in again with your authenticator, then review the recovery within five minutes.',
-  'Admin.AccessDenied': 'You cannot review administrator recovery.',
-  'Admin.Throttled': 'Too many attempts. Try again later.',
-  'Admin.RequestRejected': 'This request expired. Reload the page and try again.',
-};
+const knownErrorCodes = new Set([
+  'Admin.RecoveryReviewInvalid',
+  'Admin.RecoveryTargetUnavailable',
+  'Admin.LastRecoverableOwner',
+  'Admin.RecoverySelfReview',
+  'Admin.RecentMfaRequired',
+  'Admin.AccessDenied',
+  'Admin.Throttled',
+  'Admin.RequestRejected',
+]);
 
 /**
  * A platform owner resets another administrator's MFA on explicit evidence. The one-use reset code is
@@ -43,7 +43,7 @@ const messages: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'adm-review-recovery-page',
-  imports: [ButtonDirective, DatePipe, RouterLink],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './review-recovery-page.component.html',
   styleUrl: '../../form-page.css',
   styles: `select { min-height: 2.75rem; }`,
@@ -56,8 +56,10 @@ export class ReviewRecoveryPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly tasks = inject(PendingTasks);
   private readonly destroy = inject(DestroyRef);
+  protected readonly language = injectAdminLanguage();
   private requestToken = '';
   private linkGeneration = 0;
+  private linkedRecoveryId: string | null = null;
 
   private readonly queryParams = this.route ? toSignal(this.route.queryParamMap) : signal(null);
   private readonly canReviewRecovery = computed(
@@ -73,7 +75,7 @@ export class ReviewRecoveryPageComponent {
   );
 
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  protected readonly errorKey = signal<string | null>(null);
   protected readonly issued = signal<(IssuedRecoveryReset & { email: string }) | null>(null);
   protected readonly linkedState = signal<LinkedRecoveryState>('none');
   protected readonly linkedRecovery = signal<AccessAttentionItem | null>(null);
@@ -101,7 +103,7 @@ export class ReviewRecoveryPageComponent {
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: ({ requestToken }) => (this.requestToken = requestToken),
-        error: () => this.error.set('Recovery review is unavailable. Reload the page.'),
+        error: () => this.errorKey.set('resolution.recovery.contextUnavailable'),
       });
   }
 
@@ -117,7 +119,7 @@ export class ReviewRecoveryPageComponent {
       confirmed: data.get('confirmed') === 'on',
     } as RecoveryReview;
     this.busy.set(true);
-    this.error.set('');
+    this.errorKey.set(null);
     this.api
       .review(this.requestToken, review)
       .pipe(
@@ -129,13 +131,16 @@ export class ReviewRecoveryPageComponent {
           form.reset();
           this.issued.set({ ...issued, email: review.email });
         },
-        error: (error: HttpErrorResponse) =>
-          this.error.set(
-            messages[problemCode(error.error) ?? ''] ??
-              (error.status === 401
-                ? 'Your provider session ended. Sign in again.'
-                : 'The reset could not be issued. Try again.'),
-          ),
+        error: (error: HttpErrorResponse) => {
+          const code = problemCode(error.error) ?? '';
+          this.errorKey.set(
+            knownErrorCodes.has(code)
+              ? `resolution.recovery.errors.${code}`
+              : error.status === 401
+                ? 'resolution.common.sessionEnded'
+                : 'resolution.recovery.submitFailed',
+          );
+        },
       });
   }
 
@@ -143,12 +148,9 @@ export class ReviewRecoveryPageComponent {
     this.issued.set(null);
   }
 
-  protected exactIst(value: string | null) {
-    return formatIstExact(value);
-  }
-
-  protected exactUtc(value: string | null) {
-    return formatUtcExact(value);
+  protected retryLinkedRecovery() {
+    if (!this.linkedRecoveryId) return;
+    this.loadLinkedRecovery(this.linkedRecoveryId);
   }
 
   private loadLinkedRecovery(recoveryId: string) {
@@ -171,6 +173,7 @@ export class ReviewRecoveryPageComponent {
       return;
     }
 
+    this.linkedRecoveryId = recoveryId;
     void this.readLinkedRecovery(recoveryId);
   }
 
@@ -195,6 +198,7 @@ export class ReviewRecoveryPageComponent {
 
   private clearLinked() {
     this.linkGeneration++;
+    this.linkedRecoveryId = null;
     this.linkedRecovery.set(null);
     this.linkedState.set('none');
   }

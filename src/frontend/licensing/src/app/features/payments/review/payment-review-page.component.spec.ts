@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import { PaymentReviewApi, type ReviewCommand, type ReviewDecision, type ReviewDetail } from './payment-review-api.service';
 import { PaymentReviewDrafts } from './payment-review-drafts';
@@ -54,7 +55,7 @@ function setup({ pending, billing = true, view = detail }: {
     claim: vi.fn(async (_scope: typeof scope, revision: number, command: ReviewCommand) => ({ revision, pending: command })),
     settle: vi.fn(async () => {}),
   };
-  TestBed.configureTestingModule({ providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideRouter([]),
     { provide: ActivatedRoute, useValue: { queryParamMap: route } },
     { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities } },

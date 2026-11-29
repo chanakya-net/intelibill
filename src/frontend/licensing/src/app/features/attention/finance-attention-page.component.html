@@ -69,24 +69,24 @@
       <p class="adm-callout adm-callout--info" role="status" data-testid="attention-loading">{{ t('loading') }}</p>
     }
     @case ('denied') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-denied">{{ t('denied') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-denied">{{ t('denied') }}</p>
     }
     @case ('session') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-session">{{ t('session') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-session">{{ t('session') }}</p>
     }
     @case ('invalid') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-invalid">{{ t('invalid') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-invalid">{{ t('invalid') }}</p>
     }
     @case ('restart') {
-      <div class="adm-callout adm-callout--warn" role="alert" data-testid="attention-restart">
+      <div class="adm-callout adm-callout--warn" role="alert" tabindex="-1" data-testid="attention-restart">
         {{ t('restart') }}
-        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+        <button pButton type="button" class="p-button-sm" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
       </div>
     }
     @case ('unavailable') {
-      <div class="ib-error-banner" role="alert" data-testid="attention-unavailable">
+      <div class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-unavailable">
         {{ t('unavailable') }}
-        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+        <button pButton type="button" class="p-button-sm" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
       </div>
     }
   }
@@ -143,7 +143,7 @@
     <section class="ib-panel" aria-labelledby="attention-queue-heading" data-testid="attention-queue">
       <h2 id="attention-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
       <p class="adm-panel-sub">{{ t('queueNote') }}</p>
-      <p class="adm-panel-sub" role="status" data-testid="attention-result-count">
+      <p class="adm-panel-sub" role="status" tabindex="-1" data-testid="attention-result-count">
         {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
       </p>
 
@@ -223,7 +223,7 @@
           data-testid="attention-more"
           [disabled]="loadingMore()"
           [attr.aria-busy]="loadingMore()"
-          (click)="more()"
+          (click)="more($any($event.currentTarget))"
         >
           {{ loadingMore() ? t('loadingMore') : t('more') }}
         </button>

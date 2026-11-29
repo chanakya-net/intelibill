@@ -1,10 +1,10 @@
 <main class="restriction-page">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Trust &amp; Safety</p>
-    <h1 class="ib-page-title">Operational restrictions</h1>
+    <h1 class="ib-page-title">{{ 'resolution.restrictions.title' | transloco }}</h1>
     <p class="ib-subtitle">Preview affected shops, apply trading or security suspensions, and track merchant delivery acknowledgement.</p>
   </header>
 
@@ -44,7 +44,7 @@
 
       @if (canSuspend()) {
         <div class="adm-actions">
-          <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="preview()">Preview impact</button>
+          <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="preview()">{{ 'resolution.restrictions.previewImpact' | transloco }}</button>
         </div>
 
         @if (pending(); as draft) {
@@ -59,7 +59,7 @@
               }
             </p>
             <div class="adm-actions">
-              <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="retry()">Retry saved request</button>
+              <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="retry()">{{ 'resolution.restrictions.retrySaved' | transloco }}</button>
             </div>
           </div>
         }
@@ -139,7 +139,7 @@
           <h2 class="ib-panel__title" id="restriction-saved">Saved restrictions</h2>
           <p class="adm-panel-sub">Active and released restrictions recorded for this billing account.</p>
         </div>
-        <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="refresh()">Refresh saved restrictions</button>
+        <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="refresh()">{{ 'resolution.restrictions.refreshSaved' | transloco }}</button>
       </div>
 
       @for (restriction of saved(); track restriction.id) {
@@ -231,7 +231,7 @@
     </section>
   } @else {
     <section class="ib-panel">
-      <p class="ib-error-banner" role="alert">Your provider account does not have access to operational restrictions.</p>
+      <p class="ib-error-banner" role="alert">{{ 'resolution.restrictions.denied' | transloco }}</p>
     </section>
   }
 </main>

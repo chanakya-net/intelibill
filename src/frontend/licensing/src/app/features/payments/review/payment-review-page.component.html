@@ -1,33 +1,33 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Finance Reconciliation</p>
-    <h1 class="ib-page-title">Review payment funds</h1>
-    <p class="ib-subtitle">Inspect gateway and manual receipt discrepancies and record auditable finance dispositions.</p>
+    <h1 class="ib-page-title">{{ 'resolution.paymentReview.title' | transloco }}</h1>
+    <p class="ib-subtitle">{{ 'resolution.paymentReview.subtitle' | transloco }}</p>
   </header>
 
   @if (!allowed()) {
     <section class="ib-panel">
-      <p class="ib-error-banner">Billing access is required to review payment evidence.</p>
+      <p class="ib-error-banner" role="alert">{{ 'resolution.paymentReview.denied' | transloco }}</p>
     </section>
   } @else {
     <form class="ib-panel" (submit)="search($event, accountInput.value)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="review-account">Billing account ID</label>
+          <label for="review-account">{{ 'resolution.common.accountId' | transloco }}</label>
           <input id="review-account" #accountInput [value]="account()" placeholder="00000000-0000-0000-0000-000000000000" required />
         </div>
-        <button pButton type="submit">Find payment cases</button>
+        <button pButton type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
       </div>
     </form>
 
-    @if (error()) { <p role="alert" class="ib-error-banner">{{ error() }}</p> }
+    @if (errorText()) { <p role="alert" class="ib-error-banner">{{ errorText() }}</p> }
     @if (reauthenticate()) {
       <div class="adm-subcard">
         <a routerLink="/auth/sign-in" [queryParams]="{ reviewAccount: account(), reviewCase: id() || null }">
-          Sign in with MFA
+          {{ 'resolution.common.signInMfa' | transloco }}
         </a>
       </div>
     }

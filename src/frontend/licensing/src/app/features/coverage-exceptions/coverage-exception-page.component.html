@@ -1,10 +1,10 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Merchant Licensing</p>
-    <h1 class="ib-page-title">Early coverage-replacement review</h1>
+    <h1 class="ib-page-title">{{ 'resolution.coverageExceptions.title' | transloco }}</h1>
     <p class="ib-subtitle">
       Inspect owner consents, remaining paid access allocation, known offline permits, and unknown disconnected device queues before approving an early shop replacement.
     </p>
@@ -12,21 +12,21 @@
 
   @if (!allowed()) {
     <p class="ib-error-banner" role="alert" data-testid="exception-denied">
-      Only a Licensing Manager can review or approve early coverage-replacement exceptions.
+      {{ 'resolution.coverageExceptions.denied' | transloco }}
     </p>
   } @else {
     <form class="ib-panel" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="exception-account">Billing account ID</label>
+          <label for="exception-account">{{ 'resolution.common.accountId' | transloco }}</label>
           <input id="exception-account" data-testid="exception-account-input" autocomplete="off" spellcheck="false"
             placeholder="00000000-0000-0000-0000-000000000000"
             [value]="accountInput()" (input)="accountInput.set($any($event.target).value)" />
         </div>
-        <button pButton type="submit" data-testid="exception-lookup" [disabled]="busy()">Load requests</button>
+        <button pButton type="submit" data-testid="exception-lookup" [disabled]="busy()">{{ 'resolution.coverageExceptions.loadRequests' | transloco }}</button>
         @if (account()) {
           <button pButton type="button" class="p-button-outlined" data-testid="exception-refresh"
-            [disabled]="busy()" (click)="refresh()">Refresh</button>
+            [disabled]="busy()" (click)="refresh()">{{ 'resolution.coverageExceptions.refresh' | transloco }}</button>
         }
       </div>
     </form>
@@ -69,16 +69,16 @@
 
     @if (pending(); as frozen) {
       <section class="ib-panel" data-testid="exception-pending" aria-labelledby="exc-pending-heading">
-        <h2 id="exc-pending-heading" class="ib-panel__title">Approval in progress or outcome unknown</h2>
+        <h2 id="exc-pending-heading" class="ib-panel__title">{{ 'resolution.coverageExceptions.pendingHeading' | transloco }}</h2>
         <p class="adm-callout adm-callout--warn">
           Operation key <code>{{ frozen.operationKey }}</code> was frozen before dispatch. Check whether it already committed or retry with the same key.
         </p>
         <div class="adm-actions">
           <button pButton type="button" data-testid="exception-check" [disabled]="busy()" (click)="resolvePending(true)">
-            Check saved approval
+            {{ 'resolution.coverageExceptions.checkSaved' | transloco }}
           </button>
           <button pButton type="button" class="p-button-outlined" data-testid="exception-retry" [disabled]="busy()" (click)="resolvePending(false)">
-            Retry with original key
+            {{ 'resolution.coverageExceptions.retryOriginal' | transloco }}
           </button>
         </div>
       </section>

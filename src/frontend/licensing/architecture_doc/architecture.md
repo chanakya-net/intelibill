@@ -393,8 +393,7 @@ and account status retain their existing destination guards. Focus and visibilit
 - Finance attention shows the invoice issuance target through `describeInvoiceTarget`
   (`features/attention/invoice-target-duration.ts`): a nonnegative invariant `TimeSpan` becomes localized
   `Intl.NumberFormat` units joined by `Intl.ListFormat`. Zero is *immediately*; anything else is *invalid*.
-- Both attention queues announce `resultCount` in a `role="status"` line and keep failures as alerts. After More,
-  focus moves to the first new row. Each action link is `aria-describedby` its row's kind and identifiers.
-- The browser matrix `tests/release/p07-08-billing-navigation.spec.ts` covers 9 locales × 320/1440px. See
-  `tests/contracts/licensing/p07-08-browser-scenarios.md`.
+- Both attention queues announce `resultCount` in a `role="status"` line and keep failures as alerts. `restoreAttentionFocus` (`features/attention/attention-focus.ts`) moves focus to the first new row after More only when the user did not move focus elsewhere while the read ran, hands focus to Retry on 409/503 clearing More, and returns focus to results on a successful retry. Each action link is `aria-describedby` its row's kind and identifiers.
+- Authorized P07 resolution destinations (`AccountStatusPageComponent`, `ReviewRecoveryPageComponent`, `BillingDocumentPageComponent`, and sibling payment, review, refund, restriction and coverage pages) carry the active console language through `resolution.*` keys across all nine locales (`admin-i18n.spec.ts` enforces full key and placeholder parity) and render critical deadlines (paid-through, grace end, next deadline, linked expiry, recovery start/expiry) via the shared `ib-zoned-instant` (`exact` precision, `Asia/Kolkata` IST / UTC) in the active language.
+- The browser matrix `tests/release/p07-08-billing-navigation.spec.ts` covers 9 locales × 320/1440px including keyboard-driven resolution handoffs to accounting invoices, account status and reviewed recovery. See `tests/contracts/licensing/p07-08-browser-scenarios.md`.
 

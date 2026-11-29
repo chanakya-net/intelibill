@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { SuspensionApi, type ReleaseImpact, type SuspensionCommand, type SuspensionImpact, type SuspensionStatus } from './suspension-api.service';
 import { SuspensionDrafts, type PendingSuspension } from './suspension-drafts';
@@ -37,7 +38,7 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
     releasedAt: savedRestriction.effectiveAt } }));
   const sessionId = signal(session);
   const claim = vi.fn(async (draft: PendingSuspension) => draft);
-  TestBed.configureTestingModule({ providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideRouter([]),
     { provide: AdminSessionService, useValue: { capabilities: signal(capabilities), adminId: signal('admin'), sessionId } },
     { provide: SuspensionApi, useValue: { preview, suspend, list, previewRelease, release } },

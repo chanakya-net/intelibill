@@ -168,6 +168,66 @@ describe('FinanceAttentionPageComponent', () => {
     el.remove();
   });
 
+  it('keeps user-moved filter focus during slow continuation and hands focus to retry then results on 409/503', async () => {
+    const held = new Subject<FinanceAttentionResponse>();
+    const read = vi.fn((_: FinanceAttentionFilter, after: string | null) =>
+      after === null
+        ? of({ ...sample, items: sample.items.slice(0, 2), nextCursor: 'cursor-1' })
+        : held.asObservable(),
+    );
+    const { fixture, el } = setup(read);
+    document.body.appendChild(el);
+    try {
+      await settle(fixture);
+      const more = el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
+      const account = el.querySelector<HTMLInputElement>('[data-testid="attention-account"]')!;
+      more.focus();
+      more.click();
+      fixture.detectChanges();
+      account.focus();
+      held.next({ ...sample, items: sample.items.slice(2), nextCursor: null });
+      held.complete();
+      await settle(fixture);
+      await settle(fixture);
+      expect(document.activeElement).toBe(account);
+    } finally {
+      el.remove();
+    }
+
+    for (const status of [409, 503] as const) {
+      TestBed.resetTestingModule();
+      let calls = 0;
+      const failThenRecover = vi.fn((_: FinanceAttentionFilter, after: string | null) => {
+        calls++;
+        if (after === null && calls === 1) return of({ ...sample, items: sample.items.slice(0, 2), nextCursor: 'cursor-1' });
+        if (after === 'cursor-1') return throwError(() => new HttpErrorResponse({ status }));
+        return of({ ...sample, items: sample.items, nextCursor: null });
+      });
+      const retryCase = setup(failThenRecover);
+      document.body.appendChild(retryCase.el);
+      try {
+        await settle(retryCase.fixture);
+        const more = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
+        more.focus();
+        more.click();
+        await settle(retryCase.fixture);
+        await settle(retryCase.fixture);
+        expect(retryCase.el.querySelector('[data-testid="attention-more"]')).toBeNull();
+        const retryBtn = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="attention-retry"]')!;
+        expect(retryBtn).not.toBeNull();
+        expect(document.activeElement).toBe(retryBtn);
+
+        retryBtn.click();
+        await settle(retryCase.fixture);
+        await settle(retryCase.fixture);
+        const firstRow = retryCase.el.querySelector<HTMLElement>('[data-testid="attention-row"]')!;
+        expect(document.activeElement).toBe(firstRow);
+      } finally {
+        retryCase.el.remove();
+      }
+    }
+  });
+
   it('announces an empty queue distinctly from a failed read', async () => {
     const empty = setup(vi.fn(() => of({ ...sample, items: [], nextCursor: null, counts: { ...sample.counts, total: 0 } })));
     await settle(empty.fixture);

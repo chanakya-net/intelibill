@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../assets/i18n/en-IN.json';
@@ -164,6 +164,66 @@ describe('AccessAttentionPageComponent', () => {
       .map(id => document.getElementById(id)?.textContent ?? '').join(' ');
     expect(described).toContain(sample.items[0].accountId);
     el.remove();
+  });
+
+  it('keeps user-moved filter focus during slow continuation and hands focus to retry then results on 409/503', async () => {
+    const held = new Subject<AccessAttentionResponse>();
+    const read = vi.fn((_: AccessAttentionFilter, after: string | null) =>
+      after === null
+        ? of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' })
+        : held.asObservable(),
+    );
+    const { fixture, el } = setupQueue(read);
+    document.body.appendChild(el);
+    try {
+      await settle(fixture);
+      const more = el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!;
+      const account = el.querySelector<HTMLInputElement>('[data-testid="access-attention-account"]')!;
+      more.focus();
+      more.click();
+      fixture.detectChanges();
+      account.focus();
+      held.next({ ...sample, items: sample.items.slice(3), nextCursor: null });
+      held.complete();
+      await settle(fixture);
+      await settle(fixture);
+      expect(document.activeElement).toBe(account);
+    } finally {
+      el.remove();
+    }
+
+    for (const status of [409, 503] as const) {
+      TestBed.resetTestingModule();
+      let calls = 0;
+      const failThenRecover = vi.fn((_: AccessAttentionFilter, after: string | null) => {
+        calls++;
+        if (after === null && calls === 1) return of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' });
+        if (after === 'cursor-1') return throwError(() => new HttpErrorResponse({ status }));
+        return of({ ...sample, items: sample.items, nextCursor: null });
+      });
+      const retryCase = setupQueue(failThenRecover);
+      document.body.appendChild(retryCase.el);
+      try {
+        await settle(retryCase.fixture);
+        const more = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!;
+        more.focus();
+        more.click();
+        await settle(retryCase.fixture);
+        await settle(retryCase.fixture);
+        expect(retryCase.el.querySelector('[data-testid="access-attention-more"]')).toBeNull();
+        const retryBtn = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-retry"]')!;
+        expect(retryBtn).not.toBeNull();
+        expect(document.activeElement).toBe(retryBtn);
+
+        retryBtn.click();
+        await settle(retryCase.fixture);
+        await settle(retryCase.fixture);
+        const firstRow = retryCase.el.querySelector<HTMLElement>('[data-testid="access-attention-row"]')!;
+        expect(document.activeElement).toBe(firstRow);
+      } finally {
+        retryCase.el.remove();
+      }
+    }
   });
 
   it('shows unavailable permit observation and unconfirmed applied state without inventing values', async () => {
@@ -388,6 +448,7 @@ describe('Guarded direct-link destinations', () => {
     const capabilities = signal(['admin.recovery.review']);
     const state = signal<SessionState>('authenticated');
     TestBed.configureTestingModule({
+      imports: [i18nModule()],
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
@@ -421,5 +482,67 @@ describe('Guarded direct-link destinations', () => {
     query.next(convertToParamMap({ recovery: 'bad-id' }));
     fixture.detectChanges();
     expect(text(el, 'linked-recovery-invalid')).toContain('invalid');
+  });
+
+  it('localizes linked account and recovery outcomes, retry controls and exact subsecond recovery expiry in hi-IN', async () => {
+    const expiry = '2028-02-29T18:30:59.123456Z';
+    let accountAttempts = 0;
+    const accountReadItem = vi.fn<AccessAttentionApi['readItem']>(() => {
+      accountAttempts++;
+      if (accountAttempts === 1) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      return of({ ...sample, items: [] });
+    });
+    const accountView = await setupAccountStatus(linkParams(sample.items[1], 'grant'), accountReadItem);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    accountView.fixture.detectChanges();
+    expect(text(accountView.el, 'linked-attention-unavailable')).toContain(hi.resolution.account.linkedUnavailable);
+    accountView.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!.click();
+    await settle(accountView.fixture);
+    expect(text(accountView.el, 'linked-attention-resolved')).toBe(hi.resolution.account.linkedResolved);
+    TestBed.resetTestingModule();
+
+    let recoveryAttempts = 0;
+    const recoveryItem = {
+      ...sample.items[4],
+      recovery: { ...sample.items[4].recovery!, expiresAt: expiry },
+    };
+    const recoveryReadItem = vi.fn<AccessAttentionApi['readItem']>(() => {
+      recoveryAttempts++;
+      if (recoveryAttempts === 1) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      return of({ ...sample, items: [recoveryItem] });
+    });
+    const query = new BehaviorSubject(convertToParamMap({ recovery: recoveryItem.itemId }));
+    TestBed.configureTestingModule({
+      imports: [i18nModule()],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
+        {
+          provide: AdminSessionService,
+          useValue: {
+            state: signal<SessionState>('authenticated'),
+            capabilities: signal(['admin.recovery.review']),
+            adminId: signal('owner-1'),
+            sessionId: signal('session-1'),
+          },
+        },
+        { provide: AdminRecoveryApi, useValue: { context: () => of({ requestToken: 'csrf-1' }), review: vi.fn() } },
+        { provide: AccessAttentionApi, useValue: { readItem: recoveryReadItem } },
+      ],
+    });
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    const fixture = TestBed.createComponent(ReviewRecoveryPageComponent);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe(hi.resolution.recovery.title);
+    expect(text(el, 'linked-recovery-unavailable')).toContain(hi.resolution.recovery.unavailable);
+    el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!.click();
+    await settle(fixture);
+    const expiresCell = el.querySelector('[data-testid="linked-recovery-expires"]')!;
+    expect(expiresCell.querySelector('time')?.getAttribute('datetime')).toBe(expiry);
+    expect(expiresCell.textContent).toContain('1 मार्च 2028, 00:00:59.123456 IST');
+    expect(expiresCell.textContent).toContain('29 फ़र॰ 2028, 18:30:59.123456 UTC');
   });
 });

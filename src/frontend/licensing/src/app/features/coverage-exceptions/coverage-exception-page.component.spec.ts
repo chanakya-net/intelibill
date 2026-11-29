@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
 import { CoverageExceptionPageComponent } from './coverage-exception-page.component';
 import type { ApproveCoverageExceptionCommand, CoverageExceptionApproval, CoverageExceptionPreview } from './coverage-exception-api.service';
@@ -88,7 +89,7 @@ function mount(capabilities: string[] = ['licensing-manager'], drafts = new Memo
   const paramMap = new BehaviorSubject(convertToParamMap({ accountId }));
   const queryParamMap = new BehaviorSubject(convertToParamMap({ exception: exceptionId }));
   TestBed.configureTestingModule({
-    imports: [CoverageExceptionPageComponent],
+    imports: [adminTestI18n(), CoverageExceptionPageComponent],
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: CoverageExceptionDrafts, useValue: drafts },
