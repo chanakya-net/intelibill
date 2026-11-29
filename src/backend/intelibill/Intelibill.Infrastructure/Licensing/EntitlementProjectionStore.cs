@@ -138,7 +138,8 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
         // Only a backward stamp needs the preceding head's immutable signing time.
         var regresses = snapshot.Account?.UpstreamVerifiedAt < account?.UpstreamVerifiedAt ||
             snapshot.Shop?.UpstreamVerifiedAt < shop?.UpstreamVerifiedAt;
-        var priorProofs = bound && regresses ? await fence.ReadProofIssuanceAsync(snapshot.ShopId, ct) : null;
+        var priorProofs = bound && regresses && await MayCorrectStampAsync(snapshot, shop, ct)
+            ? await fence.ReadProofIssuanceAsync(snapshot.ShopId, ct) : null;
         var savedMarkers = bound && shop is not null && snapshot.Shop?.Revision == shop.Revision
             ? await CoverageActivationEvidence.ReadAsync(db, shop.EvidenceId, ct) : null;
         var reason = bound ? EntitlementConsumer.ReviewReason(snapshot, account, shop, priorProofs, proof.IssuedAt,

@@ -1,13 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
-using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class P0418Tests
 {
     [Fact]
-    public async Task Delivery_keeps_production_observe_only_and_runtime_cannot_activate()
+    public async Task Delivery_keeps_production_observe_only()
     {
         await using var fixture = await P0213Fixture.StartAsync(database,
             businessClock: new P0201Clock { Now = P0202Fixture.WholeSecondNow() });
@@ -29,21 +28,12 @@ public sealed partial class P0418Tests
         using var allowed = await client.PostAsJsonAsync("/api/sales", SaleRequest(service, "p0418-observe"));
         Assert.True(allowed.StatusCode == HttpStatusCode.Created, await allowed.Content.ReadAsStringAsync());
 
-        var runtime = database.Login(LicensingPostgreSqlFixture.MerchantDatabase, LicensingPostgreSqlFixture.MerchantRole);
-        var denied = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(runtime, $"""
-            SELECT set_config('app.active_shop_id', '{shop.ShopId:D}', false);
-            UPDATE public.shop_license_states SET enforcement_activated_at = now() WHERE shop_id = '{shop.ShopId:D}';
-            """));
-        Assert.Equal("55000", denied.SqlState);
+        // Delivering and releasing a restriction never activates enforcement; only enrollment does.
         await ReleaseAsync(admin, path, id);
         await DrainAsync(fixture);
         Assert.Equal(priorActivations, await fixture.MerchantScalarAsync(activeCount));
 
         await P0403Tests.EnrollAsync(fixture, shop);
-        var clear = await Assert.ThrowsAsync<PostgresException>(() => fixture.MerchantScalarAsync($"""
-            UPDATE public.shop_license_states SET enforcement_activated_at = NULL WHERE shop_id = '{shop.ShopId:D}' RETURNING shop_id
-            """));
-        Assert.Equal("55000", clear.SqlState);
         Assert.Equal(priorActivations + 1, await fixture.MerchantScalarAsync(activeCount));
     }
 }

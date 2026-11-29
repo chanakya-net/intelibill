@@ -1328,6 +1328,21 @@ database with `tests/backend/intelibill/integration/Intelibill.Integration.Tests
 so a new one fails the build until it is listed deliberately. Several baseline triggers still check
 cross-table rules or write rows; they are being moved to C# and removed from those lists one by one.
 
+Licence projection and offline permit rules moved out of triggers in
+`20261129095546_MoveLicenceProjectionTriggersToApplication`:
+
+- `MerchantEntitlementDelivery` writes `last_queued_at` and keeps `next_check_at` at most 55 seconds later.
+- `ShopAffiliationConsentStore` locks the shop and requires the live Owner, the matching earlier grant and no
+  earlier acceptance or revocation.
+- `ShopLicenseState.ActivateEnforcement` sets `EnforcementActivatedAt` once. A new projection starts
+  observe-only, and nothing in the application clears the activation or deletes the row. The database no longer
+  limits activation to the schema owner.
+- `EntitlementProjectionStore` advances a head only to a higher revision. It accepts an earlier stamp only as a
+  signing-time correction through the original, untransferred binding.
+- `OfflineLicencePermitIssuer` refuses a permit (`OfflinePermit.CoverageCutoff`) that would outlast a prepared
+  coverage transfer or a coverage exception cutoff of its grant. It reads the cutoff under the shared licence
+  fence; the cutoff writers hold that fence exclusively.
+
 ## Database lock budgets
 
 `lock_timeout` comes from `DatabaseLockOptions` (`DatabaseLocks:Brief`, default 3 s, for fences,

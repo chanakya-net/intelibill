@@ -1,6 +1,5 @@
 using System.Net;
 using System.Security.Cryptography;
-using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.P0601Tests;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -71,8 +70,7 @@ public sealed partial class P0606Tests
         Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT count(*) FROM public.merchant_coverage_exception_cutoffs WHERE account_id='{p.Account}'"));
 
-        // Order 3: Consume wins -> durable cutoff committed on Merchant -> late permit issuance capped at <= cutoff
-        // and direct DB INSERT exceeding cutoff is rejected by trigger guard_offline_permit_exception_cutoff (23514)!
+        // Order 3: Consume wins -> durable cutoff committed on Merchant -> late permit issuance capped at <= cutoff.
         await DrainAtAsync(f, EarlyStart.AddMinutes(10), licensing: false);
         var finalCutover = secondPermit.ValidUntil;
         var winId = await CreateConsentedExceptionAsync(f, p, term, EarlyStart.AddMinutes(10), finalCutover,
@@ -91,14 +89,10 @@ public sealed partial class P0606Tests
         var latePermit = await IssueRealPermitAsync(f, p.Shops[2], EarlyStart.AddMinutes(15), deliverObservation: false);
         Assert.True(latePermit.ValidUntil <= finalCutover,
             $"Late permit {latePermit.ValidUntil:O} exceeded cutoff {finalCutover:O}");
-
-        // Direct DB INSERT attempting to store an offline permit past the cutoff fails with SQLSTATE 23514.
-        var merchantOwner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
-        await AssertPermitInsertExceedingCutoffFailsAsync(merchantOwner, p.Shops[2].ShopId, secondPermit.GrantId, finalCutover);
     }
 
     [Fact]
-    public async Task ReleasedOutgoingShopCanIssuePermitsAfterFreshCoverageWhileOldTermGrantStaysBounded()
+    public async Task ReleasedOutgoingShopCanIssuePermitsAfterFreshCoverage()
     {
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         await using var f = await StartPermitFixtureAsync(database, key, January31);
@@ -116,12 +110,8 @@ public sealed partial class P0606Tests
         Assert.Equal(HttpStatusCode.Created, approved.StatusCode);
         await DrainExceptionProtocolAsync(f);
 
-        var merchantOwner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
         var originalAffiliation = (Guid)(await f.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT affiliation_request_id FROM public.shop_license_states WHERE shop_id = '{north.ShopId}'"))!;
-        // While the handed-off term is still current, inserting a permit past cutoff fails with 23514.
-        await AssertPermitInsertExceedingCutoffFailsAsync(merchantOwner, north.ShopId, oldPermit.GrantId, cutover);
-
         // Advance past cutover so North is released, then give North fresh coverage under the SAME affiliation.
         await P0605Tests.VerifyTradingAsync(f, p, cutover, "Licence.Expired", "Allowed", deliverReceipts: true);
         var afterCutover = cutover.AddHours(1);
@@ -140,25 +130,6 @@ public sealed partial class P0606Tests
         var freshPermit = await IssueRealPermitAsync(f, north, afterCutover, deliverObservation: true, device: "North re-covered till");
         Assert.True(freshPermit.ValidUntil > cutover, $"Expected {freshPermit.ValidUntil:O} > old cutoff {cutover:O}");
         Assert.True(freshPermit.NotBefore >= afterCutover);
-
-        // A late-completing permit referencing the old grant captured under the handed-off term is still refused (23514).
-        await AssertPermitInsertExceedingCutoffFailsAsync(merchantOwner, north.ShopId, oldPermit.GrantId, cutover);
-    }
-
-    internal static async Task AssertPermitInsertExceedingCutoffFailsAsync(
-        NpgsqlConnectionStringBuilder merchantOwner, Guid shopId, Guid grantId, DateTimeOffset cutoff)
-    {
-        var pg = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(merchantOwner, $"""
-            INSERT INTO public.offline_license_permits (
-                id, shop_id, grant_id, lease_id, snapshot_id, user_id, session_id, device_id,
-                batch_count, catalog_version, current_account_revision, current_shop_revision,
-                completed_at, not_before, valid_until, limiting_reason, key_id, signed_permit)
-            SELECT gen_random_uuid(), shop_id, grant_id, lease_id, gen_random_uuid(), user_id, session_id, device_id,
-                batch_count, catalog_version, current_account_revision, current_shop_revision,
-                completed_at, not_before, '{cutoff.AddMinutes(1):O}'::timestamptz, limiting_reason, key_id, signed_permit
-            FROM public.offline_license_permits WHERE shop_id = '{shopId}' AND grant_id = '{grantId}' LIMIT 1
-            """));
-        Assert.Equal("23514", pg.SqlState);
     }
 
     internal static async Task DrainAtAsync(P0308Fixture f, DateTimeOffset at, bool licensing)

@@ -739,6 +739,8 @@ public sealed partial class P0505LicensingTests
             inner.FindPermitByIdAsync(shopId, permitId, ct);
         public Task<IReadOnlyList<LicenseGrantEvidence>> ReadGrantEvidenceAsync(Guid shopId, Guid accountId, Guid affiliationRequestId, CancellationToken ct) =>
             inner.ReadGrantEvidenceAsync(shopId, accountId, affiliationRequestId, ct);
+        public Task<DateTimeOffset?> ReadCoverageCutoffAsync(OfflineLicenseGrant grant, CancellationToken ct) =>
+            inner.ReadCoverageCutoffAsync(grant, ct);
         public Task<ErrorOr<Success>> RetainKeyAsync(Guid shopId, string keyId, byte[] publicKey, DateTimeOffset now, CancellationToken ct) =>
             inner.RetainKeyAsync(shopId, keyId, publicKey, now, ct);
         public Task<byte[]?> FindKeyAsync(Guid shopId, string keyId, CancellationToken ct) =>

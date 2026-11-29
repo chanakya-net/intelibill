@@ -40,6 +40,11 @@ public sealed partial class OfflineLicencePermitIssuer
         if (window.IsError)
             return window.Errors;
 
+        // Transfers and coverage exceptions record their cutoffs under the exclusive licence fence, which this
+        // request holds shared, so the cutoff read here cannot change before the permit is stored.
+        if (await store.ReadCoverageCutoffAsync(grant, ct) is { } cutoff && window.Value.ValidUntil > cutoff)
+            return PermitErrors.CoverageCutoff;
+
         var stored = await SignAndStoreAsync(completion, tillGate.Value.TillSessionId, grant, head, caps, window.Value, ct);
         if (stored.IsError)
             return stored.FirstError.Code == PermitErrors.SigningUnavailable.Code

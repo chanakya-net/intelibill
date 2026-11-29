@@ -119,6 +119,12 @@ public interface IOfflineLicenceEvidenceStore
     Task<IReadOnlyList<LicenseGrantEvidence>> ReadGrantEvidenceAsync(Guid shopId, Guid accountId,
         Guid affiliationRequestId, CancellationToken ct);
 
+    /// <summary>
+    /// The earliest instant the grant's coverage leaves its binding: a prepared coverage transfer, or a coverage
+    /// exception cutoff on the shop's current term or the term the grant was captured under. Null when none applies.
+    /// </summary>
+    Task<DateTimeOffset?> ReadCoverageCutoffAsync(OfflineLicenseGrant grant, CancellationToken ct);
+
     /// <summary>Keeps the public key for (shop, key id); refuses an identifier already bound to other material.</summary>
     Task<ErrorOr<Success>> RetainKeyAsync(Guid shopId, string keyId, byte[] publicKey, DateTimeOffset now, CancellationToken ct);
 
