@@ -38,6 +38,8 @@ public static class RefundApprovalErrors
         "The amount exceeds the request or what remains refundable on the verified payment.", new() { ["remainingAmountPaise"] = remaining });
     public static Error TreatmentUnavailable => Error.Conflict("Refund.AccessTreatmentUnavailable",
         "This access treatment cannot apply to the payment's current term at that instant.");
+    public static Error PaymentUnverified => Error.Conflict("Refund.VerifiedPaymentMissing",
+        "The original verified online payment for this refund cannot be read.");
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -122,5 +124,6 @@ public interface IRefundApprovalStore
     Task<RefundReceiptLedger> LedgerAsync(Guid account, Guid confirmation, CancellationToken ct);
     Task<RefundAccessTarget?> TargetAsync(RefundApprovalSource source, DateTimeOffset at, CancellationToken ct);
     Task<StoredRefundApproval?> FindAsync(Guid account, Guid operationKey, CancellationToken ct);
-    Task SaveAsync(NewRefundApproval approval, CancellationToken ct);
+    /// <summary>Saves the approval, its access decision and its settlement work; false when nothing can be sent.</summary>
+    Task<bool> SaveAsync(NewRefundApproval approval, CancellationToken ct);
 }

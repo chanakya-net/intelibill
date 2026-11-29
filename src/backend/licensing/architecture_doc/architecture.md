@@ -182,7 +182,16 @@ consent, and reviewed reopening.
   selection advances the routing revision by exactly one after its audit row. A manual receipt that names a
   term must be fulfilled for that term in the same transaction (deferrable foreign key
   `manual_receipt_term_fulfilled`).
-- **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway.
+- **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway. The
+  rules live in the handlers and stores, not in triggers. `CreateRefundRequestHandler` builds a request only
+  from the verified payment confirmation it names. `ApproveRefundHandler` holds the billing account fence and
+  then the original payment's receipt lock (`lock_refund_receipt`), checks recent MFA, and takes the next
+  receipt revision, the remaining refundable amount and the funded term's next revision, dates and shops from
+  reads made under those locks. `RefundApprovalStore.SaveAsync` writes the approval, its access decision and,
+  in the same transaction, the settlement work: an applied `refund_applications` row for a manual payment, or
+  a `refund_attempts` row and a `Reserved` `refund_work` row for an online one (insert policies
+  `manual_decision_application`, `approval_attempt`, `attempt_work`). An approval must have its decision at
+  commit (deferrable foreign key `refund_approval_decided`).
 - **Billing documents**: PDF upload, validation (`Application/Documents/Pdf*.cs`), supersession and
   download.
 

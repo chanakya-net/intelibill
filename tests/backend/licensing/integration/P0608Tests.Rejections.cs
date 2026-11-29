@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
-using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.P0308Fixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -79,58 +78,6 @@ public sealed partial class P0608Tests
             using var bad = await PostRefundAsync(package.Payer.Client, package.Account, body);
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
             Assert.Equal(RefundRequestsV1.Invalid, await P0206Fixture.CodeAsync(bad));
-        }
-
-        Assert.Equal(0L, await fixture.CountAsync("refund_requests"));
-    }
-
-    [Fact]
-    public async Task DatabaseRefusesIncoherentRequestRows()
-    {
-        await using var fixture = await StartAsync(database, RequestedInstant);
-        var package = await fixture.PackageAsync(1, ["Guard Shop"]);
-        var (purchase, _) = await PurchaseAsync(package, "Month");
-        var confirmation = await ConfirmationIdAsync(package.Payer.Client, package.Account, purchase.OrderId);
-        var attempt = (Guid)(await fixture.ScalarAsync(
-            $"SELECT attempt_id FROM public.payment_confirmations WHERE confirmation_id = '{confirmation:D}'"))!;
-        var providerId = (string)(await fixture.ScalarAsync(
-            $"SELECT facts->>'providerId' FROM public.payment_confirmations WHERE confirmation_id = '{confirmation:D}'"))!;
-        var providerAccount = (string)(await fixture.ScalarAsync(
-            $"SELECT facts->>'providerAccountId' FROM public.payment_confirmations WHERE confirmation_id = '{confirmation:D}'"))!;
-        var environment = (string)(await fixture.ScalarAsync(
-            $"SELECT facts->>'environment' FROM public.payment_confirmations WHERE confirmation_id = '{confirmation:D}'"))!;
-        var configVersion = (string)(await fixture.ScalarAsync(
-            $"SELECT facts->>'configurationVersion' FROM public.payment_confirmations WHERE confirmation_id = '{confirmation:D}'"))!;
-
-        var cases = new (long Amount, long PaymentAmount, string Provider, string Account, string Env, string Config, Guid? Attempt)[]
-        {
-            (12001L, 12000L, providerId, providerAccount, environment, configVersion, attempt),
-            (1000L, 12001L, providerId, providerAccount, environment, configVersion, attempt),
-            (1000L, 12000L, "forged-provider", providerAccount, environment, configVersion, attempt),
-            (1000L, 12000L, providerId, "forged-account", environment, configVersion, attempt),
-            (1000L, 12000L, providerId, providerAccount, "production", configVersion, attempt),
-            (1000L, 12000L, providerId, providerAccount, environment, "forged-config", attempt),
-            (1000L, 12000L, providerId, providerAccount, environment, configVersion, Guid.NewGuid()),
-        };
-
-        foreach (var bad in cases)
-        {
-            var sql = $"""
-                BEGIN;
-                SELECT set_config('app.billing_account_id', '{package.Account:D}', true);
-                INSERT INTO public.refund_requests (account_id, refund_request_id, order_id, confirmation_id,
-                    attempt_id, manual_receipt_id, actor_id, operation_key, request_hash, replay_id,
-                    provider_id, provider_account_id, environment, configuration_version,
-                    payment_amount_paise, amount_paise, currency, reason, requested_at)
-                VALUES ('{package.Account:D}', '{Guid.NewGuid():D}', '{purchase.OrderId:D}', '{confirmation:D}',
-                    '{bad.Attempt:D}', NULL, '{package.Payer.UserId:D}', '{Guid.NewGuid():D}', '{new string('a', 64)}',
-                    '{Guid.NewGuid():D}', '{bad.Provider}', '{bad.Account}', '{bad.Env}', '{bad.Config}',
-                    {bad.PaymentAmount}, {bad.Amount}, 'INR', 'Direct insert guard check', now());
-                COMMIT;
-                """;
-            var refused = await Assert.ThrowsAsync<PostgresException>(() =>
-                LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, sql));
-            Assert.Equal("23514", refused.SqlState);
         }
 
         Assert.Equal(0L, await fixture.CountAsync("refund_requests"));

@@ -29,9 +29,6 @@ public.guard_payment_restoration_hold
 public.guard_payment_trial_conversion
 public.guard_reduction_preview
 public.guard_reduction_preview_shop
-public.guard_refund_access_decision
-public.guard_refund_approval
-public.guard_refund_request
 public.guard_scheduled_reduction
 public.guard_scheduled_reduction_shop
 public.guard_service_restoration_adjustment
@@ -43,7 +40,6 @@ public.guard_suspension_apply
 public.guard_suspension_release
 public.guard_trial_against_paid_coverage
 public.guard_trial_extension
-public.prepare_approved_refund
 public.preserve_admin_invitation
 public.preserve_initial_admin_bootstrap
 public.protect_admin_recovery_evidence
@@ -61,7 +57,6 @@ public.require_complete_complimentary_grant
 public.require_complete_payment_fulfilment
 public.require_recovery_enrollment
 public.require_reduction_preview_seal
-public.require_refund_access_decision
 public.require_scheduled_reduction_seal
 public.require_service_restoration_adjustment
 public.require_trial_extension_receipt
