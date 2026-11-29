@@ -38,6 +38,7 @@ public sealed class ExtendTrialHandler(ITrialExtensionStore store, ISubscription
             hash, Format(facts.EndsAt), facts.Reason, facts.ReviewReference);
         await store.EnterAsync(caller.AdminId, account, token);
         await store.LockAccountAsync(account, token);
+        await store.LockTrialAsync(shop, token);
         if (await AuthorizeAsync(caller, true, token) is { } expired) return expired;
         if (await store.ReadAsync(account, command.OperationKey, token) is { } previous)
             return previous.AdminId == caller.AdminId && previous.PayloadDigest == digest
@@ -66,19 +67,26 @@ public sealed class ExtendTrialHandler(ITrialExtensionStore store, ISubscription
             ? receipt.Result : TrialExtensionErrors.OperationNotFound;
     }, ct);
 
+    // An extension continues the account's own trial for the shop from its current end, at the next version
+    // (the caller compared that version under the locks). A trial a paid fulfilment converted is never extended.
     private async Task<ErrorOr<TrialExtensionPreviewV1>> ReadPreviewAsync(Guid account, Guid shop, long version,
         TrialExtensionFacts facts, CancellationToken ct)
     {
         var affiliation = await store.ReadShopAsync(account, shop, ct);
         if (affiliation is null) return TrialExtensionErrors.TrialNotFound;
+        var trialBase = await store.ReadBaseAsync(account, shop, ct);
+        if (trialBase is null) return TrialExtensionErrors.TrialNotFound;
+        if (trialBase.Converted) return TrialExtensionErrors.NotEligible;
         var coverage = await reader.ReadShopAsync(shop, ct);
-        if (coverage is null || coverage.AccountId != account || coverage.Term is not { Trial: { } trial } term)
+        if (coverage is null || coverage.AccountId != account || coverage.Term is not { Trial: { } trial } term
+            || term.TermId != trialBase.TermId)
             return TrialExtensionErrors.TrialNotFound;
-        if (term.AccountId != account || SubscriptionStatusProjection.ToFacts(term).Evidence != TermEvidenceState.Complete)
+        if (term.AccountId != account || !trialBase.Unpaid
+            || SubscriptionStatusProjection.ToFacts(term).Evidence != TermEvidenceState.Complete)
             return TrialExtensionErrors.NotEligible;
 
         var at = SubscriptionStatusProjection.EvaluationInstant(lifecycleClock);
-        var currentEnd = trial.ExtendedEndsAt ?? term.EndsAt;
+        var currentEnd = trialBase.CurrentEndsAt;
         if (!TrialExtensionPolicy.ValidEnd(facts.EndsAt, currentEnd, at)) return TrialExtensionErrors.EndNotLater;
         var window = new TrialInterval(currentEnd > at ? currentEnd : at, facts.EndsAt);
         var overlaps = await store.ReadOverlapsAsync(account, shop, window, ct);
