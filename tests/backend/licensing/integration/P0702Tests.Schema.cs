@@ -120,21 +120,57 @@ public sealed partial class P0702Tests
         Assert.Equal(false, await fenced.ExecuteScalarAsync());
     }
 
+    /// <summary>
+    /// Runs on a schema migrated only through the P07 migrations: the trigger-removal migrations after them are
+    /// irreversible by design, so this downgrade never crosses one.
+    /// </summary>
     [Fact]
     public async Task DowngradeRefusesToDiscardNotificationHistory()
     {
-        await using var fixture = await P0213Fixture.StartAsync(database, licensingExtras: mailpit.BillingSettings());
-        var contact = await ApproveStandaloneAsync(fixture);
-        Assert.True(await DeliverAsync(fixture));
-        var migrator = database.Login(fixture.Hosts.LicensingOwner.Database!, LicensingPostgreSqlFixture.MigratorRole);
-        var options = new DbContextOptionsBuilder<LicensingDbContext>().UseNpgsql(migrator.ConnectionString).UseSnakeCaseNamingConvention();
-        await using var context = new LicensingDbContext(options.Options);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            context.Database.GetService<IMigrator>().MigrateAsync("20261128040001_PlanLicenseNotices"));
-        Assert.Equal("55000", Assert.IsType<PostgresException>(error.GetBaseException()).SqlState);
-        Assert.Equal("SmtpAccepted", await ProofStateAsync(fixture, contact));
-        Assert.Equal(3L, await fixture.SourceScalarAsync("SELECT count(*) FROM notification_email_events"));
+        var name = "p0702_downgrade_" + Guid.NewGuid().ToString("N");
+        await database.CreateEmptyLicensingDatabaseAsync(name);
+        try
+        {
+            var migrator = database.Login(name, LicensingPostgreSqlFixture.MigratorRole);
+            var options = new DbContextOptionsBuilder<LicensingDbContext>()
+                .UseNpgsql(migrator.ConnectionString)
+                .UseSnakeCaseNamingConvention();
+            await using var context = new LicensingDbContext(options.Options);
+            var migrations = context.Database.GetService<IMigrator>();
+            await migrations.MigrateAsync(P0701Tests.LastP07Migration);
+            await SeedDeliveredNoticeAsync(database.Bootstrap(name));
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                migrations.MigrateAsync("20261128040001_PlanLicenseNotices"));
+            Assert.Equal("55000", Assert.IsType<PostgresException>(error.GetBaseException()).SqlState);
+            Assert.Equal("SmtpAccepted", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator,
+                "SELECT state FROM public.notification_email_deliveries"));
+            Assert.Equal(3L, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator,
+                "SELECT count(*) FROM public.notification_email_events"));
+        }
+        finally
+        {
+            await database.DropDatabaseAsync(name);
+        }
     }
+
+    /// <summary>
+    /// One delivered notice and its three history events, written by the superuser in replica mode so no job,
+    /// contact or account rows are needed: the downgrade only asks whether delivery history exists.
+    /// </summary>
+    private static Task SeedDeliveredNoticeAsync(NpgsqlConnectionStringBuilder superuser) =>
+        LicensingPostgreSqlFixture.ExecuteAsync(superuser, """
+            SET session_replication_role = replica;
+            INSERT INTO public.notification_email_deliveries (id, account_id, job_id, due_at, state, attempts,
+                last_attempt_at, outcome_at)
+            VALUES ('8f0c8c55-5c8e-4c55-9a53-0d1f2a0b7e01', '8f0c8c55-5c8e-4c55-9a53-0d1f2a0b7e02',
+                '8f0c8c55-5c8e-4c55-9a53-0d1f2a0b7e03', now(), 'SmtpAccepted', 1, now(), now());
+            INSERT INTO public.notification_email_events (id, delivery_id, account_id, attempt, state, reason, recorded_at)
+            SELECT gen_random_uuid(), '8f0c8c55-5c8e-4c55-9a53-0d1f2a0b7e01', '8f0c8c55-5c8e-4c55-9a53-0d1f2a0b7e02', 1,
+                s.state, s.reason, now()
+            FROM (VALUES ('Leased', 'Leased'), ('Sending', 'Sending'), ('SmtpAccepted', 'SmtpAcknowledged')) AS s(state, reason);
+            SET session_replication_role = DEFAULT;
+            """);
 
     [Fact]
     public async Task PooledCloneHasOnlyTheScopedDeliveryEntrypoints()
