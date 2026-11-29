@@ -1,8 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentView } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
@@ -35,7 +38,7 @@ describe('manual payment restoration', () => {
       source: 'Manual', payment: 'Verified', fulfilment: 'NeedsReview',
     }));
     const settle = vi.fn(async () => {});
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
       { provide: AdminSessionService, useValue: {
@@ -74,11 +77,48 @@ describe('manual payment restoration', () => {
     expect(retry()).toBeUndefined();
     expect(page.querySelector('[data-testid="order-access"]')?.textContent).toContain('Applying');
   });
+
+  it('localizes receipt-result confirmation in hi-IN', async () => {
+    const read = vi.fn(async (): Promise<ManualPaymentView> => ({
+      order: { revision: 1, snapshotHash: command.snapshotHash, planName: 'Multi-shop', period: 'Month',
+        shopCount: 1, amountPaise: command.amountPaise, currency: 'INR', shops: [], nextShop: null },
+      receivingAccount: null,
+      status: { payment: 'Verified', attemptId: null, fulfilment: 'Fulfilled', access: 'Applying', restorationHeld: false },
+      onlineFundsNeedReview: false, receipts: [],
+    }));
+    const confirm = vi.fn(async () => ({
+      operationKey: command.operationKey, adminId: scope.admin, reviewReason: null,
+      source: 'Manual', payment: 'Verified', fulfilment: 'Fulfilled',
+    }));
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
+      { provide: AdminSessionService, useValue: {
+        adminId: signal(scope.admin), sessionId: signal('session'), capabilities: signal(['billing']),
+      } },
+      { provide: ManualPaymentApi, useValue: { read, confirm } },
+      { provide: ManualPaymentDrafts, useValue: { read: async () => ({ revision: 0, pending: command }), settle: async () => {} } },
+    ] });
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    const fixture = TestBed.createComponent(ManualPaymentPageComponent);
+    const page = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('#pending-heading')).not.toBeNull();
+    });
+    const retryBtn = [...page.querySelectorAll('button')][2]!;
+    retryBtn.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const result = page.querySelector('[data-testid="receipt-result"]')?.textContent?.trim() ?? '';
+      expect(result).toBe(`${hi.resolution.payments.sources.Manual} भुगतान ${hi.resolution.payments.paymentStates.Verified} · ${hi.resolution.payments.fulfilmentStates.Fulfilled}`);
+    });
+  });
 });
 
 describe('original payment routing', () => {
   it('distinguishes original identity A from current selection B and shows the recovery blocker', async () => {
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ account, order })) } },
       { provide: AdminSessionService, useValue: {

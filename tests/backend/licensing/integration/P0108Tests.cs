@@ -44,16 +44,7 @@ public sealed partial class P0108Tests(LicensingPostgreSqlFixture database) : IC
         var name = "p0108_" + Guid.NewGuid().ToString("N");
         await database.CreateMigratedLicensingDatabaseAsync(name);
         var migrator = database.Login(name, LicensingPostgreSqlFixture.MigratorRole);
-        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, """
-            REVOKE ALL ON SCHEMA public FROM PUBLIC;
-            GRANT USAGE ON SCHEMA public TO licensing_runtime;
-            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.claim_entitlement_delivery(timestamptz,uuid) TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.finish_entitlement_delivery(uuid,uuid,timestamptz,boolean,boolean,text) TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.due_entitlement_verification(timestamptz) TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.due_transfer_applications(timestamptz) TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.due_scheduled_capacity_reductions(timestamptz) TO licensing_runtime;
-            """);
+        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, LicensingPostgreSqlFixture.SignInRuntimeGrants);
         return database.Login(name, LicensingPostgreSqlFixture.RuntimeRole);
     }
 

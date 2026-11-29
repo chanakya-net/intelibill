@@ -31,6 +31,7 @@ There are no HTTP clients, services or generated API clients in this package. Ea
 | `@intelibill/ui/theme` | `INTELIBILL_PRIME_CSS_LAYER` | PrimeNG `cssLayer` option: layer `primeng`, order `theme, base, primeng`. Both apps pass both constants to PrimeNG in `app.config.ts`. |
 | `@intelibill/ui/confirmation-dialog` | `ConfirmationDialogComponent` | `ib-confirmation-dialog`: a `p-confirmDialog` appended to `body`. The calling page owns its `ConfirmationService`, message and callbacks. |
 | `@intelibill/ui` | `FormSectionStylesComponent` | `ib-form-section-styles`: renders nothing; with `ViewEncapsulation.None` it adds the layer order and the page heading, panel and form section families to the document. |
+| `@intelibill/ui` | `formatZonedInstant`, `ZonedInstantComponent` | `ui/src/zoned-instant.ts`: pure 24-hour zoned-instant formatter and OnPush `ib-zoned-instant` (`<time datetime>`) preserving recorded sub-second precision in a caller-supplied locale and IANA zone. Holds no translation keys and imports only `@angular/core`. |
 
 ### Stylesheets (`ui/styles/`, exported as `@intelibill/ui/styles/*`)
 

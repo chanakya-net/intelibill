@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ManualPaymentApi } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
@@ -17,7 +18,7 @@ function setup(routing: () => Promise<unknown>) {
   const capabilities = signal(['billing']);
   const read = vi.fn(async () => ({ order: { shops: [], amountPaise: 12000 },
     status: { attemptId: 'original', payment: 'PendingVerification', access: 'NotApplicable' }, receipts: [] }));
-  TestBed.configureTestingModule({ providers: [provideRouter([]),
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [provideRouter([]),
     { provide: ActivatedRoute, useValue: { queryParamMap: params } },
     { provide: AdminSessionService, useValue: { adminId: signal('admin'), sessionId: signal('session'), capabilities } },
     { provide: ManualPaymentApi, useValue: { read, routing } },

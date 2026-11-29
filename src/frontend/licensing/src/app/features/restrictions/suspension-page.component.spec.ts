@@ -1,8 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { of, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { SuspensionApi, type ReleaseImpact, type SuspensionCommand, type SuspensionImpact, type SuspensionStatus } from './suspension-api.service';
 import { SuspensionDrafts, type PendingSuspension } from './suspension-drafts';
@@ -23,7 +26,7 @@ const releaseImpact: ReleaseImpact = {
     survivingSuspension: { mode: 'Trading', effectiveAt: savedRestriction.effectiveAt } }],
 };
 
-function render(capabilities = ['security-administrator'], pending: PendingSuspension | null = null) {
+function render(capabilities = ['security-administrator'], pending: PendingSuspension | null = null, url?: string) {
   const impact: SuspensionImpact = {
     accountId: account, accountName: 'Fixture account', selection: { scope: 'Shop', shopId },
     version: 0, alreadySuspended: false, impactDigest: 'a'.repeat(64),
@@ -37,12 +40,13 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
     releasedAt: savedRestriction.effectiveAt } }));
   const sessionId = signal(session);
   const claim = vi.fn(async (draft: PendingSuspension) => draft);
-  TestBed.configureTestingModule({ providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideRouter([]),
     { provide: AdminSessionService, useValue: { capabilities: signal(capabilities), adminId: signal('admin'), sessionId } },
     { provide: SuspensionApi, useValue: { preview, suspend, list, previewRelease, release } },
     { provide: SuspensionDrafts, useValue: { read: async () => pending, claim, clear: async () => {} } },
   ] });
+  if (url) void TestBed.inject(Router).navigateByUrl(url);
   const fixture = TestBed.createComponent(SuspensionPageComponent);
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
@@ -65,6 +69,30 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
 afterEach(() => TestBed.resetTestingModule());
 
 describe('restriction editor', () => {
+  it('fills a linked account and shop from the timeline without previewing or saving anything', async () => {
+    const view = render(undefined, null, `/?account=${account.toUpperCase()}&shop=${shopId}`);
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe(account);
+    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('Shop');
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-shop')!.value).toBe(shopId);
+    expect(view.preview).not.toHaveBeenCalled();
+    expect(view.suspend).not.toHaveBeenCalled();
+  });
+
+  it('leaves a malformed shop link unselected', async () => {
+    const view = render(undefined, null, `/?account=${account}&shop=invalid`);
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+    expect(view.page.querySelector<HTMLSelectElement>('#restriction-scope')!.value).toBe('');
+    expect(view.preview).not.toHaveBeenCalled();
+  });
+
+  it('ignores an invalid linked account', async () => {
+    const view = render(undefined, null, '/?account=not-an-account');
+    await view.settle();
+    expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe('');
+  });
+
   it('requires deliberate shop selection and clears the preview when switching to account scope', async () => {
     const view = render();
     view.set('account', account);
@@ -196,5 +224,17 @@ describe('restriction editor', () => {
     view.fixture.detectChanges();
     expect(view.page.querySelector<HTMLInputElement>('#restriction-account')?.value).toBe('');
     expect(view.page.querySelector('#restriction-internal')).toBeNull();
+  });
+
+  it('localizes suspension validation and refusal alerts in hi-IN', async () => {
+    const view = render();
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.fixture.detectChanges();
+    view.set('account', account);
+    const previewBtn = [...view.page.querySelectorAll('button')][0]!;
+    previewBtn.click();
+    await view.settle();
+    const alert = view.page.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
+    expect(alert).toBe(hi.resolution.restrictions.errors.scopeRequired);
   });
 });

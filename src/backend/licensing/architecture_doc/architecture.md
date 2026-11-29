@@ -177,6 +177,44 @@ merchant API, stores them in `offline_device_observations`, and exposes a provid
 and outstanding permits (`GET /api/admin/accounts/{account}/device-permits`). Coverage replacement and
 transfer logic also reads these observations.
 
+### Licence notices and email delivery (`Notifications`)
+
+- **Planning**: `NotificationPlanningWorker` (configured under `Notifications:*`) schedules immutable
+  reminder intents into `notification_jobs` and `notification_channel_additions` (forced RLS) for trial,
+  paid and grace thresholds. Recipient identities and `(shop, account, affiliation)` proofs are fetched
+  outside SQL transactions via signed RS256 requests to merchant's
+  `POST /internal/merchant/v1/licensing/notice-recipients`, then re-checked under the account lock.
+- **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
+  commercial account notices and paged billing contacts (`GET /api/billing/accounts/{accountId}/notices`,
+  `notice-contacts`), and live capability-filtered provider previews
+  (`GET /api/admin/accounts/{accountId}/notifications`, `no-store`, Support redacted).
+- **Email delivery**: the outbox worker (`BillingEmail:*`, local Mailpit capture only in Development/Testing
+  without credentials) claims due jobs with `SKIP LOCKED`, re-verifies recipient authority, scope and
+  threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
+  recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
+  Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
+
+### Provider reporting and attention queues (`Reporting`)
+
+All provider reporting endpoints are read-only, `no-store`, run inside repeatable-read transactions
+(`InReportingTransactionAsync`), authorize live identity/session capabilities before validating filters or
+cursors (`ReportingReadScope`), and page with Data-Protection-signed cursors fenced against live drift
+(`409 Reporting.Restart`).
+
+- **Access overview and timeline** (`GET /api/admin/accounts/{account}/access-overview`, `timeline`):
+  licensing-only read of current agreement basis, next agreement change, restrictions, closures, propagation
+  receipts, device permits and immutable decision history, filtered by live grant before ordering and paging.
+- **Money report** (`GET /api/admin/reports/money`): Billing-only verified receipts, confirmed/pending
+  refunds, net confirmations, unpaid orders and conditional forecast (`IfOpenOrdersPaidInFull`); bank
+  settlement is always reported unavailable. Reads execute solely through `SECURITY DEFINER`
+  `public.billing_money_facts(...)`.
+- **Finance and access attention queues** (`GET /api/admin/attention/finance`, `access`): role-filtered
+  queues for unresolved finance items (including missing accounting invoices under optional
+  `Reporting:InvoiceIssuanceTarget`) and access/delivery items (ending exceptions, pending capacity, stale
+  acknowledgements, delivery dead letters, reviewed recoveries), returning typed action references mapped to
+  existing workflows. Reads execute solely through `SECURITY DEFINER` `public.finance_attention_facts(...)`
+  and `public.access_attention_facts(...)`; only the entry points receive runtime `EXECUTE`.
+
 ## Payment Provider Resolution
 
 The licensing resolver's synchronous `ForPin` port calls `PaymentProviderBindings.Find` for
@@ -245,9 +283,9 @@ Additional points:
 - Shop affiliation decisions and shop trial consents arrive on their own delivery paths with separate key
   sections (`ShopAffiliationDelivery`, `ShopTrialDelivery`). `LicensingEntitlementTransport` requires the
   entitlement keys to be distinct from the keys of the other purposes.
-- Synchronous outbound checks (for example `MerchantCoverageTransferAuthorityClient`) use a signed request
-  and a signed reply with a short timeout, hold no SQL transaction across the call, and treat any fault as
-  unavailable.
+- Synchronous outbound checks (for example `MerchantCoverageTransferAuthorityClient` and
+  `/internal/merchant/v1/licensing/notice-recipients`) use a signed request and a signed reply with a short
+  timeout, hold no SQL transaction across the call, and treat any fault as unavailable.
 - When no merchant origin or signing key is configured, delivery is disabled rather than attempted.
 
 Merchant-side enforcement of entitlements is described in the

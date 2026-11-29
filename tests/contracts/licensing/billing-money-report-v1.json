@@ -1,0 +1,96 @@
+{
+  "contract": "billing-money-report",
+  "version": 1,
+  "route": "/api/admin/reports/money",
+  "query": {
+    "from": "offset-qualified instant (Z or ±hh:mm), inclusive; normalised to UTC microseconds",
+    "to": "offset-qualified instant, exclusive; after from and at most 366 days later",
+    "currency": ["INR"],
+    "accountId": "uuid, optional; omitted for the whole provider",
+    "limit": "1..100, default 50",
+    "after": "opaque cursor from nextCursor, bound to the provider session, selection, frozen evaluatedAt and a digest of every selected fact"
+  },
+  "cacheControl": "no-store",
+  "authority": "live provider Billing grant (Finance partition), re-read on every page",
+  "errors": {
+    "401": "Admin.SessionEnded",
+    "403": ["Reporting.AccessDenied", "Reporting.FinanceDenied"],
+    "400": ["Reporting.InvalidFilter", "Reporting.InvalidPage"],
+    "409": "Reporting.Restart",
+    "503": "Status.Unavailable"
+  },
+  "amounts": "exact signed paise integers serialised as strings; never added across verified, unpaid and forecast sections",
+  "reportFields": ["schemaVersion", "scope", "accountId", "currency", "from", "to", "evaluatedAt", "summary", "items", "nextCursor"],
+  "scopes": ["Provider", "Account"],
+  "summaryFields": ["verifiedGross", "confirmedRefunds", "netConfirmed", "bankSettlement", "uncertainRefunds", "unpaidOrders", "forecast"],
+  "totalFields": ["amountPaise", "count"],
+  "netFields": ["amountPaise"],
+  "settlementFields": ["status", "amountPaise", "reason"],
+  "settlement": { "status": "Unavailable", "amountPaise": null, "reason": "NoSettlementEvidence" },
+  "statusTotalFields": ["status", "count", "amountPaise"],
+  "unpaidFields": ["count", "amountPaise", "byStatus"],
+  "forecastFields": ["basis", "count", "amountPaise"],
+  "forecastBasis": "IfOpenOrdersPaidInFull",
+  "itemFields": ["factKind", "factId", "accountId", "orderId", "eventAt", "status", "amountPaise", "currency", "source",
+    "provenanceAt", "provenanceBasis", "orderKind", "expiresAt", "shopCount", "forecastEligible"],
+  "itemOrder": "eventAt desc, factKind desc, factId desc",
+  "factKinds": {
+    "Receipt": { "statuses": ["Verified"], "sources": ["Provider", "Manual"], "provenanceBasis": ["ProviderCapture", "ObservedAtVerification", "ManualReceived"] },
+    "Refund": { "statuses": ["Requested", "Reserved", "Pending", "Unknown", "Failed", "Confirmed"], "provenanceBasis": ["RequestedAmount", "ApprovedAmount"] },
+    "Order": { "statuses": ["Open", "VerificationPending", "Failed", "Expired"], "orderKinds": ["Purchase", "Renewal", "CapacityIncrease"], "provenanceBasis": ["FrozenFullPrice"] }
+  },
+  "sample": {
+    "schemaVersion": 1,
+    "scope": "Provider",
+    "accountId": null,
+    "currency": "INR",
+    "from": "2028-01-30T18:30:00+00:00",
+    "to": "2028-02-01T18:30:00+00:00",
+    "evaluatedAt": "2028-01-31T04:33:00+00:00",
+    "summary": {
+      "verifiedGross": { "amountPaise": "12000", "count": 1 },
+      "confirmedRefunds": { "amountPaise": "0", "count": 0 },
+      "netConfirmed": { "amountPaise": "12000" },
+      "bankSettlement": { "status": "Unavailable", "amountPaise": null, "reason": "NoSettlementEvidence" },
+      "uncertainRefunds": [{ "status": "Unknown", "count": 1, "amountPaise": "4500" }],
+      "unpaidOrders": {
+        "count": 2,
+        "amountPaise": "24000",
+        "byStatus": [
+          { "status": "Open", "count": 1, "amountPaise": "12000" },
+          { "status": "VerificationPending", "count": 1, "amountPaise": "12000" }
+        ]
+      },
+      "forecast": { "basis": "IfOpenOrdersPaidInFull", "count": 1, "amountPaise": "12000" }
+    },
+    "items": [
+      {
+        "factKind": "Order", "factId": "8b0c6f4e-5d1a-4c2b-9e3f-1a2b3c4d5e61", "accountId": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a51",
+        "orderId": "8b0c6f4e-5d1a-4c2b-9e3f-1a2b3c4d5e61", "eventAt": "2028-01-31T04:32:00+00:00", "status": "Open",
+        "amountPaise": "12000", "currency": "INR", "source": null, "provenanceAt": "2028-01-31T04:47:00+00:00",
+        "provenanceBasis": "FrozenFullPrice", "orderKind": "Renewal", "expiresAt": "2028-01-31T04:47:00+00:00", "shopCount": 1,
+        "forecastEligible": true
+      },
+      {
+        "factKind": "Order", "factId": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c92", "accountId": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c62",
+        "orderId": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c92", "eventAt": "2028-01-31T04:31:00+00:00", "status": "VerificationPending",
+        "amountPaise": "12000", "currency": "INR", "source": null, "provenanceAt": "2028-01-31T04:46:00+00:00",
+        "provenanceBasis": "FrozenFullPrice", "orderKind": "Purchase", "expiresAt": "2028-01-31T04:46:00+00:00", "shopCount": 1,
+        "forecastEligible": false
+      },
+      {
+        "factKind": "Refund", "factId": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e73", "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+        "orderId": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f84", "eventAt": "2028-01-31T04:30:00+00:00", "status": "Unknown",
+        "amountPaise": "4500", "currency": "INR", "source": null, "provenanceAt": "2028-01-31T04:30:00+00:00",
+        "provenanceBasis": "ApprovedAmount", "orderKind": null, "expiresAt": null, "shopCount": null, "forecastEligible": false
+      },
+      {
+        "factKind": "Receipt", "factId": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a95", "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+        "orderId": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f84", "eventAt": "2028-01-31T04:30:00+00:00", "status": "Verified",
+        "amountPaise": "12000", "currency": "INR", "source": "Provider", "provenanceAt": "2028-01-31T04:30:00+00:00",
+        "provenanceBasis": "ProviderCapture", "orderKind": null, "expiresAt": null, "shopCount": 3, "forecastEligible": false
+      }
+    ],
+    "nextCursor": null
+  }
+}

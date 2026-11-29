@@ -210,6 +210,28 @@ DO $$ BEGIN
   IF to_regprocedure('public.complete_pending_payment()') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.complete_pending_payment() TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.next_notice_email(timestamptz,timestamptz)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.next_notice_email(timestamptz,timestamptz) TO intelibill_licensing_app;
+    GRANT EXECUTE ON FUNCTION public.advance_notice_email(uuid,uuid,uuid,text,text,timestamptz) TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.due_notification_planning(timestamptz,uuid,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz,uuid,integer) TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.account_notification_billing_members(uuid,uuid,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid,uuid,integer) TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
+      TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)
+      TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.access_attention_facts(uuid,uuid,uuid,text,uuid,timestamptz,integer,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.access_attention_facts(uuid,uuid,uuid,text,uuid,timestamptz,integer,integer)
+      TO intelibill_licensing_app;
+  END IF;
 END $$;
 
 

@@ -11,6 +11,7 @@ import { ShellMenuService } from './shell-menu.service';
 
 describe('ShellMenuService', () => {
   const roleSignal = signal('Owner');
+  const activeShopId = signal<string | null>('shop-a');
   const currentLanguage = signal('en');
 
   const permissionsService = {
@@ -26,7 +27,8 @@ describe('ShellMenuService', () => {
     canManageServices: computed(() => ['owner', 'manager'].includes(roleSignal().toLowerCase())),
     canManageBankAccounts: computed(() => roleSignal().toLowerCase() === 'owner'),
     canViewInventory: computed(() => true),
-  } as ShopPermissionsService;
+    activeShopId: computed(() => activeShopId()),
+  } as unknown as ShopPermissionsService;
 
   const localizationService = {
     currentLanguage,
@@ -35,6 +37,7 @@ describe('ShellMenuService', () => {
 
   beforeEach(() => {
     roleSignal.set('Owner');
+    activeShopId.set('shop-a');
     currentLanguage.set('en');
     TestBed.resetTestingModule();
   });
@@ -228,5 +231,29 @@ describe('ShellMenuService', () => {
     roleSignal.set(role);
 
     expect(profileLabels(service)).toEqual(labels);
+  });
+
+  it.each(['Owner', 'Manager', 'Staff'])('active shop has a direct localized status destination for %s', (role) => {
+    const service = createService();
+    roleSignal.set(role);
+
+    const status = service.mainMenuItems().find((item) => item.label === 'i18n:shell.shopStatus');
+    expect(status?.routerLink).toEqual(['/billing/status']);
+    expect(status?.items).toBeUndefined();
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
+    status?.command?.({} as any);
+    expect(navigateSpy).toHaveBeenCalledWith(['/billing/status']);
+    expect(profileLabels(service)).toContain('i18n:shell.billingAccounts');
+  });
+
+  it('offers no shop status destination without an active shop but keeps person-scoped billing', () => {
+    const service = createService();
+    activeShopId.set(null);
+
+    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.shopStatus')).toBe(false);
+    expect(profileLabels(service)).toContain('i18n:shell.billingAccounts');
+
+    activeShopId.set('shop-b');
+    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.shopStatus')).toBe(true);
   });
 });

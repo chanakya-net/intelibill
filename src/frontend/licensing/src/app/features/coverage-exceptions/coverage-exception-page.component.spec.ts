@@ -3,9 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
 import { CoverageExceptionPageComponent } from './coverage-exception-page.component';
 import type { ApproveCoverageExceptionCommand, CoverageExceptionApproval, CoverageExceptionPreview } from './coverage-exception-api.service';
@@ -88,7 +91,7 @@ function mount(capabilities: string[] = ['licensing-manager'], drafts = new Memo
   const paramMap = new BehaviorSubject(convertToParamMap({ accountId }));
   const queryParamMap = new BehaviorSubject(convertToParamMap({ exception: exceptionId }));
   TestBed.configureTestingModule({
-    imports: [CoverageExceptionPageComponent],
+    imports: [adminTestI18n(), CoverageExceptionPageComponent],
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: CoverageExceptionDrafts, useValue: drafts },
@@ -209,6 +212,203 @@ describe('CoverageExceptionPageComponent', () => {
 
     expect(el.querySelector('[data-testid="exception-pending"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="exception-sign-in"]')).not.toBeNull();
+    http.verify();
+  });
+
+  it('localizes coverage exception refusal alerts in hi-IN', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions'))
+      .flush({ code: 'Coverage.ExceptionChanged' }, { status: 409, statusText: 'Conflict' });
+    await flush(fixture);
+    const alert = fixture.nativeElement.querySelector('[data-testid="exception-error"]')?.textContent?.trim() ?? '';
+    expect(alert).toBe(hi.resolution.coverageExceptions.errors.changed);
+    http.verify();
+  });
+
+  it('localizes a blocked pre-receipt preview, list status, blocking reasons and deadline labels in hi-IN', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    const ce = hi.resolution.coverageExceptions as Record<string, unknown>;
+    const states = ce['states'] as Record<string, string>;
+    const reasons = (ce['reasons'] ?? {}) as Record<string, string>;
+    const fields = (ce['fields'] ?? {}) as Record<string, string>;
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+
+    const blockedList = {
+      ...sampleList,
+      items: [{ ...sampleList.items[0], state: 'Blocked', paidCutoverAt: '2028-02-14T14:00:00.123456Z' }],
+    };
+    const blockedPreview: CoverageExceptionPreview = {
+      ...samplePreview,
+      paidCutoverAt: '2028-02-14T14:00:00.123456Z',
+      state: 'Blocked',
+      stateReason: null,
+      canApprove: false,
+      blockingReasons: ['PaidCutoverElapsed', 'ProposalStale'],
+      approval: null,
+    };
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush(blockedList);
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-hi-blocked' });
+    await flush(fixture);
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview')).flush(blockedPreview);
+    await flush(fixture);
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="exception-receipt"]')).toBeNull();
+    expect(el.querySelector('[data-testid="exception-approval-form"]')).toBeNull();
+    const rowState = el.querySelector('[data-testid="exception-row-state"]')?.textContent?.trim() ?? '';
+    const previewPill = el.querySelector('[data-testid="exception-preview-pill"]')?.textContent?.trim() ?? '';
+    const previewState = el.querySelector('[data-testid="exception-preview-state"]')?.textContent?.trim() ?? '';
+    const blockingText = el.querySelector('[data-testid="exception-blocking"]')?.textContent ?? '';
+    expect(states['Blocked']).toBeTruthy();
+    expect(rowState).toBe(states['Blocked']);
+    expect(rowState).not.toBe('Blocked');
+    expect(previewPill).toBe(states['Blocked']);
+    expect(previewState).toBe(states['Blocked']);
+    expect(reasons['PaidCutoverElapsed']).toBeTruthy();
+    expect(reasons['ProposalStale']).toBeTruthy();
+    expect(blockingText).toContain(reasons['PaidCutoverElapsed']);
+    expect(blockingText).toContain(reasons['ProposalStale']);
+    expect(blockingText).toContain('PaidCutoverElapsed');
+    expect(blockingText).toContain('ProposalStale');
+    expect(blockingText).not.toContain('Blocking conditions:');
+    expect(el.querySelector('[data-testid="exception-preview"]')?.textContent).toContain(fields['paidCutover']);
+    expect(el.querySelector('[data-testid="exception-paid-cutover"] time')?.getAttribute('datetime'))
+      .toBe('2028-02-14T14:00:00.123456Z');
+    expect(el.querySelector('[data-testid="exception-zone-note"]')?.textContent).toContain('Asia/Kolkata (IST, UTC+05:30)');
+    http.verify();
+  });
+
+  it('localizes stateReason when a pre-receipt blocked preview has no live blockingReasons, and falls back safely for unknown codes', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    const ce = hi.resolution.coverageExceptions as Record<string, unknown>;
+    const reasons = (ce['reasons'] ?? {}) as Record<string, string>;
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush({
+      ...sampleList,
+      items: [{ ...sampleList.items[0], state: 'FuturePolicyState' }],
+    });
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-hi-unknown' });
+    await flush(fixture);
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview')).flush({
+      ...samplePreview,
+      state: 'Blocked',
+      stateReason: 'PermitExceedsCutover',
+      canApprove: false,
+      blockingReasons: ['FuturePolicyHold'],
+      outgoingConsent: { ...samplePreview.outgoingConsent, status: 'FutureConsentStatus' },
+      approval: null,
+    });
+    await flush(fixture);
+
+    const el: HTMLElement = fixture.nativeElement;
+    const rowState = el.querySelector('[data-testid="exception-row-state"]')?.textContent?.trim() ?? '';
+    const blockingText = el.querySelector('[data-testid="exception-blocking"]')?.textContent ?? '';
+    const outConsent = el.querySelector('[data-testid="exception-outgoing-consent"]')?.textContent?.trim() ?? '';
+    expect(ce['unknownState']).toBeTruthy();
+    expect(ce['unknownReason']).toBeTruthy();
+    expect(ce['unknownConsent']).toBeTruthy();
+    expect(rowState).toContain(String(ce['unknownState']));
+    expect(rowState).toContain('FuturePolicyState');
+    expect(blockingText).toContain(String(ce['unknownReason']));
+    expect(blockingText).toContain('FuturePolicyHold');
+    expect(blockingText).toContain(reasons['PermitExceedsCutover']);
+    expect(outConsent).toContain(String(ce['unknownConsent']));
+    expect(outConsent).toContain('FutureConsentStatus');
+    http.verify();
+  });
+
+  it('localizes Aborting approval state, outcome reason and Pending legs in hi-IN (producer-consistent pre-Applied)', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    const ce = hi.resolution.coverageExceptions as Record<string, unknown>;
+    const states = ce['states'] as Record<string, string>;
+    const activations = ce['activation'] as Record<string, string>;
+    const reasons = (ce['reasons'] ?? {}) as Record<string, string>;
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+
+    const approval: CoverageExceptionApproval = {
+      ...makeApproval('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Aborting'),
+      outcomeReason: 'ConsentRevoked',
+      courtesyGrantId: null,
+      courtesyTermId: null,
+      courtesyStartsAt: null,
+      courtesyEndsAt: null,
+      appliedAt: null,
+      outgoingActivation: 'Pending',
+      courtesyActivation: 'Pending',
+      incomingActivation: 'Pending',
+    };
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush({
+      ...sampleList,
+      items: [{ ...sampleList.items[0], state: 'Aborting' }],
+    });
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-hi-aborting' });
+    await flush(fixture);
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview'))
+      .flush({ ...samplePreview, canApprove: false, state: 'Aborting', blockingReasons: ['ApprovalAlreadyRecorded'], approval });
+    await flush(fixture);
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="exception-receipt-state"]')?.textContent?.trim()).toBe(states['Aborting']);
+    expect(el.querySelector('[data-testid="exception-outcome-reason"]')?.textContent).toContain(reasons['ConsentRevoked']);
+    expect(el.querySelector('[data-testid="exception-outcome-reason"]')?.textContent).toContain('ConsentRevoked');
+    expect(el.querySelector('[data-testid="exception-leg-outgoing"]')?.textContent?.trim()).toBe(activations['Pending']);
+    expect(el.querySelector('[data-testid="exception-leg-courtesy"]')?.textContent?.trim()).toBe(activations['Pending']);
+    expect(el.querySelector('[data-testid="exception-leg-incoming"]')?.textContent?.trim()).toBe(activations['Pending']);
+    http.verify();
+  });
+
+  it('localizes Applied approval with Closed and Suspended leg activations in hi-IN (producer-consistent post-Applied)', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    const states = hi.resolution.coverageExceptions.states as Record<string, string>;
+    const activations = hi.resolution.coverageExceptions.activation as Record<string, string>;
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+
+    const approval: CoverageExceptionApproval = {
+      ...makeApproval('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Applied'),
+      disposition: 'Wait',
+      courtesyGrantId: null,
+      courtesyTermId: null,
+      courtesyStartsAt: null,
+      courtesyEndsAt: null,
+      outgoingActivation: 'Closed',
+      courtesyActivation: 'NotApplicable',
+      incomingActivation: 'Suspended',
+    };
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush({
+      ...sampleList,
+      items: [{ ...sampleList.items[0], state: 'Applied', overlapDisposition: 'Wait' }],
+    });
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-hi-applied' });
+    await flush(fixture);
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview')).flush({
+      ...samplePreview,
+      overlapDisposition: 'Wait',
+      courtesyGrantWillBeCreated: false,
+      courtesyStartsAt: null,
+      courtesyEndsAt: null,
+      canApprove: false,
+      state: 'Applied',
+      blockingReasons: ['ApprovalAlreadyRecorded'],
+      approval,
+    });
+    await flush(fixture);
+
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="exception-receipt-state"]')?.textContent?.trim()).toBe(states['Applied']);
+    expect(el.querySelector('[data-testid="exception-leg-outgoing"]')?.textContent?.trim()).toBe(activations['Closed']);
+    expect(el.querySelector('[data-testid="exception-leg-courtesy"]')?.textContent?.trim()).toBe(activations['NotApplicable']);
+    expect(el.querySelector('[data-testid="exception-leg-incoming"]')?.textContent?.trim()).toBe(activations['Suspended']);
     http.verify();
   });
 });

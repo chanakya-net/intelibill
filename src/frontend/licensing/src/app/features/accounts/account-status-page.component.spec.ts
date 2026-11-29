@@ -3,6 +3,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import en from '../../../assets/i18n/en-IN.json';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountStatusApi, formatIst, type AccountStatus, type TermStatus } from './account-status-api.service';
@@ -12,6 +15,7 @@ import { TrialExtensionApi } from './trial-extension-api.service';
 import { TrialExtensionDrafts } from './trial-extension-drafts';
 import { ComplimentaryGrantApi } from './complimentary-grant-api.service';
 import { DevicePermitApi } from './device-permit-api.service';
+import { NotificationPreviewApi } from '../notifications/notification-preview-api.service';
 
 const account = '33333333-3333-4333-8333-333333333333';
 const term: TermStatus = {
@@ -27,10 +31,17 @@ const status = (commercial = false): AccountStatus => ({
     coveredShops: [{ shopId: '11111111-1111-4111-8111-111111111111', shopName: 'Fixture Shop' }], coveredShopCount: 1 }],
 });
 
+const translations = TranslocoTestingModule.forRoot({
+  langs: { 'en-IN': en, 'hi-IN': hi },
+  translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
+  preloadLangs: true,
+});
+
 function render(read: AccountStatusApi['read'], grants: string[] = ['support']) {
   const capabilities = signal(grants);
   const state = signal<SessionState>('authenticated');
   TestBed.configureTestingModule({
+    imports: [translations],
     providers: [
       provideRouter([]),
       { provide: SESSION_PORT, useValue: { state, capabilities } },
@@ -38,6 +49,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
       { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
       { provide: ComplimentaryGrantApi, useValue: {} },
       { provide: DevicePermitApi, useValue: { read: () => NEVER } },
+      { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
       { provide: TrialExtensionApi, useValue: {} },
       { provide: TrialExtensionDrafts, useValue: { read: () => Promise.resolve(null) } },
     ],
@@ -88,8 +100,8 @@ describe('provider account access status', () => {
     expect(read).toHaveBeenCalledWith(account);
     const text = page.querySelector('[data-testid="provider-term"]')!.textContent!;
     expect(text).toContain('In grace period');
-    expect(text).toContain('28 Feb 2027, 10:00 IST');
-    expect(text).toContain('7 Mar 2027, 10:00 IST');
+    expect(text).toContain('28 Feb 2027, 10:00:00 IST');
+    expect(text).toContain('7 Mar 2027, 10:00:00 IST');
     expect(text).toContain('Fixture Shop');
     expect(page.querySelector('[data-testid="provider-price"]')).toBeNull();
     expect(page.textContent).toContain('Observe-only');
@@ -184,6 +196,104 @@ describe('provider account access status', () => {
     expect(manager.page.querySelector('[data-testid="grant-editor"]')).toBeNull();
   });
 
+  it('renders exact subsecond paid-through, grace and next deadlines in the active language with source instant and day rollover', () => {
+    const current = status();
+    const paid: TermStatus = {
+      ...term, state: 'Grace', evidenceState: 'Complete', basis: 'Paid',
+      paidThrough: '2028-02-29T18:30:59.123456Z',
+      graceEndsAt: '2028-03-07T18:30:59.654321Z',
+      nextDeadline: '2028-03-07T18:30:59.654321Z',
+    };
+    const { view, page, lookup } = render(() => of({ ...current, items: [{ ...current.items[0], status: paid }] }));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.detectChanges();
+    lookup();
+
+    const paidCell = page.querySelector('[data-testid="provider-paid-through"]');
+    const graceCell = page.querySelector('[data-testid="provider-grace-ends"]');
+    const nextCell = page.querySelector('[data-testid="provider-next-deadline"]');
+    expect(paidCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-02-29T18:30:59.123456Z');
+    expect(paidCell?.textContent).toContain('1 मार्च 2028, 00:00:59.123456 IST');
+    expect(graceCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
+    expect(graceCell?.textContent).toContain('8 मार्च 2028, 00:00:59.654321 IST');
+    expect(nextCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
+    const zoneNote = page.querySelector('[data-testid="provider-zone-note"]')?.textContent ?? '';
+    expect(zoneNote).toContain('Asia/Kolkata (IST, UTC+05:30)');
+    expect(zoneNote).toContain(hi.resolution.account.zoneNote);
+    expect(zoneNote).not.toContain('पहुँच की सटीक समाप्ति');
+  });
+
+  it('hands off keyboard focus after account-status retry succeeds or fails again, without stealing focus moved elsewhere', async () => {
+    const slow = new Subject<AccountStatus>();
+    const read = vi
+      .fn<AccountStatusApi['read']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(status()))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(slow.asObservable());
+    const { view, page, lookup } = render(read);
+    document.body.appendChild(page);
+    try {
+      lookup();
+      const firstRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      firstRetry.focus();
+      firstRetry.click();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      const secondRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      expect(document.activeElement).toBe(secondRetry);
+
+      secondRetry.click();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      expect(document.activeElement).toBe(page.querySelector('[data-testid="provider-term"] h2'));
+
+      // Slow retry where operator tabs to account input -> account input keeps focus.
+      lookup();
+      const thirdRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      thirdRetry.focus();
+      thirdRetry.click();
+      view.detectChanges();
+      const input = page.querySelector<HTMLInputElement>('#status-account')!;
+      input.focus();
+      slow.next(status());
+      slow.complete();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      expect(document.activeElement).toBe(input);
+    } finally {
+      page.remove();
+    }
+  });
+
+  it('localizes trial and courtesy end labels in hi-IN', () => {
+    const current = status();
+    const trial: TermStatus = { ...term, state: 'Active', basis: 'Trial', graceEndsAt: null, accessEndsAt: '2028-02-29T18:30:59.123456Z' };
+    const courtesy: TermStatus = {
+      ...term, termId: '55555555-5555-4555-8555-555555555555', state: 'Active', basis: 'Complimentary',
+      graceEndsAt: null, accessEndsAt: '2028-03-07T18:30:59.654321Z',
+    };
+    const { view, page, lookup } = render(() => of({
+      ...current,
+      items: [
+        { ...current.items[0], status: trial },
+        { ...current.items[0], status: courtesy },
+      ],
+    }));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.detectChanges();
+    lookup();
+    const termsText = [...page.querySelectorAll('[data-testid="provider-term"]')].map(el => el.textContent ?? '').join(' ');
+    expect(termsText).toContain(hi.resolution.account.trialEnds);
+    expect(termsText).toContain(hi.resolution.account.courtesyEnds);
+    expect(termsText).not.toContain('Trial ends');
+    expect(termsText).not.toContain('Courtesy access ends');
+  });
+
   it('formats the billing zone whatever the browser zone is', () => {
     expect(formatIst('2027-03-30T20:30:00Z')).toBe('31 Mar 2027, 02:00 IST');
   });
@@ -198,6 +308,7 @@ describe('provider account access status', () => {
     const capabilities = signal(['security-administrator']);
     const state = signal<SessionState>('authenticated');
     TestBed.configureTestingModule({
+      imports: [translations],
       providers: [
         provideRouter([]),
         { provide: SESSION_PORT, useValue: { state, capabilities } },

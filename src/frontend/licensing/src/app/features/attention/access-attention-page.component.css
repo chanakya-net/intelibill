@@ -1,0 +1,18 @@
+.access-window-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+
+.access-detail-block {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.375rem;
+  background: var(--adm-surface-subtle, #f8fafc);
+  font-size: 0.875rem;
+}
+
+.access-row-note {
+  margin: 0.25rem 0;
+}

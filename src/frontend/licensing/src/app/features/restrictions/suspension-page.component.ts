@@ -1,21 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, type ParamMap, RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { exactIstInstant } from '../accounts/trial-extension-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
-import { SuspensionApi, SuspensionRefusal, type ReleaseImpact, type SuspensionCommand, type SuspensionImpact, type SuspensionSelection, type SuspensionStatus } from './suspension-api.service';
+import {
+  SuspensionApi, SuspensionRefusal, type ReleaseImpact, type SuspensionCommand,
+  type SuspensionImpact, type SuspensionSelection, type SuspensionStatus,
+} from './suspension-api.service';
 import { SuspensionDrafts, type PendingSuspension } from './suspension-drafts';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Component({
   selector: 'adm-suspension-page',
-  imports: [ReactiveFormsModule, RouterLink, ButtonDirective],
+  imports: [ReactiveFormsModule, RouterLink, ButtonDirective, TranslocoPipe],
   templateUrl: './suspension-page.component.html',
   styleUrls: ['../form-page.css', './suspension-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,18 +30,24 @@ export class SuspensionPageComponent {
   private readonly api = inject(SuspensionApi);
   private readonly drafts = inject(SuspensionDrafts);
   private readonly destroy = inject(DestroyRef);
+  private readonly transloco = inject(TranslocoService);
+  private readonly linked = toSignal(inject(ActivatedRoute).queryParamMap);
   protected readonly canSuspend = computed(() => this.admin.capabilities().includes('security-administrator'));
   protected readonly canRead = computed(() => this.canSuspend() || this.admin.capabilities().includes('support'));
   protected readonly impact = signal<SuspensionImpact | null>(null);
   private generation = 0;
   private requestGeneration = 0;
   protected readonly releaseImpact = signal<ReleaseImpact | null>(null);
-  protected readonly releaseReason = new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(1000)] });
+  protected readonly releaseReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(1000)],
+  });
   protected readonly saved = signal<readonly SuspensionStatus[]>([]);
   protected readonly pending = signal<PendingSuspension | null>(null);
   protected readonly busy = signal(false);
+  protected readonly language = injectAdminLanguage();
   protected readonly error = signal<string | null>(null);
-  protected readonly format = formatIstExact;
+  protected readonly format = (value: string | null) => formatIstExact(value, this.language());
   protected readonly labels = {
     Pending: 'Pending merchant acknowledgement', Acknowledged: 'Acknowledged by merchant service',
     NeedsReview: 'Delivery needs review', NoShops: 'Saved for future affiliated shops',
@@ -56,8 +67,10 @@ export class SuspensionPageComponent {
     effect(() => {
       this.admin.sessionId();
       this.admin.adminId();
+      const linked = this.linked();
       this.form.reset();
       this.clearResults();
+      untracked(() => this.preselect(linked));
     });
     this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.error.set(null));
     const controls = this.form.controls;
@@ -70,12 +83,21 @@ export class SuspensionPageComponent {
     });
   }
 
+  /** A validated account and optional shop from a linked workflow fill the form only; nothing is previewed or sent. */
+  private preselect(linked: ParamMap | undefined): void {
+    const [account, shop] = [linked?.get('account') ?? '', linked?.get('shop') ?? ''];
+    if (!uuid.test(account) || (linked?.has('shop') && !uuid.test(shop))) return;
+    this.form.controls.accountId.setValue(account.toLowerCase());
+    if (!this.canSuspend()) return;
+    this.form.patchValue(uuid.test(shop) ? { scope: 'Shop', shopId: shop.toLowerCase() } : { scope: 'Account' });
+  }
+
   protected preview(): void {
     const value = this.form.getRawValue();
     const selection: SuspensionSelection | null = value.scope === 'Account' ? { scope: 'Account', shopId: null }
       : value.scope === 'Shop' && uuid.test(value.shopId) ? { scope: 'Shop', shopId: value.shopId.toLowerCase() } : null;
     if (!selection) {
-      this.error.set('Select account scope or enter the shop ID for shop scope.');
+      this.error.set('resolution.restrictions.errors.scopeRequired');
       return;
     }
     void this.run(async (account, admin, session) => {
@@ -102,7 +124,7 @@ export class SuspensionPageComponent {
     const reviewReference = value.reviewReference.trim();
     if (this.form.invalid || !customerExplanation || !internalReason || !reviewReference ||
       (value.mode !== 'Security' && value.mode !== 'Trading') || (value.effectiveAt.trim() && !effectiveAt)) {
-      this.error.set('Complete the mode, customer explanation, internal reason and review reference. Check the effective time.');
+      this.error.set('resolution.restrictions.errors.formIncomplete');
       return;
     }
     const command: SuspensionCommand = { scope: impact.selection.scope, shopId: impact.selection.shopId,
@@ -193,7 +215,7 @@ export class SuspensionPageComponent {
     const session = this.admin.sessionId();
     if (this.busy() || !this.canRead() || !admin || !session) return;
     if (!uuid.test(account)) {
-      this.error.set('Enter a valid billing account ID.');
+      this.error.set('resolution.restrictions.errors.accountInvalid');
       return;
     }
     this.error.set(null);
@@ -209,8 +231,11 @@ export class SuspensionPageComponent {
   }
 
   private current(account: string, admin: string, session: string): boolean {
-    return !this.destroy.destroyed && this.requestGeneration === this.generation && this.form.controls.accountId.value.toLowerCase() === account &&
-      this.admin.adminId() === admin && this.admin.sessionId() === session;
+    return !this.destroy.destroyed
+      && this.requestGeneration === this.generation
+      && this.form.controls.accountId.value.toLowerCase() === account
+      && this.admin.adminId() === admin
+      && this.admin.sessionId() === session;
   }
 
   private clearRelease(): void {
@@ -227,17 +252,24 @@ export class SuspensionPageComponent {
     this.error.set(null);
   }
 
+  protected propagationLabel(code: keyof typeof this.labels): string {
+    this.language();
+    const key = `resolution.restrictions.propagation.${code}`;
+    const value = this.transloco.translate(key);
+    return value === key ? this.labels[code] : value;
+  }
+
   private errorText(error: unknown): string {
     const response = error instanceof SuspensionRefusal ? error.response : error;
     const code = response instanceof HttpErrorResponse ? response.error?.code : null;
     switch (code) {
-      case 'Suspension.RecentMfaRequired': return 'Sign in again with MFA to change a suspension.';
-      case 'Suspension.VersionConflict': return 'The scope or its impact changed. Preview it again.';
-      case 'Suspension.NotFound': return 'The account or selected shop could not be found.';
-      case 'Suspension.InvalidRelease': return 'Enter a reason and confirm a current release preview.';
-      case 'Suspension.Invalid': return 'Check the details and choose an effective time in the future or apply immediately.';
-      default: return this.pending() ? 'The save outcome is unconfirmed. Retry the saved request.'
-        : 'The request could not be completed. Try again.';
+      case 'Suspension.RecentMfaRequired': return 'resolution.restrictions.errors.recentMfa';
+      case 'Suspension.VersionConflict': return 'resolution.restrictions.errors.versionConflict';
+      case 'Suspension.NotFound': return 'resolution.restrictions.errors.notFound';
+      case 'Suspension.InvalidRelease': return 'resolution.restrictions.errors.invalidRelease';
+      case 'Suspension.Invalid': return 'resolution.restrictions.errors.invalid';
+      default: return this.pending() ? 'resolution.restrictions.errors.unconfirmed'
+        : 'resolution.restrictions.errors.unavailable';
     }
   }
 }

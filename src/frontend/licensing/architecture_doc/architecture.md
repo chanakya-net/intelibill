@@ -17,13 +17,16 @@ src/
 ├── main.ts                    # bootstrapApplication(App, appConfig)
 ├── styles.css                 # global styles and admin design tokens
 └── app/
-    ├── app.ts / app.css       # root shell (console shell or auth shell)
+    ├── app.ts / app.html / app.css  # root shell (console shell or auth shell)
+    ├── console-navigation.ts  # grant-filtered sidebar groups (also used by the overview)
     ├── app.config.ts          # providers and the whole route table
     ├── landing-page.component.*
-    ├── core/auth/
-    │   ├── admin-refresh-coordinator.ts          # cross-tab session coordination
-    │   ├── admin-session.interceptor.ts          # the only HTTP interceptor
-    │   └── admin-browser-coordination.testing.ts # test stubs for localStorage / Web Locks
+    ├── core/
+    │   ├── auth/
+    │   │   ├── admin-refresh-coordinator.ts          # cross-tab session coordination
+    │   │   ├── admin-session.interceptor.ts          # the only HTTP interceptor
+    │   │   └── admin-browser-coordination.testing.ts # test stubs for localStorage / Web Locks
+    │   └── i18n/              # Transloco loader and active language signal (9 locales)
     └── features/
         ├── form-page.css      # shared stylesheet for the auth form pages
         ├── auth/              # session service, guard, sign-in, bootstrap, mfa-enrollment/, recovery/
@@ -31,6 +34,10 @@ src/
         ├── admin-users/       # capabilities, invitations
         ├── audit/             # identity audit log
         ├── accounts/          # status, courtesy grants, trial extensions, device permits
+        ├── notifications/     # scheduled notification and email delivery preview
+        ├── overview/          # account access overview and decision timeline
+        ├── attention/         # finance and access/delivery attention queues
+        ├── reports/           # billing money report
         ├── restrictions/      # suspensions, reopening review
         ├── coverage-exceptions/
         ├── payments/          # manual payments, review/, refunds/ (intake)
@@ -70,8 +77,12 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 | `security/recovery` | `ReviewRecoveryPageComponent` | yes |
 | `audit` | `AuditPageComponent` | yes |
 | `accounts` | `AccountStatusPageComponent` | yes |
+| `accounts/:accountId/timeline` | `AccountTimelinePageComponent` | yes |
 | `accounts/:accountId/coverage-exceptions`, `coverage-exceptions` | `CoverageExceptionPageComponent` | yes |
 | `accounts/:accountId/coverage-transfers` | `TransferReviewPageComponent` | yes |
+| `attention/access` | `AccessAttentionPageComponent` | yes |
+| `attention/finance` | `FinanceAttentionPageComponent` | yes |
+| `reports/money` | `BillingMoneyReportPageComponent` | yes |
 | `restrictions` | `SuspensionPageComponent` | yes |
 | `restrictions/reopening` | `ReopeningReviewComponent` | yes |
 | `payments` | `ManualPaymentPageComponent` | yes |
@@ -95,10 +106,12 @@ The root component (`app.ts`) renders one of two shells:
 - **Auth shell** (brand bar and a centred stage) otherwise.
 
 Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page
-cards are computed from the session's capability list (for example `support`, `billing`,
-`licensing-manager`, `security-administrator`, `admin.access.manage`, `admin.invitations.manage`,
-`admin.recovery.review`, `admin.audit.identity.read`). This only hides navigation; the route guard
-checks for a live session, not for individual capabilities.
+cards are computed by `console-navigation.ts` from the session's capability list (for example `support`,
+`billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`,
+`admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides
+navigation; the route guard checks for a live session, and each page enforces its own capability. Below
+960 px the sidebar becomes a modal drawer (inert when closed, focus-trapped when open), and route-path
+changes move focus to the destination heading.
 
 ## Authentication and session flow
 
@@ -205,10 +218,14 @@ There is no global store. State is held in:
 | `admin-users` | Administrator capabilities, invite, accept invitation | `users`, `invitations`, `auth/invitation` |
 | `audit` | Provider-identity audit history with filters and cursor paging | `audit` |
 | `accounts` | Account status, closures, cancellation detail, complimentary grants, trial extensions, device permits | `accounts/{id}/status`, `closures`, `subscriptions/{term}/cancellation`, `grants/complimentary`, `shops/{shop}/trial-extensions`, `device-permits` |
+| `notifications` | Read-only scheduled notice and email delivery preview (mounted in account status; Support redacted) | `accounts/{id}/notifications` |
+| `overview` | Account access overview and decision timeline | `accounts/{id}/access-overview`, `accounts/{id}/timeline` |
 | `restrictions` | Suspension preview/apply/release, reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
+| `attention` | Finance and access/delivery attention queues linking existing workflows | `attention/finance`, `attention/access` |
+| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders, forecast; settlement unavailable) | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
 
@@ -233,7 +250,8 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 
 - `@intelibill/api`: `SESSION_PORT` / `SessionPort` / `SessionState`, `problemCode`,
   `EntitlementSynchronization`, `validRefundOutcome` / `RefundOutcome`.
-- `@intelibill/ui`: `FormSectionStylesComponent` (mounted once in the root template).
+- `@intelibill/ui`: `FormSectionStylesComponent` (mounted once in the root template),
+  `formatZonedInstant` and `ZonedInstantComponent` (`ib-zoned-instant`).
 - `@intelibill/ui/theme`: the PrimeNG preset and CSS layer name.
 - `@intelibill/ui/styles/{fonts,tokens,base}.css`, imported by `src/styles.css`.
 - Font files are copied from `../shared/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
@@ -244,9 +262,10 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   defines admin tokens (`--adm-*`) and utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, ...)
   in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
-- No translation library is used. Copy is English in templates and TypeScript. Dates are formatted
-  with `Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata' })` helpers in
-  `accounts/account-status-api.service.ts`.
+- Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
+  `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
+  page language selectors and exact UTC/IST instant formatting via `formatZonedInstant` without reissuing
+  API reads. Some older workflow pages still hold English template copy.
 
 ## Runtime server and security-relevant behaviour
 
@@ -288,8 +307,8 @@ Browser side:
   with one worker, no retries, locale `en-IN`, time zone `Asia/Kolkata`, traces kept on failure.
   `static-server.ts` serves `dist/ADMIN/browser`, answers `404` for `/api` and `/hubs`, and records
   every requested path; specs stub `/api/admin/**` with `page.route`. Suites: `admin-landing`,
-  `device-permits`, `reopening`, `shop-closure`, `suspensions`, several at both 1440 px and 390 px
-  widths.
+  `billing-money-report`, `device-permits`, `finance-attention`, `p07-08-billing-navigation`, `reopening`,
+  `shop-closure`, `suspensions`, several across narrow (320/390 px) and desktop (1440 px) viewports.
 
 ## Build output
 

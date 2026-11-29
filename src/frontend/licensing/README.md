@@ -17,13 +17,14 @@ administrator access, device sessions and the identity audit log. The browser ti
 | UI | PrimeNG 21 (`@primeuix/themes`), PrimeIcons, Tailwind CSS 4 via `@tailwindcss/postcss` |
 | Shared code | `@intelibill/ui`, `@intelibill/api` (workspace packages, resolved through `tsconfig.json` paths) |
 | HTTP / async | Angular `HttpClient` with one functional interceptor, RxJS 7.8 |
+| i18n | `@ngneat/transloco` (9 locale files in `src/assets/i18n/`) |
 | Build | `@angular/build:application` (browser build only) |
 | Unit tests | `@angular/build:unit-test` with Vitest 4 and jsdom |
 | Release tests | Playwright 1.62 (Chromium) |
 | Runtime | `server.mjs` on Node 24 built-ins (`engines.node`: `>=24.0.0 <26`) |
 | Package manager | Bun 1.3.11 (`cli.packageManager` is `bun`; never `npm` or `yarn`) |
 
-There is no NgRx store, no Transloco/i18n layer and no service worker in this app.
+There is no NgRx store and no service worker in this app.
 
 ## Layout
 
@@ -37,13 +38,16 @@ src/frontend/licensing/
 ├── Dockerfile              # two-stage image (Bun build, Node runtime)
 ├── src/
 │   ├── index.html, main.ts, styles.css
+│   ├── assets/i18n/        # 9 locale JSON dictionaries
 │   └── app/
-│       ├── app.ts, app.config.ts, app.css   # shell, providers, routes
+│       ├── app.ts, app.html, app.config.ts, app.css   # shell, providers, routes
+│       ├── console-navigation.ts            # grant-filtered sidebar groups
 │       ├── landing-page.component.*         # capability-driven overview
-│       ├── core/auth/                       # session interceptor, cross-tab refresh coordinator
-│       └── features/                        # accounts, admin-users, audit, auth, catalogue,
-│                                            # coverage-exceptions, documents, payments, refunds,
-│                                            # restrictions, security
+│       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader)
+│       └── features/                        # accounts, admin-users, attention, audit, auth,
+│                                            # catalogue, coverage-exceptions, documents,
+│                                            # notifications, overview, payments, refunds,
+│                                            # reports, restrictions, security
 └── tests/
     ├── server.test.mjs     # node:test suite for server.mjs
     └── release/            # Playwright suite against the production build

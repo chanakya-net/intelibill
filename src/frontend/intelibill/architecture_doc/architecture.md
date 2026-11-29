@@ -626,3 +626,17 @@ rules. Customer/supplier workflows retain keyboard names, loading/error/empty st
 locales. Deploy the new API before/with this client; legacy array routes remain available only for
 compatibility. See [bounded reads verification](../../../../docs/bounded-reads-verification.md) for limits, local
 measurements, regression evidence and remaining limitations.
+
+## Licence Notices and Billing Navigation
+
+- **Role-correct notices**: `LicenseNoticeComponent` (`OnPush`) renders operational shop guidance in
+  `ShellComponent` (without commercial or financial fields) and commercial account notices on
+  `SubscriptionStatusPageComponent` via separate DTOs (`LicenseNoticeService`). Scope, active-shop, account
+  and session transitions clear notices, cancel bounded server-relative revalidation timers and discard late
+  replies; protected `/api` calls remain uncached by the service worker.
+- **Billing entry and authority coordination**: `ShellMenuService` exposes operational **Shop access status**
+  (`/billing/status`, lazy) to all shop roles while keeping person-scoped **Billing accounts** separate;
+  billing deadlines format exact zoned instants via `@intelibill/ui`'s `ib-zoned-instant`. Sibling account
+  panels (`PaymentConfirmationLinksComponent`, `BillingDocumentLinksComponent`) share
+  `BillingAccountAuthority` so an account-wide `403` clears private rows and fences late responses across
+  both panels.

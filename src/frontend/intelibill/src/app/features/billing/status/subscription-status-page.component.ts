@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@ngneat/transloco';
 import { map, Subscription } from 'rxjs';
 import { CapacityChangePreviewComponent } from '../changes/capacity-change-preview.component';
@@ -12,12 +13,14 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import {
-  formatBillingInstant, isShopTradingAuthority, type AccountTermStatus, type ShopSubscriptionStatus, type ShopTradingAuthority, type StatusFailure, type SubscriptionTermStatus,
+  BILLING_TIME_ZONE, formatBillingInstant, isShopTradingAuthority,
+  type AccountTermStatus, type ShopSubscriptionStatus, type ShopTradingAuthority, type StatusFailure, type SubscriptionTermStatus,
   type TradingAuthorityFailure,
 } from './subscription-status.models';
 import { SubscriptionCancellationComponent } from '../subscriptions/subscription-cancellation.component';
 import { SubscriptionCancellationWithdrawalComponent } from '../subscriptions/subscription-cancellation-withdrawal.component';
 import { EntitlementSynchronizationComponent } from './entitlement-synchronization.component';
+import { LicenseNoticeComponent } from './license-notice.component';
 import { StatusReadError, SubscriptionStatusService, TradingAuthorityReadError } from './subscription-status.service';
 
 type StatusView =
@@ -38,9 +41,9 @@ type TradingAuthorityView =
  */
 @Component({
   selector: 'app-subscription-status-page',
-  imports: [NgTemplateOutlet, RouterLink, TranslocoPipe, LocaleMoneyPipe, EntitlementSynchronizationComponent, SubscriptionCancellationComponent,
-    SubscriptionCancellationWithdrawalComponent, ClosureConfirmationComponent, AccountClosureComponent, CapacityChangePreviewComponent,
-    CapacityReductionPreviewComponent],
+  imports: [NgTemplateOutlet, RouterLink, TranslocoPipe, LocaleMoneyPipe, EntitlementSynchronizationComponent, LicenseNoticeComponent,
+    SubscriptionCancellationComponent, SubscriptionCancellationWithdrawalComponent, ClosureConfirmationComponent, AccountClosureComponent,
+    CapacityChangePreviewComponent, CapacityReductionPreviewComponent, ZonedInstantComponent],
   templateUrl: './subscription-status-page.component.html',
   styleUrl: './subscription-status-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +64,8 @@ export class SubscriptionStatusPageComponent {
     const session = this.auth.session();
     return session ? `${session.user.id}|${session.activeShopId ?? ''}` : '';
   });
+  protected readonly language = this.localization.currentLanguage;
+  protected readonly zone = BILLING_TIME_ZONE;
   protected readonly view = signal<StatusView>({ kind: 'loading' });
   protected readonly trading = signal<TradingAuthorityView | null>(null);
   private request?: Subscription;

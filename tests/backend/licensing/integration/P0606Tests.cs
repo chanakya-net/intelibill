@@ -104,7 +104,7 @@ public sealed partial class P0606Tests(LicensingPostgreSqlFixture database) : IC
     internal static object BuildRequest(Package p, Guid key, DateTimeOffset earlyStart, DateTimeOffset paidCutover,
         string disposition, DateTimeOffset? observedPermitDeadline, Guid? outgoing = null, Guid? incoming = null,
         string reason = "Branch relocating mid-term before lease handback", bool ackSelection = true,
-        bool ackAllocation = true, bool ackPermits = true, bool ackUnknown = true) => new
+        bool ackAllocation = true, bool ackPermits = true, bool ackUnknown = true, int memberAllowance = 5) => new
     {
         operationKey = key,
         outgoingShopId = outgoing ?? p.Shops[2].ShopId,
@@ -114,7 +114,7 @@ public sealed partial class P0606Tests(LicensingPostgreSqlFixture database) : IC
         overlapDisposition = disposition,
         reason,
         observedCapacity = 3,
-        observedMemberAllowance = 5,
+        observedMemberAllowance = memberAllowance,
         observedNormalRenewalAt = February29,
         observedPermitDeadline,
         acknowledgedShopSelection = ackSelection,
@@ -124,10 +124,11 @@ public sealed partial class P0606Tests(LicensingPostgreSqlFixture database) : IC
     };
 
     internal static async Task<P0308Fixture> StartPermitFixtureAsync(LicensingPostgreSqlFixture db, RSA key, DateTimeOffset at,
-        bool browser = false)
+        bool browser = false, IReadOnlyDictionary<string, string?>? licensingSettings = null)
     {
         var business = new P0201Clock { Now = at };
-        var checkout = await P0302Fixture.StartAsync(db, business, browser: browser, merchantExtras: new Dictionary<string, string?>
+        var checkout = await P0302Fixture.StartAsync(db, business, licensingSettings, browser: browser,
+            merchantExtras: new Dictionary<string, string?>
         {
             ["Jwt:AccessTokenExpiryMinutes"] = "360",
             ["OfflineLicensePermit:LocalKeyId"] = "p0606-test",

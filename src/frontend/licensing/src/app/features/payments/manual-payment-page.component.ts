@@ -4,11 +4,15 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatIstExact } from '../accounts/account-status-api.service';
-import { ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentPreview,
-  type ManualPaymentEvidence, type ManualPaymentReceipt, type ManualPaymentView, type PaymentRoutingDetail, type PaymentScope } from './manual-payment-api.service';
+import {
+  ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentEvidence, type ManualPaymentPreview,
+  type ManualPaymentReceipt, type ManualPaymentView, type PaymentRoutingDetail, type PaymentScope,
+} from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
 
 const identifier = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -20,7 +24,7 @@ interface Invocation {
 
 @Component({
   selector: 'adm-manual-payment-page',
-  imports: [ButtonDirective, RouterLink, PaymentConfirmationsComponent],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
   templateUrl: './manual-payment-page.component.html',
   styleUrl: '../form-page.css',
   styles: `
@@ -37,6 +41,8 @@ export class ManualPaymentPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
+  protected readonly language = injectAdminLanguage();
   private readonly params = toSignal(this.route.queryParamMap);
   protected readonly account = computed(() => this.params()?.get('account') ?? '');
   protected readonly order = computed(() => this.params()?.get('order') ?? '');
@@ -50,9 +56,18 @@ export class ManualPaymentPageComponent {
   protected readonly busy = signal(false);
   protected readonly confirmed = signal(false);
   protected readonly error = signal('');
+  protected readonly errorText = computed(() => {
+    this.language();
+    return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
+  });
   protected readonly reauthenticate = signal(false);
-  protected readonly instant = formatIstExact;
-  protected readonly money = (amount: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount / 100);
+  protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
+  protected readonly money = (amount: number) =>
+    new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(amount / 100);
+  protected readonly sourceLabel = (value: string) => this.translateKnown('resolution.payments.sources', value);
+  protected readonly paymentStateLabel = (value: string) => this.translateKnown('resolution.payments.paymentStates', value);
+  protected readonly fulfilmentStateLabel = (value: string) => this.translateKnown('resolution.payments.fulfilmentStates', value);
+  protected readonly accessStateLabel = (value: string) => this.translateKnown('resolution.payments.accessStates', value);
   private command: ManualPaymentCommand | null = null;
   private draftRevision = 0;
   private generation = 0;
@@ -72,7 +87,7 @@ export class ManualPaymentPageComponent {
   protected search(event: Event, account: string, order: string) {
     event.preventDefault();
     if (!identifier.test(account.trim()) || !identifier.test(order.trim())) {
-      this.error.set('Enter both the billing account and accepted order IDs.');
+      this.error.set('resolution.payments.errors.idsInvalid');
       return;
     }
     void this.router.navigate([], { relativeTo: this.route, queryParams: { account: account.trim(), order: order.trim() } });
@@ -92,7 +107,7 @@ export class ManualPaymentPageComponent {
     const local = String(fields.get('receivedAt'));
     const received = Date.parse(local + (local.length === 16 ? ':00' : '') + '+05:30');
     if (!Number.isFinite(received)) {
-      this.error.set('Enter a valid receipt date and time in IST.');
+      this.error.set('resolution.payments.errors.invalidReceivedAt');
       return;
     }
     const command: ManualPaymentCommand = {
@@ -138,7 +153,7 @@ export class ManualPaymentPageComponent {
       this.invalidatePreview();
       this.pending.set(claimed.pending ?? null);
       if (claimed.pending?.operationKey !== command.operationKey) {
-        this.error.set(claimed.pending ? 'Check the existing confirmation.' : 'The receipt changed in another tab. Load a fresh preview.');
+        this.error.set(claimed.pending ? 'resolution.payments.errors.checkExisting' : 'resolution.payments.errors.changedInOtherTab');
         return;
       }
       await this.send(invocation, claimed.pending, false);
@@ -245,15 +260,22 @@ export class ManualPaymentPageComponent {
         await this.drafts.settle(scope, saved.operationKey);
         if (current()) this.pending.set(null);
       } catch {
-        if (current()) this.error.set('Saved confirmation could not be cleared. Check the original key.');
+        if (current()) this.error.set('resolution.payments.errors.cleanupFailed');
         return;
       }
     }
     if (!current()) return;
-    this.error.set(this.reauthenticate() ? 'Sign in with MFA again to continue.' :
-      this.pending() ? 'Confirmation is unresolved. Check or retry the original receipt.' :
-      code === 'ManualPayment.ReferenceConflict' ? 'This reference has already been recorded.' :
-      rejected ? 'Check the complete frozen amount and receipt evidence, then preview again.' :
-      'Could not load or save this payment. Check browser storage and try again.');
+    this.error.set(this.reauthenticate() ? 'resolution.payments.errors.recentMfa' :
+      this.pending() ? 'resolution.payments.errors.unresolved' :
+      code === 'ManualPayment.ReferenceConflict' ? 'resolution.payments.errors.referenceConflict' :
+      rejected ? 'resolution.payments.errors.rejected' :
+      'resolution.payments.errors.unavailable');
+  }
+
+  private translateKnown(prefix: string, code: string): string {
+    this.language();
+    const key = `${prefix}.${code}`;
+    const value = this.transloco.translate(key);
+    return value === key ? code : value;
   }
 }

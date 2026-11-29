@@ -1,3 +1,4 @@
+import { formatZonedInstant } from '@intelibill/ui';
 import type { EntitlementSynchronization } from '@intelibill/api';
 import type { CancellationSummary } from '../subscriptions/subscription-cancellation.service';
 
@@ -122,13 +123,5 @@ export const BILLING_TIME_ZONE = 'Asia/Kolkata';
  * text never depends on a runtime's day-period spelling: "28 Feb 2027, 10:00 IST".
  */
 export function formatBillingInstant(value: string | null, locale: string, exact = false): string | null {
-  if (!value) return null;
-  const parts = new Intl.DateTimeFormat(locale, {
-    timeZone: BILLING_TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: exact ? '2-digit' : undefined, hourCycle: 'h23',
-  }).formatToParts(new Date(value));
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
-  const fraction = exact ? value.match(/T\d{2}:\d{2}:\d{2}(\.\d+)/)?.[1] ?? '' : '';
-  const seconds = exact ? `:${part('second')}${fraction}` : '';
-  return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')}${seconds} IST`;
+  return formatZonedInstant(value, { locale, timeZone: BILLING_TIME_ZONE, zoneLabel: 'IST', precision: exact ? 'exact' : 'minute' });
 }

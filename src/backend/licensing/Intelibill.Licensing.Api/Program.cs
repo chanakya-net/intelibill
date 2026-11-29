@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Intelibill.Licensing.Api.Documents;
 using Intelibill.Licensing.Api.Restrictions;
 using Intelibill.Licensing.Api.Entitlements;
@@ -11,8 +12,10 @@ using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Coverage;
 using Intelibill.Licensing.Api.Grants;
+using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Status;
+using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
 using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -72,6 +75,15 @@ public sealed class Program
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
 
+        builder.Services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddFixedWindowLimiter("contact-proof", limit =>
+            {
+                limit.Window = TimeSpan.FromMinutes(1);
+                limit.PermitLimit = 60;
+            });
+        });
         var app = builder.Build();
         // First, so every failure — probes included — answers the shared safe envelope.
         app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -83,6 +95,8 @@ public sealed class Program
         }).AllowAnonymous();
 
         app.UseRouting();
+        app.UseRateLimiter();
+        app.MapBillingContactVerification();
         app.UseMiddleware<AdminRequestBoundary>();
         app.MapCustomerBilling();
         app.MapEntitlementIntegration();
@@ -99,6 +113,8 @@ public sealed class Program
         app.MapAdminAudit();
         app.MapCatalogueDrafts();
         app.MapAdminSubscriptionStatus();
+        app.MapAccessReporting();
+        app.MapAdminLicenseNotices();
         app.MapComplimentaryGrants();
         app.MapAdminCoverageReplacementExceptions();
         app.MapAdminCoverageTransfers();

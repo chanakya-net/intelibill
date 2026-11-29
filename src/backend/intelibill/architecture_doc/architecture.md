@@ -1326,3 +1326,13 @@ mutations), read through `DatabaseLockTimeouts` in `Intelibill.Shared.Web`. Use
 `db.SetLockTimeoutAsync(LockWait.Brief, ct)` or `DatabaseLockTimeouts.Value(db, wait)` inside SQL;
 do not hard-code a timeout. The licensing admin bootstrap budget still sets 3 s on its raw
 connection.
+
+## Licence notice recipient authority and relays
+
+`POST /internal/merchant/v1/licensing/notice-recipients` (`LicenceAction.InternalService`,
+`MerchantNoticeRecipientReader`) verifies licensing's single-use RS256 service assertion, validates the
+`(shop_id, account_id, affiliation_request_id)` binding locally without cross-database reads, and returns
+minimized recipient observations (named actors or an affiliation-bound active shop roster, never mixed; no
+raw phone numbers, no non-Owner emails). Customer-facing notice and billing-contact routes in
+`BillingController.Notices.cs` (`LicenceAction.Billing`, `Cache-Control: no-store`) check live shop
+membership before and after delegated `MerchantBillingClient` reads.

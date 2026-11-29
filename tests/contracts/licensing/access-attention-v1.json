@@ -1,0 +1,361 @@
+{
+  "contract": "access-attention",
+  "version": 1,
+  "route": "/api/admin/attention/access",
+  "query": {
+    "accountId": "uuid, optional; omitted for provider-wide scope; excludes ReviewedRecovery when present",
+    "kind": "optional category: EndingException | PendingCapacity | StaleAcknowledgement | DeliveryDeadLetter | ReviewedRecovery",
+    "itemId": "uuid, optional; requires kind; lets a destination re-read its exact linked item under live authority",
+    "endingWithinMinutes": "integer 0..525600, optional; omitted means all open EndingException items",
+    "ackAgeMinutes": "integer 0..525600, optional; omitted means all open StaleAcknowledgement items",
+    "limit": "1..100, default 50",
+    "after": "opaque cursor from nextCursor, bound to caller, session, live capabilities, normalized filters and a digest of visible facts (excluding evaluatedAt)"
+  },
+  "cacheControl": "no-store",
+  "authority": "live provider session with at least one role grant, re-read under lock on every page; PlatformOwner alone sees ReviewedRecovery only",
+  "errors": {
+    "401": "Admin.SessionEnded",
+    "403": "Reporting.AccessDenied",
+    "400": ["Reporting.InvalidAccessAttentionFilter", "Reporting.InvalidPage"],
+    "409": "Reporting.Restart",
+    "503": "Status.Unavailable"
+  },
+  "responseFields": [
+    "schemaVersion",
+    "scope",
+    "evaluatedAt",
+    "allowedKinds",
+    "selection",
+    "counts",
+    "items",
+    "nextCursor"
+  ],
+  "scopes": ["Provider", "Account"],
+  "selectionFields": ["accountId", "kind", "itemId", "endingWithinMinutes", "ackAgeMinutes"],
+  "countFields": [
+    "total",
+    "endingException",
+    "pendingCapacity",
+    "staleAcknowledgement",
+    "deliveryDeadLetter",
+    "reviewedRecovery"
+  ],
+  "itemFields": [
+    "itemKind",
+    "subKind",
+    "itemId",
+    "accountId",
+    "shopId",
+    "affiliationId",
+    "termId",
+    "affectedShopCount",
+    "sourceAt",
+    "expiresAt",
+    "status",
+    "detail",
+    "actorGuidance",
+    "freshness",
+    "delivery",
+    "permit",
+    "recovery",
+    "action"
+  ],
+  "freshnessFields": [
+    "savedState",
+    "savedAccountRevision",
+    "savedShopRevision",
+    "savedAt",
+    "appliedAccountRevision",
+    "appliedShopRevision",
+    "merchantAppliedAt"
+  ],
+  "deliveryFields": [
+    "eventId",
+    "messageKind",
+    "outboxStatus",
+    "failureCode",
+    "attempts",
+    "generation"
+  ],
+  "permitFields": [
+    "observationState",
+    "devices",
+    "outstandingPermits",
+    "knownPermitEnd",
+    "lastContactAt",
+    "lastSynchronizedAt",
+    "lastPermitIssuedAt",
+    "authorityVerifiedAt",
+    "accountRevision",
+    "shopRevision",
+    "disconnectedQueues"
+  ],
+  "recoveryFields": ["reason", "verification", "startedAt", "expiresAt"],
+  "actionFields": [
+    "kind",
+    "accountId",
+    "shopId",
+    "termId",
+    "exceptionId",
+    "transferId",
+    "caseId",
+    "recoveryId",
+    "focus"
+  ],
+  "itemOrder": "sourceAt desc, itemKind desc, subKind desc, itemId desc, shopId desc, affiliationId desc",
+  "itemKinds": {
+    "EndingException": {
+      "subKinds": ["ExtendedTrial", "ComplimentaryGrant", "CourtesyBridge", "ReplacementExceptionProposal"],
+      "actionKinds": ["ManageTrialExtension", "ManageComplimentaryGrant", "ReviewCoverageException"]
+    },
+    "PendingCapacity": {
+      "subKinds": ["CapacityIncrease", "ScheduledCapacityReduction"],
+      "actionKinds": ["InspectCapacity", "ReviewUnmatchedMoney"]
+    },
+    "StaleAcknowledgement": {
+      "subKinds": ["RestrictionPending", "ReleasePending", "OrdinarySnapshotPending"],
+      "actionKinds": ["InspectRestriction", "InspectShopTimeline"]
+    },
+    "DeliveryDeadLetter": {
+      "subKinds": [
+        "SnapshotDelivery",
+        "RestrictionSnapshotDelivery",
+        "CapacityCommandDelivery",
+        "ReductionCommandDelivery",
+        "CoverageExceptionCommandDelivery",
+        "CoverageTransferCommandDelivery"
+      ],
+      "actionKinds": [
+        "InspectRestriction",
+        "InspectShopTimeline",
+        "InspectCapacity",
+        "ReviewUnmatchedMoney",
+        "ReviewCoverageException",
+        "ReviewCoverageTransfer"
+      ]
+    },
+    "ReviewedRecovery": {
+      "subKinds": ["ReviewedReset"],
+      "actionKinds": ["ReviewAdminRecovery"]
+    }
+  },
+  "sample": {
+    "schemaVersion": 1,
+    "scope": "Provider",
+    "evaluatedAt": "2028-02-01T04:33:00+00:00",
+    "allowedKinds": [
+      "EndingException",
+      "PendingCapacity",
+      "StaleAcknowledgement",
+      "DeliveryDeadLetter",
+      "ReviewedRecovery"
+    ],
+    "selection": {
+      "accountId": null,
+      "kind": null,
+      "itemId": null,
+      "endingWithinMinutes": null,
+      "ackAgeMinutes": null
+    },
+    "counts": {
+      "total": 5,
+      "endingException": 1,
+      "pendingCapacity": 1,
+      "staleAcknowledgement": 1,
+      "deliveryDeadLetter": 1,
+      "reviewedRecovery": 1
+    },
+    "items": [
+      {
+        "itemKind": "StaleAcknowledgement",
+        "subKind": "RestrictionPending",
+        "itemId": "11111111-1111-4111-8111-111111111101",
+        "accountId": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a51",
+        "shopId": "22222222-2222-4222-8222-222222222201",
+        "affiliationId": "33333333-3333-4333-8333-333333333301",
+        "termId": null,
+        "affectedShopCount": 1,
+        "sourceAt": "2028-02-01T03:00:00+00:00",
+        "expiresAt": null,
+        "status": "Pending",
+        "detail": "Trading",
+        "actorGuidance": null,
+        "freshness": {
+          "savedState": "SavedPendingAcknowledgement",
+          "savedAccountRevision": 2,
+          "savedShopRevision": 3,
+          "savedAt": "2028-02-01T03:00:00+00:00",
+          "appliedAccountRevision": 1,
+          "appliedShopRevision": 2,
+          "merchantAppliedAt": "2028-02-01T02:00:00+00:00"
+        },
+        "delivery": {
+          "eventId": "44444444-4444-4444-8444-444444444401",
+          "messageKind": "Snapshot",
+          "outboxStatus": "AwaitingAcknowledgement",
+          "failureCode": "AcknowledgementMissing",
+          "attempts": 1,
+          "generation": null
+        },
+        "permit": {
+          "observationState": "Observed",
+          "devices": 1,
+          "outstandingPermits": 1,
+          "knownPermitEnd": "2028-02-02T04:33:00+00:00",
+          "lastContactAt": "2028-02-01T02:30:00+00:00",
+          "lastSynchronizedAt": "2028-02-01T02:30:00+00:00",
+          "lastPermitIssuedAt": "2028-02-01T02:00:00+00:00",
+          "authorityVerifiedAt": "2028-02-01T01:59:00+00:00",
+          "accountRevision": 1,
+          "shopRevision": 2,
+          "disconnectedQueues": "Unknown"
+        },
+        "recovery": null,
+        "action": {
+          "kind": "InspectRestriction",
+          "accountId": "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a51",
+          "shopId": "22222222-2222-4222-8222-222222222201",
+          "termId": null,
+          "exceptionId": null,
+          "transferId": null,
+          "caseId": null,
+          "recoveryId": null,
+          "focus": null
+        }
+      },
+      {
+        "itemKind": "EndingException",
+        "subKind": "ComplimentaryGrant",
+        "itemId": "11111111-1111-4111-8111-111111111102",
+        "accountId": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c62",
+        "shopId": null,
+        "affiliationId": null,
+        "termId": "55555555-5555-4555-8555-555555555502",
+        "affectedShopCount": 2,
+        "sourceAt": "2028-02-01T02:30:00+00:00",
+        "expiresAt": "2028-02-05T04:33:00+00:00",
+        "status": "Active",
+        "detail": "Grouped",
+        "actorGuidance": null,
+        "freshness": null,
+        "delivery": null,
+        "permit": null,
+        "recovery": null,
+        "action": {
+          "kind": "ManageComplimentaryGrant",
+          "accountId": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c62",
+          "shopId": null,
+          "termId": "55555555-5555-4555-8555-555555555502",
+          "exceptionId": null,
+          "transferId": null,
+          "caseId": null,
+          "recoveryId": null,
+          "focus": "grant"
+        }
+      },
+      {
+        "itemKind": "PendingCapacity",
+        "subKind": "ScheduledCapacityReduction",
+        "itemId": "11111111-1111-4111-8111-111111111103",
+        "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+        "shopId": null,
+        "affiliationId": null,
+        "termId": "55555555-5555-4555-8555-555555555503",
+        "affectedShopCount": 1,
+        "sourceAt": "2028-02-01T02:00:00+00:00",
+        "expiresAt": "2028-02-28T04:30:00+00:00",
+        "status": "NeedsResolution",
+        "detail": "ActiveMembersExceedAllowance",
+        "actorGuidance": "MerchantBillingOwner",
+        "freshness": null,
+        "delivery": null,
+        "permit": null,
+        "recovery": null,
+        "action": {
+          "kind": "InspectCapacity",
+          "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+          "shopId": null,
+          "termId": "55555555-5555-4555-8555-555555555503",
+          "exceptionId": null,
+          "transferId": null,
+          "caseId": null,
+          "recoveryId": null,
+          "focus": "capacity"
+        }
+      },
+      {
+        "itemKind": "DeliveryDeadLetter",
+        "subKind": "CapacityCommandDelivery",
+        "itemId": "11111111-1111-4111-8111-111111111104",
+        "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+        "shopId": "22222222-2222-4222-8222-222222222204",
+        "affiliationId": null,
+        "termId": "55555555-5555-4555-8555-555555555504",
+        "affectedShopCount": 4,
+        "sourceAt": "2028-02-01T01:30:00+00:00",
+        "expiresAt": null,
+        "status": "DeadLetter",
+        "detail": "Unavailable",
+        "actorGuidance": null,
+        "freshness": null,
+        "delivery": {
+          "eventId": "11111111-1111-4111-8111-111111111104",
+          "messageKind": "CapacityReserve",
+          "outboxStatus": "DeadLetter",
+          "failureCode": "Unavailable",
+          "attempts": 12,
+          "generation": 1
+        },
+        "permit": null,
+        "recovery": null,
+        "action": {
+          "kind": "InspectCapacity",
+          "accountId": "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d73",
+          "shopId": null,
+          "termId": "55555555-5555-4555-8555-555555555504",
+          "exceptionId": null,
+          "transferId": null,
+          "caseId": null,
+          "recoveryId": null,
+          "focus": "capacity"
+        }
+      },
+      {
+        "itemKind": "ReviewedRecovery",
+        "subKind": "ReviewedReset",
+        "itemId": "11111111-1111-4111-8111-111111111105",
+        "accountId": null,
+        "shopId": null,
+        "affiliationId": null,
+        "termId": null,
+        "affectedShopCount": 0,
+        "sourceAt": "2028-02-01T01:00:00+00:00",
+        "expiresAt": "2028-02-02T01:00:00+00:00",
+        "status": "Open",
+        "detail": "AuthenticatorLost",
+        "actorGuidance": null,
+        "freshness": null,
+        "delivery": null,
+        "permit": null,
+        "recovery": {
+          "reason": "AuthenticatorLost",
+          "verification": "VideoCall",
+          "startedAt": "2028-02-01T01:00:00+00:00",
+          "expiresAt": "2028-02-02T01:00:00+00:00"
+        },
+        "action": {
+          "kind": "ReviewAdminRecovery",
+          "accountId": null,
+          "shopId": null,
+          "termId": null,
+          "exceptionId": null,
+          "transferId": null,
+          "caseId": null,
+          "recoveryId": "11111111-1111-4111-8111-111111111105",
+          "focus": null
+        }
+      }
+    ],
+    "nextCursor": null
+  }
+}

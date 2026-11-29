@@ -1,0 +1,332 @@
+<main class="attention-page" *transloco="let t; read: 'accessAttention'">
+  <header class="adm-page-head">
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
+    <div class="adm-field attention-language">
+      <label for="access-attention-locale">{{ t('language') }}</label>
+      <select
+        id="access-attention-locale"
+        data-testid="access-attention-locale"
+        [value]="language()"
+        (change)="onLanguageChange($event)"
+      >
+        @for (item of languages; track item.code) {
+          <option [value]="item.code">{{ item.label }}</option>
+        }
+      </select>
+    </div>
+  </header>
+
+  <form class="ib-panel attention-filters" data-testid="access-attention-filters" (submit)="apply($event)">
+    <div class="access-window-grid">
+      <div class="adm-field">
+        <label for="access-attention-account">{{ t('account') }}</label>
+        <input
+          id="access-attention-account"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          data-testid="access-attention-account"
+          [value]="accountInput()"
+          (input)="onAccountInput($event)"
+          [attr.aria-describedby]="'access-attention-account-hint'"
+        />
+        <small id="access-attention-account-hint">{{ t('accountHint') }}</small>
+      </div>
+
+      @if (showEndingWindow()) {
+        <div class="adm-field">
+          <label for="access-ending-window">{{ t('endingWindowLabel') }}</label>
+          <select
+            id="access-ending-window"
+            data-testid="access-ending-window"
+            [value]="endingWindowInput()"
+            (change)="onEndingWindowChange($event)"
+          >
+            <option value="">{{ t('windowAll') }}</option>
+            <option value="1440">{{ t('window1Day') }}</option>
+            <option value="10080">{{ t('window7Days') }}</option>
+            <option value="43200">{{ t('window30Days') }}</option>
+          </select>
+        </div>
+      }
+
+      @if (showAckWindow()) {
+        <div class="adm-field">
+          <label for="access-ack-window">{{ t('ackWindowLabel') }}</label>
+          <select
+            id="access-ack-window"
+            data-testid="access-ack-window"
+            [value]="ackAgeInput()"
+            (change)="onAckAgeChange($event)"
+          >
+            <option value="">{{ t('windowAllPending') }}</option>
+            <option value="15">{{ t('window15Min') }}</option>
+            <option value="60">{{ t('window1Hour') }}</option>
+            <option value="1440">{{ t('window24Hours') }}</option>
+          </select>
+        </div>
+      }
+    </div>
+
+    <p class="adm-field__hint" data-testid="access-window-note">{{ t('windowNote') }}</p>
+
+    <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
+      @for (option of kindOptions(); track option) {
+        <button
+          pButton
+          type="button"
+          class="p-button-sm"
+          [class.p-button-outlined]="selectedKind() !== option"
+          [attr.aria-pressed]="selectedKind() === option"
+          [attr.data-testid]="'access-kind-' + option"
+          (click)="selectKind(option)"
+        >
+          {{ t('kind.' + option) }}
+        </button>
+      }
+    </div>
+
+    <div class="attention-filter-actions">
+      <button pButton type="submit" data-testid="access-attention-apply">{{ t('apply') }}</button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        data-testid="access-attention-reset"
+        (click)="resetFilters()"
+      >
+        {{ t('reset') }}
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        data-testid="access-attention-refresh"
+        (click)="refresh()"
+      >
+        {{ t('refresh') }}
+      </button>
+    </div>
+  </form>
+
+  @switch (outcome()) {
+    @case ('loading') {
+      <p class="adm-callout adm-callout--info" role="status" data-testid="access-attention-loading">
+        {{ t('loading') }}
+      </p>
+    }
+    @case ('denied') {
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="access-attention-denied">{{ t('denied') }}</p>
+    }
+    @case ('session') {
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="access-attention-session">{{ t('session') }}</p>
+    }
+    @case ('invalid') {
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="access-attention-invalid">{{ t('invalid') }}</p>
+    }
+    @case ('restart') {
+      <div class="adm-callout adm-callout--warn" role="alert" tabindex="-1" data-testid="access-attention-restart">
+        {{ t('restart') }}
+        <button pButton type="button" class="p-button-sm" data-testid="access-attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
+      </div>
+    }
+    @case ('unavailable') {
+      <div class="ib-error-banner" role="alert" tabindex="-1" data-testid="access-attention-unavailable">
+        {{ t('unavailable') }}
+        <button pButton type="button" class="p-button-sm" data-testid="access-attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
+      </div>
+    }
+  }
+
+  @if (response(); as page) {
+    <section class="ib-panel" aria-labelledby="access-summary-heading" data-testid="access-attention-summary">
+      <h2 id="access-summary-heading" class="ib-panel__title">{{ t('summaryHeading') }}</h2>
+      <p class="adm-panel-sub" data-testid="access-evaluated-at">
+        {{ t('evaluatedAt') }}:
+        <time [attr.datetime]="page.evaluatedAt">{{ ist(page.evaluatedAt) }} · {{ utc(page.evaluatedAt) }}</time> ·
+        {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
+      </p>
+
+      <dl class="attention-counts">
+        <div data-testid="access-count-total">
+          <dt>{{ t('countTotal') }}</dt>
+          <dd>{{ page.counts.total }}</dd>
+        </div>
+        @for (kind of page.allowedKinds; track kind) {
+          <div [attr.data-testid]="'access-count-' + kind">
+            <dt>{{ t('kind.' + kind) }}</dt>
+            <dd>{{ countFor(kind, page) }}</dd>
+          </div>
+        }
+      </dl>
+    </section>
+
+    <section class="ib-panel" aria-labelledby="access-queue-heading" data-testid="access-attention-queue">
+      <h2 id="access-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
+      <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+      <p class="adm-panel-sub" role="status" tabindex="-1" data-testid="access-attention-result-count">
+        {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
+      </p>
+
+      <ul class="attention-rows">
+        @for (item of items(); track trackItem(item); let index = $index) {
+          <li
+            tabindex="-1"
+            class="attention-row"
+            data-testid="access-attention-row"
+            [attr.data-kind]="item.itemKind"
+            [attr.data-subkind]="item.subKind"
+            [attr.data-item-id]="item.itemId"
+            [attr.data-status]="item.status"
+          >
+            <div class="attention-row__top">
+              <span class="attention-row__title" [id]="'access-row-' + index">
+                <strong>{{ t('kind.' + item.itemKind) }}</strong>
+                <span class="attention-badge" data-testid="access-row-subkind">
+                  {{ t('subKind.' + item.subKind) }}
+                </span>
+                <span class="attention-badge" data-testid="access-row-status">
+                  {{ t('status.' + item.status) }}
+                </span>
+              </span>
+
+              <a
+                class="attention-action-link"
+                data-testid="access-attention-action"
+                [attr.aria-describedby]="'access-row-' + index + ' access-row-ids-' + index"
+                [routerLink]="link(item).commands"
+                [queryParams]="link(item).queryParams"
+              >
+                {{ actionKey(item.action.kind) | transloco }}
+              </a>
+            </div>
+
+            <div class="attention-row__meta">
+              <time [attr.datetime]="item.sourceAt" data-testid="access-row-source-at">
+                {{ t('recordedAt', { ist: ist(item.sourceAt), utc: utc(item.sourceAt) }) }}
+              </time>
+              @if (item.expiresAt) {
+                · <time [attr.datetime]="item.expiresAt" data-testid="access-row-expires-at">
+                  {{ t('expiresAt', { ist: ist(item.expiresAt), utc: utc(item.expiresAt) }) }}
+                </time>
+              }
+              @if (item.detail) {
+                · <span data-testid="access-row-detail">{{ t('detailLabel') }}: <code>{{ item.detail }}</code></span>
+              }
+            </div>
+
+            @if (item.actorGuidance === 'MerchantBillingOwner') {
+              <p class="adm-callout adm-callout--warn access-row-note" data-testid="access-row-guidance">
+                {{ t('ownerActionGuidance') }}
+              </p>
+            }
+
+            @if (item.freshness; as freshness) {
+              <div class="access-detail-block" data-testid="access-row-freshness">
+                <div>
+                  <strong>{{ t('savedLabel') }}: </strong>
+                  <span data-testid="access-saved-state">{{ t('savedState.' + freshness.savedState) }}</span>
+                  @if (freshness.savedShopRevision !== null) {
+                    · {{ t('revisions', { account: freshness.savedAccountRevision, shop: freshness.savedShopRevision }) }}
+                  }
+                </div>
+                <div>
+                  <strong>{{ t('appliedLabel') }}: </strong>
+                  @if (freshness.merchantAppliedAt) {
+                    <span data-testid="access-applied-state">
+                      {{ t('revisions', { account: freshness.appliedAccountRevision, shop: freshness.appliedShopRevision }) }}
+                      · {{ ist(freshness.merchantAppliedAt) }} ({{ utc(freshness.merchantAppliedAt) }})
+                    </span>
+                  } @else {
+                    <span data-testid="access-applied-state">{{ t('notConfirmedYet') }}</span>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (item.permit; as permit) {
+              <div class="access-detail-block" data-testid="access-row-permit">
+                @if (permit.observationState === 'Observed') {
+                  <div>
+                    <strong>{{ t('permitLabel') }}: </strong>
+                    <span data-testid="access-permit-state">{{ t('permitObserved') }}</span>
+                    · {{ t('outstandingPermits', { count: permit.outstandingPermits, devices: permit.devices }) }}
+                  </div>
+                  @if (permit.knownPermitEnd) {
+                    <div data-testid="access-permit-end">
+                      {{ t('knownPermitEnd', { ist: ist(permit.knownPermitEnd), utc: utc(permit.knownPermitEnd) }) }}
+                    </div>
+                  }
+                  <div class="adm-field__hint" data-testid="access-permit-disclaimer">
+                    {{ t('disconnectedPermitNote') }}
+                  </div>
+                } @else {
+                  <div data-testid="access-permit-unavailable">
+                    <strong>{{ t('permitLabel') }}: </strong>
+                    {{ t('permitUnavailable') }}
+                  </div>
+                }
+              </div>
+            }
+
+            @if (item.delivery; as delivery) {
+              <div class="attention-row__meta" data-testid="access-row-delivery">
+                <span>{{ t('deliveryKind') }}: <code>{{ delivery.messageKind }}</code></span>
+                · <span>{{ t('deliveryStatus') }}: <code>{{ delivery.outboxStatus }}</code></span>
+                · <span>{{ t('deliveryAttempts', { count: delivery.attempts }) }}</span>
+                @if (delivery.failureCode) {
+                  · <span>{{ t('deliveryFailure') }}: <code>{{ delivery.failureCode }}</code></span>
+                }
+              </div>
+            }
+
+            @if (item.recovery; as recovery) {
+              <div class="attention-row__meta" data-testid="access-row-recovery">
+                <span>{{ t('recoveryReason') }}: <code>{{ recovery.reason }}</code></span>
+                · <span>{{ t('recoveryVerification') }}: <code>{{ recovery.verification }}</code></span>
+              </div>
+            }
+
+            <div class="attention-row__ids" [id]="'access-row-ids-' + index">
+              @if (item.accountId) {
+                <span>{{ t('accountLabel') }} <code data-testid="access-row-account">{{ item.accountId }}</code></span>
+              }
+              @if (item.shopId) {
+                <span>{{ t('shopLabel') }} <code data-testid="access-row-shop">{{ item.shopId }}</code></span>
+              }
+              @if (item.termId) {
+                <span>{{ t('termLabel') }} <code data-testid="access-row-term">{{ item.termId }}</code></span>
+              }
+              @if (item.affectedShopCount > 1) {
+                <span data-testid="access-row-shop-count">
+                  {{ t('affectedShops', { count: item.affectedShopCount }) }}
+                </span>
+              }
+              @if (item.itemKind === 'ReviewedRecovery') {
+                <span>{{ t('recoveryIdLabel') }} <code data-testid="access-row-recovery-id">{{ item.itemId }}</code></span>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li data-testid="access-attention-empty">{{ t('empty') }}</li>
+        }
+      </ul>
+
+      @if (page.nextCursor) {
+        <button
+          pButton
+          type="button"
+          data-testid="access-attention-more"
+          [disabled]="loadingMore()"
+          [attr.aria-busy]="loadingMore()"
+          (click)="more($any($event.currentTarget))"
+        >
+          {{ loadingMore() ? t('loadingMore') : t('more') }}
+        </button>
+      }
+    </section>
+  }
+</main>

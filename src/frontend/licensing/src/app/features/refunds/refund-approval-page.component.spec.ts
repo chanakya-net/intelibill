@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { RefundIntakeApi } from '../payments/refunds/refund-intake-api.service';
 import { RefundIntakePageComponent } from '../payments/refunds/refund-intake-page.component';
@@ -331,5 +333,36 @@ it('recovers the original key while scoped intake is unavailable', async () => {
   (await harness.take('GET', '/approvals/operations/' + original.operationKey)).flush(receipt(original.operationKey));
   await harness.shown('refund-approval-receipt');
   expect(harness.records.get(harness.key)).toEqual({ revision: 1 });
+  harness.http.verify();
+});
+
+it('localizes refund refusalMessage outcomes in hi-IN', async () => {
+  const harness = await open();
+  TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+  harness.update();
+  await reviewed(harness);
+  submitButton(harness)!.click();
+  (await harness.post('/approvals')).flush(
+    { code: 'Refund.AmountExceedsRemaining', remainingAmountPaise: 4000 },
+    { status: 409, statusText: 'Conflict' },
+  );
+  await vi.waitFor(() => {
+    harness.update();
+    const alert = harness.page.querySelector('[data-testid="refund-approval-error"]')?.textContent?.trim() ?? '';
+    expect(alert).toContain(hi.resolution.refunds.reasons.AmountExceedsRemaining);
+    expect(alert).toContain('₹40.00');
+    expect(alert).not.toContain('The approval was not recorded');
+    expect(alert).not.toContain('Remaining refundable');
+  });
+
+  // Unknown outcome refusal is also localized.
+  await reviewed(harness);
+  submitButton(harness)!.click();
+  (await harness.post('/approvals')).error(new ProgressEvent('error'));
+  await vi.waitFor(() => {
+    harness.update();
+    expect(harness.page.querySelector('[data-testid="refund-approval-error"]')?.textContent?.trim())
+      .toBe(hi.resolution.refunds.errors.unknownOutcome);
+  });
   harness.http.verify();
 });

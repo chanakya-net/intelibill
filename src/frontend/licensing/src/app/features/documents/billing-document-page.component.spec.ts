@@ -1,5 +1,8 @@
+import { TestBed } from '@angular/core/testing';
 import { convertToParamMap } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { MAX_PDF_BYTES, type InvoiceIntent } from './billing-document-file';
 import {
   account,
@@ -239,6 +242,82 @@ describe('accounting invoice attachment and supersession', () => {
     (await post(h, '')).flush({ code: 'BillingDocument.ContentInvalid' }, { status: 400, statusText: 'Bad Request' });
     await h.waitForText('Select a valid PDF.');
     expect(h.records.get(draftKey)).toEqual({ revision: 1 });
+    h.http.verify();
+  });
+
+  it('localizes heading, unresolved upload error, retry controls and saved confirmation in hi-IN', async () => {
+    const h = await open();
+    const upload = await confirm(h);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+    expect(h.page().querySelector('h1')?.textContent?.trim()).toBe(hi.resolution.documents.title);
+
+    upload.error(new ProgressEvent('network error'));
+    await h.waitForText(hi.resolution.documents.errors.unresolved);
+    expect(h.page().textContent).toContain(hi.resolution.documents.checkUpload);
+    expect(h.page().textContent).toContain(hi.resolution.documents.retryUpload);
+
+    click(h, hi.resolution.documents.retryUpload);
+    const retry = await post(h, '');
+    const v1 = savedVersion(session);
+    retry.flush(v1);
+    (await h.take('GET', path)).flush(view([v1]));
+    await h.waitForText(hi.resolution.documents.savedAttached);
+    expect(h.page().querySelector('[role="status"]')?.textContent?.trim()).toBe(hi.resolution.documents.savedAttached);
+    h.http.verify();
+  });
+
+  it('localizes attach fields, preview attestation checkbox and client-side validation errors in hi-IN', async () => {
+    const h = await open();
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+
+    const labels = [...h.page().querySelectorAll('form label')].map(el => el.textContent?.trim() ?? '');
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.invoicePdf);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuerName);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuerReference);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuedOn);
+
+    // Invalid filename client-side validation error must resolve from hi-IN dictionary.
+    review(h, bytes, '../invoice.pdf');
+    await h.waitForText(hi.resolution.documents.errors.invalidFileName);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.invalidFileName);
+
+    // Missing metadata client-side validation error must resolve from hi-IN dictionary.
+    const fileInput = h.page().querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: { item: () => ({ name: metadata.fileName, type: 'application/pdf', size: bytes.length, arrayBuffer: async () => Uint8Array.from(bytes).buffer }) },
+    });
+    h.page().querySelector<HTMLInputElement>('[name=issuerName]')!.value = '';
+    fileInput.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await h.waitForText(hi.resolution.documents.errors.missingMetadata);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.missingMetadata);
+
+    // Valid preview shows localized attestation checkbox accessible name and heading.
+    await vi.waitFor(() => { h.sync(); expect(h.page().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false); });
+    review(h);
+    (await post(h, '/preview')).flush({ ...view(), metadata, version: 1, previewDigest: 'b'.repeat(64) });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(h.page().querySelector('#invoice-preview-heading')?.textContent?.trim()).toBe(hi.resolution.documents.previewHeading);
+    });
+    const checkboxLabel = h.page().querySelector('input[type=checkbox]')!.closest('label')?.textContent?.trim() ?? '';
+    expect(checkboxLabel).toBe(hi.resolution.documents.confirmAttach);
+    h.http.verify();
+  });
+
+  it('localizes correction reason validation error and correction confirmation checkbox in hi-IN', async () => {
+    const v1 = savedVersion('99999999-9999-4999-8999-999999999991');
+    const h = await open(['billing'], [v1]);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+
+    click(h, hi.resolution.documents.supersedeAction);
+    h.sync();
+    submitCorrection(h, v2Metadata, v2Bytes, '   ');
+    await h.waitForText(hi.resolution.documents.errors.missingReason);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.missingReason);
     h.http.verify();
   });
 });

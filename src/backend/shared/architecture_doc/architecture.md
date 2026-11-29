@@ -38,7 +38,7 @@ Neither consumer's Domain project references a shared library.
 
 Namespace `Intelibill.Shared.Contracts.V1`. One file per integration area (entitlement snapshots,
 merchant billing delegation, checkout, capacity changes, coverage transfers/replacements, refunds,
-shop trials/closures, billing documents, and so on). Each area typically has:
+shop trials/closures, billing documents, licence notices, and so on). Each area typically has:
 
 - a static `*V1` class with the constants both sides must agree on: internal paths, body limits,
   action names, schema/policy versions, and pure validation helpers
