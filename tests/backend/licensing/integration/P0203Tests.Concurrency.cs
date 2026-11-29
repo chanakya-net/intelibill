@@ -75,9 +75,13 @@ public sealed partial class P0203Tests
         using var second = await two;
         Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.NotFound },
             new[] { first.StatusCode, second.StatusCode }.Order());
+        // The accepted invitation names the manager row granted with it, in the same instant.
         Assert.Equal(1L, await P0202Fixture.CountAsync(database, host.Fixture, """
-            SELECT count(*) FROM public.billing_account_invitations
-            WHERE revision = 2 AND sealed_proof IS NULL AND accepted_member_id IS NOT NULL AND octet_length(proof_hash) = 32
+            SELECT count(*) FROM public.billing_account_invitations i
+            JOIN public.billing_account_members m ON m.id = i.accepted_member_id AND m.account_id = i.account_id
+                AND m.merchant_user_id = i.invited_actor_id AND m.created_at = i.accepted_at
+            WHERE i.revision = 2 AND i.sealed_proof IS NULL AND octet_length(i.proof_hash) = 32
+                AND m.role = 2 AND m.status = 1 AND m.revision = 1
             """));
         Assert.Equal(1L, await P0202Fixture.CountAsync(database, host.Fixture, """
             SELECT count(*) FROM public.billing_invitation_audit WHERE action = 'Accepted' AND invitation_revision = 2
