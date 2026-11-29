@@ -33,7 +33,7 @@ internal sealed partial class CoverageReplacementExceptionStore
         {
             return CoverageReplacementExceptionErrors.Busy;
         }
-        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.CheckViolation)
+        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             return CoverageReplacementExceptionErrors.Changed;
         }

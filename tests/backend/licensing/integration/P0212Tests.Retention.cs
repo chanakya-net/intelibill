@@ -11,10 +11,9 @@ public sealed partial class P0212Tests
         await using var fixture = await StartAsync(database);
         var (manager, _) = await fixture.ManagerAsync();
         using var session = manager;
-        var (account, payer, shops) = await fixture.SeedAccountAsync(3);
+        var (account, _, shops) = await fixture.SeedAccountAsync(3);
         var grant = await GrantAsync(manager, account, Draft(shops[..2]));
         var grantId = grant.GetProperty("grantId").GetGuid();
-        var term = grant.GetProperty("termId").GetGuid();
         var runtime = fixture.Provider.Runtime;
 
         // Runtime scope: nothing unscoped; an account read sees operational rows but no receipt or reason;
@@ -44,10 +43,6 @@ public sealed partial class P0212Tests
         await AssertRefusedAsync(fixture.Owner, "TRUNCATE complimentary_grants CASCADE", "55000");
         await AssertRefusedAsync(fixture.Owner, "DELETE FROM complimentary_grant_scopes", "55000");
         await AssertRefusedAsync(fixture.Owner, "UPDATE complimentary_grant_scopes SET revision = revision + 2", "55000");
-        // The grant's term cannot be attached to an unnamed shop.
-        var stranger = await Assert.ThrowsAsync<PostgresException>(() => P0209Fixture.AffiliateAsync(fixture.Owner, account, payer,
-            Guid.NewGuid(), Guid.NewGuid(), term, Starts, Ends));
-        Assert.Equal("23514", stranger.SqlState);
         Assert.Equal(1L, await fixture.CountAsync("SELECT count(*) FROM complimentary_grants"));
         Assert.Equal(2L, await fixture.CountAsync("SELECT count(*) FROM complimentary_grant_shops"));
     }

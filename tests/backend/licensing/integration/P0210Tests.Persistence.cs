@@ -37,7 +37,7 @@ public sealed partial class P0210Tests
         Assert.True(JsonElement.DeepEquals(item.GetProperty("status"), expired));
         Assert.Equal(0L, await fixture.CountAsync("subscription_term_facts"));
         await AssertRetainedAsync(fixture);
-        await AssertTrialTermReservedAsync(fixture, owner, account, result, active.GetProperty("termId").GetGuid());
+        await AssertTrialTermReservedAsync(fixture, owner, account, active.GetProperty("termId").GetGuid());
     }
 
     [Fact]
@@ -88,15 +88,16 @@ public sealed partial class P0210Tests
         return term;
     }
 
-    private static async Task AssertTrialTermReservedAsync(P0210Fixture fixture, Merchant owner, Guid account,
-        ShopTrialOperationV1 result, Guid term)
+    private static async Task AssertTrialTermReservedAsync(P0210Fixture fixture, Merchant owner, Guid account, Guid term)
     {
         var listing = await ReadAsync(await owner.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/affiliations", UriKind.Relative)));
         Assert.Empty(listing.GetProperty("terms").EnumerateArray());
         var other = await SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var rejected = await Assert.ThrowsAsync<PostgresException>(() => AffiliateAsync(fixture.Hosts,
-            account, owner.UserId, other.ShopId, other.UserId, term, result.AcceptedAt, result.EndsAt));
-        Assert.Equal("23514", rejected.SqlState);
+        using var rejected = await owner.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations",
+            new { operationKey = Guid.NewGuid(), shopId = other.ShopId, withoutCoverage = false, termId = term });
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Equal("Billing.AffiliationConflict", await P0206Fixture.CodeAsync(rejected));
+        Assert.Equal(0L, await fixture.CountAsync($"shop_affiliation_requests WHERE term_id = '{term:D}'"));
     }
 
     private async Task AssertRetainedAsync(P0210Fixture fixture)

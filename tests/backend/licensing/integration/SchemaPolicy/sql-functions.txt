@@ -43,7 +43,6 @@ public.finish_entitlement_delivery
 public.finish_gateway_inbox_event
 public.finish_pending_payment
 public.finish_refund
-public.guard_shop_affiliation_before_increases
 public.issue_billing_ownership_transfer
 public.live_refund_session
 public.lock_billing_removal_target
