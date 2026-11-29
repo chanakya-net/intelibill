@@ -32,7 +32,6 @@ public.guard_trial_extension
 public.preserve_admin_invitation
 public.preserve_initial_admin_bootstrap
 public.protect_admin_recovery_evidence
-public.record_notice_email_event
 public.refuse_billing_account_evidence_loss
 public.refuse_billing_delegation_use_mutation
 public.refuse_catalogue_evidence_loss

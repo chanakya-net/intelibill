@@ -6,7 +6,6 @@ public.accept_billing_ownership_transfer
 public.access_attention_fact_rows
 public.access_attention_facts
 public.account_notification_billing_members
-public.advance_notice_email
 public.apply_confirmed_refund
 public.billing_inviter_is_current
 public.billing_money_fact_rows
@@ -34,6 +33,7 @@ public.coverage_transfer_participant_state
 public.coverage_transfer_party_terms
 public.coverage_transfer_permit_digest
 public.due_entitlement_verification
+public.due_notice_email_candidates
 public.due_notification_planning
 public.due_scheduled_capacity_reductions
 public.due_transfer_applications
@@ -50,7 +50,6 @@ public.lock_billing_removal_target
 public.lock_gateway_inbox_event
 public.lock_pending_payment
 public.lock_refund_receipt
-public.next_notice_email
 public.notification_planner_context
 public.original_transfer_blocker
 public.payment_confirmation_before_increases

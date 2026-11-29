@@ -241,6 +241,18 @@ transfer logic also reads these observations.
   threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
   recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
   Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
+- **Delivery leases** (`NotificationEmailDeliveryPolicy`, Domain): a claim leases a due delivery for 60 seconds
+  (expired lease first, then due retry, then pending); an expired `Sending` lease becomes `Uncertain` and an expired
+  lease at the fifth attempt `Failed`. Only the live lease token moves `Leased` to `Sending`, `Suppressed`, `Failed`
+  or `RetryPending`, and `Sending` to `SmtpAccepted`, `Uncertain`, `Failed` or `RetryPending`; a retry waits
+  `30 s * 2^(attempts-1)` and the fifth attempt fails instead. The policy also picks each history event's reason.
+  `NotificationEmailDeliveryStore` reads a batch of due delivery keys `(id, account_id)` from the read-only
+  `SECURITY DEFINER` `due_notice_email_candidates` (worker scope only, no other column), then for each candidate
+  sets that account in scope and locks it with `FOR UPDATE SKIP LOCKED` if it is still due, moving on when another
+  worker holds it. It updates only while id, account, token, state and live lease still match, and inserts the
+  `notification_email_events` row in the same transaction at the lease clock. The runtime may read, lock, change
+  and record history only with `app.notice_email_worker` and the planner context on and the delivery's billing
+  account in scope, never after an outcome, and records history only for a change its own transaction made.
 
 ### Provider reporting and attention queues (`Reporting`)
 
@@ -317,9 +329,8 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
   report or planner entry point that checks its caller, or an RLS helper). `SqlLogicPolicyTests`
   compares every trigger function and SQL function in a migrated database with
   `tests/backend/licensing/integration/SchemaPolicy/*.txt`, so a new one fails the build until it is
-  listed deliberately. Many baseline triggers, and the notice email delivery functions
-  (`next_notice_email`, `advance_notice_email`, `record_notice_email_event`), still hold rules or write
-  rows; they are being moved to C# and removed from those lists one by one.
+  listed deliberately. Many baseline triggers still hold rules or write rows; they are being moved to C# and
+  removed from those lists one by one. Notice email delivery has moved (see Delivery leases above).
 - **Lock timeouts**: `AddDatabaseLockTimeouts` from `Shared.Web` (section `DatabaseLocks`).
 - **Outbox**: outbound merchant deliveries use the shared leased HTTP outbox (`LeasedHttpOutbox`,
   `LeasedHttpDeliveryWorker`) on the licensing database.

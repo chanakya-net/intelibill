@@ -14,8 +14,7 @@ internal sealed class StandaloneProofEmail(
     NotificationEmailDeliveryStore store,
     NotificationDestinationProtector protector,
     IOptions<BillingEmailOptions> options,
-    [FromKeyedServices(SubscriptionStatusRegistration.ClockKey)] TimeProvider businessClock,
-    [FromKeyedServices(BillingNotificationWorker.LeaseClock)] TimeProvider leaseClock)
+    [FromKeyedServices(SubscriptionStatusRegistration.ClockKey)] TimeProvider businessClock)
 {
     private sealed record ProofRow(Guid ContactId, string ProtectedDestination, byte[] DestinationHash, string Locale,
         string ProtectedProof, byte[] VerificationTokenHash);
@@ -23,7 +22,7 @@ internal sealed class StandaloneProofEmail(
     internal async Task<MimeMessage?> PrepareAndMarkAsync(EmailLease lease, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await store.EnterAsync(lease.AccountId, leaseClock.GetUtcNow(), ct);
+        await store.EnterAsync(lease.AccountId, ct);
         await BillingAccountLock.TakeSharedAsync(db, lease.AccountId, ct);
         var rows = await db.Database.SqlQuery<ProofRow>($"""
             SELECT c.id AS contact_id, c.protected_destination, c.destination_hash, c.locale, d.protected_proof, c.verification_token_hash
