@@ -1,90 +1,92 @@
-<div class="summary-box flex-1">
+<div class="summary-box">
   @if (recordedCost !== null && !loading) {
     <div class="checkout-economics" data-testid="checkout-economics">
       <dl class="checkout-economics__metrics">
         <div class="checkout-economics__row">
           <dt>{{ 'sales.profitLoss.economics.netSales' | transloco }}</dt>
-          <dd>{{ preview?.totalTaxableAmount | localeMoney }}</dd>
+          <dd class="ib-num">{{ preview?.totalTaxableAmount | localeMoney }}</dd>
         </div>
         <div class="checkout-economics__row">
           <dt>{{ 'sales.profitLoss.economics.cogs' | transloco }}</dt>
-          <dd>{{ recordedCost | localeMoney }}</dd>
+          <dd class="ib-num">{{ recordedCost | localeMoney }}</dd>
         </div>
         <div
           class="checkout-economics__row checkout-economics__profit"
           [class.checkout-economics__profit--negative]="(grossProfit ?? 0) < 0"
         >
           <dt>{{ 'sales.profitLoss.economics.trading' | transloco }}</dt>
-          <dd>{{ grossProfit | localeMoney }}</dd>
+          <dd class="ib-num">{{ grossProfit | localeMoney }}</dd>
         </div>
       </dl>
       <p class="checkout-economics__note">
-        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <svg lucideInfo [size]="14" aria-hidden="true" />
         <span>{{ 'sales.profitLoss.economics.basis' | transloco }}</span>
       </p>
     </div>
   }
 
-  <div class="flex justify-between text-sm text-slate-600">
+  <div class="summary-line">
     <span>{{ 'sales.newSale.subtotal' | transloco }}</span>
-    <span>{{ computedSubtotal | localeMoney }}</span>
+    <span class="ib-num">{{ computedSubtotal | localeMoney }}</span>
   </div>
-  <div class="flex justify-between text-sm text-slate-500">
+  <div class="summary-line summary-line--muted">
     <span>{{ 'sales.newSale.tax' | transloco }}</span>
-    <span>{{ totalTaxAmount | localeMoney }}</span>
+    <span class="ib-num">{{ totalTaxAmount | localeMoney }}</span>
   </div>
 
-  <div class="sale-discount-row mt-2">
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 flex-wrap">
+  <div class="sale-discount-row">
+    <div class="sale-discount-header">
+      <div class="sale-discount-tags">
         @if (configuredSaleDiscountPercent !== null) {
-          <p-tag
-            severity="info"
-            [value]="
+          <ib-tag tone="info">
+            {{
               'sales.newSale.discounts.configuredSalePercent'
                 | transloco: { percent: configuredSaleDiscountPercent }
-            "
-          />
+            }}
+          </ib-tag>
         }
 
         @if (saleDiscountType !== 0 && saleDiscountValue > 0) {
-          <p-tag
-            severity="secondary"
-            [value]="
+          <ib-tag tone="neutral">
+            {{
               saleDiscountType === 1
                 ? ('sales.newSale.discounts.instantPercent'
                   | transloco: { value: saleDiscountValue })
                 : ('sales.newSale.discounts.instantFlat'
                   | transloco: { value: (saleDiscountValue | number: '1.0-2') })
-            "
-          />
+            }}
+          </ib-tag>
         }
       </div>
 
-      <p-button
-        size="small"
-        severity="secondary"
-        [text]="true"
-        icon="pi pi-pencil"
-        [label]="'sales.newSale.discounts.editSale' | transloco"
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="sm"
         [disabled]="loading || !isDiscountEditorEnabled()"
         (click)="toggleEditor()"
-      />
+      >
+        <svg lucidePencil [size]="14" aria-hidden="true" />
+        <span>{{ 'sales.newSale.discounts.editSale' | transloco }}</span>
+      </button>
     </div>
 
     @if (preview !== null && !isSaleDiscountEligible) {
-      <p class="text-xs text-slate-500 mt-1">
+      <p class="summary-hint">
         {{ 'sales.newSale.discounts.saleNotEligible' | transloco }}
       </p>
     }
 
     @if (isDiscountEditorOpen) {
-      <div class="discount-editor mt-2">
+      <div class="discount-editor">
         <label
+          class="ib-label"
           [id]="controlPrefix + '-discount-type-label'"
           [for]="controlPrefix + '-discount-type'"
-          >{{ 'sales.newSale.discounts.editSale' | transloco }}</label
         >
+          {{ 'sales.newSale.discounts.editSale' | transloco }}
+        </label>
         <p-select
           [inputId]="controlPrefix + '-discount-type'"
           [ariaLabelledBy]="controlPrefix + '-discount-type-label'"
@@ -104,9 +106,9 @@
           </ng-template>
         </p-select>
 
-        <label [for]="controlPrefix + '-discount-value'">{{
-          'sales.newSale.discounts.value' | transloco
-        }}</label>
+        <label class="ib-label" [for]="controlPrefix + '-discount-value'">
+          {{ 'sales.newSale.discounts.value' | transloco }}
+        </label>
         <p-inputNumber
           [inputId]="controlPrefix + '-discount-value'"
           [ariaDescribedBy]="saleDiscountError ? controlPrefix + '-discount-error' : undefined"
@@ -124,36 +126,43 @@
     }
 
     @if (saleDiscountError) {
-      <p class="error-hint mt-1" [id]="controlPrefix + '-discount-error'">
+      <p class="error-hint" [id]="controlPrefix + '-discount-error'">
         {{ saleDiscountError | transloco }}
       </p>
     }
   </div>
 
   @if (totalDiscountAmount > 0) {
-    <div class="flex justify-between text-sm text-emerald-700">
+    <div class="summary-line summary-line--discount">
       <span>{{ 'sales.invoice.discount' | transloco }}</span>
-      <span>-{{ totalDiscountAmount | localeMoney }}</span>
+      <span class="ib-num">-{{ totalDiscountAmount | localeMoney }}</span>
     </div>
   }
 
-  <div
-    class="flex justify-between font-bold text-lg text-orange-600 border-t border-orange-100 mt-1 pt-1"
-  >
+  <div class="summary-total">
     <span>{{ 'sales.newSale.totalDue' | transloco }}</span>
-    <span>{{ totalAmount | localeMoney }}</span>
+    <span class="summary-total__amount ib-num">{{ totalAmount | localeMoney }}</span>
   </div>
 
   <div class="record-sale-action">
-    <p-button
-      [label]="'sales.newSale.recordSale' | transloco"
-      icon="pi pi-check"
-      [disabled]="cartLength === 0 || isSubmitting || tradingBlocked"
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      size="lg"
+      class="record-sale-btn"
       [loading]="isSubmitting"
+      [disabled]="cartLength === 0 || isSubmitting || tradingBlocked"
       (click)="onSubmit()"
-      size="large"
-      styleClass="w-full"
-    />
+    >
+      @if (isSubmitting) {
+        <span class="ib-spinner" aria-hidden="true"></span>
+      } @else {
+        <svg lucideCheck [size]="18" aria-hidden="true" />
+      }
+      <span>{{ 'sales.newSale.recordSale' | transloco }}</span>
+      <ib-kbd [keys]="submitShortcutKeys" />
+    </button>
   </div>
 
   <p class="settled-total-status" role="status" aria-live="polite" aria-atomic="true">
@@ -163,9 +172,9 @@
   </p>
 
   @if (balanceDue > 0) {
-    <div class="flex justify-between text-sm text-slate-600 mt-1">
+    <div class="summary-line summary-line--balance">
       <span>{{ 'sales.newSale.balanceDue' | transloco }}</span>
-      <span>{{ balanceDue | localeMoney }}</span>
+      <span class="ib-num">{{ balanceDue | localeMoney }}</span>
     </div>
   }
 </div>

@@ -5,6 +5,7 @@ import { SaleCancellationRecordComponent } from './sale-cancellation-record.comp
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   Input,
@@ -54,6 +55,7 @@ const PX_TO_MM = 25.4 / 96;
   ],
   templateUrl: './sale-invoice-thermal.component.html',
   styleUrl: './sale-invoice-thermal.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
   private readonly transloco = inject(TranslocoService);

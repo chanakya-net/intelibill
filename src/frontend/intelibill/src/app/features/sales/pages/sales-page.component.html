@@ -1,81 +1,106 @@
 <section class="sales-ledger-page">
-  <header class="sales-history-hero">
-    <p class="eyebrow">{{ 'sales.history.eyebrow' | transloco }}</p>
-    <h1>{{ 'sales.history.title' | transloco }}</h1>
-    <p class="subtitle">{{ 'sales.history.subtitle' | transloco }}</p>
-  </header>
+  <ib-page-header
+    [eyebrow]="'sales.history.eyebrow' | transloco"
+    [title]="'sales.history.title' | transloco"
+    [subtitle]="'sales.history.subtitle' | transloco"
+  >
+    <div ibHeaderActions class="sales-header-actions">
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        [disabled]="isLoading()"
+        (click)="refreshAfterCancellation()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+      <a ibButton variant="primary" size="sm" routerLink="/sales/new">
+        <svg lucidePlus [size]="15" aria-hidden="true" />
+        <span>{{ 'shell.newSale' | transloco }}</span>
+        <ib-kbd keys="N" />
+      </a>
+    </div>
+  </ib-page-header>
 
   <div class="kpi-row">
-    <div class="kpi-card">
-      <p class="kpi-label">{{ 'sales.history.kpi.periodSales' | transloco }}</p>
-      <p class="kpi-value">{{ salesHistorySummary()?.periodSales ?? 0 | localeMoney }}</p>
+    <div class="ib-kpi kpi-card">
+      <p class="ib-kpi__label kpi-label">{{ 'sales.history.kpi.periodSales' | transloco }}</p>
+      <p class="ib-kpi__value kpi-value ib-num">
+        {{ salesHistorySummary()?.periodSales ?? 0 | localeMoney }}
+      </p>
     </div>
-    <div class="kpi-card">
-      <p class="kpi-label">{{ 'sales.history.kpi.invoices' | transloco }}</p>
-      <p class="kpi-value">{{ salesHistorySummary()?.invoiceCount ?? 0 | number }}</p>
+    <div class="ib-kpi kpi-card">
+      <p class="ib-kpi__label kpi-label">{{ 'sales.history.kpi.invoices' | transloco }}</p>
+      <p class="ib-kpi__value kpi-value ib-num">
+        {{ salesHistorySummary()?.invoiceCount ?? 0 | number }}
+      </p>
     </div>
-    <div class="kpi-card">
-      <p class="kpi-label">{{ 'sales.history.kpi.refunds' | transloco }}</p>
-      <p class="kpi-value">{{ salesHistorySummary()?.refundAmount ?? 0 | localeMoney }}</p>
+    <div class="ib-kpi kpi-card">
+      <p class="ib-kpi__label kpi-label">{{ 'sales.history.kpi.refunds' | transloco }}</p>
+      <p class="ib-kpi__value kpi-value ib-num">
+        {{ salesHistorySummary()?.refundAmount ?? 0 | localeMoney }}
+      </p>
     </div>
   </div>
 
   @if (serverError()) {
-    <p class="error" role="alert">
+    <p class="ib-error-banner error" role="alert">
       {{ serverError() | transloco: localizedError()?.params ?? {} }}
     </p>
   }
 
   @if (hasOfflineQueueStatus()) {
     <section
-      class="offline-queue-status"
+      class="ib-panel offline-queue-status"
       [attr.aria-label]="'sales.history.offlineQueue.ariaLabel' | transloco"
     >
       <div class="offline-queue-status-header">
         <div>
-          <p class="offline-queue-eyebrow">
-            {{ 'sales.history.offlineQueue.eyebrow' | transloco }}
-          </p>
-          <h2>{{ 'sales.history.offlineQueue.title' | transloco }}</h2>
+          <p class="ib-eyebrow">{{ 'sales.history.offlineQueue.eyebrow' | transloco }}</p>
+          <h2 class="ib-panel__title">{{ 'sales.history.offlineQueue.title' | transloco }}</h2>
         </div>
         <div class="offline-queue-actions">
           <a class="offline-console-link" routerLink="/sales/offline-reconciliation">
-            <i class="pi pi-sync" aria-hidden="true"></i>
-            {{ 'sales.history.offlineQueue.openConsole' | transloco }}
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            <span>{{ 'sales.history.offlineQueue.openConsole' | transloco }}</span>
           </a>
-          <p-button
-            icon="pi pi-refresh"
-            [label]="'sales.history.offlineQueue.retry' | transloco"
-            [outlined]="true"
-            severity="secondary"
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="sm"
             [loading]="isRetryingOfflineQueue()"
             [disabled]="offlineQueueCounts().pending + offlineQueueCounts().failed === 0"
             (click)="onRetryOfflineQueue()"
-          />
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            <span>{{ 'sales.history.offlineQueue.retry' | transloco }}</span>
+          </button>
         </div>
       </div>
+
       <div class="offline-queue-counts">
-        <span class="offline-queue-chip pending"
-          >{{ 'sales.history.offlineQueue.pending' | transloco }}
-          {{ offlineQueueCounts().pending }}</span
-        >
-        <span class="offline-queue-chip syncing"
-          >{{ 'sales.history.offlineQueue.syncing' | transloco }}
-          {{ offlineQueueCounts().syncing }}</span
-        >
-        <span class="offline-queue-chip failed"
-          >{{ 'sales.history.offlineQueue.failed' | transloco }}
-          {{ offlineQueueCounts().failed }}</span
-        >
-        <span class="offline-queue-chip warning"
-          >{{ 'sales.history.offlineQueue.warnings' | transloco }}
-          {{ offlineQueueCounts().warning }}</span
-        >
-        <span class="offline-queue-chip review"
-          >{{ 'sales.history.offlineQueue.needsReview' | transloco }}
-          {{ offlineQueueCounts().needsReview }}</span
-        >
+        <ib-tag tone="warn" class="ib-num">
+          {{ 'sales.history.offlineQueue.pending' | transloco }} {{ offlineQueueCounts().pending }}
+        </ib-tag>
+        <ib-tag tone="info" class="ib-num">
+          {{ 'sales.history.offlineQueue.syncing' | transloco }} {{ offlineQueueCounts().syncing }}
+        </ib-tag>
+        <ib-tag tone="danger" class="ib-num">
+          {{ 'sales.history.offlineQueue.failed' | transloco }} {{ offlineQueueCounts().failed }}
+        </ib-tag>
+        <ib-tag tone="warn" class="ib-num">
+          {{ 'sales.history.offlineQueue.warnings' | transloco }} {{ offlineQueueCounts().warning }}
+        </ib-tag>
+        <ib-tag tone="primary" class="ib-num">
+          {{ 'sales.history.offlineQueue.needsReview' | transloco }}
+          {{ offlineQueueCounts().needsReview }}
+        </ib-tag>
       </div>
+
       @if (offlineReviewSales().length > 0) {
         <div class="offline-review">
           <h3 class="offline-review-title">
@@ -163,9 +188,9 @@
         </div>
 
         <div class="control-group">
-          <label class="control-label">{{
-            'sales.history.controls.reportLevel' | transloco
-          }}</label>
+          <label class="control-label">
+            {{ 'sales.history.controls.reportLevel' | transloco }}
+          </label>
           <p-select
             [ngModel]="reportLevel()"
             (ngModelChange)="reportLevel.set($event)"
@@ -212,166 +237,176 @@
 
       <div class="search-actions">
         <button
-          pButton
           type="button"
+          ibButton
+          variant="outline"
+          size="sm"
           class="clear-filters-btn"
-          outlined="true"
-          severity="secondary"
-          [label]="'sales.history.controls.clearFilters' | transloco"
           [disabled]="isLoading()"
           (click)="clearFilters()"
-        ></button>
+        >
+          {{ 'sales.history.controls.clearFilters' | transloco }}
+        </button>
 
-        <p-iconfield iconPosition="left" class="search-field">
-          <p-inputicon><i class="pi pi-search"></i></p-inputicon>
+        <div class="search-field">
+          <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
           <input
-            pInputText
+            class="ib-input search-field__input"
             type="text"
             [ngModel]="searchValue()"
             (ngModelChange)="searchValue.set($event)"
             [placeholder]="'sales.history.controls.searchPlaceholder' | transloco"
             [disabled]="isLoading()"
           />
-        </p-iconfield>
+          <ib-kbd keys="/" class="search-field__kbd" />
+        </div>
       </div>
     </div>
 
     <div class="table-wrap" tabindex="0">
       @if (localizedError()?.correlationId; as reference) {
-        <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
+        <p class="error-reference">
+          {{ 'apiErrors.supportReference' | transloco: { reference } }}
+        </p>
       }
 
       @if (isLoading()) {
-        <p-table [value]="[1, 2, 3, 4, 5]" class="p-datatable-sm ledger-table">
-          <ng-template pTemplate="header">
+        <table class="ib-table ledger-table">
+          <thead>
             <tr>
               <th>{{ 'sales.history.invoiceNumber' | transloco }}</th>
               <th class="col-customer">{{ 'sales.history.customer' | transloco }}</th>
               <th class="col-date">{{ 'sales.history.date' | transloco }}</th>
               <th class="col-status">{{ 'sales.history.controls.status' | transloco }}</th>
-              <th class="col-amount">{{ 'sales.history.total' | transloco }}</th>
+              <th class="col-amount ib-table__num">{{ 'sales.history.total' | transloco }}</th>
             </tr>
-          </ng-template>
-          <ng-template pTemplate="body">
-            <tr>
-              <td><p-skeleton width="10rem" /></td>
-              <td class="col-customer"><p-skeleton width="12rem" /></td>
-              <td class="col-date"><p-skeleton width="9rem" /></td>
-              <td class="col-status"><p-skeleton width="6rem" height="1.4rem" /></td>
-              <td class="col-amount"><p-skeleton width="12rem" /></td>
-            </tr>
-          </ng-template>
-        </p-table>
+          </thead>
+          <tbody>
+            @for (row of skeletonRows; track row) {
+              <tr>
+                <td><p-skeleton width="10rem" /></td>
+                <td class="col-customer"><p-skeleton width="12rem" /></td>
+                <td class="col-date"><p-skeleton width="9rem" /></td>
+                <td class="col-status"><p-skeleton width="6rem" height="1.4rem" /></td>
+                <td class="col-amount"><p-skeleton width="10rem" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
       } @else {
-        <p-table [value]="tableSales()" class="p-datatable-sm ledger-table" [rowHover]="true">
-          <ng-template pTemplate="header">
+        <table class="ib-table ledger-table">
+          <thead>
             <tr>
               <th>{{ 'sales.history.invoiceNumber' | transloco }}</th>
               <th class="col-customer">{{ 'sales.history.customer' | transloco }}</th>
               <th class="col-date">{{ 'sales.history.date' | transloco }}</th>
               <th class="col-status">{{ 'sales.history.controls.status' | transloco }}</th>
-              <th class="col-amount">{{ 'sales.history.total' | transloco }}</th>
+              <th class="col-amount ib-table__num">{{ 'sales.history.total' | transloco }}</th>
             </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-sale>
-            <tr>
-              <td class="invoice-cell">
-                <div class="invoice-main">
-                  {{ sale.invoiceNumber }}
-                  @if (sale.cancellationReference) {
-                    <small class="block"
-                      >{{ sale.cancellationReference }} ·
-                      {{ sale.cancelledAt | localeInstant }}</small
-                    >
-                  }
-                </div>
-                <div class="invoice-sub">
-                  <p-tag
-                    [severity]="paymentMethodSeverity(sale.paymentMethod)"
-                    [value]="paymentMethodLabelKey(sale.paymentMethod) | transloco"
-                  />
-                  <span class="sep">•</span>
-                  <span>{{ sale.itemCount }} {{ 'sales.history.items' | transloco }}</span>
-                  @if (sale.returnNumbers.length > 0) {
-                    <span class="sep">•</span>
-                    <span class="returns">{{ sale.returnNumbers.join(', ') }}</span>
-                  }
-                </div>
-              </td>
-              <td class="col-customer">
-                {{ sale.customerName ?? ('sales.history.walkIn' | transloco) }}
-                @if (sale.customerPhone) {
-                  <div class="muted">{{ sale.customerPhone }}</div>
-                }
-              </td>
-              <td class="col-date">{{ sale.soldAt | localeInstant }}</td>
-              <td class="col-status">
-                <p-tag
-                  [severity]="statusSeverity(sale.status)"
-                  [value]="statusLabelKey(sale.status) | transloco"
-                />
-              </td>
-              <td class="col-amount amount-cell">
-                <div class="amount-action-row">
-                  <div>
-                    <div class="amount-main">{{ sale.totalAmount | localeMoney }}</div>
-                    @if (sale.status === 'partiallyPaid' && sale.dueAmount > 0) {
-                      <div class="amount-sub">
-                        {{ 'sales.history.amount.due' | transloco }}:
-                        {{ sale.dueAmount | localeMoney }}
-                      </div>
-                    }
-                    @if (
-                      (sale.status === 'refunded' || sale.status === 'returned') &&
-                      sale.refundAmount > 0
-                    ) {
-                      <div class="amount-sub negative">
-                        {{ 'sales.history.amount.refund' | transloco }}:
-                        {{ sale.refundAmount | localeMoney }}
-                      </div>
-                    }
-                    @if (sale.creditNoteAppliedAmount > 0) {
-                      <div class="amount-sub credit-note">
-                        {{ 'sales.history.amount.creditNoteApplied' | transloco }}:
-                        {{ sale.creditNoteAppliedAmount | localeMoney }}
-                      </div>
-                    }
-                  </div>
-                  <p-button
-                    type="button"
-                    styleClass="receipt-btn"
-                    [label]="'sales.history.actions.viewReceipt' | transloco"
-                    icon="pi pi-arrow-right"
-                    iconPos="right"
-                    [link]="true"
-                    severity="secondary"
-                    (onClick)="onViewSale(sale)"
-                  />
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td colspan="5" class="empty-cell">
-                <div class="empty-state">
-                  <i class="pi pi-receipt empty-icon"></i>
-                  <div>
-                    <div class="empty-title">{{ 'sales.history.noSales' | transloco }}</div>
-                    <div class="empty-subtitle">
+          </thead>
+          <tbody>
+            @if (tableSales().length === 0) {
+              <tr>
+                <td colspan="5" class="empty-cell">
+                  <div class="empty-state ib-empty">
+                    <span class="ib-empty__icon" aria-hidden="true">
+                      <svg lucideReceipt [size]="24" />
+                    </span>
+                    <div class="ib-empty__title">{{ 'sales.history.noSales' | transloco }}</div>
+                    <div class="ib-empty__desc">
                       {{ 'sales.history.noSalesDescription' | transloco }}
                     </div>
                   </div>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+                </td>
+              </tr>
+            } @else {
+              @for (sale of tableSales(); track sale.saleId) {
+                <tr>
+                  <td class="invoice-cell">
+                    <div class="invoice-main">
+                      {{ sale.invoiceNumber }}
+                      @if (sale.cancellationReference) {
+                        <small class="invoice-cancel-meta">
+                          {{ sale.cancellationReference }} ·
+                          {{ sale.cancelledAt | localeInstant }}
+                        </small>
+                      }
+                    </div>
+                    <div class="invoice-sub">
+                      <ib-tag [tone]="paymentMethodTone(sale.paymentMethod)">
+                        {{ paymentMethodLabelKey(sale.paymentMethod) | transloco }}
+                      </ib-tag>
+                      <span class="sep" aria-hidden="true">•</span>
+                      <span class="ib-num">
+                        {{ sale.itemCount }} {{ 'sales.history.items' | transloco }}
+                      </span>
+                      @if (sale.returnNumbers.length > 0) {
+                        <span class="sep" aria-hidden="true">•</span>
+                        <span class="returns">{{ sale.returnNumbers.join(', ') }}</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="col-customer">
+                    <div>{{ sale.customerName ?? ('sales.history.walkIn' | transloco) }}</div>
+                    @if (sale.customerPhone) {
+                      <div class="muted ib-num">{{ sale.customerPhone }}</div>
+                    }
+                  </td>
+                  <td class="col-date ib-num">{{ sale.soldAt | localeInstant }}</td>
+                  <td class="col-status">
+                    <ib-tag [tone]="statusTone(sale.status)">
+                      {{ statusLabelKey(sale.status) | transloco }}
+                    </ib-tag>
+                  </td>
+                  <td class="col-amount amount-cell">
+                    <div class="amount-action-row">
+                      <div>
+                        <div class="amount-main ib-num">{{ sale.totalAmount | localeMoney }}</div>
+                        @if (sale.status === 'partiallyPaid' && sale.dueAmount > 0) {
+                          <div class="amount-sub ib-num">
+                            {{ 'sales.history.amount.due' | transloco }}:
+                            {{ sale.dueAmount | localeMoney }}
+                          </div>
+                        }
+                        @if (
+                          (sale.status === 'refunded' || sale.status === 'returned') &&
+                          sale.refundAmount > 0
+                        ) {
+                          <div class="amount-sub negative ib-num">
+                            {{ 'sales.history.amount.refund' | transloco }}:
+                            {{ sale.refundAmount | localeMoney }}
+                          </div>
+                        }
+                        @if (sale.creditNoteAppliedAmount > 0) {
+                          <div class="amount-sub credit-note ib-num">
+                            {{ 'sales.history.amount.creditNoteApplied' | transloco }}:
+                            {{ sale.creditNoteAppliedAmount | localeMoney }}
+                          </div>
+                        }
+                      </div>
+                      <button
+                        type="button"
+                        ibButton
+                        variant="ghost"
+                        size="sm"
+                        class="receipt-btn"
+                        (click)="onViewSale(sale)"
+                      >
+                        <span>{{ 'sales.history.actions.viewReceipt' | transloco }}</span>
+                        <svg lucideArrowRight [size]="15" class="pi-arrow-right" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
       }
     </div>
 
-    <footer class="pagination-bar">
-      <div class="showing">
+    <footer class="pagination-bar ib-pagination">
+      <div class="showing ib-num">
         {{
           'sales.history.pagination.showing'
             | transloco
@@ -394,18 +429,19 @@
 
       <nav class="pager" [attr.aria-label]="'sales.history.pagination.ariaLabel' | transloco">
         <button
-          pButton
           type="button"
-          outlined="true"
-          severity="secondary"
-          icon="pi pi-chevron-left"
+          ibButton
+          variant="outline"
+          size="icon"
           class="pager-btn"
           [disabled]="pageNumber() === 1"
           (click)="onPageChange(pageNumber() - 1)"
           [attr.aria-label]="'sales.history.pagination.prev' | transloco"
-        ></button>
+        >
+          <svg lucideChevronLeft [size]="16" aria-hidden="true" />
+        </button>
 
-        <div class="page-status">
+        <div class="page-status ib-num">
           {{
             'sales.history.pagination.pageStatus'
               | transloco: { page: pageNumber(), totalPages: totalPages() }
@@ -419,7 +455,7 @@
             } @else {
               <button
                 type="button"
-                class="page-btn"
+                class="page-btn ib-num"
                 [class.active]="item === pageNumber()"
                 (click)="onPageChange(item)"
                 [attr.aria-label]="'sales.history.pagination.page' | transloco: { page: item }"
@@ -431,25 +467,27 @@
         </div>
 
         <button
-          pButton
           type="button"
-          outlined="true"
-          severity="secondary"
-          icon="pi pi-chevron-right"
+          ibButton
+          variant="outline"
+          size="icon"
           class="pager-btn"
           [disabled]="pageNumber() >= totalPages()"
           (click)="onPageChange(pageNumber() + 1)"
           [attr.aria-label]="'sales.history.pagination.next' | transloco"
-        ></button>
+        >
+          <svg lucideChevronRight [size]="16" aria-hidden="true" />
+        </button>
       </nav>
     </footer>
   </section>
 
-  <p class="text-sm">
+  <p class="cancellation-summary ib-num">
     {{ 'sales.cancellation.summary' | transloco }}:
     {{ salesHistorySummary()?.cancellationAmount ?? 0 | localeMoney }}
     · {{ salesHistorySummary()?.cancellationCount ?? 0 }}
   </p>
+
   <app-sale-detail-overlay
     (cancellationCompleted)="refreshAfterCancellation()"
     [visible]="showDetailOverlay()"

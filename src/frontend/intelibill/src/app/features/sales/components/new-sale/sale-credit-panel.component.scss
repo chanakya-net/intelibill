@@ -1,0 +1,55 @@
+.credit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+  font-size: 0.78rem;
+  color: var(--ib-ink);
+}
+
+.credit-panel__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.credit-panel__policy {
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.credit-panel__balance {
+  color: var(--ib-muted);
+}
+
+.credit-panel__danger {
+  color: var(--ib-danger-fg);
+  font-weight: 600;
+}
+
+.credit-panel__success {
+  color: var(--ib-success-fg);
+  font-weight: 600;
+}
+
+.credit-panel__approved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.credit-panel__override {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.credit-panel__reason {
+  flex: 1 1 11rem;
+}

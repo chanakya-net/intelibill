@@ -1,0 +1,36 @@
+.customer-fields {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.customer-field {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+}
+
+.customer-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.customer-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ib-muted);
+}
+
+.customer-status {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ib-muted);
+}
+
+.customer-status--error,
+.error-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ib-danger-fg);
+}

@@ -3,7 +3,7 @@ import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-da
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { SALE_RETURN_CONDITIONS } from '../services/sale.models';
 import type {
@@ -40,6 +40,7 @@ import {
   ],
   templateUrl: './sale-invoice-a4.component.html',
   styleUrl: './sale-invoice-a4.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleInvoiceA4Component {
   private readonly transloco = inject(TranslocoService);

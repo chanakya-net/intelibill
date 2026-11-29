@@ -1,0 +1,42 @@
+@if (cancellation; as c) {
+  <section class="sale-cancellation-record">
+    <strong class="sale-cancellation-record__title">
+      {{ 'sales.cancellation.cancelled' | transloco }} · {{ c.reference }}
+    </strong>
+    <p>
+      {{ 'sales.cancellation.original' | transloco }}: {{ c.originalInvoiceNumber }} ·
+      {{ c.originalBusinessDate }}
+    </p>
+    <p>
+      {{ 'sales.cancellation.postingDate' | transloco }}: {{ c.businessDate }} ·
+      {{ cancellationTime(c) }} ({{ c.businessTimeZoneId }})
+    </p>
+    <p>{{ c.seller.legalName }} · {{ c.seller.address }}</p>
+    <p>{{ c.buyer.name }}</p>
+    <p>{{ 'sales.cancellation.reasonLabel' | transloco }}: {{ c.reason }}</p>
+    @for (line of c.lines; track line.id) {
+      <p class="ib-num">
+        {{ line.description }} · {{ line.quantity | number: '1.0-3' }} {{ line.uqc }}
+      </p>
+      @if ((line.quarantinedQuantity ?? 0) > 0) {
+        <p class="ib-num">
+          {{ 'expiry.quarantine' | transloco }}: {{ line.quarantinedQuantity }}
+        </p>
+      }
+    }
+    <p class="ib-num">
+      {{ 'sales.cancellation.total' | transloco }}: {{ c.totalAmount | currency: 'INR' }}
+    </p>
+    <p class="ib-num">
+      {{ 'sales.cancellation.dueReduction' | transloco }}:
+      {{ c.dueReductionAmount | currency: 'INR' }}
+    </p>
+    @if (c.cashRefundAmount > 0) {
+      <p class="ib-num">
+        {{ 'sales.cancellation.cashRefund' | transloco }}:
+        {{ c.cashRefundAmount | currency: 'INR' }}
+      </p>
+    }
+    <p class="sale-cancellation-record__disclaimer">{{ disclaimer(c) }}</p>
+  </section>
+}

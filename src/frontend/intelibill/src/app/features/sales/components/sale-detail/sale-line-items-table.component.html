@@ -3,7 +3,7 @@
     <section class="sale-lines-section">
       <header class="sale-lines-heading">
         <h3>{{ section.title }}</h3>
-        <span>
+        <span class="ib-num">
           {{ section.summary }} ·
           {{ getSectionTotal(section.items) | currency: currency : 'symbol' : '1.2-2' }}
         </span>
@@ -11,9 +11,9 @@
 
       <div class="sale-lines-table" role="table">
         <div class="sale-lines-row sale-lines-row-head" role="row">
-          <span role="columnheader">{{
-            (section.kind === 'goods' ? 'inventory.product' : 'services.title') | transloco
-          }}</span>
+          <span role="columnheader">
+            {{ (section.kind === 'goods' ? 'inventory.product' : 'services.title') | transloco }}
+          </span>
           <span role="columnheader">{{ 'services.hsnSac' | transloco }}</span>
           <span role="columnheader">{{ 'sales.detail.qty' | transloco }}</span>
           <span role="columnheader">{{ 'sales.detail.pricePerUnit' | transloco }}</span>
@@ -26,20 +26,22 @@
           <div class="sale-lines-row" [class.is-returned]="isFullyReturned(item)" role="row">
             <div class="sale-lines-product" role="cell">
               <strong>{{ item.itemName || ('sales.detail.unknownItem' | transloco) }}</strong>
-              <span>{{
-                item.lineCode ||
-                  ((section.kind === 'goods'
-                    ? 'sales.detail.goodsSale'
-                    : 'sales.detail.serviceSale'
-                  ) | transloco)
-              }}</span>
+              <span>
+                {{
+                  item.lineCode ||
+                    ((section.kind === 'goods'
+                      ? 'sales.detail.goodsSale'
+                      : 'sales.detail.serviceSale'
+                    ) | transloco)
+                }}
+              </span>
             </div>
-            <span role="cell">{{ getLineCode(item) }}</span>
-            <span role="cell">{{ item.quantity }}</span>
-            <span role="cell">{{
-              getUnitSubtotal(item) | currency: currency : 'symbol' : '1.2-2'
-            }}</span>
-            <span class="sale-lines-tax" role="cell">
+            <span class="sale-lines-code" role="cell">{{ getLineCode(item) }}</span>
+            <span class="ib-num" role="cell">{{ item.quantity }}</span>
+            <span class="ib-num" role="cell">
+              {{ getUnitSubtotal(item) | currency: currency : 'symbol' : '1.2-2' }}
+            </span>
+            <span class="sale-lines-tax ib-num" role="cell">
               {{ getLineTaxAmount(item) | currency: currency : 'symbol' : '1.2-2' }}
               <small>{{ item.taxRatePercent | number: '1.0-2' }}%</small>
             </span>
@@ -48,7 +50,7 @@
                 {{ (isReturnable(item) ? 'suppliers.yes' : 'suppliers.no') | transloco }}
               </span>
             </span>
-            <span class="sale-lines-total" role="cell">
+            <span class="sale-lines-total ib-num" role="cell">
               {{ getLineTotal(item) | currency: currency : 'symbol' : '1.2-2' }}
               @if (item.savingsAmount > 0) {
                 <small>-{{ item.savingsAmount | currency: currency : 'symbol' : '1.2-2' }}</small>

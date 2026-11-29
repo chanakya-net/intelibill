@@ -8,51 +8,60 @@
   [header]="'sales.returns.void.title' | transloco"
 >
   @if (saleReturn) {
-    <div [attr.inert]="tillLocked() ? '' : null" class="flex flex-col gap-4">
-      <div>
-        <p class="text-xs text-slate-400 uppercase tracking-wider font-semibold mb-1">
-          {{ 'sales.returns.void.returnLabel' | transloco }}
-        </p>
-        <p class="font-bold text-slate-800">{{ saleReturn.returnNumber }}</p>
+    <div [attr.inert]="tillLocked() ? '' : null" class="void-dialog-body">
+      <div class="void-dialog-ref">
+        <p class="ib-eyebrow">{{ 'sales.returns.void.returnLabel' | transloco }}</p>
+        <p class="void-dialog-number">{{ saleReturn.returnNumber }}</p>
       </div>
-      <label class="flex flex-col gap-1 text-sm">
-        <span class="font-medium text-slate-600">{{
-          'sales.returns.void.reason' | transloco
-        }}</span>
+
+      <label class="ib-field">
+        <span>{{ 'sales.returns.void.reason' | transloco }}</span>
         <textarea
-          pInputTextarea
+          class="ib-textarea"
           rows="3"
           [ngModel]="voidReason()"
           (ngModelChange)="updateVoidReason($event)"
         ></textarea>
       </label>
+
       @if (validationMessages().length > 0) {
-        <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div class="ib-error-banner void-dialog-alert" role="alert">
           @for (message of validationMessages(); track message) {
             <p>{{ message | transloco }}</p>
           }
         </div>
       }
+
       @if (previewError()) {
-        <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {{ previewError() | transloco: previewLocalizedError()?.params ?? {} }}
-          @if (previewLocalizedError()?.correlationId; as reference) { <p>{{ 'apiErrors.supportReference' | transloco: { reference } }}</p> }
+        <div class="ib-error-banner void-dialog-alert" role="alert">
+          <p>{{ previewError() | transloco: previewLocalizedError()?.params ?? {} }}</p>
+          @if (previewLocalizedError()?.correlationId; as reference) {
+            <p>{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
+          }
         </div>
       }
     </div>
   }
 
   <ng-template pTemplate="footer">
-    <p-button
-      [label]="'sales.returns.void.submit' | transloco"
-      icon="pi pi-ban"
-      severity="danger"
-      [loading]="isSubmitting()"
-      [disabled]="isSubmitting()"
-      (click)="submit()"
-    />
-    <p-button [label]="'common.cancel' | transloco" severity="secondary" (click)="close()" />
+    <div class="void-dialog-footer">
+      <button
+        type="button"
+        ibButton
+        variant="danger"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting()"
+        (click)="submit()"
+      >
+        <svg lucideBan [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.returns.void.submit' | transloco }}</span>
+      </button>
+      <button type="button" ibButton variant="secondary" (click)="close()">
+        {{ 'common.cancel' | transloco }}
+      </button>
+    </div>
   </ng-template>
+
   <app-till-pending-actions
     (lockedChange)="tillLocked.set($event)"
     action="sale-return-void"

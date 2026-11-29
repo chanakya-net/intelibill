@@ -1,9 +1,23 @@
 <section class="new-sale-page">
   <header class="new-sale-header">
     <div class="new-sale-heading">
-      <p class="eyebrow">{{ 'sales.newSale.eyebrow' | transloco }}</p>
-      <h1 tabindex="-1" data-dialog-focus-fallback>{{ 'sales.newSale.title' | transloco }}</h1>
-      <p class="subtitle">{{ 'sales.newSale.subtitle' | transloco }}</p>
+      <h1 class="new-sale-title" tabindex="-1" data-dialog-focus-fallback>
+        {{ 'sales.newSale.title' | transloco }}
+      </h1>
+      <div class="new-sale-shortcut-hints" aria-hidden="true">
+        <span class="new-sale-shortcut-pill">
+          <ib-kbd keys="/" />
+          <span>{{ 'sales.newSale.search' | transloco }}</span>
+        </span>
+        <span class="new-sale-shortcut-pill">
+          <ib-kbd keys="F4" />
+          <span>{{ 'sales.newSale.customerName' | transloco }}</span>
+        </span>
+        <span class="new-sale-shortcut-pill">
+          <ib-kbd keys="F8" />
+          <span>{{ 'sales.newSale.paymentMethod' | transloco }}</span>
+        </span>
+      </div>
     </div>
 
     <div class="new-sale-header-actions">
@@ -11,18 +25,15 @@
         <span class="status-chip">{{ 'sales.newSale.offlineStatusChip' | transloco }}</span>
       }
 
-      <p-button
-        [label]="'common.cancel' | transloco"
-        severity="secondary"
-        [outlined]="true"
-        (click)="vm.onCancel()"
-      />
+      <button type="button" ibButton variant="outline" size="sm" (click)="vm.onCancel()">
+        {{ 'common.cancel' | transloco }}
+      </button>
     </div>
   </header>
 
   @if (vm.showUpdateNotification()) {
     <div class="update-notification">
-      <i class="pi pi-info-circle"></i>
+      <svg lucideInfo [size]="16" aria-hidden="true" />
       <span>{{ vm.updateNotificationText() | transloco }}</span>
     </div>
   }
@@ -33,15 +44,20 @@
 
   @let licenceMessage = vm.saleLicenceMessage();
   @if (licenceMessage) {
-    <div class="ib-error-banner flex flex-wrap items-center justify-between gap-3">
+    <div class="ib-error-banner">
       <p class="m-0" role="alert">{{ licenceMessage | transloco }}</p>
-      <p-button
-        [label]="'billing.status.refresh' | transloco"
-        severity="secondary"
-        [outlined]="true"
+      <button
+        type="button"
+        ibButton
+        variant="danger-soft"
+        size="sm"
         [loading]="vm.saleLicence.checking()"
-        (onClick)="vm.refreshSaleLicence()"
-      />
+        [disabled]="vm.saleLicence.checking()"
+        (click)="vm.refreshSaleLicence()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'billing.status.refresh' | transloco }}</span>
+      </button>
     </div>
   }
 
@@ -62,7 +78,7 @@
   @if (vm.pendingCheckouts().length > 0) {
     <section class="pending-checkouts" role="status" aria-labelledby="pending-checkouts-title">
       <h2 id="pending-checkouts-title" class="pending-checkouts__title">
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <svg lucideAlertTriangle [size]="16" aria-hidden="true" />
         {{ 'sales.newSale.pendingCheckout.title' | transloco }}
       </h2>
       <p class="pending-checkouts__hint">{{ 'sales.newSale.pendingCheckout.hint' | transloco }}</p>
@@ -70,7 +86,7 @@
         @for (intent of vm.pendingCheckouts(); track intent.intentId) {
           <li class="pending-checkouts__item" [attr.data-intent-id]="intent.intentId">
             <div class="pending-checkouts__summary">
-              <strong>{{ vm.getPendingCheckoutAmount(intent) | localeMoney }}</strong>
+              <strong class="ib-num">{{ vm.getPendingCheckoutAmount(intent) | localeMoney }}</strong>
               <span>
                 {{
                   'sales.newSale.pendingCheckout.lines'
@@ -82,34 +98,43 @@
                 {{ 'sales.newSale.pendingCheckout.status.' + intent.status | transloco }}
               </span>
               @if (intent.intentId === vm.activeCheckoutIntentId()) {
-                <span class="pending-checkouts__current">{{
-                  'sales.newSale.pendingCheckout.currentCart' | transloco
-                }}</span>
+                <span class="pending-checkouts__current">
+                  {{ 'sales.newSale.pendingCheckout.currentCart' | transloco }}
+                </span>
               }
             </div>
             <div class="pending-checkouts__actions">
-              <p-button
-                size="small"
-                severity="secondary"
-                [label]="'sales.newSale.pendingCheckout.check' | transloco"
+              <button
+                type="button"
+                ibButton
+                variant="secondary"
+                size="sm"
                 [loading]="vm.isReconcilingCheckout()"
                 [disabled]="vm.isReconcilingCheckout()"
-                (onClick)="vm.onReconcileCheckout(intent.intentId)"
-              />
-              <p-button
-                size="small"
-                [label]="'sales.newSale.pendingCheckout.retry' | transloco"
+                (click)="vm.onReconcileCheckout(intent.intentId)"
+              >
+                {{ 'sales.newSale.pendingCheckout.check' | transloco }}
+              </button>
+              <button
+                type="button"
+                ibButton
+                variant="primary"
+                size="sm"
                 [disabled]="vm.isSubmitting() || vm.isOfflineMode()"
-                (onClick)="vm.onRetryCheckout(intent.intentId)"
-              />
+                (click)="vm.onRetryCheckout(intent.intentId)"
+              >
+                {{ 'sales.newSale.pendingCheckout.retry' | transloco }}
+              </button>
               @if (intent.intentId === vm.activeCheckoutIntentId()) {
-                <p-button
-                  size="small"
-                  severity="secondary"
-                  [text]="true"
-                  [label]="'sales.newSale.pendingCheckout.startNew' | transloco"
-                  (onClick)="vm.onStartNewDraft()"
-                />
+                <button
+                  type="button"
+                  ibButton
+                  variant="ghost"
+                  size="sm"
+                  (click)="vm.onStartNewDraft()"
+                >
+                  {{ 'sales.newSale.pendingCheckout.startNew' | transloco }}
+                </button>
               }
             </div>
           </li>
@@ -121,14 +146,13 @@
   <div class="new-sale-workspace">
     <main class="new-sale-main">
       <section
-        class="new-sale-panel new-sale-product-lookup"
+        class="ib-panel new-sale-product-lookup"
         aria-labelledby="new-sale-product-lookup-title"
       >
         <div class="new-sale-section-header">
-          <div>
-            <p class="new-sale-section-eyebrow">{{ 'sales.newSale.eyebrow' | transloco }}</p>
-            <h2 id="new-sale-product-lookup-title">{{ 'sales.newSale.scanItem' | transloco }}</h2>
-          </div>
+          <h2 id="new-sale-product-lookup-title" class="ib-panel__title">
+            {{ 'sales.newSale.scanItem' | transloco }}
+          </h2>
         </div>
 
         <app-batch-search-bar
@@ -160,13 +184,13 @@
                   (click)="onQuickProductTileSelected(batch)"
                 >
                   <p class="quick-product-tile-title">{{ batch.itemName }}</p>
-                  <p class="quick-product-tile-stock">
+                  <p class="quick-product-tile-stock ib-num">
                     {{ 'sales.newSale.stock' | transloco }}: {{ batch.quantity }}
                   </p>
-                  <p class="quick-product-tile-price">{{ batch.salesPrice | localeMoney }}</p>
-                  <span class="quick-product-tile-action">{{
-                    'sales.newSale.quickAdd' | transloco
-                  }}</span>
+                  <p class="quick-product-tile-price ib-num">{{ batch.salesPrice | localeMoney }}</p>
+                  <span class="quick-product-tile-action">
+                    {{ 'sales.newSale.quickAdd' | transloco }}
+                  </span>
                 </button>
               }
             </div>
@@ -174,7 +198,7 @@
         }
 
         @if (vm.batchSearchError()) {
-          <p class="error mt-2">
+          <p class="error">
             {{ vm.batchSearchError() | transloco: vm.batchSearchErrorParams() ?? {} }}
           </p>
         }
@@ -196,20 +220,16 @@
         (detected)="onScannedBarcode($event)"
       />
 
-      <section class="new-sale-panel new-sale-cart" aria-labelledby="new-sale-cart-title">
+      <section class="ib-panel new-sale-cart" aria-labelledby="new-sale-cart-title">
         <div class="new-sale-section-header">
-          <div>
-            <p class="new-sale-section-eyebrow">{{ 'sales.newSale.eyebrow' | transloco }}</p>
-            <h2 id="new-sale-cart-title">
-              {{ 'sales.newSale.cart' | transloco }} ({{
-                vm.cart().length + vm.serviceCart().length
-              }})
-            </h2>
-          </div>
+          <h2 id="new-sale-cart-title" class="ib-panel__title ib-num">
+            {{ 'sales.newSale.cart' | transloco }} ({{
+              vm.cart().length + vm.serviceCart().length
+            }})
+          </h2>
 
           <p-button
             [label]="'common.clear' | transloco"
-            icon="pi pi-trash"
             severity="secondary"
             [text]="true"
             [disabled]="vm.cart().length === 0 && vm.serviceCart().length === 0"
@@ -260,16 +280,13 @@
     </main>
 
     <aside class="new-sale-checkout-panel">
-      <section
-        class="new-sale-panel new-sale-checkout-section"
-        aria-labelledby="new-sale-checkout-title"
-      >
+      <section class="ib-panel new-sale-checkout-section" aria-labelledby="new-sale-checkout-title">
         <div class="new-sale-section-header">
-          <div>
-            <p class="new-sale-section-eyebrow">{{ 'sales.newSale.checkoutStatus' | transloco }}</p>
-            <h2 id="new-sale-checkout-title">{{ 'sales.newSale.checkout' | transloco }}</h2>
-          </div>
+          <h2 id="new-sale-checkout-title" class="ib-panel__title">
+            {{ 'sales.newSale.checkout' | transloco }}
+          </h2>
         </div>
+
         <app-offline-status-banner
           [isOffline]="vm.isOfflineMode()"
           [syncStatus]="vm.syncStatus()"
@@ -341,24 +358,21 @@
         />
 
         @if (vm.expiryApprovalLines().length && !vm.isOfflineMode()) {
-          <section
-            class="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2"
-            aria-labelledby="expiry-warning-title"
-          >
-            <h3 id="expiry-warning-title" class="font-semibold">
+          <section class="expiry-approval-box" aria-labelledby="expiry-warning-title">
+            <h3 id="expiry-warning-title" class="expiry-approval-box__title">
               {{ 'expiry.approvalTitle' | transloco }}
             </h3>
             @for (line of vm.expiryApprovalLines(); track $index) {
-              <p>
+              <p class="expiry-approval-box__line ib-num">
                 {{ 'expiry.approvalLot' | transloco: { quantity: line.quantity } }} ·
                 {{ vm.expiryLotLabel(line.inventoryBatchId) }}
               </p>
             }
             @if (vm.canOverrideCredit()) {
-              <label class="grid gap-1"
-                >{{ 'expiry.auditReason' | transloco
-                }}<textarea
-                  class="w-full border rounded p-2"
+              <label class="ib-field">
+                <span>{{ 'expiry.auditReason' | transloco }}</span>
+                <textarea
+                  class="ib-textarea"
                   rows="2"
                   maxlength="500"
                   [ngModel]="vm.expiryApprovalReason()"
@@ -366,10 +380,11 @@
                 ></textarea>
               </label>
             } @else {
-              <p>{{ 'expiry.managerOwnSession' | transloco }}</p>
+              <p class="expiry-approval-box__line">{{ 'expiry.managerOwnSession' | transloco }}</p>
             }
           </section>
         }
+
         @if (checkoutValidationMessage && vm.pendingCheckouts().length === 0) {
           <div
             class="error checkout-error-summary"
@@ -383,6 +398,7 @@
             }
           </div>
         }
+
         <app-cart-checkout-summary
           [preview]="vm.checkoutPreview()"
           [loading]="vm.isPreviewLoading()"
@@ -409,6 +425,7 @@
           (submitRequested)="onPaymentSubmitRequested()"
         />
       </section>
+
       @if (vm.offlinePermitEndedAt()) {
         <p class="offline-permit-ended" role="status" data-testid="offline-permit-ended">
           {{ 'sales.newSale.offline.permitEndedAt' | transloco: { deadline: vm.offlinePermitEndedAt() } }}

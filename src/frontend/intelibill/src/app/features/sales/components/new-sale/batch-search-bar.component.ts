@@ -1,27 +1,34 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, OnChanges, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-
-import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCamera, LucidePackage, LucideSearch } from '@lucide/angular';
+import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 
 let batchSearchSequence = 0;
 
 @Component({
   selector: 'app-batch-search-bar',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     FormsModule,
     AutoCompleteModule,
-    ButtonModule,
-    InputGroupModule,
-    InputGroupAddonModule,
-    ProgressSpinnerModule,
+    IbButtonDirective,
+    IbKbdComponent,
+    LucideCamera,
+    LucidePackage,
+    LucideSearch,
     TranslocoPipe,
   ],
   templateUrl: './batch-search-bar.component.html',
@@ -30,9 +37,6 @@ let batchSearchSequence = 0;
 export class BatchSearchBarComponent implements OnChanges {
   readonly searchInputId = `batch-search-${++batchSearchSequence}`;
   @Input() pickerOpen = false;
-  ngOnChanges(): void {
-    if (this.pickerOpen) this.closeSuggestions();
-  }
   @Input() searchTerm = '';
   @Input() loading = false;
   @Input() searchSuggestions: string[] = [];
@@ -46,6 +50,13 @@ export class BatchSearchBarComponent implements OnChanges {
 
   private readonly autocomplete = viewChild(AutoComplete);
   private suggestionSelectionEvent: Event | undefined;
+
+  ngOnChanges(): void {
+    if (this.pickerOpen) {
+      this.closeSuggestions();
+    }
+  }
+
   private cancelPendingSuggestions(): AutoComplete | undefined {
     const autocomplete = this.autocomplete();
     if (autocomplete) {
@@ -55,11 +66,13 @@ export class BatchSearchBarComponent implements OnChanges {
     }
     return autocomplete;
   }
+
   private closeSuggestions(): void {
     const autocomplete = this.cancelPendingSuggestions();
     autocomplete?.hide();
     autocomplete?.inputEL?.nativeElement.blur();
   }
+
   emitSearch(value = this.searchTerm): void {
     this.closeSuggestions();
     this.search.emit(value);

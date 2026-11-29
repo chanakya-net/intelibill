@@ -1,8 +1,11 @@
 <div class="batch-search-bar">
   <div class="batch-search-input">
-    <label class="text-xs text-slate-500" [for]="searchInputId">{{
-      'inventory.searchPlaceholder' | transloco
-    }}</label>
+    <div class="batch-search-label-row">
+      <label class="ib-label batch-search-label" [for]="searchInputId">
+        {{ 'inventory.searchPlaceholder' | transloco }}
+      </label>
+      <ib-kbd keys="/" />
+    </div>
     <p-autocomplete
       [inputId]="searchInputId"
       [emptyMessage]="'common.noResults' | transloco"
@@ -15,38 +18,47 @@
       appendTo="body"
       [fluid]="true"
       (keydown.enter)="onEnterKey($event)"
-    ></p-autocomplete>
+    />
   </div>
 
   <div class="batch-search-actions">
-    <p-button
+    <button
       type="button"
-      icon="pi pi-camera"
-      severity="secondary"
-      [text]="true"
-      [ariaLabel]="'inventory.openScanner' | transloco"
+      ibButton
+      variant="outline"
+      size="icon"
+      [attr.aria-label]="'inventory.openScanner' | transloco"
       (click)="openScanner()"
-    />
+    >
+      <svg lucideCamera [size]="18" aria-hidden="true" />
+    </button>
 
-    <p-button
-      [label]="'sales.newSale.search' | transloco"
-      icon="pi pi-search"
-      (click)="emitSearch()"
-      [disabled]="loading"
-    />
-
-    <p-button
+    <button
       type="button"
-      [label]="'sales.newSale.openPicker' | transloco"
-      icon="pi pi-box"
+      ibButton
+      variant="primary"
+      [disabled]="loading"
+      (click)="emitSearch()"
+    >
+      <svg lucideSearch [size]="16" aria-hidden="true" />
+      <span>{{ 'sales.newSale.search' | transloco }}</span>
+    </button>
+
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
       (click)="onOpenPicker()"
-    />
+    >
+      <svg lucidePackage [size]="16" aria-hidden="true" />
+      <span>{{ 'sales.newSale.openPicker' | transloco }}</span>
+    </button>
   </div>
 </div>
 
 @if (loading) {
-  <div class="flex items-center gap-2 mt-3 text-sm text-slate-500">
-    <p-progressSpinner styleClass="h-4 w-4" strokeWidth="6" />
+  <div class="batch-search-loading" role="status" aria-live="polite">
+    <span class="ib-spinner" aria-hidden="true"></span>
     <span>{{ 'sales.newSale.searching' | transloco }}</span>
   </div>
 }

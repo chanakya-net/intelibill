@@ -1,8 +1,11 @@
 import { injectScopedPrint } from '../../../../core/context/scoped-print';
 import { CommonModule } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -13,9 +16,10 @@ import { SaleService } from '../../services/sale.service';
 @Component({
   selector: 'app-credit-note-print-page',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe],
+  imports: [CommonModule, TranslocoPipe, IbButtonDirective, LucidePrinter, LucideX],
   templateUrl: './credit-note-print-page.component.html',
   styleUrl: './credit-note-print-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreditNotePrintPageComponent {
   private readonly print = injectScopedPrint();
@@ -23,6 +27,7 @@ export class CreditNotePrintPageComponent {
   private readonly saleService = inject(SaleService);
   private readonly shopService = inject(ShopService);
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = signal(false);
   readonly errorMessage = signal('');
@@ -73,7 +78,9 @@ export class CreditNotePrintPageComponent {
     forkJoin({
       creditNote: this.saleService.getCreditNotePrintByCode(code),
       shop: this.shopService.getShopDetails(activeShopId),
-    }).subscribe({
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ creditNote, shop }) => {
         this.creditNote.set(creditNote);
         this.shop.set(shop);

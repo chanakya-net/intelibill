@@ -5,19 +5,20 @@ import { operatingAccessErrorKey } from '../../../billing/status/operating-acces
 import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
+  OnChanges,
   Output,
   computed,
   inject,
   signal,
-  OnChanges,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
@@ -32,15 +33,17 @@ import type {
 @Component({
   selector: 'app-sale-cancellation-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TillPostingFieldsComponent,
     CommonModule,
     FormsModule,
+    IbButtonDirective,
     TranslocoPipe,
     DialogModule,
-    ButtonModule,
   ],
   templateUrl: './sale-cancellation-dialog.component.html',
+  styleUrl: './sale-cancellation-dialog.component.scss',
 })
 export class SaleCancellationDialogComponent implements OnChanges {
   @ViewChild(TillPostingFieldsComponent) tillFields!: TillPostingFieldsComponent;

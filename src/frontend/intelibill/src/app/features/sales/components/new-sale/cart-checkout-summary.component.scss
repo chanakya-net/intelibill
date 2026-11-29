@@ -1,22 +1,25 @@
 .summary-box {
-  background: var(--app-sand-50);
-  border: 1px solid #eadccf;
-  border-radius: var(--app-radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
   padding: 1rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface-2);
   min-width: 0;
 }
 
 .checkout-economics {
-  margin-bottom: 1rem;
-  padding: 0.85rem;
-  border: 1px solid #dce4d7;
-  border-radius: var(--app-radius-md);
-  background: #f4f5ed;
+  margin-bottom: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
 }
 
 .checkout-economics__metrics {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.45rem;
   margin: 0;
 }
 
@@ -25,7 +28,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   align-items: baseline;
   gap: 0.75rem;
-  color: #5f695c;
+  color: var(--ib-muted);
   font-size: 0.8125rem;
   line-height: 1.45;
 
@@ -37,27 +40,26 @@
 
   dd {
     margin: 0;
-    color: #271911;
+    color: var(--ib-ink);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
     text-align: end;
   }
 }
 
 .checkout-economics__profit {
-  padding-top: 0.6rem;
-  border-top: 1px solid #dce4d7;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--ib-border);
   font-size: 0.875rem;
 
   dt,
   dd {
-    color: #23633b;
+    color: var(--ib-success-fg);
     font-weight: 700;
   }
 
   &--negative dt,
   &--negative dd {
-    color: #b42318;
+    color: var(--ib-danger-fg);
   }
 }
 
@@ -65,45 +67,112 @@
   display: flex;
   align-items: flex-start;
   gap: 0.4rem;
-  margin: 0.75rem 0 0;
-  color: #5f695c;
+  margin: 0.6rem 0 0;
+  color: var(--ib-muted);
   font-size: 0.75rem;
-  line-height: 1.5;
+  line-height: 1.45;
 
-  .pi {
+  svg {
     flex-shrink: 0;
-    margin-top: 0.2rem;
-    font-size: 0.75rem;
+    margin-top: 0.15rem;
   }
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--ib-ink-2);
+}
+
+.summary-line--muted {
+  color: var(--ib-muted);
+}
+
+.summary-line--discount {
+  color: var(--ib-success-fg);
+  font-weight: 600;
+}
+
+.summary-line--balance {
+  margin-top: 0.25rem;
+  font-weight: 600;
+  color: var(--ib-warn-fg);
 }
 
 .sale-discount-row {
   display: flex;
   flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.sale-discount-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.sale-discount-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.summary-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ib-muted);
 }
 
 .discount-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: 0.45rem;
   align-items: center;
 }
 
-.discount-editor label {
+.error-hint {
+  margin: 0;
   font-size: 0.75rem;
-  color: var(--app-slate-600);
+  color: var(--ib-danger-fg);
 }
 
-:host ::ng-deep .p-select:focus-visible,
-:host ::ng-deep .p-inputnumber-input:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--ib-border-strong);
+  font-family: var(--ib-font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.summary-total__amount {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--ib-primary-ink);
+  letter-spacing: -0.02em;
 }
 
 .record-sale-action {
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
 }
+
+.record-sale-btn {
+  width: 100%;
+  justify-content: center;
+}
+
 .settled-total-status {
   position: absolute;
   width: 1px;

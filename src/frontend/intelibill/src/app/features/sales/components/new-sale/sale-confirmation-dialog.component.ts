@@ -1,10 +1,25 @@
-import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import { DialogFocusDirective } from '../../../../shared/accessibility/dialog-focus';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  signal,
+} from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  LucideCheck,
+  LucideCircleCheck,
+  LucideClock,
+  LucideFileText,
+  LucidePrinter,
+} from '@lucide/angular';
+import { DialogModule } from 'primeng/dialog';
+
+import { DialogFocusDirective } from '../../../../shared/accessibility/dialog-focus';
+import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 
 export interface CreateSaleResponse {
   readonly expiryDecisions?:
@@ -25,12 +40,18 @@ export interface CreateSaleResponse {
 @Component({
   selector: 'app-sale-confirmation-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    LocaleMoneyPipe,
-    DialogFocusDirective,
     CommonModule,
+    DialogFocusDirective,
     DialogModule,
-    ButtonModule,
+    IbButtonDirective,
+    LocaleMoneyPipe,
+    LucideCheck,
+    LucideCircleCheck,
+    LucideClock,
+    LucideFileText,
+    LucidePrinter,
     TranslocoPipe,
   ],
   templateUrl: './sale-confirmation-dialog.component.html',
@@ -44,8 +65,16 @@ export class SaleConfirmationDialogComponent {
   @Input() doneButtonLabel = 'sales.invoice.done';
   @Input() printA4ButtonLabel = 'sales.invoice.printA4';
   @Input() printThermalButtonLabel = 'sales.invoice.printThermal';
+  private readonly blockedPrintUrlSignal = signal<string | null>(null);
+
   /** A print view the browser refused to open in a new window; offered as a link instead. */
-  @Input() blockedPrintUrl: string | null = null;
+  @Input()
+  get blockedPrintUrl(): string | null {
+    return this.blockedPrintUrlSignal();
+  }
+  set blockedPrintUrl(value: string | null) {
+    this.blockedPrintUrlSignal.set(value);
+  }
 
   @Output() closed = new EventEmitter<void>();
   @Output() printA4Requested = new EventEmitter<void>();

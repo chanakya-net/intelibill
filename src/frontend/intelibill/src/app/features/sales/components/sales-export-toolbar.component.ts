@@ -1,26 +1,48 @@
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideChevronDown, LucideDownload } from '@lucide/angular';
 import { MenuItem } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
 import { MenuModule } from 'primeng/menu';
 import { startWith } from 'rxjs';
 
-import { SalesExportFormat, SalesExportParams, SalesExportService } from '../services/sales-export.service';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
+import {
+  SalesExportFormat,
+  SalesExportParams,
+  SalesExportService,
+} from '../services/sales-export.service';
 
 @Component({
   selector: 'app-sales-export-toolbar',
   standalone: true,
-  imports: [CommonModule, ButtonModule, MenuModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    CommonModule,
+    IbButtonDirective,
+    LucideChevronDown,
+    LucideDownload,
+    MenuModule,
+    TranslocoPipe,
+  ],
   templateUrl: './sales-export-toolbar.component.html',
   styleUrl: './sales-export-toolbar.component.scss',
 })
 export class SalesExportToolbarComponent {
   private readonly exportService = inject(SalesExportService);
   private readonly translocoService = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly activeLang = toSignal(
     this.translocoService.langChanges$.pipe(startWith(this.translocoService.getActiveLang())),
     { initialValue: this.translocoService.getActiveLang() },
@@ -40,7 +62,6 @@ export class SalesExportToolbarComponent {
       {
         id: 'xlsx',
         label: this.translocoService.translate('sales.export.format.excel'),
-        icon: 'pi pi-file-excel',
         disabled: exporting,
         automationId: 'xlsx',
         command: () => this.exportToExcel(),
@@ -48,7 +69,6 @@ export class SalesExportToolbarComponent {
       {
         id: 'pdf',
         label: this.translocoService.translate('sales.export.format.pdf'),
-        icon: 'pi pi-file-pdf',
         disabled: exporting,
         automationId: 'pdf',
         command: () => this.exportToPdf(),
@@ -56,7 +76,6 @@ export class SalesExportToolbarComponent {
       {
         id: 'tallyXml',
         label: this.translocoService.translate('sales.export.format.tally'),
-        icon: 'pi pi-download',
         disabled: exporting,
         automationId: 'tallyXml',
         command: () => this.exportToTally(),
@@ -87,20 +106,23 @@ export class SalesExportToolbarComponent {
     const params: SalesExportParams = {
       format,
       level: this.level(),
-      startDate: this.formatIsoDate(this.startDate()),
-      endDate: this.formatIsoDate(this.endDate()),
+      startDate: formatLocalIsoDate(this.startDate()),
+      endDate: formatLocalIsoDate(this.endDate()),
     };
 
-    this.exportService.exportSales(params).subscribe({
-      next: (response) => {
-        this.isExporting.set(false);
-        this.saveExportResponse(response);
-      },
-      error: (error: unknown) => {
-        this.isExporting.set(false);
-        this.exportError.set(this.extractExportError(error));
-      },
-    });
+    this.exportService
+      .exportSales(params)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.isExporting.set(false);
+          this.saveExportResponse(response);
+        },
+        error: (error: unknown) => {
+          this.isExporting.set(false);
+          this.exportError.set(this.extractExportError(error));
+        },
+      });
   }
 
   private saveExportResponse(response: HttpResponse<Blob>): void {
@@ -125,7 +147,9 @@ export class SalesExportToolbarComponent {
     }
 
     if (start > end) {
-      this.exportError.set(this.translocoService.translate('sales.export.validation.invalidDateRange'));
+      this.exportError.set(
+        this.translocoService.translate('sales.export.validation.invalidDateRange'),
+      );
       return false;
     }
 
@@ -165,9 +189,5 @@ export class SalesExportToolbarComponent {
 
   private getDefaultEndDate(referenceDate = new Date()): Date {
     return new Date(referenceDate);
-  }
-
-  private formatIsoDate(date: Date): string {
-    return formatLocalIsoDate(date);
   }
 }

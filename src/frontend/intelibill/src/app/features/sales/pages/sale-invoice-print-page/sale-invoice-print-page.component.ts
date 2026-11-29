@@ -4,9 +4,21 @@ import {
   type LocalizedError,
 } from '../../../../core/i18n/api-error-message.service';
 import { CommonModule } from '@angular/common';
-import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -46,9 +58,18 @@ const DELIVERY_STATUS_KEYS: Readonly<Record<OfflineSaleQueueStatus, string>> = {
 @Component({
   selector: 'app-sale-invoice-print-page',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe, SaleInvoiceA4Component, SaleInvoiceThermalComponent],
+  imports: [
+    CommonModule,
+    TranslocoPipe,
+    IbButtonDirective,
+    LucidePrinter,
+    LucideX,
+    SaleInvoiceA4Component,
+    SaleInvoiceThermalComponent,
+  ],
   templateUrl: './sale-invoice-print-page.component.html',
   styleUrl: './sale-invoice-print-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleInvoicePrintPageComponent {
   private readonly print = injectScopedPrint();
@@ -59,6 +80,7 @@ export class SaleInvoicePrintPageComponent {
   private readonly offlineInvoiceAccess = inject(OfflineInvoiceAccessService);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = signal(false);
   private readonly apiErrors = inject(ApiErrorMessageService);
@@ -113,7 +135,9 @@ export class SaleInvoicePrintPageComponent {
     forkJoin({
       sale: this.saleService.getSaleById(saleId),
       shop: this.shopService.getShopDetails(activeShopId),
-    }).subscribe({
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ sale, shop }) => {
         this.sale.set(sale);
         this.shop.set(shop);

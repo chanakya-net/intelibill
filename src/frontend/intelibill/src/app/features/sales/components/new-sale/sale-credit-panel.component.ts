@@ -1,6 +1,6 @@
-import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
@@ -8,16 +8,16 @@ import {
   OnChanges,
   Output,
   SimpleChanges,
+  computed,
   inject,
   signal,
-  computed,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
 import { Subscription } from 'rxjs';
 
+import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import {
   CustomerCreditStatus,
   CustomerService,
@@ -36,15 +36,10 @@ const CREDIT_ERROR_PREFIX = 'sales.newSale.credit.errors.';
 @Component({
   selector: 'app-sale-credit-panel',
   standalone: true,
-  imports: [
-    LocaleMoneyPipe,
-    CommonModule,
-    FormsModule,
-    ButtonModule,
-    InputTextModule,
-    TranslocoPipe,
-  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, FormsModule, IbButtonDirective, LocaleMoneyPipe, TranslocoPipe],
   templateUrl: './sale-credit-panel.component.html',
+  styleUrl: './sale-credit-panel.component.scss',
 })
 export class SaleCreditPanelComponent implements OnChanges {
   private readonly customerService = inject(CustomerService);
@@ -71,6 +66,7 @@ export class SaleCreditPanelComponent implements OnChanges {
     const status = this.status();
     return status ? creditPolicyLabelKey(status.creditPolicyMode) : '';
   });
+
   /** The due cannot be taken at all: an inactive or no-credit customer (no override). */
   readonly isBlocked = computed(() => {
     const status = this.status();
@@ -78,6 +74,7 @@ export class SaleCreditPanelComponent implements OnChanges {
       !!status && this.due() > 0 && (!status.isActive || status.creditPolicyMode === 'NoCredit')
     );
   });
+
   /** An enforced limit would be exceeded: refused unless an owner or manager approves. */
   readonly exceedsLimit = computed(() => {
     const status = this.status();

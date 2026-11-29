@@ -1,19 +1,19 @@
 <section class="reconciliation-page">
-  <header class="reconciliation-hero">
-    <p class="eyebrow">{{ 'sales.offlineReconciliation.eyebrow' | transloco }}</p>
-    <h1>{{ 'sales.offlineReconciliation.title' | transloco }}</h1>
-    <p class="subtitle">{{ 'sales.offlineReconciliation.subtitle' | transloco }}</p>
-  </header>
+  <ib-page-header
+    [eyebrow]="'sales.offlineReconciliation.eyebrow' | transloco"
+    [title]="'sales.offlineReconciliation.title' | transloco"
+    [subtitle]="'sales.offlineReconciliation.subtitle' | transloco"
+  />
 
   @if (isOffline()) {
     <p class="stale-notice" role="status">
-      <i class="pi pi-wifi" aria-hidden="true"></i>
+      <svg lucideWifiOff [size]="16" aria-hidden="true" />
       <span>{{ 'sales.offlineReconciliation.staleNotice' | transloco }}</span>
     </p>
   }
 
   <!-- 1. Invoices kept on this browser -->
-  <section class="console-panel device-queue" aria-labelledby="device-queue-title">
+  <section class="ib-panel console-panel device-queue" aria-labelledby="device-queue-title">
     <div class="panel-header">
       <div>
         <h2 id="device-queue-title" class="panel-title">
@@ -22,27 +22,26 @@
         <p class="panel-hint">{{ 'sales.offlineReconciliation.queue.hint' | transloco }}</p>
       </div>
       <div class="queue-counts">
-        <span class="queue-chip pending"
-          >{{ 'sales.history.offlineQueue.pending' | transloco }}
-          {{ visibleCounts().pending }}</span
-        >
-        <span class="queue-chip failed"
-          >{{ 'sales.history.offlineQueue.failed' | transloco }} {{ visibleCounts().failed }}</span
-        >
-        <span class="queue-chip review"
-          >{{ 'sales.history.offlineQueue.needsReview' | transloco }}
-          {{ visibleCounts().needsReview }}</span
-        >
+        <ib-tag tone="warn" class="ib-num">
+          {{ 'sales.history.offlineQueue.pending' | transloco }} {{ visibleCounts().pending }}
+        </ib-tag>
+        <ib-tag tone="danger" class="ib-num">
+          {{ 'sales.history.offlineQueue.failed' | transloco }} {{ visibleCounts().failed }}
+        </ib-tag>
+        <ib-tag tone="primary" class="ib-num">
+          {{ 'sales.history.offlineQueue.needsReview' | transloco }}
+          {{ visibleCounts().needsReview }}
+        </ib-tag>
       </div>
     </div>
 
     @if (localState() === 'error') {
-      <p class="panel-error" role="alert">
+      <p class="ib-error-banner panel-error" role="alert">
         {{ 'sales.offlineReconciliation.queue.loadError' | transloco }}
       </p>
     } @else if (localState() === 'ready' && !hasLocalRows()) {
       <p class="queue-empty">
-        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <svg lucideCircleCheck [size]="16" aria-hidden="true" />
         <span>{{ 'sales.offlineReconciliation.queue.empty' | transloco }}</span>
       </p>
     }
@@ -51,7 +50,7 @@
       <div class="queue-group unsent">
         <h3 class="queue-group-title">
           {{ 'sales.offlineReconciliation.queue.unsentTitle' | transloco }}
-          <span class="queue-count">{{ unsentRows().length }}</span>
+          <span class="queue-count ib-num">{{ unsentRows().length }}</span>
         </h3>
         <p class="queue-group-hint">
           {{ 'sales.offlineReconciliation.queue.unsentHint' | transloco }}
@@ -61,20 +60,21 @@
             <li class="queue-row">
               <div class="queue-row-main">
                 <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                <span class="queue-meta">{{ row.soldAt | localeInstant }}</span>
-                <p-tag
-                  [severity]="
+                <span class="queue-meta ib-num">{{ row.soldAt | localeInstant }}</span>
+                <ib-tag
+                  [tone]="
                     row.status === 'Failed' ? 'danger' : row.status === 'Syncing' ? 'info' : 'warn'
                   "
-                  [value]="
+                >
+                  {{
                     (row.status === 'Failed'
                       ? 'sales.offlineReconciliation.queue.status.failed'
                       : row.status === 'Syncing'
                         ? 'sales.offlineReconciliation.queue.status.syncing'
                         : 'sales.offlineReconciliation.queue.status.pending'
                     ) | transloco
-                  "
-                />
+                  }}
+                </ib-tag>
               </div>
               <div class="queue-row-actions">
                 <a
@@ -87,18 +87,16 @@
                       | transloco: { invoice: row.invoiceNumber }
                   "
                 >
-                  <i class="pi pi-print" aria-hidden="true"></i>
-                  {{ 'sales.offlineReconciliation.print' | transloco }}
+                  <svg lucidePrinter [size]="14" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
                 </a>
                 @if (row.status !== 'Syncing') {
                   <button
-                    pButton
                     type="button"
+                    ibButton
+                    variant="outline"
+                    size="sm"
                     class="row-action-btn"
-                    icon="pi pi-refresh"
-                    severity="secondary"
-                    [outlined]="true"
-                    [label]="'sales.offlineReconciliation.queue.retry' | transloco"
                     [attr.aria-label]="
                       'sales.offlineReconciliation.queue.retryInvoice'
                         | transloco: { invoice: row.invoiceNumber }
@@ -106,7 +104,10 @@
                     [loading]="isRetrying(row.clientSaleId)"
                     [disabled]="isOffline() || isRetrying(row.clientSaleId)"
                     (click)="retry(row.clientSaleId)"
-                  ></button>
+                  >
+                    <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                    <span>{{ 'sales.offlineReconciliation.queue.retry' | transloco }}</span>
+                  </button>
                 }
               </div>
             </li>
@@ -119,7 +120,7 @@
       <div class="queue-group review">
         <h3 class="queue-group-title">
           {{ 'sales.offlineReconciliation.queue.reviewTitle' | transloco }}
-          <span class="queue-count">{{ reviewRows().length }}</span>
+          <span class="queue-count ib-num">{{ reviewRows().length }}</span>
         </h3>
         <p class="queue-group-hint">
           {{ 'sales.offlineReconciliation.queue.reviewHint' | transloco }}
@@ -131,13 +132,16 @@
                 <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
                 <span class="queue-meta">{{ reviewReasonKey(row.errorCode) | transloco }}</span>
                 @if (row.reviewCaseId) {
-                  <span class="queue-meta">{{
-                    'sales.history.offlineQueue.review.caseId' | transloco: { id: row.reviewCaseId }
-                  }}</span>
+                  <span class="queue-meta">
+                    {{
+                      'sales.history.offlineQueue.review.caseId'
+                        | transloco: { id: row.reviewCaseId }
+                    }}
+                  </span>
                 } @else {
-                  <span class="queue-meta">{{
-                    'sales.offlineReconciliation.queue.noCase' | transloco
-                  }}</span>
+                  <span class="queue-meta">
+                    {{ 'sales.offlineReconciliation.queue.noCase' | transloco }}
+                  </span>
                 }
               </div>
               <div class="queue-row-actions">
@@ -151,21 +155,21 @@
                       | transloco: { invoice: row.invoiceNumber }
                   "
                 >
-                  <i class="pi pi-print" aria-hidden="true"></i>
-                  {{ 'sales.offlineReconciliation.print' | transloco }}
+                  <svg lucidePrinter [size]="14" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
                 </a>
                 @if (row.reviewCaseId; as caseId) {
                   <button
-                    pButton
                     type="button"
+                    ibButton
+                    variant="outline"
+                    size="sm"
                     class="row-action-btn"
-                    icon="pi pi-arrow-right"
-                    iconPos="right"
-                    severity="secondary"
-                    [outlined]="true"
-                    [label]="'sales.offlineReconciliation.openCase' | transloco"
                     (click)="openCase(caseId)"
-                  ></button>
+                  >
+                    <span>{{ 'sales.offlineReconciliation.openCase' | transloco }}</span>
+                    <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                  </button>
                 }
               </div>
             </li>
@@ -178,7 +182,7 @@
       <div class="queue-group awaiting">
         <h3 class="queue-group-title">
           {{ 'sales.offlineReconciliation.queue.awaitingTitle' | transloco }}
-          <span class="queue-count">{{ awaitingRows().length }}</span>
+          <span class="queue-count ib-num">{{ awaitingRows().length }}</span>
         </h3>
         <p class="queue-group-hint">
           {{ 'sales.offlineReconciliation.queue.awaitingHint' | transloco }}
@@ -188,19 +192,20 @@
             <li class="queue-row">
               <div class="queue-row-main">
                 <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                <span class="queue-meta">{{
-                  'sales.offlineReconciliation.queue.issuedBy'
-                    | transloco: { id: row.issuedByUserId }
-                }}</span>
-                <p-tag
-                  [severity]="row.status === 'Failed' ? 'danger' : 'warn'"
-                  [value]="
+                <span class="queue-meta">
+                  {{
+                    'sales.offlineReconciliation.queue.issuedBy'
+                      | transloco: { id: row.issuedByUserId }
+                  }}
+                </span>
+                <ib-tag [tone]="row.status === 'Failed' ? 'danger' : 'warn'">
+                  {{
                     (row.status === 'Failed'
                       ? 'sales.offlineReconciliation.queue.status.failed'
                       : 'sales.offlineReconciliation.queue.status.pending'
                     ) | transloco
-                  "
-                />
+                  }}
+                </ib-tag>
               </div>
               <div class="queue-row-actions">
                 <a
@@ -213,8 +218,8 @@
                       | transloco: { invoice: row.invoiceNumber }
                   "
                 >
-                  <i class="pi pi-print" aria-hidden="true"></i>
-                  {{ 'sales.offlineReconciliation.print' | transloco }}
+                  <svg lucidePrinter [size]="14" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
                 </a>
               </div>
             </li>
@@ -226,14 +231,14 @@
 
   <div class="console-grid" [class.has-detail]="selectedCaseId() !== null">
     <!-- 2. Review cases on the server -->
-    <section class="console-panel cases-panel" aria-labelledby="cases-title">
+    <section class="ib-panel console-panel cases-panel" aria-labelledby="cases-title">
       <div class="panel-header">
         <div>
           <h2 id="cases-title" class="panel-title">
             {{ 'sales.offlineReconciliation.cases.title' | transloco }}
           </h2>
           @if (casePage(); as pageData) {
-            <p class="unresolved-count">
+            <p class="unresolved-count ib-num">
               {{
                 'sales.offlineReconciliation.cases.unresolved'
                   | transloco: { count: pageData.unresolvedCount }
@@ -242,16 +247,18 @@
           }
         </div>
         <button
-          pButton
           type="button"
+          ibButton
+          variant="outline"
+          size="sm"
           class="refresh-cases-btn"
-          icon="pi pi-refresh"
-          severity="secondary"
-          [outlined]="true"
-          [label]="'sales.offlineReconciliation.refresh' | transloco"
           [disabled]="isOffline() || casesState() === 'loading'"
           (click)="refreshCases()"
-        ></button>
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+          <ib-kbd keys="R" />
+        </button>
       </div>
 
       <p-selectbutton
@@ -264,10 +271,10 @@
         [allowEmpty]="false"
         [disabled]="isOffline()"
         [attr.aria-label]="'sales.offlineReconciliation.cases.filterLabel' | transloco"
-      ></p-selectbutton>
+      />
 
       @if (casesState() === 'error') {
-        <p class="panel-error cases-error" role="alert">
+        <p class="ib-error-banner panel-error cases-error" role="alert">
           {{ 'sales.offlineReconciliation.cases.loadError' | transloco }}
         </p>
       } @else if (casesState() === 'idle') {
@@ -276,80 +283,84 @@
 
       <div class="cases-table-wrap" role="region" aria-labelledby="cases-title" tabindex="0">
         @if (casesState() === 'loading') {
-          <p-table [value]="skeletonRows" class="p-datatable-sm cases-table">
-            <ng-template pTemplate="header">
+          <table class="ib-table cases-table">
+            <thead>
               <tr>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
               </tr>
-            </ng-template>
-            <ng-template pTemplate="body">
-              <tr>
-                <td><p-skeleton width="8rem" /></td>
-                <td><p-skeleton width="12rem" /></td>
-                <td><p-skeleton width="5rem" height="1.4rem" /></td>
-                <td><p-skeleton width="8rem" /></td>
-              </tr>
-            </ng-template>
-          </p-table>
+            </thead>
+            <tbody>
+              @for (row of skeletonRows; track row) {
+                <tr>
+                  <td><p-skeleton width="8rem" /></td>
+                  <td><p-skeleton width="12rem" /></td>
+                  <td><p-skeleton width="5rem" height="1.4rem" /></td>
+                  <td><p-skeleton width="8rem" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
         } @else if (casesState() === 'ready') {
-          <p-table [value]="cases()" class="p-datatable-sm cases-table" [rowHover]="true">
-            <ng-template pTemplate="header">
+          <table class="ib-table cases-table">
+            <thead>
               <tr>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
                 <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
               </tr>
-            </ng-template>
-            <ng-template pTemplate="body" let-item>
-              <tr class="case-row" [class.selected]="item.caseId === selectedCaseId()">
-                <td class="case-invoice">
-                  <button
-                    type="button"
-                    class="case-open-btn"
-                    [attr.aria-label]="
-                      'sales.offlineReconciliation.cases.viewCase'
-                        | transloco
-                          : {
-                              invoice:
-                                item.invoiceNumber ??
-                                ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco),
-                            }
-                    "
-                    [attr.aria-current]="item.caseId === selectedCaseId() ? 'true' : null"
-                    (click)="openCase(item.caseId)"
-                  >
-                    {{
-                      item.invoiceNumber ??
-                        ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
-                    }}
-                  </button>
-                </td>
-                <td>
-                  <div>{{ reasonKey(item.reasonCodes) | transloco }}</div>
-                  <div class="case-sub">{{ issueTypeLabelKey(item.issueType) | transloco }}</div>
-                </td>
-                <td>
-                  <p-tag
-                    [severity]="caseStatusSeverity(item.status)"
-                    [value]="caseStatusLabelKey(item.status) | transloco"
-                  />
-                </td>
-                <td class="case-sub">{{ item.createdAt | localeInstant }}</td>
-              </tr>
-            </ng-template>
-            <ng-template pTemplate="emptymessage">
-              <tr>
-                <td colspan="4" class="case-empty">
-                  <i class="pi pi-inbox" aria-hidden="true"></i>
-                  {{ 'sales.offlineReconciliation.cases.empty' | transloco }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+            </thead>
+            <tbody>
+              @if (cases().length === 0) {
+                <tr>
+                  <td colspan="4" class="case-empty">
+                    {{ 'sales.offlineReconciliation.cases.empty' | transloco }}
+                  </td>
+                </tr>
+              } @else {
+                @for (item of cases(); track item.caseId) {
+                  <tr class="case-row" [class.selected]="item.caseId === selectedCaseId()">
+                    <td class="case-invoice">
+                      <button
+                        type="button"
+                        class="case-open-btn"
+                        [attr.aria-label]="
+                          'sales.offlineReconciliation.cases.viewCase'
+                            | transloco
+                              : {
+                                  invoice:
+                                    item.invoiceNumber ??
+                                    ('sales.offlineReconciliation.cases.noInvoiceNumber'
+                                      | transloco),
+                                }
+                        "
+                        [attr.aria-current]="item.caseId === selectedCaseId() ? 'true' : null"
+                        (click)="openCase(item.caseId)"
+                      >
+                        {{
+                          item.invoiceNumber ??
+                            ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
+                        }}
+                      </button>
+                    </td>
+                    <td>
+                      <div>{{ reasonKey(item.reasonCodes) | transloco }}</div>
+                      <div class="case-sub">{{ issueTypeLabelKey(item.issueType) | transloco }}</div>
+                    </td>
+                    <td>
+                      <ib-tag [tone]="tagTone(caseStatusSeverity(item.status))">
+                        {{ caseStatusLabelKey(item.status) | transloco }}
+                      </ib-tag>
+                    </td>
+                    <td class="case-sub ib-num">{{ item.createdAt | localeInstant }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
         }
       </div>
 
@@ -366,21 +377,22 @@
 
     <!-- 3. Case detail and 4. resolve form -->
     @if (selectedCaseId()) {
-      <section class="console-panel case-detail" aria-labelledby="case-detail-title">
+      <section class="ib-panel console-panel case-detail" aria-labelledby="case-detail-title">
         <div class="panel-header">
           <h2 id="case-detail-title" class="panel-title" tabindex="-1" #detailHeading>
             {{ 'sales.offlineReconciliation.detail.title' | transloco }}
           </h2>
           <button
-            pButton
             type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
             class="close-detail-btn"
-            icon="pi pi-times"
-            severity="secondary"
-            [text]="true"
-            [label]="'sales.offlineReconciliation.detail.close' | transloco"
             (click)="closeCase()"
-          ></button>
+          >
+            <svg lucideX [size]="15" aria-hidden="true" />
+            <span>{{ 'sales.offlineReconciliation.detail.close' | transloco }}</span>
+          </button>
         </div>
 
         @if (detailState() === 'loading' && !selectedCase()) {
@@ -390,7 +402,7 @@
             <p-skeleton width="40%" />
           </div>
         } @else if (detailState() === 'error') {
-          <p class="panel-error" role="alert">
+          <p class="ib-error-banner panel-error" role="alert">
             {{ 'sales.offlineReconciliation.detail.loadError' | transloco }}
           </p>
         } @else if (!selectedCase()) {
@@ -399,15 +411,15 @@
 
         @if (selectedCase(); as detail) {
           <div class="detail-summary">
-            <strong class="detail-invoice">{{
-              detail.invoiceNumber ??
-                ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
-            }}</strong>
-            <p-tag
-              class="case-status"
-              [severity]="caseStatusSeverity(detail.status)"
-              [value]="caseStatusLabelKey(detail.status) | transloco"
-            />
+            <strong class="detail-invoice">
+              {{
+                detail.invoiceNumber ??
+                  ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
+              }}
+            </strong>
+            <ib-tag class="case-status" [tone]="tagTone(caseStatusSeverity(detail.status))">
+              {{ caseStatusLabelKey(detail.status) | transloco }}
+            </ib-tag>
           </div>
 
           <dl class="detail-grid">
@@ -428,7 +440,7 @@
             </div>
             <div class="detail-field">
               <dt>{{ 'sales.offlineReconciliation.detail.openedAt' | transloco }}</dt>
-              <dd>{{ detail.createdAt | localeInstant }}</dd>
+              <dd class="ib-num">{{ detail.createdAt | localeInstant }}</dd>
             </div>
             <div class="detail-field">
               <dt>{{ 'sales.offlineReconciliation.detail.device' | transloco }}</dt>
@@ -461,8 +473,8 @@
                 target="_blank"
                 rel="noopener"
               >
-                <i class="pi pi-print" aria-hidden="true"></i>
-                {{ 'sales.offlineReconciliation.detail.printSale' | transloco }}
+                <svg lucidePrinter [size]="14" aria-hidden="true" />
+                <span>{{ 'sales.offlineReconciliation.detail.printSale' | transloco }}</span>
               </a>
             </p>
           }
@@ -482,16 +494,17 @@
                   </p>
                 </div>
                 <button
-                  pButton
                   type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
                   class="reload-licence-history-btn"
-                  icon="pi pi-refresh"
-                  severity="secondary"
-                  [outlined]="true"
-                  [label]="'sales.offlineReconciliation.resolve.reloadCase' | transloco"
                   [disabled]="isOffline() || detailState() === 'loading'"
                   (click)="reloadCase()"
-                ></button>
+                >
+                  <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.resolve.reloadCase' | transloco }}</span>
+                </button>
               </div>
 
               <dl class="detail-grid licence-history-summary">
@@ -504,9 +517,9 @@
                   </dt>
                   <dd class="licence-history-current-reason">
                     {{ licenceHistoryReasonKey(lh.currentReasonCode) | transloco }}
-                    <span class="detail-sub licence-history-current-subreason">{{
-                      licenceHistorySubreasonKey(lh.currentSubreason) | transloco
-                    }}</span>
+                    <span class="detail-sub licence-history-current-subreason">
+                      {{ licenceHistorySubreasonKey(lh.currentSubreason) | transloco }}
+                    </span>
                   </dd>
                 </div>
                 <div class="detail-field">
@@ -540,7 +553,7 @@
                       'sales.offlineReconciliation.detail.licenceHistory.firstReceived' | transloco
                     }}
                   </dt>
-                  <dd>
+                  <dd class="ib-num">
                     @if (lh.firstReceivedAt) {
                       {{ lh.firstReceivedAt | localeInstant }}
                     } @else {
@@ -554,7 +567,7 @@
                       'sales.offlineReconciliation.detail.licenceHistory.permitWindow' | transloco
                     }}
                   </dt>
-                  <dd>
+                  <dd class="ib-num">
                     @if (lh.permitNotBefore && lh.permitValidUntil) {
                       {{
                         'sales.offlineReconciliation.detail.leaseWindowValue'
@@ -576,7 +589,7 @@
                         'sales.offlineReconciliation.detail.licenceHistory.sourceCutoff' | transloco
                       }}
                     </dt>
-                    <dd>{{ lh.sourceCompletionCutoff | localeInstant }}</dd>
+                    <dd class="ib-num">{{ lh.sourceCompletionCutoff | localeInstant }}</dd>
                   </div>
                 }
                 @if (lh.claimedPermitId || lh.retainedPermitId) {
@@ -587,24 +600,28 @@
                       }}
                     </dt>
                     <dd class="mono">
-                      <span>{{
-                        'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.claimedPermitId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
-                      <span class="detail-sub">{{
-                        'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.retainedPermitId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
+                      <span>
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.claimedPermitId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
+                      <span class="detail-sub">
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.retainedPermitId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
                     </dd>
                   </div>
                 }
@@ -614,24 +631,28 @@
                       {{ 'sales.offlineReconciliation.detail.licenceHistory.grantIds' | transloco }}
                     </dt>
                     <dd class="mono">
-                      <span>{{
-                        'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.claimedGrantId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
-                      <span class="detail-sub">{{
-                        'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.retainedGrantId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
+                      <span>
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.claimedGrantId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
+                      <span class="detail-sub">
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.retainedGrantId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
                     </dd>
                   </div>
                 }
@@ -641,24 +662,28 @@
                       {{ 'sales.offlineReconciliation.detail.licenceHistory.leaseIds' | transloco }}
                     </dt>
                     <dd class="mono">
-                      <span>{{
-                        'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.claimedLeaseId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
-                      <span class="detail-sub">{{
-                        'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.originalLeaseId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
+                      <span>
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.claimedLeaseId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
+                      <span class="detail-sub">
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.originalLeaseId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
                     </dd>
                   </div>
                 }
@@ -668,24 +693,28 @@
                       {{ 'sales.offlineReconciliation.detail.licenceHistory.keyIds' | transloco }}
                     </dt>
                     <dd class="mono">
-                      <span>{{
-                        'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.claimedKeyId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
-                      <span class="detail-sub">{{
-                        'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                          | transloco
-                            : {
-                                value:
-                                  lh.retainedKeyId ??
-                                  ('sales.offlineReconciliation.notRecorded' | transloco),
-                              }
-                      }}</span>
+                      <span>
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.claimedKeyId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
+                      <span class="detail-sub">
+                        {{
+                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
+                            | transloco
+                              : {
+                                  value:
+                                    lh.retainedKeyId ??
+                                    ('sales.offlineReconciliation.notRecorded' | transloco),
+                                }
+                        }}
+                      </span>
                     </dd>
                   </div>
                 }
@@ -721,7 +750,7 @@
                       <li class="observation-item">
                         <div class="event-head">
                           <strong>{{ licenceHistoryReasonKey(obs.reasonCode) | transloco }}</strong>
-                          <span class="detail-sub">{{ obs.observedAt | localeInstant }}</span>
+                          <span class="detail-sub ib-num">{{ obs.observedAt | localeInstant }}</span>
                         </div>
                         <p class="event-reason">
                           {{ licenceHistorySubreasonKey(obs.subreason) | transloco }}
@@ -738,7 +767,7 @@
                           </div>
                         }
                         @if (obs.windowStart && obs.windowEnd) {
-                          <div class="detail-sub">
+                          <div class="detail-sub ib-num">
                             {{
                               'sales.offlineReconciliation.detail.licenceHistory.observedWindowValue'
                                 | transloco
@@ -750,7 +779,7 @@
                           </div>
                         }
                         @if (obs.sourceCompletionCutoff) {
-                          <div class="detail-sub">
+                          <div class="detail-sub ib-num">
                             {{
                               'sales.offlineReconciliation.detail.licenceHistory.observedCutoffValue'
                                 | transloco: { date: (obs.sourceCompletionCutoff | localeInstant) }
@@ -760,7 +789,7 @@
                         @if (
                           obs.observedAccountRevision !== null || obs.observedShopRevision !== null
                         ) {
-                          <div class="detail-sub">
+                          <div class="detail-sub ib-num">
                             {{
                               'sales.offlineReconciliation.detail.licenceHistory.observedRevisions'
                                 | transloco
@@ -792,10 +821,10 @@
           }
 
           @if (detail.tillLatePosting; as late) {
-            <section>
-              <h3>{{ 'tills.supplements' | transloco }}</h3>
-              <p>{{ 'tills.excluded' | transloco }}</p>
-              <p>
+            <section class="detail-block">
+              <h3 class="detail-block-title">{{ 'tills.supplements' | transloco }}</h3>
+              <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
+              <p class="ib-num">
                 {{ late.evidenceStatus }} ·
                 {{
                   late.supplementalAmount === null
@@ -803,12 +832,13 @@
                     : (late.supplementalAmount | localeMoney)
                 }}
               </p>
-              <p>
+              <p class="detail-sub">
                 {{ late.sourceBusinessDate }} · {{ late.recordedAt | localeInstant }} ·
                 {{ late.managerReason }} · {{ late.evidenceReason }}
               </p>
             </section>
           }
+
           @if (detail.printedQuantity !== null || detail.unresolvedQuantity !== null) {
             <div class="detail-block">
               <h3 class="detail-block-title">
@@ -817,25 +847,25 @@
               <dl class="quantity-grid">
                 <div class="quantity-cell">
                   <dt>{{ 'sales.offlineReconciliation.detail.quantities.printed' | transloco }}</dt>
-                  <dd>{{ detail.printedQuantity ?? 0 | number: '1.0-3' }}</dd>
+                  <dd class="ib-num">{{ detail.printedQuantity ?? 0 | number: '1.0-3' }}</dd>
                 </div>
                 <div class="quantity-cell">
                   <dt>
                     {{ 'sales.offlineReconciliation.detail.quantities.available' | transloco }}
                   </dt>
-                  <dd>{{ detail.availableQuantity ?? 0 | number: '1.0-3' }}</dd>
+                  <dd class="ib-num">{{ detail.availableQuantity ?? 0 | number: '1.0-3' }}</dd>
                 </div>
                 <div class="quantity-cell">
                   <dt>
                     {{ 'sales.offlineReconciliation.detail.quantities.consumed' | transloco }}
                   </dt>
-                  <dd>{{ detail.consumedQuantity ?? 0 | number: '1.0-3' }}</dd>
+                  <dd class="ib-num">{{ detail.consumedQuantity ?? 0 | number: '1.0-3' }}</dd>
                 </div>
                 <div class="quantity-cell unresolved">
                   <dt>
                     {{ 'sales.offlineReconciliation.detail.quantities.unresolved' | transloco }}
                   </dt>
-                  <dd>{{ detail.unresolvedQuantity ?? 0 | number: '1.0-3' }}</dd>
+                  <dd class="ib-num">{{ detail.unresolvedQuantity ?? 0 | number: '1.0-3' }}</dd>
                 </div>
               </dl>
             </div>
@@ -875,13 +905,15 @@
                     <ng-container
                       *ngTemplateOutlet="personTpl; context: { $implicit: sent.submittedBy }"
                     />
-                    <span class="detail-sub">{{
-                      submissionSourceLabelKey(sent.source) | transloco
-                    }}</span>
-                    <span class="detail-sub">{{
-                      'sales.offlineReconciliation.detail.receivedAt'
-                        | transloco: { date: (sent.receivedAt | localeInstant) }
-                    }}</span>
+                    <span class="detail-sub">
+                      {{ submissionSourceLabelKey(sent.source) | transloco }}
+                    </span>
+                    <span class="detail-sub ib-num">
+                      {{
+                        'sales.offlineReconciliation.detail.receivedAt'
+                          | transloco: { date: (sent.receivedAt | localeInstant) }
+                      }}
+                    </span>
                   </dd>
                 </div>
                 @if (sent.recoveryOperationId) {
@@ -918,7 +950,7 @@
                       *ngTemplateOutlet="personTpl; context: { $implicit: detail.resolvedBy }"
                     />
                     @if (detail.resolvedAt) {
-                      <span class="detail-sub">{{ detail.resolvedAt | localeInstant }}</span>
+                      <span class="detail-sub ib-num">{{ detail.resolvedAt | localeInstant }}</span>
                     }
                   </dd>
                 </div>
@@ -937,11 +969,11 @@
               <dl class="detail-grid">
                 <div class="detail-field">
                   <dt>{{ 'sales.offlineReconciliation.detail.soldAt' | transloco }}</dt>
-                  <dd>{{ sent.invoice.soldAt | localeInstant }}</dd>
+                  <dd class="ib-num">{{ sent.invoice.soldAt | localeInstant }}</dd>
                 </div>
                 <div class="detail-field lease-window">
                   <dt>{{ 'sales.offlineReconciliation.detail.leaseWindow' | transloco }}</dt>
-                  <dd>
+                  <dd class="ib-num">
                     @if (sent.leaseReservedAt && sent.leaseExpiresAt) {
                       {{
                         'sales.offlineReconciliation.detail.leaseWindowValue'
@@ -964,7 +996,7 @@
                         ('sales.offlineReconciliation.detail.walkIn' | transloco)
                     }}
                     @if (sent.invoice.customerPhone) {
-                      <span class="detail-sub">{{ sent.invoice.customerPhone }}</span>
+                      <span class="detail-sub ib-num">{{ sent.invoice.customerPhone }}</span>
                     }
                   </dd>
                 </div>
@@ -974,22 +1006,22 @@
                 </div>
               </dl>
               <div class="snapshot-table-wrap" tabindex="0">
-                <table class="snapshot-lines">
+                <table class="ib-table snapshot-lines">
                   <thead>
                     <tr>
                       <th scope="col">
                         {{ 'sales.offlineReconciliation.detail.line.item' | transloco }}
                       </th>
-                      <th scope="col" class="num">
+                      <th scope="col" class="ib-table__num">
                         {{ 'sales.offlineReconciliation.detail.line.quantity' | transloco }}
                       </th>
-                      <th scope="col" class="num">
+                      <th scope="col" class="ib-table__num">
                         {{ 'sales.offlineReconciliation.detail.line.price' | transloco }}
                       </th>
-                      <th scope="col" class="num">
+                      <th scope="col" class="ib-table__num">
                         {{ 'sales.offlineReconciliation.detail.line.tax' | transloco }}
                       </th>
-                      <th scope="col" class="num">
+                      <th scope="col" class="ib-table__num">
                         {{ 'sales.offlineReconciliation.detail.line.total' | transloco }}
                       </th>
                     </tr>
@@ -1008,16 +1040,16 @@
                             </div>
                           }
                         </td>
-                        <td class="num">{{ line.quantity | number: '1.0-3' }}</td>
-                        <td class="num">{{ line.salesPrice | localeMoney }}</td>
-                        <td class="num">{{ line.taxAmount | localeMoney }}</td>
-                        <td class="num">{{ line.totalAmount | localeMoney }}</td>
+                        <td class="ib-table__num ib-num">{{ line.quantity | number: '1.0-3' }}</td>
+                        <td class="ib-table__num ib-num">{{ line.salesPrice | localeMoney }}</td>
+                        <td class="ib-table__num ib-num">{{ line.taxAmount | localeMoney }}</td>
+                        <td class="ib-table__num ib-num">{{ line.totalAmount | localeMoney }}</td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <dl class="snapshot-totals">
+              <dl class="snapshot-totals ib-num">
                 <div>
                   <dt>{{ 'sales.offlineReconciliation.detail.totals.subtotal' | transloco }}</dt>
                   <dd>{{ sent.invoice.subtotalBeforeDiscount | localeMoney }}</dd>
@@ -1060,12 +1092,12 @@
                   <li class="event-item">
                     <div class="event-head">
                       <strong>{{ actionLabelKey(event.action) | transloco }}</strong>
-                      <span class="detail-sub"
-                        >{{ caseStatusLabelKey(event.fromStatus) | transloco }} →
-                        {{ caseStatusLabelKey(event.toStatus) | transloco }}</span
-                      >
+                      <span class="detail-sub">
+                        {{ caseStatusLabelKey(event.fromStatus) | transloco }} →
+                        {{ caseStatusLabelKey(event.toStatus) | transloco }}
+                      </span>
                     </div>
-                    <div class="detail-sub">
+                    <div class="detail-sub ib-num">
                       <ng-container
                         *ngTemplateOutlet="personTpl; context: { $implicit: event.actor }"
                       />
@@ -1115,10 +1147,10 @@
                   {{ 'sales.offlineReconciliation.resolve.hint' | transloco }}
                 </p>
 
-                <div class="form-field">
-                  <label class="field-label" for="resolve-action">{{
-                    'sales.offlineReconciliation.resolve.action' | transloco
-                  }}</label>
+                <div class="ib-field form-field">
+                  <label class="field-label" for="resolve-action">
+                    {{ 'sales.offlineReconciliation.resolve.action' | transloco }}
+                  </label>
                   <p-select
                     inputId="resolve-action"
                     name="resolveAction"
@@ -1133,20 +1165,22 @@
                     "
                     [disabled]="!canResolve()"
                     appendTo="body"
-                  ></p-select>
+                  />
                   @if (resolveAttempted() && actionErrorKey(); as errorKey) {
                     <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
                   }
                 </div>
 
                 @if (needsLinkedOperation()) {
-                  <div class="form-field">
-                    <label class="field-label" for="resolve-linked">{{
-                      (resolveAction() === 'LinkExistingSale'
-                        ? 'sales.offlineReconciliation.resolve.linkedSale'
-                        : 'sales.offlineReconciliation.resolve.linkedAdjustment'
-                      ) | transloco
-                    }}</label>
+                  <div class="ib-field form-field">
+                    <label class="field-label" for="resolve-linked">
+                      {{
+                        (resolveAction() === 'LinkExistingSale'
+                          ? 'sales.offlineReconciliation.resolve.linkedSale'
+                          : 'sales.offlineReconciliation.resolve.linkedAdjustment'
+                        ) | transloco
+                      }}
+                    </label>
                     @if (linkOptions().length > 0) {
                       <p-select
                         inputId="resolve-linked"
@@ -1162,7 +1196,7 @@
                         "
                         [disabled]="!canResolve()"
                         appendTo="body"
-                      ></p-select>
+                      />
                       @if (resolveAttempted() && linkedErrorKey(); as errorKey) {
                         <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
                       }
@@ -1179,30 +1213,32 @@
                           }
                         </p>
                         <button
-                          pButton
                           type="button"
+                          ibButton
+                          variant="outline"
+                          size="sm"
                           class="reload-case-btn"
-                          icon="pi pi-refresh"
-                          severity="secondary"
-                          [outlined]="true"
-                          [label]="'sales.offlineReconciliation.resolve.reloadCase' | transloco"
                           [disabled]="isOffline() || detailState() === 'loading'"
                           (click)="reloadCase()"
-                        ></button>
+                        >
+                          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                          <span>{{
+                            'sales.offlineReconciliation.resolve.reloadCase' | transloco
+                          }}</span>
+                        </button>
                       </div>
                     }
                   </div>
                 }
 
-                <div class="form-field">
-                  <label class="field-label" for="resolve-reason">{{
-                    'sales.offlineReconciliation.resolve.reason' | transloco
-                  }}</label>
+                <div class="ib-field form-field">
+                  <label class="field-label" for="resolve-reason">
+                    {{ 'sales.offlineReconciliation.resolve.reason' | transloco }}
+                  </label>
                   <textarea
-                    pTextarea
                     id="resolve-reason"
                     name="resolveReason"
-                    class="resolve-reason"
+                    class="ib-textarea resolve-reason"
                     rows="3"
                     [ngModel]="resolveReason()"
                     (ngModelChange)="resolveReason.set($event)"
@@ -1215,7 +1251,7 @@
                   ></textarea>
                   <p
                     id="resolve-reason-count"
-                    class="reason-count"
+                    class="reason-count ib-num"
                     [class.over]="trimmedReasonLength() > reasonMaxLength"
                   >
                     {{
@@ -1229,36 +1265,45 @@
                 </div>
 
                 @if (resolveAction() === 'ReconcileTillSale') {
-                  <fieldset>
+                  <fieldset class="till-evidence-fieldset">
                     <legend>{{ 'tills.separateEvidence' | transloco }}</legend>
-                    <p>{{ 'tills.excluded' | transloco }}</p>
-                    <label
-                      >{{ 'tills.evidenceStatus' | transloco
-                      }}<select name="tillEvidenceStatus" [(ngModel)]="evidenceStatus">
+                    <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
+                    <label class="ib-field">
+                      <span>{{ 'tills.evidenceStatus' | transloco }}</span>
+                      <select
+                        class="ib-select"
+                        name="tillEvidenceStatus"
+                        [(ngModel)]="evidenceStatus"
+                      >
                         <option value="">{{ 'tills.choose' | transloco }}</option>
                         <option value="Recorded">{{ 'tills.recorded' | transloco }}</option>
                         <option value="Unknown">{{ 'tills.unknownAmount' | transloco }}</option>
-                      </select></label
-                    >
+                      </select>
+                    </label>
                     @if (
                       detail.submission?.invoice?.tenderLines !== null &&
                       detail.submission?.invoice?.tenderLines !== undefined
                     ) {
-                      <pre>{{ detail.submission?.invoice?.tenderLines | json }}</pre>
+                      <pre class="mono">{{ detail.submission?.invoice?.tenderLines | json }}</pre>
                     } @else if (evidenceStatus === 'Recorded') {
-                      <label
-                        >{{ 'tills.tender' | transloco
-                        }}<select name="evidenceMethod" [(ngModel)]="evidenceMethod">
+                      <label class="ib-field">
+                        <span>{{ 'tills.tender' | transloco }}</span>
+                        <select
+                          class="ib-select"
+                          name="evidenceMethod"
+                          [(ngModel)]="evidenceMethod"
+                        >
                           <option value="">{{ 'tills.choose' | transloco }}</option>
                           @for (m of evidenceMethods; track m) {
                             <option [value]="m">{{ 'tills.methods.' + m | transloco }}</option>
                           }
-                        </select></label
-                      >
+                        </select>
+                      </label>
                     }
-                    <label
-                      >{{ 'tills.evidenceReason' | transloco
-                      }}<textarea
+                    <label class="ib-field">
+                      <span>{{ 'tills.evidenceReason' | transloco }}</span>
+                      <textarea
+                        class="ib-textarea"
                         name="evidenceReason"
                         maxlength="500"
                         [(ngModel)]="evidenceReason"
@@ -1266,16 +1311,19 @@
                     </label>
                   </fieldset>
                 }
+
                 <div class="form-actions">
                   <button
-                    pButton
                     type="submit"
+                    ibButton
+                    variant="primary"
                     class="resolve-submit-btn"
-                    icon="pi pi-check"
-                    [label]="'sales.offlineReconciliation.resolve.submit' | transloco"
                     [loading]="resolving()"
                     [disabled]="!canResolve()"
-                  ></button>
+                  >
+                    <svg lucideCheck [size]="15" aria-hidden="true" />
+                    <span>{{ 'sales.offlineReconciliation.resolve.submit' | transloco }}</span>
+                  </button>
                 </div>
               }
 
@@ -1306,7 +1354,7 @@
   </div>
 
   <!-- 5. Support bundle -->
-  <section class="console-panel bundle-panel" aria-labelledby="bundle-title">
+  <section class="ib-panel console-panel bundle-panel" aria-labelledby="bundle-title">
     <div class="panel-header">
       <div>
         <h2 id="bundle-title" class="panel-title">
@@ -1315,15 +1363,17 @@
         <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.hint' | transloco }}</p>
       </div>
       <button
-        pButton
         type="button"
+        ibButton
+        variant="primary"
         class="export-bundle-btn"
-        icon="pi pi-download"
-        [label]="'sales.offlineReconciliation.bundle.export' | transloco"
         [loading]="exporting()"
         [disabled]="exporting() || handoff().unsyncedCount === 0"
         (click)="exportBundle()"
-      ></button>
+      >
+        <svg lucideDownload [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.offlineReconciliation.bundle.export' | transloco }}</span>
+      </button>
     </div>
 
     @if (pendingExport(); as pending) {
@@ -1339,33 +1389,39 @@
         </ul>
         <div class="pending-export-actions">
           <button
-            pButton
             type="button"
+            ibButton
+            variant="primary"
+            size="sm"
             class="confirm-export-btn"
-            icon="pi pi-check"
-            [label]="
-              (pending.files.length === 1
-                ? 'sales.offlineReconciliation.bundle.confirmSavedOne'
-                : 'sales.offlineReconciliation.bundle.confirmSavedAll'
-              ) | transloco: { count: pending.files.length }
-            "
             (click)="confirmExportSaved()"
-          ></button>
+          >
+            <svg lucideCheck [size]="14" aria-hidden="true" />
+            <span>
+              {{
+                (pending.files.length === 1
+                  ? 'sales.offlineReconciliation.bundle.confirmSavedOne'
+                  : 'sales.offlineReconciliation.bundle.confirmSavedAll'
+                ) | transloco: { count: pending.files.length }
+              }}
+            </span>
+          </button>
           <button
-            pButton
             type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
             class="discard-export-btn"
-            severity="secondary"
-            [text]="true"
-            [label]="'sales.offlineReconciliation.bundle.discardExport' | transloco"
             (click)="discardPendingExport()"
-          ></button>
+          >
+            {{ 'sales.offlineReconciliation.bundle.discardExport' | transloco }}
+          </button>
         </div>
       </div>
     }
 
     @if (lastExport(); as exported) {
-      <p class="last-export">
+      <p class="last-export ib-num">
         @if (exported.files.length === 1) {
           {{
             'sales.offlineReconciliation.bundle.lastExport'
@@ -1393,7 +1449,7 @@
       <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.exportEmpty' | transloco }}</p>
     }
     @if (exportErrorKey(); as errorKey) {
-      <p class="panel-error" role="alert">{{ errorKey | transloco }}</p>
+      <p class="ib-error-banner panel-error" role="alert">{{ errorKey | transloco }}</p>
     }
 
     @if (canRecover()) {
@@ -1404,9 +1460,9 @@
         <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.importHint' | transloco }}</p>
         <div class="import-row">
           <label class="file-picker">
-            <span class="field-label">{{
-              'sales.offlineReconciliation.bundle.chooseFile' | transloco
-            }}</span>
+            <span class="field-label">
+              {{ 'sales.offlineReconciliation.bundle.chooseFile' | transloco }}
+            </span>
             <input
               type="file"
               class="file-input"
@@ -1416,15 +1472,17 @@
             />
           </label>
           <button
-            pButton
             type="button"
+            ibButton
+            variant="secondary"
             class="submit-import-btn"
-            icon="pi pi-upload"
-            [label]="'sales.offlineReconciliation.bundle.submit' | transloco"
             [loading]="importing()"
             [disabled]="isOffline() || importing() || !importFile()"
             (click)="submitImport()"
-          ></button>
+          >
+            <svg lucideUpload [size]="15" aria-hidden="true" />
+            <span>{{ 'sales.offlineReconciliation.bundle.submit' | transloco }}</span>
+          </button>
         </div>
         @if (importFile(); as file) {
           <p class="panel-hint">
@@ -1432,7 +1490,9 @@
           </p>
         }
         @if (importErrorKey(); as errorKey) {
-          <p class="panel-error import-error" role="alert">{{ errorKey | transloco }}</p>
+          <p class="ib-error-banner panel-error import-error" role="alert">
+            {{ errorKey | transloco }}
+          </p>
         }
 
         @if (importResults(); as result) {
@@ -1445,14 +1505,13 @@
                 <li class="queue-row import-result">
                   <div class="queue-row-main">
                     <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                    <p-tag
-                      [severity]="recoveryStatusSeverity(row.status)"
-                      [value]="recoveryStatusLabelKey(row.status) | transloco"
-                    />
+                    <ib-tag [tone]="tagTone(recoveryStatusSeverity(row.status))">
+                      {{ recoveryStatusLabelKey(row.status) | transloco }}
+                    </ib-tag>
                     @for (problem of row.errors; track $index) {
-                      <span class="queue-meta">{{
-                        reconciliationErrorKey(problem.code) | transloco
-                      }}</span>
+                      <span class="queue-meta">
+                        {{ reconciliationErrorKey(problem.code) | transloco }}
+                      </span>
                     }
                   </div>
                   <div class="queue-row-actions">
@@ -1463,22 +1522,22 @@
                         target="_blank"
                         rel="noopener"
                       >
-                        <i class="pi pi-print" aria-hidden="true"></i>
-                        {{ 'sales.offlineReconciliation.print' | transloco }}
+                        <svg lucidePrinter [size]="14" aria-hidden="true" />
+                        <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
                       </a>
                     }
                     @if (row.caseId; as caseId) {
                       <button
-                        pButton
                         type="button"
+                        ibButton
+                        variant="outline"
+                        size="sm"
                         class="row-action-btn"
-                        icon="pi pi-arrow-right"
-                        iconPos="right"
-                        severity="secondary"
-                        [outlined]="true"
-                        [label]="'sales.offlineReconciliation.openCase' | transloco"
                         (click)="openCase(caseId)"
-                      ></button>
+                      >
+                        <span>{{ 'sales.offlineReconciliation.openCase' | transloco }}</span>
+                        <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                      </button>
                     }
                   </div>
                 </li>
@@ -1491,7 +1550,7 @@
   </section>
 
   <!-- 6. Device hand-off -->
-  <section class="console-panel handoff-panel" aria-labelledby="handoff-title">
+  <section class="ib-panel console-panel handoff-panel" aria-labelledby="handoff-title">
     <h2 id="handoff-title" class="panel-title">
       {{ 'sales.offlineReconciliation.handoff.title' | transloco }}
     </h2>
@@ -1501,17 +1560,19 @@
     @if (handoff(); as check) {
       @if (check.safeToRetire) {
         <p class="handoff-notice safe" role="status">
-          <i class="pi pi-check-circle" aria-hidden="true"></i>
-          <span>{{
-            (check.unsyncedCount === 0
-              ? 'sales.offlineReconciliation.handoff.safe'
-              : 'sales.offlineReconciliation.handoff.safeCovered'
-            ) | transloco: { count: check.unsyncedCount }
-          }}</span>
+          <svg lucideCircleCheck [size]="18" aria-hidden="true" />
+          <span>
+            {{
+              (check.unsyncedCount === 0
+                ? 'sales.offlineReconciliation.handoff.safe'
+                : 'sales.offlineReconciliation.handoff.safeCovered'
+              ) | transloco: { count: check.unsyncedCount }
+            }}
+          </span>
         </p>
       } @else {
         <div class="handoff-notice unsafe" role="alert">
-          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <svg lucideAlertTriangle [size]="18" aria-hidden="true" />
           <div>
             <p>
               {{
@@ -1538,12 +1599,12 @@
   @if (personName(person); as name) {
     <span class="person-name">{{ name }}</span>
   } @else if (person) {
-    <span class="person-name unknown">{{
-      'sales.offlineReconciliation.unknownUser' | transloco
-    }}</span>
+    <span class="person-name unknown">
+      {{ 'sales.offlineReconciliation.unknownUser' | transloco }}
+    </span>
   } @else {
-    <span class="person-name unknown">{{
-      'sales.offlineReconciliation.notRecorded' | transloco
-    }}</span>
+    <span class="person-name unknown">
+      {{ 'sales.offlineReconciliation.notRecorded' | transloco }}
+    </span>
   }
 </ng-template>

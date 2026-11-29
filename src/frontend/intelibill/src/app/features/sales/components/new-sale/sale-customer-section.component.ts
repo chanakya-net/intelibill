@@ -1,12 +1,21 @@
-import { customerOptionLabel } from '../../../../shared/models/party-directory.models';
-import { DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { InputTextModule } from 'primeng/inputtext';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
+
+import { customerOptionLabel } from '../../../../shared/models/party-directory.models';
 
 export interface CustomerDto {
   readonly customerId: string;
@@ -20,10 +29,20 @@ let customerSectionSequence = 0;
 @Component({
   selector: 'app-sale-customer-section',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AutoCompleteModule, InputTextModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    AutoCompleteModule,
+    CommonModule,
+    IbKbdComponent,
+    ReactiveFormsModule,
+    TranslocoPipe,
+  ],
   templateUrl: './sale-customer-section.component.html',
+  styleUrl: './sale-customer-section.component.scss',
 })
 export class SaleCustomerSectionComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly controlPrefix = `sale-customer-${++customerSectionSequence}`;
   @Input() selectedCustomer: CustomerDto | null = null;
   @Input({ required: true }) customerNameControl!: FormControl<string>;
@@ -33,7 +52,6 @@ export class SaleCustomerSectionComponent implements OnInit {
   @Input() isOfflineMode = false;
   @Input() searchLoading = false;
   @Input() searchError = false;
-  private readonly destroyRef = inject(DestroyRef);
 
   @Output() customerSelected = new EventEmitter<CustomerDto | null>();
   @Output() searchCustomers = new EventEmitter<string>();

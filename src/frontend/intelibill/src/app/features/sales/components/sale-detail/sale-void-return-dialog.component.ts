@@ -1,50 +1,52 @@
-import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
-import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
-import { ViewChild } from '@angular/core';
-import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
   Output,
+  ViewChild,
   computed,
   effect,
   inject,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
+import { LucideBan } from '@lucide/angular';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
+
 import { AuthService } from '../../../../core/auth/auth.service';
+import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
+import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
+import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import type { SaleDto, SaleReturnDto } from '../../services/sale.models';
 import { SalesFacade } from '../../state/sales.facade';
 
 @Component({
   selector: 'app-sale-void-return-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CommonModule,
+    DialogModule,
+    FormsModule,
+    IbButtonDirective,
+    LucideBan,
     TillPendingActionsComponent,
     TillPostingFieldsComponent,
-    CommonModule,
-    FormsModule,
-    ButtonModule,
-    DialogModule,
-    InputTextModule,
-    TextareaModule,
     TranslocoPipe,
   ],
   templateUrl: './sale-void-return-dialog.component.html',
+  styleUrl: './sale-void-return-dialog.component.scss',
 })
 export class SaleVoidReturnDialogComponent {
   @ViewChild(TillPostingFieldsComponent) tillFields!: TillPostingFieldsComponent;
-  readonly tillLocked = signal(false);
   private readonly salesFacade = inject(SalesFacade);
   private readonly authService = inject(AuthService);
 
+  readonly tillLocked = signal(false);
   readonly isVisible = signal(false);
 
   @Input()
@@ -78,18 +80,19 @@ export class SaleVoidReturnDialogComponent {
 
   readonly isSubmitting = this.salesFacade.submitting;
   readonly previewError = this.salesFacade.returnPreviewErrorMessage;
-  readonly previewLocalizedError = this.salesFacade.returnPreviewLocalizedError ?? signal<LocalizedError | undefined>(undefined);
+  readonly previewLocalizedError =
+    this.salesFacade.returnPreviewLocalizedError ?? signal<LocalizedError | undefined>(undefined);
   readonly validationMessages = signal<readonly string[]>([]);
   readonly voidReason = signal('');
 
   readonly activeShopRole = computed(() => {
     const session = this.authService.session();
-    if (!session) return '';
-
+    if (!session) {
+      return '';
+    }
     const activeShop =
       session.shops.find((shop) => shop.shopId === session.activeShopId) ??
       session.shops.find((shop) => shop.isDefault);
-
     return activeShop?.role ?? '';
   });
 
@@ -99,9 +102,15 @@ export class SaleVoidReturnDialogComponent {
 
   constructor() {
     effect(() => {
-      if (!this.isVisible()) return;
-      if (!this.salesFacade.lastMutationSucceeded()) return;
-      if (this.salesFacade.lastMutationType() !== 'void-return') return;
+      if (!this.isVisible()) {
+        return;
+      }
+      if (!this.salesFacade.lastMutationSucceeded()) {
+        return;
+      }
+      if (this.salesFacade.lastMutationType() !== 'void-return') {
+        return;
+      }
 
       this.close();
       this.salesFacade.clearMutationStatus();
@@ -119,12 +128,17 @@ export class SaleVoidReturnDialogComponent {
   }
 
   submit(): void {
-    if (this.tillLocked()) return;
+    if (this.tillLocked()) {
+      return;
+    }
     const sale = this.saleInput();
     const saleReturn = this.saleReturnInput();
-    if (!sale || !saleReturn) return;
-
-    if (!this.canSubmitReturns() || saleReturn.isVoided) return;
+    if (!sale || !saleReturn) {
+      return;
+    }
+    if (!this.canSubmitReturns() || saleReturn.isVoided) {
+      return;
+    }
 
     const reason = this.normalizeOptional(this.voidReason());
     if (!reason) {

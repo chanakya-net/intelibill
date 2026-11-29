@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+
 import {
   getPaymentMethodLabel,
   type SaleCreditNoteRedemptionDto,
@@ -11,6 +12,7 @@ import { paymentStatusKey } from '../sale-invoice-document.util';
 @Component({
   selector: 'app-sale-summary-panel',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, TranslocoPipe],
   templateUrl: './sale-summary-panel.component.html',
   styleUrl: './sale-summary-panel.component.scss',
