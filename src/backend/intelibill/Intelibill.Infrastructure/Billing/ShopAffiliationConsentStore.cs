@@ -91,7 +91,7 @@ internal sealed class ShopAffiliationConsentStore(ApplicationDbContext db, IMemb
             return ShopAffiliationConsentErrors.ConsentInvalid;
         var grant = prior.SingleOrDefault(row => row.Kind == "Granted");
         if ((kind != "Revoked" && now >= request.ExpiresAt) ||
-            (kind == "Granted" ? grant is not null : grant is null || !grant.Matches(owner)))
+            (kind == "Granted" ? grant is not null : grant is null || !grant.Matches(owner) || !grant.Covers(request, now)))
             return ShopAffiliationConsentErrors.ConsentInvalid;
 
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -120,17 +120,25 @@ internal sealed class ShopAffiliationConsentStore(ApplicationDbContext db, IMemb
 
     private IQueryable<ConsentEvent> Events(Guid shop) => db.Database.SqlQuery<ConsentEvent>($"""
         SELECT e.request_id AS request_id, e.actor_id AS actor_id, e.membership_id AS membership_id,
-            e.authority_version AS version, e.operation_key AS operation_key, e.kind AS kind, r.status AS outcome
+            e.authority_version AS version, e.operation_key AS operation_key, e.kind AS kind, r.status AS outcome,
+            e.account_id AS account_id, e.term_id AS term_id, e.request_expires_at AS request_expires_at,
+            e.recorded_at AS recorded_at
         FROM public.shop_affiliation_consent_events e
         LEFT JOIN public.shop_affiliation_delivery_receipts r ON r.event_id = e.id
         WHERE e.shop_id = {shop}
         """);
 
     private sealed record ConsentEvent(Guid RequestId, Guid ActorId, Guid MembershipId, long Version, Guid OperationKey,
-        string Kind, string? Outcome)
+        string Kind, string? Outcome, Guid AccountId, Guid? TermId, DateTimeOffset RequestExpiresAt, DateTimeOffset RecordedAt)
     {
         internal bool Matches(LiveOwner owner) =>
             ActorId == owner.ActorId && MembershipId == owner.MembershipId && Version == owner.Version;
+
+        // Acceptance and revocation answer the grant given for this exact request: same account, term and expiry.
+        // PostgreSQL keeps whole microseconds, so the request's expiry is compared at that precision.
+        internal bool Covers(ShopAffiliationRequestV1 request, DateTimeOffset now) =>
+            AccountId == request.AccountId && TermId == request.Term?.TermId &&
+            RequestExpiresAt.UtcTicks == request.ExpiresAt.UtcTicks - request.ExpiresAt.UtcTicks % 10 && RecordedAt <= now;
     }
 
     internal sealed record LiveOwner(Guid ActorId, Guid MembershipId, long Version, string ShopName, string OwnerName);
