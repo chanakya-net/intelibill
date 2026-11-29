@@ -28,7 +28,8 @@ default). Run the API with `dotnet run --project src/backend/licensing/Intelibil
 Revoke public connection and temporary-object privileges on the licensing
 database and grant `CONNECT` to its own roles. The runtime login needs schema
 `USAGE` and grants for the data it uses (including `EXECUTE` on the
-`SECURITY DEFINER` reporting and notice-planner entry points; see
+`SECURITY DEFINER` reporting and notice-planner entry points, and on the
+`notification_planner_context` helper that the notice email delivery policies call; see
 `scripts/db/local-licensing-role.sql`). Keep ownership and DDL privileges
 with the migrator. Keep merchant access and licensing access in separate
 roles and restrict each role to its own service database. Use explicit data
