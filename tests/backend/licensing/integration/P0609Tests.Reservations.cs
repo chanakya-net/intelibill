@@ -30,6 +30,14 @@ public sealed partial class P0609Tests
         Assert.Equal(6000L, receipt.GetProperty("requestedAmountPaise").GetInt64());
         Assert.Equal(6000L, receipt.GetProperty("remainingAfterPaise").GetInt64());
         Assert.Equal(1L, await fixture.CountAsync("refund_approvals", "manual_receipt_id IS NOT NULL AND attempt_id IS NULL"));
+        // A manual payment has nothing to send: its decision is applied in the approval's own transaction.
+        Assert.Equal(1L, await fixture.CountAsync("refund_applications"));
+        Assert.Equal(1L, await fixture.CountAsync("refund_applications x", $"""
+            x.disposition = 'Applied' AND x.decision_id = '{receipt.GetProperty("accessDecisionId").GetGuid():D}'
+                AND x.observed_at = (SELECT d.decided_at FROM public.refund_access_decisions d
+                    WHERE d.account_id = x.account_id AND d.decision_id = x.decision_id)
+            """));
+        Assert.Equal(0L, await fixture.CountAsync("refund_work"));
         await P0610Tests.PumpRefundsAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("refund_applications", "disposition='Applied'"));
         Assert.Equal(0L, await fixture.CountAsync("refund_attempts"));

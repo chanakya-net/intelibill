@@ -45,7 +45,6 @@ public.guard_suspension_apply
 public.guard_suspension_release
 public.guard_trial_against_paid_coverage
 public.guard_trial_extension
-public.prepare_approved_refund
 public.preserve_admin_invitation
 public.preserve_initial_admin_bootstrap
 public.protect_admin_recovery_evidence

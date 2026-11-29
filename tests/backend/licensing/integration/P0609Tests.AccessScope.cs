@@ -118,6 +118,12 @@ public sealed partial class P0609Tests
         await ReadAsync(await ApproveAsync(billing, package.Account, request,
             Command(preview, order.AmountPaise, "EndAt", at)), HttpStatusCode.Created);
         Assert.Equal(1L, await fixture.CountAsync("refund_access_decisions", $"term_id = '{term:D}' AND treatment = 'EndAt'"));
+        // Its provider attempt carries the applied capacity revision it was reviewed against.
+        Assert.Equal(1L, await fixture.CountAsync("refund_attempts r", $"""
+            r.refund_request_id = '{request:D}' AND r.predecessor IS NULL AND r.capacity_revision > 0
+                AND r.capacity_revision = (SELECT max(i.target_revision) FROM public.capacity_increases i
+                    WHERE i.account_id = r.account_id AND i.term_id = '{term:D}' AND i.state = 'Applied')
+            """));
         await P0610Tests.PumpRefundsAsync(fixture);
         // The applied capacity and the purchased calendar are retained; only access ends at the reviewed instant.
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases", "state = 'Applied'"));
@@ -140,10 +146,16 @@ public sealed partial class P0609Tests
             at.AddDays(1), names);
         await AssertEndRefusedAsync(fixture, package.Account, originalRequest, term, 2, at, at, end,
             $"[{shops[0].GetRawText()},{shops[0].GetRawText()}]");
-        await using var runtime = await SqlScope.OpenAsync(fixture, package.Account);
-        var id = await runtime.ApproveAsync(originalRequest, 500, 12000, 1);
-        await runtime.EndAsync(id, term, 2, at, at, end, names);
-        await runtime.CommitAsync();
+        var receipt = await ReadAsync(await ApproveAsync(billing, package.Account, originalRequest,
+            Command(reviewed, 500, "EndAt", end)), HttpStatusCode.Created);
+        // The later decision is the term's next revision and follows the applied one it was reviewed against.
+        Assert.Equal(1L, await fixture.CountAsync("refund_access_decisions d", $"""
+            d.decision_id = '{receipt.GetProperty("accessDecisionId").GetGuid():D}' AND d.term_revision = 2
+            """));
+        Assert.Equal(1L, await fixture.CountAsync("refund_attempts r", $"""
+            r.refund_request_id = '{originalRequest:D}' AND r.predecessor = (SELECT d.decision_id
+                FROM public.refund_access_decisions d WHERE d.term_id = '{term:D}' AND d.term_revision = 1)
+            """));
         await P0610Tests.PumpRefundsAsync(fixture);
         Assert.Equal(2L, await fixture.CountAsync("refund_approvals"));
         Assert.Equal(end, (await P0601Tests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());

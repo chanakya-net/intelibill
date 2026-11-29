@@ -82,7 +82,13 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
         return row is null ? null : new(row.ToReceipt(), row.PayloadHash);
     }
 
-    public async Task SaveAsync(NewRefundApproval approval, CancellationToken ct)
+    /// <summary>
+    /// Writes the amount, its access decision and the work that settles it in one transaction: a manual payment's
+    /// decision is applied at once; an online one gets its provider refund attempt and a due refund work row, without
+    /// which <c>RefundAttemptWorker</c> would never send it. False when the online payment's verified provider facts
+    /// cannot be read, so the caller rolls everything back.
+    /// </summary>
+    public async Task<bool> SaveAsync(NewRefundApproval approval, CancellationToken ct)
     {
         var (source, receipt, access) = (approval.Source, approval.Receipt, approval.Receipt.Access);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -110,7 +116,55 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
                 {access.NewAccessEndsAt}, {access.Shops.Length}, {JsonSerializer.Serialize(access.Shops, Json)}::jsonb,
                 {receipt.DecidedAt})
             """, ct);
+        if (source.AttemptId is null)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO public.refund_applications (account_id, decision_id, disposition, observed_at)
+                VALUES ({receipt.AccountId}, {receipt.AccessDecisionId}, 'Applied', {receipt.DecidedAt})
+                """, ct);
+            return true;
+        }
+        if (await InsertAttemptAsync(receipt, access, source.AttemptId.Value, ct) != 1) return false;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.refund_work (reservation_id, due_at) VALUES ({receipt.ReservationId}, {receipt.DecidedAt})
+            """, ct);
+        return true;
     }
+
+    /// <summary>
+    /// The provider refund attempt copies the approval's pin and binds the original provider order and payment
+    /// references, the term's named affiliations, the latest applied decision it follows and the applied capacity.
+    /// </summary>
+    private Task<int> InsertAttemptAsync(RefundApprovalReceipt receipt, RefundAccessImpact access, Guid attempt,
+        CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.refund_attempts (reservation_id, account_id, approval_id, decision_id, refund_request_id,
+                confirmation_id, order_id, attempt_id, provider_id, provider_account_id, environment,
+                configuration_version, order_reference, payment_reference, affiliations, predecessor, capacity_revision,
+                amount_paise, currency, payment_amount_paise)
+            SELECT a.reservation_id, a.account_id, a.approval_id, {receipt.AccessDecisionId}, a.refund_request_id,
+                a.confirmation_id, a.order_id, a.attempt_id, a.provider_id, a.provider_account_id, a.environment,
+                a.configuration_version, s.provider_order_reference, v.provider_payment_reference,
+                coalesce((SELECT jsonb_object_agg(x.shop_id, x.request_id)
+                    FROM public.refund_target_shops(a.account_id, {access.TermId}, a.decided_at) x), jsonb_build_object()),
+                (SELECT d.decision_id FROM public.applied_refund_decisions d WHERE d.account_id = a.account_id
+                    AND d.term_id = {access.TermId} AND d.term_revision IS NOT NULL ORDER BY d.term_revision DESC LIMIT 1),
+                coalesce((SELECT max(i.target_revision) FROM public.capacity_increases i
+                    WHERE i.account_id = a.account_id AND i.term_id = {access.TermId} AND i.state = 'Applied'), 0),
+                a.amount_paise, a.currency, a.payment_amount_paise
+            FROM public.refund_approvals a
+            JOIN public.payment_confirmations c ON c.confirmation_id = a.confirmation_id
+                AND c.account_id = a.account_id AND c.attempt_id = a.attempt_id
+            JOIN public.verified_payments v ON v.account_id = a.account_id AND v.order_id = a.order_id
+                AND v.attempt_id = a.attempt_id
+            JOIN public.payment_attempt_sessions s ON s.account_id = a.account_id AND s.attempt_id = a.attempt_id
+            WHERE a.account_id = {receipt.AccountId} AND a.approval_id = {receipt.ApprovalId} AND a.attempt_id = {attempt}
+                AND s.provider_order_reference = c.facts->>'providerOrderReference'
+                AND v.provider_payment_reference = c.facts->>'providerPaymentReference'
+                AND (v.provider_id, v.provider_account_id, v.environment, v.configuration_version, v.amount_paise, v.currency)
+                    = (a.provider_id, a.provider_account_id, a.environment, a.configuration_version,
+                        a.payment_amount_paise, a.currency)
+            """, ct);
 
     private sealed record TargetState(long TermRevision, bool Committed, long CapacityRevision);
 

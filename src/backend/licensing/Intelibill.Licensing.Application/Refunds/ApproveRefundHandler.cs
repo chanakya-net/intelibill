@@ -83,8 +83,9 @@ public sealed class ApproveRefundHandler(IManualPaymentStore admins, IRefundAppr
             preview.ProposedRemainingAmountPaise, source.Currency, preview.ReceiptVersion + 1, caller.AdminId, mfa,
             decided, reason, preview.Access);
         var target = preview.Access.Treatment == RefundApprovalRules.Preserve ? null : preview.Target;
-        await store.SaveAsync(new(source, receipt, caller.SessionId, authorized, hash, preview.ImpactDigest,
-            target?.TermRevision + 1), ct);
+        if (!await store.SaveAsync(new(source, receipt, caller.SessionId, authorized, hash, preview.ImpactDigest,
+            target?.TermRevision + 1), ct))
+            return RefundApprovalErrors.PaymentUnverified;
         if (target is not null && source.AttemptId is null)
             foreach (var shop in target.Shops)
                 await publisher.PublishAsync(account, shop.ShopId, ct, decided);
