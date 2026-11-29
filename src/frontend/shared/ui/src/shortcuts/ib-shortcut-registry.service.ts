@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, computed, inject, signal } from '@angular/core';
 
 import type { IbCommandItem, IbShortcutEntry, IbShortcutGroupView } from './ib-shortcut.models';
 
@@ -73,7 +73,7 @@ export function formatShortcutToken(token: string, isMac: boolean): string {
     return '↵';
   }
   if (lower === 'alt' || lower === 'option') {
-    return isMac ? '⌥' : 'Alt';
+    return isMac ? 'Opt' : 'Alt';
   }
   if (lower === 'shift') {
     return isMac ? '⇧' : 'Shift';
@@ -131,6 +131,7 @@ function matchesEvent(event: KeyboardEvent, parsed: ParsedCombo, isMac: boolean)
 export class IbShortcutRegistryService {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone, { optional: true });
 
   private readonly entriesSignal = signal<IbShortcutEntry[]>([]);
   private readonly commandsSignal = signal<IbCommandItem[]>([]);
@@ -257,7 +258,7 @@ export class IbShortcutRegistryService {
     if (matchesEvent(event, parseCombo('Mod+K'), this.isMac)) {
       event.preventDefault();
       event.stopPropagation();
-      this.togglePalette();
+      this.runInZone(() => this.togglePalette());
       return;
     }
 
@@ -265,13 +266,13 @@ export class IbShortcutRegistryService {
       if (this.paletteOpenSignal()) {
         event.preventDefault();
         event.stopPropagation();
-        this.closePalette();
+        this.runInZone(() => this.closePalette());
         return;
       }
       if (this.cheatsheetOpenSignal()) {
         event.preventDefault();
         event.stopPropagation();
-        this.closeCheatsheet();
+        this.runInZone(() => this.closeCheatsheet());
         return;
       }
     }
@@ -279,7 +280,7 @@ export class IbShortcutRegistryService {
     if (!inInput && event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.toggleCheatsheet();
+      this.runInZone(() => this.toggleCheatsheet());
       return;
     }
 
@@ -304,8 +305,16 @@ export class IbShortcutRegistryService {
       }
       event.preventDefault();
       event.stopPropagation();
-      entry.run();
+      this.runInZone(() => entry.run());
       return;
+    }
+  }
+
+  private runInZone(fn: () => void): void {
+    if (this.ngZone) {
+      this.ngZone.run(fn);
+    } else {
+      fn();
     }
   }
 }

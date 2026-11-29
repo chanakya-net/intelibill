@@ -40,10 +40,12 @@ WORKDIR /app
 
 # The bundled server needs the Node executable only. Remove npm from the final
 # image so its unused package-management dependencies do not add attack surface.
-# apt/libapt-pkg are upgraded past CVE-2026-109518 (fixed in 2.6.2), which the
-# pinned base still ships; drop this once the base carries it.
+# apt/libapt-pkg, linux-pam, and libzstd1 are upgraded past CVE-2026-109518,
+# CVE-2025-6020, and CVE-2026-124851, which the pinned base still ships; drop
+# these once the base digest carries them.
 RUN apt-get update \
-	&& apt-get install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0 \
+	&& apt-get install -y --no-install-recommends --only-upgrade \
+		apt libapt-pkg6.0 libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& rm -rf /usr/local/lib/node_modules/npm \
 	&& rm -f /usr/local/bin/npm /usr/local/bin/npx

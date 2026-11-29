@@ -451,20 +451,21 @@ export class InventoryBatchesListPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => void this.refreshCostDrafts());
 
+    const screenGroup = this.translocoService.translate('shell.shortcutGroups.screen');
     this.shortcuts.registerMany(
       [
         {
           id: 'inventory-batches-search',
           keys: '/',
-          group: 'shell.shortcutGroups.screen',
-          label: 'common.search',
+          group: screenGroup,
+          label: this.translocoService.translate('common.search'),
           run: () => this.filterBar()?.focusSearch(),
         },
         {
           id: 'inventory-batches-refresh',
           keys: 'r',
-          group: 'shell.shortcutGroups.screen',
-          label: 'sales.offlineReconciliation.refresh',
+          group: screenGroup,
+          label: this.translocoService.translate('sales.offlineReconciliation.refresh'),
           run: () => this.loadBatches(),
         },
       ],

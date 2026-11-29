@@ -136,6 +136,18 @@ describe('@intelibill/ui foundation', () => {
     window.dispatchEvent(macEvent);
     expect(onDashboard).toHaveBeenCalledTimes(1);
     expect(macEvent.defaultPrevented).toBe(true);
+
+    // Browser/OS shortcuts (e.g. Cmd+Shift+I / Cmd+Option+I / Cmd+P) must never be intercepted.
+    const cmdShiftI = new KeyboardEvent('keydown', {
+      key: 'I',
+      code: 'KeyI',
+      metaKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(cmdShiftI);
+    expect(cmdShiftI.defaultPrevented).toBe(false);
     unregisterNav();
 
     unregister();
