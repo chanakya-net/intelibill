@@ -36,6 +36,10 @@ internal sealed class MerchantStartupProbeFactory(
                 ["Jwt:Secret"] = "merchant-test-secret-key-at-least-32-chars",
                 ["Jwt:Issuer"] = "merchant.test",
                 ["Jwt:Audience"] = "merchant.test",
+                // Fixtures freeze the merchant auth clock at start, so every token's iat is that instant while
+                // JwtBearer checks exp against the real clock. A 15-minute default fails any fixture that runs longer
+                // on a slow CI runner; 360 minutes matches GitHub's job ceiling, so a token outlives every run.
+                ["Jwt:AccessTokenExpiryMinutes"] = "360",
                 ["Observability:NewRelic:ApiKey"] = "test-only",
                 // Merchant Serilog creates its own OTLP transport outside the named clients.
                 ["Observability:NewRelic:OtlpEndpoint"] = "http://127.0.0.1:1",
