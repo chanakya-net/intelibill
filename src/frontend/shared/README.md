@@ -5,7 +5,7 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 | Package | Path | Contents |
 |---|---|---|
 | `@intelibill/api` | `api/` | API contract types and small pure helpers shared by both apps |
-| `@intelibill/ui` | `ui/` | PrimeNG theme preset, two standalone Angular components, global stylesheets, self-hosted fonts |
+| `@intelibill/ui` | `ui/` | Bazaar Ledger (Palette A5) design tokens, Light/Dark theme and shortcut services, standalone UI kit primitives, global stylesheets, self-hosted fonts |
 
 ## Exports
 
@@ -20,19 +20,19 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 
 | Import | File | Provides |
 |---|---|---|
-| `@intelibill/ui` | `ui/src/index.ts` | `FormSectionStylesComponent` (`ib-form-section-styles`); `formatZonedInstant`, `ZonedInstantComponent` (`ib-zoned-instant`) |
-| `@intelibill/ui/theme` | `ui/src/theme.ts` | `INTELIBILL_PRIME_PRESET`, `INTELIBILL_PRIME_CSS_LAYER` |
-| `@intelibill/ui/confirmation-dialog` | `ui/src/confirmation-dialog.component.ts` | `ConfirmationDialogComponent` (`ib-confirmation-dialog`) |
-| `@intelibill/ui/styles/*` | `ui/styles/*` | `fonts.css`, `tokens.css`, `base.css`, `ui-kit-layer-order.css`, `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css` |
+| `@intelibill/ui` | `ui/src/index.ts` | **Core**: `FormSectionStylesComponent`, `formatZonedInstant`, `ZonedInstantComponent`. **Theme**: `IB_THEME_STORAGE_KEY`, `IbThemeService`, `IbThemeToggleComponent`. **Shortcuts**: `IbShortcutRegistryService`, `IbKbdComponent`, `IbCommandPaletteComponent`, `IbShortcutsDialogComponent`. **UI kit**: `IbButtonDirective`, `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`, `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbDialogComponent`, `IbConfirmService`, `IbConfirmHostComponent`, `IbSegmentedControlComponent`, `IbPaginationComponent`, `IbDataTableComponent`, `IbToastService`, `IbToastHostComponent`. |
+| `@intelibill/ui/styles/*` | `ui/styles/*` | `fonts.css`, `tokens.css`, `base.css`, `ui-kit-layer-order.css`, `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css`, `ib-controls.css`, `ib-table.css`, `ib-overlays.css` |
 
-`ui/fonts/` (Manrope and IBM Plex Sans WOFF2 files plus their `LICENSE`) is not a package export; each app copies it as a build asset.
+`@intelibill/ui/theme` and `@intelibill/ui/confirmation-dialog` were removed when PrimeNG, `@primeuix/themes`, and PrimeIcons were removed from the web stack.
+
+`ui/fonts/` (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2 files, legacy `Manrope` files, plus `LICENSE`) is not a package export; each app copies it as a build asset.
 
 ## How the apps resolve them
 
 - The root `package.json` lists `src/frontend/shared/*` as workspaces; both apps depend on the packages as `workspace:*`, and the single root `bun.lock` records them. `bun install` (run at the repository root or in an app) links them into each app's `node_modules/@intelibill/`.
-- TypeScript imports go through `paths` in each app's `tsconfig.json`, which map the four TypeScript entry points above straight to the source files, so the app's own Angular build and test builder compile them.
+- TypeScript imports go through `paths` in each app's `tsconfig.json`, which map the two TypeScript entry points (`@intelibill/api` and `@intelibill/ui`) straight to the source files, so each app's own Angular build and test builder compile them.
 - CSS `@import '@intelibill/ui/styles/…'` resolves through the package `exports`.
-- Fonts are copied by an `assets` entry in each app's `angular.json` (`../shared/ui/fonts` to `fonts/`).
+- Fonts are copied by an `assets` entry in each app's `angular.json` (`node_modules/@intelibill/ui/fonts` to `fonts/`).
 - Both app Dockerfiles copy the two `package.json` files before `bun install --frozen-lockfile` and then the whole `src/frontend/shared/` tree.
 
 ## Build and test

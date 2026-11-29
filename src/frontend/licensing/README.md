@@ -13,11 +13,11 @@ administrator access, device sessions and the identity audit log. The browser ti
 
 | Concern | Choice |
 |---|---|
-| Framework | Angular 21 standalone components, signals, `OnPush` |
-| UI | PrimeNG 21 (`@primeuix/themes`), PrimeIcons, Tailwind CSS 4 via `@tailwindcss/postcss` |
+| Framework | Angular 22.3 standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`, TypeScript 6.0 |
+| UI | `@intelibill/ui` (Bazaar Ledger · Palette A5, Light + Dark themes), `@angular/cdk` 22.3, `@angular/aria` 22.3, Tailwind CSS 4.3 via `@tailwindcss/postcss`, `@lucide/angular` 1.84 (PrimeNG, `@primeuix/themes`, and PrimeIcons removed) |
 | Shared code | `@intelibill/ui`, `@intelibill/api` (workspace packages, resolved through `tsconfig.json` paths) |
 | HTTP / async | Angular `HttpClient` with one functional interceptor, RxJS 7.8 |
-| i18n | `@jsverse/transloco` (9 locale files in `src/assets/i18n/`) |
+| i18n | `@jsverse/transloco` 8.4 (9 locale files in `src/assets/i18n/`) |
 | Build | `@angular/build:application` (browser build only) |
 | Unit tests | `@angular/build:unit-test` with Vitest 4 and jsdom |
 | Release tests | Playwright 1.62 (Chromium) |

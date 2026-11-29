@@ -6,20 +6,20 @@
 
 | Concern | Choice |
 |---|---|
-| Framework | Angular 21 — standalone components |
+| Framework | Angular 22.3 — standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`, TypeScript 6.0 |
 | Rendering | Client-side only — the app is served as static files by a small Express server that proxies `/api` and `/hubs` |
 | PWA | Service worker + web manifest (`ngsw-config.json`) |
-| UI | PrimeNG 21 + Tailwind CSS 4 |
-| State | NgRx 21 — root store + feature providers |
+| UI & Charts | `@intelibill/ui` (Bazaar Ledger · Palette A5, Light + Dark themes), `@angular/cdk` 22.3, `@angular/aria` 22.3, Tailwind CSS 4.3, `@lucide/angular` 1.84, `Chart.js` 4.6 (PrimeNG, `@primeuix/themes`, and PrimeIcons removed — PrimeNG 22+ moved to the commercial PrimeUI License, incompatible with `AGPL-3.0-only`) |
+| State | NgRx 22.0 — root store + feature providers |
 | Data / Auth | HttpClient with interceptors (JWT bearer + 401 refresh) |
-| i18n | Transloco — HTTP-loaded JSON translation files (locale files under `public/assets/i18n/`) |
+| i18n | `@jsverse/transloco` 8.4 — HTTP-loaded JSON translation files (9 locale files under `public/assets/i18n/`) |
 | Package manager | **Bun only** (`1.3.11`, pinned in `package.json`) — no npm/yarn |
 
 ## Folder Structure
 
 ```
 src/frontend/intelibill/src/app/
-├── app.config.ts          # Global providers: router, HTTP interceptors, NgRx, PrimeNG, Transloco, SW
+├── app.config.ts          # Global providers: router (emptyOnly paramsInheritanceStrategy), HTTP interceptors, NgRx, Transloco, SW
 ├── app.routes.ts          # Public auth routes + guarded shell
 ├── core/
 │   ├── auth/              # Auth service, storage, endpoint constants, session models
@@ -27,7 +27,7 @@ src/frontend/intelibill/src/app/
 │   ├── guards/            # authGuard (protects shell routes)
 │   ├── i18n/              # Transloco setup, language constants, LocalizationService, locale coverage spec
 │   ├── interceptors/      # authInterceptor (bearer token + 401 refresh), HTTP loading tracker
-│   ├── layout/            # ShellComponent + shell.routes.ts (lazy feature state providers)
+│   ├── layout/            # ShellComponent, SidebarNavComponent, MobileNavComponent, ShellMenuService, ShellShortcutsService, shell.routes.ts
 │   ├── service-worker/    # Offline pack and protected-cache migration services
 │   ├── services/          # Cross-feature services (audio, barcode, camera, catalog sync, offline intents)
 │   ├── state/             # Root NgRx reducers/actions (appShell, httpUi)
@@ -272,38 +272,22 @@ may hold a protected answer now:
   - the shell opening offline while the API fails closed;
   - the production interceptor's headers.
 
+## Shell, Theme and Keyboard Shortcuts
+
+- **Navigation & shell (`core/layout/`).** Desktop uses a pinned 224 px Bazaar Ledger sidebar (`IB` mark, collapsible rail, primary `+ New Sale (F2)` CTA, four flat role-filtered groups — Counter, Stock & Supply including `/supplier-returns`, Money & Accounts, Store — and bottom profile/language popover) paired with a 54 px topbar (`⌘K` command-palette trigger, calm Online/Offline Ready pill, 44 px+ active-shop switcher, `<ib-theme-toggle>`, and `?` shortcuts trigger). On phones, `MobileNavComponent` renders a 4-tab bottom bar and a CDK focus-trapped navigation drawer (`cdkTrapFocus`).
+- **Theme.** `IbThemeService` (`@intelibill/ui`) defaults to `'system'` (`prefers-color-scheme`) and persists explicit overrides (`system | light | dark`) in `localStorage` (`intelibill.theme.v1`). `src/index.html` runs a synchronous inline script before first paint to set `data-theme` on `<html>` without flash; `@media print` forces light paper ink so invoices always print cleanly.
+- **Shortcuts & command palette.** `ShellShortcutsService` binds `IbShortcutRegistryService` to `<ib-command-palette>` (`⌘K`/`Ctrl+K`), `<ib-shortcuts-dialog>` (`?`), and `<ib-kbd>` badges mounted in `ShellComponent`. Global shortcuts cover `F2` (New Sale), `Alt+D` (Dashboard), `Alt+I` (Products), `Alt+S` (Sales History), `Alt+T` (Tills), `Alt+C` (Customers), `Alt+E` (Expenses), `Alt+P` (Purchase Orders), and `Alt+M` (cycle theme), complemented by per-screen shortcuts (`/`, `N`, `R`, `F4`, `F8`, `Mod+Enter`).
+
 ## Shared Styles
 
 Repeated component styles live once, in a lazily delivered UI kit; component files keep only what is unique.
 
-- **Layers.** Tokens (`--app-*` custom properties: orange, sand/brown/bronze, stone, slate, red, amber, radii,
-  shadows, font families) sit on `:root` in `@intelibill/ui/styles/tokens.css` (`src/frontend/shared/ui/styles/`,
-  beside `fonts.css` and `base.css`); `src/styles.css` imports them and they ship with the first load. The admin
-  app imports the same files. The `ib-form-section`, `ib-panel` and `ib-page-heading` families and the kit layer
-  order also live there; the merchant ui-kit files `@import` them. Kit classes use the
-  `ib-` prefix so a generic component class (`.actions`) can never pick up a kit rule. Cascade order, pinned by
-  `tests/ui-audit/mock/ui-kit-cascade.spec.ts`: `theme, base, primeng, properties, components, utilities, ib-base,
-  ib-kit`, then unlayered component styles. The global `h1`-`h6`/`p` resets are in `@layer ib-base`, so a kit
-  margin or font beats them; any unlayered component rule beats the kit, whatever its specificity.
-- **Delivery.** `UiKitStylesComponent` (`shared/styles/ui-kit/`, selector `app-ui-kit-styles`, empty template,
-  `ViewEncapsulation.None`) lists one stylesheet per family and is the shell's first child, so the kit lands in
-  the shell's lazy chunk, never on `/login`. Angular removes a component's styles with its last instance, so pages
-  outside the shell render a host of their own. `AuthKitStylesComponent` (`ib-auth.scss`) does the same for the
-  four auth pages. Signed-in-only global rules moved out of `styles.css` into `ShellGlobalStylesComponent`
-  (`core/layout/shell-global-styles/`, unlayered as before).
-- **Families.** Overlay frame (`ib-overlay*`), page heading (`ib-page-title`, `ib-eyebrow`, `ib-subtitle`), summary
-  cards, directory panel (`ib-panel*`), meta/metric chips, form section, search shell, editor dialog
-  (`ib-editor-dialog-*`), auth pages. Variants stay in the component as small unlayered overrides; where tests or
-  remaining rules use an old class name the template keeps it beside the `ib-` one.
-- **Not moved.** Rules a layered kit rule would no longer beat (an element rule such as `label` or a component's
-  own `.field label`), PrimeNG `::ng-deep`/`pt` rules, unencapsulated pages whose global rules apply while open,
-  and near-identical but not equal variants (other eyebrow and subtitle colours, larger titles). Near-duplicate
-  colours are listed in the baseline doc for a keep-or-merge decision; only exact matches were tokenised.
-- **Guard.** `bun run audit:styles:duplicates` (`scripts/audit-duplicate-styles.mjs`) fails when a rule block of
-  3+ declarations repeats word for word in 4+ component stylesheets more often than the ceiling in
-  `scripts/audit-duplicate-styles.ceiling.json` (27, down from 64); `var(--app-*)` is resolved before comparing.
-  Fonts ship as WOFF2. Every move was checked by compiling before/after and by computed styles in the browser: no
-  element's computed style changed.
+- **Design system & layers.** Direction A — Bazaar Ledger · Palette A5 (Slate & Terracotta). Semantic `--ib-*` custom properties (Light root baseline, `:root[data-theme='dark']` Dark theme, `@media print` light paper ink) plus backward-compatible `--app-*` aliases live in `@intelibill/ui/styles/tokens.css` (`src/frontend/shared/ui/styles/`, beside `fonts.css` and `base.css`); `src/styles.css` imports `fonts.css`, `tailwindcss`, `tokens.css`, and `base.css` so they ship with the first load. The admin app imports the same four files. The six shared kit families (`ib-page-heading`, `ib-panel`, `ib-form-section`, `ib-controls`, `ib-table`, `ib-overlays`) and `ui-kit-layer-order.css` (`@layer primeng, ib-base, ib-kit;`) also live in `@intelibill/ui/styles/`; the merchant ui-kit files `@import` them. Kit classes use the `ib-` prefix so a generic component class (`.actions`) can never pick up a kit rule. Cascade order, pinned by `tests/ui-audit/mock/ui-kit-cascade.spec.ts`: `theme, base, primeng, properties, components, utilities, ib-base, ib-kit`, then unlayered component styles. The global `h1`-`h6`/`p` resets are in `@layer ib-base`, so a kit margin or font beats them and Tailwind utilities; any unlayered component rule beats the kit, whatever its specificity.
+- **Delivery.** `UiKitStylesComponent` (`shared/styles/ui-kit/`, selector `app-ui-kit-styles`, empty template, `ViewEncapsulation.None`) lists one stylesheet per family and is the shell's first child, so the kit lands in the shell's lazy chunk, never on `/login`. Angular removes a component's styles with its last instance, so pages outside the shell render a host of their own. `AuthKitStylesComponent` (`ib-auth.scss`) does the same for the four auth pages. Signed-in-only global rules live in `ShellGlobalStylesComponent` (`core/layout/shell-global-styles/`, unlayered).
+- **Families.** Overlay frame (`ib-overlay*`), page heading (`ib-page-title`, `ib-eyebrow`, `ib-subtitle`), summary cards, directory panel (`ib-panel*`), meta/metric chips, form section, search shell, editor dialog (`ib-editor-dialog-*`), controls (`ib-controls`), tables (`ib-table`), overlays/dialogs (`ib-overlays`), auth pages. Variants stay in the component as small unlayered overrides; where tests or remaining rules use an old class name the template keeps it beside the `ib-` one.
+- **Fonts.** Self-hosted WOFF2 files (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700, plus legacy `Manrope` files) live in `src/frontend/shared/ui/fonts/` and are copied into `fonts/` via `node_modules/@intelibill/ui/fonts` in `angular.json` (`optimization.fonts: false`).
+- **Not moved.** Rules a layered kit rule would no longer beat (an element rule such as `label` or a component's own `.field label`), unencapsulated pages whose global rules apply while open, and intentional per-page layout variants.
+- **Guard.** `bun run audit:styles:duplicates` (`scripts/audit-duplicate-styles.mjs`) fails when a rule block of 3+ declarations repeats word for word in 4+ component stylesheets more often than the ceiling in `scripts/audit-duplicate-styles.ceiling.json` (`17`, down from `27`, originally `64`); custom properties defined on `:root` (`--ib-*` and `--app-*`) are resolved before comparing.
 
 ## Offline Pack
 
@@ -533,10 +517,7 @@ saved request. A miss never permits a fresh operation. Confirmation checks key a
 a confirmed tombstone plus immutable operation proof before cleanup, and refreshes live PO state
 because the replay response may contain an older PO snapshot.
 
-Receiving uses a controlled header Close button and Cancel action: both await the same async
-flush before hiding. Native PrimeNG close, Escape and mask dismissal are disabled. A failed closing
-flush keeps the dialog and unsaved fields visible/editable; restoring storage permits safe close
-and reopen. The custom header preserves PrimeNG's labelled title and translated close name.
+Receiving uses `<ib-dialog>` (`@intelibill/ui`) with controlled close and Escape interception: header close, Cancel, backdrop dismissal and Escape all route through `hide()`, which awaits the same async flush before closing (and stays blocked while `busy`). A failed closing flush keeps the dialog and unsaved fields visible/editable; restoring storage permits safe close and reopen. The dialog preserves the labelled title and translated close name.
 
 Receiving flushes on close/leave, detaches under its captured owner on scope transition, uses
 `beginMutation()` and `REQUEST_SCOPE`, and correlates outcomes by owner + epoch + PO + operation.

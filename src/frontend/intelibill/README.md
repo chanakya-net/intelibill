@@ -4,7 +4,7 @@ The merchant web app of intelibill: point of sale, inventory, purchasing, custom
 
 ## Stack
 
-Angular 21 standalone components, NgRx 21, PrimeNG 21, Tailwind CSS 4, Transloco (9 locales in `public/assets/i18n/`), Angular service worker wrapped by a protected API worker, IndexedDB for offline data, SignalR client, Vitest, Playwright. Shared workspace packages `@intelibill/ui` and `@intelibill/api` come from [`src/frontend/shared`](../shared/README.md).
+Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`), NgRx 22.0, `@angular/cdk` 22.3, `@angular/aria` 22.3, Tailwind CSS 4.3, `@lucide/angular` 1.84, `Chart.js` 4.6, `@jsverse/transloco` 8.4 (9 locales in `public/assets/i18n/`), TypeScript 6.0, Angular service worker wrapped by a protected API worker, IndexedDB for offline data, SignalR client, Vitest, Playwright. Shared workspace packages `@intelibill/ui` (Bazaar Ledger · Palette A5 design system, Light/Dark themes, keyboard shortcuts, and UI kit primitives) and `@intelibill/api` come from [`src/frontend/shared`](../shared/README.md). PrimeNG, `@primeuix/themes`, and PrimeIcons have been completely removed (PrimeNG 22+ moved to the commercial PrimeUI License, incompatible with `AGPL-3.0-only`).
 
 **Bun `1.3.11` only** — never `npm` or `yarn`. The lockfile is the single `bun.lock` at the repository root, which also defines the workspaces.
 
@@ -52,7 +52,7 @@ Never ship Angular's bare `ngsw-worker.js`. `bun run build` wraps it with `servi
 # Templates, copy or public/assets/i18n/*.json changed: validates all 9 locales
 bun run test --run src/app/core/i18n
 
-# Duplicate style ceiling (only goes down)
+# Duplicate style ceiling (17; only goes down)
 bun run audit:styles:duplicates
 
 # Service worker and release audit
