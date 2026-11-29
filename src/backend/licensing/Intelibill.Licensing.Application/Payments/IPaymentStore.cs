@@ -8,7 +8,14 @@ public sealed record StoredPaymentAttempt(Guid AttemptId, Guid AccountId, Guid O
     string? LauncherFlow);
 
 public sealed record NewPaymentAttempt(Guid AttemptId, Guid AccountId, Guid OrderId, Guid OperationKey, string RequestHash,
-    Guid ReplayId, PaymentProviderPin Pin, long AmountPaise, string Currency, string SnapshotHash, DateTimeOffset CreatedAt, long? SelectionRevision = null);
+    Guid ReplayId, PaymentProviderPin Pin, long AmountPaise, string Currency, string SnapshotHash, DateTimeOffset CreatedAt, long? SelectionRevision = null)
+{
+    /// <summary>How long the background reconciler waits before its first provider read of a new attempt.</summary>
+    public static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(30);
+
+    /// <summary>When the attempt's pending reconciliation work first becomes due.</summary>
+    public DateTimeOffset FirstCheckAt => CreatedAt + FirstCheckDelay;
+}
 
 public sealed record PaidTerm(Guid TermId, string Mode, int Capacity, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
     string Period, DateTime AnchorLocal, int Ordinal);
@@ -54,6 +61,7 @@ public interface IPaymentStore
     Task<PaymentRestorationHold?> FindRestorationHoldAsync(Guid account, Guid order, CancellationToken ct);
     Task RecordRestorationHoldAsync(Guid account, Guid order, Guid? attempt, Guid? receipt,
         DateTimeOffset effectiveAt, PaymentRestorationEvidence evidence, CancellationToken ct);
+    /// <summary>Records the attempt and queues its pending reconciliation work in the caller's transaction.</summary>
     Task InsertAttemptAsync(NewPaymentAttempt attempt, CancellationToken ct);
     Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct);
     Task AppendEventAsync(StoredPaymentAttempt attempt, string kind, Guid? actor, DateTimeOffset at, CancellationToken ct);
