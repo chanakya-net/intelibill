@@ -86,6 +86,6 @@ public interface IPaymentStore
     Task RecordVerifiedAsync(StoredPaymentAttempt attempt, PaymentObservation payment, DateTimeOffset at, CancellationToken ct);
     Task<bool> HasFulfilmentAsync(Guid account, Guid order, CancellationToken ct);
     Task<DateTimeOffset?> ManualVerifiedAtAsync(Guid account, Guid order, CancellationToken ct);
-    Task FulfilAsync(PaymentFulfilment fulfilment, CancellationToken ct);
+    Task<ErrorOr<Success>> FulfilAsync(PaymentFulfilment fulfilment, CancellationToken ct);
     Task<PaymentStatusRow> ReadStatusAsync(Guid account, Guid order, CancellationToken ct);
 }

@@ -73,7 +73,9 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
             return FulfilmentOutcome.NeedsReview;
         }
 
-        await FulfilAsync(quote, decision, attempt, null, ct);
+        var fulfilled = await FulfilAsync(quote, decision, attempt, null, ct);
+        if (fulfilled.IsError)
+            return fulfilled.Errors;
         await confirmations.IssueAsync(quote.AccountId, quote.OrderId, attempt.AttemptId, null, verifiedAt, ct);
         return FulfilmentOutcome.Fulfilled;
     }
@@ -129,10 +131,15 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
 
     public Task<ErrorOr<FulfilmentOutcome>> RetryAsync(StoredPaymentAttempt attempt, CancellationToken ct) =>
         store.InAttemptScopeAsync<FulfilmentOutcome>(attempt.AccountId, attempt.AttemptId, true, async token =>
-            await RetryLockedAsync(attempt.AccountId, attempt.OrderId, attempt, null, token)
-                ? FulfilmentOutcome.Fulfilled : FulfilmentOutcome.AlreadyRecorded, ct);
+        {
+            var retried = await RetryLockedAsync(attempt.AccountId, attempt.OrderId, attempt, null, token);
+            if (retried.IsError)
+                return retried.Errors;
+            return retried.Value ? FulfilmentOutcome.Fulfilled : FulfilmentOutcome.AlreadyRecorded;
+        }, ct);
 
-    internal async Task<bool> RetryLockedAsync(Guid account, Guid order, StoredPaymentAttempt? attempt, Guid? receipt,
+    /// <summary>True when a held payment was fulfilled now; false when there is nothing it may fulfil yet.</summary>
+    internal async Task<ErrorOr<bool>> RetryLockedAsync(Guid account, Guid order, StoredPaymentAttempt? attempt, Guid? receipt,
         CancellationToken ct)
     {
         if (await store.FindRestorationHoldAsync(account, order, ct) is not { } hold ||
@@ -144,7 +151,9 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
         var decision = await DecideAsync(quote, hold.EffectiveAt, ct, notBefore: attempt?.CreatedAt, retry: hold);
         if (decision.Term is null)
             return false;
-        await FulfilAsync(quote, decision, attempt, receipt, ct);
+        var fulfilled = await FulfilAsync(quote, decision, attempt, receipt, ct);
+        if (fulfilled.IsError)
+            return fulfilled.Errors;
         return true;
     }
 
@@ -178,7 +187,7 @@ public sealed partial class FulfilPaidOrderHandler(IPaymentStore store, ICheckou
         return new(null, [], now, null, Reduction: new(quote.AccountId, red.ScheduleId, quote.OrderId, latestPossible, grace));
     }
 
-    internal Task FulfilAsync(CheckoutQuoteV1 quote, PaidOrderDecision decision, StoredPaymentAttempt? attempt,
+    internal Task<ErrorOr<Success>> FulfilAsync(CheckoutQuoteV1 quote, PaidOrderDecision decision, StoredPaymentAttempt? attempt,
         Guid? manualReceipt, CancellationToken ct) =>
         store.FulfilAsync(new(quote.AccountId, quote.OrderId, attempt, manualReceipt, quote.AmountPaise, quote.Currency,
             decision.Term!, quote.PlanVersionId, quote.MembersPerShop, quote.DevelopmentFixture, decision.Shops, decision.At,
