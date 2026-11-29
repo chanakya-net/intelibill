@@ -71,6 +71,7 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
     public Task<RowLockOutcome> LockCatalogAsync(Guid shopId, CancellationToken ct = default) => LockAsync("shops", shopId, shopId, ct);
     public Task<RowLockOutcome> LockTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default) => LockAsync("tills", shopId, tillId, ct);
     public Task<RowLockOutcome> LockSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default) => LockAsync("till_sessions", shopId, sessionId, ct);
+    public Guid? CurrentTransactionId => context.Database.CurrentTransaction?.TransactionId;
 
     private async Task<RowLockOutcome> LockAsync(string table, Guid shopId, Guid id, CancellationToken ct)
     {

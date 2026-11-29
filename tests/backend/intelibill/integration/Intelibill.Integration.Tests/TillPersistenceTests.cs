@@ -120,10 +120,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture)
             await using var write = new NpgsqlCommand($"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*", runtime);
             write.Parameters.AddWithValue("row", forged.ToJsonString());
             var refused = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());
-            // Source guards run BEFORE INSERT/RLS: a foreign session claim is rejected there.
-            var expected = table is "till_source_records" or "till_movements"
-                ? PostgresErrorCodes.CheckViolation : PostgresErrorCodes.InsufficientPrivilege;
-            Assert.True(refused.SqlState == expected, $"{table}: expected {expected}, got {refused.SqlState}");
+            Assert.True(refused.SqlState == PostgresErrorCodes.InsufficientPrivilege, $"{table}: got {refused.SqlState}");
         }
         await using var mutation = new NpgsqlCommand("UPDATE till_closes SET counted_cash = 1 WHERE id=@id", runtime);
         mutation.Parameters.AddWithValue("id", close.Id);
