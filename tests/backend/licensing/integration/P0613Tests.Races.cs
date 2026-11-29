@@ -279,16 +279,16 @@ public sealed partial class P0613Tests
         Guid v1Id, Guid sameAccountOtherDocId, Guid sameAccountOtherV1Id, Guid crossAccountV1Id)
     {
         var actor = await ReadLatestActorAsync(fixture);
-        // Gap, missing/blank reason on v2, reason on v1, wrong doc, same-account foreign-order parent (23514),
-        // cross-account parent (23503), and missing parent (23503).
+        // Missing/blank reason on v2 and reason on v1 (23514); gap, wrong doc, same-account foreign-order parent,
+        // cross-account parent and missing parent fail the predecessor key (23503).
         var cases = new (int Version, Guid DocumentId, Guid? Predecessor, string? Reason, string ExpectedState)[]
         {
-            (3, doc1, v1Id, "Gap version", "23514"),
+            (3, doc1, v1Id, "Gap version", "23503"),
             (2, doc1, v1Id, null, "23514"),
             (2, doc1, v1Id, "   ", "23514"),
             (1, Guid.NewGuid(), null, "Reason on v1", "23514"),
-            (2, Guid.NewGuid(), v1Id, "Wrong document", "23514"),
-            (2, sameAccountOtherDocId, sameAccountOtherV1Id, "Parent from other order on same account", "23514"),
+            (2, Guid.NewGuid(), v1Id, "Wrong document", "23503"),
+            (2, sameAccountOtherDocId, sameAccountOtherV1Id, "Parent from other order on same account", "23503"),
             (2, doc1, crossAccountV1Id, "Parent from other account", "23503"),
             (2, doc1, Guid.NewGuid(), "Missing parent", "23503"),
         };

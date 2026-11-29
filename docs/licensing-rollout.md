@@ -455,8 +455,9 @@ Apply licensing migration `20261116120000_AddBillingOwnershipTransfers` before
 deploying the licensing API, merchant API and merchant web. All licensing
 writers must use the account fence before taking membership locks. Coordinate
 the writer cutover before serving transfer requests. The migration validates
-existing accounts and enforces one active owner at commit. Its downgrade refuses
-while transfer evidence exists. An application rollback retains that evidence.
+existing accounts; the licensing API keeps one active owner per account under
+the account fence. Its downgrade refuses while transfer evidence exists. An
+application rollback retains that evidence.
 
 The owner confirms a request for a verified existing merchant identity. The
 named recipient has seven days to review the responsibility disclosure and
