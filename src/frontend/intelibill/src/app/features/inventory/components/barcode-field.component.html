@@ -19,7 +19,11 @@
           </div>
         }
         @if (suggestionsOpen() && suggestions.length > 0) {
-          <ul class="barcode-suggestions" role="listbox">
+          <ul
+            class="barcode-suggestions"
+            role="listbox"
+            [attr.aria-label]="'inventory.barcode' | transloco"
+          >
             @for (suggestion of suggestions; track suggestion) {
               <li>
                 <button

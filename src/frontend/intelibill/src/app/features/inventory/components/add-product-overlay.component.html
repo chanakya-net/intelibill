@@ -33,7 +33,11 @@
             (blur)="onNameFieldBlur()"
           />
           @if (nameSuggestionsOpen() && nameSuggestions().length > 0) {
-            <ul class="autocomplete-list" role="listbox">
+            <ul
+              class="autocomplete-list"
+              role="listbox"
+              [attr.aria-label]="'inventory.name' | transloco"
+            >
               @for (suggestion of nameSuggestions(); track suggestion) {
                 <li>
                   <button
