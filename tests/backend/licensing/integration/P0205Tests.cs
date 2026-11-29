@@ -32,7 +32,8 @@ public sealed partial class P0205Tests(LicensingPostgreSqlFixture database) : IC
         Assert.Equal("Granted", (await owner.GetFromJsonAsync<JsonElement>(path)).GetProperty("status").GetString());
     }
 
-    private async Task<Hosts> StartAsync(Func<HttpMessageHandler, HttpMessageHandler>? transport = null, RSA? deliveryKey = null)
+    private async Task<Hosts> StartAsync(Func<HttpMessageHandler, HttpMessageHandler>? transport = null, RSA? deliveryKey = null,
+        int licensingPoolSize = 1)
     {
         await database.PrepareMerchantAsync();
         await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
@@ -41,7 +42,9 @@ public sealed partial class P0205Tests(LicensingPostgreSqlFixture database) : IC
         fixture.Clock.Now = P0202Fixture.WholeSecondNow();
         using var generatedKey = deliveryKey is null ? RSA.Create(2048) : null;
         var delivery = deliveryKey ?? generatedKey!;
-        var licensing = P0202Fixture.LicensingApi(fixture, settings: LicensingSettings(fixture, delivery));
+        var settings = LicensingSettings(fixture, delivery);
+        settings["LicensingDatabase:MaxPoolSize"] = licensingPoolSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var licensing = P0202Fixture.LicensingApi(fixture, settings: settings);
         var merchant = fixture.MerchantApi(handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
             configure: services => services.AddSingleton<TimeProvider>(fixture.Clock), settings: MerchantSettings(delivery));
         return new Hosts(fixture, licensing, merchant);
