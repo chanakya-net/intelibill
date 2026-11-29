@@ -52,6 +52,7 @@ internal static class NotificationsRegistration
         services.AddSingleton<BillingEmailCaptureLinks>();
         services.AddScoped<BillingEmailTransport>();
         services.AddScoped<StandaloneProofEmail>();
+        services.AddScoped<IContactProofBudget, PostgresContactProofBudget>();
         services.AddScoped<IBillingEmailDispatcher, BillingEmailDispatcher>();
         services.AddHostedService<BillingNotificationWorker>();
         services.AddHostedService<NotificationPlanningWorker>();

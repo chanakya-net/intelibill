@@ -122,6 +122,7 @@ internal sealed class P0210Fixture(P0206Fixture catalogue, RSA deliveryKey, P020
 
         // Each fixture host has its own ephemeral protection keys. The planner and SMTP worker share the licensing host.
         catalogueSettings["BillingEmail:RunInBackground"] = "false";
+        QuietIdleWorkers(catalogueSettings);
 
         var useTrialTemplate = !database.IsIsolated
             && publish
@@ -323,8 +324,14 @@ internal sealed class P0210Fixture(P0206Fixture catalogue, RSA deliveryKey, P020
         }
         if (setup is not null)
             foreach (var (name, value) in setup.LicensingSettings) settings[name] = value;
+        QuietIdleWorkers(settings);
         return settings;
     }
+
+    // Pooled hosts outlive each test. Their payment workers can only fail here (fixture databases grant them no claim
+    // functions), polling every two seconds for the whole class. A test that needs a worker sets the flag itself.
+    private static void QuietIdleWorkers(Dictionary<string, string?> settings) =>
+        settings.TryAdd("Payments:ReconcileInBackground", "false");
 
     internal async Task LinkAsync(Guid account, Guid payer, P0209Fixture.Merchant shop) =>
         await P0209Fixture.AffiliateAsync(Hosts, account, payer, shop.ShopId, shop.UserId, null, Start.AddDays(-1), null);

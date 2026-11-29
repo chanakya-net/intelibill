@@ -213,6 +213,10 @@ transfer logic also reads these observations.
   threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
   recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
   Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
+- **Proof confirmation page**: anonymous `POST /billing-contact/verify` spends one fixed window of 60
+  confirmations a minute in `bootstrap_rate_buckets` (bucket 6, `PostgresContactProofBudget`), shared by every
+  replica, before any other check; a spent window answers an empty `429` with `Retry-After`. The service uses
+  no ASP.NET Core rate-limiting middleware, whose limiters run timers that outlive a stopped host.
 - **Delivery leases**: `NotificationEmailDeliveryPolicy` (Domain) owns the lease and delivery state machine
   (60-second leases, bounded retries with backoff). `NotificationEmailDeliveryStore` claims due deliveries one
   account at a time with `FOR UPDATE SKIP LOCKED` and records each change with its history event in one

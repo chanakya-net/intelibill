@@ -26,18 +26,27 @@ run proportionally. Lower it only when several suites share one Docker host.
 The local script builds Debug binaries.
 
 Test hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) differ from
-production in five ways to keep the suite fast without weakening isolation:
+production in seven ways to keep the suite fast without weakening isolation:
 standard tests within a class reuse pooled hosts through swappable DB, clock,
 mailer and HTTP shims (with automatic eviction if a test mutates
 `IConfiguration`, and fresh hosts for browser, isolated or custom-DI tests),
 BCrypt hashes at the minimum work factor (`FastPasswordHashing`), named
 HttpClient handlers never expire (an expiry timer otherwise keeps every disposed
 host reachable for two minutes), merchant consent and trial deliveries poll every
-10 ms instead of 3 s (`MerchantDeliveryPolling:Interval`), and delegated
+10 ms instead of 3 s (`MerchantDeliveryPolling:Interval`), delegated
 licensing calls may take 30 s instead of 5 s
 (`MerchantBillingDelegation:RequestTimeout`), so a loaded machine is not
-mistaken for an outage. Merchant databases are cloned once per class from a
-migrated `merchant_template`, like the licensing ones.
+mistaken for an outage, merchant access tokens last 360 minutes (fixtures freeze
+the token clock, so a slow class would otherwise outlive the 15-minute default),
+and `P0210Fixture` hosts start without background payment workers unless a test
+sets `Payments:ReconcileInBackground` (they can only fail against fixture
+databases and otherwise poll every two seconds for a whole class). Merchant
+databases are cloned once per class from a migrated `merchant_template`, like
+the licensing ones, and every class shares one Mailpit container.
+
+Keep timers out of per-host state: the suite starts thousands of hosts, so a
+timer that outlives a stopped host (as ASP.NET Core's rate-limiting middleware
+does) keeps it in memory and slows every later class.
 
 ## Start, restart, stop
 

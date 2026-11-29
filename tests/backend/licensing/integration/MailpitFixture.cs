@@ -7,23 +7,31 @@ using DotNet.Testcontainers.Containers;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
-/// <summary>A local Mailpit capture; nothing it receives leaves the container.</summary>
+/// <summary>
+/// A local Mailpit capture; nothing it receives leaves the container. Every class shares one container, as with
+/// PostgreSQL: tests read only their own unique recipients, and Testcontainers reaps it when the run ends.
+/// </summary>
 public sealed class MailpitFixture : IAsyncLifetime
 {
-    private readonly IContainer _container = new ContainerBuilder()
+    private static readonly IContainer Container = new ContainerBuilder()
         .WithImage("axllent/mailpit:v1.33")
         .WithPortBinding(1025, true)
         .WithPortBinding(8025, true)
+        // A shared capture holds the whole run's mail; Mailpit would otherwise prune past 500 messages.
+        .WithEnvironment("MP_MAX_MESSAGES", "0")
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request.ForPort(8025).ForPath("/livez")))
         .Build();
+
+    private static readonly Lazy<Task> Started = new(() => Container.StartAsync());
+    private readonly IContainer _container = Container;
 
     internal string SmtpHost => _container.Hostname;
     internal int SmtpPort => _container.GetMappedPublicPort(1025);
     private Uri Api => new($"http://{_container.Hostname}:{_container.GetMappedPublicPort(8025)}/api/v1/");
 
-    public Task InitializeAsync() => _container.StartAsync();
+    public Task InitializeAsync() => Started.Value;
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     internal Dictionary<string, string?> Settings() => new()
     {

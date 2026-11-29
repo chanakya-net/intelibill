@@ -55,6 +55,32 @@ public sealed partial class P0702Tests
         Assert.Equal(0L, await fixture.SourceScalarAsync("SELECT count(*) FROM billing_notice_contacts WHERE opted_in_at IS NOT NULL"));
     }
 
+    [Fact]
+    public async Task ProofConfirmationsShareOneDurableBudgetAcrossReplicas()
+    {
+        await using var fixture = await P0213Fixture.StartAsync(database, licensingExtras: mailpit.BillingSettings());
+        await using var replica = fixture.Hosts.Licensing.WithWebHostBuilder(_ => { });
+        using var second = replica.CreateClient();
+        const string origin = "http://localhost:5081";
+        var body = new { accountId = Guid.NewGuid(), contactId = Guid.NewGuid(), operationKey = Guid.NewGuid(),
+            verifiedEmail = "nobody@example.test", proofToken = "proof", optedIn = false, locale = "en-IN" };
+
+        // Refused requests still spend the window, alternating replicas, as the in-process limiter did on one.
+        for (var attempt = 0; attempt < 60; attempt++)
+            Assert.Equal(HttpStatusCode.Forbidden,
+                await ConfirmPublicAsync(attempt % 2 == 0 ? fixture.LicensingApi : second, origin, "https://wrong.example.test", body));
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, origin + "/billing-contact/verify");
+        request.Content = JsonContent.Create(body);
+        request.Headers.Add("Origin", origin);
+        using var throttled = await second.SendAsync(request);
+        Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
+        Assert.True(throttled.Headers.CacheControl?.NoStore);
+        Assert.InRange(throttled.Headers.RetryAfter?.Delta?.TotalSeconds ?? 0, 1, 60);
+        Assert.Empty(await throttled.Content.ReadAsStringAsync());
+        Assert.Equal(61, await fixture.SourceScalarAsync("SELECT attempts FROM bootstrap_rate_buckets WHERE id = 6"));
+    }
+
     private static async Task<HttpStatusCode> ConfirmPublicAsync(HttpClient api, string origin, string source, object body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, origin + "/billing-contact/verify");

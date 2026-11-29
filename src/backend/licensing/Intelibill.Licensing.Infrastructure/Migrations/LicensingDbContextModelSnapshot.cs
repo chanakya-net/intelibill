@@ -1818,7 +1818,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations
 
                     b.ToTable("bootstrap_rate_buckets", null, t =>
                         {
-                            t.HasCheckConstraint("ck_bootstrap_rate_bucket", "id BETWEEN 1 AND 5 AND attempts >= 0");
+                            t.HasCheckConstraint("ck_bootstrap_rate_bucket", "id BETWEEN 1 AND 6 AND attempts >= 0");
                         });
                 });
 
