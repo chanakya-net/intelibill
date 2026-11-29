@@ -25,6 +25,10 @@ public partial class QueuePendingPaymentsInApplication : Migration
             DROP FUNCTION public.queue_pending_payment();
             """);
 
-    protected override void Down(MigrationBuilder migrationBuilder) =>
-        throw new NotSupportedException("This migration cannot be reverted. Drop and recreate the database instead.");
+    /// <summary>Rolling back to an earlier migration passes through here, so it restores the baseline objects exactly.</summary>
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.Sql("DROP POLICY attempt_queue ON public.pending_payment_attempts;");
+        migrationBuilder.Sql(RestoreBaselineTriggers);
+    }
 }
