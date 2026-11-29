@@ -35,7 +35,8 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
                 reserve_event, state, capacity,members,gross,plan_version)
             SELECT account_id, term_id, quote_id, {c.TargetRevision}, {attempt}, {receipt}, {c.EventId}, 'Pending',
                 target_capacity, target_member_allowance,target_gross_paise,target_plan_version_id
-            FROM public.capacity_change_quotes WHERE account_id={c.AccountId} AND quote_id={c.OrderId}
+            FROM public.capacity_change_quotes
+            WHERE account_id={c.AccountId} AND quote_id={c.OrderId} AND term_id={c.TermId} AND outcome='Payable'
             """, ct);
         if (inserted != 1) throw new InvalidOperationException("Verified capacity order has no retained quote.");
     }
