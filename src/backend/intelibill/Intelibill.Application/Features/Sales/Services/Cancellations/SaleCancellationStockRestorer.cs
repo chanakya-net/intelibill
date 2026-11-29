@@ -99,7 +99,7 @@ public sealed class SaleCancellationStockRestorer(
     /// Re-decides each restored line's disposition and stages it, locking each batch again when its restoration
     /// is quarantined, then freezes the outcome on the recorded cancellation line.
     /// </summary>
-    internal async Task<ErrorOr<Success>> LockQuarantinedBatchesAndStageDispositionsAsync(Guid shopId, Guid actorUserId,
+    internal async Task<ErrorOr<Success>> LockQuarantinedBatchesAndStageDispositionsAsync(Guid actorUserId,
         StockRestoration restoration, SaleCancellation fact, BusinessDay day, DateTimeOffset now, CancellationToken token)
     {
         foreach (var stock in restoration.Movements)
@@ -107,10 +107,9 @@ public sealed class SaleCancellationStockRestorer(
             var recoveredLine = fact.Lines.Single(x => x.SaleItemId == stock.SaleItemId);
             var disposition = await dispositions.EvaluateAsync(stock.Batch, day.Date, recoveredLine.Quantity, token);
             if (disposition.IsError) return disposition.Errors;
-            var staged = await dispositions.StageRestorationAsync(shopId, actorUserId, stock.Batch, "SaleCancellation",
-                fact.Id, recoveredLine.Id, stock.Movement.Id, disposition.Value, day.Date, now, token);
+            var staged = await dispositions.StageRestorationAsync(actorUserId, stock.Batch, recoveredLine, stock.Movement,
+                disposition.Value, day.Date, now, token);
             if (staged.IsError) return staged.Errors;
-            recoveredLine.FreezeDisposition(staged.Value, disposition.Value.QuarantinedQuantity, disposition.Value.ReasonCode);
         }
         return Result.Success;
     }

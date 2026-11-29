@@ -164,6 +164,7 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode); Assert.Contains("PurchaseReceipt.QuarantineHistory", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         using var voided = await client.PostAsJsonAsync($"/api/inventory/batches/{x.Batch}/void", new { });
         Assert.Equal(HttpStatusCode.Conflict, voided.StatusCode); Assert.Contains("PurchaseReceipt.QuarantineHistory", await voided.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        await QuarantineReconciliation.AssertReconciledAsync(_factory.MigratorConnectionString);
     }
 
     [Fact]

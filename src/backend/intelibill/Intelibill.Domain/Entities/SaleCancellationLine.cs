@@ -3,7 +3,7 @@ using Intelibill.Domain.Common;
 
 namespace Intelibill.Domain.Entities;
 
-public sealed class SaleCancellationLine : BaseEntity
+public sealed class SaleCancellationLine : BaseEntity, IQuarantineSource
 {
     public Guid ShopId { get; private set; }
     public Guid SaleCancellationId { get; private set; }
@@ -22,11 +22,20 @@ public sealed class SaleCancellationLine : BaseEntity
     public Guid? QuarantineChangeId { get; private set; }
     public decimal QuarantinedQuantity { get; private set; }
     public string? DispositionReasonCode { get; private set; }
-    public void FreezeDisposition(Guid? root, decimal quantity, string? reason)
+    public string DispositionSourceKind => "SaleCancellation";
+    public Guid DispositionSourceId => SaleCancellationId;
+
+    public void FreezeDisposition(BatchDispositionChange? root)
     {
-        if (QuarantineChangeId.HasValue || QuarantinedQuantity != 0 || quantity < 0 || quantity > Quantity || (quantity > 0) != root.HasValue)
-            throw new InvalidOperationException("Invalid original disposition.");
-        QuarantineChangeId = root; QuarantinedQuantity = quantity; DispositionReasonCode = reason;
+        if (QuarantineChangeId.HasValue || QuarantinedQuantity != 0 || DispositionReasonCode is not null)
+            throw new InvalidOperationException("The original disposition is already recorded.");
+        if (root is null)
+            return;
+        if (!root.IsRootOf(this, Quantity) || root.InventoryBatchId != InventoryBatchId)
+            throw new InvalidOperationException("Held goods must name their own exact quarantine root.");
+        QuarantineChangeId = root.Id;
+        QuarantinedQuantity = root.Quantity;
+        DispositionReasonCode = root.ReasonCode;
     }
     private SaleCancellationLine() { }
 

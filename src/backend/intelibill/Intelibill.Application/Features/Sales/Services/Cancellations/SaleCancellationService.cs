@@ -186,7 +186,7 @@ public sealed class SaleCancellationService(
         var fact = await recorder.StageDueCreditAndRecordAsync(shopId, sale, actorUserId, request, day, now,
             restoration.Value.Lines, token);
         if (fact.IsError) return fact.Errors;
-        var dispositionsStaged = await stock.LockQuarantinedBatchesAndStageDispositionsAsync(shopId, actorUserId,
+        var dispositionsStaged = await stock.LockQuarantinedBatchesAndStageDispositionsAsync(actorUserId,
             restoration.Value, fact.Value, day, now, token);
         if (dispositionsStaged.IsError) return dispositionsStaged.Errors;
         var cancelled = await recorder.MarkCancelledAndAddAsync(sale, fact.Value, token);

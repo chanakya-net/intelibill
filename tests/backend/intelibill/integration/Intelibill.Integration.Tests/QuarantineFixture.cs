@@ -37,7 +37,7 @@ internal static class QuarantineFixture
         var reason = batch.ExpiryDate.HasValue ? "Expiry.Expired" : "Expiry.RequiredDateMissing";
         var root = BatchDispositionChange.Quarantine(batch, "SaleReturn", recovered.Id, returnedLine.Id, movement.Id, quantity, reason,
             effective.Policy, date, batch.CreatedBy, returnedAt);
-        returnedLine.FreezeDisposition(root.Id, quantity, reason);
+        returnedLine.FreezeDisposition(root);
         db.AddRange(sale, recovered, movement, outMovement, root);
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = {quantity} WHERE id = {batchId}");
