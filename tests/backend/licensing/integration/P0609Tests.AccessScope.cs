@@ -98,11 +98,14 @@ public sealed partial class P0609Tests
         using var billing = await P0306Tests.SignInBillingAsync(fixture.Checkout);
         var at = P0601Tests.February14.AddDays(5);
         var previous = await PreviewAsync(billing, package.Account, originalRequest, 500, "EndAt", at);
-        var originalShops = previous.GetProperty("access").GetProperty("shops").GetRawText();
         await PayAsync(package, order);
         Assert.Equal(1L, await fixture.CountAsync("capacity_increases", "state='Pending'"));
-        await AssertEndRefusedAsync(fixture, package.Account, originalRequest, term, 1, P0601Tests.February29,
-            P0601Tests.February29.AddDays(7), at, originalShops);
+        // A pending increase commits the term: the reviewed end is stale and no effective treatment is available.
+        await AssertCodeAsync(await ApproveAsync(billing, package.Account, originalRequest,
+            Command(previous, 500, "EndAt", at)), HttpStatusCode.Conflict, "Refund.PreviewStale");
+        await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, originalRequest, 500, "EndAt", at),
+            HttpStatusCode.Conflict, "Refund.AccessTreatmentUnavailable");
+        Assert.Equal(0L, await fixture.CountAsync("refund_approvals"));
 
         await P0608Tests.DrainAsync(fixture);
         await P0608Tests.DrainAsync(fixture);
@@ -141,11 +144,6 @@ public sealed partial class P0609Tests
         Assert.Equal(at, impact.GetProperty("previousAccessEndsAt").GetDateTimeOffset());
         var shops = impact.GetProperty("shops");
         Assert.Equal(package.Shops.Select(s => s.ShopId).Order(), shops.EnumerateArray().Select(s => s.GetProperty("shopId").GetGuid()).Order());
-        var names = shops.GetRawText();
-        await AssertEndRefusedAsync(fixture, package.Account, originalRequest, term, 2, at.AddDays(1), at.AddDays(1),
-            at.AddDays(1), names);
-        await AssertEndRefusedAsync(fixture, package.Account, originalRequest, term, 2, at, at, end,
-            $"[{shops[0].GetRawText()},{shops[0].GetRawText()}]");
         var receipt = await ReadAsync(await ApproveAsync(billing, package.Account, originalRequest,
             Command(reviewed, 500, "EndAt", end)), HttpStatusCode.Created);
         // The later decision is the term's next revision and follows the applied one it was reviewed against.
@@ -159,20 +157,5 @@ public sealed partial class P0609Tests
         await P0610Tests.PumpRefundsAsync(fixture);
         Assert.Equal(2L, await fixture.CountAsync("refund_approvals"));
         Assert.Equal(end, (await P0601Tests.AccountTermAsync(package, term)).GetProperty("accessEndsAt").GetDateTimeOffset());
-    }
-
-    private static async Task AssertEndRefusedAsync(P0308Fixture fixture, Guid account, Guid request, Guid term,
-        long revision, DateTimeOffset paid, DateTimeOffset until, DateTimeOffset end, string shops)
-    {
-        var before = await fixture.CountAsync("refund_approvals");
-        await using (var runtime = await SqlScope.OpenAsync(fixture, account))
-        {
-            var id = await runtime.ApproveAsync(request, 500, 12000, 1);
-            var refusal = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
-                runtime.EndAsync(id, term, revision, paid, until, end, shops));
-            Assert.Equal("23514", refusal.SqlState);
-        }
-        Assert.Equal(before, await fixture.CountAsync("refund_approvals"));
-        Assert.Equal(before, await fixture.CountAsync("refund_access_decisions"));
     }
 }

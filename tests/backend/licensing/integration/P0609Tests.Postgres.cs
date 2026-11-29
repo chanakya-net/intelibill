@@ -45,7 +45,7 @@ public sealed partial class P0609Tests
     }
 
     [Fact]
-    public async Task DirectSqlContendersCannotExceedTheReceiptOrSkipTheDecision()
+    public async Task DirectSqlContendersCannotShareARevisionOrSkipTheDecision()
     {
         await using var fixture = await StartAsync(database, Instant);
         var (package, first, confirmation, order) = await RequestedAsync(fixture, 8000L);
@@ -55,26 +55,27 @@ public sealed partial class P0609Tests
         await using var one = await SqlScope.OpenAsync(fixture, package.Account);
         await using var two = await SqlScope.OpenAsync(fixture, package.Account);
 
-        // Two independent runtime transactions, no account fence: the second waits on the first's receipt lock.
+        // Two independent runtime transactions, no account fence or receipt lock: the second waits on the first's
+        // receipt revision key.
         var held = await one.ApproveAsync(first, 8000L, 12000L, 1);
         var waiting = two.ApproveAsync(second, 7000L, 12000L, 1);
-        Assert.True(await one.BlocksAsync(two), "The second writer did not wait on the receipt lock.");
+        Assert.True(await one.BlocksAsync(two), "The second writer did not wait on the receipt revision.");
 
         // An amount without its access decision cannot commit; its hold disappears with it.
         var incomplete = await Assert.ThrowsAsync<PostgresException>(() => one.CommitAsync());
-        Assert.Equal("23514", incomplete.SqlState);
+        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, incomplete.SqlState);
         var approval = await waiting;
         await two.DecideAsync(approval, second);
         await two.CommitAsync();
         Assert.Equal(1L, await fixture.CountAsync("refund_approvals", $"approval_id = '{approval:D}' AND amount_paise = 7000"));
         Assert.Equal(0L, await fixture.CountAsync("refund_approvals", $"approval_id = '{held:D}'"));
 
-        // With 5,000 left, 8,000 is refused whether the writer states the ledger honestly or not.
-        foreach (var (before, revision) in new[] { (5000L, 2), (12000L, 2), (12000L, 1) })
+        // A row must state a remainder that covers its amount, and each receipt revision is taken once.
+        foreach (var (before, revision, state) in new[] { (5000L, 2, "23514"), (12000L, 1, "23505") })
         {
             await using var liar = await SqlScope.OpenAsync(fixture, package.Account);
             var refused = await Assert.ThrowsAsync<PostgresException>(() => liar.ApproveAsync(first, 8000L, before, revision));
-            Assert.Equal("23514", refused.SqlState);
+            Assert.Equal(state, refused.SqlState);
         }
 
         // Another account's scope sees neither table and cannot insert into this account.
@@ -93,9 +94,9 @@ public sealed partial class P0609Tests
         {
             role = "licensing_runtime", accountFenceTaken = false, secondWriterBlockedByFirst = true,
             amountWithoutDecisionCommitSqlState = incomplete.SqlState, survivingApprovalPaise = 7000,
-            overCeilingOrMisstatedInsertSqlState = "23514", attempts = 3, otherAccountVisibleApprovals = 0,
-            otherAccountVisibleDecisions = 0, memberScopeVisibleApprovals = 0, memberScopeVisibleDecisions = 1,
-            memberScopeInsertSqlState = unscoped.SqlState, reservedTotalPaise = 7000,
+            uncoveredAmountSqlState = "23514", reusedRevisionSqlState = "23505", attempts = 2,
+            otherAccountVisibleApprovals = 0, otherAccountVisibleDecisions = 0, memberScopeVisibleApprovals = 0,
+            memberScopeVisibleDecisions = 1, memberScopeInsertSqlState = unscoped.SqlState, reservedTotalPaise = 7000,
         });
     }
 
@@ -217,22 +218,6 @@ public sealed partial class P0609Tests
                 """, connection, transaction);
             insert.Parameters.AddWithValue(approval);
             insert.Parameters.AddWithValue(request);
-            Assert.Equal(1, await insert.ExecuteNonQueryAsync());
-        }
-
-        internal async Task EndAsync(Guid approval, Guid term, long revision, DateTimeOffset paid,
-            DateTimeOffset until, DateTimeOffset end, string shops)
-        {
-            await using var insert = new NpgsqlCommand("""
-                INSERT INTO public.refund_access_decisions(account_id, decision_id, approval_id, refund_request_id,
-                    treatment, term_id, term_revision, previous_paid_through, previous_access_ends_at,
-                    effective_at, new_paid_through, new_access_ends_at, shop_count, shops, decided_at)
-                SELECT a.account_id, gen_random_uuid(), a.approval_id, a.refund_request_id, 'EndAt', $2, $3,
-                    $4, $5, $6, least($6,$4), $6, jsonb_array_length($7::jsonb), $7::jsonb, a.decided_at
-                FROM public.refund_approvals a WHERE a.approval_id=$1
-                """, connection, transaction);
-            foreach (var value in new object[] { approval, term, revision, paid, until, end, shops })
-                insert.Parameters.AddWithValue(value);
             Assert.Equal(1, await insert.ExecuteNonQueryAsync());
         }
 

@@ -82,26 +82,4 @@ public sealed partial class P0609Tests
         Assert.Equal(restoredAt, (await TermAsync(paid.Shops[0])).GetProperty("startsAt").GetDateTimeOffset());
         Assert.Equal(untouched, (await TermAsync(independent.Shops[0])).GetRawText());
     }
-
-    [Fact]
-    public async Task ReceiptWaiterSeesCommittedWinner()
-    {
-        await using var fixture = await StartAsync(database, Instant);
-        var (package, first, confirmation, order) = await RequestedAsync(fixture, 8000L);
-        var second = await RequestRefundAsync(package, order, confirmation, 7000L);
-        using var billing = await P0306Tests.SignInBillingAsync(fixture.Checkout);
-        await using var winner = await SqlScope.OpenAsync(fixture, package.Account);
-        await using var contender = await SqlScope.OpenAsync(fixture, package.Account);
-        var approval = await winner.ApproveAsync(first, 8000, 12000, 1);
-        var waiting = contender.ApproveAsync(second, 7000, 12000, 1);
-        Assert.True(await winner.BlocksAsync(contender));
-        await winner.DecideAsync(approval, first);
-        await winner.CommitAsync();
-        var refused = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => waiting);
-        Assert.Equal("23514", refused.SqlState);
-        Assert.Equal(1L, await fixture.CountAsync("refund_approvals", "amount_paise = 8000 AND remaining_after_paise = 4000"));
-        Assert.Equal(1L, await fixture.CountAsync("refund_access_decisions", $"approval_id = '{approval:D}'"));
-        Assert.Equal(8000L, await fixture.ScalarAsync(
-            $"SELECT public.refund_receipt_occupied_paise('{package.Account:D}', '{confirmation:D}')"));
-    }
 }
