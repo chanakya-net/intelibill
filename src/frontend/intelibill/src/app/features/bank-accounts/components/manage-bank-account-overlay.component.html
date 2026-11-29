@@ -1,59 +1,40 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'bankAccounts.accountForm' | transloco"
+<ib-dialog
+  [open]="true"
+  panelClass="manage-bank-account-dialog"
+  [eyebrow]="'bankAccounts.title' | transloco"
+  [title]="(bankAccount ? 'bankAccounts.editAccount' : 'bankAccounts.addAccount') | transloco"
+  [subtitle]="(bankAccount ? 'bankAccounts.editAccountDescription' : 'bankAccounts.addAccountDescription') | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
+  <form class="bank-account-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <app-bank-account-form [form]="form" idPrefix="manage" />
 
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'bankAccounts.title' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ (bankAccount ? 'bankAccounts.editAccount' : 'bankAccounts.addAccount') | transloco }}</h2>
-        <p class="ib-overlay__description">
-          {{ (bankAccount ? 'bankAccounts.editAccountDescription' : 'bankAccounts.addAccountDescription') | transloco }}
-        </p>
-      </div>
+    @if (serverError()) {
+      <ib-error-banner class="ib-overlay__error" [message]="serverError() | transloco" />
+    }
+
+    <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ib-border)]">
       <button
         type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
+        ibButton
+        variant="secondary"
+        [disabled]="isSubmitting()"
         (click)="onClose()"
       >
-        <i class="pi pi-times" aria-hidden="true"></i>
+        {{ 'common.cancel' | transloco }}
       </button>
-    </header>
-
-    <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <app-bank-account-form [form]="form" idPrefix="manage"></app-bank-account-form>
-
-      @if (serverError()) {
-        <p class="ib-overlay__error">{{ serverError() | transloco }}</p>
-      }
-
-      <div class="ib-overlay__actions">
-        <button
-          pButton
-          type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
-          [disabled]="isSubmitting()"
-          (click)="onClose()"
-        ></button>
-        <button
-          pButton
-          type="submit"
-          [label]="'bankAccounts.saveChanges' | transloco"
-          [disabled]="isSubmitting()"
-        ></button>
-      </div>
-    </form>
-
-    @if (isSubmitting()) {
-      <div class="ib-overlay__busy">
-        <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
-      </div>
-    }
-  </div>
-</section>
+      <button
+        type="submit"
+        ibButton
+        variant="primary"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting()"
+      >
+        {{ 'bankAccounts.saveChanges' | transloco }}
+      </button>
+    </div>
+  </form>
+</ib-dialog>

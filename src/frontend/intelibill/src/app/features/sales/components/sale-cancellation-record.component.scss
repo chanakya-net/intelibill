@@ -1,0 +1,37 @@
+.sale-cancellation-record {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 2px solid var(--ib-danger-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
+  font-size: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+
+  p {
+    margin: 0;
+  }
+}
+
+.sale-cancellation-record__title {
+  font-weight: 700;
+}
+
+.sale-cancellation-record__disclaimer {
+  margin-top: 0.25rem;
+  font-style: italic;
+}
+
+@media print {
+  .sale-cancellation-record {
+    border-color: currentColor;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+  }
+}

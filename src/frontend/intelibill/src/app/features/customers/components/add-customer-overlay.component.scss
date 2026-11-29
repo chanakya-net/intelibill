@@ -1,3 +1,9 @@
-@use '../../../shared/styles/editor-dialog';
+.customer-overlay__form {
+  display: grid;
+  gap: 0.9rem;
+}
 
-@include editor-dialog.overlay;
+.customer-overlay__mono {
+  font-family: var(--ib-font-mono);
+  letter-spacing: 0.03em;
+}

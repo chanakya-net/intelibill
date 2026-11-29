@@ -1,67 +1,230 @@
-<section class="ib-panel">
-  <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-  <h1 id="replacement-heading" class="ib-page-title">{{ 'billing.replacement.heading' | transloco }}</h1>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      id="replacement-heading"
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.replacement.heading' | transloco"
+    >
+      @if (scope(); as s) {
+        <button
+          ibHeaderActions
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="busy()"
+          data-testid="replacement-refresh"
+          (click)="load(s)"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.status.refresh' | transloco }}
+        </button>
+      }
+    </ib-page-header>
+  </div>
+
   @if (scope(); as s) {
-    @if (preview(); as p) {
-      <p>{{ 'billing.status.paidThrough' | transloco }} · <time data-testid="replacement-boundary" [attr.datetime]="p.effectiveAt">{{ instant(p.effectiveAt) }}</time></p>
-      <a data-testid="early-replacement-link" [routerLink]="['/billing/accounts', s.account, 'subscriptions', s.term, 'early-replacements']">
-        {{ 'billing.earlyReplacement.heading' | transloco }}
-      </a>
-      @if (!draft() && p.canSchedule && p.eligibleShops.length && p.coveredShops.length) {
-        <fieldset aria-labelledby="replacement-heading" [disabled]="busy()">
-          <label>{{ 'billing.replacement.outgoing' | transloco }}
-            <select #old data-testid="replacement-outgoing" [value]="outgoing()?.shopId ?? ''" (change)="select(true, old.value)">
-              <option value="">—</option>
-              @for (shop of p.coveredShops; track shop.shopId) { <option [value]="shop.shopId">{{ shop.shopName }}</option> }
-            </select>
-          </label>
-          <label>{{ 'billing.replacement.incoming' | transloco }}
-            <select #next data-testid="replacement-incoming" [value]="incoming()?.shopId ?? ''" (change)="select(false, next.value)">
-              <option value="">—</option>
-              @for (shop of p.eligibleShops; track shop.shopId) { <option [value]="shop.shopId">{{ shop.shopName }}</option> }
-            </select>
-          </label>
-          @if (outgoing(); as oldShop) {
-            <p data-testid="replacement-permit">{{ 'billing.replacement.permit' | transloco }} ·
-              {{ oldShop.permitDeadline ? instant(oldShop.permitDeadline) : ('billing.replacement.unknown' | transloco) }}</p>
-          }
-          @for (key of ['selection', 'renewal', 'permitWait']; track key; let i = $index) {
-            <label><input #check type="checkbox" [checked]="confirms()[i]" (change)="tick(i, check.checked)">
-              {{ 'billing.replacement.' + key | transloco }}</label>
-          }
-          <button type="button" class="ib-btn-primary" data-testid="replacement-confirm" [disabled]="!ready()" (click)="submit('schedule')">{{ 'billing.slot.confirm' | transloco }}</button>
-        </fieldset>
-      }
-      @for (r of p.replacements; track r.replacementId) {
-        <article><strong>{{ r.outgoingShopName }} → {{ r.incomingShopName }}</strong>
-          @if (r.permitDeadline) { <p>{{ 'billing.replacement.permit' | transloco }} · {{ instant(r.permitDeadline) }}</p> }
-          <span data-testid="replacement-status">{{ status(r.state, r.activation) | transloco }}</span>
-          @if (r.state === 'AwaitingConsent') {
-            <a data-testid="replacement-consent-link" [routerLink]="['/billing/replacement-consent',s.account,r.incomingShopId,r.replacementId]">
-              {{ 'billing.affiliation.ownerLink' | transloco }}</a>
-          }
-        </article>
-      }
-      @if (p.hasMore) { <button type="button" class="ib-btn-secondary" [disabled]="busy()" (click)="load(s,true)">{{ 'expenses.nextPage' | transloco }}</button> }
+    @if (error()) {
+      <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
     }
-    @if (owner(); as o) {
-      <h2>{{ o.shopName }}</h2><time>{{ instant(o.effectiveAt) }}</time>
-      <p role="status">{{ status(o.state === 'AwaitingConsent' ? o.status : o.state, o.activation) | transloco }}</p>
-      @if (!draft() && o.state === 'AwaitingConsent' && o.status === 'AwaitingConsent') {
-        <button type="button" class="ib-btn-primary" [disabled]="busy()" data-testid="replacement-grant" (click)="submit('grant')">{{ 'billing.affiliation.grant' | transloco }}</button>
-      }
-      @if (!draft() && o.status === 'Granted') {
-        <button type="button" class="ib-btn-primary" [disabled]="busy()" data-testid="replacement-accept" (click)="submit('accept')">{{ 'billing.slot.confirm' | transloco }}</button>
-      }
-      @if (!draft() && (o.status === 'Granted' || o.status === 'Accepted') && o.activation !== 'Acknowledged') {
-        <button type="button" class="ib-btn-secondary" [disabled]="busy()" (click)="submit('revoke')">{{ 'billing.affiliation.revoke' | transloco }}</button>
-      }
-    }
+
     @if (draft(); as pending) {
-      <p>{{ pending.label }}</p>
-      <button type="button" class="ib-btn-secondary" data-testid="replacement-retry" [disabled]="busy()" (click)="dispatch(pending,true)">{{ 'billing.checkout.retry' | transloco }}</button>
+      <section class="ib-panel">
+        <p class="billing-banner billing-banner--warn">{{ pending.label }}</p>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="primary"
+            size="sm"
+            type="button"
+            data-testid="replacement-retry"
+            [disabled]="busy()"
+            (click)="dispatch(pending, true)"
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.checkout.retry' | transloco }}
+          </button>
+        </div>
+      </section>
     }
-    <button type="button" class="ib-btn-secondary" [disabled]="busy()" data-testid="replacement-refresh" (click)="load(s)">{{ 'billing.status.refresh' | transloco }}</button>
-    @if (error()) { <p role="alert">{{ error() | transloco }}</p> }
+
+    @if (preview(); as p) {
+      <section class="ib-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="billing-muted ib-num">
+            {{ 'billing.status.paidThrough' | transloco }} ·
+            <time data-testid="replacement-boundary" [attr.datetime]="p.effectiveAt">{{ instant(p.effectiveAt) }}</time>
+          </p>
+          <a
+            ibButton
+            variant="secondary"
+            size="sm"
+            data-testid="early-replacement-link"
+            [routerLink]="['/billing/accounts', s.account, 'subscriptions', s.term, 'early-replacements']"
+          >
+            <span>{{ 'billing.earlyReplacement.heading' | transloco }}</span>
+            <svg lucideArrowRight [size]="14" aria-hidden="true" />
+          </a>
+        </div>
+
+        @if (!draft() && p.canSchedule && p.eligibleShops.length && p.coveredShops.length) {
+          <fieldset class="billing-fieldset" aria-labelledby="replacement-heading" [disabled]="busy()">
+            <div class="ib-field">
+              <label for="replacement-outgoing-select">{{ 'billing.replacement.outgoing' | transloco }}</label>
+              <select
+                class="ib-select"
+                id="replacement-outgoing-select"
+                #old
+                data-testid="replacement-outgoing"
+                [value]="outgoing()?.shopId ?? ''"
+                (change)="select(true, old.value)"
+              >
+                <option value="">—</option>
+                @for (shop of p.coveredShops; track shop.shopId) {
+                  <option [value]="shop.shopId">{{ shop.shopName }}</option>
+                }
+              </select>
+            </div>
+            <div class="ib-field">
+              <label for="replacement-incoming-select">{{ 'billing.replacement.incoming' | transloco }}</label>
+              <select
+                class="ib-select"
+                id="replacement-incoming-select"
+                #next
+                data-testid="replacement-incoming"
+                [value]="incoming()?.shopId ?? ''"
+                (change)="select(false, next.value)"
+              >
+                <option value="">—</option>
+                @for (shop of p.eligibleShops; track shop.shopId) {
+                  <option [value]="shop.shopId">{{ shop.shopName }}</option>
+                }
+              </select>
+            </div>
+            @if (outgoing(); as oldShop) {
+              <p class="billing-muted ib-num" data-testid="replacement-permit">
+                {{ 'billing.replacement.permit' | transloco }} ·
+                {{ oldShop.permitDeadline ? instant(oldShop.permitDeadline) : ('billing.replacement.unknown' | transloco) }}
+              </p>
+            }
+            @for (key of ['selection', 'renewal', 'permitWait']; track key; let i = $index) {
+              <label class="billing-check">
+                <input #check type="checkbox" [checked]="confirms()[i]" (change)="tick(i, check.checked)" />
+                <span>{{ 'billing.replacement.' + key | transloco }}</span>
+              </label>
+            }
+            <div class="billing-actions">
+              <button
+                ibButton
+                variant="primary"
+                type="button"
+                data-testid="replacement-confirm"
+                [disabled]="!ready()"
+                (click)="submit('schedule')"
+              >
+                {{ 'billing.slot.confirm' | transloco }}
+              </button>
+            </div>
+          </fieldset>
+        }
+
+        @if (p.replacements.length) {
+          <div class="billing-list">
+            @for (r of p.replacements; track r.replacementId) {
+              <article class="billing-subcard">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <strong class="text-sm">{{ r.outgoingShopName }} → {{ r.incomingShopName }}</strong>
+                  <ib-tag tone="info" data-testid="replacement-status">
+                    {{ status(r.state, r.activation) | transloco }}
+                  </ib-tag>
+                </div>
+                @if (r.permitDeadline) {
+                  <p class="billing-muted ib-num">
+                    {{ 'billing.replacement.permit' | transloco }} · {{ instant(r.permitDeadline) }}
+                  </p>
+                }
+                @if (r.state === 'AwaitingConsent') {
+                  <div class="billing-actions">
+                    <a
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      data-testid="replacement-consent-link"
+                      [routerLink]="['/billing/replacement-consent', s.account, r.incomingShopId, r.replacementId]"
+                    >
+                      <span>{{ 'billing.affiliation.ownerLink' | transloco }}</span>
+                      <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                    </a>
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        }
+
+        @if (p.hasMore) {
+          <div class="billing-actions">
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="load(s, true)">
+              {{ 'expenses.nextPage' | transloco }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    @if (owner(); as o) {
+      <section class="ib-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="ib-panel__title">{{ o.shopName }}</h2>
+          <p role="status" class="m-0">
+            <ib-tag tone="info" [dot]="true">
+              {{ status(o.state === 'AwaitingConsent' ? o.status : o.state, o.activation) | transloco }}
+            </ib-tag>
+          </p>
+        </div>
+        <time class="billing-muted ib-num">{{ instant(o.effectiveAt) }}</time>
+        <div class="billing-actions">
+          @if (!draft() && o.state === 'AwaitingConsent' && o.status === 'AwaitingConsent') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              [disabled]="busy()"
+              data-testid="replacement-grant"
+              (click)="submit('grant')"
+            >
+              {{ 'billing.affiliation.grant' | transloco }}
+            </button>
+          }
+          @if (!draft() && o.status === 'Granted') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              [disabled]="busy()"
+              data-testid="replacement-accept"
+              (click)="submit('accept')"
+            >
+              {{ 'billing.slot.confirm' | transloco }}
+            </button>
+          }
+          @if (!draft() && (o.status === 'Granted' || o.status === 'Accepted') && o.activation !== 'Acknowledged') {
+            <button
+              ibButton
+              variant="danger-soft"
+              type="button"
+              [disabled]="busy()"
+              (click)="submit('revoke')"
+            >
+              {{ 'billing.affiliation.revoke' | transloco }}
+            </button>
+          }
+        </div>
+      </section>
+    }
   }
 </section>

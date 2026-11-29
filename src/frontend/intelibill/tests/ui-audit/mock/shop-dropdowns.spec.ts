@@ -15,15 +15,17 @@ test.describe('shop dropdowns', () => {
     test(`reaches the final ${label} action with the mouse wheel`, async ({ page }) => {
       await openShopOverlay(page, label);
       const root = page.locator(
-        label === 'Add Shop' ? '.create-shop-overlay' : '.manage-shop-overlay',
+        label === 'Add Shop'
+          ? '.cdk-overlay-pane.create-shop-dialog .ib-modal'
+          : '.cdk-overlay-pane.manage-shop-dialog .ib-modal',
       );
-      const card = root.locator('.overlay-card');
+      const card = root;
       const action =
         label === 'Add Shop'
           ? root.locator('button[type="submit"]')
           : root.locator('button[form="manage-shop-details-form"]');
-      await expect(root.locator('.overlay-form').first()).toBeVisible();
-      const body = await root.locator('.overlay-form').first().boundingBox();
+      await expect(root.locator('.ib-modal__body').first()).toBeVisible();
+      const body = await root.locator('.ib-modal__body').first().boundingBox();
       const box = await card.boundingBox();
       await page.mouse.move(
         box!.x + box!.width / 2,
@@ -36,7 +38,7 @@ test.describe('shop dropdowns', () => {
           await page.mouse.wheel(0, 5000);
           return action.evaluate((element) => {
             const rect = element.getBoundingClientRect();
-            const cardRect = element.closest('.overlay-card')!.getBoundingClientRect();
+            const cardRect = element.closest('.ib-modal')!.getBoundingClientRect();
             const hit = document.elementFromPoint(
               rect.x + rect.width / 2,
               rect.y + rect.height / 2,
@@ -74,30 +76,19 @@ test.describe('shop dropdowns', () => {
 
   test('selects GST state, registration and e-invoicing in Add Shop', async ({ page }) => {
     await openShopOverlay(page, 'Add Shop');
-    const form = page.locator('.create-shop-overlay');
-    await form.locator('p-select[formcontrolname="stateCode"]').click();
-    const popup = page.locator('.p-select-overlay');
-    await expect(popup).toBeVisible();
-    await popup.locator('input').fill('Karnataka');
-    // A normal pointer click fails when the options are behind the custom modal.
-    await page
-      .getByRole('option', { name: 'Karnataka (29)', exact: true })
-      .click({ timeout: 5000 });
-    await expect(form.locator('p-select[formcontrolname="stateCode"]')).toContainText(
-      'Karnataka (29)',
-    );
+    const form = page.locator('.cdk-overlay-pane.create-shop-dialog .ib-modal');
+    const stateSelect = form.locator('select[formcontrolname="stateCode"]');
+    await stateSelect.selectOption({ label: 'Karnataka (29)' });
+    await expect(stateSelect.locator('option:checked')).toHaveText('Karnataka (29)');
 
-    await form.locator('p-select[formcontrolname="taxRegime"]').click();
-    await page.getByRole('option', { name: 'Regular GST registration', exact: true }).click();
-    await form.locator('p-select[formcontrolname="eInvoiceStatus"]').click();
-    await page.getByRole('option', { name: 'Exempt from e-invoicing', exact: true }).click();
-    await expect(form.locator('p-select[formcontrolname="eInvoiceStatus"]')).toContainText(
-      'Exempt from e-invoicing',
-    );
+    const regimeSelect = form.locator('select[formcontrolname="taxRegime"]');
+    await regimeSelect.selectOption({ label: 'Regular GST registration' });
+    const eInvoiceSelect = form.locator('select[formcontrolname="eInvoiceStatus"]');
+    await eInvoiceSelect.selectOption({ label: 'Exempt from e-invoicing' });
+    await expect(eInvoiceSelect.locator('option:checked')).toHaveText('Exempt from e-invoicing');
 
-    await form.locator('p-select[formcontrolname="taxRegime"]').click();
-    await page.getByRole('option', { name: 'Not registered under GST', exact: true }).click();
-    await expect(form.locator('p-select[formcontrolname="eInvoiceStatus"]')).toHaveCount(0);
+    await regimeSelect.selectOption({ label: 'Not registered under GST' });
+    await expect(form.locator('select[formcontrolname="eInvoiceStatus"]')).toHaveCount(0);
     await form.locator('#shop-name').fill('Dropdown Test Shop');
     await form.locator('#shop-address').fill('123 Test Road');
     await form.locator('#shop-city').fill('Bengaluru');
@@ -126,31 +117,29 @@ test.describe('shop dropdowns', () => {
   test('selects GST options with pointer and keyboard in Manage Shop', async ({ page }) => {
     await openShopOverlay(page, 'Manage Shop');
     const form = page.locator('app-shop-tax-profile-form');
-    await form.locator('p-select[formcontrolname="stateCode"]').click();
-    await page.locator('.p-select-overlay input').fill('Delhi');
-    await page.getByRole('option', { name: 'Delhi (07)', exact: true }).click({ timeout: 5000 });
-    await expect(form.locator('p-select[formcontrolname="stateCode"]')).toContainText('Delhi (07)');
-    await form.locator('p-select[formcontrolname="taxRegime"]').click();
-    await page.getByRole('option', { name: 'Regular GST registration', exact: true }).click();
-    const eInvoice = form.locator('#tax-profile-einvoice-input');
-    await eInvoice.focus();
-    await eInvoice.press('ArrowDown');
-    await expect(page.getByRole('listbox')).toBeVisible();
-    await eInvoice.press('Home');
-    await eInvoice.press('Enter');
-    await expect(form.locator('p-select[formcontrolname="eInvoiceStatus"]')).toContainText(
+    const stateSelect = form.locator('select[formcontrolname="stateCode"]');
+    await stateSelect.selectOption({ label: 'Delhi (07)' });
+    await expect(stateSelect.locator('option:checked')).toHaveText('Delhi (07)');
+    await form
+      .locator('select[formcontrolname="taxRegime"]')
+      .selectOption({ label: 'Regular GST registration' });
+    const eInvoice = form.locator('select#tax-profile-einvoice-input');
+    await expect(eInvoice).toBeVisible();
+    await eInvoice.selectOption({ index: 1 });
+    await expect(eInvoice.locator('option:checked')).toHaveText(
       'Turnover is below the e-invoicing limit',
     );
   });
 
   test('selects a bank account type in the shop setup overlay', async ({ page }) => {
     await openShopOverlay(page, 'Add Shop');
-    const form = page.locator('.create-shop-overlay');
-    await form.locator('p-select[formcontrolname="stateCode"]').click();
-    await page.locator('.p-select-overlay input').fill('Karnataka');
-    await page.getByRole('option', { name: 'Karnataka (29)', exact: true }).click();
-    await form.locator('p-select[formcontrolname="taxRegime"]').click();
-    await page.getByRole('option', { name: 'Not registered under GST', exact: true }).click();
+    const form = page.locator('.cdk-overlay-pane.create-shop-dialog .ib-modal');
+    await form.locator('select[formcontrolname="stateCode"]').selectOption({
+      label: 'Karnataka (29)',
+    });
+    await form.locator('select[formcontrolname="taxRegime"]').selectOption({
+      label: 'Not registered under GST',
+    });
     await form.locator('#shop-name').fill('Dropdown Test Shop');
     await form.locator('#shop-address').fill('123 Test Road');
     await form.locator('#shop-city').fill('Bengaluru');
@@ -170,16 +159,16 @@ test.describe('shop dropdowns', () => {
     );
     await form.locator('button[type="submit"]').click();
     await expect(form.locator('#create-bank-name')).toBeInViewport({ ratio: 1 });
-    await form.locator('p-select[formcontrolname="accountType"]').click();
-    await page.getByRole('option').filter({ hasText: 'Savings' }).click({ timeout: 5000 });
-    await expect(form.locator('p-select[formcontrolname="accountType"]')).toContainText('Savings');
+    const accountTypeSelect = form.locator('select[formcontrolname="accountType"]');
+    await accountTypeSelect.selectOption({ label: 'Savings' });
+    await expect(accountTypeSelect.locator('option:checked')).toHaveText('Savings');
     await form.getByRole('button', { name: /Previous/ }).click();
     await expect(form.locator('#shop-name')).toBeInViewport({ ratio: 1 });
   });
 
   test('starts each Manage Shop step at the top after next and previous', async ({ page }) => {
     await openShopOverlay(page, 'Manage Shop');
-    const form = page.locator('.manage-shop-overlay');
+    const form = page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal');
     await form.locator('button[form="manage-shop-details-form"]').click();
     await expect(form.locator('#manage-bank-name')).toBeInViewport({ ratio: 1 });
     await form.getByRole('button', { name: /Previous/ }).click();
@@ -188,13 +177,15 @@ test.describe('shop dropdowns', () => {
 });
 
 async function openShopOverlay(page: Page, label: 'Add Shop' | 'Manage Shop'): Promise<void> {
-  const mobile = page.viewportSize()!.width <= 1024;
-  if (mobile) await page.locator('.mobile-menu-trigger').click();
-  const profile = page.locator(
-    mobile
-      ? '.mobile-nav-drawer .mobile-profile-section'
-      : '.shell-sidebar .shell-panelmenu-profile',
-  );
-  await profile.locator('.p-panelmenu-header-link').click();
-  await profile.getByText(label, { exact: true }).click();
+  const mobileTrigger = page.locator('.mobile-menu-trigger');
+  if (await mobileTrigger.isVisible()) {
+    await mobileTrigger.click();
+    await page.locator('.mobile-nav-drawer').getByRole('button', { name: label, exact: true }).click();
+    return;
+  }
+  await page.locator('.shell-sidebar .ib-profile__trigger').click();
+  await page
+    .locator('.shell-sidebar .ib-profile__popover')
+    .getByRole('menuitem', { name: label, exact: true })
+    .click();
 }

@@ -1,97 +1,131 @@
 <section class="setup-page" [attr.aria-busy]="loading() || saving()">
-  <header class="setup-heading flex flex-wrap items-center justify-between gap-4">
-    <div>
-      <h1 class="ib-page-title">{{ 'shopSetup.title' | transloco }}</h1>
-      @if (activeShops()[0]; as shop) {
-        <p>{{ shop.shopName }}</p>
-      }
+  <ib-page-header
+    [eyebrow]="'shops.workspaceSetup' | transloco"
+    [title]="'shopSetup.title' | transloco"
+    [subtitle]="activeShops()[0]?.shopName ?? ''"
+  >
+    <div ibHeaderActions>
+      <button
+        ibButton
+        variant="secondary"
+        type="button"
+        [disabled]="loading() || saving()"
+        [loading]="loading()"
+        (click)="refresh()"
+      >
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'shopSetup.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
     </div>
-    <button pButton type="button" severity="secondary" icon="pi pi-refresh"
-      [disabled]="loading() || saving()" [label]="'shopSetup.refresh' | transloco" (click)="refresh()">
-    </button>
-  </header>
+  </ib-page-header>
 
   @if (loading() && !status()) {
-    <p role="status">{{ 'shopSetup.loading' | transloco }}</p>
+    <div class="setup-loading" role="status">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      <span>{{ 'shopSetup.loading' | transloco }}</span>
+    </div>
   }
+
   @if (loadFailed()) {
-    <p role="alert">{{ (loadError() ?? 'shopSetup.loadFailed') | transloco }}</p>
+    <ib-error-banner
+      [message]="(loadError() ?? 'shopSetup.loadFailed') | transloco"
+      [retryLabel]="'shopSetup.refresh' | transloco"
+      (retry)="refresh()"
+    />
   }
 
   @if (status(); as setup) {
-    <div class="setup-summary" aria-live="polite">
-      <h2>{{ (canStartSale() ? 'shopSetup.ready' : setup.canTrade ? 'shopSetup.checklistComplete' : 'shopSetup.inProgress') | transloco }}</h2>
-      @if (licenceStatusKey(); as key) {
-        <p>{{ key | transloco }}</p>
-        @if (setupAccess()?.enforced && setup.permissions.canEditShop) {
-          <a class="underline" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+    <ib-card
+      [title]="
+        (canStartSale()
+          ? 'shopSetup.ready'
+          : setup.canTrade
+            ? 'shopSetup.checklistComplete'
+            : 'shopSetup.inProgress') | transloco
+      "
+    >
+      <div class="setup-summary-body" aria-live="polite">
+        @if (licenceStatusKey(); as key) {
+          <p class="setup-muted">{{ key | transloco }}</p>
+          @if (setupAccess()?.enforced && setup.permissions.canEditShop) {
+            <a class="setup-link" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+          }
         }
-      }
-      @if (canStartSale()) {
-        <p>{{ 'shopSetup.checkoutChecks' | transloco }}</p>
-      }
-    </div>
+        @if (canStartSale()) {
+          <p class="setup-muted">{{ 'shopSetup.checkoutChecks' | transloco }}</p>
+        }
+      </div>
+    </ib-card>
 
     <ol class="setup-steps" [attr.aria-label]="'shopSetup.title' | transloco">
       @for (step of setup.steps; track step.id) {
-        <li class="setup-step flex flex-wrap items-center justify-between gap-4" [attr.data-step]="step.id">
-          <div>
-            <h3>{{ ('shopSetup.steps.' + step.id) | transloco }}</h3>
+        <li class="setup-step" [attr.data-step]="step.id">
+          <div class="setup-step__copy">
+            <h3 class="setup-step__title">{{ 'shopSetup.steps.' + step.id | transloco }}</h3>
             @for (reason of step.reasons; track reason) {
-              <p>{{ reasonKey(reason) | transloco }}</p>
+              <p class="setup-muted">{{ reasonKey(reason) | transloco }}</p>
             }
             @if (step.id === 'bank' && step.state === 'optional') {
-              <p>{{ 'shopSetup.bankHint' | transloco }}</p>
+              <p class="setup-muted">{{ 'shopSetup.bankHint' | transloco }}</p>
             }
             @if ((step.id === 'business' || step.id === 'tax') && step.state === 'incomplete' && !setup.permissions.canEditShop) {
-              <p>{{ 'shopSetup.ownerOnly' | transloco }}</p>
+              <p class="setup-muted">{{ 'shopSetup.ownerOnly' | transloco }}</p>
             }
             @if ((step.id === 'catalog' || step.id === 'stock') && step.state === 'incomplete' && !setup.permissions.canEditCatalog) {
-              <p>{{ 'shopSetup.catalogRole' | transloco }}</p>
+              <p class="setup-muted">{{ 'shopSetup.catalogRole' | transloco }}</p>
             }
           </div>
           <div class="setup-step-actions">
-            <span class="setup-step-state" [class.setup-step-state--complete]="step.state === 'complete'">
-              {{ ('shopSetup.states.' + step.state) | transloco }}
-            </span>
+            <ib-tag [tone]="stepTone(step.state)" [dot]="step.state === 'complete'">
+              @if (step.state === 'complete') {
+                <svg lucideCheck [size]="12" aria-hidden="true" />
+              }
+              <span>{{ 'shopSetup.states.' + step.state | transloco }}</span>
+            </ib-tag>
             @switch (step.id) {
               @case ('identity') {
                 @if (step.state === 'incomplete' && setup.permissions.canEditShop) {
-                  <a routerLink="/account/security">{{ 'identity.profileAndSecurity' | transloco }}</a>
+                  <a routerLink="/account/security" class="setup-link">
+                    {{ 'identity.profileAndSecurity' | transloco }}
+                  </a>
                 }
               }
               @case ('business') {
                 @if (setup.permissions.canEditShop) {
-                  <button pButton type="button" [text]="true" [label]="'shell.manageShop' | transloco"
-                    (click)="settingsStep.set(1)"></button>
+                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(1)">
+                    {{ 'shell.manageShop' | transloco }}
+                  </button>
                 }
               }
               @case ('tax') {
                 @if (setupAccess()?.canPrepareTax) {
-                  <button pButton type="button" [text]="true" [label]="'shopSetup.editTax' | transloco"
-                    (click)="settingsStep.set(1)"></button>
+                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(1)">
+                    {{ 'shopSetup.editTax' | transloco }}
+                  </button>
                 }
               }
               @case ('catalog') {
                 @if (setup.permissions.canEditCatalog) {
-                  <a routerLink="/inventory">{{ 'shopSetup.products' | transloco }}</a>
-                  <a routerLink="/services">{{ 'services.title' | transloco }}</a>
+                  <a routerLink="/inventory" class="setup-link">{{ 'shopSetup.products' | transloco }}</a>
+                  <a routerLink="/services" class="setup-link">{{ 'services.title' | transloco }}</a>
                 }
               }
               @case ('stock') {
                 @if (setup.permissions.canEditCatalog && step.state !== 'notApplicable') {
-                  <a routerLink="/inventory/batch">{{ 'shopSetup.receiveStock' | transloco }}</a>
+                  <a routerLink="/inventory/batch" class="setup-link">{{ 'shopSetup.receiveStock' | transloco }}</a>
                 }
               }
               @case ('sample') {
                 @if (setup.canTrade) {
-                  <a routerLink="/shops/setup/sample">{{ 'shopSetup.preview' | transloco }}</a>
+                  <a routerLink="/shops/setup/sample" class="setup-link">{{ 'shopSetup.preview' | transloco }}</a>
                 }
               }
               @case ('bank') {
                 @if (setupAccess()?.canEditOperatingSettings) {
-                  <button pButton type="button" [text]="true" [label]="'shopSetup.editBank' | transloco"
-                    (click)="settingsStep.set(2)"></button>
+                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(2)">
+                    {{ 'shopSetup.editBank' | transloco }}
+                  </button>
                 }
               }
             }
@@ -102,15 +136,34 @@
   }
 
   @if (saveError(); as error) {
-    <p role="alert">{{ error | transloco }}</p>
-    <a routerLink="/dashboard">{{ 'shopSetup.leaveWithoutSaving' | transloco }}</a>
+    <div class="setup-save-error">
+      <ib-error-banner [message]="error | transloco" />
+      <a routerLink="/dashboard" class="setup-link">{{ 'shopSetup.leaveWithoutSaving' | transloco }}</a>
+    </div>
   }
-  <footer class="flex flex-wrap items-center justify-end gap-4">
-    <button pButton type="button" severity="secondary" [disabled]="saving() || loading()"
-      [label]="'shopSetup.continueLater' | transloco" (click)="leave('/dashboard')"></button>
+
+  <footer class="setup-footer">
+    <button
+      ibButton
+      variant="secondary"
+      type="button"
+      [disabled]="saving() || loading()"
+      (click)="leave('/dashboard')"
+    >
+      {{ 'shopSetup.continueLater' | transloco }}
+    </button>
     @if (canStartSale()) {
-      <button pButton type="button" [disabled]="saving() || loading() || loadFailed()"
-        [label]="'shopSetup.startBilling' | transloco" (click)="leave('/sales/new')"></button>
+      <button
+        ibButton
+        variant="primary"
+        type="button"
+        [disabled]="saving() || loading() || loadFailed()"
+        [loading]="saving()"
+        (click)="leave('/sales/new')"
+      >
+        <span>{{ 'shopSetup.startBilling' | transloco }}</span>
+        <svg lucideArrowRight [size]="15" />
+      </button>
     }
   </footer>
 </section>

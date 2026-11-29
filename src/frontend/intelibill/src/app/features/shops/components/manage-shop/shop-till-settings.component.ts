@@ -1,4 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   computed,
@@ -11,23 +13,34 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { TextareaModule } from 'primeng/textarea';
+import { IbButtonDirective, IbErrorBannerComponent, IbTagComponent, type IbTagTone } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCoins, LucideExternalLink, LucideLock, LucideRefreshCw } from '@lucide/angular';
 import { Subscription } from 'rxjs';
+
+import { type ShopLicenceRefusal, shopLicenceRefusal, shopSecurityRefusal } from '../../services/shop-setup-access';
 import {
   ShopTillSettingsService,
   type ShopTillSettings,
   type UpdateShopTillSettings,
 } from '../../services/shop-till-settings.service';
-import { shopLicenceRefusal, shopSecurityRefusal, type ShopLicenceRefusal } from '../../services/shop-setup-access';
 
 @Component({
   selector: 'app-shop-till-settings',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslocoPipe, ButtonModule, CheckboxModule, TextareaModule],
+  imports: [
+    FormsModule,
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    IbTagComponent,
+    LucideCoins,
+    LucideExternalLink,
+    LucideLock,
+    LucideRefreshCw,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-till-settings.component.html',
   styleUrl: './shop-till-settings.component.scss',
 })
@@ -49,10 +62,7 @@ export class ShopTillSettingsComponent {
   readonly owner = computed(() => this.canEdit() && this.api.role() === 'owner');
   readonly blocked = computed(() => {
     const s = this.state();
-    return (
-      !!s?.enabled &&
-      (s.openSessionCount > 0 || s.awaitingReviewCount > 0 || s.pendingOfflineCount > 0)
-    );
+    return !!s?.enabled && (s.openSessionCount > 0 || s.awaitingReviewCount > 0 || s.pendingOfflineCount > 0);
   });
   reason = '';
   confirmed = false;
@@ -61,6 +71,7 @@ export class ShopTillSettingsComponent {
   private writeSubscription?: Subscription;
   private attempted: UpdateShopTillSettings | null = null;
   private loadedScope = '';
+
   constructor() {
     effect(() => {
       const shopId = this.shopId();
@@ -86,56 +97,18 @@ export class ShopTillSettingsComponent {
       this.writeSubscription?.unsubscribe();
     });
   }
-  refresh() {
-    if (!this.saving()) this.load(this.shopId(), this.api.scopeIdentity());
+
+  statusTone(current: ShopTillSettings): IbTagTone {
+    return current.enabled && current.available ? 'success' : 'neutral';
   }
-  private current(generation: number, shopId: string, scope: string) {
-    return (
-      generation === this.generation &&
-      shopId === this.shopId() &&
-      shopId === this.api.activeShopId() &&
-      scope === this.api.scopeIdentity()
-    );
-  }
-  private load(shopId: string, scope: string) {
-    this.error.set('');
-    this.saved.set(false);
-    this.editing.set(false);
-    if (
-      !shopId ||
-      shopId !== this.api.activeShopId() ||
-      !['owner', 'manager'].includes(this.api.role())
-    ) {
-      this.loading.set(false);
-      return;
+
+  refresh(): void {
+    if (!this.saving()) {
+      this.load(this.shopId(), this.api.scopeIdentity());
     }
-    this.readSubscription?.unsubscribe();
-    this.loading.set(true);
-    const generation = this.generation;
-    this.readSubscription = this.api.read(shopId).subscribe({
-      next: (state) => {
-        if (!this.current(generation, shopId, scope)) return;
-        this.state.set(state);
-        this.loadedScope = scope;
-        this.loading.set(false);
-        if (this.attempted && state.version > this.attempted.expectedVersion) {
-          this.uncertain.set(false);
-          this.attempted = null;
-        }
-      },
-      error: (error: unknown) => {
-        if (!this.current(generation, shopId, scope)) return;
-        this.loading.set(false);
-        const refusal = shopSecurityRefusal(shopId, error);
-        this.error.set(refusal?.errorMessage ?? 'tills.settings.loadFailed');
-        if (!refusal) return;
-        // A security suspension withdraws the settings already shown and tells the owning page.
-        this.state.set(null);
-        this.licenceRefused.emit(refusal);
-      },
-    });
   }
-  beginChange() {
+
+  beginChange(): void {
     if (
       !this.owner() ||
       !this.isActive() ||
@@ -146,18 +119,23 @@ export class ShopTillSettingsComponent {
       !this.state()?.available ||
       this.blocked() ||
       this.loadedScope !== this.api.scopeIdentity()
-    )
+    ) {
       return;
+    }
     this.reason = '';
     this.confirmed = false;
     this.saved.set(false);
     this.error.set('');
     this.editing.set(true);
   }
-  cancel() {
-    if (!this.saving()) this.editing.set(false);
+
+  cancel(): void {
+    if (!this.saving()) {
+      this.editing.set(false);
+    }
   }
-  save() {
+
+  save(): void {
     const state = this.state();
     if (
       !state ||
@@ -174,8 +152,9 @@ export class ShopTillSettingsComponent {
       !this.reason.trim() ||
       this.reason.trim().length > 500 ||
       this.loadedScope !== this.api.scopeIdentity()
-    )
+    ) {
       return;
+    }
     this.attempted = {
       enabled: !state.enabled,
       expectedVersion: state.version,
@@ -184,7 +163,8 @@ export class ShopTillSettingsComponent {
     };
     this.send(this.attempted);
   }
-  retry() {
+
+  retry(): void {
     if (
       this.attempted &&
       this.uncertain() &&
@@ -194,10 +174,62 @@ export class ShopTillSettingsComponent {
       !this.saving() &&
       !this.loading() &&
       this.loadedScope === this.api.scopeIdentity()
-    )
+    ) {
       this.send(this.attempted);
+    }
   }
-  private send(request: UpdateShopTillSettings) {
+
+  private current(generation: number, shopId: string, scope: string): boolean {
+    return (
+      generation === this.generation &&
+      shopId === this.shopId() &&
+      shopId === this.api.activeShopId() &&
+      scope === this.api.scopeIdentity()
+    );
+  }
+
+  private load(shopId: string, scope: string): void {
+    this.error.set('');
+    this.saved.set(false);
+    this.editing.set(false);
+    if (!shopId || shopId !== this.api.activeShopId() || !['owner', 'manager'].includes(this.api.role())) {
+      this.loading.set(false);
+      return;
+    }
+    this.readSubscription?.unsubscribe();
+    this.loading.set(true);
+    const generation = this.generation;
+    this.readSubscription = this.api.read(shopId).subscribe({
+      next: (state) => {
+        if (!this.current(generation, shopId, scope)) {
+          return;
+        }
+        this.state.set(state);
+        this.loadedScope = scope;
+        this.loading.set(false);
+        if (this.attempted && state.version > this.attempted.expectedVersion) {
+          this.uncertain.set(false);
+          this.attempted = null;
+        }
+      },
+      error: (error: unknown) => {
+        if (!this.current(generation, shopId, scope)) {
+          return;
+        }
+        this.loading.set(false);
+        const refusal = shopSecurityRefusal(shopId, error);
+        this.error.set(refusal?.errorMessage ?? 'tills.settings.loadFailed');
+        if (!refusal) {
+          return;
+        }
+        // A security suspension withdraws the settings already shown and tells the owning page.
+        this.state.set(null);
+        this.licenceRefused.emit(refusal);
+      },
+    });
+  }
+
+  private send(request: UpdateShopTillSettings): void {
     const shopId = this.shopId();
     const scope = this.api.scopeIdentity();
     const generation = this.generation;
@@ -206,7 +238,9 @@ export class ShopTillSettingsComponent {
     this.saved.set(false);
     this.writeSubscription = this.api.update(shopId, request).subscribe({
       next: (state) => {
-        if (!this.current(generation, shopId, scope)) return;
+        if (!this.current(generation, shopId, scope)) {
+          return;
+        }
         this.state.set(state);
         this.saving.set(false);
         this.editing.set(false);
@@ -217,7 +251,9 @@ export class ShopTillSettingsComponent {
         this.confirmed = false;
       },
       error: (error: unknown) => {
-        if (!this.current(generation, shopId, scope)) return;
+        if (!this.current(generation, shopId, scope)) {
+          return;
+        }
         this.saving.set(false);
         this.editing.set(false);
         const refusal = error instanceof HttpErrorResponse ? shopLicenceRefusal(shopId, error.error) : null;

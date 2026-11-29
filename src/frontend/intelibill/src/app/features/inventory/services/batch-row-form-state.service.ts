@@ -9,7 +9,7 @@ import type { ExpiryPolicy } from '../../expiry/services/expiry.models';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
+import type { BarcodeFilterEvent } from '../components/barcode-field.component';
 import { firstValueFrom } from 'rxjs';
 
 import { HsnLookupResult, ProductDetailsDto } from '../services/inventory.models';
@@ -174,11 +174,11 @@ export class BatchRowFormStateService {
       .subscribe(() => this.loadExpiryPolicy());
   }
 
-  onFilterName(event: AutoCompleteCompleteEvent): void {
+  onFilterName(event: BarcodeFilterEvent): void {
     this.nameSuggestions.set(this.catalogSync.filterByName(event.query).map((entry) => entry.name));
   }
 
-  onFilterBarcode(event: AutoCompleteCompleteEvent): void {
+  onFilterBarcode(event: BarcodeFilterEvent): void {
     this.barcodeSuggestions.set(
       this.catalogSync.filterByBarcode(event.query).map((entry) => entry.barcode),
     );
@@ -298,14 +298,14 @@ export class BatchRowFormStateService {
     }
   }
 
-  filterPickerHsn(event: AutoCompleteCompleteEvent): void {
+  filterPickerHsn(event: BarcodeFilterEvent): void {
     const filter = (event.query ?? '').toLowerCase();
     this.filteredPickerHsnOptions.set(
       this.pickerHsnOptions().filter((hsn) => hsn.toLowerCase().includes(filter)),
     );
   }
 
-  filterPickerTax(event: AutoCompleteCompleteEvent): void {
+  filterPickerTax(event: BarcodeFilterEvent): void {
     const filter = (event.query ?? '').toLowerCase();
     this.filteredPickerTaxOptions.set(
       this.pickerTaxOptions().filter((taxPercentage) =>
@@ -314,7 +314,7 @@ export class BatchRowFormStateService {
     );
   }
 
-  onFilterSupplier(event: AutoCompleteCompleteEvent): void {
+  onFilterSupplier(event: BarcodeFilterEvent): void {
     this.supplierSearch.search(event.query);
   }
 

@@ -53,8 +53,8 @@ export const form = (page: Page) => page.locator('.row-form');
 export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 export const finish = (page: Page) => page.getByRole('button', { name: 'Finish save', exact: true });
 export const add = (page: Page) => page.getByRole('button', { name: 'Add Row', exact: true });
-export const count = (page: Page) => page.locator('.row-count');
-export const name = (page: Page) => page.locator('.item-name-autocomplete input');
+export const count = (page: Page) => page.locator('.table-header ib-tag');
+export const name = (page: Page) => page.locator('input[formControlName="itemName"]');
 
 export async function withIntake(page: Page, run: (origin: string) => Promise<void>) {
   const server = await startPurchaseReceivingServer(BUILD);
@@ -87,15 +87,15 @@ export async function openSibling(page: Page, origin: string) {
 
 export async function enterRow(page: Page, id: string) {
   await name(page).fill('Fixture goods ' + id);
-  await page.locator('.barcode-autocomplete input').fill(id);
+  await page.locator('app-inventory-barcode-field input').first().fill(id);
   const details = page.getByRole('button', { name: 'Expand optional details' });
   if (await details.isVisible()) await details.click();
   await page.locator('[formcontrolname=batchNumber]').fill('lot-' + id);
-  await page.locator('[formcontrolname=mrp] input').fill('20');
-  const price = page.locator('[formcontrolname=salesPrice] input');
+  await page.locator('input[formcontrolname="mrp"]').fill('20');
+  const price = page.locator('input[formcontrolname="salesPrice"]');
   await price.fill('16');
   await price.press('Tab');
-  const taxRate = page.locator('[formcontrolname=taxRatePercent] input');
+  const taxRate = page.locator('input[formcontrolname="taxRatePercent"]');
   await taxRate.fill('5');
   await taxRate.press('Tab');
   await expect.poll(() => form(page).locator('.ng-invalid[formcontrolname]')

@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ಆಫ್‌ಲೈನ್ ಬಿಲ್ಲಿಂಗ್ ಆನ್ ಆಗಿದೆ, ಆದರೆ ಈ ಟ್ಯಾಬ್ ಇನ್ನೂ ಹಳೆಯ ಆವೃತ್ತಿಯನ್ನು ಚಲಾಯಿಸುತ್ತಿದೆ. ಆಫ್‌ಲೈನ್ ಆಗುವ ಮೊದಲು “ಈಗ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ” ಆಯ್ಕೆಮಾಡಿ."
     },
     "billingAccounts": "ಬಿಲ್ಲಿಂಗ್ ಖಾತೆಗಳು",
-    "shopStatus": "ಅಂಗಡಿ ಪ್ರವೇಶ ಸ್ಥಿತಿ"
+    "shopStatus": "ಅಂಗಡಿ ಪ್ರವೇಶ ಸ್ಥಿತಿ",
+    "navGroups": {
+      "counter": "ಕೌಂಟರ್",
+      "stockSupply": "ಸ್ಟಾಕ್ ಮತ್ತು ಪೂರೈಕೆ",
+      "moneyAccounts": "ಹಣ ಮತ್ತು ಖಾತೆಗಳು",
+      "store": "ಅಂಗಡಿ"
+    },
+    "supplierReturns": "ಪೂರೈಕೆದಾರರ ವಾಪಸಾತಿ",
+    "more": "ಇನ್ನಷ್ಟು",
+    "posShort": "ಬಿಲ್ಲಿಂಗ್",
+    "onlineSynced": "ಆನ್‌ಲೈನ್",
+    "offlineReady": "ಆಫ್‌ಲೈನ್ ಸಿದ್ಧ",
+    "offlineIncomplete": "ಆಫ್‌ಲೈನ್ ಸರಿಪಡಿಸಿ",
+    "offlineEnabling": "ಸಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತಿದೆ…",
+    "searchJump": "ಹುಡುಕಿ ಅಥವಾ ತೆರೆಯಿರಿ…",
+    "commandPaletteTitle": "ಕಮಾಂಡ್ ಪ್ಯಾಲೆಟ್",
+    "commandPaletteEmpty": "ಯಾವುದೇ ಹೊಂದಿಕೆಯಾಗುವ ಪುಟಗಳಿಲ್ಲ.",
+    "commandPaletteHintSelect": "↑↓ ಆಯ್ಕೆ · ↵ ತೆರೆಯಿರಿ",
+    "commandPaletteHintClose": "Esc ಮುಚ್ಚಿ",
+    "shortcutsTitle": "ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು",
+    "shortcutsSubtitle": "ಎಲ್ಲಾ ಪರದೆಗಳಲ್ಲಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ. ಟೈಪ್ ಮಾಡುವಾಗ ಸಿಂಗಲ್-ಕೀ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು ನಿಲ್ಲುತ್ತವೆ.",
+    "shortcutsEmpty": "ಈ ಪರದೆಯಲ್ಲಿ ಯಾವುದೇ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳಿಲ್ಲ.",
+    "shortcutsOpen": "ಕೀಬೋರ್ಡ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು",
+    "shortcutGroups": {
+      "global": "ಸಾಮಾನ್ಯ",
+      "navigation": "ನ್ಯಾವಿಗೇಶನ್",
+      "screen": "ಪ್ರಸ್ತುತ ಪರದೆ"
+    },
+    "theme": {
+      "label": "ಥೀಮ್",
+      "light": "ಲೈಟ್",
+      "dark": "ಡಾರ್ಕ್",
+      "system": "ಸಿಸ್ಟಮ್",
+      "cycle": "ಥೀಮ್ ಬದಲಿಸಿ"
+    },
+    "close": "ಮುಚ್ಚಿ"
   },
   "dashboard": {
     "header": {

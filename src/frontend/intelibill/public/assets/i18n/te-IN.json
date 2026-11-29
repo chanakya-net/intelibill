@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ఆఫ్‌లైన్ బిల్లింగ్ ఆన్‌లో ఉంది, కానీ ఈ ట్యాబ్ ఇంకా పాత వెర్షన్‌ను నడుపుతోంది. ఆఫ్‌లైన్‌కు వెళ్లే ముందు “ఇప్పుడే అప్‌డేట్ చేయండి” ఎంచుకోండి."
     },
     "billingAccounts": "బిల్లింగ్ ఖాతాలు",
-    "shopStatus": "దుకాణ యాక్సెస్ స్థితి"
+    "shopStatus": "దుకాణ యాక్సెస్ స్థితి",
+    "navGroups": {
+      "counter": "కౌంటర్",
+      "stockSupply": "స్టాక్ మరియు సరఫరా",
+      "moneyAccounts": "డబ్బు మరియు ఖాతాలు",
+      "store": "దుకాణం"
+    },
+    "supplierReturns": "సరఫరాదారు రిటర్న్స్",
+    "more": "మరిన్ని",
+    "posShort": "బిల్లింగ్",
+    "onlineSynced": "ఆన్‌లైన్",
+    "offlineReady": "ఆఫ్‌లైన్ సిద్ధం",
+    "offlineIncomplete": "ఆఫ్‌లైన్ సరిచేయి",
+    "offlineEnabling": "ప్రారంభమవుతోంది…",
+    "searchJump": "వెతకండి లేదా వెళ్ళండి…",
+    "commandPaletteTitle": "కమాండ్ పాలెట్",
+    "commandPaletteEmpty": "సరిపోయే పేజీలు లేదా చర్యలు లేవు.",
+    "commandPaletteHintSelect": "↑↓ ఎంచుకోండి · ↵ తెరవండి",
+    "commandPaletteHintClose": "Esc మూసివేయి",
+    "shortcutsTitle": "కీబోర్డ్ షార్ట్‌కట్‌లు",
+    "shortcutsSubtitle": "అన్ని స్క్రీన్‌లలో పని చేస్తుంది. టైప్ చేస్తున్నప్పుడు సింగిల్-కీ షార్ట్‌కట్‌లు ఆగుతాయి.",
+    "shortcutsEmpty": "ఈ స్క్రీన్‌లో షార్ట్‌కట్‌లు లేవు.",
+    "shortcutsOpen": "కీబోర్డ్ షార్ట్‌కట్‌లు",
+    "shortcutGroups": {
+      "global": "సాధారణ",
+      "navigation": "నావిగేషన్",
+      "screen": "ప్రస్తుత స్క్రీన్"
+    },
+    "theme": {
+      "label": "థీమ్",
+      "light": "లైట్",
+      "dark": "డార్క్",
+      "system": "సిస్టమ్",
+      "cycle": "థీమ్ మార్చండి"
+    },
+    "close": "మూసివేయి"
   },
   "dashboard": {
     "header": {

@@ -1,0 +1,15 @@
+.numeric-column {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions-column {
+  width: 3.5rem;
+  text-align: right;
+}
+
+.po-lines-table__empty {
+  text-align: center;
+  padding: 1.5rem 1rem;
+  color: var(--ib-muted);
+}

@@ -3,8 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -37,15 +38,9 @@ interface Invocation {
  */
 @Component({
   selector: 'adm-refund-approval-page',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe],
+  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe],
   templateUrl: './refund-approval-page.component.html',
-  styleUrl: '../form-page.css',
-  styles: `
-    section, dd { overflow-wrap: anywhere; }
-    fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
-    textarea { inline-size: 100%; border: 1px solid var(--app-sand-400); border-radius: 0.5rem; padding: 0.5rem; }
-    @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
-  `,
+  styleUrls: ['../form-page.css', './refund-approval-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RefundApprovalPageComponent {

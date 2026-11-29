@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { basisLabels, formatIstExact, stateLabels, statusReaders, type ProviderClosure } from '../accounts/account-status-api.service';
 import { exactIstInstant } from '../accounts/trial-extension-api.service';
@@ -31,7 +32,7 @@ interface ReviewScope {
 
 @Component({
   selector: 'adm-reopening-review',
-  imports: [ReactiveFormsModule, RouterLink, ButtonDirective],
+  imports: [ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw],
   templateUrl: './reopening-review.component.html',
   styleUrls: ['../form-page.css', './reopening-review.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

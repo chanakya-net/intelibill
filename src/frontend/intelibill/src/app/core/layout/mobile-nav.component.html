@@ -1,53 +1,136 @@
 <button
   type="button"
-  class="mobile-menu-trigger"
+  class="mobile-menu-trigger ib-btn ib-btn--ghost ib-btn--icon"
+  [attr.aria-label]="'shell.mainNavigation' | transloco"
   [attr.aria-expanded]="isDrawerVisible()"
-  [attr.aria-label]="'shell.appName' | transloco"
   (click)="onToggleMobileMenu()"
 >
-  <i
-    class="pi"
-    [class.pi-bars]="!isDrawerVisible()"
-    [class.pi-times]="isDrawerVisible()"
-    aria-hidden="true"
-  ></i>
+  <svg lucideMenu [size]="20" />
 </button>
 
-<p-drawer
-  [visible]="isDrawerVisible()"
-  (visibleChange)="onDrawerVisibleChange($event)"
-  position="left"
-  [modal]="true"
-  [dismissible]="true"
-  [closable]="true"
-  [closeOnEscape]="true"
-  [blockScroll]="true"
-  appendTo="body"
-  styleClass="mobile-nav-drawer"
-  [header]="'shell.appName' | transloco"
->
-  <div class="mobile-drawer-content">
-    <nav class="mobile-drawer-navigation" [attr.aria-label]="'shell.mainNavigation' | transloco">
-      <p-panelmenu
-        [model]="drawerMenuItems"
-        [multiple]="true"
-        styleClass="shell-panelmenu shell-panelmenu-mobile"
-        [pt]="panelMenuPt"
-      ></p-panelmenu>
-    </nav>
+<nav class="ib-bottom-nav" [attr.aria-label]="'shell.mainNavigation' | transloco">
+  @if (canCreateSale()) {
+    <a class="ib-bottom-nav__item" routerLink="/sales/new" routerLinkActive="is-active">
+      <svg lucidePlus [size]="20" />
+      <span>{{ 'shell.posShort' | transloco }}</span>
+    </a>
+  }
+  <a
+    class="ib-bottom-nav__item"
+    routerLink="/dashboard"
+    routerLinkActive="is-active"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <svg lucideLayoutDashboard [size]="20" />
+    <span>{{ 'shell.dashboard' | transloco }}</span>
+  </a>
+  <a
+    class="ib-bottom-nav__item"
+    routerLink="/inventory"
+    routerLinkActive="is-active"
+    [routerLinkActiveOptions]="{ exact: true }"
+  >
+    <svg lucidePackage [size]="20" />
+    <span>{{ 'shell.manageInventory' | transloco }}</span>
+  </a>
+  <button
+    type="button"
+    class="ib-bottom-nav__item"
+    [class.is-active]="isDrawerVisible()"
+    [attr.aria-expanded]="isDrawerVisible()"
+    (click)="onToggleMobileMenu()"
+  >
+    <svg lucideEllipsis [size]="20" />
+    <span>{{ 'shell.more' | transloco }}</span>
+  </button>
+</nav>
 
-    @if (profileDrawerMenuItems.length > 0) {
-      <div
-        class="mobile-profile-section"
-        [style.--profile-initials]="'&quot;' + profileInitials + '&quot;'"
-      >
-        <p-panelmenu
-          [model]="profileDrawerMenuItems"
-          [multiple]="false"
-          styleClass="shell-panelmenu shell-panelmenu-profile shell-panelmenu-mobile"
-          [pt]="panelMenuPt"
-        ></p-panelmenu>
+<brn-sheet
+  side="left"
+  [state]="isDrawerVisible() ? 'open' : 'closed'"
+  [aria-label]="'shell.mainNavigation' | transloco"
+  [restoreFocus]="false"
+  autoFocus="first-tabbable"
+  (closed)="onSheetClosed()"
+>
+  <brn-sheet-overlay class="ib-modal-backdrop" />
+  <ng-template brnSheetContent class="ib-sheet-pane">
+    <div class="mobile-nav-drawer">
+      <header class="mobile-nav-drawer__header">
+        <div class="mobile-nav-drawer__user">
+          <span class="mobile-nav-drawer__avatar" aria-hidden="true">{{ profileInitials() }}</span>
+          <div class="min-w-0">
+            <strong brnSheetTitle class="block truncate text-sm">{{ profileDisplayName() }}</strong>
+            <span class="block text-xs mobile-nav-drawer__brand">{{ 'shell.appName' | transloco }}</span>
+          </div>
+        </div>
+        <button
+          brnSheetClose
+          type="button"
+          class="ib-btn ib-btn--ghost ib-btn--icon"
+          [attr.aria-label]="'shell.close' | transloco"
+        >
+          <svg lucideX [size]="20" />
+        </button>
+      </header>
+
+      <div class="mobile-nav-drawer__body">
+        <div class="mobile-nav-drawer__prefs">
+          <ib-theme-toggle
+            mode="segmented"
+            [ariaLabel]="'shell.theme.label' | transloco"
+            [lightLabel]="'shell.theme.light' | transloco"
+            [darkLabel]="'shell.theme.dark' | transloco"
+            [systemLabel]="'shell.theme.system' | transloco"
+          />
+          <select
+            class="ib-select"
+            [attr.aria-label]="'shell.language' | transloco"
+            [value]="currentLanguage()"
+            (change)="onLanguageChange($event)"
+          >
+            @for (option of languages; track option.code) {
+              <option [value]="option.code">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+
+        @for (group of navGroups(); track group.id) {
+          <section class="mobile-nav-drawer__group">
+            <h3 class="ib-section-label">{{ group.label }}</h3>
+            @for (item of group.items; track item.id) {
+              <a
+                class="mobile-nav-drawer__link"
+                [routerLink]="item.route"
+                routerLinkActive="is-active"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                (click)="onDrawerVisibleChange(false)"
+              >
+                <svg [lucideIcon]="item.icon" [size]="18" />
+                <span>{{ item.label }}</span>
+              </a>
+            }
+          </section>
+        }
+
+        @if (profileActions().length > 0) {
+          <section class="mobile-nav-drawer__group">
+            <h3 class="ib-section-label">{{ 'shell.profile' | transloco }}</h3>
+            @for (action of profileActions(); track action.id) {
+              <button
+                type="button"
+                class="mobile-nav-drawer__link"
+                [class.is-danger]="action.danger"
+                [disabled]="action.disabled"
+                (click)="onProfileAction(action)"
+              >
+                <svg [lucideIcon]="action.icon" [size]="18" />
+                <span>{{ action.label }}</span>
+              </button>
+            }
+          </section>
+        }
       </div>
-    }
-  </div>
-</p-drawer>
+    </div>
+  </ng-template>
+</brn-sheet>

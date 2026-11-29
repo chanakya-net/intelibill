@@ -1,117 +1,113 @@
 <section class="suppliers-page">
-  <header class="suppliers-hero">
-    <div class="suppliers-hero__copy">
-      <p class="eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
-      <h1>{{ 'suppliers.title' | transloco }}</h1>
-      <p class="subtitle">{{ 'suppliers.subtitle' | transloco }}</p>
-      <div class="suppliers-hero__meta">
-        <span class="meta-chip meta-chip--primary">
-          {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
-        </span>
-        <span class="meta-chip">
-          {{ activeSuppliers() | number: '1.0-0' }} {{ 'suppliers.active' | transloco | lowercase }}
-        </span>
-        <span class="meta-chip">
-          {{ preferredSuppliers() | number: '1.0-0' }}
-          {{ 'suppliers.preferred' | transloco | lowercase }}
-        </span>
-      </div>
+  <ib-page-header
+    [eyebrow]="'suppliers.supplierDirectory' | transloco"
+    [title]="'suppliers.title' | transloco"
+    [subtitle]="'suppliers.subtitle' | transloco"
+  >
+    <div ibHeaderMeta class="ib-meta-row">
+      <span class="ib-meta-chip ib-meta-chip--primary ib-num">
+        {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
+      </span>
+      <span class="ib-meta-chip ib-num">
+        {{ activeSuppliers() | number: '1.0-0' }} {{ 'suppliers.active' | transloco | lowercase }}
+      </span>
+      <span class="ib-meta-chip ib-num">
+        {{ preferredSuppliers() | number: '1.0-0' }}
+        {{ 'suppliers.preferred' | transloco | lowercase }}
+      </span>
     </div>
 
-    @if (canManageSuppliers()) {
+    <ng-container ibHeaderActions>
       <button
-        pButton
+        ibButton
+        variant="secondary"
         type="button"
-        [label]="'suppliers.addSupplier' | transloco"
-        icon="pi pi-plus"
-        [disabled]="!canAddSupplier()"
-        (click)="onOpenAddSupplier()"
-      ></button>
-    }
-  </header>
+        [disabled]="isLoading()"
+        (click)="onRefresh()"
+      >
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'tills.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+
+      @if (canManageSuppliers()) {
+        <button
+          ibButton
+          variant="primary"
+          type="button"
+          [disabled]="!canAddSupplier()"
+          (click)="onOpenAddSupplier()"
+        >
+          <svg lucidePlus [size]="15" />
+          <span>{{ 'suppliers.addSupplier' | transloco }}</span>
+          <ib-kbd keys="N" />
+        </button>
+      }
+    </ng-container>
+  </ib-page-header>
 
   @if (canManageSuppliers() && !showAddSupplierOverlay() && !showEditSupplierOverlay()) {
     <app-definition-access-notice class="contents" />
   }
 
-  <div class="summary-grid" [attr.aria-label]="'suppliers.summary.ariaLabel' | transloco">
-    <article class="summary-card">
-      <div class="summary-card__label">{{ 'suppliers.summary.total' | transloco }}</div>
-      <div class="summary-card__value">{{ totalSuppliers() | number: '1.0-0' }}</div>
-      <p class="summary-card__hint">
-        {{ 'suppliers.summary.preferredCount' | transloco: { count: preferredSuppliers() } }}
-      </p>
-    </article>
-    <article class="summary-card">
-      <div class="summary-card__label">{{ 'suppliers.summary.pendingPayables' | transloco }}</div>
-      <div class="summary-card__value">
-        {{ pendingPayables() | currency: 'INR' : 'symbol' : '1.0-2' }}
-      </div>
-      <p class="summary-card__hint">{{ 'suppliers.summary.outstandingBalance' | transloco }}</p>
-    </article>
-    <article class="summary-card">
-      <div class="summary-card__label">{{ 'suppliers.summary.active' | transloco }}</div>
-      <div class="summary-card__value">{{ activeSuppliers() | number: '1.0-0' }}</div>
-      <p class="summary-card__hint">{{ 'suppliers.summary.activeHint' | transloco }}</p>
-    </article>
-    <article class="summary-card">
-      <div class="summary-card__label">{{ 'suppliers.preferred' | transloco }}</div>
-      <div class="summary-card__value">{{ preferredSuppliers() | number: '1.0-0' }}</div>
-      <p class="summary-card__hint">{{ 'suppliers.summary.preferredHint' | transloco }}</p>
-    </article>
-  </div>
+  <ib-kpi-strip
+    [items]="kpiItems()"
+    [ariaLabel]="'suppliers.summary.ariaLabel' | transloco"
+  />
 
   @if (serverError()) {
-    <p class="error">{{ serverError() | transloco }}</p>
+    <div class="error">
+      <ib-error-banner [message]="serverError() | transloco" />
+    </div>
   }
 
   @if (isLoading() && !suppliers().length) {
-    <section class="directory-panel directory-panel--loading" aria-busy="true">
-      <div class="directory-panel__header">
+    <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
+      <div class="ib-panel__header">
         <div>
-          <p class="directory-panel__eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
-          <h2>{{ 'suppliers.title' | transloco }}</h2>
+          <p class="ib-eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
+          <h2 class="ib-panel__title">{{ 'suppliers.title' | transloco }}</h2>
         </div>
       </div>
-      <div class="loading-shell">
-        <p-skeleton width="100%" height="3.25rem" styleClass="rounded-lg"></p-skeleton>
-        <p-skeleton width="100%" height="25rem" styleClass="rounded-2xl"></p-skeleton>
+      <div class="suppliers-loading-shell">
+        <span class="ib-skeleton suppliers-skeleton-bar"></span>
+        <span class="ib-skeleton suppliers-skeleton-table"></span>
       </div>
     </section>
   }
-  @if (true) {
-    <section class="directory-panel" [attr.aria-busy]="isLoading()">
-      <header class="directory-panel__header">
-        <div>
-          <p class="directory-panel__eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
-          <h2>{{ 'suppliers.supplierDirectory' | transloco }}</h2>
-        </div>
-      </header>
 
-      <div class="directory-panel__surface">
-        <app-suppliers-table
-          [suppliers]="userSuppliers()"
-          [search]="searchValue()"
-          [status]="statusFilter()"
-          [pageNumber]="pageNumber()"
-          [pageSize]="pageSize()"
-          [totalRows]="totalCount()"
-          (searchChange)="onSearchChange($event)"
-          (statusChange)="onStatusChange($event)"
-          (pageChange)="onDirectoryPage($event)"
-          [canManageSuppliers]="canManageSuppliers()"
-          [canMakePayment]="canMakePayment()"
-          (openSupplierDetail)="onOpenSupplierDetail($event)"
-          (editSupplier)="onOpenEditSupplier($event)"
-          (makePayment)="onOpenMakePayment($event)"
-        />
+  <section class="directory-panel ib-panel" [attr.aria-busy]="isLoading()">
+    <header class="ib-panel__header">
+      <div>
+        <p class="ib-eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
+        <h2 class="ib-panel__title">{{ 'suppliers.supplierDirectory' | transloco }}</h2>
       </div>
+      <div class="ib-panel__metrics">
+        <span class="ib-meta-chip ib-num">
+          {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
+        </span>
+      </div>
+    </header>
 
-      <footer class="directory-panel__footer">
-        {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
-      </footer>
-    </section>
-  }
+    <div class="directory-panel__surface">
+      <app-suppliers-table
+        [suppliers]="userSuppliers()"
+        [search]="searchValue()"
+        [status]="statusFilter()"
+        [pageNumber]="pageNumber()"
+        [pageSize]="pageSize()"
+        [totalRows]="totalCount()"
+        (searchChange)="onSearchChange($event)"
+        (statusChange)="onStatusChange($event)"
+        (pageChange)="onDirectoryPage($event)"
+        [canManageSuppliers]="canManageSuppliers()"
+        [canMakePayment]="canMakePayment()"
+        (openSupplierDetail)="onOpenSupplierDetail($event)"
+        (editSupplier)="onOpenEditSupplier($event)"
+        (makePayment)="onOpenMakePayment($event)"
+      />
+    </div>
+  </section>
 
   @if (showAddSupplierOverlay()) {
     <app-add-supplier-overlay (closeRequested)="onCloseAddSupplier()"></app-add-supplier-overlay>
@@ -119,7 +115,7 @@
 
   @if (showEditSupplierOverlay() && editingSupplier()) {
     <app-edit-supplier-overlay
-      [supplier]="$any(editingSupplier())"
+      [supplier]="editingSupplier()!"
       (closeRequested)="onCloseEditSupplier()"
     ></app-edit-supplier-overlay>
   }
@@ -135,7 +131,7 @@
 
   @if (showMakePaymentOverlay() && paymentSupplier()) {
     <app-make-payment-overlay
-      [supplier]="$any(paymentSupplier())"
+      [supplier]="paymentSupplier()!"
       (closeRequested)="onCloseMakePayment()"
     ></app-make-payment-overlay>
   }

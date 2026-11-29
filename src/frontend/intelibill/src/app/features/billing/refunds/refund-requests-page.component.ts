@@ -3,7 +3,16 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw, LucideSend } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
@@ -23,18 +32,22 @@ import { findRefundTargetPayment } from './refund-target-payment';
 
 @Component({
   selector: 'app-refund-requests-page',
-  imports: [FormsModule, RouterLink, TranslocoPipe, LocaleMoneyPipe],
+  standalone: true,
+  imports: [
+    FormsModule,
+    RouterLink,
+    TranslocoPipe,
+    LocaleMoneyPipe,
+    IbButtonDirective,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideRefreshCw,
+    LucideSend,
+  ],
   templateUrl: './refund-requests-page.component.html',
-  styles: [`
-    :host { display: block; }
-    .refunds-page { display: grid; gap: 1rem; max-width: 56rem; }
-    .refunds-page__form { display: grid; gap: 0.75rem; max-width: 34rem; }
-    .refunds-page__list { display: grid; gap: 0.75rem; list-style: none; margin: 0; padding: 0; }
-    .refunds-page__card { display: grid; gap: 0.35rem; overflow-wrap: anywhere; }
-    .refunds-page__meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; }
-    .refunds-page__meta dd { margin: 0; overflow-wrap: anywhere; }
-    textarea { inline-size: 100%; }
-  `],
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RefundRequestsPageComponent {
@@ -44,6 +57,9 @@ export class RefundRequestsPageComponent {
   private readonly confirmations = inject(PaymentConfirmationService);
   private readonly drafts = inject(RefundRequestDrafts);
   private readonly locale = inject(LocalizationService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly routeParams = toSignal(this.route.paramMap);
   private readonly queryParams = toSignal(this.route.queryParamMap);
 
@@ -85,16 +101,44 @@ export class RefundRequestsPageComponent {
   private generation = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.generation++;
       this.listState.reset();
     });
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'billing-refunds-refresh',
+          keys: 'R',
+          displayKeys: ['R'],
+          label: this.transloco.translate('billing.reload'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.loading() && !this.submitting(),
+          run: () => this.reload(),
+        },
+      ],
+      this.destroyRef,
+    );
     effect(() => {
       const scope = this.scope();
       const order = this.orderId();
       const confirmation = this.confirmationId();
       untracked(() => void this.load(scope, order, confirmation));
     });
+  }
+
+  protected reload(): void {
+    void this.load(this.scope(), this.orderId(), this.confirmationId());
+  }
+
+  protected statusTone(item: RefundRequestItem): IbTagTone {
+    if (item.status === 'Confirmed' || item.providerState === 'Confirmed') {
+      return 'success';
+    }
+    if (item.status === 'Failed' || item.providerState === 'Failed') {
+      return 'danger';
+    }
+    return 'warn';
   }
 
   protected statusLabel(item: RefundRequestItem): string {

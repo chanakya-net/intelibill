@@ -114,8 +114,7 @@ test.describe('credit-notes-list', () => {
         page,
         (url) => url.searchParams.get('status') === 'Voided',
       );
-      await page.locator('.credit-note-status-filter').click();
-      await page.locator('.p-select-overlay').getByText('Voided', { exact: true }).click();
+      await page.locator('select.credit-note-status-filter').selectOption({ label: 'Voided' });
       await filtered;
       await expect(visibleEntries(page)).toHaveCount(1);
 

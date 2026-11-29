@@ -1,63 +1,66 @@
 .bank-accounts-page {
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
 
-    h1 {
-      margin: 0.25rem 0;
-      font-size: 1.875rem;
-      font-weight: 700;
-      color: var(--text-color);
-    }
+.bank-accounts-page__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
 
-    .eyebrow {
-      margin: 0;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--primary-color);
-    }
+.bank-accounts-page__search-input {
+  padding-left: 2.25rem;
+  padding-right: 2.5rem;
+}
 
-    .subtitle {
-      margin: 0;
-      color: var(--text-color-secondary);
-    }
+.bank-accounts-page__search-clear {
+  position: absolute;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ib-surface-2);
+    color: var(--ib-ink);
   }
+}
 
-  .table-card {
-    background: var(--card-background);
-    border: 1px solid var(--surface-border);
-    border-radius: 0.5rem;
-    overflow: hidden;
-  }
+.bank-accounts-page__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 3rem 1rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+  color: var(--ib-muted);
+}
 
-  .loading {
-    display: flex;
-    justify-content: center;
-    padding: 3rem;
-  }
+.bank-accounts-page__bank {
+  font-weight: 600;
+  color: var(--ib-ink);
+}
 
-  .error {
-    color: var(--red-600);
-    margin-bottom: 1rem;
-  }
+.bank-accounts-page__mono {
+  font-family: var(--ib-font-mono);
+  font-size: 0.84rem;
+}
 
-  .empty-state {
-    text-align: center;
-    padding: 4rem 2rem;
-
-    h2 {
-      margin: 0;
-      font-size: 1.25rem;
-      color: var(--text-color);
-    }
-
-    p {
-      margin: 0.5rem 0 0;
-      color: var(--text-color-secondary);
-    }
-  }
+.bank-accounts-page__row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }

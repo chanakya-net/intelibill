@@ -1,16 +1,39 @@
 import { injectScopedPrint } from '../../../core/context/scoped-print';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { problemCode } from '@intelibill/api';
+import {
+  IbButtonDirective,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+} from '@intelibill/ui';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, firstValueFrom, Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  LucideArrowLeft,
+  LucideCheck,
+  LucideChevronDown,
+  LucidePackage,
+  LucidePrinter,
+  LucideRefreshCw,
+  LucideSend,
+  LucideUndo2,
+} from '@lucide/angular';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
@@ -41,6 +64,7 @@ import {
   requireCompletionResult,
 } from '../services/supplier-return-outcome';
 import { SupplierReturnPrintViewComponent } from '../components/supplier-return-print-view.component';
+import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 interface SourceView {
   id: string;
   group: string | null;
@@ -75,15 +99,26 @@ export function validCreditAmount(amount: unknown): boolean {
 @Component({
   selector: 'app-supplier-return-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     FormsModule,
     RouterLink,
     TranslocoPipe,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideCheck,
+    LucideChevronDown,
+    LucidePackage,
+    LucidePrinter,
+    LucideRefreshCw,
+    LucideSend,
+    LucideUndo2,
     SupplierReturnPrintViewComponent,
-    ButtonModule,
-    InputTextModule,
-    TextareaModule,
+    UiKitStylesComponent,
   ],
   templateUrl: './supplier-return-page.component.html',
   styleUrl: './supplier-return-page.component.scss',
@@ -211,6 +246,8 @@ export class SupplierReturnPageComponent implements OnInit {
     const view = this.view;
     return { view, scope, action: this.action, draftKey: this.key, target: view.group ?? view.id };
   }
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService, { optional: true });
   private storageReady = true;
   constructor() {
     effect(() => {
@@ -221,6 +258,30 @@ export class SupplierReturnPageComponent implements OnInit {
       this.hasMoreHistory.set(false);
       this.status.set('');
     });
+    const group = this.transloco?.translate('shell.shortcutGroups.screen') ?? 'Current screen';
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'supplier-returns-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco?.translate('tills.refresh') ?? 'Refresh',
+          group,
+          enabled: () => !this.busy() && !this.securityNotice(),
+          run: () => void this.refresh(),
+        },
+        {
+          id: 'supplier-returns-print',
+          keys: 'p',
+          displayKeys: ['P'],
+          label: this.transloco?.translate('supplierReturns.print') ?? 'Print',
+          group,
+          enabled: () => !!this.document(),
+          run: () => this.print(),
+        },
+      ],
+      this.destroyRef,
+    );
   }
 
   shippable(lot: PurchaseReceiptDetail): boolean {

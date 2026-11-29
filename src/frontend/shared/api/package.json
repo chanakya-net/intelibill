@@ -6,6 +6,6 @@
     ".": "./src/index.ts"
   },
   "peerDependencies": {
-    "@angular/core": "^21.2.0"
+    "@angular/core": "^22.3.0"
   }
 }

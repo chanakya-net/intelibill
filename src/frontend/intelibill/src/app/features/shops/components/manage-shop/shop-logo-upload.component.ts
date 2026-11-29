@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -10,15 +10,17 @@ import {
   SimpleChanges,
   signal,
 } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideImage, LucideTrash2 } from '@lucide/angular';
 
 @Component({
   selector: 'app-shop-logo-upload',
   standalone: true,
-  imports: [CommonModule, ButtonModule, TranslocoPipe],
+  imports: [IbButtonDirective, LucideImage, LucideTrash2, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-logo-upload.component.html',
+  styleUrl: './shop-logo-upload.component.scss',
 })
 export class ShopLogoUploadComponent implements OnInit, OnChanges, OnDestroy {
   @Input() currentLogoUrl: string | null = null;
@@ -36,7 +38,9 @@ export class ShopLogoUploadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['currentLogoUrl']) this.setPreview(this.currentLogoUrl);
+    if (changes['currentLogoUrl']) {
+      this.setPreview(this.currentLogoUrl);
+    }
   }
 
   ngOnDestroy(): void {
@@ -46,7 +50,9 @@ export class ShopLogoUploadComponent implements OnInit, OnChanges, OnDestroy {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     this.logoSelected.emit(file);
     this.selectedFileName.set(file.name);
     this.setPreviewFromFile(file);
@@ -75,8 +81,12 @@ export class ShopLogoUploadComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private clearObjectUrl(): void {
-    if (!this.objectUrl) return;
-    if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(this.objectUrl);
+    if (!this.objectUrl) {
+      return;
+    }
+    if (typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(this.objectUrl);
+    }
     this.objectUrl = null;
   }
 }

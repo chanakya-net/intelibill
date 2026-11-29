@@ -1,57 +1,63 @@
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { DestroyRef } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
 import {
-  DEFAULT_DIRECTORY_QUERY,
-  EMPTY_CUSTOMER_SUMMARY,
-} from '../../../shared/models/party-directory.models';
-import { signal as errorSignal } from '@angular/core';
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ViewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbDialogComponent,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  IbKpiStripComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbKpiItem,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideCheck, LucidePlus, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
+
+import { AuthService } from '../../../core/auth/auth.service';
 import {
   ApiErrorMessageService,
   type LocalizedError,
 } from '../../../core/i18n/api-error-message.service';
-import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
-import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
-import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { DialogFocusDirective } from '../../../shared/accessibility/dialog-focus';
-import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
-import { ViewChild } from '@angular/core';
-import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
-import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SkeletonModule } from 'primeng/skeleton';
-import { TagModule } from 'primeng/tag';
-import { TableModule } from 'primeng/table';
-
+import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
+import {
+  FinancialOperationIntent,
+  FinancialOperationIntentService,
+  classifyFinancialOperationFailure,
+} from '../../../core/services/financial-operation-intent.service';
 import {
   PaymentSettlementPreviewService,
   SETTLEMENT_ERROR_KEYS,
   canSubmitPayment,
   shopPaymentDate,
 } from '../../../core/services/payment-settlement-preview.service';
-import { AuthService } from '../../../core/auth/auth.service';
 import {
-  FinancialOperationIntent,
-  FinancialOperationIntentService,
-  classifyFinancialOperationFailure,
-} from '../../../core/services/financial-operation-intent.service';
-import { PendingFinancialOperationComponent } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
+  PendingFinancialOperationComponent,
+} from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
+import {
+  DEFAULT_DIRECTORY_QUERY,
+  EMPTY_CUSTOMER_SUMMARY,
+} from '../../../shared/models/party-directory.models';
+import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
+import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
+import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
+import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
+import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
 import { AddCustomerOverlayComponent } from '../components/add-customer-overlay.component';
 import { CustomersFilterBarComponent } from '../components/customers-filter-bar.component';
 import { CustomersTableComponent } from '../components/customers-table.component';
@@ -71,6 +77,7 @@ import {
   suggestOldestFirstAllocations,
 } from '../services/customer.service';
 import { CustomersFacade } from '../state/customers.facade';
+import { creditPolicyLabelKey } from '../utils/credit-policy.util';
 import {
   customerStatus as deriveCustomerStatus,
   customerStatusClass as deriveCustomerStatusClass,
@@ -78,12 +85,6 @@ import {
   customerUsageLabel as deriveCustomerUsageLabel,
   customerUsagePercent as deriveCustomerUsagePercent,
 } from '../utils/customer-status.util';
-import { creditPolicyLabelKey } from '../utils/credit-policy.util';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
 
 type CustomerStatusFilter = 'all' | 'active' | 'inactive';
 type AccountLedgerFilter = 'all' | 'purchases' | 'payments';
@@ -107,77 +108,69 @@ const LEDGER_LABEL_KEYS: Record<string, string> = {
   PaymentReversal: 'customers.account.paymentReversal',
 };
 
-interface CustomerSummaryCard {
-  readonly labelKey: string;
-  readonly value: number;
-  readonly variant: 'count' | 'money';
-  readonly tone: 'amber' | 'sage' | 'terracotta' | 'ink';
-}
-
-interface CustomerDirectoryMetric {
-  readonly labelKey: string;
-  readonly value: number;
-  readonly variant: 'count' | 'money';
-}
-
 @Component({
   selector: 'app-customers-page',
   standalone: true,
   imports: [
-    LocaleMoneyPipe,
-    LocaleBusinessDatePipe,
-    LocaleInstantPipe,
-    DialogFocusDirective,
-    TillPendingActionsComponent,
-    TillPostingFieldsComponent,
-    CommonModule,
-    FormsModule,
-    ReactiveFormsModule,
-    AvatarModule,
-    ButtonModule,
-    CardModule,
-    DialogModule,
-    IconFieldModule,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputIconModule,
-    InputNumberModule,
-    InputTextModule,
-    ProgressSpinnerModule,
-    SkeletonModule,
-    TagModule,
-    TableModule,
     AddCustomerOverlayComponent,
-    DefinitionAccessNoticeComponent,
     CustomersFilterBarComponent,
     CustomersTableComponent,
+    DecimalPipe,
+    DefinitionAccessNoticeComponent,
     EditCustomerOverlayComponent,
+    FormsModule,
+    IbButtonDirective,
+    IbCardComponent,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbKpiStripComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LocaleBusinessDatePipe,
+    LocaleInstantPipe,
+    LocaleMoneyPipe,
+    LucideCheck,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideRotateCcw,
     PendingFinancialOperationComponent,
+    ReactiveFormsModule,
+    TillPendingActionsComponent,
+    TillPostingFieldsComponent,
     TranslocoPipe,
   ],
   templateUrl: './customers-page.component.html',
   styleUrl: './customers-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomersPageComponent {
-  readonly tillPaymentLocked = signal(false);
-  onTillPaymentLocked(locked: boolean) {
-    this.tillPaymentLocked.set(locked);
-    if (locked) this.paymentForm.disable({ emitEvent: false });
-    else this.paymentForm.enable({ emitEvent: false });
-  }
+  @ViewChild(CustomersFilterBarComponent) private filterBar?: CustomersFilterBarComponent;
   @ViewChild('paymentTill') paymentTill!: TillPostingFieldsComponent;
   @ViewChild('reversalTill') reversalTill!: TillPostingFieldsComponent;
+
   private readonly customersFacade = inject(CustomersFacade);
   private readonly customerService = inject(CustomerService);
   private readonly intents = inject(FinancialOperationIntentService);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
+  private readonly apiErrors = inject(ApiErrorMessageService);
+  private readonly formatter = inject(LocaleFormattingService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly definitionAccess = inject(OperatingAccessHintService);
+  readonly tillPaymentLocked = signal(false);
+
   private readonly paymentScope = computed(() => ({
     userId: this.authService.session()?.user?.id ?? '',
     shopId: this.authService.session()?.activeShopId ?? '',
   }));
+
   readonly pendingNotice = signal<string | null>(null);
   readonly isCheckingPayment = signal(false);
-  /** An earlier payment from this customer with no confirmed outcome; it blocks a new one. */
   readonly pendingPayment = computed(() => {
     this.intents.revision();
     const customer = this.selectedAccountCustomer();
@@ -189,12 +182,6 @@ export class CustomersPageComponent {
         )
       : null;
   });
-  private readonly router = inject(Router);
-  private readonly fb = inject(FormBuilder);
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
 
   readonly customers = this.customersFacade.allCustomers;
   readonly searchValue = signal(this.customersFacade.query?.()?.search ?? '');
@@ -224,68 +211,33 @@ export class CustomersPageComponent {
   readonly accountsWithCredit = computed(() => this.directorySummary().accountsWithCredit);
   readonly monthlyRevenue = computed(() => this.directorySummary().monthlyRevenue);
   readonly filteredRowCount = this.totalCount;
+
   private directorySearchTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly directoryDestroy = inject(DestroyRef).onDestroy(() =>
-    clearTimeout(this.directorySearchTimer),
-  );
-  onSearchChange(value: string): void {
-    this.searchValue.set(value);
-    clearTimeout(this.directorySearchTimer);
-    this.directorySearchTimer = setTimeout(() => this.loadDirectoryPage(1), 250);
-  }
-  onDirectoryPage(event: { page: number; rows: number }): void {
-    clearTimeout(this.directorySearchTimer);
-    this.loadDirectoryPage(event.page, event.rows);
-  }
-  private loadDirectoryPage(pageNumber: number, pageSize = this.pageSize()): void {
-    this.customersFacade.loadDirectory({
-      search: this.searchValue().trim(),
-      status: this.statusFilter(),
-      pageNumber,
-      pageSize,
-    });
-  }
-  readonly summaryCards = computed<CustomerSummaryCard[]>(() => [
+
+  readonly kpiItems = computed<readonly IbKpiItem[]>(() => [
     {
-      labelKey: 'customers.summary.totalCustomers',
-      value: this.totalCustomers(),
-      variant: 'count',
-      tone: 'amber',
+      id: 'total',
+      label: this.transloco.translate('customers.summary.totalCustomers'),
+      value: String(this.totalCustomers()),
+      tone: 'neutral',
     },
     {
-      labelKey: 'customers.summary.outstandingBalance',
-      value: this.outstandingBalance(),
-      variant: 'money',
-      tone: 'terracotta',
+      id: 'outstanding-balance',
+      label: this.transloco.translate('customers.summary.outstandingBalance'),
+      value: this.formatter.formatMoney(this.outstandingBalance()),
+      tone: this.outstandingBalance() > 0 ? 'warn' : 'neutral',
     },
     {
-      labelKey: 'customers.summary.outstandingCount',
-      value: this.outstandingCount(),
-      variant: 'count',
-      tone: 'sage',
+      id: 'outstanding-count',
+      label: this.transloco.translate('customers.summary.outstandingCount'),
+      value: String(this.outstandingCount()),
+      tone: 'primary',
     },
     {
-      labelKey: 'customers.summary.monthlyRevenue',
-      value: this.monthlyRevenue(),
-      variant: 'money',
-      tone: 'ink',
-    },
-  ]);
-  readonly directoryMetrics = computed<CustomerDirectoryMetric[]>(() => [
-    {
-      labelKey: 'customers.summary.totalCreditIssued',
-      value: this.totalCreditIssued(),
-      variant: 'money',
-    },
-    {
-      labelKey: 'customers.summary.accountsWithCredit',
-      value: this.accountsWithCredit(),
-      variant: 'count',
-    },
-    {
-      labelKey: 'customers.summary.filteredRows',
-      value: this.filteredRowCount(),
-      variant: 'count',
+      id: 'monthly-revenue',
+      label: this.transloco.translate('customers.summary.monthlyRevenue'),
+      value: this.formatter.formatMoney(this.monthlyRevenue()),
+      tone: 'success',
     },
   ]);
 
@@ -294,15 +246,13 @@ export class CustomersPageComponent {
   readonly lastMutationType = this.customersFacade.lastMutationType;
   readonly lastMutationSucceeded = this.customersFacade.lastMutationSucceeded;
 
-  readonly definitionAccess = inject(OperatingAccessHintService);
   readonly showAddCustomerOverlay = signal(false);
   readonly showEditCustomerOverlay = signal(false);
   readonly editingCustomer = signal<Customer | null>(null);
   readonly showAccountOverlay = signal(false);
   readonly accountLoading = signal(false);
-  private readonly apiErrors = inject(ApiErrorMessageService);
   readonly localizedError =
-    this.customersFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
+    this.customersFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
   readonly accountLocalizedError = signal<LocalizedError | undefined>(undefined);
   readonly reversalLocalizedError = signal<LocalizedError | undefined>(undefined);
   readonly accountError = signal('');
@@ -311,9 +261,9 @@ export class CustomersPageComponent {
   readonly submittingPayment = signal(false);
   readonly hasAccount = computed(() => this.selectedAccount() !== null);
   readonly accountLedgerFilter = signal<AccountLedgerFilter>('all');
+
   readonly selectedAccountInitials = computed(() => {
     const name = this.selectedAccount()?.name ?? this.selectedAccountCustomer()?.name ?? '';
-
     return (
       name
         .split(/\s+/)
@@ -327,7 +277,6 @@ export class CustomersPageComponent {
   readonly selectedAccountLifetimeRevenue = computed(
     () => this.selectedAccountCustomer()?.lifetimeRevenue ?? 0,
   );
-  /** The saved credit limit, exactly as configured; never derived from revenue or balance. */
   readonly selectedAccountCreditLimit = computed(
     () => this.selectedAccount()?.creditLimit ?? this.selectedAccountCustomer()?.creditLimit ?? 0,
   );
@@ -340,7 +289,6 @@ export class CustomersPageComponent {
   readonly selectedAccountCreditPolicyLabelKey = computed(() =>
     creditPolicyLabelKey(this.selectedAccountCreditPolicy()),
   );
-  /** Null until the account statement has loaded. */
   readonly selectedAccountAvailableCredit = computed(
     () => this.selectedAccount()?.availableCredit ?? null,
   );
@@ -352,17 +300,14 @@ export class CustomersPageComponent {
   );
   readonly selectedAccountUsagePercent = computed(() => {
     const account = this.selectedAccount();
-
     if (!account) {
       return 0;
     }
-
     return this.customerUsagePercent({
       outstandingDue: account.outstandingDue,
       creditLimit: this.selectedAccountCreditLimit(),
     });
   });
-  /** The server's balance before the statement window; never a displayed row's after-entry balance. */
   readonly selectedAccountOpeningBalance = computed(
     () => this.selectedAccount()?.openingBalance ?? 0,
   );
@@ -374,7 +319,6 @@ export class CustomersPageComponent {
     if (!account) {
       return [];
     }
-
     return account.ledgerEntries.map((entry) => {
       const sale = entry.saleId
         ? (account.sales.find((item) => item.saleId === entry.saleId) ?? null)
@@ -383,7 +327,6 @@ export class CustomersPageComponent {
       const kind: AccountLedgerRow['kind'] =
         entryKind === 'PaymentReceived' || entryKind === 'PaymentReversal' ? 'payment' : 'purchase';
       const debit = isCustomerDebit(entry.entryType);
-
       return {
         entry,
         sale,
@@ -398,11 +341,9 @@ export class CustomersPageComponent {
   readonly selectedAccountFilteredLedgerRows = computed(() => {
     const rows = this.selectedAccountLedgerRows();
     const filter = this.accountLedgerFilter();
-
     if (filter === 'all') {
       return rows;
     }
-
     return rows.filter((row) => row.kind === (filter === 'payments' ? 'payment' : 'purchase'));
   });
 
@@ -435,11 +376,6 @@ export class CustomersPageComponent {
     canSubmitPayment(this.settlementPreview(), Number(this.paymentFormValue().amount ?? 0)),
   );
 
-  refreshSettlementPreview(): void {
-    this.settlementRefresh.update((revision) => revision + 1);
-  }
-
-  /** Invoices still owed today, oldest first, with what payments and returns already settled. */
   readonly selectedAccountOpenInvoices = computed(() =>
     [...(this.selectedAccount()?.sales ?? [])]
       .filter((sale) => (sale.currentOutstandingAmount ?? 0) > 0)
@@ -452,14 +388,15 @@ export class CustomersPageComponent {
     () => this.selectedAccount()?.receipts ?? [],
   );
 
-  /** The oldest-first allocation the operator may accept; nothing is allocated unless they tick it. */
   readonly allocationSuggestion = computed(() => {
     const amount = Number(this.paymentFormValue().amount ?? 0);
-    const sales = (this.selectedAccount()?.sales ?? []).filter((sale) =>
-      this.settlementLimit() === null ||
-      shopPaymentDate(new Date(sale.soldAt)) <= (this.paymentFormValue().paymentDate ?? ''),
+    const sales = (this.selectedAccount()?.sales ?? []).filter(
+      (sale) =>
+        this.settlementLimit() === null ||
+        shopPaymentDate(new Date(sale.soldAt)) <= (this.paymentFormValue().paymentDate ?? ''),
     );
-    const allocations = amount > 0 && this.paymentAllowed() ? suggestOldestFirstAllocations(sales, amount) : [];
+    const allocations =
+      amount > 0 && this.paymentAllowed() ? suggestOldestFirstAllocations(sales, amount) : [];
     const allocated = allocations.reduce((total, allocation) => total + allocation.amount, 0);
     const invoiceNumbers = new Map(sales.map((sale) => [sale.saleId, sale.invoiceNumber]));
     return {
@@ -480,34 +417,116 @@ export class CustomersPageComponent {
   readonly reversalReason = signal('');
   readonly submittingReversal = signal(false);
   readonly reversalError = signal('');
-  readonly accountReceiptIds = computed(() => this.selectedAccountReceipts().map((receipt) => receipt.receiptId));
+  readonly accountReceiptIds = computed(() =>
+    this.selectedAccountReceipts().map((receipt) => receipt.receiptId),
+  );
   readonly lockedReversalIds = signal<readonly string[]>([]);
 
+  readonly accountDialogBusy = computed(
+    () => this.submittingPayment() || this.submittingReversal() || this.isCheckingPayment(),
+  );
+
   constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.directorySearchTimer));
     this.customersFacade.loadCustomers();
 
     effect(() => {
       if (!this.lastMutationSucceeded()) {
         return;
       }
-
       const mutationType = this.lastMutationType();
       if (mutationType === 'add-customer' && this.showAddCustomerOverlay()) {
         this.showAddCustomerOverlay.set(false);
         this.customersFacade.clearMutationStatus();
         return;
       }
-
       if (mutationType === 'edit-customer' && this.showEditCustomerOverlay()) {
         this.showEditCustomerOverlay.set(false);
         this.editingCustomer.set(null);
         this.customersFacade.clearMutationStatus();
       }
     });
+
+    const noOverlayOpen = () =>
+      !this.showAddCustomerOverlay() &&
+      !this.showEditCustomerOverlay() &&
+      !this.showAccountOverlay();
+
+    effect(() => {
+      if (this.showAccountOverlay() && !this.accountLoading()) {
+        setTimeout(() => {
+          document.getElementById('account-payment-amount')?.focus();
+        }, 0);
+      }
+    });
+
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'customers-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('customers.searchPlaceholder'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: noOverlayOpen,
+          run: () => this.filterBar?.focusSearch(),
+        },
+        {
+          id: 'customers-add',
+          keys: 'n',
+          displayKeys: ['N'],
+          label: this.transloco.translate('customers.addCustomer'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => noOverlayOpen() && !this.definitionAccess.blockingMessage(),
+          run: () => this.onOpenAddCustomer(),
+        },
+        {
+          id: 'customers-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('tills.refresh'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: noOverlayOpen,
+          run: () => this.onRefresh(),
+        },
+      ],
+      this.destroyRef,
+    );
+  }
+
+  onTillPaymentLocked(locked: boolean): void {
+    this.tillPaymentLocked.set(locked);
+    if (locked) {
+      this.paymentForm.disable({ emitEvent: false });
+    } else {
+      this.paymentForm.enable({ emitEvent: false });
+    }
+  }
+
+  onRefresh(): void {
+    clearTimeout(this.directorySearchTimer);
+    this.loadDirectoryPage(this.pageNumber());
+  }
+
+  onSearchChange(value: string): void {
+    this.searchValue.set(value);
+    clearTimeout(this.directorySearchTimer);
+    this.directorySearchTimer = setTimeout(() => this.loadDirectoryPage(1), 250);
+  }
+
+  onDirectoryPage(event: { page: number; rows: number }): void {
+    clearTimeout(this.directorySearchTimer);
+    this.loadDirectoryPage(event.page, event.rows);
+  }
+
+  refreshSettlementPreview(): void {
+    this.settlementRefresh.update((revision) => revision + 1);
   }
 
   onOpenAddCustomer(): void {
-    if (this.definitionAccess.blockingMessage()) return;
+    if (this.definitionAccess.blockingMessage()) {
+      return;
+    }
     this.customersFacade.clearError();
     this.customersFacade.clearMutationStatus();
     this.showAddCustomerOverlay.set(true);
@@ -526,28 +545,13 @@ export class CustomersPageComponent {
 
   onOpenNewTransaction(customer: Customer): void {
     void this.router.navigate(['/sales/new'], {
-      queryParams: {
-        customerId: customer.customerId,
-      },
+      queryParams: { customerId: customer.customerId },
     });
   }
 
   onCloseEditCustomer(): void {
     this.showEditCustomerOverlay.set(false);
     this.editingCustomer.set(null);
-  }
-
-  accountAmountInputPt() {
-    return {
-      ...this.currencyInputPt,
-      pcInputText: {
-        ...this.currencyInputPt.pcInputText,
-        root: {
-          ...this.currencyInputPt.pcInputText?.root,
-          'aria-invalid': this.accountFieldError('amount') ? 'true' : undefined,
-        },
-      },
-    };
   }
 
   onOpenCustomerAccount(customer: Customer): void {
@@ -571,7 +575,9 @@ export class CustomersPageComponent {
   }
 
   onCloseCustomerAccount(): void {
-    if (this.submittingPayment() || this.submittingReversal() || this.isCheckingPayment()) return;
+    if (this.accountDialogBusy()) {
+      return;
+    }
     this.showAccountOverlay.set(false);
     this.accountLoading.set(false);
     this.accountError.set('');
@@ -581,24 +587,23 @@ export class CustomersPageComponent {
   }
 
   onRecordPayment(): void {
-    if (this.tillPaymentLocked() || !this.paymentAllowed()) return;
+    if (this.tillPaymentLocked() || !this.paymentAllowed()) {
+      return;
+    }
     if (this.paymentForm.invalid) {
       this.paymentForm.markAllAsTouched();
       return;
     }
-
     const customer = this.selectedAccountCustomer();
     if (!customer) {
       return;
     }
-
     this.accountError.set('');
     this.accountLocalizedError.set(undefined);
     if (this.pendingPayment()) {
       this.accountError.set('financialOperations.pendingBlocksNew');
       return;
     }
-
     this.pendingNotice.set(null);
     let intent: FinancialOperationIntent<RecordCustomerPaymentRequest>;
     try {
@@ -610,13 +615,14 @@ export class CustomersPageComponent {
         notes: controls.notes.value.trim() || null,
         method: controls.method.value,
         externalReference: controls.externalReference.value.trim() || null,
-        allocations: controls.applyOldestFirst.value ? this.allocationSuggestion().allocations : [],
+        allocations: controls.applyOldestFirst.value
+          ? this.allocationSuggestion().allocations
+          : [],
       });
     } catch {
       this.accountError.set('financialOperations.persistFailed');
       return;
     }
-
     this.sendPayment(customer, intent);
   }
 
@@ -639,57 +645,25 @@ export class CustomersPageComponent {
       return;
     }
     this.isCheckingPayment.set(true);
-    this.intents.check(this.paymentScope(), intent).subscribe({
-      next: (committed) => {
-        this.isCheckingPayment.set(false);
-        this.pendingNotice.set(
-          committed ? 'financialOperations.confirmed' : 'financialOperations.notYetRecorded',
-        );
-        if (committed) {
-          this.loadCustomerAccount(customer.customerId);
-          this.customersFacade.loadCustomers();
-        }
-      },
-      error: () => {
-        this.isCheckingPayment.set(false);
-        this.pendingNotice.set('financialOperations.checkFailed');
-      },
-    });
-  }
-
-  private sendPayment(
-    customer: Customer,
-    intent: FinancialOperationIntent<RecordCustomerPaymentRequest>,
-    retry = false,
-  ): void {
-    this.submittingPayment.set(true);
-    const send = (payload: RecordCustomerPaymentRequest, operationKey: string) =>
-      this.customerService.recordCustomerPayment(customer.customerId, { ...payload, operationKey });
-    const scope = this.paymentScope();
-    const response = retry ? this.intents.retry(scope, intent, send) : this.intents.send(scope, intent, send);
-    response.subscribe({
-      next: () => {
-        if (retry) this.pendingNotice.set('financialOperations.confirmed');
-        this.paymentForm.patchValue({
-          amount: 0,
-          notes: '',
-          externalReference: '',
-          applyOldestFirst: false,
-        });
-        this.submittingPayment.set(false);
-        this.loadCustomerAccount(customer.customerId);
-        this.customersFacade.loadCustomers();
-      },
-      error: (error) => {
-        this.accountError.set(
-          classifyFinancialOperationFailure(error) === 'uncertain'
-            ? 'financialOperations.outcomeUnknown'
-            : this.accountFeedback(error, 'customers.account.paymentFailed'),
-        );
-        this.submittingPayment.set(false);
-        this.refreshSettlementPreview();
-      },
-    });
+    this.intents
+      .check(this.paymentScope(), intent)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (committed) => {
+          this.isCheckingPayment.set(false);
+          this.pendingNotice.set(
+            committed ? 'financialOperations.confirmed' : 'financialOperations.notYetRecorded',
+          );
+          if (committed) {
+            this.loadCustomerAccount(customer.customerId);
+            this.customersFacade.loadCustomers();
+          }
+        },
+        error: () => {
+          this.isCheckingPayment.set(false);
+          this.pendingNotice.set('financialOperations.checkFailed');
+        },
+      });
   }
 
   onStartReversal(receipt: PaymentReceiptSummary): void {
@@ -717,9 +691,8 @@ export class CustomersPageComponent {
       this.reversalError.set('customers.account.reversalReasonRequired');
       return;
     }
-
     const operationKey = `reverse-${crypto.randomUUID()}`;
-    let evidence;
+    let evidence: Record<string, unknown>;
     try {
       evidence = this.reversalTill.fields(
         this.selectedAccount()?.receipts?.find((x) => x.receiptId === receiptId)?.amount ?? 0,
@@ -731,6 +704,7 @@ export class CustomersPageComponent {
     this.submittingReversal.set(true);
     this.customerService
       .reversePayment(receiptId, { reason, operationKey, ...evidence })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.submittingReversal.set(false);
@@ -750,7 +724,9 @@ export class CustomersPageComponent {
   onReversalRecovered(): void {
     this.onCancelReversal();
     const customer = this.selectedAccountCustomer();
-    if (customer) this.loadCustomerAccount(customer.customerId);
+    if (customer) {
+      this.loadCustomerAccount(customer.customerId);
+    }
     this.customersFacade.loadCustomers();
   }
 
@@ -768,40 +744,83 @@ export class CustomersPageComponent {
     this.accountLedgerFilter.set(filter);
   }
 
+  accountFieldError(field: string) {
+    return this.accountLocalizedError()?.fieldErrors.find((error) => error.field === field);
+  }
+
+  private loadDirectoryPage(pageNumber: number, pageSize = this.pageSize()): void {
+    this.customersFacade.loadDirectory({
+      search: this.searchValue().trim(),
+      status: this.statusFilter(),
+      pageNumber,
+      pageSize,
+    });
+  }
+
+  private sendPayment(
+    customer: Customer,
+    intent: FinancialOperationIntent<RecordCustomerPaymentRequest>,
+    retry = false,
+  ): void {
+    this.submittingPayment.set(true);
+    const send = (payload: RecordCustomerPaymentRequest, operationKey: string) =>
+      this.customerService.recordCustomerPayment(customer.customerId, { ...payload, operationKey });
+    const scope = this.paymentScope();
+    const response = retry
+      ? this.intents.retry(scope, intent, send)
+      : this.intents.send(scope, intent, send);
+    response.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (retry) {
+          this.pendingNotice.set('financialOperations.confirmed');
+        }
+        this.paymentForm.patchValue({
+          amount: 0,
+          notes: '',
+          externalReference: '',
+          applyOldestFirst: false,
+        });
+        this.submittingPayment.set(false);
+        this.loadCustomerAccount(customer.customerId);
+        this.customersFacade.loadCustomers();
+      },
+      error: (error) => {
+        this.accountError.set(
+          classifyFinancialOperationFailure(error) === 'uncertain'
+            ? 'financialOperations.outcomeUnknown'
+            : this.accountFeedback(error, 'customers.account.paymentFailed'),
+        );
+        this.submittingPayment.set(false);
+        this.refreshSettlementPreview();
+      },
+    });
+  }
+
   private loadCustomerAccount(customerId: string): void {
     this.accountError.set('');
     this.accountLocalizedError.set(undefined);
     this.accountLoading.set(true);
-
     this.refreshSettlementPreview();
-    this.customerService.getCustomerAccount(customerId).subscribe({
-      next: (account) => {
-        this.selectedAccount.set(account);
-        this.accountLoading.set(false);
-      },
-      error: (error) => {
-        this.accountError.set(this.accountFeedback(error, 'customers.account.loadFailed'));
-        this.accountLoading.set(false);
-      },
-    });
+    this.customerService
+      .getCustomerAccount(customerId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (account) => {
+          this.selectedAccount.set(account);
+          this.accountLoading.set(false);
+        },
+        error: (error) => {
+          this.accountError.set(this.accountFeedback(error, 'customers.account.loadFailed'));
+          this.accountLoading.set(false);
+        },
+      });
   }
 
   private accountLedgerReference(
     entry: CustomerLedgerEntry,
     sale: CustomerAccountSale | null,
   ): string {
-    if (sale) {
-      return sale.invoiceNumber;
-    }
-
-    return `PAY-${entry.entryDate.replaceAll('-', '')}`;
-  }
-
-  private sumBy<T>(items: readonly T[], selector: (item: T) => number): number {
-    return items.reduce((total, item) => total + selector(item), 0);
-  }
-  accountFieldError(field: string) {
-    return this.accountLocalizedError()?.fieldErrors.find((error) => error.field === field);
+    return sale ? sale.invoiceNumber : `PAY-${entry.entryDate.replaceAll('-', '')}`;
   }
 
   private accountFeedback(error: unknown, fallbackKey: string, reversal = false): string {

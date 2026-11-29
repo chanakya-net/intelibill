@@ -1,45 +1,41 @@
 <div class="users-filter-bar">
-  <div class="ib-search-shell">
-    <p-iconfield iconPosition="left" class="mobile-search-field">
-      <p-inputicon>
-        <i class="pi pi-search"></i>
-      </p-inputicon>
-      <input
-        pInputText
-        type="text"
-        [value]="searchValue"
-        (input)="onSearchChange($any($event.target).value)"
-        [placeholder]="'users.searchPlaceholder' | transloco"
-        class="w-full pr-10"
-      />
-      @if (searchValue) {
-        <p-inputicon iconPosition="right" class="cursor-pointer" (click)="clearSearch()">
-          <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-        </p-inputicon>
-      }
-    </p-iconfield>
+  <div class="users-search-wrap">
+    <svg lucideSearch [size]="16" class="users-search-icon" aria-hidden="true" />
+    <input
+      #searchInput
+      type="text"
+      class="ib-input users-search-input"
+      [value]="searchValue"
+      (input)="onSearchInput($event)"
+      [placeholder]="'users.searchPlaceholder' | transloco"
+    />
+    @if (searchValue) {
+      <button
+        type="button"
+        class="users-search-clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="clearSearch()"
+      >
+        <svg lucideX [size]="15" />
+      </button>
+    } @else {
+      <span class="users-search-kbd">
+        <ib-kbd keys="/" />
+      </span>
+    }
   </div>
 
   <label for="users-role-filter" class="sr-only">{{ 'users.role' | transloco }}</label>
   <span class="sr-only" data-role-filter-value>{{ roleFilter }}</span>
-  <p-select
-    inputId="users-role-filter"
-    [options]="roleOptions"
-    optionLabel="label"
-    optionValue="value"
+  <select
+    id="users-role-filter"
+    class="ib-select"
     [ngModel]="roleFilter"
     (ngModelChange)="onRoleChange($event)"
     [ngModelOptions]="{ standalone: true }"
-    class="w-full"
-    appendTo="body"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
-        {{ option.label | transloco }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label | transloco }}
-    </ng-template>
-  </p-select>
+    @for (option of roleOptions; track option.value) {
+      <option [value]="option.value">{{ option.label | transloco }}</option>
+    }
+  </select>
 </div>

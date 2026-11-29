@@ -1,26 +1,28 @@
-<p-dialog
-  [appDialogFocus]="visible"
-  [focusOnShow]="false"
-  [header]="titleKey | transloco"
-  [visible]="visible"
-  [modal]="true"
-  [closable]="false"
-  [closeOnEscape]="false"
+<ib-dialog
+  [appSalesDialogFocus]="visible"
+  [open]="visible"
+  [title]="titleKey | transloco"
+  size="sm"
+  [dismissible]="false"
+  [showFooter]="false"
   (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); onClose()"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: 'min(28rem, calc(100vw - 1.5rem))' }"
 >
-  <div class="sale-confirmation flex flex-col items-center py-4 text-center">
+  <div class="sale-confirmation">
     <i
+      class="sale-confirmation__icon"
+      [class.pi-clock]="saleResult?.isOffline"
+      [class.pi-check-circle]="!saleResult?.isOffline"
+      [class.sale-confirmation__icon--offline]="saleResult?.isOffline"
       aria-hidden="true"
-      [ngClass]="
-        saleResult?.isOffline
-          ? 'pi pi-clock text-6xl text-amber-500 mb-4'
-          : 'pi pi-check-circle text-6xl text-green-500 mb-4'
-      "
-    ></i>
-    <h2 class="text-xl font-bold mb-2" tabindex="-1" data-dialog-initial-focus>
+    >
+      @if (saleResult?.isOffline) {
+        <svg lucideClock [size]="34" />
+      } @else {
+        <svg lucideCircleCheck [size]="34" />
+      }
+    </i>
+
+    <h2 class="sale-confirmation__heading" tabindex="-1" data-dialog-initial-focus>
       {{
         (saleResult?.isOffline
           ? 'sales.newSale.offline.confirmation.queued'
@@ -28,8 +30,9 @@
         ) | transloco
       }}
     </h2>
+
     @if (saleResult?.isOffline) {
-      <p class="text-slate-600 mb-4">
+      <p class="sale-confirmation__desc">
         {{ 'sales.newSale.offline.confirmation.description' | transloco }}
       </p>
     }
@@ -37,7 +40,7 @@
     @if (saleResult; as sale) {
       @for (decision of sale.expiryDecisions ?? []; track $index) {
         @if (decision.approvalReason) {
-          <details class="w-full text-left mb-3">
+          <details class="sale-confirmation__audit">
             <summary>{{ 'expiry.auditDetails' | transloco }}</summary>
             <p>
               {{ decision.businessDate }} · {{ decision.quantity }} · {{ decision.approvalReason }}
@@ -45,34 +48,33 @@
           </details>
         }
       }
-      <div class="bg-slate-50 p-4 rounded-lg w-full mb-6 text-left">
-        <div class="flex justify-between mb-2">
-          <span class="text-slate-500">{{ saleTypeLabel | transloco }}</span>
-          <span class="font-mono font-bold">{{ sale.invoiceNumber }}</span>
+
+      <div class="sale-confirmation__summary">
+        <div class="sale-confirmation__row">
+          <span class="sale-confirmation__label">{{ saleTypeLabel | transloco }}</span>
+          <span class="sale-confirmation__invoice">{{ sale.invoiceNumber }}</span>
         </div>
-        <div class="flex justify-between">
-          <span class="text-slate-500">{{ 'sales.invoice.totalAmount' | transloco }}</span>
-          <span class="font-bold text-orange-600">{{ sale.totalAmount | localeMoney }}</span>
+        <div class="sale-confirmation__row">
+          <span class="sale-confirmation__label">{{ 'sales.invoice.totalAmount' | transloco }}</span>
+          <span class="sale-confirmation__total ib-num">{{ sale.totalAmount | localeMoney }}</span>
         </div>
         @if ((sale.creditNoteAppliedAmount ?? 0) > 0) {
-          <div class="flex justify-between mt-2">
-            <span class="text-slate-500">{{
-              'sales.detail.settlement.creditNoteApplied' | transloco
-            }}</span>
-            <span class="font-bold text-slate-700">{{
-              sale.creditNoteAppliedAmount | localeMoney
-            }}</span>
+          <div class="sale-confirmation__row">
+            <span class="sale-confirmation__label">
+              {{ 'sales.detail.settlement.creditNoteApplied' | transloco }}
+            </span>
+            <span class="sale-confirmation__value ib-num">
+              {{ sale.creditNoteAppliedAmount | localeMoney }}
+            </span>
           </div>
           @if (sale.creditNoteRedemptions?.length) {
-            <div class="mt-2 text-slate-500">
-              <span class="block mb-1">{{
-                'sales.detail.settlement.creditNoteCodes' | transloco
-              }}</span>
-              <div class="flex flex-wrap gap-2">
+            <div class="sale-confirmation__redemptions">
+              <span class="sale-confirmation__label">
+                {{ 'sales.detail.settlement.creditNoteCodes' | transloco }}
+              </span>
+              <div class="sale-confirmation__chips">
                 @for (settlement of sale.creditNoteRedemptions; track settlement.creditNoteId) {
-                  <span
-                    class="rounded-full bg-white px-2 py-1 text-xs text-slate-700 ring-1 ring-slate-200"
-                  >
+                  <span class="sale-confirmation__chip ib-num">
                     {{ settlement.code }} · {{ settlement.appliedAmount | localeMoney }}
                   </span>
                 }
@@ -82,22 +84,19 @@
         }
       </div>
 
-      <div class="sale-confirmation-print-actions grid grid-cols-2 gap-3 w-full mb-4">
-        <p-button
-          [label]="printA4ButtonLabel | transloco"
-          icon="pi pi-file"
-          [outlined]="true"
-          (click)="onPrintA4()"
-        />
-        <p-button
-          [label]="printThermalButtonLabel | transloco"
-          icon="pi pi-print"
-          [outlined]="true"
-          (click)="onPrintThermal()"
-        />
+      <div class="sale-confirmation-print-actions">
+        <button type="button" ibButton variant="outline" (click)="onPrintA4()">
+          <svg lucideFileText [size]="16" aria-hidden="true" />
+          <span>{{ printA4ButtonLabel | transloco }}</span>
+        </button>
+        <button type="button" ibButton variant="outline" (click)="onPrintThermal()">
+          <svg lucidePrinter [size]="16" aria-hidden="true" />
+          <span>{{ printThermalButtonLabel | transloco }}</span>
+        </button>
       </div>
+
       @if (blockedPrintUrl) {
-        <p class="sale-confirmation__print-blocked text-slate-600 mb-4" role="status">
+        <p class="sale-confirmation__print-blocked" role="status">
           {{ 'sales.invoice.printBlocked' | transloco }}
           <!-- Same-origin print view: keeping the opener lets the tab inherit a session held in sessionStorage. -->
           <a
@@ -112,11 +111,15 @@
       }
     }
 
-    <p-button
-      [label]="doneButtonLabel | transloco"
-      icon="pi pi-check"
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      class="sale-confirmation__done"
       (click)="onClose()"
-      styleClass="w-full"
-    />
+    >
+      <svg lucideCheck [size]="16" aria-hidden="true" />
+      <span>{{ doneButtonLabel | transloco }}</span>
+    </button>
   </div>
-</p-dialog>
+</ib-dialog>

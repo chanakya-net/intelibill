@@ -1,3 +1,51 @@
 :host {
   display: block;
 }
+
+.table-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.table-filter-bar__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.table-filter-bar__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.table-filter-bar__input {
+  padding-left: 2.35rem;
+  padding-right: 2.5rem;
+}
+
+.table-filter-bar__clear {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-muted);
+  cursor: pointer;
+}
+
+.table-filter-bar__clear:hover {
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+}

@@ -1,39 +1,56 @@
-import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  inject,
+} from '@angular/core';
 import { AbstractControl, FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
-import { SelectModule } from 'primeng/select';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { TranslocoPipe } from '@ngneat/transloco';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+} from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCheck, LucideInfo, LucidePencil } from '@lucide/angular';
 
 import { SalePreviewDto } from '../../../../features/sales/services/sale.models';
+import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 
 let checkoutSummarySequence = 0;
 
 @Component({
   selector: 'app-cart-checkout-summary',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    LocaleMoneyPipe,
     CommonModule,
     FormsModule,
-    ButtonModule,
-    TagModule,
-    SelectModule,
-    InputNumberModule,
+    IbButtonDirective,
+    IbKbdComponent,
+    IbTagComponent,
+    LocaleMoneyPipe,
+    LucideCheck,
+    LucideInfo,
+    LucidePencil,
     TranslocoPipe,
   ],
   templateUrl: './cart-checkout-summary.component.html',
   styleUrl: './cart-checkout-summary.component.scss',
 })
 export class CartCheckoutSummaryComponent implements OnChanges {
-  settledTotalAmount: number | null = null;
-  ngOnChanges(): void {
-    if (!this.loading) this.settledTotalAmount = this.cartLength ? this.totalAmount : null;
-  }
+  private readonly shortcuts = inject(IbShortcutRegistryService, { optional: true });
+
   readonly controlPrefix = `checkout-summary-${++checkoutSummarySequence}`;
+  readonly submitShortcutKeys: readonly string[] =
+    this.shortcuts?.formatCombo('Mod+Enter') ?? ['Ctrl', '↵'];
+
+  settledTotalAmount: number | null = null;
+
   @Input() preview: SalePreviewDto | null = null;
   @Input() loading = false;
   @Input() totalAmount = 0;
@@ -59,18 +76,28 @@ export class CartCheckoutSummaryComponent implements OnChanges {
   @Output() saleDiscountValueChanged = new EventEmitter<number>();
   @Output() submitRequested = new EventEmitter<void>();
 
+  ngOnChanges(): void {
+    if (!this.loading) {
+      this.settledTotalAmount = this.cartLength ? this.totalAmount : null;
+    }
+  }
+
   get formInvalid(): boolean {
     return !!this.customerForm?.invalid || !!this.paymentForm?.invalid;
   }
 
   get recordedCost(): number | null {
     const lines = this.preview?.lines;
-    if (!lines?.length || lines.some((l) => !l.economics)) return null;
+    if (!lines?.length || lines.some((l) => !l.economics)) {
+      return null;
+    }
     return lines.reduce((sum, line) => sum + line.economics!.economicCost, 0);
   }
 
   get grossProfit(): number | null {
-    if (this.recordedCost === null || !this.preview) return null;
+    if (this.recordedCost === null || !this.preview) {
+      return null;
+    }
     return this.preview.totalTaxableAmount - this.recordedCost;
   }
 

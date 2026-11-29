@@ -1,11 +1,14 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { PaginatorModule } from 'primeng/paginator';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
+import { DecimalPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbEmptyStateComponent,
+  IbPaginationComponent,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { LucideBan, LucideCheck, LucidePencil, LucideWrench } from '@lucide/angular';
 
 import type { Service } from '../services/service.models';
 
@@ -13,16 +16,20 @@ import type { Service } from '../services/service.models';
   selector: 'app-services-table',
   standalone: true,
   imports: [
-    CommonModule,
-    ButtonModule,
-    CardModule,
-    PaginatorModule,
-    TableModule,
-    TagModule,
+    DecimalPipe,
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbPaginationComponent,
+    IbTagComponent,
+    LucideBan,
+    LucideCheck,
+    LucidePencil,
+    LucideWrench,
     TranslocoPipe,
   ],
   templateUrl: './services-table.component.html',
   styleUrl: './services-table.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ServicesTableComponent {
   @Input({ required: true }) services: readonly Service[] = [];
@@ -50,14 +57,18 @@ export class ServicesTableComponent {
     this.toggleService.emit(service);
   }
 
-  onPageChange(event: any): void {
+  onPaginationChange(nextPage: number): void {
+    this.pageChange.emit({ page: nextPage, rows: this.pageSize });
+  }
+
+  onPageChange(event: { page?: number; rows?: number }): void {
     const rows = event.rows ?? this.pageSize;
     const isPageSizeChange = rows !== this.pageSize;
     const page = isPageSizeChange ? 1 : (event.page ?? 0) + 1;
     this.pageChange.emit({ page, rows });
   }
 
-  statusSeverity(isActive: boolean): 'success' | 'danger' {
+  statusTone(isActive: boolean): IbTagTone {
     return isActive ? 'success' : 'danger';
   }
 

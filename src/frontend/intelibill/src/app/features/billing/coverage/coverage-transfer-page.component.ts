@@ -2,7 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { isUuid } from '../checkout/checkout.models';
@@ -21,10 +23,20 @@ const ACKS = ['ackShop', 'ackTreatment', 'ackPermits', 'ackUnknown', 'ackBills']
  */
 @Component({
   selector: 'app-coverage-transfer-page',
-  imports: [RouterLink, TranslocoPipe],
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideRefreshCw,
+  ],
   templateUrl: './coverage-transfer-page.component.html',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['section, article, fieldset { display:grid; gap:.75rem; } section { max-width:48rem; } button, select, input[type=text] { width:fit-content; } textarea { width:100%; }'],
 })
 export class CoverageTransferPageComponent {
   private readonly api = inject(CoverageTransferService);
@@ -117,6 +129,10 @@ export class CoverageTransferPageComponent {
   protected setCutover(value: string) { return () => this.cutover.set(value); }
   protected setTreatment(value: string) {
     return () => this.treatment.set(value === 'ReviewedAllocation' ? 'ReviewedAllocation' : 'RetainUntilPaidThrough');
+  }
+
+  protected onReasonInput(event: Event): void {
+    this.reason.set((event.target as HTMLTextAreaElement).value);
   }
 
   protected tick(index: number, checked: boolean) {

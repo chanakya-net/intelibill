@@ -87,9 +87,9 @@ test.describe('inventory-batches-list', () => {
       await expect(rows).toContainText('Voided inventory batch');
 
       await selectBatchStatus(page, 'All');
-      await selectBatchDate(page, 'batch-from-date', '2026-6-28');
+      await selectBatchDate(page, 'batch-from-date', '2026-07-28');
       await expect(rows).toHaveCount(2);
-      await selectBatchDate(page, 'batch-to-date', '2026-6-28');
+      await selectBatchDate(page, 'batch-to-date', '2026-07-28');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Voided inventory batch');
 
@@ -99,12 +99,12 @@ test.describe('inventory-batches-list', () => {
 
       const actions = rows.first().getByRole('button', { name: 'Actions' });
       await actions.click();
-      const menu = page.locator('.p-menu:visible');
+      const menu = page.locator('.row-menu[role="menu"]:visible');
       await expect(menu).toBeVisible();
       await expect(menu.getByText('Adjust Batch', { exact: true })).toBeVisible();
       await expect(menu).toHaveCSS('z-index', /\d+/);
       await menu.getByText('Adjust Batch', { exact: true }).click();
-      await expect(page.locator('.p-dialog:visible')).toBeVisible();
+      await expect(page.locator('[role="dialog"] .ib-modal:visible')).toBeVisible();
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -120,10 +120,10 @@ test.describe('inventory-batches-list', () => {
       await openBatches(page, 'ready', DENSE_BATCHES);
       await expect(page.locator('.desktop-table')).toBeVisible();
       await expect(page.locator('.mobile-grid-container')).toBeHidden();
-      await expect(page.locator('.p-paginator')).toBeVisible();
-      await expect(page.locator('.p-datatable-table-container')).toHaveCount(1);
+      await expect(page.locator('.ib-pagination')).toBeVisible();
+      await expect(page.locator('.ib-table-wrap')).toHaveCount(1);
       await assertDesktopHorizontalScroll(page);
-      await page.locator('.p-paginator-next').click();
+      await page.locator('.ib-pagination__controls button').last().click();
       await expect(page.locator('.desktop-table tbody')).toContainText('Dense batch item 9');
       await assertDesktopCellsBounded(page);
 
@@ -141,7 +141,7 @@ test.describe('inventory-batches-list', () => {
         name: 'Actions',
       });
       await actions.click();
-      await expect(page.locator('.p-menu:visible')).toContainText('Print labels');
+      await expect(page.locator('.row-menu[role="menu"]:visible')).toContainText('Print labels');
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -280,7 +280,7 @@ async function assertBounds(page: Page, selector: string): Promise<void> {
 }
 
 async function assertDesktopHorizontalScroll(page: Page): Promise<void> {
-  const tableContainer = page.locator('.p-datatable-table-container');
+  const tableContainer = page.locator('.ib-table-wrap');
   const styles = await tableContainer.evaluate((element) => getComputedStyle(element).overflowX);
 
   expect(styles).toMatch(/auto|scroll/);
@@ -292,7 +292,7 @@ async function assertDesktopHorizontalScroll(page: Page): Promise<void> {
 async function assertDesktopCellsBounded(page: Page): Promise<void> {
   const longValues = [LONG_BATCH.itemName, LONG_BATCH.barcode, LONG_BATCH.batchNumber];
   const geometry = await page
-    .locator('.p-datatable-table-container')
+    .locator('.ib-table-wrap')
     .evaluate(measureDesktopCells, longValues);
 
   expect(geometry.cellCount).toBeGreaterThan(0);
@@ -360,18 +360,11 @@ async function assertCardContentsBounded(card: ReturnType<Page['locator']>): Pro
 }
 
 async function selectBatchStatus(page: Page, label: string): Promise<void> {
-  await page.locator('p-select[name="batchFilterStatus"]').click();
-  await page.getByRole('option', { name: label, exact: true }).click();
+  await page.locator('select[name="batchFilterStatus"]').selectOption({ label });
 }
 
-async function selectBatchDate(page: Page, inputId: string, dateKey: string): Promise<void> {
-  const input = page.locator(`#${inputId}`);
-  const calendar = page.locator('.p-datepicker-panel:visible');
-
-  await input.click();
-  await expect(calendar).toBeVisible();
-  await calendar.locator(`[data-date="${dateKey}"]`).click();
-  await expect(calendar).toBeHidden();
+async function selectBatchDate(page: Page, inputId: string, isoDate: string): Promise<void> {
+  await page.locator(`input#${inputId}`).fill(isoDate);
 }
 
 function filterBatchRequestFailures(failures: readonly BrowserFailure[]): BrowserFailure[] {

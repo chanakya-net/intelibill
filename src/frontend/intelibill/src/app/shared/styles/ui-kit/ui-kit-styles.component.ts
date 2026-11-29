@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
  *
  * It renders nothing. With `ViewEncapsulation.None`, Angular adds its styles to the document,
  * unscoped, when the first instance is created, and builds them into the chunk of whoever renders
- * it: `ShellComponent` (and, later, the print pages outside the shell). The login page therefore
+ * it: `ShellComponent` and the standalone/print pages outside the shell. The login page therefore
  * never downloads the kit, and the offline pack picks it up as one more hashed chunk.
  *
  * Every family file puts its rules in `@layer ib-kit`, which `ui-kit-layer-order.css` places
@@ -18,7 +18,20 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
   selector: 'app-ui-kit-styles',
   standalone: true,
   template: '',
-  styleUrls: ['./ui-kit-layer-order.css', './ib-overlay.css', './ib-page-heading.css', './ib-summary-cards.css', './ib-panel.css', './ib-chips.css', './ib-form-section.css', './ib-search-shell.css', './ib-editor-dialog.css'],
+  styleUrls: [
+    './ui-kit-layer-order.css',
+    './ib-overlay.css',
+    './ib-page-heading.css',
+    './ib-summary-cards.css',
+    './ib-panel.css',
+    './ib-chips.css',
+    './ib-form-section.css',
+    './ib-search-shell.css',
+    './ib-editor-dialog.css',
+    './ib-controls.css',
+    './ib-table.css',
+    './ib-overlays.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { hidden: '', 'aria-hidden': 'true' },

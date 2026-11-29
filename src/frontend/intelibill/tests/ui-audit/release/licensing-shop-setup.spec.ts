@@ -19,13 +19,16 @@ async function openManageShop(page: Page, origin: string) {
 async function openShellDialog(page: Page) {
   const menu = page.locator('app-sidebar-profile-menu');
   await menu.getByText(/Receiving/).click();
-  await menu.getByText('Manage Shop', { exact: true }).click();
+  await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
   return page.getByRole('dialog');
 }
 
 const saveExpiry = async (dialog: Locator) => {
   await dialog.locator('#expiry-reason').fill('Owner review');
-  await dialog.locator('app-expiry-policy-form .save-button').click();
+  await dialog
+    .locator('app-expiry-policy-form')
+    .getByRole('button', { name: 'Save expiry policy', exact: true })
+    .click();
 };
 
 const saveTill = async (dialog: Locator) => {
@@ -98,7 +101,7 @@ test('manage and create use the selected target and authenticated source respect
     await page.goto(server.origin + '/shops/setup');
     const menu = page.locator('app-sidebar-profile-menu');
     await menu.getByText(/Receiving/).click();
-    await menu.getByText('Manage Shop', { exact: true }).click();
+    await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(pendingStatus)).toBeVisible();
     await dialog.locator('#manage-shop-id').selectOption(SHOP_B);
@@ -110,7 +113,7 @@ test('manage and create use the selected target and authenticated source respect
     await expect(dialog.locator('app-shop-till-settings')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Close' }).click();
 
-    const addShop = menu.getByText('Add Shop', { exact: true });
+    const addShop = page.getByRole('menu').getByText('Add Shop', { exact: true });
     if (!await addShop.isVisible()) await menu.getByText(/Receiving/).click();
     await addShop.click({ timeout: 5_000 });
     await expect(dialog.getByText(pendingStatus)).toBeVisible();
@@ -296,7 +299,9 @@ test.describe('licence refusals reach what is already on screen', () => {
         const dialog = await openManageShop(page, server.origin);
         const tax = dialog.locator('app-shop-tax-profile-form');
         await expect(tax).toBeVisible();
-        await expect(tax.locator('p-select[formControlName="taxRegime"]')).toContainText('Not registered under GST');
+        await expect(
+          tax.locator('select[formControlName="taxRegime"] option:checked'),
+        ).toHaveText('Not registered under GST');
         const series = tax.locator('input[formControlName="invoiceSeriesCode"]');
         await expect(series).toHaveValue('A');
         await expect(series).toBeDisabled();

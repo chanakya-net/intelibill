@@ -1,0 +1,53 @@
+<brn-dialog
+  [state]="open() ? 'open' : 'closed'"
+  [role]="role()"
+  [disableClose]="!dismissible() || busy()"
+  [closeOnOutsidePointerEvents]="dismissible() && !busy()"
+  [restoreFocus]="true"
+  autoFocus="first-tabbable"
+  (closed)="onDialogClosed()"
+>
+  <brn-dialog-overlay [class]="overlayBackdropClass()" />
+  <ng-template brnDialogContent [class]="overlayPaneClass()">
+    <div [class]="modalClass()">
+      <header class="ib-modal__header">
+        <div>
+          @if (eyebrow()) {
+            <p class="ib-eyebrow">{{ eyebrow() }}</p>
+          }
+          <h2 brnDialogTitle class="ib-modal__title">{{ title() }}</h2>
+          @if (subtitle()) {
+            <p brnDialogDescription class="ib-modal__subtitle">{{ subtitle() }}</p>
+          }
+        </div>
+        @if (dismissible()) {
+          <button
+            type="button"
+            class="ib-btn ib-btn--ghost ib-btn--icon"
+            [disabled]="busy()"
+            [attr.aria-label]="closeLabel()"
+            (click)="requestClose()"
+          >
+            <svg lucideX [size]="18" />
+          </button>
+        }
+      </header>
+
+      <div class="ib-modal__body">
+        <ng-content />
+      </div>
+
+      @if (showFooter()) {
+        <footer class="ib-modal__footer">
+          <ng-content select="[ibDialogFooter]" />
+        </footer>
+      }
+
+      @if (busy()) {
+        <div class="ib-modal__busy" aria-live="polite">
+          <span class="ib-spinner" role="status"></span>
+        </div>
+      }
+    </div>
+  </ng-template>
+</brn-dialog>

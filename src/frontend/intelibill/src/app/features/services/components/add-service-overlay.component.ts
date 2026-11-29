@@ -1,20 +1,25 @@
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { Component, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  OnInit,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { LucidePlus } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { ServiceService } from '../services/service.service';
-import { numericFieldPt } from './service-form-a11y';
 import { InputValidators } from '../../../shared/forms/input-validation';
 
 @Component({
@@ -23,24 +28,23 @@ import { InputValidators } from '../../../shared/forms/input-validation';
   imports: [
     DefinitionAccessNoticeComponent,
     ReactiveFormsModule,
-    ButtonModule,
-    CheckboxModule,
-    DialogModule,
-    InputNumberModule,
-    InputTextModule,
-    TextareaModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucidePlus,
     TranslocoPipe,
   ],
   templateUrl: './add-service-overlay.component.html',
   styleUrl: './add-service-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddServiceOverlayComponent implements OnInit {
   readonly definitionAccess = inject(OperatingAccessHintService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly serviceService = inject(ServiceService);
   private readonly inventoryService = inject(InventoryService);
-
-  readonly numericFieldPt = numericFieldPt;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = signal(false);
   readonly isLoadingHsn = signal(false);
@@ -60,6 +64,12 @@ export class AddServiceOverlayComponent implements OnInit {
     hsnCode: ['', InputValidators.hsnSacCode()],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
   ngOnInit(): void {
     this.serverError.set('');
   }
@@ -68,7 +78,6 @@ export class AddServiceOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -111,15 +120,20 @@ export class AddServiceOverlayComponent implements OnInit {
         taxIncluded: this.form.controls.taxIncluded.value,
         isActive: true,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.isSubmitting.set(false);
-          if (scope !== this.definitionAccess.scope()) return;
+          if (scope !== this.definitionAccess.scope()) {
+            return;
+          }
           this.saved.emit();
           this.closeRequested.emit();
         },
         error: (error: unknown) => {
-          this.serverError.set(this.definitionAccess.creationError(error, scope, 'services.saveFailed') ?? '');
+          this.serverError.set(
+            this.definitionAccess.creationError(error, scope, 'services.saveFailed') ?? '',
+          );
           this.isSubmitting.set(false);
         },
       });

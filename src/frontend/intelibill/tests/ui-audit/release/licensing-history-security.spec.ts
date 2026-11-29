@@ -93,7 +93,7 @@ test('an unconfirmed payment delivery remains bound to its original shop through
     }, session());
     await page.goto(origin + '/customers');
     const dialog = await openCustomer(page);
-    const amount = dialog.locator('[formcontrolname="amount"] input');
+    const amount = dialog.locator('input[formcontrolname="amount"]');
     await amount.fill('25');
     await amount.blur();
     await dialog.getByRole('button', { name: /Submit Payment$/ }).click();

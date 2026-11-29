@@ -95,8 +95,7 @@ test.describe('expenses', () => {
       await expect(resultRows).toContainText('Utilities');
       await search.fill('');
       await expect(resultRows).toHaveCount(3);
-      await page.locator('p-select[inputid="expenses-status-filter"]').click();
-      await page.getByRole('option', { name: 'Voided' }).click();
+      await page.locator('select#expenses-status-filter').selectOption({ label: 'Voided' });
       await expect(resultRows).toHaveCount(1);
       await expect(resultRows).toContainText('Utilities');
       await expect(resultRows).not.toContainText('Office Rent');
@@ -143,8 +142,7 @@ test.describe('expenses', () => {
     const mobile = testInfo.project.name === 'chromium-mobile';
     const rows = mobile ? page.locator('.expense-card') : page.locator('.desktop-table tbody tr');
     const chooseStatus = async (name: string) => {
-      await page.locator('p-select[inputid="expenses-status-filter"]').click();
-      await page.getByRole('option').filter({ hasText: name }).click();
+      await page.locator('select#expenses-status-filter').selectOption({ label: name });
     };
     const summary = (label: string) =>
       page
@@ -164,15 +162,13 @@ test.describe('expenses', () => {
     await expect(summary('Matching expenses')).toHaveText('21');
     await expect(rows).toHaveCount(20);
     await page
-      .locator('.pagination-controls p-button')
-      .filter({ has: page.locator('.pi-chevron-right') })
-      .locator('button')
-      .filter({ visible: true })
+      .locator('.ib-pagination__controls button')
+      .last()
       .click({ timeout: 3000 });
     await expect(rows).toHaveCount(1);
     expect(requests.at(-1)?.searchParams.get('page')).toBe('2');
     await rows.first().getByRole('button').click();
-    const correct = page.locator('app-correct-expense-overlay .overlay');
+    const correct = page.locator('.cdk-overlay-pane.correct-expense-dialog [role="dialog"]');
     await expect(correct).toBeVisible();
     await correct.locator('input[formcontrolname="paidTo"]').fill('Different Vendor');
     await correct.getByRole('button', { name: 'Correct Expense' }).click();
@@ -231,7 +227,7 @@ test.describe('expenses', () => {
       await openExpenses(page, {});
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.getByRole('button', { name: 'Record Expense' }).click();
-      const record = page.locator('app-record-expense-overlay .overlay');
+      const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await expect(record).toBeVisible();
       await assertOverlayFits(page, record);
       await record.getByRole('button', { name: 'Record Expense' }).click();
@@ -251,7 +247,7 @@ test.describe('expenses', () => {
         .filter({ hasText: 'Office Rent' })
         .getByRole('button')
         .click();
-      const correct = page.locator('app-correct-expense-overlay .overlay');
+      const correct = page.locator('.cdk-overlay-pane.correct-expense-dialog [role="dialog"]');
       await expect(correct).toBeVisible();
       await expect(correct.locator('input[formcontrolname="paidTo"]')).toHaveValue(
         'Bengaluru Property Holdings',
@@ -315,7 +311,7 @@ test.describe('expenses', () => {
 
       // Open record overlay and assert translated button label and validation text
       await page.getByRole('button', { name: expected.recordButton }).click();
-      const record = page.locator('app-record-expense-overlay .overlay');
+      const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await expect(record).toBeVisible();
       await record.getByRole('button', { name: expected.recordButton }).click();
       await expect(record.locator('.field-error').first()).toContainText(
@@ -346,20 +342,20 @@ test.describe('expenses', () => {
       await page.setViewportSize({ width: 1440, height: 900 });
 
       await page.locator('.expenses-hero__actions button').click();
-      const record = page.locator('app-record-expense-overlay .overlay');
+      const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await fillExpenseForm(page, record, 'Travel');
       await record.locator('button[type="submit"]').click();
       await expect(record).toBeVisible();
       await expect(record.locator('.error-message')).toHaveText(expectedError);
-      await record.locator('.close-button').click();
+      await record.locator('.ib-modal__header button').click();
 
       await page.locator('.desktop-table tbody tr').first().getByRole('button').click();
-      const correct = page.locator('app-correct-expense-overlay .overlay');
+      const correct = page.locator('.cdk-overlay-pane.correct-expense-dialog [role="dialog"]');
       await correct.locator('input[formcontrolname="paidTo"]').fill('Corrected recipient');
       await correct.locator('button[type="submit"]').click();
       await expect(correct).toBeVisible();
       await expect(correct.locator('.ib-overlay__error')).toHaveText(expectedError);
-      await correct.locator('.ib-overlay__close').click();
+      await correct.locator('.ib-modal__header button').click();
     }
   });
 
@@ -435,7 +431,7 @@ test.describe('expenses', () => {
         .getByRole('button')
         .first()
         .click();
-      const correct = page.locator('app-correct-expense-overlay .overlay');
+      const correct = page.locator('.cdk-overlay-pane.correct-expense-dialog [role="dialog"]');
       await expect(correct).toBeVisible();
 
       // Test 1: Invalid correction (clear required field and submit)
@@ -459,10 +455,10 @@ test.describe('expenses', () => {
         'Unable to save expense. Please try again.',
       );
       expect(postCallCount).toBe(1);
-      await correct.locator('.ib-overlay__close').click();
+      await correct.locator('.ib-modal__header button').click();
 
       await page.getByRole('button', { name: 'Record Expense' }).click();
-      const record = page.locator('app-record-expense-overlay .overlay');
+      const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await fillExpenseForm(page, record, 'Travel');
       await record.getByRole('button', { name: 'Record Expense' }).click();
       await expect(record).toBeVisible();
@@ -496,10 +492,10 @@ test.describe('expenses', () => {
         await expect(page.locator('.expenses-page')).toBeVisible();
         await assertNoHorizontalOverflow(page);
         await page.locator('.expenses-hero__actions').getByRole('button').click();
-        const overlay = page.locator('app-record-expense-overlay .overlay');
+        const overlay = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
         await expect(overlay).toBeVisible();
         await assertOverlayFits(page, overlay);
-        await overlay.locator('.close-button').click();
+        await overlay.locator('.ib-modal__header button').click();
       }
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
@@ -619,10 +615,8 @@ async function fillExpenseForm(
   overlay: import('@playwright/test').Locator,
   category: string,
 ): Promise<void> {
-  const categoryInput = overlay.locator('p-select input');
-  await categoryInput.fill(category);
-  await page.getByRole('option', { name: category, exact: true }).click();
-  await overlay.locator('p-inputnumber input').fill('1250');
+  await overlay.locator('input[formcontrolname="categoryName"]').fill(category);
+  await overlay.locator('input[formcontrolname="amount"]').fill('1250');
   await overlay.locator('input[formcontrolname="paidTo"]').fill('Travel Partner');
   await overlay.locator('textarea[formcontrolname="description"]').fill('Client visit');
 }
@@ -631,7 +625,7 @@ async function assertOverlayFits(
   page: Page,
   overlay: import('@playwright/test').Locator,
 ): Promise<void> {
-  const bounds = await overlay.locator('.overlay-card').evaluate((element) => {
+  const bounds = await overlay.locator('.ib-modal').evaluate((element) => {
     const box = element.getBoundingClientRect();
     return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
   });

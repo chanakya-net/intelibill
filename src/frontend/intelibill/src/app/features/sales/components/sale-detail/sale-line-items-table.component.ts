@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+
 import type { SaleItemDto } from '../../services/sale.models';
 
 @Component({
   selector: 'app-sale-line-items-table',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, TranslocoPipe],
   templateUrl: './sale-line-items-table.component.html',
   styleUrl: './sale-line-items-table.component.scss',
@@ -18,8 +20,7 @@ export class SaleLineItemsTableComponent {
   @Input() totalTaxAmount: number | null = null;
 
   protected get inferredTaxIncludedForMissingItems(): boolean {
-    const hasItems = this.items.length > 0;
-    if (!hasItems) {
+    if (this.items.length === 0) {
       return true;
     }
 
@@ -40,9 +41,7 @@ export class SaleLineItemsTableComponent {
       (sum, item) => sum + this.getLineTaxAmountForMode(item, false),
       0,
     );
-    const includedDelta = Math.abs(includedTaxTotal - totalTax);
-    const excludedDelta = Math.abs(excludedTaxTotal - totalTax);
-    return includedDelta <= excludedDelta;
+    return Math.abs(includedTaxTotal - totalTax) <= Math.abs(excludedTaxTotal - totalTax);
   }
 
   getUnitSubtotal(item: SaleItemDto): number {

@@ -1,61 +1,48 @@
-import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
-import { computed, inject, input, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ViewChild } from '@angular/core';
-import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-
-import type { MakePaymentRequest } from '../../services/supplier-ledger.service';
 import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../../shared/primeng-pt.config';
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  ViewChild,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IbButtonDirective, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+
 import {
   PaymentSettlementPreviewService,
   canSubmitPayment,
   shopPaymentDate,
 } from '../../../../core/services/payment-settlement-preview.service';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import {
-  parseDateOnlyAsLocalDate,
-  formatLocalIsoDate,
-} from '../../../../shared/utils/date-time.util';
+import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared/utils/date-time.util';
+import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
+import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
+import type { MakePaymentRequest } from '../../services/supplier-ledger.service';
 
 @Component({
   selector: 'app-supplier-payment-form',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    TillPendingActionsComponent,
-    TillPostingFieldsComponent,
-    ButtonModule,
-    DatePickerModule,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
-    InputTextModule,
-    LocaleMoneyPipe,
-    ProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
+    LocaleMoneyPipe,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    TillPendingActionsComponent,
+    TillPostingFieldsComponent,
   ],
   templateUrl: './supplier-payment-form.component.html',
   styleUrl: './supplier-payment-form.component.scss',
 })
 export class SupplierPaymentFormComponent {
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
-
   readonly targetId = input('');
   readonly submitting = input(false);
   readonly serverError = input<string | null>(null);
@@ -67,11 +54,7 @@ export class SupplierPaymentFormComponent {
   @ViewChild(TillPostingFieldsComponent) tillFields!: TillPostingFieldsComponent;
   readonly tillError = signal('');
   readonly tillLocked = signal(false);
-  onTillLocked(locked: boolean) {
-    this.tillLocked.set(locked);
-    if (locked) this.form.disable({ emitEvent: false });
-    else this.form.enable({ emitEvent: false });
-  }
+
   readonly form = new FormGroup({
     amount: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
     paymentDate: new FormControl<Date>(parseDateOnlyAsLocalDate(shopPaymentDate()), {
@@ -91,6 +74,7 @@ export class SupplierPaymentFormComponent {
     initialValue: this.form.controls.paymentDate.value,
   });
   private readonly refresh = signal(0);
+
   readonly settlementPreview = inject(PaymentSettlementPreviewService).watch(
     'Supplier',
     this.targetId,
@@ -112,6 +96,37 @@ export class SupplierPaymentFormComponent {
     canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
   );
 
+  paymentDateInputValue(): string {
+    const value = this.form.controls.paymentDate.value as Date | string | null;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return formatLocalIsoDate(value);
+    }
+    return typeof value === 'string' ? value : '';
+  }
+
+  maxDateInputValue(): string | null {
+    return this.maxDate instanceof Date && !Number.isNaN(this.maxDate.getTime())
+      ? formatLocalIsoDate(this.maxDate)
+      : null;
+  }
+
+  onPaymentDateInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.form.controls.paymentDate.setValue(
+      raw ? parseDateOnlyAsLocalDate(raw) : (null as unknown as Date),
+    );
+    this.form.controls.paymentDate.markAsDirty();
+  }
+
+  onTillLocked(locked: boolean): void {
+    this.tillLocked.set(locked);
+    if (locked) {
+      this.form.disable({ emitEvent: false });
+    } else {
+      this.form.enable({ emitEvent: false });
+    }
+  }
+
   refreshSettlementPreview(): void {
     this.refresh.update((revision) => revision + 1);
   }
@@ -131,21 +146,23 @@ export class SupplierPaymentFormComponent {
       this.form.markAllAsTouched();
       return;
     }
-
-    if (!this.paymentAllowed()) return;
+    if (!this.paymentAllowed()) {
+      return;
+    }
 
     const paymentDate = this.form.controls.paymentDate.value;
-
     let tillFields;
     try {
-      const { tenderLine: expenseOnlyTender, ...paymentFields } = this.tillFields.fields(
+      const { tenderLine: _expenseOnlyTender, ...paymentFields } = this.tillFields.fields(
         this.form.controls.amount.value!,
       );
+      void _expenseOnlyTender;
       tillFields = paymentFields;
     } catch {
       this.tillError.set('tills.evidenceRequired');
       return;
     }
+
     this.paymentSubmitted.emit({
       ...tillFields,
       amount: this.form.controls.amount.value!,

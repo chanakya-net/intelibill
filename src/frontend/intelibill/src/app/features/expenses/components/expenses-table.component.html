@@ -11,50 +11,49 @@
             >
               {{ categoryInitials(expense.categoryName) }}
             </span>
-            <span>
+            <span class="expense-card__copy">
               <strong>{{ expense.categoryName }}</strong>
               <em>{{ expense.paidTo }}</em>
-              <small>{{
-                'expenses.treatment.' + (expense.treatment ?? 'Unclassified') | transloco
-              }}</small>
+              <small>
+                {{ 'expenses.treatment.' + (expense.treatment ?? 'Unclassified') | transloco }}
+              </small>
             </span>
           </div>
 
-          <span
-            class="status-badge"
-            [class.status-badge--voided]="expense.isVoided"
-            [class.status-badge--active]="!expense.isVoided"
-          >
-            <span class="status-dot"></span>
+          <ib-tag [tone]="expense.isVoided ? 'danger' : 'success'" [dot]="true">
             {{ (expense.isVoided ? 'expenses.voided' : 'expenses.active') | transloco }}
-          </span>
+          </ib-tag>
         </header>
 
         <div class="expense-card__metrics">
           <div>
             <span>{{ 'expenses.amount' | transloco }}</span>
-            <strong>{{ expense.amount | localeMoney }}</strong>
+            <strong class="ib-num">{{ expense.amount | localeMoney }}</strong>
           </div>
           <div>
             <span>{{ 'expenses.expenseDate' | transloco }}</span>
-            <strong>{{
-              expense.expenseDate.length === 10
-                ? (expense.expenseDate | localeBusinessDate)
-                : (expense.expenseDate | localeInstant)
-            }}</strong>
+            <strong class="ib-num">
+              {{
+                expense.expenseDate.length === 10
+                  ? (expense.expenseDate | localeBusinessDate)
+                  : (expense.expenseDate | localeInstant)
+              }}
+            </strong>
           </div>
         </div>
 
         @if (canManageExpenses && !expense.isVoided) {
           <footer class="expense-card__actions">
-            <p-button
+            <button
               type="button"
-              [label]="'expenses.correctShort' | transloco"
-              icon="pi pi-pencil"
-              severity="secondary"
-              [outlined]="true"
+              ibButton
+              variant="secondary"
+              size="sm"
               (click)="onCorrectExpense(expense.id)"
-            />
+            >
+              <svg lucidePencil [size]="14" aria-hidden="true" />
+              <span>{{ 'expenses.correctShort' | transloco }}</span>
+            </button>
           </footer>
         }
       </article>
@@ -62,124 +61,114 @@
 
     @if (tableExpenses.length === 0) {
       <div class="mobile-empty-state">
-        <h2>{{ 'expenses.noExpenses' | transloco }}</h2>
-        <p>{{ 'expenses.noExpensesDescription' | transloco }}</p>
+        <ib-empty-state
+          class="empty-state"
+          [icon]="emptyIcon"
+          [title]="'expenses.noExpenses' | transloco"
+          [description]="'expenses.noExpensesDescription' | transloco"
+        />
       </div>
     }
   </div>
 
-  <div class="expenses-table-card desktop-table">
-    <p-table
-      [value]="tableExpenses"
-      [scrollable]="true"
-      scrollHeight="calc(100vh - 320px)"
-      class="p-datatable-sm"
-    >
-      <ng-template pTemplate="header">
-        <tr>
-          <th>{{ 'expenses.category' | transloco }}</th>
-          <th>{{ 'expenses.paidTo' | transloco }}</th>
-          <th>{{ 'expenses.amount' | transloco }}</th>
-          <th>{{ 'expenses.expenseDate' | transloco }}</th>
-          <th>{{ 'expenses.status' | transloco }}</th>
-          @if (canManageExpenses) {
-            <th>{{ 'common.actions' | transloco }}</th>
-          }
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-expense>
-        <tr [class.expense-row--voided]="expense.isVoided">
-          <td>
-            <div class="expense-name-cell">
-              <span
-                class="expense-name-cell__avatar"
-                [style.background-color]="categoryAvatarColor(expense.categoryName)"
-                aria-hidden="true"
-              >
-                {{ categoryInitials(expense.categoryName) }}
-              </span>
-              <strong>{{ expense.categoryName }}</strong>
-            </div>
-          </td>
-          <td>
-            {{ expense.paidTo }}<br /><small>{{
-              'expenses.treatment.' + (expense.treatment ?? 'Unclassified') | transloco
-            }}</small>
-          </td>
-          <td class="money">
-            {{ expense.amount | localeMoney }}
-          </td>
-          <td>
-            {{
-              expense.expenseDate.length === 10
-                ? (expense.expenseDate | localeBusinessDate)
-                : (expense.expenseDate | localeInstant)
-            }}
-          </td>
-          <td>
-            <span
-              class="status-badge"
-              [class.status-badge--voided]="expense.isVoided"
-              [class.status-badge--active]="!expense.isVoided"
-            >
-              <span class="status-dot"></span>
-              {{ (expense.isVoided ? 'expenses.voided' : 'expenses.active') | transloco }}
-            </span>
-          </td>
-          @if (canManageExpenses) {
-            <td>
-              @if (!expense.isVoided) {
-                <p-button
-                  type="button"
-                  [label]="'expenses.correctShort' | transloco"
-                  icon="pi pi-pencil"
-                  size="small"
-                  severity="secondary"
-                  (click)="onCorrectExpense(expense.id)"
-                />
+  <div class="ib-table-wrap desktop-table">
+    @if (tableExpenses.length === 0) {
+      <ib-empty-state
+        class="empty-state"
+        [icon]="emptyIcon"
+        [title]="'expenses.noExpenses' | transloco"
+        [description]="'expenses.noExpensesDescription' | transloco"
+      />
+    } @else {
+      <table class="ib-table">
+        <thead>
+          <tr>
+            <th>{{ 'expenses.category' | transloco }}</th>
+            <th>{{ 'expenses.paidTo' | transloco }}</th>
+            <th class="ib-table__num">{{ 'expenses.amount' | transloco }}</th>
+            <th>{{ 'expenses.expenseDate' | transloco }}</th>
+            <th>{{ 'expenses.status' | transloco }}</th>
+            @if (canManageExpenses) {
+              <th>{{ 'common.actions' | transloco }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (expense of tableExpenses; track expense.id) {
+            <tr [class.expense-row--voided]="expense.isVoided">
+              <td>
+                <div class="expense-name-cell">
+                  <span
+                    class="expense-name-cell__avatar"
+                    [style.background-color]="categoryAvatarColor(expense.categoryName)"
+                    aria-hidden="true"
+                  >
+                    {{ categoryInitials(expense.categoryName) }}
+                  </span>
+                  <strong>{{ expense.categoryName }}</strong>
+                </div>
+              </td>
+              <td>
+                <span class="expense-payee">{{ expense.paidTo }}</span>
+                <small class="expense-treatment">
+                  {{ 'expenses.treatment.' + (expense.treatment ?? 'Unclassified') | transloco }}
+                </small>
+              </td>
+              <td class="ib-table__num expense-amount">
+                {{ expense.amount | localeMoney }}
+              </td>
+              <td class="ib-num">
+                {{
+                  expense.expenseDate.length === 10
+                    ? (expense.expenseDate | localeBusinessDate)
+                    : (expense.expenseDate | localeInstant)
+                }}
+              </td>
+              <td>
+                <ib-tag [tone]="expense.isVoided ? 'danger' : 'success'" [dot]="true">
+                  {{ (expense.isVoided ? 'expenses.voided' : 'expenses.active') | transloco }}
+                </ib-tag>
+              </td>
+              @if (canManageExpenses) {
+                <td>
+                  @if (!expense.isVoided) {
+                    <button
+                      type="button"
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      (click)="onCorrectExpense(expense.id)"
+                    >
+                      <svg lucidePencil [size]="14" aria-hidden="true" />
+                      <span>{{ 'expenses.correctShort' | transloco }}</span>
+                    </button>
+                  }
+                </td>
               }
-            </td>
+            </tr>
           }
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr>
-          <td [attr.colspan]="canManageExpenses ? 6 : 5">
-            <div class="empty-state">
-              <h2>{{ 'expenses.noExpenses' | transloco }}</h2>
-              <p>{{ 'expenses.noExpensesDescription' | transloco }}</p>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
-  </div>
-  <div class="table-footer">
-    <span>{{
-      'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows }
-    }}</span>
-    @if (showPagination) {
-      <div class="pagination-controls">
-        <p-button
-          icon="pi pi-chevron-left"
-          [ariaLabel]="'expenses.previousPage' | transloco"
-          [disabled]="currentPage <= 1"
-          (click)="onPageChange(currentPage - 1)"
-          severity="secondary"
-          [text]="true"
-        />
-        <span class="page-info">
-          {{ 'expenses.pageInfo' | transloco: { currentPage, totalPages } }}
-        </span>
-        <p-button
-          icon="pi pi-chevron-right"
-          [ariaLabel]="'expenses.nextPage' | transloco"
-          [disabled]="currentPage >= totalPages"
-          (click)="onPageChange(currentPage + 1)"
-          severity="secondary"
-          [text]="true"
-        />
-      </div>
+        </tbody>
+      </table>
     }
   </div>
+
+  @if (showPagination) {
+    <ib-pagination
+      [page]="currentPage"
+      [pageSize]="pageSize"
+      [total]="totalRows"
+      [summaryText]="
+        'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows }
+      "
+      [prevLabel]="'expenses.previousPage' | transloco"
+      [nextLabel]="'expenses.nextPage' | transloco"
+      (pageChange)="onPageChange($event)"
+    />
+  } @else {
+    <div class="expenses-table-footer">
+      <span class="ib-num">
+        {{ 'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows } }}
+      </span>
+    </div>
+  }
 </section>

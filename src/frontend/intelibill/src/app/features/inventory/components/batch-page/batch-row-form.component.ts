@@ -1,18 +1,23 @@
-import { Component, EventEmitter, inject, Input, Output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { IbAutocompleteComponent, IbButtonDirective } from '@intelibill/ui';
+import { LucideMinus, LucidePlus } from '@lucide/angular';
+import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 
 import { InventoryInboundDraftRow } from '../../../../core/storage/inventory-draft-indexeddb.service';
-import { InventoryBarcodeFieldComponent } from '../barcode-field.component';
+import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from '../barcode-field.component';
 import { BatchHsnPickerDialogComponent } from './batch-hsn-picker-dialog.component';
 import { BatchRowFormStateService } from '../../services/batch-row-form-state.service';
 
@@ -20,27 +25,29 @@ import { BatchRowFormStateService } from '../../services/batch-row-form-state.se
   selector: 'app-batch-row-form',
   standalone: true,
   imports: [
+    BrnCollapsible,
+    BrnCollapsibleContent,
+    BrnCollapsibleTrigger,
     FormsModule,
     ReactiveFormsModule,
+    IbAutocompleteComponent,
+    IbButtonDirective,
+    LucideMinus,
+    LucidePlus,
     TranslocoPipe,
-    AutoCompleteModule,
-    ButtonModule,
-    InputGroupModule,
-    InputGroupAddonModule,
-    InputNumberModule,
-    InputTextModule,
-    SelectModule,
-    TextareaModule,
-    ProgressSpinnerModule,
     InventoryBarcodeFieldComponent,
     BatchHsnPickerDialogComponent,
   ],
   templateUrl: './batch-row-form.component.html',
+  styleUrl: './batch-row-form.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BatchRowFormComponent {
   readonly state = inject(BatchRowFormStateService);
-  readonly form = this.state.form;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
+  readonly form = this.state.form;
   readonly optionalDetailsExpanded = signal(false);
   readonly pricingGuardVisible = signal(false);
   readonly barcodeReplaceConfirmVisible = signal(false);
@@ -52,6 +59,16 @@ export class BatchRowFormComponent {
   @Output() readonly rowAdded = new EventEmitter<InventoryInboundDraftRow>();
   @Output() readonly scannerRequested = new EventEmitter<void>();
   @Output() readonly scanRequested = new EventEmitter<void>();
+
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
+  onOptionalDetailsExpandedChange(expanded: boolean): void {
+    this.optionalDetailsExpanded.set(expanded);
+  }
 
   toggleOptionalDetails(): void {
     this.optionalDetailsExpanded.update((value) => !value);
@@ -91,7 +108,9 @@ export class BatchRowFormComponent {
   }
 
   tryAddRow(): boolean {
-    if (!this.canSubmit()) return false;
+    if (!this.canSubmit()) {
+      return false;
+    }
     if (this.hasMissingRequiredPricing()) {
       this.showPricingReviewRequired();
       return false;
@@ -124,9 +143,13 @@ export class BatchRowFormComponent {
   }
 
   async handleBarcode(barcode: string): Promise<'added' | 'review'> {
-    if (!this.canSubmit()) return 'review';
+    if (!this.canSubmit()) {
+      return 'review';
+    }
     const scanResult = await this.state.prepareScannedRow(barcode);
-    if (!this.canSubmit()) return 'review';
+    if (!this.canSubmit()) {
+      return 'review';
+    }
     if (scanResult.status !== 'added') {
       if (scanResult.status === 'missingPricing') {
         this.showPricingReviewRequired();
@@ -142,15 +165,47 @@ export class BatchRowFormComponent {
     return 'added';
   }
 
-  onNameFilter(event: AutoCompleteCompleteEvent): void {
+  onNameInput(event: Event): void {
+    const query = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.onNameFilter({ query });
+  }
+
+  onNameFocus(): void {
+    this.onNameFilter({ query: this.form.controls.itemName.value });
+  }
+
+  onNameBlur(): void {
+    this.state.onItemNameBlur();
+  }
+
+  onNameSuggestionPick(name: string): void {
+    this.form.controls.itemName.setValue(name);
+    this.state.onNameSelected(name);
+  }
+
+  onSupplierInput(event: Event): void {
+    const query = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.onSupplierFilter({ query });
+  }
+
+  onSupplierFocus(): void {
+    this.onSupplierFilter({ query: this.form.controls.supplierName.value });
+  }
+
+  onSupplierSuggestionPick(supplier: string): void {
+    this.form.controls.supplierName.setValue(supplier);
+    this.state.onSupplierSelected(supplier);
+  }
+
+  onNameFilter(event: BarcodeFilterEvent): void {
     this.state.onFilterName(event);
   }
 
-  onBarcodeFilter(event: AutoCompleteCompleteEvent): void {
+  onBarcodeFilter(event: BarcodeFilterEvent): void {
     this.state.onFilterBarcode(event);
   }
 
-  onSupplierFilter(event: AutoCompleteCompleteEvent): void {
+  onSupplierFilter(event: BarcodeFilterEvent): void {
     this.state.onFilterSupplier(event);
   }
 

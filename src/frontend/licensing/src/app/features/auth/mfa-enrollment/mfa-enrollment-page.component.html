@@ -26,7 +26,7 @@
               placeholder="000000" pattern="[0-9]{6}" maxlength="6" required />
           </div>
           <div class="adm-actions">
-            <button pButton type="submit" [disabled]="busy()">Verify authenticator</button>
+            <button ibButton variant="primary" type="submit" [disabled]="busy()">Verify authenticator</button>
           </div>
         </form>
       }
@@ -47,7 +47,7 @@
             }
           </ul>
           <div class="adm-actions">
-            <button pButton type="button" (click)="dismissCodes()">I saved my codes</button>
+            <button ibButton variant="primary" type="button" (click)="dismissCodes()">I saved my codes</button>
           </div>
         } @else {
           <div class="adm-actions">

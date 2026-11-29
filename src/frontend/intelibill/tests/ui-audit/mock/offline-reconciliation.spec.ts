@@ -86,10 +86,10 @@ test.describe('offline-reconciliation', () => {
       await page.locator('.case-status-filter').getByRole('button', { name: 'Open', exact: true }).click();
       await openResponse;
       const pageTwo = waitForList(page, 'open', '2');
-      await page.locator('.cases-paginator .p-paginator-next').click();
+      await page.locator('.cases-paginator .ib-pagination__controls button').last().click();
       await pageTwo;
       await expect(page.locator('.cases-table')).toContainText('OFF-PAGE-TWO-ONLY');
-      await page.locator('.cases-paginator .p-paginator-first').click();
+      await page.locator('.cases-paginator .ib-pagination__controls button').first().click();
       await expect(page.locator('.case-row')).toHaveCount(3);
 
       // A held local invoice opens its own server case.
@@ -103,8 +103,9 @@ test.describe('offline-reconciliation', () => {
       await expect(detail.locator('.event-list')).toContainText('Asked the cashier for the paper copy');
       await expect(detail.locator('.linked-sale a')).toHaveAttribute('href', '/sales/sale-linked-001/print');
 
-      await detail.locator('.resolve-action-select').click();
-      await page.getByRole('option', { name: 'Link to an existing sale' }).click();
+      await detail
+        .locator('select.resolve-action-select')
+        .selectOption({ label: 'Link to an existing sale' });
       await expect(detail.locator('.linked-operation-input')).toBeVisible();
       await detail.locator('.resolve-submit-btn').click();
       await expect(detail.locator('.field-error')).toHaveCount(2);
@@ -185,7 +186,7 @@ test.describe('offline-reconciliation', () => {
     try {
       await installConsoleScenario(page, { listState: 'loading' });
       await page.goto('/sales/offline-reconciliation');
-      await expect(page.locator('.cases-table p-skeleton').first()).toBeVisible();
+      await expect(page.locator('.cases-table .ib-skeleton').first()).toBeVisible();
       await expect(page.locator('button.refresh-cases-btn')).toBeDisabled();
       await expect(page.locator('.case-row')).toHaveCount(3);
 
@@ -514,10 +515,11 @@ test.describe('offline-reconciliation', () => {
       await expect(detail).not.toContainText('signedPermit');
       await expect(detail.locator('input[name="invoiceNumber"], input[name="soldAt"]')).toHaveCount(0);
 
-      await detail.locator('.resolve-action-select').click();
-      await expect(page.getByRole('option')).toHaveCount(1);
-      await expect(page.getByRole('option', { name: 'Escalate' })).toBeVisible();
-      await page.keyboard.press('Escape');
+      const actionOptions = detail.locator(
+        'select.resolve-action-select option:not([value$="null"])',
+      );
+      await expect(actionOptions).toHaveCount(1);
+      await expect(actionOptions).toHaveText('Escalate');
 
       if (screenshotDir) {
         await page.screenshot({
@@ -536,8 +538,9 @@ test.describe('offline-reconciliation', () => {
         'Original historical proof verified; posting under the original number is available',
       );
 
-      await detail.locator('.resolve-action-select').click();
-      await page.getByRole('option', { name: 'Post under the original invoice number' }).click();
+      await detail
+        .locator('select.resolve-action-select')
+        .selectOption({ label: 'Post under the original invoice number' });
       await detail.locator('.resolve-reason').fill('Archived signing key restored; original proof verified.');
 
       const conflict = page.waitForResponse((r) => r.url().endsWith('/case-p0505-retry/resolve'));
@@ -568,10 +571,14 @@ test.describe('offline-reconciliation', () => {
       await expect(detail.locator('.licence-history-outcome')).toContainText(
         'Matching posted sale found; linking is available',
       );
-      await detail.locator('.resolve-action-select').click();
-      await page.getByRole('option', { name: 'Link to an existing sale' }).click();
-      await detail.locator('.linked-operation-select').click();
-      await page.getByRole('option', { name: /Invoice A\/2627\/000905/ }).click();
+      await detail
+        .locator('select.resolve-action-select')
+        .selectOption({ label: 'Link to an existing sale' });
+      const linkedSelect = detail.locator('select.linked-operation-select');
+      const matchingLinkedOption = await linkedSelect
+        .locator('option', { hasText: /Invoice A\/2627\/000905/ })
+        .getAttribute('value');
+      await linkedSelect.selectOption(matchingLinkedOption!);
       await detail.locator('.resolve-reason').fill('Matched exact posted offline sale.');
       const okLink = page.waitForResponse((r) => r.url().endsWith('/case-p0505-link/resolve'));
       await detail.locator('.resolve-submit-btn').click();
@@ -642,10 +649,11 @@ test.describe('offline-reconciliation', () => {
       await expect(page.locator('.import-box')).toHaveCount(0);
       await page.locator('.case-row').first().locator('.case-open-btn').click();
       await expect(page.locator('.case-detail .licence-history')).toBeVisible();
-      await page.locator('.case-detail .resolve-action-select').click();
-      await expect(page.getByRole('option')).toHaveCount(1);
-      await expect(page.getByRole('option', { name: 'Escalate' })).toBeVisible();
-      await page.keyboard.press('Escape');
+      const staffActionOptions = page.locator(
+        '.case-detail select.resolve-action-select option:not([value$="null"])',
+      );
+      await expect(staffActionOptions).toHaveCount(1);
+      await expect(staffActionOptions).toHaveText('Escalate');
 
       // All 9 locales render translated licence history evidence without raw keys, raw codes, or overflow.
       for (const locale of SUPPORTED_LANGUAGES) {

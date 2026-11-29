@@ -1,7 +1,7 @@
 import { signal, Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 
 import { CreateShopOverlayComponent } from './create-shop-overlay.component';
@@ -184,14 +184,14 @@ describe('CreateShopOverlayComponent', () => {
     component.shopForm.patchValue({ stateCode: '27', taxRegime: 'Regular', gstNumber: '27AAPFU0939F1ZV' });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#create-shop-einvoice')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] #create-shop-einvoice')).not.toBeNull();
     component.submit();
     expect(component.shopForm.hasError('eInvoiceStatusRequired')).toBe(true);
     expect(createDispatched()).toBe(false);
 
     component.shopForm.patchValue({ taxRegime: 'Composition' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#create-shop-einvoice')).toBeNull();
+    expect(document.querySelector('[role="dialog"] #create-shop-einvoice')).toBeNull();
     component.submit();
     expect(createDispatched()).toBe(true);
   });

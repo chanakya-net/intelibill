@@ -1,7 +1,8 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <p class="ib-eyebrow">Finance Reconciliation</p>
     <h1 class="ib-page-title">{{ 'resolution.paymentReview.title' | transloco }}</h1>
@@ -19,7 +20,7 @@
           <label for="review-account">{{ 'resolution.common.accountId' | transloco }}</label>
           <input id="review-account" #accountInput [value]="account()" placeholder="00000000-0000-0000-0000-000000000000" required />
         </div>
-        <button pButton type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
+        <button ibButton variant="primary" type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
       </div>
     </form>
 
@@ -64,7 +65,7 @@
         </div>
         @if (nextCase()) {
           <div class="adm-actions">
-            <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="nextCases()">Load more cases</button>
+            <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="nextCases()">Load more cases</button>
           </div>
         }
       </section>
@@ -72,7 +73,8 @@
 
     @if (detail(); as view) {
       <a class="adm-back-link" [routerLink]="[]" [queryParams]="{ account: account(), order: order() || null }">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i>Back to payment cases
+        <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+        <span>Back to payment cases</span>
       </a>
 
       <section class="ib-panel" aria-labelledby="evidence-heading">
@@ -112,7 +114,7 @@
           </ul>
           @if (view.shops.nextCursor) {
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="nextShops()">Load more shops</button>
+              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="nextShops()">Load more shops</button>
             </div>
           }
         </div>
@@ -123,7 +125,10 @@
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="decision-heading">Finance decision</h2>
           </div>
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="restore()">{{ 'resolution.paymentReview.refreshCase' | transloco }}</button>
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="restore()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            <span>{{ 'resolution.paymentReview.refreshCase' | transloco }}</span>
+          </button>
         </div>
 
         @if (view.decision; as decision) {
@@ -140,8 +145,8 @@
           <div class="adm-subcard">
             <p class="adm-callout adm-callout--warn" data-testid="review-operation">{{ 'resolution.documents.operation' | transloco }} <code>{{ original.operationKey }}</code></p>
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="retry(true)">{{ 'resolution.paymentReview.checkOriginal' | transloco }}</button>
-              <button pButton type="button" [disabled]="busy()" (click)="retry(false)">{{ 'resolution.paymentReview.retryOriginal' | transloco }}</button>
+              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="retry(true)">{{ 'resolution.paymentReview.checkOriginal' | transloco }}</button>
+              <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry(false)">{{ 'resolution.paymentReview.retryOriginal' | transloco }}</button>
             </div>
           </div>
         } @else if (!view.decision) {
@@ -172,7 +177,7 @@
               <input id="review-evidence" name="evidence" maxlength="400" required />
             </div>
             <div class="adm-actions">
-              <button pButton type="submit" [disabled]="busy() || !ready()">{{ 'resolution.paymentReview.recordDecision' | transloco }}</button>
+              <button ibButton variant="primary" type="submit" [disabled]="busy() || !ready()">{{ 'resolution.paymentReview.recordDecision' | transloco }}</button>
             </div>
           </form>
         }

@@ -23,7 +23,7 @@ test.describe('bank-accounts', () => {
     const collector = collectBrowserFailures(page);
     try {
       await openBankAccounts(page);
-      await expect(page.locator('p-table')).toBeVisible();
+      await expect(page.locator('table.ib-table')).toBeVisible();
       await expect(page.locator('tbody tr')).toHaveCount(2);
       await expect(page.locator('tbody')).toContainText('HDFC Bank');
       await expect(page.locator('tbody')).toContainText('1234567890123456');
@@ -92,7 +92,7 @@ test.describe('bank-accounts', () => {
     try {
       await openBankAccounts(page);
       await page.getByRole('button', { name: /add bank account/i }).click();
-      const overlay = page.locator('app-manage-bank-account-overlay .ib-overlay');
+      const overlay = page.locator('.cdk-overlay-pane.manage-bank-account-dialog [role="dialog"]');
       await expect(overlay).toBeVisible();
       await expect(overlay.locator('app-bank-account-form')).toBeVisible();
 
@@ -181,18 +181,18 @@ test.describe('bank-accounts', () => {
         ]) {
           await page.setViewportSize(viewport);
           await visitBankAccounts(page);
-          const overlay = page.locator('app-manage-bank-account-overlay .ib-overlay');
+          const overlay = page.locator('.cdk-overlay-pane.manage-bank-account-dialog [role="dialog"]');
           await page.locator('.page-header button').click();
           await expect(overlay).toBeVisible();
           await assertOverlayFits(page, overlay);
-          await overlay.locator('.ib-overlay__close').click();
+          await overlay.locator('.ib-modal__header button').click();
           await page.locator('tbody tr').first().locator('button').first().click();
           await expect(overlay).toBeVisible();
           await expect(overlay.locator('input[formControlName="bankName"]')).toHaveValue(
             LONG_ACCOUNT.bankName,
           );
           await assertOverlayFits(page, overlay);
-          await overlay.locator('.ib-overlay__close').click();
+          await overlay.locator('.ib-modal__header button').click();
         }
       }
       assertNoUnexpectedBrowserFailures(collector.failures);
@@ -224,8 +224,7 @@ async function fillAccountForm(
   await overlay
     .locator('input[formControlName="accountHolderName"]')
     .fill(values.accountHolderName);
-  await overlay.locator('p-select').click();
-  await page.getByRole('option', { name: 'Savings' }).click();
+  await overlay.locator('select[formControlName="accountType"]').selectOption({ label: 'Savings' });
 }
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
@@ -239,7 +238,7 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
 }
 
 async function assertOverlayFits(page: Page, overlay: Locator): Promise<void> {
-  const bounds = await overlay.locator('.ib-overlay__card').evaluate((element) => {
+  const bounds = await overlay.locator('.ib-modal').evaluate((element) => {
     const box = element.getBoundingClientRect();
     return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
   });

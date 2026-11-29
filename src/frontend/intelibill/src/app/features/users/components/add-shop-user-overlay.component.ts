@@ -1,17 +1,25 @@
-import { Component, EventEmitter, OnInit, Output, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
+  computed,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideSend } from '@lucide/angular';
 import { Store } from '@ngrx/store';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { RootState } from '../../../core/state/app.state';
+import { InputValidators } from '../../../shared/forms/input-validation';
 import { UsersActions } from '../state/users.actions';
 import { selectUsersErrorMessage, selectUsersSubmitting } from '../state/users.selectors';
-import { InputValidators } from '../../../shared/forms/input-validation';
 
 /**
  * Invites someone to the active shop. The owner chooses an address and a role and nothing else:
@@ -21,13 +29,8 @@ import { InputValidators } from '../../../shared/forms/input-validation';
 @Component({
   selector: 'app-add-shop-user-overlay',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    InputTextModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    TranslocoPipe,
-  ],
+  imports: [ReactiveFormsModule, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent, LucideSend, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './add-shop-user-overlay.component.html',
   styleUrl: './add-shop-user-overlay.component.scss',
 })
@@ -35,11 +38,11 @@ export class AddShopUserOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
   private readonly authService = inject(AuthService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = this.store.selectSignal(selectUsersSubmitting);
   readonly serverError = this.store.selectSignal(selectUsersErrorMessage);
 
-  /** Invitations are issued for the shop the owner is currently working in. */
   readonly activeShopId = computed(() => this.authService.session()?.activeShopId ?? null);
   readonly activeShopName = computed(() => {
     const session = this.authService.session();
@@ -53,6 +56,10 @@ export class AddShopUserOverlayComponent implements OnInit {
     role: ['Manager' as 'Manager' | 'Staff', [Validators.required]],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed()).subscribe(() => this.cdr.markForCheck());
+  }
+
   ngOnInit(): void {
     this.store.dispatch(UsersActions.clearError());
     this.store.dispatch(UsersActions.clearMutationStatus());
@@ -62,7 +69,6 @@ export class AddShopUserOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -70,12 +76,10 @@ export class AddShopUserOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-
     const shopId = this.activeShopId();
     if (!shopId) {
       return;
@@ -83,7 +87,6 @@ export class AddShopUserOverlayComponent implements OnInit {
 
     this.store.dispatch(UsersActions.clearError());
     this.store.dispatch(UsersActions.clearMutationStatus());
-
     this.store.dispatch(
       UsersActions.inviteMemberRequested({
         shopId,

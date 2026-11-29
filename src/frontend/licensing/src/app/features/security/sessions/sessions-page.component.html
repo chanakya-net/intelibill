@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Provider Console</span>
     </a>
     <p class="ib-eyebrow">Session Security</p>
     <h1 class="ib-page-title">Device sessions</h1>
@@ -15,7 +16,7 @@
     @if (error()) {
       <p class="ib-error-banner" role="alert">{{ error() }}</p>
       @if (!page()) {
-        <div class="adm-actions"><button pButton type="button" (click)="load(index())">Try again</button></div>
+        <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="load(index())">Try again</button></div>
       }
     }
     @if (loading()) {
@@ -46,7 +47,7 @@
 
           @if (isCurrent) {
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" (click)="session.signOut()">Sign out this device</button>
+              <button ibButton variant="secondary" type="button" (click)="session.signOut()">Sign out this device</button>
             </div>
           } @else if (selection()?.id === device.id) {
             <form class="ib-form-section" (submit)="revoke($event, reason.value)">
@@ -59,13 +60,13 @@
                 </select>
               </div>
               <div class="adm-actions">
-                <button pButton severity="danger" type="submit" [disabled]="saving()">Confirm revoke</button>
-                <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="saving()" (click)="selection.set(null)">Cancel</button>
+                <button ibButton variant="danger" type="submit" [disabled]="saving()">Confirm revoke</button>
+                <button ibButton variant="secondary" type="button" [disabled]="saving()" (click)="selection.set(null)">Cancel</button>
               </div>
             </form>
           } @else {
             <div class="adm-actions">
-              <button pButton severity="danger" [outlined]="true" type="button" [disabled]="saving()" (click)="select(device)">Revoke device</button>
+              <button ibButton variant="danger-soft" type="button" [disabled]="saving()" (click)="select(device)">Revoke device</button>
             </div>
           }
         </section>
@@ -76,15 +77,15 @@
       }
       @if (index() > 0 || results.nextCursor) {
         <nav class="adm-actions" aria-label="Device session pages">
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="index() === 0 || saving()" (click)="load(index() - 1)">Previous</button>
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="!results.nextCursor || saving()" (click)="next()">Next</button>
+          <button ibButton variant="secondary" type="button" [disabled]="index() === 0 || saving()" (click)="load(index() - 1)">Previous</button>
+          <button ibButton variant="secondary" type="button" [disabled]="!results.nextCursor || saving()" (click)="next()">Next</button>
         </nav>
       }
     }
   } @else if (session.notice() === 'expired' || session.notice() === 'uncertain') {
     <section class="ib-panel">
       <p class="adm-callout adm-callout--warn">Confirm your provider session to view your devices.</p>
-      <div class="adm-actions"><button pButton type="button" (click)="resume()">Continue session</button></div>
+      <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="resume()">Continue session</button></div>
     </section>
   } @else {
     <section class="ib-panel">

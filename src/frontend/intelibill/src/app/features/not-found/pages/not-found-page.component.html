@@ -1,0 +1,17 @@
+<section class="not-found-shell">
+  <article class="not-found-card" aria-labelledby="not-found-title">
+    <div class="not-found-card__icon" aria-hidden="true">
+      <svg lucideCompass [size]="28" />
+    </div>
+    <p class="not-found-card__code">404</p>
+    <h1 id="not-found-title" class="not-found-card__title">{{ 'notFound.title' | transloco }}</h1>
+    <p class="not-found-card__desc">{{ 'notFound.description' | transloco }}</p>
+    <div class="not-found-card__actions">
+      <a routerLink="/" ibButton variant="primary" size="lg">
+        <svg lucideArrowLeft [size]="16" />
+        <span>{{ 'notFound.goBack' | transloco }}</span>
+      </a>
+    </div>
+  </article>
+</section>
+<app-auth-kit-styles />

@@ -1,0 +1,405 @@
+<ib-dialog
+  [open]="visible"
+  [title]="'purchaseOrders.receiveDialog.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  panelClass="receive-purchase-order-dialog"
+  [dismissible]="true"
+  [busy]="!canClose()"
+  [showFooter]="false"
+  (closed)="hide()"
+>
+  @if (visible) {
+    <app-definition-access-notice />
+  }
+
+  @if (status() === 'unknown') {
+    <div class="receive-notice receive-notice--warn" role="status">
+      <p>{{ 'purchaseOrders.receiving.unknown' | transloco }}</p>
+      <div class="receive-notice__actions">
+        <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="checkReceipt()">
+          {{ 'purchaseOrders.receiving.check' | transloco }}
+        </button>
+        <button ibButton variant="primary" size="sm" type="button" [disabled]="busy()" (click)="retryReceipt()">
+          {{ 'purchaseOrders.receiving.retry' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (status() === 'confirmed') {
+    <p class="receive-notice receive-notice--success" role="status">
+      {{ 'purchaseOrders.status.Received' | transloco }}
+    </p>
+  }
+
+  @if (busy()) {
+    <p class="receive-notice" role="status">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      <span>{{ 'purchaseOrders.receiving.sending' | transloco }}</span>
+    </p>
+  }
+
+  @if (errorMessage()) {
+    <div class="ib-error-banner receive-error" role="alert">
+      <span>
+        {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
+        @if (localizedError()?.correlationId; as reference) {
+          <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
+        }
+      </span>
+    </div>
+  }
+
+  @if (recoveryOnly() && status() === 'editing') {
+    @if (!busy()) {
+      <div class="receive-notice">
+        @if (!errorMessage()) {
+          <p role="status">{{ 'purchaseOrders.receiving.noPending' | transloco }}</p>
+        }
+        <button ibButton variant="secondary" size="sm" type="button" (click)="lookForSavedReceipt()">
+          {{ 'purchaseOrders.receiving.lookForSaved' | transloco }}
+        </button>
+      </div>
+    }
+  }
+
+  <form
+    class="receive-form"
+    [hidden]="recoveryOnly() && status() === 'editing'"
+    [formGroup]="form"
+    (ngSubmit)="submit()"
+  >
+    <label class="ib-field">
+      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.reference' | transloco }}</span>
+      <input type="text" class="ib-input" formControlName="referenceNumber" />
+    </label>
+
+    <label class="ib-field full-width">
+      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.notes' | transloco }}</span>
+      <textarea class="ib-textarea" rows="2" formControlName="notes"></textarea>
+    </label>
+
+    <label class="ib-field full-width">
+      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.searchLines' | transloco }}</span>
+      <input
+        type="text"
+        class="ib-input"
+        data-testid="receive-line-search"
+        data-dialog-initial-focus
+        [value]="lineSearch()"
+        (input)="lineSearch.set($any($event.target).value)"
+      />
+    </label>
+
+    <div class="receipt-lines" formArrayName="lines">
+      @for (index of filteredLineIndexes(); track lines.at(index).controls.clientLineId.value) {
+        @let row = lines.at(index);
+        <div class="receipt-row" data-testid="receipt-row" [formGroup]="row">
+          @for (error of errorsFor(row.controls.clientLineId.value); track $index) {
+            <p
+              class="ib-field__error full-width"
+              [id]="fieldId(row.controls.clientLineId.value, error.field) + '-error-' + $index"
+              [attr.data-field]="error.field"
+            >
+              {{ error.messageKey | transloco }}
+            </p>
+          }
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')">
+            <span
+              class="ib-label"
+              [id]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId') + '-label'"
+            >
+              {{ 'purchaseOrders.receiveDialog.line' | transloco }}
+            </span>
+            <select
+              class="ib-select"
+              formControlName="purchaseOrderLineId"
+              [id]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')"
+              [attr.aria-labelledby]="
+                fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId') + '-label'
+              "
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId') ? 'true' : null
+              "
+              [attr.aria-describedby]="
+                fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId')
+              "
+              (change)="onLineSelectionChange(index)"
+            >
+              <option value="" disabled>{{ 'purchaseOrders.receiveDialog.selectLine' | transloco }}</option>
+              @for (line of receivableLines; track line.lineId) {
+                <option [value]="line.lineId">{{ line.description }}</option>
+              }
+            </select>
+          </label>
+
+          <app-inventory-barcode-field
+            [control]="row.controls.barcode"
+            [suggestions]="barcodeSuggestionsFor(index)"
+            [barcodeGenerating]="isBarcodeGenerating(index)"
+            [barcodeGenerateError]="barcodeGenerateErrorFor(index)"
+            [barcodeReplaceConfirmVisible]="isBarcodeReplaceConfirmVisible(index)"
+            [showScanner]="false"
+            (filterRequested)="onBarcodeFilter(index, $event)"
+            (selected)="onBarcodeSelected(index, $event)"
+            (generateRequested)="generateBarcode(index)"
+            (confirmReplace)="confirmBarcodeReplace(index)"
+            (cancelReplace)="cancelBarcodeReplace(index)"
+          />
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'batchNumber')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.batchNumber' | transloco }}</span>
+            <div class="receive-input-group">
+              <input
+                type="text"
+                class="ib-input"
+                formControlName="batchNumber"
+                [id]="fieldId(row.controls.clientLineId.value, 'batchNumber')"
+                [attr.aria-invalid]="
+                  fieldDescription(row.controls.clientLineId.value, 'batchNumber') ? 'true' : null
+                "
+                [attr.aria-describedby]="
+                  fieldDescription(row.controls.clientLineId.value, 'batchNumber')
+                "
+              />
+              <button
+                ibButton
+                variant="outline"
+                size="icon"
+                type="button"
+                [disabled]="frozen()"
+                (click)="generateBatchNumber(index)"
+                [attr.aria-label]="'purchaseOrders.receiveDialog.generateBatchNumber' | transloco"
+              >
+                <svg lucideRefreshCw [size]="15" />
+              </button>
+            </div>
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'quantity')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.quantity' | transloco }}</span>
+            <span class="ib-field__hint ib-num">
+              {{ 'purchaseOrders.receiving.remaining' | transloco }}:
+              {{ remainingFor(row.controls.purchaseOrderLineId.value) }}
+            </span>
+            <input
+              type="number"
+              class="ib-input ib-num"
+              formControlName="quantity"
+              [id]="fieldId(row.controls.clientLineId.value, 'quantity')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'quantity')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'quantity') ? 'true' : null
+              "
+              min="1"
+              step="1"
+            />
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.totalPurchaseCost' | transloco }}</span>
+            <input
+              type="number"
+              class="ib-input ib-num"
+              formControlName="totalPurchaseCost"
+              [id]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')"
+              [attr.aria-describedby]="
+                fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost')
+              "
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
+            />
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'mrp')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.mrp' | transloco }}</span>
+            <input
+              type="number"
+              class="ib-input ib-num"
+              formControlName="mrp"
+              [id]="fieldId(row.controls.clientLineId.value, 'mrp')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'mrp')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'mrp') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
+            />
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'salesPrice')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.salesPrice' | transloco }}</span>
+            <input
+              type="number"
+              class="ib-input ib-num"
+              formControlName="salesPrice"
+              [id]="fieldId(row.controls.clientLineId.value, 'salesPrice')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'salesPrice')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'salesPrice') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
+            />
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.taxRate' | transloco }}</span>
+            <div class="receive-input-group">
+              <input
+                type="number"
+                class="ib-input ib-num"
+                formControlName="taxRatePercent"
+                [id]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
+                [attr.aria-describedby]="
+                  fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
+                "
+                [attr.aria-invalid]="
+                  fieldDescription(row.controls.clientLineId.value, 'taxRatePercent') ? 'true' : null
+                "
+                min="0"
+                max="100"
+                step="0.01"
+              />
+              <button
+                ibButton
+                variant="outline"
+                size="icon"
+                type="button"
+                [loading]="isTaxLookupLoading(index)"
+                [disabled]="frozen()"
+                (click)="lookupTaxForLine(index)"
+                [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
+              >
+                <svg lucideSearch [size]="15" />
+              </button>
+            </div>
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'expiryDate')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.expiryDate' | transloco }}</span>
+            <input
+              type="date"
+              class="ib-input"
+              formControlName="expiryDate"
+              [id]="fieldId(row.controls.clientLineId.value, 'expiryDate')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'expiryDate')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'expiryDate') ? 'true' : null
+              "
+            />
+          </label>
+
+          <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')">
+            <span class="ib-label">{{ 'purchaseOrders.receiveDialog.manufacturingDate' | transloco }}</span>
+            <input
+              type="date"
+              class="ib-input"
+              formControlName="manufacturingDate"
+              [id]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')"
+              [attr.aria-describedby]="
+                fieldDescription(row.controls.clientLineId.value, 'manufacturingDate')
+              "
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'manufacturingDate') ? 'true' : null
+              "
+            />
+          </label>
+
+          <label class="checkbox-row" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
+            <input
+              type="checkbox"
+              class="receive-checkbox"
+              formControlName="taxIncluded"
+              [id]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
+            />
+            <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
+          </label>
+
+          <label
+            class="checkbox-row"
+            [for]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
+          >
+            <input
+              type="checkbox"
+              class="receive-checkbox"
+              formControlName="purchaseTaxIncluded"
+              [id]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
+            />
+            <span>{{ 'purchaseOrders.receiveDialog.purchaseTaxIncluded' | transloco }}</span>
+          </label>
+
+          <div class="receipt-row__remove">
+            <button
+              ibButton
+              variant="danger-soft"
+              size="sm"
+              type="button"
+              (click)="removeLine(index)"
+              [disabled]="lines.length === 1 || frozen()"
+            >
+              <svg lucideTrash [size]="14" />
+              <span>{{ 'purchaseOrders.receiveDialog.removeLine' | transloco }}</span>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="full-width">
+      <button
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="addLine()"
+        [disabled]="frozen()"
+      >
+        <svg lucidePlus [size]="14" />
+        <span>{{ 'purchaseOrders.receiving.addLot' | transloco }}</span>
+      </button>
+    </div>
+
+    @if (remainingError()) {
+      <p class="ib-error-banner full-width" role="alert">
+        {{ 'purchaseOrders.receiveDialog.quantityOverRemaining' | transloco }}
+      </p>
+    }
+    @if (duplicateLotError()) {
+      <p class="ib-error-banner full-width" role="alert">
+        {{ 'purchaseOrders.receiving.duplicateLot' | transloco }}
+      </p>
+    }
+    @if ((!lines.length || !canReceiveNew()) && !busy() && status() === 'editing') {
+      <p class="receive-notice full-width" role="status">
+        {{ 'purchaseOrders.receiving.noReceivable' | transloco }}
+      </p>
+    }
+
+    <div class="actions">
+      <button ibButton variant="secondary" type="button" (click)="hide()" [disabled]="!canClose()">
+        {{ 'purchaseOrders.actions.cancel' | transloco }}
+      </button>
+      <button
+        ibButton
+        variant="primary"
+        type="submit"
+        [disabled]="
+          form.invalid ||
+          remainingError() ||
+          duplicateLotError() ||
+          frozen() ||
+          lines.length === 0 ||
+          submitting
+        "
+      >
+        {{ 'purchaseOrders.actions.receive' | transloco }}
+      </button>
+    </div>
+  </form>
+</ib-dialog>

@@ -1,7 +1,8 @@
 <main class="admin-form-page adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/accounts">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Account access status
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Account access status</span>
     </a>
     <p class="ib-eyebrow">Closure Governance</p>
     <h1 class="ib-page-title">Shop reopening review</h1>
@@ -16,7 +17,7 @@
           <input id="reopening-account" type="text" placeholder="00000000-0000-0000-0000-000000000000"
             [value]="account()" (input)="changeAccount($any($event.target).value)" />
         </div>
-        <button pButton type="submit" [disabled]="busy()">Find closures</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">Find closures</button>
       </div>
     </form>
 
@@ -26,7 +27,7 @@
       <section class="ib-panel" aria-label="Unconfirmed reopening">
         <p class="adm-callout adm-callout--warn">A reopening request is saved in this browser.</p>
         <div class="adm-actions">
-          <button pButton type="button" [disabled]="busy()" (click)="retry()">Retry the same request</button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry()">Retry the same request</button>
         </div>
       </section>
     }
@@ -40,7 +41,10 @@
             <h2 id="reopening-closures" class="ib-panel__title">Operational closures</h2>
             <p class="adm-panel-sub">Select an eligible shop to review coverage and record reopening approval.</p>
           </div>
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="refresh()">Refresh delivery status</button>
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            <span>Refresh delivery status</span>
+          </button>
         </div>
 
         @for (closure of closures; track closure.id) {
@@ -61,7 +65,7 @@
                       data-testid="reopening-propagation"
                     >{{ statusLabels[reopening.propagation] }}</p>
                   } @else if (canReview()) {
-                    <button pButton [outlined]="true" type="button" [disabled]="busy() || !!pending() || invalidDraft()" (click)="preview(closure.id, shop.shopId)">
+                    <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || !!pending() || invalidDraft()" (click)="preview(closure.id, shop.shopId)">
                       Review reopening
                     </button>
                   }
@@ -151,7 +155,7 @@
               </label>
 
               <div class="adm-actions">
-                <button pButton type="submit" [disabled]="busy() || invalidDraft() || form.invalid">Confirm reopening</button>
+                <button ibButton variant="primary" type="submit" [disabled]="busy() || invalidDraft() || form.invalid">Confirm reopening</button>
               </div>
             </form>
           }

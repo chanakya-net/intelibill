@@ -1,7 +1,7 @@
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -202,7 +202,7 @@ describe('ExpensesPageComponent', () => {
     expect(host.textContent).toContain('expenses.title');
     expect(host.textContent).toContain('expenses.expenseLedger');
 
-    const searchInput = host.querySelector('input[pinputtext]') as HTMLInputElement | null;
+    const searchInput = host.querySelector('app-expenses-filter-bar input') as HTMLInputElement | null;
     expect(searchInput?.getAttribute('placeholder')).toContain('expenses.searchPlaceholder');
   });
 

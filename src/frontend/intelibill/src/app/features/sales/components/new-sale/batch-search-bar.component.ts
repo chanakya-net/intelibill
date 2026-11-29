@@ -1,38 +1,53 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, OnChanges, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCamera, LucidePackage, LucideSearch } from '@lucide/angular';
 
-import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { TranslocoPipe } from '@ngneat/transloco';
+export interface SearchQueryEvent {
+  readonly query: string;
+}
 
 let batchSearchSequence = 0;
 
 @Component({
   selector: 'app-batch-search-bar',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     FormsModule,
-    AutoCompleteModule,
-    ButtonModule,
-    InputGroupModule,
-    InputGroupAddonModule,
-    ProgressSpinnerModule,
+    IbButtonDirective,
+    IbKbdComponent,
+    LucideCamera,
+    LucidePackage,
+    LucideSearch,
     TranslocoPipe,
   ],
   templateUrl: './batch-search-bar.component.html',
   styleUrl: './batch-search-bar.component.scss',
 })
 export class BatchSearchBarComponent implements OnChanges {
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly searchInputId = `batch-search-${++batchSearchSequence}`;
+  readonly listboxId = `${this.searchInputId}-listbox`;
+  readonly debounceMs = 200;
+
   @Input() pickerOpen = false;
-  ngOnChanges(): void {
-    if (this.pickerOpen) this.closeSuggestions();
-  }
   @Input() searchTerm = '';
   @Input() loading = false;
   @Input() searchSuggestions: string[] = [];
@@ -44,61 +59,179 @@ export class BatchSearchBarComponent implements OnChanges {
   @Output() suggestionSelected = new EventEmitter<string>();
   @Output() cameraOpen = new EventEmitter<void>();
 
-  private readonly autocomplete = viewChild(AutoComplete);
-  private suggestionSelectionEvent: Event | undefined;
-  private cancelPendingSuggestions(): AutoComplete | undefined {
-    const autocomplete = this.autocomplete();
-    if (autocomplete) {
-      clearTimeout(autocomplete.searchTimeout);
-      autocomplete.searchTimeout = undefined;
-      autocomplete.loading = false;
+  readonly suggestionsOpen = signal(false);
+  readonly hasSearched = signal(false);
+  readonly activeIndex = signal(-1);
+
+  private readonly inputElement = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private searchTimeout: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cancelPendingSuggestions());
+  }
+
+  get visibleSuggestions(): readonly string[] {
+    return this.pickerOpen ? [] : this.searchSuggestions;
+  }
+
+  get isPanelVisible(): boolean {
+    if (!this.suggestionsOpen() || this.pickerOpen) {
+      return false;
     }
-    return autocomplete;
+    return this.visibleSuggestions.length > 0 || this.hasSearched();
   }
-  private closeSuggestions(): void {
-    const autocomplete = this.cancelPendingSuggestions();
-    autocomplete?.hide();
-    autocomplete?.inputEL?.nativeElement.blur();
+
+  get hasPendingDebounce(): boolean {
+    return this.searchTimeout !== undefined;
   }
+
+  optionId(index: number): string {
+    return `${this.listboxId}-option-${index}`;
+  }
+
+  activeOptionId(): string | null {
+    const index = this.activeIndex();
+    return this.isPanelVisible && index >= 0 && index < this.visibleSuggestions.length
+      ? this.optionId(index)
+      : null;
+  }
+
+  ngOnChanges(): void {
+    if (this.pickerOpen) {
+      this.closeSuggestions(true);
+    }
+  }
+
+  openSuggestions(): void {
+    if (this.pickerOpen) {
+      return;
+    }
+    this.suggestionsOpen.set(true);
+    this.activeIndex.set(-1);
+  }
+
+  private cancelPendingSuggestions(): void {
+    if (this.searchTimeout !== undefined) {
+      clearTimeout(this.searchTimeout);
+      this.searchTimeout = undefined;
+    }
+  }
+
+  private closeSuggestions(blurInput = false): void {
+    this.cancelPendingSuggestions();
+    this.suggestionsOpen.set(false);
+    this.hasSearched.set(false);
+    this.activeIndex.set(-1);
+    if (blurInput) {
+      this.inputElement()?.nativeElement.blur();
+    }
+  }
+
   emitSearch(value = this.searchTerm): void {
-    this.closeSuggestions();
+    this.closeSuggestions(true);
     this.search.emit(value);
   }
 
   onSearchTermChanged(value: string | null): void {
-    this.searchTermChanged.emit((value ?? '').toString());
+    const nextValue = (value ?? '').toString();
+    this.searchTermChanged.emit(nextValue);
+    this.cancelPendingSuggestions();
+
+    if (this.pickerOpen || !nextValue.trim()) {
+      this.suggestionsOpen.set(false);
+      this.hasSearched.set(false);
+      this.activeIndex.set(-1);
+      return;
+    }
+
+    this.searchTimeout = setTimeout(() => {
+      this.searchTimeout = undefined;
+      if (this.pickerOpen) {
+        return;
+      }
+      this.hasSearched.set(true);
+      this.suggestionsOpen.set(true);
+      this.activeIndex.set(-1);
+      this.onComplete({ query: nextValue });
+    }, this.debounceMs);
   }
 
-  onComplete(event: AutoCompleteCompleteEvent): void {
+  onComplete(event: SearchQueryEvent): void {
     if (this.pickerOpen) {
-      this.cancelPendingSuggestions();
+      this.closeSuggestions(false);
       return;
     }
     this.suggestionFilter.emit(event.query);
   }
 
-  onSuggestionSelected(value: string, event?: Event): void {
-    this.suggestionSelectionEvent = event;
+  onSuggestionSelected(value: string): void {
+    this.closeSuggestions(false);
     this.suggestionSelected.emit(value);
   }
 
-  onEnterKey(event: Event): void {
-    // AutoComplete processes selection on the inner input first. Only an actual
-    // selection consumes the search intent (an open list also prevents default).
-    const selectedSuggestion = this.suggestionSelectionEvent === event;
-    this.suggestionSelectionEvent = undefined;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!selectedSuggestion && !(event instanceof KeyboardEvent && event.isComposing)) {
-      // Enter can arrive before the parent's @Input reflects a fast scanner/edit.
-      this.emitSearch(
-        event.target instanceof HTMLInputElement ? event.target.value : this.searchTerm,
-      );
+  onInputBlur(): void {
+    this.suggestionsOpen.set(false);
+    this.activeIndex.set(-1);
+  }
+
+  onInputKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (this.visibleSuggestions.length === 0) {
+        return;
+      }
+      if (!this.suggestionsOpen()) {
+        this.suggestionsOpen.set(true);
+        this.activeIndex.set(0);
+      } else {
+        this.activeIndex.set((this.activeIndex() + 1) % this.visibleSuggestions.length);
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!this.suggestionsOpen() || this.visibleSuggestions.length === 0) {
+        return;
+      }
+      const next = this.activeIndex() <= 0 ? this.visibleSuggestions.length - 1 : this.activeIndex() - 1;
+      this.activeIndex.set(next);
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if (this.suggestionsOpen() || this.hasPendingDebounce) {
+        event.preventDefault();
+        this.closeSuggestions(false);
+      }
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      this.onEnterKey(event);
     }
   }
 
+  onEnterKey(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event instanceof KeyboardEvent && event.isComposing) {
+      return;
+    }
+
+    const index = this.activeIndex();
+    if (this.suggestionsOpen() && index >= 0 && index < this.visibleSuggestions.length) {
+      this.onSuggestionSelected(this.visibleSuggestions[index]);
+      return;
+    }
+
+    this.emitSearch(
+      event.target instanceof HTMLInputElement ? event.target.value : this.searchTerm,
+    );
+  }
+
   onOpenPicker(): void {
-    this.closeSuggestions();
+    this.closeSuggestions(true);
     this.openPicker.emit();
   }
 

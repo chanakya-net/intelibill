@@ -5,8 +5,6 @@
   "compilerOptions": {
     // Compile workspace TypeScript with the app in development and in the Angular test builder.
     "paths": {
-      "@intelibill/ui/confirmation-dialog": ["../shared/ui/src/confirmation-dialog.component.ts"],
-      "@intelibill/ui/theme": ["../shared/ui/src/theme.ts"],
       "@intelibill/ui": ["../shared/ui/src/index.ts"],
       "@intelibill/api": ["../shared/api/src/index.ts"]
     },

@@ -1,28 +1,20 @@
-<p-dialog
-  [visible]="visible()"
-  [modal]="true"
-  [dismissableMask]="!isBusy()"
-  [closable]="!isBusy()"
-  [closeOnEscape]="!isBusy()"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="discount-rule-editor-dialog"
-  [style]="{ width: 'min(920px, 96vw)' }"
-  (onHide)="close()"
+<ib-dialog
+  [open]="visible()"
+  size="xl"
+  panelClass="discount-rule-editor-dialog"
+  [eyebrow]="'shell.manageDiscounts' | transloco"
+  [title]="titleKey() | transloco"
+  [subtitle]="'discounts.editor.subtitle' | transloco"
+  [closeLabel]="'discounts.editor.actions.close' | transloco"
+  [dismissible]="!isBusy()"
+  [busy]="isBusy()"
+  (closed)="close()"
 >
-  <ng-template pTemplate="header" let-ariaLabelledBy="ariaLabelledBy">
-    <div class="editor-header" [id]="ariaLabelledBy">
-      <p class="eyebrow">{{ 'shell.manageDiscounts' | transloco }}</p>
-      <h2>{{ titleKey() | transloco }}</h2>
-      <p class="subtitle">{{ 'discounts.editor.subtitle' | transloco }}</p>
-    </div>
-  </ng-template>
-
   <div class="editor-shell" [attr.aria-busy]="isBusy()">
     @if (submitErrorMessage()) {
-      <div class="error-banner ib-error-banner" role="alert">{{ submitErrorMessage() }}</div>
+      <ib-error-banner [message]="submitErrorMessage()" />
     } @else if (submitErrorKey()) {
-      <div class="error-banner ib-error-banner" role="alert">{{ submitErrorKey() | transloco }}</div>
+      <ib-error-banner [message]="submitErrorKey() | transloco" />
     }
 
     <form class="editor-form" (ngSubmit)="onSubmit()">
@@ -32,112 +24,93 @@
           [mode]="mode()"
           [shouldShowBelowCostReason]="shouldAskBelowCostReason() || conditions().belowCostConfirmed"
           (conditionsChange)="onConditionsChange($event)"
-        ></app-discount-conditions-form>
+        />
 
         @if (isBatchRule()) {
           <app-discount-target-items
             [selectedItemIds]="selectedItemIds()"
             (selectionChange)="onTargetSelectionChange($event)"
-          ></app-discount-target-items>
+          />
         }
       </fieldset>
 
       <div class="editor-actions editor-actions--inline">
         <button
-          pButton
+          ibButton
+          variant="secondary"
           type="button"
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-eye"
-          [label]="'discounts.editor.actions.preview' | transloco"
           [loading]="previewLoading()"
           [disabled]="isBusy()"
           (click)="onPreviewRule()"
-        ></button>
+        >
+          <svg lucideEye [size]="15" />
+          <span>{{ 'discounts.editor.actions.preview' | transloco }}</span>
+        </button>
       </div>
     </form>
 
-    @if (preview()) {
-      <p-card styleClass="preview-card">
-        <ng-template pTemplate="header">
-          <div class="preview-header">
-            <h3>{{ 'discounts.editor.preview.title' | transloco }}</h3>
-            <p class="hint">
-              {{
-                'discounts.editor.preview.affectedCount'
-                  | transloco: { count: preview()!.affectedCount }
-              }}
-            </p>
-          </div>
-        </ng-template>
-
+    @if (preview(); as result) {
+      <ib-card
+        [title]="'discounts.editor.preview.title' | transloco"
+        [subtitle]="'discounts.editor.preview.affectedCount' | transloco: { count: result.affectedCount }"
+      >
         <div class="preview-summary">
           <div>
-            <p class="label">{{ 'discounts.editor.preview.safeMaxPercentage' | transloco }}</p>
-            <p class="value">
-              @if (preview()!.safeMaxPercentage === null) {
+            <p class="preview-label">{{ 'discounts.editor.preview.safeMaxPercentage' | transloco }}</p>
+            <p class="preview-value">
+              @if (result.safeMaxPercentage === null) {
                 {{ 'discounts.editor.preview.notAvailable' | transloco }}
               } @else {
-                {{ preview()!.safeMaxPercentage | number: '1.0-2' }}%
+                {{ result.safeMaxPercentage | number: '1.0-2' }}%
               }
             </p>
           </div>
         </div>
 
-        @if (preview()!.errors.length > 0) {
+        @if (result.errors.length > 0) {
           <div class="preview-section">
             <p class="section-title">{{ 'discounts.editor.preview.errorsTitle' | transloco }}</p>
             <ul>
-              @for (message of preview()!.errors; track message.code) {
+              @for (message of result.errors; track message.code) {
                 <li>{{ message.message }}</li>
               }
             </ul>
           </div>
         }
 
-        @if (preview()!.infos.length > 0) {
+        @if (result.infos.length > 0) {
           <div class="preview-section">
             <p class="section-title">{{ 'discounts.editor.preview.infosTitle' | transloco }}</p>
             <ul>
-              @for (message of preview()!.infos; track message.code) {
+              @for (message of result.infos; track message.code) {
                 <li>{{ message.message }}</li>
               }
             </ul>
           </div>
         }
 
-        @if (preview()!.affectedSample.length > 0) {
+        @if (result.affectedSample.length > 0) {
           <div class="preview-section">
-            <p class="section-title">
-              {{ 'discounts.editor.preview.affectedSampleTitle' | transloco }}
-            </p>
+            <p class="section-title">{{ 'discounts.editor.preview.affectedSampleTitle' | transloco }}</p>
             <div class="sample-list">
-              @for (sample of preview()!.affectedSample; track sample.batchId) {
+              @for (sample of result.affectedSample; track sample.batchId) {
                 <div class="sample-row">
                   <div>
                     <p class="sample-name">{{ sample.itemName }}</p>
-                    <p class="hint">{{ sample.batchNumber }} · {{ sample.batchId }}</p>
+                    <p class="ib-field__hint">{{ sample.batchNumber }} · {{ sample.batchId }}</p>
                   </div>
                   <div class="sample-values">
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleSalesPrice' | transloco
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleSalesPrice' | transloco }}</span>
                       <span class="metric-value">{{ sample.salesPrice | number: '1.0-2' }}</span>
                     </div>
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleCostPrice' | transloco
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleCostPrice' | transloco }}</span>
                       <span class="metric-value">{{ sample.costPrice | number: '1.0-2' }}</span>
                     </div>
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleDiscountedPrice' | transloco
-                      }}</span>
-                      <span class="metric-value">{{
-                        sample.discountedPrice | number: '1.0-2'
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleDiscountedPrice' | transloco }}</span>
+                      <span class="metric-value">{{ sample.discountedPrice | number: '1.0-2' }}</span>
                     </div>
                   </div>
                 </div>
@@ -146,38 +119,28 @@
           </div>
         }
 
-        @if (preview()!.belowCostSample.length > 0) {
+        @if (result.belowCostSample.length > 0) {
           <div class="preview-section">
-            <p class="section-title">
-              {{ 'discounts.editor.preview.belowCostSampleTitle' | transloco }}
-            </p>
+            <p class="section-title">{{ 'discounts.editor.preview.belowCostSampleTitle' | transloco }}</p>
             <div class="sample-list">
-              @for (sample of preview()!.belowCostSample; track sample.batchId) {
+              @for (sample of result.belowCostSample; track sample.batchId) {
                 <div class="sample-row">
                   <div>
                     <p class="sample-name">{{ sample.itemName }}</p>
-                    <p class="hint">{{ sample.batchNumber }} · {{ sample.batchId }}</p>
+                    <p class="ib-field__hint">{{ sample.batchNumber }} · {{ sample.batchId }}</p>
                   </div>
                   <div class="sample-values">
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleSalesPrice' | transloco
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleSalesPrice' | transloco }}</span>
                       <span class="metric-value">{{ sample.salesPrice | number: '1.0-2' }}</span>
                     </div>
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleCostPrice' | transloco
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleCostPrice' | transloco }}</span>
                       <span class="metric-value">{{ sample.costPrice | number: '1.0-2' }}</span>
                     </div>
                     <div class="sample-metric">
-                      <span class="metric-label">{{
-                        'discounts.editor.preview.sampleDiscountedPrice' | transloco
-                      }}</span>
-                      <span class="metric-value">{{
-                        sample.discountedPrice | number: '1.0-2'
-                      }}</span>
+                      <span class="metric-label">{{ 'discounts.editor.preview.sampleDiscountedPrice' | transloco }}</span>
+                      <span class="metric-value">{{ sample.discountedPrice | number: '1.0-2' }}</span>
                     </div>
                   </div>
                 </div>
@@ -185,30 +148,24 @@
             </div>
           </div>
         }
-      </p-card>
+      </ib-card>
     }
   </div>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-actions">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        [label]="'discounts.editor.actions.close' | transloco"
-        [disabled]="isBusy()"
-        (click)="close()"
-      ></button>
-      <button
-        pButton
-        type="button"
-        icon="pi pi-check"
-        [label]="saveLabelKey() | transloco"
-        [loading]="saveLoading()"
-        [disabled]="isBusy()"
-        (click)="onSubmit()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <ng-container ibDialogFooter>
+    <button ibButton variant="secondary" type="button" [disabled]="isBusy()" (click)="close()">
+      {{ 'discounts.editor.actions.close' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="primary"
+      type="button"
+      [loading]="saveLoading()"
+      [disabled]="isBusy()"
+      (click)="onSubmit()"
+    >
+      <svg lucideCheck [size]="15" />
+      <span>{{ saveLabelKey() | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>

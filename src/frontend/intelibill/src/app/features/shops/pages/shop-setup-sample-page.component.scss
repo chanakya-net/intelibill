@@ -1,8 +1,8 @@
 .sample-page {
   min-height: 100vh;
   padding: clamp(0.5rem, 3vw, 1.5rem);
-  background: #f5f5f5;
-  color: #111827;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
 }
 
 .sample-controls {
@@ -15,15 +15,62 @@
   margin: 0.75rem auto;
 }
 
-.sample-controls a {
-  text-decoration: underline;
+.sample-controls__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sample-status {
+  max-width: 210mm;
+  margin: 0.75rem auto;
+  color: var(--ib-muted);
+  font-size: 0.9rem;
+}
+
+.sample-error-box {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--ib-danger-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
+}
+
+.sample-error-box__copy {
+  display: grid;
+  gap: 0.35rem;
+
+  p {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+}
+
+.sample-checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  color: var(--ib-success-fg);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .sample-paper {
   width: min(100%, 210mm);
   margin: 0 auto;
   padding: clamp(0.5rem, 4vw, 1.5rem);
-  background: white;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  background: #ffffff;
+  color: #111827;
+  box-shadow: var(--ib-shadow-sm);
 }
 
 .sample-paper--thermal {
@@ -36,10 +83,15 @@
   .sample-paper {
     min-height: auto;
     padding: 0;
-    background: white;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #ffffff;
+    color: #111827;
   }
 
-  .sample-controls {
+  .sample-controls,
+  .sample-status {
     display: none;
   }
 }

@@ -8,8 +8,8 @@ import { OperatingAccessHintService } from '../../../billing/status/operating-ac
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
-import { MessageService } from 'primeng/api';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
+import { IbToastService } from '@intelibill/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InventoryBatchesListPageComponent } from './inventory-batches-list-page.component';
@@ -77,8 +77,8 @@ describe('InventoryBatchesListPageComponent', () => {
         }),
       ],
       providers: [
-        ...knownExpiryPolicyProviders(),provideRouter([]),
-        MessageService,
+        ...knownExpiryPolicyProviders(),
+        provideRouter([]),
         { provide: SuppliersFacade, useValue: suppliersFacadeMock },
         { provide: ShopContextService, useValue: { scope: signal(scope) } },
         { provide: ShopPermissionsService, useValue: { isOwnerOfActiveShop: isOwner } },
@@ -386,15 +386,18 @@ describe('InventoryBatchesListPageComponent', () => {
   it('explains why a consumed receipt cannot be voided', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
 
     component.onVoidBatch('b1');
     httpMock
       .expectOne(`${API_BASE_URL}/inventory/batches/b1/void`)
       .flush({ title: 'Inventory.BatchConsumed' }, { status: 409, statusText: 'Conflict' });
 
-    expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({ summary: expect.stringContaining('inventory.batchConsumed') }),
+    expect(show).toHaveBeenCalledWith(
+      'danger',
+      expect.stringContaining('inventory.batchConsumed'),
+      undefined,
+      3500,
     );
   });
 
@@ -448,7 +451,7 @@ describe('InventoryBatchesListPageComponent', () => {
   it('on a version conflict refreshes the list and never resends the stale count', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
     component.onCountBatch(mockBatches[0]);
     component.countForm.setValue({ countedQuantity: 8, reason: 'Shelf count' });
 
@@ -460,10 +463,11 @@ describe('InventoryBatchesListPageComponent', () => {
     httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
     httpMock.expectNone(`${API_BASE_URL}/inventory/batches/b1/count`);
     expect(component.isCountDialogOpen()).toBe(false);
-    expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({
-        summary: expect.stringContaining('inventory.countVersionConflict'),
-      }),
+    expect(show).toHaveBeenCalledWith(
+      'danger',
+      expect.stringContaining('inventory.countVersionConflict'),
+      undefined,
+      3500,
     );
   });
 
@@ -518,7 +522,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('shows the localized precision refusal when the server refuses a count', () => {
       load();
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCountBatch(weighed);
       component.countForm.setValue({ countedQuantity: 4, reason: 'Shelf count' });
 
@@ -527,14 +531,17 @@ describe('InventoryBatchesListPageComponent', () => {
         .expectOne(`${API_BASE_URL}/inventory/batches/b2/count`)
         .flush({ title: 'Inventory.QuantityPrecisionExceeded' }, { status: 400, statusText: 'Bad Request' });
 
-      expect(add).toHaveBeenCalledWith(
-        expect.objectContaining({ summary: expect.stringContaining('inventory.quantityPrecisionExceeded') }),
+      expect(show).toHaveBeenCalledWith(
+        'danger',
+        expect.stringContaining('inventory.quantityPrecisionExceeded'),
+        undefined,
+        3500,
       );
     });
 
     it('shows the localized precision refusal, not the server detail, when an adjustment is refused', () => {
       load();
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onAdjustBatch(weighed);
       component.adjustmentForm.patchValue({ direction: 'Decrease', quantity: 1, notes: '' });
 
@@ -546,7 +553,7 @@ describe('InventoryBatchesListPageComponent', () => {
           { status: 400, statusText: 'Bad Request' },
         );
 
-      const shown = add.mock.calls.map(([message]) => JSON.stringify(message)).join();
+      const shown = show.mock.calls.map((args) => JSON.stringify(args)).join();
       expect(shown).toContain('inventory.quantityPrecisionExceeded');
       expect(shown).not.toContain('English server sentence');
     });
@@ -566,7 +573,7 @@ describe('InventoryBatchesListPageComponent', () => {
     it('posts the signed delta with a keyed operation under ordinary expiry', async () => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       TestBed.inject(OperatingAccessHintService).reportRefusal(
         new HttpErrorResponse({ status: 403, error: { code: 'Licence.Expired' } }), scope,
       );
@@ -600,15 +607,18 @@ describe('InventoryBatchesListPageComponent', () => {
 
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
-      expect(add).toHaveBeenCalledWith(
-        expect.objectContaining({ summary: expect.stringContaining('inventory.receiptCostCorrected') }),
+      expect(show).toHaveBeenCalledWith(
+        'success',
+        expect.stringContaining('inventory.receiptCostCorrected'),
+        undefined,
+        4000,
       );
     });
 
     it('shows a distinct source chronology refusal and keeps the entered fields', async () => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
       const saved = component.onSaveCostCorrection();
@@ -616,9 +626,12 @@ describe('InventoryBatchesListPageComponent', () => {
         { code: 'PurchaseReceipt.SourceIneligible' }, { status: 409, statusText: 'Conflict' },
       );
       await saved;
-      expect(add).toHaveBeenCalledWith(expect.objectContaining({
-        summary: expect.stringContaining('inventory.receiptCostSourceIneligible'),
-      }));
+      expect(show).toHaveBeenCalledWith(
+        'danger',
+        expect.stringContaining('inventory.receiptCostSourceIneligible'),
+        undefined,
+        3500,
+      );
       expect(component.costCorrectionForm.getRawValue()).toEqual({ revisedTotalCost: 1100, reason: 'Invoice revised' });
     });
 
@@ -658,7 +671,7 @@ describe('InventoryBatchesListPageComponent', () => {
     it('on a receipt version conflict closes, refreshes and never resends', async () => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 900, reason: 'Credit note' });
 
@@ -669,10 +682,11 @@ describe('InventoryBatchesListPageComponent', () => {
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
       httpMock.expectNone(correctionUrl);
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
-      expect(add).toHaveBeenCalledWith(
-        expect.objectContaining({
-          summary: expect.stringContaining('inventory.receiptCostVersionConflict'),
-        }),
+      expect(show).toHaveBeenCalledWith(
+        'danger',
+        expect.stringContaining('inventory.receiptCostVersionConflict'),
+        undefined,
+        3500,
       );
     });
 
@@ -756,7 +770,7 @@ describe('InventoryBatchesListPageComponent', () => {
     ])('shows the server detail for an unmapped refusal ($title)', async ({ title, status }) => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
 
@@ -764,9 +778,7 @@ describe('InventoryBatchesListPageComponent', () => {
       (await nextCorrection()).flush({ title, detail: 'Server explanation' }, { status, statusText: 'Refused' });
       await saved;
 
-      expect(add).toHaveBeenCalledWith(
-        expect.objectContaining({ severity: 'error', detail: 'Server explanation' }),
-      );
+      expect(show).toHaveBeenCalledWith('danger', expect.any(String), 'Server explanation');
       expect(component.isCostCorrectionDialogOpen()).toBe(true);
       httpMock.expectNone(`${API_BASE_URL}/inventory/batches`);
     });
@@ -774,7 +786,7 @@ describe('InventoryBatchesListPageComponent', () => {
     it('falls back to the generic message when an unmapped refusal has no detail', async () => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
 
@@ -782,15 +794,17 @@ describe('InventoryBatchesListPageComponent', () => {
       (await nextCorrection()).flush({ title: 'Unknown' }, { status: 400, statusText: 'Bad Request' });
       await saved;
 
-      expect(add).toHaveBeenCalledWith(
-        expect.objectContaining({ detail: expect.stringContaining('inventory.receiptCostError') }),
+      expect(show).toHaveBeenCalledWith(
+        'danger',
+        expect.any(String),
+        expect.stringContaining('inventory.receiptCostError'),
       );
     });
 
     it('on a voided batch shows the detail, closes and reloads', async () => {
       fixture.detectChanges();
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
-      const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+      const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
 
@@ -803,7 +817,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
       httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
-      expect(add).toHaveBeenCalledWith(expect.objectContaining({ detail: 'The batch was voided.' }));
+      expect(show).toHaveBeenCalledWith('danger', expect.any(String), 'The batch was voided.');
     });
 
     it('is not offered to a manager', () => {

@@ -1,10 +1,27 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-
-import { ChartData, ChartOptions } from 'chart.js';
-import { CardModule } from 'primeng/card';
-import { ChartModule } from 'primeng/chart';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { IbCardComponent, IbThemeService } from '@intelibill/ui';
+import {
+  BarController,
+  BarElement,
+  CategoryScale,
+  Chart,
+  type ChartData,
+  type ChartOptions,
+  Legend,
+  LinearScale,
+  Tooltip,
+} from 'chart.js';
 
 import {
   DashboardDto,
@@ -12,12 +29,49 @@ import {
   SalesTrendPointDto,
 } from '../../../services/dashboard.models';
 
-const chartColors = {
-  revenue: '#f27a20',
-  revenueMuted: 'rgba(242, 122, 32, 0.82)',
-  expenses: '#8b7355',
-  expensesMuted: 'rgba(139, 115, 85, 0.78)',
-} as const;
+Chart.register(BarController, BarElement, CategoryScale, LinearScale, Legend, Tooltip);
+
+interface ChartPalette {
+  revenueBorder: string;
+  revenueFill: string;
+  expensesBorder: string;
+  expensesFill: string;
+  tickColor: string;
+  legendColor: string;
+  gridColor: string;
+  tooltipBg: string;
+  tooltipTitle: string;
+  tooltipBody: string;
+  tooltipBorder: string;
+}
+
+const LIGHT_PALETTE: ChartPalette = {
+  revenueBorder: '#c2410c',
+  revenueFill: 'rgba(194, 65, 12, 0.85)',
+  expensesBorder: '#047857',
+  expensesFill: 'rgba(4, 120, 87, 0.82)',
+  tickColor: '#5c5c66',
+  legendColor: '#3f3f46',
+  gridColor: 'rgba(24, 24, 27, 0.08)',
+  tooltipBg: '#18181b',
+  tooltipTitle: '#f7f7f5',
+  tooltipBody: '#e4e2dc',
+  tooltipBorder: '#3f3f46',
+};
+
+const DARK_PALETTE: ChartPalette = {
+  revenueBorder: '#e57a54',
+  revenueFill: 'rgba(229, 122, 84, 0.88)',
+  expensesBorder: '#6ee7b7',
+  expensesFill: 'rgba(110, 231, 183, 0.82)',
+  tickColor: '#9ca3af',
+  legendColor: '#d1d5db',
+  gridColor: 'rgba(243, 244, 246, 0.1)',
+  tooltipBg: '#1e232b',
+  tooltipTitle: '#f3f4f6',
+  tooltipBody: '#d1d5db',
+  tooltipBorder: '#37404f',
+};
 
 const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -39,7 +93,7 @@ function formatChartDateLabel(date: string): string {
   return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
-function createCurrencyBarChartOptions(): ChartOptions<'bar'> {
+function createCurrencyBarChartOptions(palette: ChartPalette): ChartOptions<'bar'> {
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -52,7 +106,16 @@ function createCurrencyBarChartOptions(): ChartOptions<'bar'> {
         position: 'bottom',
         labels: {
           usePointStyle: true,
+          color: palette.legendColor,
         },
+      },
+      tooltip: {
+        backgroundColor: palette.tooltipBg,
+        titleColor: palette.tooltipTitle,
+        bodyColor: palette.tooltipBody,
+        borderColor: palette.tooltipBorder,
+        borderWidth: 1,
+        padding: 10,
       },
     },
     scales: {
@@ -62,7 +125,7 @@ function createCurrencyBarChartOptions(): ChartOptions<'bar'> {
           display: false,
         },
         ticks: {
-          color: '#64748b',
+          color: palette.tickColor,
           maxRotation: 0,
           autoSkip: true,
           maxTicksLimit: 7,
@@ -71,10 +134,10 @@ function createCurrencyBarChartOptions(): ChartOptions<'bar'> {
       y: {
         beginAtZero: true,
         grid: {
-          color: 'rgba(148, 163, 184, 0.12)',
+          color: palette.gridColor,
         },
         ticks: {
-          color: '#64748b',
+          color: palette.tickColor,
           callback: (value) => formatRupeeTick(value),
         },
       },
@@ -89,6 +152,7 @@ function mapTrendLabels<T extends { date: string }>(points: readonly T[]): strin
 function buildSalesTrendData(
   points: readonly SalesTrendPointDto[],
   label: string,
+  palette: ChartPalette,
 ): ChartData<'bar', number[], string> {
   return {
     labels: mapTrendLabels(points),
@@ -96,8 +160,8 @@ function buildSalesTrendData(
       {
         label,
         data: points.map((point) => point.amount),
-        backgroundColor: chartColors.revenueMuted,
-        borderColor: chartColors.revenue,
+        backgroundColor: palette.revenueFill,
+        borderColor: palette.revenueBorder,
         borderWidth: 1,
         borderRadius: 6,
         maxBarThickness: 28,
@@ -109,6 +173,7 @@ function buildSalesTrendData(
 function buildRevenueVsExpensesData(
   points: readonly RevenueVsExpensesPointDto[],
   labels: { revenue: string; expenses: string },
+  palette: ChartPalette,
 ): ChartData<'bar', number[], string> {
   return {
     labels: mapTrendLabels(points),
@@ -116,8 +181,8 @@ function buildRevenueVsExpensesData(
       {
         label: labels.revenue,
         data: points.map((point) => point.revenue),
-        backgroundColor: chartColors.revenueMuted,
-        borderColor: chartColors.revenue,
+        backgroundColor: palette.revenueFill,
+        borderColor: palette.revenueBorder,
         borderWidth: 1,
         borderRadius: 6,
         maxBarThickness: 22,
@@ -125,8 +190,8 @@ function buildRevenueVsExpensesData(
       {
         label: labels.expenses,
         data: points.map((point) => point.expenses),
-        backgroundColor: chartColors.expensesMuted,
-        borderColor: chartColors.expenses,
+        backgroundColor: palette.expensesFill,
+        borderColor: palette.expensesBorder,
         borderWidth: 1,
         borderRadius: 6,
         maxBarThickness: 22,
@@ -138,69 +203,109 @@ function buildRevenueVsExpensesData(
 @Component({
   selector: 'app-dashboard-chart',
   standalone: true,
-  imports: [CommonModule, CardModule, ChartModule, TranslocoPipe],
+  imports: [IbCardComponent, TranslocoPipe],
+  templateUrl: './dashboard-chart.component.html',
   styleUrl: './dashboard-chart.component.scss',
-  template: `
-    <section class="dashboard-charts" [attr.aria-label]="'dashboard.charts.ariaLabel' | transloco">
-      <p-card class="dashboard-chart-card">
-        <ng-template pTemplate="header">
-          <div class="dashboard-chart-card__header">
-            <p class="dashboard-chart-card__eyebrow">{{ 'dashboard.charts.trend' | transloco }}</p>
-            <h2>{{ 'dashboard.charts.salesTrend' | transloco }}</h2>
-            <p class="dashboard-chart-card__subtitle">{{ 'dashboard.charts.salesTrendSubtitle' | transloco }}</p>
-          </div>
-        </ng-template>
-
-        <div class="dashboard-chart-card__canvas">
-          <p-chart
-            class="dashboard-chart-card__chart"
-            type="bar"
-            [data]="salesTrendChartData()"
-            [options]="salesTrendChartOptions"
-          />
-        </div>
-      </p-card>
-
-      <p-card class="dashboard-chart-card">
-        <ng-template pTemplate="header">
-          <div class="dashboard-chart-card__header">
-            <p class="dashboard-chart-card__eyebrow">{{ 'dashboard.charts.comparison' | transloco }}</p>
-            <h2>{{ 'dashboard.charts.revenueVsExpenses' | transloco }}</h2>
-            <p class="dashboard-chart-card__subtitle">{{ 'dashboard.charts.revenueVsExpensesSubtitle' | transloco }}</p>
-          </div>
-        </ng-template>
-
-        <div class="dashboard-chart-card__canvas">
-          <p-chart
-            class="dashboard-chart-card__chart"
-            type="bar"
-            [data]="revenueVsExpensesChartData()"
-            [options]="revenueVsExpensesChartOptions"
-          />
-        </div>
-      </p-card>
-    </section>
-  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardChartComponent {
   private readonly transloco = inject(TranslocoService);
+  private readonly theme = inject(IbThemeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly dashboard = input<DashboardDto | null>(null);
 
-  readonly salesTrendChartOptions = createCurrencyBarChartOptions();
-  readonly revenueVsExpensesChartOptions = createCurrencyBarChartOptions();
+  readonly salesTrendCanvas = viewChild<ElementRef<HTMLCanvasElement>>('salesTrendCanvas');
+  readonly revenueVsExpensesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueVsExpensesCanvas');
+
+  private readonly palette = computed<ChartPalette>(() => (this.theme.isDark() ? DARK_PALETTE : LIGHT_PALETTE));
+
+  readonly salesTrendChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
+  readonly revenueVsExpensesChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
 
   readonly salesTrendChartData = computed(() =>
     buildSalesTrendData(
       this.dashboard()?.salesTrendSeries ?? [],
       this.transloco.translate('dashboard.charts.grossSales'),
+      this.palette(),
     ),
   );
 
   readonly revenueVsExpensesChartData = computed(() =>
-    buildRevenueVsExpensesData(this.dashboard()?.revenueVsExpenses ?? [], {
-      revenue: this.transloco.translate('dashboard.charts.revenue'),
-      expenses: this.transloco.translate('dashboard.charts.expenses'),
-    }),
+    buildRevenueVsExpensesData(
+      this.dashboard()?.revenueVsExpenses ?? [],
+      {
+        revenue: this.transloco.translate('dashboard.charts.revenue'),
+        expenses: this.transloco.translate('dashboard.charts.expenses'),
+      },
+      this.palette(),
+    ),
   );
+
+  private salesTrendChart: Chart<'bar', number[], string> | null = null;
+  private revenueVsExpensesChart: Chart<'bar', number[], string> | null = null;
+
+  constructor() {
+    effect(() => {
+      const canvas = this.salesTrendCanvas()?.nativeElement;
+      const data = this.salesTrendChartData();
+      const options = this.salesTrendChartOptionsSignal();
+      this.salesTrendChart = this.syncChart(this.salesTrendChart, canvas, data, options);
+    });
+
+    effect(() => {
+      const canvas = this.revenueVsExpensesCanvas()?.nativeElement;
+      const data = this.revenueVsExpensesChartData();
+      const options = this.revenueVsExpensesChartOptionsSignal();
+      this.revenueVsExpensesChart = this.syncChart(this.revenueVsExpensesChart, canvas, data, options);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.salesTrendChart?.destroy();
+      this.revenueVsExpensesChart?.destroy();
+      this.salesTrendChart = null;
+      this.revenueVsExpensesChart = null;
+    });
+  }
+
+  get salesTrendChartOptions(): ChartOptions<'bar'> {
+    return this.salesTrendChartOptionsSignal();
+  }
+
+  get revenueVsExpensesChartOptions(): ChartOptions<'bar'> {
+    return this.revenueVsExpensesChartOptionsSignal();
+  }
+
+  private syncChart(
+    existing: Chart<'bar', number[], string> | null,
+    canvas: HTMLCanvasElement | undefined,
+    data: ChartData<'bar', number[], string>,
+    options: ChartOptions<'bar'>,
+  ): Chart<'bar', number[], string> | null {
+    if (!canvas) {
+      return existing;
+    }
+
+    if (existing) {
+      existing.data = data;
+      existing.options = options;
+      existing.update('none');
+      return existing;
+    }
+
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) {
+        return null;
+      }
+
+      return new Chart(context, {
+        type: 'bar',
+        data,
+        options,
+      });
+    } catch {
+      return null;
+    }
+  }
 }

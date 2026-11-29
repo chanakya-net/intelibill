@@ -1,7 +1,8 @@
 <main class="restriction-page">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <p class="ib-eyebrow">Trust &amp; Safety</p>
     <h1 class="ib-page-title">{{ 'resolution.restrictions.title' | transloco }}</h1>
@@ -44,7 +45,7 @@
 
       @if (canSuspend()) {
         <div class="adm-actions">
-          <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="preview()">{{ 'resolution.restrictions.previewImpact' | transloco }}</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="preview()">{{ 'resolution.restrictions.previewImpact' | transloco }}</button>
         </div>
 
         @if (pending(); as draft) {
@@ -67,7 +68,7 @@
               }
             </p>
             <div class="adm-actions">
-              <button pButton [outlined]="true" type="button" [disabled]="busy()" (click)="retry()">{{ 'resolution.restrictions.retrySaved' | transloco }}</button>
+              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="retry()">{{ 'resolution.restrictions.retrySaved' | transloco }}</button>
             </div>
           </div>
         }
@@ -114,7 +115,7 @@
               </div>
 
               @if (form.controls.mode.value === 'Security') {
-                <p class="adm-callout adm-callout--warn">Blocks shop data, exports, trading and ordinary recovery.</p>
+                <p class="adm-callout adm-callout--danger">Blocks shop data, exports, trading and ordinary recovery.</p>
               } @else if (form.controls.mode.value === 'Trading') {
                 <p class="adm-callout adm-callout--info">Blocks new trading and preserves eligible history and completion.</p>
               }
@@ -132,7 +133,7 @@
                 <input id="restriction-reference" formControlName="reviewReference" maxlength="120" placeholder="CASE-878" />
               </div>
               <div class="adm-actions">
-                <button pButton severity="danger" type="submit" [disabled]="busy() || !!pending()">{{ 'resolution.restrictions.applyAction' | transloco }}</button>
+                <button ibButton variant="danger" type="submit" [disabled]="busy() || !!pending()">{{ 'resolution.restrictions.applyAction' | transloco }}</button>
               </div>
             </div>
           }
@@ -147,7 +148,10 @@
           <h2 class="ib-panel__title" id="restriction-saved">Saved restrictions</h2>
           <p class="adm-panel-sub">Active and released restrictions recorded for this billing account.</p>
         </div>
-        <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="refresh()">{{ 'resolution.restrictions.refreshSaved' | transloco }}</button>
+        <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          <span>{{ 'resolution.restrictions.refreshSaved' | transloco }}</span>
+        </button>
       </div>
 
       @for (restriction of saved(); track restriction.id) {
@@ -200,7 +204,7 @@
             </div>
           } @else if (canSuspend()) {
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy() || !!pending()" (click)="previewRelease(restriction)">{{ 'resolution.restrictions.previewRelease' | transloco }}</button>
+              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || !!pending()" (click)="previewRelease(restriction)">{{ 'resolution.restrictions.previewRelease' | transloco }}</button>
             </div>
             @if (releaseImpact(); as preview) {
               @if (preview.restrictionId === restriction.id) {
@@ -227,7 +231,7 @@
                     <textarea id="restriction-release-reason" maxlength="1000" rows="3" [formControl]="releaseReason"></textarea>
                   </div>
                   <div class="adm-actions">
-                    <button pButton type="button" [disabled]="busy() || !!pending() || releaseReason.invalid"
+                    <button ibButton variant="primary" type="button" [disabled]="busy() || !!pending() || releaseReason.invalid"
                       (click)="confirmRelease()">{{ 'resolution.restrictions.confirmRelease' | transloco }}</button>
                   </div>
                 </section>

@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft } from '@lucide/angular';
 import { finalize, forkJoin } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { CatalogueApi, licensingManager, planKinds, type PlanItem, type TrialDraft } from './catalogue-api.service';
@@ -16,7 +17,7 @@ import { TrialPolicyEditorComponent } from './trial-policy-editor.component';
 
 @Component({
   selector: 'adm-catalogue-page',
-  imports: [ButtonDirective, RouterLink, PlanDraftEditorComponent, TrialPolicyEditorComponent, CataloguePublicationComponent, CatalogueSnapshotComponent, CatalogueRetirementComponent],
+  imports: [IbButtonDirective, LucideArrowLeft, RouterLink, PlanDraftEditorComponent, TrialPolicyEditorComponent, CataloguePublicationComponent, CatalogueSnapshotComponent, CatalogueRetirementComponent],
   templateUrl: './catalogue-page.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,6 +1,6 @@
 import { inject, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 export const ADMIN_NOTIFICATION_LANGUAGES = [
   { code: 'en-IN', label: 'English' },

@@ -1,18 +1,39 @@
-import { Component, EventEmitter, Input, OnInit, Output, computed, inject, signal } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { IbDialogComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
-import { PendingFinancialOperationComponent } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
+import {
+  PendingFinancialOperationComponent,
+} from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
+import type { MakePaymentRequest } from '../services/supplier-ledger.service';
 import { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
-import type { MakePaymentRequest } from '../services/supplier-ledger.service';
 import { SupplierPaymentFormComponent } from './supplier-detail/supplier-payment-form.component';
 
 @Component({
   selector: 'app-make-payment-overlay',
   standalone: true,
-  imports: [PendingFinancialOperationComponent, SupplierPaymentFormComponent, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    TranslocoPipe,
+    IbDialogComponent,
+    PendingFinancialOperationComponent,
+    SupplierPaymentFormComponent,
+  ],
   templateUrl: './make-payment-overlay.component.html',
   styleUrl: './make-payment-overlay.component.scss',
 })
@@ -20,6 +41,7 @@ export class MakePaymentOverlayComponent implements OnInit {
   private readonly suppliersFacade = inject(SuppliersFacade);
   private readonly intents = inject(FinancialOperationIntentService);
   private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isSubmitting = this.suppliersFacade.isSubmitting;
   readonly serverError = this.suppliersFacade.errorMessage;
@@ -29,14 +51,20 @@ export class MakePaymentOverlayComponent implements OnInit {
 
   readonly pendingNotice = signal<string | null>(null);
   readonly isCheckingPayment = signal(false);
+
   private readonly scope = computed(() => ({
     userId: this.authService.session()?.user?.id ?? '',
     shopId: this.authService.session()?.activeShopId ?? '',
   }));
+
   /** An earlier payment to this supplier with no confirmed outcome; it blocks a new one. */
   readonly pendingPayment = computed(() => {
     this.intents.revision();
-    return this.intents.pending<MakePaymentRequest>(this.scope(), 'supplier-payment', this.supplier.supplierId);
+    return this.intents.pending<MakePaymentRequest>(
+      this.scope(),
+      'supplier-payment',
+      this.supplier.supplierId,
+    );
   });
 
   ngOnInit(): void {
@@ -63,19 +91,24 @@ export class MakePaymentOverlayComponent implements OnInit {
       return;
     }
     this.isCheckingPayment.set(true);
-    this.intents.check(this.scope(), intent).subscribe({
-      next: (committed) => {
-        this.isCheckingPayment.set(false);
-        this.pendingNotice.set(committed ? 'financialOperations.confirmed' : 'financialOperations.notYetRecorded');
-        if (committed) {
-          this.suppliersFacade.load();
-        }
-      },
-      error: () => {
-        this.isCheckingPayment.set(false);
-        this.pendingNotice.set('financialOperations.checkFailed');
-      },
-    });
+    this.intents
+      .check(this.scope(), intent)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (committed) => {
+          this.isCheckingPayment.set(false);
+          this.pendingNotice.set(
+            committed ? 'financialOperations.confirmed' : 'financialOperations.notYetRecorded',
+          );
+          if (committed) {
+            this.suppliersFacade.load();
+          }
+        },
+        error: () => {
+          this.isCheckingPayment.set(false);
+          this.pendingNotice.set('financialOperations.checkFailed');
+        },
+      });
   }
 
   onRetryPendingPayment(): void {

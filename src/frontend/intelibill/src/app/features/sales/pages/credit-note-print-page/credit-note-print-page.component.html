@@ -1,17 +1,28 @@
+<app-ui-kit-styles />
 <main class="credit-note-print-page">
   <div
     class="screen-controls"
     [attr.aria-label]="'sales.creditNotes.print.controlsLabel' | transloco"
   >
-    <button type="button" class="screen-controls__button" (click)="onPrintAgain()">
-      {{ 'sales.creditNotes.print.printAgain' | transloco }}
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      class="screen-controls__button"
+      (click)="onPrintAgain()"
+    >
+      <svg lucidePrinter [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.creditNotes.print.printAgain' | transloco }}</span>
     </button>
     <button
       type="button"
+      ibButton
+      variant="secondary"
       class="screen-controls__button screen-controls__button--secondary"
       (click)="onClose()"
     >
-      {{ 'sales.creditNotes.print.close' | transloco }}
+      <svg lucideX [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.creditNotes.print.close' | transloco }}</span>
     </button>
   </div>
 
@@ -110,13 +121,13 @@
     <section class="credit-note__totals">
       <div class="credit-note__metric">
         <span>{{ 'sales.creditNotes.print.originalAmount' | transloco }}</span>
-        <strong>{{
+        <strong class="ib-num">{{
           loadedCreditNote.originalAmount | currency: 'INR' : 'symbol' : '1.2-2'
         }}</strong>
       </div>
       <div class="credit-note__metric">
         <span>{{ 'sales.creditNotes.print.availableBalance' | transloco }}</span>
-        <strong>{{
+        <strong class="ib-num">{{
           loadedCreditNote.availableBalance | currency: 'INR' : 'symbol' : '1.2-2'
         }}</strong>
       </div>

@@ -3,10 +3,8 @@ import type { LocalizedError } from '../../../core/i18n/api-error-message.servic
 import { disabledTillProviders } from '../../../../tests/tills/disabled-till.providers';
 import { of, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TranslocoTestingModule } from '@ngneat/transloco';
-import { Select } from 'primeng/select';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { ExpensesFacade } from '../state/expenses.facade';
 import { RecordExpenseOverlayComponent } from './record-expense-overlay.component';
@@ -80,14 +78,14 @@ describe('RecordExpenseOverlayComponent', () => {
     if (mode !== 'server') { form.controls.paidTo.markAsTouched(); form.controls.amount.markAsTouched(); }
     if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
     fixture.detectChanges();
-    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','record-paid-to-error'],['amount','p-inputnumber[formcontrolname="amount"] input','record-amount-error']]) {
-      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','record-paid-to-error'],['amount','input[formcontrolname="amount"]','record-amount-error']]) {
+      const input = document.querySelector(`[role="dialog"] ${selector}`) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
       expect(ids).toHaveLength(mode === 'both' ? 2 : 1);
       if (mode !== 'server') expect(ids).toContain(localId);
       if (mode !== 'local') expect(ids).toContain('record-expense-overlay-' + field + '-error');
-      expect(ids.every(id => fixture.nativeElement.querySelector('#' + id))).toBe(true);
+      expect(ids.every(id => document.querySelector('#' + id))).toBe(true);
     }
   });
 
@@ -96,17 +94,17 @@ describe('RecordExpenseOverlayComponent', () => {
 
     localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('p-datepicker[formcontrolname="expenseDate"] input') as HTMLInputElement;
+    const input = document.querySelector('[role="dialog"] input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('record-expense-overlay-expenseDate-error');
-    expect(fixture.nativeElement.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
+    expect(document.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
   });
 
   it('records an explicitly selected operating treatment', () => {
     const fixture = TestBed.createComponent(RecordExpenseOverlayComponent);
     fixture.detectChanges();
-    const select = fixture.nativeElement.querySelector(
-      '[data-testid="expense-treatment"]',
+    const select = document.querySelector(
+      '[role="dialog"] [data-testid="expense-treatment"]',
     ) as HTMLSelectElement | null;
     expect(select).not.toBeNull();
     select!.value = 'Operating';
@@ -214,14 +212,28 @@ describe('RecordExpenseOverlayComponent', () => {
     expect(names).toEqual(['Rent']);
   });
 
-  it('allows entering a new category from the category select', () => {
+  it('allows entering a new category from the category select', async () => {
     const fixture = TestBed.createComponent(RecordExpenseOverlayComponent);
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    const categorySelect = fixture.debugElement.query(By.directive(Select))
-      .componentInstance as Select;
+    const categoryInput = document.querySelector(
+      '[role="dialog"] input[formcontrolname="categoryName"]',
+    ) as HTMLInputElement | null;
 
-    expect(categorySelect.editable).toBe(true);
+    expect(categoryInput).not.toBeNull();
+    expect(categoryInput?.readOnly).toBe(false);
+
+    categoryInput!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const listbox = document.querySelector('#record-expense-category-options') as HTMLElement | null;
+    expect(listbox).not.toBeNull();
+    expect(
+      Array.from(listbox!.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
+    ).toEqual(['Rent']);
+    fixture.destroy();
   });
 
   it('emits closeRequested on onClose when not submitting', () => {

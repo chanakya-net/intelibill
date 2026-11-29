@@ -1,7 +1,7 @@
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Customer } from '../services/customer.service';

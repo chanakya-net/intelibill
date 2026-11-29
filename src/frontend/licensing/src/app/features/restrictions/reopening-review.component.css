@@ -21,7 +21,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 0.95rem;
-  border: 1px solid var(--adm-border);
-  border-radius: 0.7rem;
-  background: var(--adm-surface);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
 }

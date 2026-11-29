@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideAlertTriangle, LucideWifiOff } from '@lucide/angular';
 
 export interface SyncStatus {
   readonly snapshotAgeHours: number | null;
@@ -15,7 +16,8 @@ export interface SyncStatus {
 @Component({
   selector: 'app-offline-status-banner',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, LucideAlertTriangle, LucideWifiOff, TranslocoPipe],
   templateUrl: './offline-status-banner.component.html',
   styleUrl: './offline-status-banner.component.scss',
 })

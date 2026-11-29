@@ -1,47 +1,112 @@
-<section class="plans-page">
-  <header>
-    <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-    <h1 class="ib-page-title">{{ 'billing.plans.heading' | transloco }}</h1>
-    <p class="ib-subtitle">{{ 'billing.plans.description' | transloco }}</p>
-  </header>
+<section class="billing-shell billing-shell--wide">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.plans.heading' | transloco"
+      [subtitle]="'billing.plans.description' | transloco"
+    >
+      @if (selection().status === 'catalogue') {
+        <button
+          ibHeaderActions
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="loading()"
+          (click)="load(null)"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          <span>{{ 'billing.reload' | transloco }}</span>
+          <ib-kbd keys="R" />
+        </button>
+      }
+    </ib-page-header>
+  </div>
+
   @let current = selection();
   @if (current.status === 'catalogue') {
     @if (loading()) {
-      <p role="status">{{ 'common.loading' | transloco }}</p>
+      <p class="billing-status-line" role="status">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        {{ 'common.loading' | transloco }}
+      </p>
     }
     @if (unavailable()) {
-      <p role="alert">{{ 'billing.unavailable' | transloco }}</p>
-      <button class="ib-btn-secondary" type="button" (click)="load(nextCursor())">{{ 'billing.retry' | transloco }}</button>
+      <div class="billing-banner billing-banner--danger">
+        <p role="alert">{{ 'billing.unavailable' | transloco }}</p>
+        <button ibButton variant="danger-soft" size="sm" type="button" (click)="load(nextCursor())">
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.retry' | transloco }}
+        </button>
+      </div>
     }
     @if (plans().length) {
-      <ul class="offers" [attr.aria-label]="'billing.plans.heading' | transloco">
+      <ul class="plans-grid" [attr.aria-label]="'billing.plans.heading' | transloco">
         @for (plan of plans(); track plan.planId) {
-          <li class="ib-panel" data-testid="published-plan">
+          <li class="ib-panel plan-card" data-testid="published-plan">
             <ng-container [ngTemplateOutlet]="terms" [ngTemplateOutletContext]="{ $implicit: plan }" />
-            <a class="terms-link" routerLink="/billing/plans" [queryParams]="{ version: plan.versionId }">
-              {{ 'billing.plans.viewTerms' | transloco }}
-            </a>
+            <div class="plan-card__footer">
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                routerLink="/billing/plans"
+                [queryParams]="{ version: plan.versionId }"
+              >
+                <span>{{ 'billing.plans.viewTerms' | transloco }}</span>
+                <svg lucideArrowRight [size]="14" aria-hidden="true" />
+              </a>
+            </div>
           </li>
         }
       </ul>
     } @else if (!loading() && !unavailable()) {
-      <p>{{ 'billing.plans.empty' | transloco }}</p>
+      <p class="billing-muted">{{ 'billing.plans.empty' | transloco }}</p>
     }
     @if (nextCursor() && !unavailable()) {
-      <button class="ib-btn-secondary" type="button" (click)="load(nextCursor())" [disabled]="loading()">{{ 'billing.plans.more' | transloco }}</button>
+      <div class="billing-actions">
+        <button ibButton variant="secondary" type="button" (click)="load(nextCursor())" [disabled]="loading()">
+          {{ 'billing.plans.more' | transloco }}
+        </button>
+      </div>
     }
   } @else {
-    <a routerLink="/billing/plans">{{ 'billing.plans.backToPlans' | transloco }}</a>
+    <a class="billing-back-link" routerLink="/billing/plans">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.plans.backToPlans' | transloco }}
+    </a>
     @switch (current.status) {
-      @case ('loading') { <p role="status">{{ 'common.loading' | transloco }}</p> }
-      @case ('missing') { <p role="alert">{{ 'billing.plans.versionMissing' | transloco }}</p> }
-      @case ('unavailable') { <p role="alert">{{ 'billing.unavailable' | transloco }}</p> }
+      @case ('loading') {
+        <p class="billing-status-line" role="status">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          {{ 'common.loading' | transloco }}
+        </p>
+      }
+      @case ('missing') {
+        <p class="billing-banner billing-banner--danger" role="alert">{{ 'billing.plans.versionMissing' | transloco }}</p>
+      }
+      @case ('unavailable') {
+        <p class="billing-banner billing-banner--danger" role="alert">{{ 'billing.unavailable' | transloco }}</p>
+      }
       @case ('ready') {
         <article class="ib-panel" data-testid="retained-plan">
-          <p class="availability"><strong>{{ (current.version.availableForNewPurchase
-            ? 'billing.plans.availableForPurchase' : 'billing.plans.unavailableForPurchase') | transloco }}</strong></p>
+          <div class="plan-availability">
+            <ib-tag [tone]="current.version.availableForNewPurchase ? 'success' : 'warn'" [dot]="true">
+              <strong>
+                {{
+                  (current.version.availableForNewPurchase
+                    ? 'billing.plans.availableForPurchase'
+                    : 'billing.plans.unavailableForPurchase') | transloco
+                }}
+              </strong>
+            </ib-tag>
+          </div>
           @if (!current.version.availableForNewPurchase) {
-            <p>{{ 'billing.plans.retainedTerms' | transloco }}</p>
+            <p class="billing-banner billing-banner--warn">{{ 'billing.plans.retainedTerms' | transloco }}</p>
           }
           <ng-container [ngTemplateOutlet]="terms" [ngTemplateOutletContext]="{ $implicit: current.version.terms }" />
         </article>
@@ -51,30 +116,69 @@
 </section>
 
 <ng-template #terms let-plan>
-  <h2 class="ib-panel__title">{{ plan.name }}</h2>
-  <p>{{ 'billing.plans.planVersion' | transloco: {
-    kind: ((plan.kind === 'single-shop' ? 'billing.plans.singleShop' : 'billing.plans.multiShop') | transloco),
-    version: plan.versionNumber
-  } }}</p>
-  @if (plan.developmentFixture) { <p><strong>{{ 'billing.plans.fixture' | transloco }}</strong></p> }
-  <dl class="facts">
-    <dt>{{ 'billing.plans.monthly' | transloco }}</dt><dd>{{ rupees(plan.monthlyPricePaise) | localeMoney }}</dd>
-    <dt>{{ 'billing.plans.annual' | transloco }}</dt><dd>{{ rupees(plan.annualPricePaise) | localeMoney }}</dd>
-    <dt>{{ 'billing.plans.includedShops' | transloco }}</dt><dd>{{ plan.includedShops }}</dd>
-    <dt>{{ 'billing.plans.memberLimit' | transloco }}</dt><dd>{{ plan.membersPerShop }}</dd>
-    @if (plan.extraShopsOffered) {
-      <dt>{{ 'billing.plans.extraMonthly' | transloco }}</dt><dd>{{ rupees(plan.extraShopMonthlyPricePaise) | localeMoney }}</dd>
-      <dt>{{ 'billing.plans.extraAnnual' | transloco }}</dt><dd>{{ rupees(plan.extraShopAnnualPricePaise) | localeMoney }}</dd>
+  <div class="plan-card__head">
+    <div>
+      <h2 class="ib-panel__title">{{ plan.name }}</h2>
+      <p class="billing-muted">
+        {{
+          'billing.plans.planVersion'
+            | transloco: {
+                kind: ((plan.kind === 'single-shop' ? 'billing.plans.singleShop' : 'billing.plans.multiShop') | transloco),
+                version: plan.versionNumber
+              }
+        }}
+      </p>
+    </div>
+    @if (plan.developmentFixture) {
+      <ib-tag tone="warn"><strong>{{ 'billing.plans.fixture' | transloco }}</strong></ib-tag>
     }
-    <dt>{{ 'billing.plans.customerTerms' | transloco }}</dt><dd>{{ plan.customerTermsVersion }}</dd>
-    <dt>{{ 'billing.plans.refundPolicy' | transloco }}</dt><dd>{{ plan.refundPolicyVersion }}</dd>
-    <dt>{{ 'billing.plans.trialPolicy' | transloco }}</dt><dd>{{ 'billing.plans.trialVersion' | transloco: {
-      version: plan.trialPolicy.versionNumber, terms: plan.trialPolicy.trialTermsVersion
-    } }}</dd>
-    <dt>{{ 'billing.plans.trialDuration' | transloco }}</dt><dd>{{ 'billing.plans.calendarDays' | transloco: { count: plan.trialPolicy.durationDays } }}</dd>
-    <dt>{{ 'billing.plans.activeTrialMembers' | transloco }}</dt><dd>{{ plan.trialPolicy.activeMemberCap }}</dd>
-    <dt>{{ 'billing.plans.concurrentTrialShops' | transloco }}</dt><dd>{{ plan.trialPolicy.maxConcurrentTrialShops }}</dd>
-    <dt>{{ 'billing.plans.billingTimeZone' | transloco }}</dt><dd>{{ plan.billingTimeZone }}</dd>
-    <dt>{{ 'billing.plans.paidGrace' | transloco }}</dt><dd>{{ 'billing.plans.days' | transloco: { count: plan.eligiblePaidGraceDays } }}</dd>
+  </div>
+
+  <div class="plan-price-strip">
+    <div class="plan-price-tile">
+      <span class="plan-price-tile__label">{{ 'billing.plans.monthly' | transloco }}</span>
+      <strong class="plan-price-tile__amount ib-num">{{ rupees(plan.monthlyPricePaise) | localeMoney }}</strong>
+    </div>
+    <div class="plan-price-tile plan-price-tile--accent">
+      <span class="plan-price-tile__label">{{ 'billing.plans.annual' | transloco }}</span>
+      <strong class="plan-price-tile__amount ib-num">{{ rupees(plan.annualPricePaise) | localeMoney }}</strong>
+    </div>
+  </div>
+
+  <dl class="billing-dl">
+    <dt>{{ 'billing.plans.includedShops' | transloco }}</dt>
+    <dd class="ib-num">{{ plan.includedShops }}</dd>
+    <dt>{{ 'billing.plans.memberLimit' | transloco }}</dt>
+    <dd class="ib-num">{{ plan.membersPerShop }}</dd>
+    @if (plan.extraShopsOffered) {
+      <dt>{{ 'billing.plans.extraMonthly' | transloco }}</dt>
+      <dd class="ib-num">{{ rupees(plan.extraShopMonthlyPricePaise) | localeMoney }}</dd>
+      <dt>{{ 'billing.plans.extraAnnual' | transloco }}</dt>
+      <dd class="ib-num">{{ rupees(plan.extraShopAnnualPricePaise) | localeMoney }}</dd>
+    }
+    <dt>{{ 'billing.plans.customerTerms' | transloco }}</dt>
+    <dd>{{ plan.customerTermsVersion }}</dd>
+    <dt>{{ 'billing.plans.refundPolicy' | transloco }}</dt>
+    <dd>{{ plan.refundPolicyVersion }}</dd>
+    <dt>{{ 'billing.plans.trialPolicy' | transloco }}</dt>
+    <dd>
+      {{
+        'billing.plans.trialVersion'
+          | transloco: {
+              version: plan.trialPolicy.versionNumber,
+              terms: plan.trialPolicy.trialTermsVersion
+            }
+      }}
+    </dd>
+    <dt>{{ 'billing.plans.trialDuration' | transloco }}</dt>
+    <dd class="ib-num">{{ 'billing.plans.calendarDays' | transloco: { count: plan.trialPolicy.durationDays } }}</dd>
+    <dt>{{ 'billing.plans.activeTrialMembers' | transloco }}</dt>
+    <dd class="ib-num">{{ plan.trialPolicy.activeMemberCap }}</dd>
+    <dt>{{ 'billing.plans.concurrentTrialShops' | transloco }}</dt>
+    <dd class="ib-num">{{ plan.trialPolicy.maxConcurrentTrialShops }}</dd>
+    <dt>{{ 'billing.plans.billingTimeZone' | transloco }}</dt>
+    <dd>{{ plan.billingTimeZone }}</dd>
+    <dt>{{ 'billing.plans.paidGrace' | transloco }}</dt>
+    <dd class="ib-num">{{ 'billing.plans.days' | transloco: { count: plan.eligiblePaidGraceDays } }}</dd>
   </dl>
 </ng-template>

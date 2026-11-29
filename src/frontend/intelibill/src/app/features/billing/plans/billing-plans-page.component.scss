@@ -1,40 +1,71 @@
-.plans-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 74rem;
-  margin-inline: auto;
-  padding: clamp(0.75rem, 3vw, 1.5rem);
-}
-
-.offers {
+.plans-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
   gap: 1rem;
   list-style: none;
+  margin: 0;
   padding: 0;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.plan-card {
+  justify-content: space-between;
+}
+
+.plan-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 0.5rem;
-  margin-block: 0.75rem 0;
 }
 
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
+.plan-price-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
 }
 
-button {
-  justify-self: start;
+.plan-price-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
 }
 
-.terms-link {
-  display: inline-block;
-  margin-block-start: 1rem;
+.plan-price-tile--accent {
+  border-color: var(--ib-primary-border);
+  background: var(--ib-primary-soft);
 }
 
-.availability {
-  margin-block-start: 0;
+.plan-price-tile__label {
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.plan-price-tile__amount {
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.plan-price-tile--accent .plan-price-tile__amount {
+  color: var(--ib-primary-ink);
+}
+
+.plan-card__footer {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.plan-availability {
+  display: flex;
+  align-items: center;
 }

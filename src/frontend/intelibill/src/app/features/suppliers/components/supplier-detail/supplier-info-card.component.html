@@ -3,18 +3,19 @@
     <div class="supplier-info-card__title">
       <h3 class="supplier-info-card__name">{{ supplier.name }}</h3>
       <div class="supplier-info-card__tags">
-        <p-tag
-          [severity]="supplier.isActive ? 'success' : 'danger'"
-          [value]="(supplier.isActive ? 'common.active' : 'common.inactive') | transloco"
-        />
+        <ib-tag [tone]="supplier.isActive ? 'success' : 'danger'" [dot]="true">
+          {{ (supplier.isActive ? 'common.active' : 'common.inactive') | transloco }}
+        </ib-tag>
         @if (supplier.isPreferred) {
-          <p-tag severity="info" [value]="'suppliers.preferred' | transloco" />
+          <ib-tag tone="primary">
+            {{ 'suppliers.preferred' | transloco }}
+          </ib-tag>
         }
       </div>
     </div>
     <div class="supplier-info-card__balance">
       <span class="label">{{ 'suppliers.balanceDue' | transloco }}</span>
-      <strong>{{ supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
+      <strong class="ib-num">{{ supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2' }}</strong>
     </div>
   </header>
 
@@ -25,11 +26,11 @@
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.contactPhone' | transloco }}</span>
-      <span class="value">{{ supplier.contactPersonPhone || '-' }}</span>
+      <span class="value ib-num">{{ supplier.contactPersonPhone || '-' }}</span>
     </div>
     <div class="info-row">
       <span class="label">{{ 'shops.taxProfile.gstin' | transloco }}</span>
-      <span class="value">{{ supplier.gstNumber || '-' }}</span>
+      <span class="value ib-num">{{ supplier.gstNumber || '-' }}</span>
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.city' | transloco }}</span>
@@ -41,7 +42,7 @@
     </div>
     <div class="info-row">
       <span class="label">{{ 'suppliers.pin' | transloco }}</span>
-      <span class="value">{{ supplier.pin || '-' }}</span>
+      <span class="value ib-num">{{ supplier.pin || '-' }}</span>
     </div>
     <div class="info-row supplier-info-card__address">
       <span class="label">{{ 'suppliers.address' | transloco }}</span>

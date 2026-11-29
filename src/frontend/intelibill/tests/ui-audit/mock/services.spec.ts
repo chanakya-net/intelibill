@@ -30,7 +30,7 @@ test.describe('services', () => {
         await expect(page.locator('.service-card')).toHaveCount(SERVICES.length);
         await expect(page.locator('.service-card').first()).toContainText('Installation');
       } else {
-        await expect(page.locator('p-table')).toBeVisible();
+        await expect(page.locator('table.ib-table')).toBeVisible();
         await expect(page.locator('tbody tr')).toHaveCount(SERVICES.length);
         await expect(page.locator('tbody')).toContainText('Annual support');
       }
@@ -162,8 +162,7 @@ test.describe('services', () => {
       await expect(visibleServices(page)).toHaveCount(1);
       await expect(visibleServices(page)).toContainText('Annual support');
       await search.fill('');
-      await page.locator('p-select[inputid="services-status-filter"]').click();
-      await page.getByRole('option', { name: 'Inactive' }).click();
+      await page.locator('select#services-status-filter').selectOption({ label: 'Inactive' });
       await expect(visibleServices(page)).toHaveCount(1);
       await expect(visibleServices(page)).toContainText('Annual support');
 
@@ -198,7 +197,7 @@ test.describe('services', () => {
     await assertServiceValueFitsContainer(page, FIRST_PAGE_LONG_MARKER);
     await assertNoHorizontalOverflow(page);
 
-    await page.locator('.p-paginator-next').click();
+    await page.locator('.ib-pagination__controls button').last().click();
     await expect(visibleServices(page)).toHaveCount(3);
     await expect(visibleServices(page).filter({ hasText: 'Audit service 21' })).toBeVisible();
     await assertServiceValueFitsContainer(page, SECOND_PAGE_LONG_MARKER);

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import type { SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { BehaviorSubject } from 'rxjs';
 import en from '../../../assets/i18n/en-IN.json';
 import hi from '../../../assets/i18n/hi-IN.json';

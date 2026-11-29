@@ -1,7 +1,8 @@
 <main class="timeline-page" *transloco="let label; read: 'reporting.value'">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/accounts">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'reporting.link.status' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'reporting.link.status' | transloco }}</span>
     </a>
     <h1 class="ib-page-title">{{ 'reporting.title' | transloco }}</h1>
     <p class="ib-subtitle">{{ 'reporting.subtitle' | transloco }}</p>
@@ -20,15 +21,15 @@
     @case ('missing') { <p class="ib-error-banner" role="alert">{{ 'reporting.missing' | transloco }}</p> }
     @case ('session') { <p class="ib-error-banner" role="alert">{{ 'reporting.session' | transloco }}</p> }
     @case ('restart') {
-        <div class="adm-callout adm-callout--warn" role="alert" data-testid="timeline-restart">
-          {{ 'reporting.restart' | transloco }}
-          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
+        <div class="adm-callout adm-callout--warn timeline-inline-alert" role="alert" data-testid="timeline-restart">
+          <span>{{ 'reporting.restart' | transloco }}</span>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
         </div>
     }
     @case ('unavailable') {
-      <div class="ib-error-banner" role="alert" data-testid="timeline-unavailable">
-        {{ 'reporting.unavailable' | transloco }}
-        <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
+      <div class="ib-error-banner timeline-inline-alert" role="alert" data-testid="timeline-unavailable">
+        <span>{{ 'reporting.unavailable' | transloco }}</span>
+        <button ibButton variant="secondary" size="sm" type="button" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
       </div>
     }
   }
@@ -155,11 +156,11 @@
         <div class="timeline-pager" data-testid="overview-pager">
           @if (laterPage()) {
             <p class="adm-panel-sub">{{ 'reporting.laterShops' | transloco }}</p>
-            <button pButton type="button" class="p-button-sm p-button-outlined" data-testid="overview-first"
+            <button ibButton variant="secondary" size="sm" type="button" data-testid="overview-first"
               [disabled]="outcome() === 'loading'" (click)="firstShops()">{{ 'reporting.firstShops' | transloco }}</button>
           }
           @if (view.nextCursor) {
-            <button pButton type="button" class="p-button-sm" data-testid="overview-next"
+            <button ibButton variant="primary" size="sm" type="button" data-testid="overview-next"
               [disabled]="outcome() === 'loading'" (click)="nextShops()">{{ 'reporting.nextShops' | transloco }}</button>
           }
         </div>
@@ -177,11 +178,15 @@
     <section class="ib-panel" aria-labelledby="history-heading" data-testid="account-history">
       <h2 id="history-heading" class="ib-panel__title">{{ 'reporting.history' | transloco }}</h2>
       @if (timelineOutcome() === 'missing') {
-        <div class="ib-error-banner" role="alert" data-testid="timeline-missing">{{ 'reporting.missing' | transloco }}
-          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button></div>
+        <div class="ib-error-banner timeline-inline-alert" role="alert" data-testid="timeline-missing">
+          <span>{{ 'reporting.missing' | transloco }}</span>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
+        </div>
       } @else if (timelineOutcome() === 'unavailable') {
-        <div class="ib-error-banner" role="alert">{{ 'reporting.unavailable' | transloco }}
-          <button pButton type="button" class="p-button-sm" (click)="retry()">{{ 'reporting.retry' | transloco }}</button></div>
+        <div class="ib-error-banner timeline-inline-alert" role="alert">
+          <span>{{ 'reporting.unavailable' | transloco }}</span>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="retry()">{{ 'reporting.retry' | transloco }}</button>
+        </div>
       }
       @if (items().length === 0 && timelineOutcome() === 'idle') {
         <p class="adm-callout adm-callout--info">{{ 'reporting.empty' | transloco }}</p>
@@ -216,8 +221,11 @@
         }
       </ol>
       @if (timelineNext()) {
-        <button pButton type="button" data-testid="timeline-more" [disabled]="timelineOutcome() === 'loading'" (click)="more()">
-          {{ 'reporting.more' | transloco }}</button>
+        <div class="adm-actions">
+          <button ibButton variant="secondary" type="button" data-testid="timeline-more" [disabled]="timelineOutcome() === 'loading'" (click)="more()">
+            {{ 'reporting.more' | transloco }}
+          </button>
+        </div>
       }
     </section>
   }

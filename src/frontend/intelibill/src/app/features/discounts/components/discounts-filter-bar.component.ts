@@ -1,11 +1,18 @@
-import { Component, EventEmitter, Input, Output, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  computed,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { IbKbdComponent } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideSearch, LucideX } from '@lucide/angular';
 
 import { DiscountRuleType } from '../services/discount.service';
 
@@ -20,22 +27,18 @@ interface SelectOption<T> {
 @Component({
   selector: 'app-discounts-filter-bar',
   standalone: true,
-  imports: [
-    FormsModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    SelectModule,
-    TranslocoPipe,
-  ],
+  imports: [IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-filter-bar.component.html',
   styleUrl: './discounts-filter-bar.component.scss',
 })
 export class DiscountsFilterBarComponent {
   private readonly transloco = inject(TranslocoService);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly activeLanguage = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
+
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: DiscountStatusFilter = 'active';
   @Input({ required: true }) ruleTypeFilter: DiscountRuleType | '' = '';
@@ -71,16 +74,48 @@ export class DiscountsFilterBarComponent {
   readonly ruleTypeOptions = computed(() => this.translateOptions(this.ruleTypeOptionKeys));
   readonly sortOptions = computed(() => this.translateOptions(this.sortOptionKeys));
 
+  focusSearch(): void {
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  onSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (input) {
+      this.onSearchChange(input.value);
+    }
+  }
+
   onSearchChange(value: string): void {
     this.searchValueChange.emit(value);
+  }
+
+  onStatusSelect(event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      this.onStatusChange(select.value as DiscountStatusFilter);
+    }
   }
 
   onStatusChange(value: DiscountStatusFilter): void {
     this.statusFilterChange.emit(value);
   }
 
+  onRuleTypeSelect(event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      this.onRuleTypeChange(select.value as DiscountRuleType | '');
+    }
+  }
+
   onRuleTypeChange(value: DiscountRuleType | ''): void {
     this.ruleTypeFilterChange.emit(value);
+  }
+
+  onSortSelect(event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      this.onSortChange(select.value as DiscountSortOption);
+    }
   }
 
   onSortChange(value: DiscountSortOption): void {

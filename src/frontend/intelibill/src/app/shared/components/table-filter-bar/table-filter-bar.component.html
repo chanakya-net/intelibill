@@ -1,24 +1,33 @@
-<div class="flex justify-between gap-3 flex-wrap">
-  <p-button
-    [label]="'common.clear' | transloco"
-    [outlined]="true"
-    icon="pi pi-filter-slash"
+<div class="table-filter-bar">
+  <button
+    type="button"
+    ibButton
+    variant="outline"
+    size="sm"
     (click)="onClear()"
-  />
-  <p-iconfield iconPosition="left">
-    <p-inputicon><i class="pi pi-search"></i></p-inputicon>
+  >
+    <svg lucideFunnelX [size]="15" aria-hidden="true" />
+    <span>{{ 'common.clear' | transloco }}</span>
+  </button>
+
+  <div class="table-filter-bar__search">
+    <svg lucideSearch [size]="16" class="table-filter-bar__icon" aria-hidden="true" />
     <input
-      pInputText
       type="text"
+      class="ib-input table-filter-bar__input"
       [ngModel]="searchValue"
       (ngModelChange)="onSearchChange($event)"
       [placeholder]="placeholder"
-      class="pr-10"
     />
     @if (searchValue) {
-      <p-inputicon iconPosition="right" class="cursor-pointer" (click)="onClear()">
-        <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-      </p-inputicon>
+      <button
+        type="button"
+        class="table-filter-bar__clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="onClear()"
+      >
+        <svg lucideX [size]="15" aria-hidden="true" />
+      </button>
     }
-  </p-iconfield>
+  </div>
 </div>

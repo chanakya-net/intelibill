@@ -1,138 +1,348 @@
-<section class="ib-panel">
-  <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-  <h1 id="transfer-heading" class="ib-page-title">{{ 'billing.coverageTransfer.heading' | transloco }}</h1>
-  <p role="note" data-testid="transfer-no-change">{{ 'billing.coverageTransfer.noChange' | transloco }}</p>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      id="transfer-heading"
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.coverageTransfer.heading' | transloco"
+    />
+  </div>
+
+  <p class="billing-banner billing-banner--info" role="note" data-testid="transfer-no-change">
+    {{ 'billing.coverageTransfer.noChange' | transloco }}
+  </p>
 
   @if (scope(); as s) {
     @if (draft(); as pending) {
-      <article data-testid="transfer-pending" role="status">
-        <p>{{ 'billing.coverageTransfer.pending' | transloco }} · {{ pending.label }}</p>
-        <button type="button" data-testid="transfer-retry" [disabled]="busy()" (click)="dispatch(pending, true)">
-          {{ 'billing.coverageTransfer.retry' | transloco }}
-        </button>
+      <article class="ib-panel" data-testid="transfer-pending" role="status">
+        <p class="billing-banner billing-banner--warn">
+          {{ 'billing.coverageTransfer.pending' | transloco }} · {{ pending.label }}
+        </p>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="primary"
+            size="sm"
+            type="button"
+            data-testid="transfer-retry"
+            [disabled]="busy()"
+            (click)="dispatch(pending, true)"
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.coverageTransfer.retry' | transloco }}
+          </button>
+        </div>
       </article>
     }
 
     @if (s.term && !draft() && shops().length) {
-      <fieldset aria-labelledby="transfer-heading" [disabled]="busy()" data-testid="transfer-request-form">
-        <label>{{ 'billing.coverageTransfer.shop' | transloco }}
-          <select #shop data-testid="transfer-shop" [value]="shopId()" (change)="edit(setShop(shop.value))">
+      <fieldset
+        class="billing-fieldset"
+        aria-labelledby="transfer-heading"
+        [disabled]="busy()"
+        data-testid="transfer-request-form"
+      >
+        <div class="ib-field">
+          <label for="transfer-shop-select">{{ 'billing.coverageTransfer.shop' | transloco }}</label>
+          <select
+            class="ib-select"
+            id="transfer-shop-select"
+            #shop
+            data-testid="transfer-shop"
+            [value]="shopId()"
+            (change)="edit(setShop(shop.value))"
+          >
             <option value="">—</option>
             @for (row of shops(); track row.shopId) {
               <option [value]="row.shopId">{{ row.shopName }}</option>
             }
           </select>
-        </label>
-        <label>{{ 'billing.coverageTransfer.destination' | transloco }}
-          <input #dest type="text" data-testid="transfer-destination" [value]="destination()"
-            (input)="edit(setDestination(dest.value))" />
-        </label>
-        <label>{{ 'billing.coverageTransfer.treatment' | transloco }}
-          <select #treat data-testid="transfer-treatment" [value]="treatment()" (change)="edit(setTreatment(treat.value))">
+        </div>
+
+        <div class="ib-field">
+          <label for="transfer-destination-input">{{ 'billing.coverageTransfer.destination' | transloco }}</label>
+          <input
+            class="ib-input font-mono"
+            id="transfer-destination-input"
+            #dest
+            type="text"
+            data-testid="transfer-destination"
+            [value]="destination()"
+            (input)="edit(setDestination(dest.value))"
+          />
+        </div>
+
+        <div class="ib-field">
+          <label for="transfer-treatment-select">{{ 'billing.coverageTransfer.treatment' | transloco }}</label>
+          <select
+            class="ib-select"
+            id="transfer-treatment-select"
+            #treat
+            data-testid="transfer-treatment"
+            [value]="treatment()"
+            (change)="edit(setTreatment(treat.value))"
+          >
             <option value="RetainUntilPaidThrough">{{ 'billing.coverageTransfer.retain' | transloco }}</option>
             <option value="ReviewedAllocation">{{ 'billing.coverageTransfer.reviewed' | transloco }}</option>
           </select>
-        </label>
+        </div>
+
         @if (treatment() === 'ReviewedAllocation') {
-          <label>{{ 'billing.coverageTransfer.cutover' | transloco }}
-            <input #cut type="text" data-testid="transfer-cutover" [value]="cutover()" (input)="edit(setCutover(cut.value))" />
-          </label>
+          <div class="ib-field">
+            <label for="transfer-cutover-input">{{ 'billing.coverageTransfer.cutover' | transloco }}</label>
+            <input
+              class="ib-input ib-num"
+              id="transfer-cutover-input"
+              #cut
+              type="text"
+              data-testid="transfer-cutover"
+              [value]="cutover()"
+              (input)="edit(setCutover(cut.value))"
+            />
+          </div>
         }
-        <button type="button" data-testid="transfer-preview" [disabled]="!canReview()" (click)="preview()">
-          {{ 'billing.coverageTransfer.review' | transloco }}
-        </button>
+
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="secondary"
+            type="button"
+            data-testid="transfer-preview"
+            [disabled]="!canReview()"
+            (click)="preview()"
+          >
+            {{ 'billing.coverageTransfer.review' | transloco }}
+          </button>
+        </div>
 
         @if (review(); as p) {
-          <article data-testid="transfer-review">
-            <p data-testid="transfer-review-shop">{{ p.shopName }} → {{ p.destinationAccountId }}</p>
-            <p>{{ 'billing.status.paidThrough' | transloco }} ·
-              <time data-testid="transfer-review-paid-through" [attr.datetime]="p.sourcePaidThroughAt">{{ instant(p.sourcePaidThroughAt) }}</time></p>
-            <p data-testid="transfer-review-treatment">{{ 'billing.coverageTransfer.' + (p.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
-              @if (p.cutoverAt) { · {{ instant(p.cutoverAt) }} }</p>
-            <p data-testid="transfer-review-permit">{{ 'billing.replacement.permit' | transloco }} ·
-              {{ p.observedPermitDeadline ? instant(p.observedPermitDeadline) : ('billing.replacement.unknown' | transloco) }}</p>
-            <p role="note" data-testid="transfer-unknown-queues">{{ p.disconnectedQueuesNotice }}</p>
+          <article class="ib-panel" data-testid="transfer-review">
+            <p class="font-semibold text-sm" data-testid="transfer-review-shop">
+              {{ p.shopName }} → {{ p.destinationAccountId }}
+            </p>
+            <p class="billing-muted ib-num">
+              {{ 'billing.status.paidThrough' | transloco }} ·
+              <time data-testid="transfer-review-paid-through" [attr.datetime]="p.sourcePaidThroughAt">
+                {{ instant(p.sourcePaidThroughAt) }}
+              </time>
+            </p>
+            <p class="billing-muted ib-num" data-testid="transfer-review-treatment">
+              {{ 'billing.coverageTransfer.' + (p.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
+              @if (p.cutoverAt) {
+                · {{ instant(p.cutoverAt) }}
+              }
+            </p>
+            <p class="billing-muted ib-num" data-testid="transfer-review-permit">
+              {{ 'billing.replacement.permit' | transloco }} ·
+              {{ p.observedPermitDeadline ? instant(p.observedPermitDeadline) : ('billing.replacement.unknown' | transloco) }}
+            </p>
+            <p class="billing-banner billing-banner--warn" role="note" data-testid="transfer-unknown-queues">
+              {{ p.disconnectedQueuesNotice }}
+            </p>
           </article>
-          <label>{{ 'billing.coverageTransfer.reason' | transloco }}
-            <textarea rows="2" maxlength="500" data-testid="transfer-reason" [value]="reason()"
-              (input)="reason.set($any($event.target).value)"></textarea>
-          </label>
+
+          <div class="ib-field">
+            <label for="transfer-reason-input">{{ 'billing.coverageTransfer.reason' | transloco }}</label>
+            <textarea
+              class="ib-textarea"
+              id="transfer-reason-input"
+              rows="2"
+              maxlength="500"
+              data-testid="transfer-reason"
+              [value]="reason()"
+              (input)="onReasonInput($event)"
+            ></textarea>
+          </div>
+
           @for (key of acks; track key; let i = $index) {
-            <label><input #box type="checkbox" [attr.data-testid]="'transfer-' + key" [checked]="confirms()[i]" (change)="tick(i, box.checked)" />
-              {{ 'billing.coverageTransfer.' + key | transloco }}</label>
+            <label class="billing-check">
+              <input
+                #box
+                type="checkbox"
+                [attr.data-testid]="'transfer-' + key"
+                [checked]="confirms()[i]"
+                (change)="tick(i, box.checked)"
+              />
+              <span>{{ 'billing.coverageTransfer.' + key | transloco }}</span>
+            </label>
           }
-          <button type="button" class="ib-btn-primary" data-testid="transfer-submit" [disabled]="!ready()" (click)="request()">
-            {{ 'billing.coverageTransfer.submit' | transloco }}
-          </button>
+
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              data-testid="transfer-submit"
+              [disabled]="!ready()"
+              (click)="request()"
+            >
+              {{ 'billing.coverageTransfer.submit' | transloco }}
+            </button>
+          </div>
         }
       </fieldset>
     }
 
     @for (item of items() ?? []; track item.transferId) {
-      <article data-testid="transfer-item">
-        <h2 data-testid="transfer-item-shop">{{ item.shopName }}</h2>
-        <p data-testid="transfer-parties">{{ item.sourceAccountName }} → {{ item.destinationAccountName ?? item.destinationAccountId }}</p>
-        <p>{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
-        <p data-testid="transfer-treatment-shown">{{ 'billing.coverageTransfer.' + (item.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
+      <article class="ib-panel" data-testid="transfer-item">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="ib-panel__title" data-testid="transfer-item-shop">{{ item.shopName }}</h2>
+          <ib-tag tone="info" [dot]="true" data-testid="transfer-state" [attr.data-state]="item.state">
+            {{ 'billing.coverageTransfer.state.' + item.state | transloco }}
+          </ib-tag>
+        </div>
+        <p class="font-medium text-sm" data-testid="transfer-parties">
+          {{ item.sourceAccountName }} → {{ item.destinationAccountName ?? item.destinationAccountId }}
+        </p>
+        <p class="billing-muted">{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
+        <p class="billing-muted ib-num" data-testid="transfer-treatment-shown">
+          {{ 'billing.coverageTransfer.' + (item.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
           · {{ 'billing.status.paidThrough' | transloco }} {{ instant(item.sourcePaidThroughAt) }}
-          @if (item.cutoverAt) { · {{ instant(item.cutoverAt) }} }</p>
-        <p>{{ 'billing.replacement.permit' | transloco }} ·
+          @if (item.cutoverAt) {
+            · {{ instant(item.cutoverAt) }}
+          }
+        </p>
+        <p class="billing-muted ib-num">
+          {{ 'billing.replacement.permit' | transloco }} ·
           {{ item.observedPermitDeadline ? instant(item.observedPermitDeadline) : ('billing.replacement.unknown' | transloco) }}
-          · {{ 'billing.coverageTransfer.unknownQueues' | transloco }}</p>
-        <p data-testid="transfer-state" [attr.data-state]="item.state">{{ 'billing.coverageTransfer.state.' + item.state | transloco }}</p>
-        <ul>
+          · {{ 'billing.coverageTransfer.unknownQueues' | transloco }}
+        </p>
+        <ul class="billing-list">
           @for (consent of item.consents; track consent.purpose) {
-            <li [attr.data-testid]="'transfer-consent-' + consent.purpose" [attr.data-status]="consent.status">
-              {{ 'billing.coverageTransfer.purpose.' + consent.purpose | transloco }} · {{ 'billing.coverageTransfer.status.' + consent.status | transloco }}</li>
+            <li
+              class="billing-list-row"
+              [attr.data-testid]="'transfer-consent-' + consent.purpose"
+              [attr.data-status]="consent.status"
+            >
+              <span class="text-sm font-medium">{{ 'billing.coverageTransfer.purpose.' + consent.purpose | transloco }}</span>
+              <ib-tag [tone]="consent.status === 'Accepted' ? 'success' : 'neutral'">
+                {{ 'billing.coverageTransfer.status.' + consent.status | transloco }}
+              </ib-tag>
+            </li>
           }
         </ul>
-        <p data-testid="transfer-progress">{{ 'billing.coverageTransfer.progress' | transloco: { accepted: accepted(item) } }}</p>
+        <p class="billing-muted ib-num" data-testid="transfer-progress">
+          {{ 'billing.coverageTransfer.progress' | transloco: { accepted: accepted(item) } }}
+        </p>
         @if (canDecide(item.state)) {
-          @for (purpose of item.viewerPurposes; track purpose) {
-            @if (status(item, purpose) === 'Accepted') {
-              <button type="button" [attr.data-testid]="'transfer-revoke-' + purpose" [disabled]="busy() || !!draft()"
-                (click)="decide('revoke', purpose, item)">{{ 'billing.coverageTransfer.revoke' | transloco }}</button>
-            } @else {
-              <button type="button" class="ib-btn-primary" [attr.data-testid]="'transfer-accept-' + purpose"
-                [disabled]="busy() || !!draft()" (click)="decide('accept', purpose, item)">
-                {{ 'billing.coverageTransfer.accept' | transloco }} · {{ 'billing.coverageTransfer.purpose.' + purpose | transloco }}</button>
+          <div class="billing-actions">
+            @for (purpose of item.viewerPurposes; track purpose) {
+              @if (status(item, purpose) === 'Accepted') {
+                <button
+                  ibButton
+                  variant="danger-soft"
+                  size="sm"
+                  type="button"
+                  [attr.data-testid]="'transfer-revoke-' + purpose"
+                  [disabled]="busy() || !!draft()"
+                  (click)="decide('revoke', purpose, item)"
+                >
+                  {{ 'billing.coverageTransfer.revoke' | transloco }}
+                </button>
+              } @else {
+                <button
+                  ibButton
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [attr.data-testid]="'transfer-accept-' + purpose"
+                  [disabled]="busy() || !!draft()"
+                  (click)="decide('accept', purpose, item)"
+                >
+                  {{ 'billing.coverageTransfer.accept' | transloco }} ·
+                  {{ 'billing.coverageTransfer.purpose.' + purpose | transloco }}
+                </button>
+              }
             }
-          }
-          <a data-testid="transfer-shop-link"
-            [routerLink]="['/billing/transfer-consent', item.sourceAccountId, item.shopId, item.transferId]">
-            {{ 'billing.coverageTransfer.shopConsentLink' | transloco }}</a>
+            <a
+              ibButton
+              variant="secondary"
+              size="sm"
+              data-testid="transfer-shop-link"
+              [routerLink]="['/billing/transfer-consent', item.sourceAccountId, item.shopId, item.transferId]"
+            >
+              <span>{{ 'billing.coverageTransfer.shopConsentLink' | transloco }}</span>
+              <svg lucideArrowRight [size]="14" aria-hidden="true" />
+            </a>
+          </div>
         }
       </article>
     }
 
     @if (owner(); as o) {
-      <article data-testid="transfer-owner">
-        <h2 data-testid="transfer-owner-shop">{{ o.shopName }}</h2>
-        <p data-testid="transfer-parties">{{ o.sourceAccountName }} → {{ o.destinationAccountName ?? o.destinationAccountId }}</p>
-        <p>{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
-        <p data-testid="transfer-treatment-shown">{{ 'billing.coverageTransfer.' + (o.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
+      <article class="ib-panel" data-testid="transfer-owner">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="ib-panel__title" data-testid="transfer-owner-shop">{{ o.shopName }}</h2>
+          <ib-tag tone="info" [dot]="true">{{ 'billing.coverageTransfer.state.' + o.state | transloco }}</ib-tag>
+        </div>
+        <p class="font-medium text-sm" data-testid="transfer-parties">
+          {{ o.sourceAccountName }} → {{ o.destinationAccountName ?? o.destinationAccountId }}
+        </p>
+        <p class="billing-muted">{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
+        <p class="billing-muted ib-num" data-testid="transfer-treatment-shown">
+          {{ 'billing.coverageTransfer.' + (o.treatment === 'ReviewedAllocation' ? 'reviewed' : 'retain') | transloco }}
           · {{ 'billing.status.paidThrough' | transloco }} {{ instant(o.sourcePaidThroughAt) }}
-          @if (o.cutoverAt) { · {{ instant(o.cutoverAt) }} }</p>
-        <p>{{ 'billing.replacement.permit' | transloco }} ·
-          {{ o.observedPermitDeadline ? instant(o.observedPermitDeadline) : ('billing.replacement.unknown' | transloco) }}</p>
-        <p role="note" data-testid="transfer-unknown-queues">{{ 'billing.coverageTransfer.unknownQueues' | transloco }}</p>
-        <p>{{ 'billing.coverageTransfer.state.' + o.state | transloco }}</p>
-        <p data-testid="transfer-owner-status" [attr.data-status]="o.consentStatus" [attr.data-delivery]="o.delivery">
-          {{ 'billing.coverageTransfer.purpose.ShopOwner' | transloco }} · {{ 'billing.coverageTransfer.status.' + o.consentStatus | transloco }}
-          @if (o.delivery === 'Pending') { · {{ 'billing.coverageTransfer.deliveryPending' | transloco }} }</p>
-        @if (canDecide(o.state)) {
-          @if (o.consentStatus === 'Accepted') {
-            <button type="button" data-testid="transfer-revoke-ShopOwner" [disabled]="busy() || !!draft()"
-              (click)="decide('revoke', 'ShopOwner', o)">{{ 'billing.coverageTransfer.revoke' | transloco }}</button>
-          } @else {
-            <button type="button" class="ib-btn-primary" data-testid="transfer-accept-ShopOwner" [disabled]="busy() || !!draft()"
-              (click)="decide('accept', 'ShopOwner', o)">
-              {{ 'billing.coverageTransfer.accept' | transloco }} · {{ 'billing.coverageTransfer.purpose.ShopOwner' | transloco }}</button>
+          @if (o.cutoverAt) {
+            · {{ instant(o.cutoverAt) }}
           }
+        </p>
+        <p class="billing-muted ib-num">
+          {{ 'billing.replacement.permit' | transloco }} ·
+          {{ o.observedPermitDeadline ? instant(o.observedPermitDeadline) : ('billing.replacement.unknown' | transloco) }}
+        </p>
+        <p class="billing-banner billing-banner--warn" role="note" data-testid="transfer-unknown-queues">
+          {{ 'billing.coverageTransfer.unknownQueues' | transloco }}
+        </p>
+        <p
+          class="billing-banner billing-banner--info"
+          data-testid="transfer-owner-status"
+          [attr.data-status]="o.consentStatus"
+          [attr.data-delivery]="o.delivery"
+        >
+          {{ 'billing.coverageTransfer.purpose.ShopOwner' | transloco }} ·
+          {{ 'billing.coverageTransfer.status.' + o.consentStatus | transloco }}
+          @if (o.delivery === 'Pending') {
+            · {{ 'billing.coverageTransfer.deliveryPending' | transloco }}
+          }
+        </p>
+        @if (canDecide(o.state)) {
+          <div class="billing-actions">
+            @if (o.consentStatus === 'Accepted') {
+              <button
+                ibButton
+                variant="danger-soft"
+                type="button"
+                data-testid="transfer-revoke-ShopOwner"
+                [disabled]="busy() || !!draft()"
+                (click)="decide('revoke', 'ShopOwner', o)"
+              >
+                {{ 'billing.coverageTransfer.revoke' | transloco }}
+              </button>
+            } @else {
+              <button
+                ibButton
+                variant="primary"
+                type="button"
+                data-testid="transfer-accept-ShopOwner"
+                [disabled]="busy() || !!draft()"
+                (click)="decide('accept', 'ShopOwner', o)"
+              >
+                {{ 'billing.coverageTransfer.accept' | transloco }} ·
+                {{ 'billing.coverageTransfer.purpose.ShopOwner' | transloco }}
+              </button>
+            }
+          </div>
         }
       </article>
     }
   }
 
-  @if (error()) { <p role="alert" data-testid="transfer-error">{{ error() | transloco }}</p> }
+  @if (error()) {
+    <p class="billing-banner billing-banner--danger" role="alert" data-testid="transfer-error">
+      {{ error() | transloco }}
+    </p>
+  }
 </section>

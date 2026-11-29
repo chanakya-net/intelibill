@@ -1,5 +1,8 @@
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
   OnInit,
@@ -8,6 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
   ReactiveFormsModule,
@@ -15,15 +19,9 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
+import { LucideCheck, LucideSearch, LucideX } from '@lucide/angular';
 
 import {
   AdjustmentRowDto,
@@ -47,17 +45,15 @@ interface SelectOption<T extends string> {
 @Component({
   selector: 'app-adjustment-row-form',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    FormsModule,
     ReactiveFormsModule,
     TranslocoPipe,
-    AutoCompleteModule,
-    ButtonModule,
-    DatePickerModule,
-    DialogModule,
-    InputNumberModule,
-    SelectModule,
-    TextareaModule,
+    IbDialogComponent,
+    IbButtonDirective,
+    LucideCheck,
+    LucideSearch,
+    LucideX,
   ],
   templateUrl: './adjustment-row-form.component.html',
   styleUrl: './adjustment-row-form.component.scss',
@@ -65,6 +61,8 @@ interface SelectOption<T extends string> {
 export class AdjustmentRowFormComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translocoService = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() batchOptions: InventoryBatchOption[] = [];
   @Input() saving = false;
@@ -73,6 +71,8 @@ export class AdjustmentRowFormComponent implements OnInit {
 
   readonly batchSuggestions = signal<InventoryBatchOption[]>([]);
   readonly selectedBatch = signal<InventoryBatchOption | null>(null);
+  readonly batchQuery = signal('');
+  readonly batchMenuOpen = signal(false);
   private readonly adjustmentDirectionValue = signal<InventoryAdjustmentDirection>('Decrease');
 
   readonly selectedBatchDecreaseBlocked = computed(() => {
@@ -130,25 +130,33 @@ export class AdjustmentRowFormComponent implements OnInit {
   ngOnInit(): void {
     this.batchSuggestions.set(this.batchOptions.slice(0, 15));
 
-    this.adjustmentForm.controls.direction.valueChanges.subscribe((direction) => {
-      this.adjustmentDirectionValue.set(direction);
-      const options =
-        direction === 'Increase' ? this.increaseReasonOptions : this.decreaseReasonOptions;
-      if (!options.some((option) => option.value === this.adjustmentForm.controls.reason.value)) {
-        this.adjustmentForm.controls.reason.setValue(options[0].value);
-      }
-      this.updateQuantityValidators();
-    });
+    this.adjustmentForm.controls.direction.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((direction) => {
+        this.adjustmentDirectionValue.set(direction);
+        const options =
+          direction === 'Increase' ? this.increaseReasonOptions : this.decreaseReasonOptions;
+        if (!options.some((option) => option.value === this.adjustmentForm.controls.reason.value)) {
+          this.adjustmentForm.controls.reason.setValue(options[0].value);
+        }
+        this.updateQuantityValidators();
+      });
 
-    this.adjustmentForm.controls.reason.valueChanges.subscribe(() => {
-      this.updateNotesValidators();
-    });
+    this.adjustmentForm.controls.reason.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.updateNotesValidators();
+      });
+
+    this.adjustmentForm.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cdr.markForCheck());
 
     this.updateQuantityValidators();
     this.updateNotesValidators();
   }
 
-  onBatchSearch(event: AutoCompleteCompleteEvent | { query: string }): void {
+  onBatchSearch(event: { query: string }): void {
     const query = event.query.trim().toLowerCase();
     const matches = this.batchOptions
       .filter(
@@ -161,10 +169,39 @@ export class AdjustmentRowFormComponent implements OnInit {
     this.batchSuggestions.set(matches);
   }
 
+  onBatchInput(raw: string): void {
+    this.batchQuery.set(raw);
+    this.batchMenuOpen.set(true);
+    this.onBatchSearch({ query: raw });
+    if (!raw.trim()) {
+      this.onBatchModelChange('');
+    }
+  }
+
+  onBatchFocus(): void {
+    this.onBatchSearch({ query: this.batchQuery() });
+    this.batchMenuOpen.set(true);
+  }
+
+  onBatchBlur(): void {
+    setTimeout(() => {
+      this.batchMenuOpen.set(false);
+      const selected = this.selectedBatch();
+      this.batchQuery.set(selected ? selected.label : '');
+    }, 150);
+  }
+
+  onClearBatch(): void {
+    this.onBatchModelChange(null);
+    this.batchMenuOpen.set(false);
+  }
+
   /** The refusal to show under the quantity: its unit and allowed decimals; null when the entry fits the item's unit. */
   quantityPrecisionError(): QuantityMessage | null {
     const batch = this.selectedBatch();
-    if (!batch) return null;
+    if (!batch) {
+      return null;
+    }
     return quantityPrecisionMessage(
       this.adjustmentForm.controls.quantity.value,
       batch.uom || batch.itemName,
@@ -175,6 +212,8 @@ export class AdjustmentRowFormComponent implements OnInit {
 
   onSelectBatch(batch: InventoryBatchOption): void {
     this.selectedBatch.set(batch);
+    this.batchQuery.set(batch.label);
+    this.batchMenuOpen.set(false);
     this.updateQuantityValidators();
   }
 
@@ -186,13 +225,39 @@ export class AdjustmentRowFormComponent implements OnInit {
 
     if (value === null || value === '') {
       this.selectedBatch.set(null);
+      this.batchQuery.set('');
       this.updateQuantityValidators();
     }
   }
 
+  formatDateTimeInput(value: Date | null): string {
+    if (!value || Number.isNaN(value.getTime())) {
+      return '';
+    }
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    const hours = String(value.getHours()).padStart(2, '0');
+    const minutes = String(value.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }
+
+  onPerformedAtInput(raw: string): void {
+    if (!raw.trim()) {
+      this.adjustmentForm.controls.performedAt.setValue(null);
+      return;
+    }
+    const parsed = new Date(raw);
+    this.adjustmentForm.controls.performedAt.setValue(
+      Number.isNaN(parsed.getTime()) ? null : parsed,
+    );
+  }
+
   onSave(): void {
     const batch = this.selectedBatch();
-    if (!batch || this.adjustmentForm.invalid || this.saving) return;
+    if (!batch || this.adjustmentForm.invalid || this.saving) {
+      return;
+    }
 
     const formValue = this.adjustmentForm.getRawValue();
     const dto: AdjustmentRowDto = {

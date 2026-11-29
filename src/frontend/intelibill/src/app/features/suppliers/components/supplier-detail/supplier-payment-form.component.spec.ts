@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { PaymentSettlementPreviewService } from '../../../../core/services/payment-settlement-preview.service';
 import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.providers';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SupplierPaymentFormComponent } from './supplier-payment-form.component';

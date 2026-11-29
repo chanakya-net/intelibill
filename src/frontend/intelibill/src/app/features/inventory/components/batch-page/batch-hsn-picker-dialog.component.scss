@@ -1,0 +1,49 @@
+:host {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.hsn-selection-block {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.hsn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.4rem 0.25rem 0.7rem;
+  border: 1px solid var(--ib-primary-border);
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.hsn-chip-change {
+  min-height: 1.6rem;
+  padding: 0 0.45rem;
+  font-size: 0.76rem;
+}
+
+.hsn-picker-card {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+}
+
+.hsn-picker-label {
+  flex-shrink: 0;
+}
+
+.hsn-picker-input {
+  flex: 1 1 10rem;
+  min-width: 9.5rem;
+}

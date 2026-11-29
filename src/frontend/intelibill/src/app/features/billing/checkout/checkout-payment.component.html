@@ -1,108 +1,205 @@
-<section class="checkout-payment" aria-labelledby="payment-heading" data-testid="checkout-payment">
-  <h3 id="payment-heading">{{ 'billing.checkout.payment.title' | transloco }}</h3>
+<section class="billing-subcard" aria-labelledby="payment-heading" data-testid="checkout-payment">
+  <h3 id="payment-heading" class="ib-panel__title">{{ 'billing.checkout.payment.title' | transloco }}</h3>
   @if (problem(); as issue) {
-    <p role="alert" class="checkout-alert" data-testid="payment-problem">{{ 'billing.checkout.payment.errors.' + issue | transloco }}</p>
+    <p role="alert" class="billing-banner billing-banner--danger" data-testid="payment-problem">
+      {{ 'billing.checkout.payment.errors.' + issue | transloco }}
+    </p>
   }
   @if (!pending() && (payment()?.payment ?? 'NotStarted') === 'NotStarted') {
-    <p role="status" data-testid="checkout-accepted">{{ 'billing.checkout.accepted' | transloco }}</p>
+    <p role="status" class="billing-banner billing-banner--info" data-testid="checkout-accepted">
+      {{ 'billing.checkout.accepted' | transloco }}
+    </p>
   }
   @if (pending()) {
-    <p role="status" data-testid="payment-pending">{{ 'billing.checkout.payment.pending' | transloco }}</p>
-    <button pButton type="button" data-testid="payment-check" [disabled]="busy()"
-      [label]="'billing.checkout.payment.checkAgain' | transloco" (click)="checkAgain()"></button>
+    <p role="status" class="billing-banner billing-banner--warn" data-testid="payment-pending">
+      {{ 'billing.checkout.payment.pending' | transloco }}
+    </p>
+    <div class="billing-actions">
+      <button ibButton variant="secondary" size="sm" type="button" data-testid="payment-check" [disabled]="busy()" (click)="checkAgain()">
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.checkout.payment.checkAgain' | transloco }}
+      </button>
+    </div>
   } @else if (payment(); as status) {
     @switch (status.payment) {
       @case ('NotStarted') {
         @if (status.canStart) {
-          <p>{{ 'billing.checkout.payment.notStarted' | transloco }}</p>
-          <button pButton type="button" data-testid="payment-start" [disabled]="busy()"
-            [label]="'billing.checkout.payment.continue' | transloco" (click)="start()"></button>
+          <p class="billing-muted">{{ 'billing.checkout.payment.notStarted' | transloco }}</p>
+          <div class="billing-actions">
+            <button ibButton variant="primary" type="button" data-testid="payment-start" [disabled]="busy()" (click)="start()">
+              <svg lucideCreditCard [size]="15" aria-hidden="true" />
+              {{ 'billing.checkout.payment.continue' | transloco }}
+            </button>
+          </div>
         } @else {
-          <p data-testid="payment-unavailable">{{ 'billing.checkout.payment.unavailable' | transloco }}</p>
+          <p class="billing-banner billing-banner--warn" data-testid="payment-unavailable">
+            {{ 'billing.checkout.payment.unavailable' | transloco }}
+          </p>
         }
       }
       @case ('AwaitingPayment') {
-        <p data-testid="payment-awaiting">{{ 'billing.checkout.payment.awaiting' | transloco }}</p>
+        <p class="billing-banner billing-banner--info" data-testid="payment-awaiting">
+          {{ 'billing.checkout.payment.awaiting' | transloco }}
+        </p>
         @if (launcher() === 'simulator') {
-          <app-development-simulator-launcher [busy]="busy()" (simulate)="simulate($event)" (returnWithoutCapture)="verify('Success')" />
+          <app-development-simulator-launcher
+            [busy]="busy()"
+            (simulate)="simulate($event)"
+            (returnWithoutCapture)="verify('Success')"
+          />
         } @else if (launcher() === 'razorpay' && razorpay(); as launch) {
-          <app-razorpay-launcher [launch]="launch" [busy]="busy()" [prepare]="prepareOpen" (opened)="razorpayOpened($event)" (outcome)="razorpayOutcome($event)"
-            (launchFailed)="razorpayLaunchFailed($event)" />
-          <button pButton type="button" severity="secondary" data-testid="payment-razorpay-check" [disabled]="busy()"
-            [label]="'billing.checkout.payment.checkAgain' | transloco" (click)="checkAgain()"></button>
+          <app-razorpay-launcher
+            [launch]="launch"
+            [busy]="busy()"
+            [prepare]="prepareOpen"
+            (opened)="razorpayOpened($event)"
+            (outcome)="razorpayOutcome($event)"
+            (launchFailed)="razorpayLaunchFailed($event)"
+          />
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              data-testid="payment-razorpay-check"
+              [disabled]="busy()"
+              (click)="checkAgain()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              {{ 'billing.checkout.payment.checkAgain' | transloco }}
+            </button>
+          </div>
         } @else {
-          <p data-testid="payment-launcher-unavailable">{{ 'billing.checkout.payment.launcherUnavailable' | transloco }}</p>
+          <p class="billing-banner billing-banner--warn" data-testid="payment-launcher-unavailable">
+            {{ 'billing.checkout.payment.launcherUnavailable' | transloco }}
+          </p>
         }
       }
       @case ('Failed') {
-        <p role="status" data-testid="payment-failed">{{ 'billing.checkout.payment.failed' | transloco }}</p>
+        <p role="status" class="billing-banner billing-banner--danger" data-testid="payment-failed">
+          {{ 'billing.checkout.payment.failed' | transloco }}
+        </p>
       }
       @case ('Verified') {
         @if (status.attemptId || !status.manualPayment) {
-          <p role="status" data-testid="payment-confirmed">{{ 'billing.checkout.payment.confirmed' | transloco }}</p>
+          <p role="status" class="billing-banner billing-banner--success" data-testid="payment-confirmed">
+            {{ 'billing.checkout.payment.confirmed' | transloco }}
+          </p>
         }
       }
     }
   }
   @if (payment(); as status) {
     @if (status.fulfilment === 'NeedsReview' && status.payment !== 'Verified' && !status.manualPayment) {
-      <p role="status" data-testid="payment-routing-review">{{ 'billing.checkout.payment.reviewUnverified' | transloco }}</p>
+      <p role="status" class="billing-banner billing-banner--warn" data-testid="payment-routing-review">
+        {{ 'billing.checkout.payment.reviewUnverified' | transloco }}
+      </p>
     }
     @if (status.manualPayment) {
-      <p role="status" data-testid="payment-manual-confirmed">{{ 'billing.checkout.payment.manualConfirmed' | transloco }}</p>
+      <p role="status" class="billing-banner billing-banner--success" data-testid="payment-manual-confirmed">
+        {{ 'billing.checkout.payment.manualConfirmed' | transloco }}
+      </p>
     }
     @if (status.manualPayment || status.payment === 'Verified') {
       <app-payment-confirmation-links [account]="quote().accountId" [order]="quote().orderId" />
       <app-billing-document-links [account]="quote().accountId" [order]="quote().orderId" />
       @if (status.fulfilment === 'Pending') {
         @if (quote().reduction) {
-          <p role="status" data-testid="reduction-pending">{{ 'billing.checkout.payment.reductionPending' | transloco }}</p>
+          <p role="status" class="billing-banner billing-banner--info" data-testid="reduction-pending">
+            {{ 'billing.checkout.payment.reductionPending' | transloco }}
+          </p>
         } @else {
-          <p role="status" data-testid="capacity-pending">{{ 'billing.checkout.payment.capacityPending' | transloco }}</p>
+          <p role="status" class="billing-banner billing-banner--info" data-testid="capacity-pending">
+            {{ 'billing.checkout.payment.capacityPending' | transloco }}
+          </p>
         }
-        <button pButton type="button" [disabled]="busy()" [label]="'billing.checkout.payment.checkAgain' | transloco"
-          (click)="refreshReview()"></button>
+        <div class="billing-actions">
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refreshReview()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.checkout.payment.checkAgain' | transloco }}
+          </button>
+        </div>
       }
       <div role="status" aria-live="polite" aria-atomic="true" data-testid="payment-access-status">
         @switch (status.access) {
           @case ('Applying') {
-            <p data-testid="payment-applying">
+            <p class="billing-banner billing-banner--info ib-num" data-testid="payment-applying">
               {{ 'billing.checkout.payment.applying' | transloco: { applied: status.shopsApplied, total: status.shopsTotal } }}
             </p>
           }
           @case ('Applied') {
-            <p data-testid="payment-applied">{{ 'billing.checkout.payment.applied' | transloco: { total: status.shopsTotal } }}</p>
+            <p class="billing-banner billing-banner--success ib-num" data-testid="payment-applied">
+              {{ 'billing.checkout.payment.applied' | transloco: { total: status.shopsTotal } }}
+            </p>
           }
           @case ('NeedsReview') {
-            <p data-testid="payment-access-review">{{ 'billing.checkout.payment.reviewAccess' | transloco }}</p>
+            <p class="billing-banner billing-banner--warn" data-testid="payment-access-review">
+              {{ 'billing.checkout.payment.reviewAccess' | transloco }}
+            </p>
           }
         }
         @if (status.restorationHeld) {
-          <p data-testid="payment-restoration-hold">{{ 'billing.checkout.payment.restorationHeld' | transloco }}</p>
+          <p class="billing-banner billing-banner--warn" data-testid="payment-restoration-hold">
+            {{ 'billing.checkout.payment.restorationHeld' | transloco }}
+          </p>
         }
       </div>
       @if (status.restorationHeld) {
         @if (status.attemptId && status.payment === 'Verified') {
-          <button pButton type="button" data-testid="payment-check-restoration" [disabled]="busy()"
-            [label]="'billing.checkout.payment.checkRestoration' | transloco" (click)="checkAgain()"></button>
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              data-testid="payment-check-restoration"
+              [disabled]="busy()"
+              (click)="checkAgain()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              {{ 'billing.checkout.payment.checkRestoration' | transloco }}
+            </button>
+          </div>
         }
       } @else if (status.fulfilment === 'NeedsReview') {
-        <p role="status" data-testid="payment-review">{{ 'billing.checkout.payment.reviewPayment' | transloco }}</p>
+        <p role="status" class="billing-banner billing-banner--warn" data-testid="payment-review">
+          {{ 'billing.checkout.payment.reviewPayment' | transloco }}
+        </p>
       }
-      @if (status.fulfilment === 'NeedsReview' && !pending() &&
-          (!status.restorationHeld || !status.attemptId || status.payment !== 'Verified')) {
-        <button pButton type="button" data-testid="payment-review-check" [disabled]="busy()"
-          [label]="'billing.checkout.payment.checkAgain' | transloco" (click)="refreshReview()"></button>
+      @if (
+        status.fulfilment === 'NeedsReview' &&
+        !pending() &&
+        (!status.restorationHeld || !status.attemptId || status.payment !== 'Verified')
+      ) {
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            data-testid="payment-review-check"
+            [disabled]="busy()"
+            (click)="refreshReview()"
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.checkout.payment.checkAgain' | transloco }}
+          </button>
+        </div>
       }
       @if (status.termStartsAt && status.termEndsAt) {
-        <p data-testid="payment-term">{{ 'billing.checkout.payment.term' | transloco }}:
-          {{ instant(status.termStartsAt) }} – {{ instant(status.termEndsAt) }} · {{ quote().billingTimeZone }}</p>
+        <p class="billing-muted ib-num" data-testid="payment-term">
+          {{ 'billing.checkout.payment.term' | transloco }}:
+          {{ instant(status.termStartsAt) }} – {{ instant(status.termEndsAt) }} · {{ quote().billingTimeZone }}
+        </p>
       }
       @if (status.serviceRestoration; as adjustment) {
-        <div data-testid="payment-restoration-adjustment">
-          <p>{{ 'billing.checkout.payment.restorationAdjustment' | transloco: { count: adjustment.count } }}</p>
-          <p>{{ instant(adjustment.startsAt) }} – {{ instant(adjustment.endsAt) }} · {{ quote().billingTimeZone }}</p>
-          <small>{{ 'billing.checkout.payment.restorationReference' | transloco }} {{ adjustment.grantId }}</small>
+        <div class="billing-banner billing-banner--info" data-testid="payment-restoration-adjustment">
+          <div class="grid gap-1">
+            <p class="ib-num">{{ 'billing.checkout.payment.restorationAdjustment' | transloco: { count: adjustment.count } }}</p>
+            <p class="ib-num">{{ instant(adjustment.startsAt) }} – {{ instant(adjustment.endsAt) }} · {{ quote().billingTimeZone }}</p>
+            <small class="font-mono">{{ 'billing.checkout.payment.restorationReference' | transloco }} {{ adjustment.grantId }}</small>
+          </div>
         </div>
       }
     }

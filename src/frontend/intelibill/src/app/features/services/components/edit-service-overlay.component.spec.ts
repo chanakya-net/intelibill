@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
@@ -64,7 +64,7 @@ describe('EditServiceOverlayComponent', () => {
       hsnCode: '9987',
     });
 
-    const codeInput = fixture.nativeElement.querySelector('input[readonly]');
+    const codeInput = document.querySelector('[role="dialog"] input[readonly]') as HTMLInputElement;
     expect(codeInput.value).toBe('SRV-0001');
   });
 
@@ -91,11 +91,12 @@ describe('EditServiceOverlayComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
 
-    expect(host.querySelector('p-dialog')).toBeTruthy();
-    expect(host.querySelector('.overlay')).toBeFalsy();
-    expect(host.querySelectorAll('p-inputnumber')).toHaveLength(2);
-    expect(host.querySelectorAll('button[pbutton].suggestion-chip')).toHaveLength(2);
+    expect(host.querySelector('ib-dialog')).toBeTruthy();
+    expect(dialog.querySelector('.overlay')).toBeFalsy();
+    expect(dialog.querySelectorAll('input[type="number"]')).toHaveLength(2);
+    expect(dialog.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
   });
 
   it('submits an update payload without changing the code', async () => {
@@ -161,7 +162,7 @@ describe('EditServiceOverlayComponent', () => {
     component.form.markAllAsTouched();
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = document.querySelector('[role="dialog"]') as HTMLElement;
 
     expect(host.querySelectorAll('.field-error')).toHaveLength(5);
     expect(

@@ -1,93 +1,72 @@
 <section class="discounts-page">
-  <header class="discounts-hero">
-    <div class="discounts-hero__copy">
-      <p class="ib-eyebrow">{{ 'shell.manageDiscounts' | transloco }}</p>
-      <h1 class="ib-page-title">{{ 'discounts.title' | transloco }}</h1>
-      <p class="ib-subtitle ib-subtitle--measure">{{ 'discounts.subtitle' | transloco }}</p>
-      <div class="discounts-hero__meta ib-meta-row">
-        <span class="meta-chip ib-meta-chip meta-chip--primary ib-meta-chip--primary">
-          {{
-            'discounts.showingCount'
-              | transloco: { visible: listItems().length, total: totalCount() }
-          }}
-        </span>
-        @if (selectedRule()) {
-          <span class="meta-chip ib-meta-chip">{{ selectedRuleTitle() }}</span>
-        }
-        <span class="meta-chip ib-meta-chip">
-          {{
-            'discounts.pagination.pageInfo' | transloco: { page: pageNumber(), total: totalCount() }
-          }}
-        </span>
-      </div>
+  <ib-page-header
+    [eyebrow]="'shell.manageDiscounts' | transloco"
+    [title]="'discounts.title' | transloco"
+    [subtitle]="'discounts.subtitle' | transloco"
+  >
+    <div ibHeaderMeta class="discounts-meta">
+      <ib-tag tone="primary">
+        {{ 'discounts.showingCount' | transloco: { visible: listItems().length, total: totalCount() } }}
+      </ib-tag>
+      @if (selectedRule()) {
+        <ib-tag>{{ selectedRuleTitle() }}</ib-tag>
+      }
+      <ib-tag>
+        {{ 'discounts.pagination.pageInfo' | transloco: { page: pageNumber(), total: totalCount() } }}
+      </ib-tag>
     </div>
 
-    <div class="discounts-hero__actions">
+    <div ibHeaderActions class="discounts-header-actions">
+      <button ibButton variant="secondary" type="button" [disabled]="listLoading()" (click)="onRefresh()">
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'shopSetup.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
       <button
-        pButton
+        ibButton
+        variant="primary"
         type="button"
-        icon="pi pi-plus"
-        [label]="'discounts.editor.actions.createRule' | transloco"
-        (click)="onOpenCreateRule()"
         data-testid="discounts-create-rule"
-      ></button>
+        (click)="onOpenCreateRule()"
+      >
+        <svg lucidePlus [size]="15" />
+        <span>{{ 'discounts.editor.actions.createRule' | transloco }}</span>
+        <ib-kbd keys="N" />
+      </button>
     </div>
-  </header>
+  </ib-page-header>
 
-  <div class="summary-grid ib-summary-grid" [attr.aria-label]="'discounts.summary.ariaLabel' | transloco">
-    @for (card of summaryCards(); track card.labelKey) {
-      <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
-        <div class="summary-card__label ib-summary-card__label">{{ card.labelKey | transloco }}</div>
-        <div class="summary-card__value ib-summary-card__value">{{ card.value | number: '1.0-0' }}</div>
-      </article>
-    }
-  </div>
+  <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'discounts.summary.ariaLabel' | transloco" />
 
   @if (listError()) {
-    <p class="error">{{ listError() | transloco }}</p>
+    <div class="error">
+      <ib-error-banner [message]="listError() | transloco" />
+    </div>
   }
 
   @if (listLoading()) {
-    <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
-      <div class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'shell.manageDiscounts' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'discounts.list.title' | transloco }}</h2>
-        </div>
+    <ib-card [eyebrow]="'shell.manageDiscounts' | transloco" [title]="'discounts.list.title' | transloco">
+      <div class="discounts-skeletons" aria-busy="true">
+        <span class="ib-skeleton h-11 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
       </div>
-      <div class="loading-shell">
-        <p-skeleton width="100%" height="3.25rem" styleClass="rounded-lg"></p-skeleton>
-        <div class="loading-grid">
-          @for (i of [1, 2, 3, 4]; track i) {
-            <p-skeleton width="100%" height="7rem" styleClass="rounded-2xl"></p-skeleton>
-          }
-        </div>
-        <p-skeleton width="100%" height="25rem" styleClass="rounded-2xl"></p-skeleton>
+    </ib-card>
+  } @else {
+    <ib-card
+      [eyebrow]="'shell.manageDiscounts' | transloco"
+      [title]="'discounts.list.title' | transloco"
+      [subtitle]="'discounts.subtitle' | transloco"
+    >
+      <div ibCardActions class="discounts-metrics" [attr.aria-label]="'discounts.directoryMetrics' | transloco">
+        @for (metric of directoryMetrics(); track metric.labelKey) {
+          <ib-tag>
+            <strong>{{ metric.value | number: '1.0-0' }}</strong>
+            <span>{{ metric.labelKey | transloco }}</span>
+          </ib-tag>
+        }
       </div>
-    </section>
-  }
-
-  @if (!listLoading()) {
-    <section class="directory-panel ib-panel">
-      <header class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'shell.manageDiscounts' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'discounts.list.title' | transloco }}</h2>
-          <p class="ib-subtitle ib-subtitle--measure">{{ 'discounts.subtitle' | transloco }}</p>
-        </div>
-
-        <div
-          class="directory-panel__metrics ib-panel__metrics"
-          [attr.aria-label]="'discounts.directoryMetrics' | transloco"
-        >
-          @for (metric of directoryMetrics(); track metric.labelKey) {
-            <span class="metric-chip ib-metric-chip">
-              <strong>{{ metric.value | number: '1.0-0' }}</strong>
-              <span>{{ metric.labelKey | transloco }}</span>
-            </span>
-          }
-        </div>
-      </header>
 
       <app-discounts-filter-bar
         [searchValue]="searchValue()"
@@ -101,7 +80,7 @@
       />
 
       <div class="discounts-workspace">
-        <div class="directory-panel__surface ib-panel__surface discounts-list-surface">
+        <div class="discounts-list-surface">
           <app-discounts-table
             [listItems]="listItems()"
             [listLoading]="listLoading()"
@@ -119,157 +98,148 @@
 
         <aside class="detail-panel">
           <header class="detail-panel__header">
-            <div>
+            <div class="min-w-0">
               <p class="ib-eyebrow">{{ 'discounts.detail.title' | transloco }}</p>
               <h3>
-                {{
-                  selectedRule() ? selectedRuleTitle() : ('discounts.detail.emptyTitle' | transloco)
-                }}
+                {{ selectedRule() ? selectedRuleTitle() : ('discounts.detail.emptyTitle' | transloco) }}
               </h3>
             </div>
 
             @if (selectedRule() && selectedRule()?.isActive) {
               <div class="detail-panel__actions">
                 <button
-                  pButton
+                  ibButton
+                  variant="secondary"
+                  size="sm"
                   type="button"
-                  icon="pi pi-pen-to-square"
-                  severity="secondary"
-                  [outlined]="true"
-                  [label]="'discounts.editor.actions.editRule' | transloco"
-                  (click)="onOpenEditRule()"
                   data-testid="discounts-edit-rule"
-                ></button>
+                  (click)="onOpenEditRule()"
+                >
+                  <svg lucidePencil [size]="14" />
+                  <span>{{ 'discounts.editor.actions.editRule' | transloco }}</span>
+                </button>
                 <button
-                  pButton
+                  ibButton
+                  variant="danger-soft"
+                  size="sm"
                   type="button"
-                  icon="pi pi-ban"
-                  severity="danger"
-                  [label]="'discounts.actions.disable' | transloco"
-                  (click)="onOpenDisableDialog()"
                   data-testid="discounts-disable"
-                ></button>
+                  (click)="onOpenDisableDialog()"
+                >
+                  <svg lucideBan [size]="14" />
+                  <span>{{ 'discounts.actions.disable' | transloco }}</span>
+                </button>
               </div>
             }
           </header>
 
           @if (detailError()) {
-            <p class="error">{{ detailError() | transloco }}</p>
+            <ib-error-banner [message]="detailError() | transloco" />
           }
 
           @if (detailLoading()) {
-            <div class="loading">
-              <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
+            <div class="detail-loading" aria-busy="true">
+              <span class="ib-spinner" role="status"></span>
             </div>
           }
 
-          @if (!detailLoading() && selectedRule()) {
+          @if (!detailLoading() && selectedRule(); as rule) {
             <div class="detail-header">
-              <div>
-                <p class="rule-type">
-                  {{ 'discounts.ruleType.' + selectedRule()!.ruleType | transloco }}
-                </p>
-              </div>
-              <p-tag
-                [value]="selectedRuleStatusKey() | transloco"
-                [severity]="detailStatusSeverity(selectedRule())"
-              ></p-tag>
+              <p class="rule-type">{{ 'discounts.ruleType.' + rule.ruleType | transloco }}</p>
+              <ib-tag [tone]="detailStatusTone(rule)" [dot]="true">
+                {{ selectedRuleStatusKey() | transloco }}
+              </ib-tag>
             </div>
 
             <div class="detail-grid">
               <div class="detail-field">
-                <p class="label">{{ 'discounts.detail.validity' | transloco }}</p>
-                <p class="value">
-                  {{ formatDate(selectedRule()!.startsAt) }} →
-                  {{ formatDate(selectedRule()!.endsAt) }}
+                <p class="detail-label">{{ 'discounts.detail.validity' | transloco }}</p>
+                <p class="detail-value">
+                  {{ formatDate(rule.startsAt) }} → {{ formatDate(rule.endsAt) }}
                 </p>
               </div>
 
               <div class="detail-field">
-                <p class="label">{{ 'discounts.detail.discountValue' | transloco }}</p>
-                <p class="value">
-                  @if (selectedRule()!.ruleType === 'SaleThresholdPercentage') {
-                    {{ selectedRule()!.percentage }}% (≥ {{ selectedRule()!.thresholdAmount ?? 0 }})
+                <p class="detail-label">{{ 'discounts.detail.discountValue' | transloco }}</p>
+                <p class="detail-value">
+                  @if (rule.ruleType === 'SaleThresholdPercentage') {
+                    {{ rule.percentage }}% (≥ {{ rule.thresholdAmount ?? 0 }})
                   } @else {
-                    {{ selectedRule()!.percentage }}%
+                    {{ rule.percentage }}%
                   }
                 </p>
               </div>
 
               <div class="detail-field">
-                <p class="label">{{ 'discounts.detail.belowCostConfirmed' | transloco }}</p>
-                <p class="value">
-                  @if (selectedRule()!.belowCostConfirmed) {
-                    {{ 'discounts.detail.belowCostYes' | transloco }}
-                  } @else {
-                    {{ 'discounts.detail.belowCostNo' | transloco }}
-                  }
+                <p class="detail-label">{{ 'discounts.detail.belowCostConfirmed' | transloco }}</p>
+                <p class="detail-value">
+                  {{ (rule.belowCostConfirmed ? 'discounts.detail.belowCostYes' : 'discounts.detail.belowCostNo') | transloco }}
                 </p>
-                @if (selectedRule()!.belowCostConfirmationReason) {
-                  <p class="hint">{{ selectedRule()!.belowCostConfirmationReason }}</p>
+                @if (rule.belowCostConfirmationReason) {
+                  <p class="detail-hint">{{ rule.belowCostConfirmationReason }}</p>
                 }
               </div>
 
               <div class="detail-field">
-                <p class="label">{{ 'discounts.detail.versionLinks' | transloco }}</p>
-                <div class="value">
+                <p class="detail-label">{{ 'discounts.detail.versionLinks' | transloco }}</p>
+                <div class="detail-value">
                   <div>
-                    <span class="hint">{{ 'discounts.detail.replaces' | transloco }}:</span>
-                    @if (selectedRule()!.replacesRuleId) {
+                    <span class="detail-hint">{{ 'discounts.detail.replaces' | transloco }}:</span>
+                    @if (rule.replacesRuleId) {
                       <button
-                        pButton
+                        ibButton
+                        variant="ghost"
+                        size="sm"
                         type="button"
-                        severity="secondary"
-                        [text]="true"
                         class="link-btn"
-                        (click)="onNavigateRule(selectedRule()!.replacesRuleId)"
                         data-testid="discounts-link-replaces"
+                        (click)="onNavigateRule(rule.replacesRuleId)"
                       >
-                        {{ selectedRule()!.replacesRuleId }}
+                        {{ rule.replacesRuleId }}
                       </button>
                     } @else {
-                      <span class="hint">-</span>
+                      <span class="detail-hint">-</span>
                     }
                   </div>
                   <div>
-                    <span class="hint">{{ 'discounts.detail.replacedBy' | transloco }}:</span>
-                    @if (selectedRule()!.replacedByRuleId) {
+                    <span class="detail-hint">{{ 'discounts.detail.replacedBy' | transloco }}:</span>
+                    @if (rule.replacedByRuleId) {
                       <button
-                        pButton
+                        ibButton
+                        variant="ghost"
+                        size="sm"
                         type="button"
-                        severity="secondary"
-                        [text]="true"
                         class="link-btn"
-                        (click)="onNavigateRule(selectedRule()!.replacedByRuleId)"
                         data-testid="discounts-link-replacedBy"
+                        (click)="onNavigateRule(rule.replacedByRuleId)"
                       >
-                        {{ selectedRule()!.replacedByRuleId }}
+                        {{ rule.replacedByRuleId }}
                       </button>
                     } @else {
-                      <span class="hint">-</span>
+                      <span class="detail-hint">-</span>
                     }
                   </div>
                 </div>
               </div>
 
               <div class="detail-field">
-                <p class="label">{{ 'discounts.detail.audit' | transloco }}</p>
-                <div class="value">
+                <p class="detail-label">{{ 'discounts.detail.audit' | transloco }}</p>
+                <div class="detail-value">
                   <div>
-                    <span class="hint">{{ 'discounts.detail.createdAt' | transloco }}:</span>
-                    <span>{{ formatDate(selectedRule()!.createdAt) }}</span>
+                    <span class="detail-hint">{{ 'discounts.detail.createdAt' | transloco }}:</span>
+                    <span>{{ formatDate(rule.createdAt) }}</span>
                   </div>
                   <div>
-                    <span class="hint">{{ 'discounts.detail.updatedAt' | transloco }}:</span>
-                    <span>{{ formatDate(selectedRule()!.updatedAt) }}</span>
+                    <span class="detail-hint">{{ 'discounts.detail.updatedAt' | transloco }}:</span>
+                    <span>{{ formatDate(rule.updatedAt) }}</span>
                   </div>
                   <div>
-                    <span class="hint">{{ 'discounts.detail.disabledAt' | transloco }}:</span>
-                    <span>{{ formatDate(selectedRule()!.disabledAt) }}</span>
+                    <span class="detail-hint">{{ 'discounts.detail.disabledAt' | transloco }}:</span>
+                    <span>{{ formatDate(rule.disabledAt) }}</span>
                   </div>
                   <div>
-                    <span class="hint">{{ 'discounts.detail.disabledReason' | transloco }}:</span>
-                    <span>{{ selectedRule()!.disabledReason || '-' }}</span>
+                    <span class="detail-hint">{{ 'discounts.detail.disabledReason' | transloco }}:</span>
+                    <span>{{ rule.disabledReason || '-' }}</span>
                   </div>
                 </div>
               </div>
@@ -277,14 +247,15 @@
           }
 
           @if (!detailLoading() && !selectedRule()) {
-            <div class="empty-state">
-              <h2>{{ 'discounts.detail.emptyTitle' | transloco }}</h2>
-              <p>{{ 'discounts.detail.emptySubtitle' | transloco }}</p>
-            </div>
+            <ib-empty-state
+              [icon]="emptyIcon"
+              [title]="'discounts.detail.emptyTitle' | transloco"
+              [description]="'discounts.detail.emptySubtitle' | transloco"
+            />
           }
         </aside>
       </div>
-    </section>
+    </ib-card>
   }
 
   <app-discounts-disable-dialog
@@ -297,5 +268,5 @@
     (confirm)="onConfirmDisable()"
   />
 
-  <app-discount-rule-editor-dialog (saved)="onRuleSaved($event)"></app-discount-rule-editor-dialog>
+  <app-discount-rule-editor-dialog (saved)="onRuleSaved($event)" />
 </section>

@@ -1,46 +1,96 @@
-<section class="billing-page">
-  <header>
-    <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-    <h1 class="ib-page-title">{{ 'billing.invitations.heading' | transloco }}</h1>
-    <a routerLink="/billing/ownership-transfers" data-testid="billing-transfer-inbox-link">{{ 'billing.transfer.inbox' | transloco }}</a>
-  </header>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.invitations.heading' | transloco"
+    >
+      <a
+        ibHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        routerLink="/billing/ownership-transfers"
+        data-testid="billing-transfer-inbox-link"
+      >
+        <svg lucideArrowRightLeft [size]="14" aria-hidden="true" />
+        {{ 'billing.transfer.inbox' | transloco }}
+      </a>
+    </ib-page-header>
+  </div>
+
   @if (error()) {
-    <p class="page-alert page-alert--error" role="alert">{{ error() | transloco }}</p>
+    <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
   }
   @if (accepted(); as account) {
-    <p class="page-alert" role="status" data-testid="billing-invitation-accepted">
-      {{ 'billing.invitations.accepted' | transloco: { name: account.name } }}
-      <a [routerLink]="['/billing/accounts', account.accountId, 'members']">{{ 'billing.invitations.members' | transloco }}</a>
+    <p class="billing-banner billing-banner--success" role="status" data-testid="billing-invitation-accepted">
+      <span>{{ 'billing.invitations.accepted' | transloco: { name: account.name } }}</span>
+      <a class="billing-link" [routerLink]="['/billing/accounts', account.accountId, 'members']">
+        {{ 'billing.invitations.members' | transloco }}
+      </a>
     </p>
   }
-  <section class="panel ib-panel">
+
+  <section class="ib-panel">
     @if (loading()) {
-      <p role="status">{{ 'billing.invitations.loading' | transloco }}</p>
+      <p class="billing-status-line" role="status">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        {{ 'billing.invitations.loading' | transloco }}
+      </p>
     }
     @if (loadFailed()) {
-      <p role="alert">{{ 'billing.invitations.inboxUnavailable' | transloco }}</p>
-      <button pButton type="button" [label]="'billing.reload' | transloco" (click)="load()"></button>
+      <div class="billing-banner billing-banner--danger">
+        <p role="alert">{{ 'billing.invitations.inboxUnavailable' | transloco }}</p>
+        <button ibButton variant="danger-soft" size="sm" type="button" (click)="load()">
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.reload' | transloco }}
+        </button>
+      </div>
     }
     @if (invitations().length) {
-      <ul class="billing-page__list">
+      <ul class="billing-list">
         @for (invitation of invitations(); track invitation.invitationId) {
-          <li class="billing-page__row" data-testid="billing-invitation-row">
-            <div class="billing-page__name">
-              <div>{{ invitation.accountName }}</div>
-              <small>{{ 'billing.invitations.expires' | transloco: { date: (invitation.expiresAt | date: 'medium') } }}</small>
+          <li class="billing-list-row" data-testid="billing-invitation-row">
+            <div class="grid gap-0.5">
+              <strong class="text-sm">{{ invitation.accountName }}</strong>
+              <small class="billing-muted ib-num">
+                {{ 'billing.invitations.expires' | transloco: { date: (invitation.expiresAt | date: 'medium') } }}
+              </small>
             </div>
-            <button pButton type="button" data-testid="billing-invitation-accept"
-                    [label]="'billing.invitations.accept' | transloco"
-                    [disabled]="loading() || accepting() !== null" (click)="accept(invitation)"></button>
+            <button
+              ibButton
+              variant="primary"
+              size="sm"
+              type="button"
+              data-testid="billing-invitation-accept"
+              [disabled]="loading() || accepting() !== null"
+              (click)="accept(invitation)"
+            >
+              <svg lucideCheck [size]="14" aria-hidden="true" />
+              {{ 'billing.invitations.accept' | transloco }}
+            </button>
           </li>
         }
       </ul>
     } @else if (!loading() && !loadFailed()) {
-      <p data-testid="billing-inbox-empty">{{ 'billing.invitations.empty' | transloco }}</p>
+      <p class="billing-muted" data-testid="billing-inbox-empty">{{ 'billing.invitations.empty' | transloco }}</p>
     }
     @if (nextCursor(); as cursor) {
-      <button pButton type="button" [label]="'billing.invitations.more' | transloco"
-              [disabled]="loading() || accepting() !== null" (click)="load(cursor)"></button>
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="loading() || accepting() !== null"
+          (click)="load(cursor)"
+        >
+          {{ 'billing.invitations.more' | transloco }}
+        </button>
+      </div>
     }
   </section>
 </section>

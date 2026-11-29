@@ -11,10 +11,18 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowRight, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -46,7 +54,17 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-access-attention-page',
-  imports: [ButtonDirective, RouterLink, TranslocoDirective, TranslocoPipe],
+  imports: [
+    IbButtonDirective,
+    IbKbdComponent,
+    IbTagComponent,
+    LucideArrowRight,
+    LucideRefreshCw,
+    LucideRotateCcw,
+    RouterLink,
+    TranslocoDirective,
+    TranslocoPipe,
+  ],
   templateUrl: './access-attention-page.component.html',
   styleUrls: ['../form-page.css', './finance-attention-page.component.css', './access-attention-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +77,9 @@ export class AccessAttentionPageComponent {
   private readonly tasks = inject(PendingTasks);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly accountField = viewChild<ElementRef<HTMLInputElement>>('accountField');
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = injectAdminLanguage();
@@ -101,47 +122,65 @@ export class AccessAttentionPageComponent {
         if (current !== 'All' && !this.allowedKinds().includes(current)) {
           this.selectedKind.set('All');
         }
-
         this.load(this.draftFilter());
       });
     });
-    inject(DestroyRef).onDestroy(() => this.generation++);
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'access-attention-focus-filter',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('accessAttention.account'),
+          group: this.transloco.translate('accessAttention.title'),
+          run: () => this.accountField()?.nativeElement.focus(),
+        },
+        {
+          id: 'access-attention-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('accessAttention.refresh'),
+          group: this.transloco.translate('accessAttention.title'),
+          run: () => this.refresh(),
+        },
+      ],
+      this.destroyRef,
+    );
+    this.destroyRef.onDestroy(() => this.generation++);
   }
 
-  protected onLanguageChange(event: Event) {
-    const code = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(code);
+  protected onLanguageChange(event: Event): void {
+    this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }
 
-  protected onAccountInput(event: Event) {
+  protected onAccountInput(event: Event): void {
     this.accountInput.set((event.target as HTMLInputElement).value);
   }
 
-  protected onEndingWindowChange(event: Event) {
+  protected onEndingWindowChange(event: Event): void {
     this.endingWindowInput.set((event.target as HTMLSelectElement).value);
     this.load(this.draftFilter());
   }
 
-  protected onAckAgeChange(event: Event) {
+  protected onAckAgeChange(event: Event): void {
     this.ackAgeInput.set((event.target as HTMLSelectElement).value);
     this.load(this.draftFilter());
   }
 
-  protected selectKind(option: KindOption) {
+  protected selectKind(option: KindOption): void {
     if (this.selectedKind() === option) {
       return;
     }
-
     this.selectedKind.set(option);
     this.load(this.draftFilter());
   }
 
-  protected apply(event: Event) {
+  protected apply(event: Event): void {
     event.preventDefault();
     this.load(this.draftFilter());
   }
 
-  protected resetFilters() {
+  protected resetFilters(): void {
     this.accountInput.set('');
     this.selectedKind.set('All');
     this.endingWindowInput.set('');
@@ -149,53 +188,50 @@ export class AccessAttentionPageComponent {
     this.load(this.draftFilter());
   }
 
-  protected refresh() {
+  protected refresh(): void {
     this.load(this.activeFilter() ?? this.draftFilter());
   }
 
-  protected retry(trigger?: HTMLElement) {
+  protected retry(trigger?: HTMLElement): void {
     this.load(this.activeFilter() ?? this.draftFilter(), trigger);
   }
 
-  protected revalidate() {
+  protected revalidate(): void {
     if (document.visibilityState !== 'visible' || this.inFlight || !this.mayRead()) {
       return;
     }
-
     if (this.outcome() === 'idle' && this.response()) {
       this.refresh();
     }
   }
 
-  protected more(trigger?: HTMLElement) {
+  protected more(trigger?: HTMLElement): void {
     const filter = this.activeFilter();
     const after = this.response()?.nextCursor ?? null;
-    const generation = this.generation;
     if (!filter || !after || this.loadingMore()) {
       return;
     }
-
     this.loadingMore.set(true);
-    void this.read(generation, filter, after, trigger);
+    void this.read(this.generation, filter, after, trigger);
   }
 
   protected link(item: AccessAttentionItem) {
     return accessResolutionLink(item.action, item.itemId, item.itemKind);
   }
 
-  protected utc(value: string | null) {
+  protected utc(value: string | null): string | null {
     return formatUtcExact(value, this.language());
   }
 
-  protected ist(value: string | null) {
+  protected ist(value: string | null): string | null {
     return formatIstExact(value, this.language());
   }
 
-  protected trackItem(item: AccessAttentionItem) {
+  protected trackItem(item: AccessAttentionItem): string {
     return `${item.itemKind}:${item.subKind}:${item.itemId}:${item.shopId ?? ''}:${item.affiliationId ?? ''}`;
   }
 
-  protected actionKey(kind: AccessAttentionAction['kind']) {
+  protected actionKey(kind: AccessAttentionAction['kind']): string {
     return `accessAttention.action.${kind}`;
   }
 
@@ -203,18 +239,27 @@ export class AccessAttentionPageComponent {
     return accessAttentionCount(kind, page);
   }
 
+  protected statusTone(status: string): IbTagTone {
+    const lower = status.toLowerCase();
+    if (lower.includes('dead') || lower.includes('fail') || lower.includes('stale') || lower.includes('expired')) {
+      return 'danger';
+    }
+    if (lower.includes('ending') || lower.includes('pending') || lower.includes('open') || lower.includes('review')) {
+      return 'warn';
+    }
+    return 'info';
+  }
+
   private draftFilter(): AccessAttentionFilter | null {
     const rawAccount = this.accountInput().trim().toLowerCase();
     if (rawAccount !== '' && !uuid.test(rawAccount)) {
       return null;
     }
-
     const ending = parseAccessWindow(this.showEndingWindow() ? this.endingWindowInput() : '');
     const ackAge = parseAccessWindow(this.showAckWindow() ? this.ackAgeInput() : '');
     if (ending === 'invalid' || ackAge === 'invalid') {
       return null;
     }
-
     const kind = this.selectedKind();
     return {
       accountId: rawAccount === '' ? null : rawAccount,
@@ -224,7 +269,7 @@ export class AccessAttentionPageComponent {
     };
   }
 
-  private load(filter: AccessAttentionFilter | null, trigger?: HTMLElement) {
+  private load(filter: AccessAttentionFilter | null, trigger?: HTMLElement): void {
     const generation = ++this.generation;
     this.clear();
     this.activeFilter.set(filter);
@@ -232,25 +277,26 @@ export class AccessAttentionPageComponent {
       this.outcome.set('session');
       return;
     }
-
     if (!this.mayRead()) {
       this.outcome.set('denied');
       return;
     }
-
     if (!filter) {
       this.outcome.set('invalid');
       return;
     }
-
     void this.read(generation, filter, null, trigger);
   }
 
-  private async read(generation: number, filter: AccessAttentionFilter, after: string | null, trigger?: HTMLElement) {
+  private async read(
+    generation: number,
+    filter: AccessAttentionFilter,
+    after: string | null,
+    trigger?: HTMLElement,
+  ): Promise<void> {
     if (!after) {
       this.outcome.set('loading');
     }
-
     this.inFlight = true;
     const done = this.tasks.add();
     try {
@@ -258,17 +304,21 @@ export class AccessAttentionPageComponent {
       if (generation !== this.generation || (this.response()?.nextCursor ?? null) !== after) {
         return;
       }
-
       const shown = after ? this.items().length : 0;
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
-      if (after) this.manageFocus(trigger, { kind: 'row', index: shown });
-      else if (trigger) this.manageFocus(trigger, { kind: 'results' });
+      if (after) {
+        this.manageFocus(trigger, { kind: 'row', index: shown });
+      } else if (trigger) {
+        this.manageFocus(trigger, { kind: 'results' });
+      }
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
-        if (after || trigger) this.manageFocus(trigger, { kind: 'retry' });
+        if (after || trigger) {
+          this.manageFocus(trigger, { kind: 'retry' });
+        }
       }
     } finally {
       if (generation === this.generation) {
@@ -277,39 +327,38 @@ export class AccessAttentionPageComponent {
           this.loadingMore.set(false);
         }
       }
-
       done();
     }
   }
 
   private manageFocus(
     trigger: HTMLElement | undefined,
-    target: { readonly kind: 'row'; readonly index: number } | { readonly kind: 'retry' } | { readonly kind: 'results' },
-  ) {
-    restoreAttentionFocus(this.host.nativeElement, this.injector, trigger, {
-      row: '[data-testid="access-attention-row"]',
-      retry: '[data-testid="access-attention-retry"]',
-      resultCount: '[data-testid="access-attention-result-count"]',
-    }, target);
+    target:
+      | { readonly kind: 'row'; readonly index: number }
+      | { readonly kind: 'retry' }
+      | { readonly kind: 'results' },
+  ): void {
+    restoreAttentionFocus(
+      this.host.nativeElement,
+      this.injector,
+      trigger,
+      {
+        row: '[data-testid="access-attention-row"]',
+        retry: '[data-testid="access-attention-retry"]',
+        resultCount: '[data-testid="access-attention-result-count"]',
+      },
+      target,
+    );
   }
 
-  private refuse(status: number) {
+  private refuse(status: number): void {
     this.generation++;
     this.clear();
-    if (status === 401) {
-      this.outcome.set('session');
-    } else if (status === 403) {
-      this.outcome.set('denied');
-    } else if (status === 400) {
-      this.outcome.set('invalid');
-    } else if (status === 409) {
-      this.outcome.set('restart');
-    } else {
-      this.outcome.set('unavailable');
-    }
+    const map: Record<number, Outcome> = { 401: 'session', 403: 'denied', 400: 'invalid', 409: 'restart' };
+    this.outcome.set(map[status] ?? 'unavailable');
   }
 
-  private clear() {
+  private clear(): void {
     this.response.set(null);
     this.items.set([]);
     this.loadingMore.set(false);

@@ -1,39 +1,36 @@
-import { toSignal } from '@angular/core/rxjs-interop';
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import {
+  ChangeDetectionStrategy,
   Component,
-  computed,
   EventEmitter,
-  input,
   OnChanges,
   OnInit,
   Output,
   SimpleChanges,
+  computed,
   inject,
+  input,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
 
-import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-
+import { InputValidators } from '../../../shared/forms/input-validation';
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
-import { InputValidators } from '../../../shared/forms/input-validation';
 
 @Component({
   selector: 'app-edit-supplier-overlay',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
-    InputTextModule,
-    CheckboxModule,
-    ButtonModule,
-    ProgressSpinnerModule,
     TranslocoPipe,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
     DefinitionAccessNoticeComponent,
   ],
   templateUrl: './edit-supplier-overlay.component.html',
@@ -62,9 +59,11 @@ export class EditSupplierOverlayComponent implements OnInit, OnChanges {
     isPreferred: [false],
   });
 
-  private readonly requestedActive = toSignal(this.form.controls.isActive.valueChanges, { initialValue: true });
-  readonly activationBlocked = computed(() =>
-    !this.supplier().isActive && this.requestedActive() && !!this.definitionAccess.blockingMessage(),
+  private readonly requestedActive = toSignal(this.form.controls.isActive.valueChanges, {
+    initialValue: true,
+  });
+  readonly activationBlocked = computed(
+    () => !this.supplier().isActive && this.requestedActive() && !!this.definitionAccess.blockingMessage(),
   );
 
   ngOnInit(): void {

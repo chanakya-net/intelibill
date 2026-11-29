@@ -1,207 +1,161 @@
 <div class="conditions-form" [formGroup]="form">
-  <section class="form-section ib-form-section">
-    <p class="section-label ib-section-label">{{ 'discounts.editor.sections.ruleDetails' | transloco }}</p>
+  <section class="ib-form-section">
+    <p class="ib-section-label">{{ 'discounts.editor.sections.ruleDetails' | transloco }}</p>
 
-    <div class="editor-grid ib-form-grid">
-      <div class="field ib-field">
+    <div class="ib-form-grid">
+      <div class="ib-field">
         <label for="discount-rule-type">{{ 'discounts.editor.fields.ruleType' | transloco }}</label>
-        <p-select
-          inputId="discount-rule-type"
-          [options]="ruleTypeOptions()"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body"
+        <select
+          id="discount-rule-type"
+          class="ib-select"
           formControlName="ruleType"
-          [ariaLabel]="'discounts.editor.fields.ruleType' | transloco"
-          styleClass="editor-control"
+          [attr.aria-label]="'discounts.editor.fields.ruleType' | transloco"
         >
-          <ng-template pTemplate="selectedItem" let-option>
-            @if (option) {
-              {{ option.label }}
-            }
-          </ng-template>
-          <ng-template pTemplate="item" let-option>
-            {{ option.label }}
-          </ng-template>
-        </p-select>
+          @for (option of ruleTypeOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
-      <div class="field ib-field">
+      <div class="ib-field">
         <label for="discount-rule-name">{{ 'discounts.editor.fields.name' | transloco }}</label>
-        <p-iconfield iconPosition="right" class="editor-iconfield">
+        <div class="conditions-input-wrap">
           <input
             id="discount-rule-name"
-            pInputText
             type="text"
-            class="w-full"
+            class="ib-input conditions-input--icon"
             formControlName="name"
             [attr.aria-invalid]="isControlInvalid('name')"
             [attr.aria-describedby]="isControlInvalid('name') ? 'discount-rule-name-error' : null"
           />
-          <p-inputicon>
-            <i class="pi pi-tag" aria-hidden="true"></i>
-          </p-inputicon>
-        </p-iconfield>
+          <svg lucideTag [size]="15" class="conditions-input-icon" aria-hidden="true" />
+        </div>
         @if (isControlInvalid('name')) {
-          <small id="discount-rule-name-error" class="field-error" role="alert">
+          <small id="discount-rule-name-error" class="ib-field__error" role="alert">
             {{ 'discounts.editor.errors.fixValidation' | transloco }}
           </small>
         }
       </div>
 
-      <div class="field ib-field wide ib-form-grid__wide">
-        <label for="discount-rule-description">{{
-          'discounts.editor.fields.description' | transloco
-        }}</label>
+      <div class="ib-field ib-form-grid__wide">
+        <label for="discount-rule-description">{{ 'discounts.editor.fields.description' | transloco }}</label>
         <textarea
           id="discount-rule-description"
-          pInputTextarea
+          class="ib-textarea"
           rows="3"
-          class="w-full"
           formControlName="description"
         ></textarea>
       </div>
     </div>
   </section>
 
-  <section class="form-section ib-form-section">
-    <p class="section-label ib-section-label">{{ 'discounts.editor.sections.discountTerms' | transloco }}</p>
+  <section class="ib-form-section">
+    <p class="ib-section-label">{{ 'discounts.editor.sections.discountTerms' | transloco }}</p>
 
-    <div class="editor-grid ib-form-grid">
-      <div class="field ib-field">
-        <label for="discount-rule-percentage">{{
-          'discounts.editor.fields.percentage' | transloco
-        }}</label>
-        <p-inputNumber
-          inputId="discount-rule-percentage"
+    <div class="ib-form-grid">
+      <div class="ib-field">
+        <label for="discount-rule-percentage">{{ 'discounts.editor.fields.percentage' | transloco }}</label>
+        <input
+          id="discount-rule-percentage"
+          type="number"
+          step="0.01"
+          min="0.01"
+          max="100"
+          class="ib-input"
           formControlName="percentage"
-          mode="decimal"
-          [min]="0.01"
-          [max]="100"
-          [maxFractionDigits]="2"
-          suffix="%"
-          [fluid]="true"
-          styleClass="editor-control"
           [attr.aria-invalid]="isControlInvalid('percentage')"
-          [ariaDescribedBy]="
-            isControlInvalid('percentage') ? 'discount-rule-percentage-error' : undefined
-          "
+          [attr.aria-describedby]="isControlInvalid('percentage') ? 'discount-rule-percentage-error' : null"
         />
         @if (isControlInvalid('percentage')) {
-          <small id="discount-rule-percentage-error" class="field-error" role="alert">
+          <small id="discount-rule-percentage-error" class="ib-field__error" role="alert">
             {{ 'discounts.editor.errors.fixValidation' | transloco }}
           </small>
         }
       </div>
 
       @if (isThresholdRule()) {
-        <div class="field ib-field">
-          <label for="discount-rule-threshold">{{
-            'discounts.editor.fields.thresholdAmount' | transloco
-          }}</label>
-          <p-inputNumber
-            inputId="discount-rule-threshold"
+        <div class="ib-field">
+          <label for="discount-rule-threshold">{{ 'discounts.editor.fields.thresholdAmount' | transloco }}</label>
+          <input
+            id="discount-rule-threshold"
+            type="number"
+            step="0.01"
+            min="0.01"
+            class="ib-input"
             formControlName="thresholdAmount"
-            mode="decimal"
-            [min]="0.01"
-            [maxFractionDigits]="2"
-            [fluid]="true"
-            styleClass="editor-control"
             [attr.aria-invalid]="isControlInvalid('thresholdAmount')"
-            [ariaDescribedBy]="
-              isControlInvalid('thresholdAmount') ? 'discount-rule-threshold-error' : undefined
+            [attr.aria-describedby]="
+              isControlInvalid('thresholdAmount') ? 'discount-rule-threshold-error' : null
             "
           />
           @if (isControlInvalid('thresholdAmount')) {
-            <small id="discount-rule-threshold-error" class="field-error" role="alert">
+            <small id="discount-rule-threshold-error" class="ib-field__error" role="alert">
               {{ 'discounts.editor.errors.fixValidation' | transloco }}
             </small>
           }
         </div>
       }
 
-      <div class="field ib-field">
-        <label for="discount-rule-starts-at">{{
-          'discounts.editor.fields.startsAt' | transloco
-        }}</label>
-        <p-datepicker
-          ngSkipHydration
-          inputId="discount-rule-starts-at"
-          formControlName="startsAt"
-          dateFormat="dd/mm/yy"
-          [showTime]="true"
-          hourFormat="24"
-          [showIcon]="true"
-          iconDisplay="input"
-          appendTo="body"
-          [fluid]="true"
-          styleClass="editor-control"
-          [maxDate]="form.controls.endsAt.value ?? undefined"
+      <div class="ib-field">
+        <label for="discount-rule-starts-at">{{ 'discounts.editor.fields.startsAt' | transloco }}</label>
+        <input
+          id="discount-rule-starts-at"
+          type="datetime-local"
+          class="ib-input ib-num"
+          [value]="dateTimeInputValue('startsAt')"
+          [attr.max]="dateTimeInputValue('endsAt') || null"
+          [disabled]="form.controls.startsAt.disabled"
+          (input)="onDateTimeInput('startsAt', $event)"
+          (blur)="form.controls.startsAt.markAsTouched()"
         />
       </div>
 
-      <div class="field ib-field">
-        <label for="discount-rule-ends-at">{{
-          'discounts.editor.fields.endsAt' | transloco
-        }}</label>
-        <p-datepicker
-          ngSkipHydration
-          inputId="discount-rule-ends-at"
-          formControlName="endsAt"
-          dateFormat="dd/mm/yy"
-          [showTime]="true"
-          hourFormat="24"
-          [showIcon]="true"
-          iconDisplay="input"
-          appendTo="body"
-          [fluid]="true"
-          styleClass="editor-control"
-          [minDate]="form.controls.startsAt.value ?? undefined"
+      <div class="ib-field">
+        <label for="discount-rule-ends-at">{{ 'discounts.editor.fields.endsAt' | transloco }}</label>
+        <input
+          id="discount-rule-ends-at"
+          type="datetime-local"
+          class="ib-input ib-num"
+          [value]="dateTimeInputValue('endsAt')"
+          [attr.min]="dateTimeInputValue('startsAt') || null"
+          [disabled]="form.controls.endsAt.disabled"
+          (input)="onDateTimeInput('endsAt', $event)"
+          (blur)="form.controls.endsAt.markAsTouched()"
         />
       </div>
     </div>
   </section>
 
-  <section class="form-section ib-form-section">
-    <p class="section-label ib-section-label">{{ 'discounts.editor.sections.safety' | transloco }}</p>
+  <section class="ib-form-section">
+    <p class="ib-section-label">{{ 'discounts.editor.sections.safety' | transloco }}</p>
 
-    <div class="editor-grid ib-form-grid">
-      <div class="field ib-field checkbox-field ib-checkbox-field wide ib-form-grid__wide">
-        <p-checkbox
-          inputId="discount-below-cost-confirmed"
-          formControlName="belowCostConfirmed"
-          [binary]="true"
-        />
-        <label for="discount-below-cost-confirmed">
-          {{ 'discounts.editor.fields.belowCostConfirmed' | transloco }}
-        </label>
-      </div>
+    <div class="ib-form-grid">
+      <label class="conditions-checkbox ib-form-grid__wide" for="discount-below-cost-confirmed">
+        <input id="discount-below-cost-confirmed" type="checkbox" formControlName="belowCostConfirmed" />
+        <span>{{ 'discounts.editor.fields.belowCostConfirmed' | transloco }}</span>
+      </label>
 
       @if (shouldShowBelowCostReason) {
-        <div class="field ib-field wide ib-form-grid__wide">
+        <div class="ib-field ib-form-grid__wide">
           <label for="discount-rule-below-cost-reason">
             {{ 'discounts.editor.fields.belowCostConfirmationReason' | transloco }}
           </label>
           <textarea
             id="discount-rule-below-cost-reason"
-            pInputTextarea
+            class="ib-textarea"
             rows="3"
-            class="w-full"
             formControlName="belowCostConfirmationReason"
           ></textarea>
         </div>
       }
 
       @if (mode === 'edit') {
-        <div class="field ib-field wide ib-form-grid__wide">
-          <label for="discount-rule-disabled-reason">{{
-            'discounts.editor.fields.disabledReason' | transloco
-          }}</label>
+        <div class="ib-field ib-form-grid__wide">
+          <label for="discount-rule-disabled-reason">{{ 'discounts.editor.fields.disabledReason' | transloco }}</label>
           <textarea
             id="discount-rule-disabled-reason"
-            pInputTextarea
+            class="ib-textarea"
             rows="2"
-            class="w-full"
             formControlName="disabledReason"
           ></textarea>
         </div>

@@ -1,0 +1,28 @@
+<p data-testid="provider-cancellation-end">
+  <strong>Cancellation scheduled for {{ exact(change().effectiveAt) }}.</strong>
+</p>
+<button
+  ibButton
+  variant="secondary"
+  size="sm"
+  type="button"
+  data-testid="provider-cancellation-review"
+  [disabled]="waiting()"
+  (click)="read()"
+>
+  View affected shops
+</button>
+@if (detail(); as saved) {
+  <div class="adm-subcard" data-testid="provider-cancellation-detail">
+    <p>No refund or grace period.</p>
+    <p><strong>Affected shops ({{ saved.affectedShopCount }})</strong></p>
+    <ul>
+      @for (shop of saved.affectedShops; track shop.shopId) {
+        <li [attr.data-shop-id]="shop.shopId">{{ shop.shopName }}</li>
+      }
+    </ul>
+  </div>
+}
+@if (failed()) {
+  <p class="ib-error-banner" role="alert">Could not verify cancellation details.</p>
+}

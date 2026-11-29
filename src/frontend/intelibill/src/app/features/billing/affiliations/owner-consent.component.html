@@ -1,44 +1,87 @@
-<section class="affiliation-page">
-  <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-  <h1 class="ib-page-title">{{ 'billing.affiliation.consent' | transloco }}</h1>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.affiliation.consent' | transloco"
+    >
+      <button ibHeaderActions ibButton variant="secondary" size="sm" type="button" (click)="reload()">
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.affiliation.refresh' | transloco }}
+      </button>
+    </ib-page-header>
+  </div>
+
   @if (readError() || operation.error()) {
-    <p role="alert">{{ (readError() || operation.error()) | transloco }}</p>
+    <p class="billing-banner billing-banner--danger" role="alert">
+      {{ (readError() || operation.error()) | transloco }}
+    </p>
   }
+
   @if (detail(); as view) {
-    <article class="ib-panel affiliation-form">
-      <dl>
-        <dt>{{ 'billing.affiliation.account' | transloco }}</dt><dd>{{ view.request.accountName }}</dd>
-        <dt>{{ 'billing.affiliation.shop' | transloco }}</dt><dd>{{ view.shopName }}</dd>
-        <dt>{{ 'billing.affiliation.owner' | transloco }}</dt><dd>{{ view.ownerName }}</dd>
+    <article class="ib-panel">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="ib-panel__title">{{ view.shopName }}</h2>
+        <p role="status" class="m-0">
+          <ib-tag tone="info" [dot]="true">{{ 'billing.affiliation.status.' + view.status | transloco }}</ib-tag>
+        </p>
+      </div>
+      <dl class="billing-dl">
+        <dt>{{ 'billing.affiliation.account' | transloco }}</dt>
+        <dd>{{ view.request.accountName }}</dd>
+        <dt>{{ 'billing.affiliation.shop' | transloco }}</dt>
+        <dd>{{ view.shopName }}</dd>
+        <dt>{{ 'billing.affiliation.owner' | transloco }}</dt>
+        <dd>{{ view.ownerName }}</dd>
         <dt>{{ 'billing.affiliation.selectCoverage' | transloco }}</dt>
-        <dd>
+        <dd class="ib-num">
           @if (view.request.term; as term) {
-            {{ 'billing.affiliation.mode.' + term.mode | transloco }} · {{ 'billing.affiliation.termDates' | transloco: {
-              from: (term.startsAt | date:'medium':'+0530'), until: (term.endsAt | date:'medium':'+0530')
-            } }} · {{ term.termId }}
+            {{ 'billing.affiliation.mode.' + term.mode | transloco }} ·
+            {{
+              'billing.affiliation.termDates'
+                | transloco: {
+                    from: (term.startsAt | date: 'medium' : '+0530'),
+                    until: (term.endsAt | date: 'medium' : '+0530')
+                  }
+            }}
+            · {{ term.termId }}
           } @else {
             {{ 'billing.affiliation.none' | transloco }}
           }
         </dd>
       </dl>
-      <p role="status">{{ 'billing.affiliation.status.' + view.status | transloco }}</p>
-      <div class="affiliation-actions">
+      <div class="billing-actions">
         @if (operation.pending(); as draft) {
           @if (draft.decision; as action) {
-            <button pButton type="button" (click)="decide(action, draft.operationKey)" [disabled]="operation.saving()"
-              [label]="('billing.retry' | transloco) + ' · ' + ('billing.affiliation.' + action | transloco)"></button>
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              (click)="decide(action, draft.operationKey)"
+              [disabled]="operation.saving()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              {{ ('billing.retry' | transloco) + ' · ' + ('billing.affiliation.' + action | transloco) }}
+            </button>
           }
         } @else if (view.status === 'AwaitingConsent') {
-          <button pButton type="button" (click)="decide('grant')" [disabled]="operation.saving()"
-            [label]="'billing.affiliation.grant' | transloco"></button>
+          <button ibButton variant="primary" type="button" (click)="decide('grant')" [disabled]="operation.saving()">
+            <svg lucideCheck [size]="15" aria-hidden="true" />
+            {{ 'billing.affiliation.grant' | transloco }}
+          </button>
         } @else if (view.status === 'Granted') {
-          <button pButton type="button" (click)="decide('accept')" [disabled]="operation.saving()"
-            [label]="'billing.affiliation.accept' | transloco"></button>
-          <button pButton type="button" severity="secondary" (click)="decide('revoke')" [disabled]="operation.saving()"
-            [label]="'billing.affiliation.revoke' | transloco"></button>
+          <button ibButton variant="primary" type="button" (click)="decide('accept')" [disabled]="operation.saving()">
+            <svg lucideCheck [size]="15" aria-hidden="true" />
+            {{ 'billing.affiliation.accept' | transloco }}
+          </button>
+          <button ibButton variant="danger-soft" type="button" (click)="decide('revoke')" [disabled]="operation.saving()">
+            {{ 'billing.affiliation.revoke' | transloco }}
+          </button>
         }
       </div>
     </article>
   }
-  <button pButton type="button" severity="secondary" (click)="reload()" [label]="'billing.affiliation.refresh' | transloco"></button>
 </section>

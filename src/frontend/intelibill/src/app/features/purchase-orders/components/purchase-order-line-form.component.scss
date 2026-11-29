@@ -1,0 +1,79 @@
+.po-line-form {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 11.5rem 9rem auto auto;
+  align-items: end;
+}
+
+.po-line-form__field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.po-line-form__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.po-line-form__combobox {
+  position: relative;
+  min-width: 0;
+}
+
+.po-line-form__suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 40;
+  max-height: 13rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  box-shadow: var(--ib-shadow-md);
+}
+
+.po-line-form__suggestion {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-ink);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.po-line-form__suggestion:hover,
+.po-line-form__suggestion--active {
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.po-line-form__qty-input {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.po-line-form__qty-field {
+  text-align: center;
+  padding-inline: 0.35rem;
+}
+
+.po-line-form__qty-btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .po-line-form {
+    grid-template-columns: 1fr;
+  }
+}

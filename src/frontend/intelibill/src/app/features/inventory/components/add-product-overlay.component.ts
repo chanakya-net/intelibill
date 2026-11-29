@@ -1,22 +1,26 @@
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  OnInit,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { IbAutocompleteComponent, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { LucidePlus } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-
-import { InventoryBarcodeFieldComponent } from './barcode-field.component';
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
+import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
-
 import { RootState } from '../../../core/state/app.state';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InventoryActions } from '../state/inventory.actions';
@@ -39,19 +43,18 @@ import {
   imports: [
     DefinitionAccessNoticeComponent,
     ReactiveFormsModule,
-    AutoCompleteModule,
-    DialogModule,
-    InputNumberModule,
-    InputTextModule,
-    TextareaModule,
-    CheckboxModule,
-    ButtonModule,
+    IbAutocompleteComponent,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucidePlus,
     InventoryBarcodeFieldComponent,
     BarcodeScannerDialogComponent,
     TranslocoPipe,
   ],
   templateUrl: './add-product-overlay.component.html',
   styleUrl: './add-product-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddProductOverlayComponent implements OnInit {
   readonly definitionAccess = inject(OperatingAccessHintService);
@@ -60,6 +63,8 @@ export class AddProductOverlayComponent implements OnInit {
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly inventoryService = inject(InventoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+
   readonly scaleOptions = ITEM_QUANTITY_SCALE_OPTIONS;
 
   readonly isSubmitting = this.store.selectSignal(selectInventorySubmitting);
@@ -87,6 +92,12 @@ export class AddProductOverlayComponent implements OnInit {
     isActive: [true],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
   ngOnInit(): void {
     bindQuantityScaleToUnit(
       this.form.controls.uom,
@@ -97,11 +108,29 @@ export class AddProductOverlayComponent implements OnInit {
     this.store.dispatch(InventoryActions.clearMutationStatus());
   }
 
-  onFilterName(event: AutoCompleteCompleteEvent): void {
+  onNameInput(event: Event): void {
+    const query = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.onFilterName({ query });
+  }
+
+  onNameFocus(): void {
+    this.onFilterName({ query: this.form.controls.name.value });
+  }
+
+  onNameFieldBlur(): void {
+    this.onNameBlur();
+  }
+
+  onNameSuggestionPick(name: string): void {
+    this.form.controls.name.setValue(name);
+    this.onNameSelected(name);
+  }
+
+  onFilterName(event: BarcodeFilterEvent): void {
     this.nameSuggestions.set(this.catalogSync.filterByName(event.query).map((e) => e.name));
   }
 
-  onFilterBarcode(event: AutoCompleteCompleteEvent): void {
+  onFilterBarcode(event: BarcodeFilterEvent): void {
     this.barcodeSuggestions.set(
       this.catalogSync.filterByBarcode(event.query).map((e) => e.barcode),
     );
@@ -112,7 +141,6 @@ export class AddProductOverlayComponent implements OnInit {
     if (entry) {
       this.form.controls.barcode.setValue(entry.barcode);
     }
-
     void this.lookupHsnAndTax();
   }
 
@@ -150,7 +178,9 @@ export class AddProductOverlayComponent implements OnInit {
     this.barcodeGenerateError.set('');
     try {
       const result = await firstValueFrom(this.inventoryService.generateItemBarcode());
-      if (scope !== this.definitionAccess.scope()) return;
+      if (scope !== this.definitionAccess.scope()) {
+        return;
+      }
       if (currentBarcode) {
         this.pendingGeneratedBarcode = result.barcode;
         this.barcodeReplaceConfirmVisible.set(true);
@@ -192,7 +222,6 @@ export class AddProductOverlayComponent implements OnInit {
     if (!barcode) {
       return;
     }
-
     this.form.controls.barcode.setValue(barcode);
     this.form.controls.barcode.markAsTouched();
     this.isScannerOpen.set(false);
@@ -202,7 +231,6 @@ export class AddProductOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -271,7 +299,6 @@ export class AddProductOverlayComponent implements OnInit {
     } catch {
       this.suggestedHsnCodes.set([]);
       this.suggestedTaxSlabs.set([]);
-      // Keep form editable if lookup fails.
     }
   }
 

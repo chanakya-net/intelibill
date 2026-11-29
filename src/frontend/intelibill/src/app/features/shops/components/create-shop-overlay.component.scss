@@ -1,222 +1,31 @@
-@use '../../../core/styles/button-mixins' as buttons;
-@use '../../../core/styles/form-control-mixins' as controls;
-
-.create-shop-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  overflow: hidden;
-}
-
-.overlay-backdrop {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 20% 12%, rgba(251, 146, 60, 0.22), transparent 35%),
-    radial-gradient(circle at 78% 22%, rgba(245, 158, 11, 0.22), transparent 38%),
-    rgba(15, 23, 42, 0.46);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-}
-
-.overlay-card {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 42rem;
-  max-height: calc(100dvh - 2rem);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-radius: 1.5rem;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  background: #ffffff;
-  box-shadow: 0 26px 56px rgba(2, 6, 23, 0.34);
-  color: var(--app-slate-900);
-  overflow: hidden;
-}
-
-.overlay-header {
-  position: relative;
-  flex: 0 0 auto;
-  min-width: 0;
-  padding: 1.6rem 1.6rem 0.8rem;
-  padding-right: 4rem;
-
-  h2 {
-    margin-top: 0.2rem;
-    font-size: 2rem;
-    line-height: 1.05;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-  }
-
-  p {
-    margin-top: 0.65rem;
-    color: var(--app-slate-600);
-    font-size: 0.95rem;
-    line-height: 1.4;
-  }
-}
-
-.overlay-close {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  @include buttons.button-icon-close;
-}
-
-.overlay-kicker {
-  display: inline-flex;
-  border-radius: var(--app-radius-pill);
-  border: 1px solid var(--app-orange-200);
-  padding: 0.2rem 0.65rem;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.11em;
-  font-weight: 700;
-  color: var(--app-orange-700);
-}
-
-.overlay-form {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior-y: contain;
-  padding: 1.25rem 1.6rem 1.7rem;
-}
-
-.overlay-actions {
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.field-grid {
+.create-shop-body,
+.create-shop-form {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.field-wrap {
-  label {
-    display: block;
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--app-slate-600);
-    font-weight: 700;
-  }
-}
-
-.field-error {
+.create-shop-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin: 0;
-  font-size: 0.75rem;
-  color: #be123c;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+  font-size: 0.85rem;
 }
 
-.tax-profile-fields {
+.create-shop-tax {
   margin: 0;
   min-width: 0;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: var(--app-radius-lg);
-  padding: 1rem 1.1rem;
 }
 
-.tax-profile-legend {
-  padding: 0 0.4rem;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--app-slate-900);
-}
-
-.owner-hint {
-  margin: 0;
-  border: 1px solid rgba(254, 215, 170, 0.8);
-  background: var(--app-orange-50);
-  border-radius: 0.8rem;
-  color: var(--app-orange-800);
-  font-size: 0.86rem;
-  padding: 0.6rem 0.75rem;
-}
-
-.server-error {
-  border: 1px solid rgba(254, 202, 202, 0.8);
-  background: #fff1f2;
-  border-radius: 0.8rem;
-  color: #9f1239;
-  font-size: 0.9rem;
-  padding: 0.6rem 0.75rem;
-}
-
-.create-button {
-  @include buttons.button-primary(true);
-}
-
-.card-busy {
-  pointer-events: none;
-}
-
-.submit-overlay {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(15, 23, 42, 0.22);
-}
-
-// Text input styling
-input.p-inputtext {
-  @include controls.text-input($transition: (box-shadow 160ms ease, border-color 160ms ease));
-
-  &::placeholder {
-    @include controls.text-input-placeholder;
-  }
-
-  &:enabled:focus {
-    @include controls.text-input-focus;
-  }
-}
-
-// Progress spinner styling
-.create-shop-spinner-root {
-  :global(.p-progressspinner-circle) {
-    stroke: var(--app-slate-50);
-  }
-}
-
-@media (max-width: 640px) {
-  .create-shop-overlay {
-    padding: 0.5rem;
-  }
-
-  .overlay-card {
-    max-height: calc(100dvh - 1rem);
-  }
-
-  .overlay-header {
-    padding: 1.1rem 3.5rem 0.55rem 1rem;
-
-    h2 {
-      font-size: 1.62rem;
-    }
-  }
-
-  .field-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .overlay-form {
-    padding: 0.85rem 1rem 1rem;
-  }
-
-  .overlay-actions {
-    align-items: stretch;
-    flex-direction: column;
-
-    > * {
-      width: 100%;
-    }
-  }
+.create-shop-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.5rem;
 }

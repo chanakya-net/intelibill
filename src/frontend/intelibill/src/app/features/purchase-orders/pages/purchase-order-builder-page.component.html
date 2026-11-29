@@ -1,0 +1,185 @@
+<section class="ib-overlay po-builder-overlay" aria-modal="true" role="dialog">
+  <div class="ib-overlay__backdrop" (click)="closeRequested.emit()"></div>
+
+  <div class="ib-overlay__card po-builder__card">
+    <header class="ib-overlay__header">
+      <div>
+        <p class="ib-overlay__eyebrow">{{ 'purchaseOrders.title' | transloco }}</p>
+        <h2 class="ib-overlay__title">
+          {{
+            (purchaseOrderId ? 'purchaseOrders.builder.editTitle' : 'purchaseOrders.builder.newTitle')
+              | transloco
+          }}
+        </h2>
+        @if (draftState.loadingDraft()) {
+          <p class="ib-overlay__description">{{ 'purchaseOrders.builder.autosaveLoaded' | transloco }}</p>
+        }
+      </div>
+      <button
+        type="button"
+        class="ib-overlay__close"
+        [attr.aria-label]="'common.close' | transloco"
+        (click)="closeRequested.emit()"
+      >
+        <svg lucideX [size]="18" />
+      </button>
+    </header>
+
+    <app-definition-access-notice />
+
+    <form class="po-builder__form" [formGroup]="form">
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-supplier">{{ 'purchaseOrders.builder.supplier' | transloco }}</label>
+        <div class="po-builder__combobox">
+          <input
+            id="po-builder-supplier"
+            type="text"
+            class="ib-input"
+            formControlName="supplierName"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="supplierSuggestionsOpen() && supplierNameSuggestions().length > 0"
+            aria-controls="po-builder-supplier-listbox"
+            maxlength="200"
+            [attr.aria-invalid]="fieldError('supplierName') ? 'true' : null"
+            [attr.aria-describedby]="fieldError('supplierName') ? 'po-builder-supplierName-error' : null"
+            (input)="onSupplierInput($event)"
+            (focus)="onSupplierFocus()"
+            (blur)="onSupplierBlur()"
+            (keydown)="onSupplierKeydown($event)"
+          />
+          @if (supplierSuggestionsOpen() && supplierNameSuggestions().length > 0) {
+            <ul id="po-builder-supplier-listbox" class="po-builder__suggestions" role="listbox">
+              @for (suggestion of supplierNameSuggestions(); track suggestion) {
+                <li role="option" [attr.aria-selected]="activeSupplierIndex() === $index">
+                  <button
+                    type="button"
+                    class="po-builder__suggestion"
+                    [class.po-builder__suggestion--active]="activeSupplierIndex() === $index"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onSupplierSelected(suggestion)"
+                  >
+                    {{ suggestion }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+        <p class="ib-field__hint">{{ 'partyDirectory.searchHint' | transloco }}</p>
+        @if (supplierSearchLoading()) {
+          <p class="ib-field__hint" role="status">{{ 'common.loading' | transloco }}</p>
+        }
+        @if (supplierSearchError()) {
+          <p class="ib-field__error" role="status">{{ 'errors.suppliers.unableToLoadSuppliers' | transloco }}</p>
+        }
+      </div>
+
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-order-date">{{ 'purchaseOrders.builder.orderDate' | transloco }}</label>
+        <input
+          id="po-builder-order-date"
+          type="date"
+          class="ib-input"
+          formControlName="orderDate"
+        />
+      </div>
+
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-expected-date">
+          {{ 'purchaseOrders.builder.expectedDeliveryDate' | transloco }}
+        </label>
+        <input
+          id="po-builder-expected-date"
+          type="date"
+          class="ib-input"
+          formControlName="expectedDeliveryDate"
+          [attr.aria-invalid]="fieldError('expectedDeliveryDate') ? 'true' : null"
+          [attr.aria-describedby]="
+            fieldError('expectedDeliveryDate') ? 'po-builder-expectedDeliveryDate-error' : null
+          "
+        />
+      </div>
+
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-supplier-ref">
+          {{ 'purchaseOrders.builder.supplierReferenceNumber' | transloco }}
+        </label>
+        <input
+          id="po-builder-supplier-ref"
+          type="text"
+          class="ib-input"
+          formControlName="supplierReferenceNumber"
+          [attr.aria-invalid]="fieldError('supplierReferenceNumber') ? 'true' : null"
+          [attr.aria-describedby]="
+            fieldError('supplierReferenceNumber') ? 'po-builder-supplierReferenceNumber-error' : null
+          "
+        />
+      </div>
+
+      <div class="ib-field po-builder__notes">
+        <label class="ib-label" for="po-builder-notes">{{ 'purchaseOrders.builder.notes' | transloco }}</label>
+        <textarea id="po-builder-notes" class="ib-textarea" rows="3" formControlName="notes"></textarea>
+      </div>
+
+      @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
+        @if (form.contains(error.field)) {
+          <small class="ib-field__error po-builder__field-error" [id]="'po-builder-' + error.field + '-error'">
+            {{ error.messageKey | transloco: error.params }}
+          </small>
+        }
+      }
+    </form>
+
+    <app-purchase-order-line-form (lineSubmitted)="addLine($event)" />
+    <app-purchase-order-lines-table
+      [lines]="draftState.lines()"
+      (removeLine)="removeLine($event)"
+    />
+
+    @if (facade.errorMessage()) {
+      <div class="ib-error-banner" role="alert">
+        <span>
+          {{ facade.errorMessage() | transloco: localizedError()?.params ?? {} }}
+          @if (localizedError()?.correlationId; as reference) {
+            <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    <footer class="po-builder__actions">
+      <button ibButton variant="secondary" type="button" (click)="discardDraft()">
+        <svg lucideTrash [size]="15" />
+        <span>{{ 'purchaseOrders.builder.discard' | transloco }}</span>
+      </button>
+
+      <div class="po-builder__actions-right">
+        <button
+          ibButton
+          variant="primary"
+          type="button"
+          [disabled]="form.invalid || facade.isSubmitting() || !!operatingAccess.blockingMessage()"
+          (click)="saveDraft()"
+        >
+          <svg lucideSave [size]="15" />
+          <span>{{ 'purchaseOrders.builder.saveDraft' | transloco }}</span>
+        </button>
+
+        @if (purchaseOrderId) {
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            [disabled]="facade.isSubmitting() || !!operatingAccess.blockingMessage()"
+            (click)="placeOrder()"
+          >
+            <svg lucideSend [size]="15" />
+            <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
+          </button>
+        }
+      </div>
+    </footer>
+  </div>
+</section>

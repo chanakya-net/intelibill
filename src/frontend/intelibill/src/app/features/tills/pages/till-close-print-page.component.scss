@@ -1,0 +1,144 @@
+.close-print {
+  max-width: 50rem;
+  margin: 1.5rem auto;
+  padding: 2rem;
+  border: 1px solid #d4d4d8;
+  border-radius: var(--ib-radius-lg);
+  background: #ffffff;
+  color: #18181b;
+  font-family: var(--ib-font-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.close-print__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.close-print__header {
+  padding: 0 0 1.25rem;
+  border-bottom: 2px solid #18181b;
+
+  h1 {
+    margin: 0.25rem 0 0;
+    color: #18181b;
+    font-family: var(--ib-font-display);
+    font-size: 1.65rem;
+    font-weight: 700;
+  }
+}
+
+.close-print__eyebrow {
+  margin: 0;
+  color: #9a3412;
+  font-family: var(--ib-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close-print__meta {
+  margin: 0.3rem 0 0.25rem;
+  color: #3f3f46;
+  font-size: 0.9rem;
+}
+
+.close-print__id,
+.close-print__mono,
+code {
+  font-family: var(--ib-font-mono);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.close-print__dl {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 1fr;
+  gap: 0.55rem 1rem;
+  margin: 1.25rem 0;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #d4d4d8;
+
+  dt {
+    color: #52525b;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: #18181b;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.close-print__block {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid #e4e4e7;
+
+  h2 {
+    margin: 0 0 0.2rem;
+    color: #18181b;
+    font-family: var(--ib-font-display);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+}
+
+.close-print__late {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0;
+  border-top: 1px dashed #d4d4d8;
+}
+
+.notice {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #fde68a;
+  border-radius: var(--ib-radius-md);
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 600px) {
+  .close-print {
+    margin: 0;
+    padding: 1rem;
+    border-radius: 0;
+  }
+
+  .close-print__dl {
+    grid-template-columns: 1fr;
+  }
+
+  .close-print__dl dd {
+    margin-bottom: 0.45rem;
+  }
+}
+
+@media print {
+  .close-print__nav {
+    display: none;
+  }
+
+  .close-print {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}

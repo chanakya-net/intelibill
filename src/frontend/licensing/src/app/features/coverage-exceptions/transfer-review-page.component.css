@@ -1,0 +1,40 @@
+section,
+p,
+li,
+a,
+dd {
+  overflow-wrap: anywhere;
+}
+
+.transfer-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.transfer-item-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.transfer-item-link:hover {
+  border-color: var(--ib-primary-border);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+  text-decoration: none;
+}
+
+@media (min-width: 40rem) {
+  dl {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+  }
+}

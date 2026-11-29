@@ -1,10 +1,10 @@
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { DialogFocusDirective } from '../../../shared/accessibility/dialog-focus';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -17,22 +17,12 @@ import {
   signal,
 } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePlus, LucideRefreshCw, LucideSearch, LucideTrash } from '@lucide/angular';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import { parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
 import type {
   ReceivingCommand,
@@ -56,571 +46,22 @@ let receivingInstance = 0;
 @Component({
   selector: 'app-receive-purchase-order-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DialogFocusDirective,
     DefinitionAccessNoticeComponent,
     CommonModule,
     ReactiveFormsModule,
     TranslocoPipe,
-    ButtonModule,
-    CheckboxModule,
-    DatePickerModule,
-    DialogModule,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
-    InputTextModule,
-    SelectModule,
-    TextareaModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideSearch,
+    LucideTrash,
     InventoryBarcodeFieldComponent,
   ],
-  template: `
-    <p-dialog
-      [appDialogFocus]="visible"
-      [focusOnShow]="false"
-      [header]="'purchaseOrders.receiveDialog.title' | transloco"
-      [visible]="visible"
-      [closable]="false"
-      [closeOnEscape]="false"
-      (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); hide()"
-      [dismissableMask]="false"
-      [modal]="true"
-      [style]="{ width: 'min(720px, 96vw)' }"
-    >
-      <ng-template #header let-titleId="ariaLabelledBy">
-        <div class="receive-dialog-header">
-          <span [id]="titleId" class="p-dialog-title" tabindex="-1" data-dialog-initial-focus>{{
-            'purchaseOrders.receiveDialog.title' | transloco
-          }}</span>
-          <!-- Native close hides before onHide; only hide() can await/refuse a failed flush. -->
-          <button
-            pButton
-            type="button"
-            icon="pi pi-times"
-            severity="secondary"
-            text
-            rounded
-            [attr.aria-label]="'common.close' | transloco"
-            [disabled]="!canClose()"
-            (click)="hide()"
-          ></button>
-        </div>
-      </ng-template>
-      @if (visible) { <app-definition-access-notice /> }
-      @if (status() === 'unknown') {
-        <p role="status">{{ 'purchaseOrders.receiving.unknown' | transloco }}</p>
-        <button
-          pButton
-          type="button"
-          [disabled]="busy()"
-          [label]="'purchaseOrders.receiving.check' | transloco"
-          (click)="checkReceipt()"
-        ></button>
-        <button
-          pButton
-          type="button"
-          [disabled]="busy()"
-          [label]="'purchaseOrders.receiving.retry' | transloco"
-          (click)="retryReceipt()"
-        ></button>
-      }
-      @if (status() === 'confirmed') {
-        <p role="status">{{ 'purchaseOrders.status.Received' | transloco }}</p>
-      }
-      @if (busy()) {
-        <p role="status">{{ 'purchaseOrders.receiving.sending' | transloco }}</p>
-      }
-      @if (errorMessage()) {
-        <p class="error" role="alert">
-          {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
-          @if (localizedError()?.correlationId; as reference) {
-            <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
-          }
-        </p>
-      }
-      @if (recoveryOnly() && status() === 'editing') {
-        @if (!busy()) {
-          @if (!errorMessage()) {
-            <p role="status">{{ 'purchaseOrders.receiving.noPending' | transloco }}</p>
-          }
-          <button
-            pButton
-            type="button"
-            severity="secondary"
-            [label]="'purchaseOrders.receiving.lookForSaved' | transloco"
-            (click)="lookForSavedReceipt()"
-          ></button>
-        }
-      }
-      <form
-        class="receive-form"
-        [hidden]="recoveryOnly() && status() === 'editing'"
-        [formGroup]="form"
-        (ngSubmit)="submit()"
-      >
-        <label>
-          {{ 'purchaseOrders.receiveDialog.reference' | transloco }}
-          <input pInputText formControlName="referenceNumber" />
-        </label>
-        <label class="full-width">
-          {{ 'purchaseOrders.receiveDialog.notes' | transloco }}
-          <textarea pTextarea formControlName="notes"></textarea>
-        </label>
-        <label class="full-width">
-          {{ 'purchaseOrders.receiveDialog.searchLines' | transloco }}
-          <input
-            pInputText
-            data-testid="receive-line-search"
-            [value]="lineSearch()"
-            (input)="lineSearch.set($any($event.target).value)"
-          />
-        </label>
-        <div class="receipt-lines" formArrayName="lines">
-          @for (index of filteredLineIndexes(); track lines.at(index).controls.clientLineId.value) {
-            @let row = lines.at(index);
-            <div class="receipt-row" data-testid="receipt-row" [formGroup]="row">
-              @for (error of errorsFor(row.controls.clientLineId.value); track $index) {
-                <p
-                  class="error"
-                  [id]="fieldId(row.controls.clientLineId.value, error.field) + '-error-' + $index"
-                  [attr.data-field]="error.field"
-                >
-                  {{ error.messageKey | transloco }}
-                </p>
-              }
-              <label [for]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')">
-                <span
-                  [id]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId') + '-label'"
-                  >{{ 'purchaseOrders.receiveDialog.line' | transloco }}</span
-                >
-                <p-select
-                  formControlName="purchaseOrderLineId"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')"
-                  [ariaLabelledBy]="
-                    fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId') + '-label'
-                  "
-                  [invalid]="
-                    !!fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId')
-                  "
-                  [pt]="{
-                    label: {
-                      'aria-invalid': fieldDescription(
-                        row.controls.clientLineId.value,
-                        'purchaseOrderLineId'
-                      )
-                        ? 'true'
-                        : undefined,
-                      'aria-describedby': fieldDescription(
-                        row.controls.clientLineId.value,
-                        'purchaseOrderLineId'
-                      ),
-                    },
-                  }"
-                  [options]="receivableLines"
-                  optionLabel="description"
-                  optionValue="lineId"
-                  [filter]="true"
-                  filterBy="description"
-                  [placeholder]="'purchaseOrders.receiveDialog.selectLine' | transloco"
-                  (onChange)="onLineSelectionChange(index)"
-                />
-              </label>
-              <app-inventory-barcode-field
-                [control]="row.controls.barcode"
-                [suggestions]="barcodeSuggestionsFor(index)"
-                [barcodeGenerating]="isBarcodeGenerating(index)"
-                [barcodeGenerateError]="barcodeGenerateErrorFor(index)"
-                [barcodeReplaceConfirmVisible]="isBarcodeReplaceConfirmVisible(index)"
-                [showScanner]="false"
-                (filterRequested)="onBarcodeFilter(index, $event)"
-                (selected)="onBarcodeSelected(index, $event)"
-                (generateRequested)="generateBarcode(index)"
-                (confirmReplace)="confirmBarcodeReplace(index)"
-                (cancelReplace)="cancelBarcodeReplace(index)"
-              />
-              <label [for]="fieldId(row.controls.clientLineId.value, 'batchNumber')">
-                {{ 'purchaseOrders.receiveDialog.batchNumber' | transloco }}
-                <p-inputgroup>
-                  <input
-                    pInputText
-                    formControlName="batchNumber"
-                    [id]="fieldId(row.controls.clientLineId.value, 'batchNumber')"
-                    [attr.aria-invalid]="
-                      fieldDescription(row.controls.clientLineId.value, 'batchNumber') ? true : null
-                    "
-                    [attr.aria-describedby]="
-                      fieldDescription(row.controls.clientLineId.value, 'batchNumber')
-                    "
-                  />
-                  <p-inputgroup-addon>
-                    <button
-                      pButton
-                      type="button"
-                      icon="pi pi-refresh"
-                      severity="secondary"
-                      text
-                      [disabled]="frozen()"
-                      (click)="generateBatchNumber(index)"
-                      [attr.aria-label]="
-                        'purchaseOrders.receiveDialog.generateBatchNumber' | transloco
-                      "
-                    ></button>
-                  </p-inputgroup-addon>
-                </p-inputgroup>
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'quantity')">
-                {{ 'purchaseOrders.receiveDialog.quantity' | transloco }}
-                <span
-                  >{{ 'purchaseOrders.receiving.remaining' | transloco }}:
-                  {{ remainingFor(row.controls.purchaseOrderLineId.value) }}</span
-                >
-                <p-inputNumber
-                  formControlName="quantity"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'quantity')"
-                  [ariaDescribedBy]="fieldDescription(row.controls.clientLineId.value, 'quantity')"
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-invalid': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'quantity'
-                        )
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'quantity')"
-                  [min]="1"
-                />
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')">
-                {{ 'purchaseOrders.receiveDialog.totalPurchaseCost' | transloco }}
-                <p-inputNumber
-                  formControlName="totalPurchaseCost"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')"
-                  [ariaDescribedBy]="
-                    fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost')
-                  "
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-invalid': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'totalPurchaseCost'
-                        )
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="
-                    !!fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost')
-                  "
-                  mode="decimal"
-                  [min]="0"
-                  [minFractionDigits]="2"
-                />
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'mrp')">
-                {{ 'purchaseOrders.receiveDialog.mrp' | transloco }}
-                <p-inputNumber
-                  formControlName="mrp"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'mrp')"
-                  [ariaDescribedBy]="fieldDescription(row.controls.clientLineId.value, 'mrp')"
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-invalid': fieldDescription(row.controls.clientLineId.value, 'mrp')
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'mrp')"
-                  mode="decimal"
-                  [min]="0"
-                  [minFractionDigits]="2"
-                />
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'salesPrice')">
-                {{ 'purchaseOrders.receiveDialog.salesPrice' | transloco }}
-                <p-inputNumber
-                  formControlName="salesPrice"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'salesPrice')"
-                  [ariaDescribedBy]="
-                    fieldDescription(row.controls.clientLineId.value, 'salesPrice')
-                  "
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-invalid': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'salesPrice'
-                        )
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'salesPrice')"
-                  mode="decimal"
-                  [min]="0"
-                  [minFractionDigits]="2"
-                />
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')">
-                {{ 'purchaseOrders.receiveDialog.taxRate' | transloco }}
-                <p-inputgroup>
-                  <p-inputNumber
-                    formControlName="taxRatePercent"
-                    [inputId]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
-                    [ariaDescribedBy]="
-                      fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
-                    "
-                    [pt]="{
-                      pcInputText: {
-                        root: {
-                          'aria-invalid': fieldDescription(
-                            row.controls.clientLineId.value,
-                            'taxRatePercent'
-                          )
-                            ? 'true'
-                            : undefined,
-                        },
-                      },
-                    }"
-                    [invalid]="
-                      !!fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
-                    "
-                    mode="decimal"
-                    [min]="0"
-                    [max]="100"
-                  />
-                  <p-inputgroup-addon>
-                    <button
-                      pButton
-                      type="button"
-                      icon="pi pi-search"
-                      severity="secondary"
-                      text
-                      [loading]="isTaxLookupLoading(index)"
-                      [disabled]="frozen()"
-                      (click)="lookupTaxForLine(index)"
-                      [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
-                    ></button>
-                  </p-inputgroup-addon>
-                </p-inputgroup>
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'expiryDate')">
-                {{ 'purchaseOrders.receiveDialog.expiryDate' | transloco }}
-                <p-datepicker
-                  ngSkipHydration
-                  formControlName="expiryDate"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'expiryDate')"
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-describedby': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'expiryDate'
-                        ),
-                        'aria-invalid': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'expiryDate'
-                        )
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'expiryDate')"
-                  dateFormat="dd/mm/yy"
-                  [showIcon]="true"
-                  [showButtonBar]="true"
-                  appendTo="body"
-                />
-              </label>
-              <label [for]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')">
-                {{ 'purchaseOrders.receiveDialog.manufacturingDate' | transloco }}
-                <p-datepicker
-                  ngSkipHydration
-                  formControlName="manufacturingDate"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')"
-                  [pt]="{
-                    pcInputText: {
-                      root: {
-                        'aria-describedby': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'manufacturingDate'
-                        ),
-                        'aria-invalid': fieldDescription(
-                          row.controls.clientLineId.value,
-                          'manufacturingDate'
-                        )
-                          ? 'true'
-                          : undefined,
-                      },
-                    },
-                  }"
-                  [invalid]="
-                    !!fieldDescription(row.controls.clientLineId.value, 'manufacturingDate')
-                  "
-                  dateFormat="dd/mm/yy"
-                  [showIcon]="true"
-                  [showButtonBar]="true"
-                  appendTo="body"
-                />
-              </label>
-              <label
-                class="checkbox-row"
-                [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
-              >
-                <p-checkbox
-                  formControlName="taxIncluded"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
-                  [binary]="true"
-                />
-                {{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}
-              </label>
-              <label
-                class="checkbox-row"
-                [for]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
-              >
-                <p-checkbox
-                  formControlName="purchaseTaxIncluded"
-                  [inputId]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
-                  [binary]="true"
-                />
-                {{ 'purchaseOrders.receiveDialog.purchaseTaxIncluded' | transloco }}
-              </label>
-              <button
-                pButton
-                type="button"
-                severity="secondary"
-                [label]="'purchaseOrders.receiveDialog.removeLine' | transloco"
-                (click)="removeLine(index)"
-                [disabled]="lines.length === 1 || frozen()"
-              ></button>
-            </div>
-          }
-        </div>
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [label]="'purchaseOrders.receiving.addLot' | transloco"
-          (click)="addLine()"
-          [disabled]="frozen()"
-        ></button>
-        @if (remainingError()) {
-          <p class="error" role="alert">
-            {{ 'purchaseOrders.receiveDialog.quantityOverRemaining' | transloco }}
-          </p>
-        }
-        @if (duplicateLotError()) {
-          <p class="error" role="alert">
-            {{ 'purchaseOrders.receiving.duplicateLot' | transloco }}
-          </p>
-        }
-        @if ((!lines.length || !canReceiveNew()) && !busy() && status() === 'editing') {
-          <p role="status">{{ 'purchaseOrders.receiving.noReceivable' | transloco }}</p>
-        }
-        <div class="actions">
-          <button
-            pButton
-            type="button"
-            severity="secondary"
-            [label]="'purchaseOrders.actions.cancel' | transloco"
-            (click)="hide()"
-            [disabled]="!canClose()"
-          ></button>
-          <button
-            pButton
-            type="submit"
-            [label]="'purchaseOrders.actions.receive' | transloco"
-            [disabled]="
-              form.invalid ||
-              remainingError() ||
-              duplicateLotError() ||
-              frozen() ||
-              lines.length === 0 ||
-              submitting
-            "
-          ></button>
-        </div>
-      </form>
-    </p-dialog>
-  `,
-  styles: [
-    `
-      .receive-dialog-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: 100%;
-        gap: 0.75rem;
-      }
-      .receive-form {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.75rem;
-      }
-      .receive-form[hidden] {
-        display: none;
-      }
-      label {
-        display: grid;
-        gap: 0.25rem;
-        font-size: 0.875rem;
-      }
-      .full-width,
-      .actions,
-      .error,
-      .receipt-lines {
-        grid-column: 1 / -1;
-      }
-      .receipt-lines {
-        display: grid;
-        gap: 0.75rem;
-      }
-      .receipt-row {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.75rem;
-        padding: 0.75rem;
-        border: 1px solid var(--p-content-border-color);
-        border-radius: 6px;
-      }
-      .checkbox-row {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        margin-top: 0.5rem;
-      }
-      .error {
-        color: var(--p-red-600);
-        margin: 0;
-      }
-      @media (max-width: 640px) {
-        .receive-form,
-        .receipt-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        .receipt-row > * {
-          min-width: 0;
-        }
-        .receipt-row :is(p-inputnumber, p-datepicker, p-select, app-inventory-barcode-field) {
-          width: 100%;
-        }
-      }
-    `,
-  ],
+  templateUrl: './receive-purchase-order-dialog.component.html',
+  styleUrl: './receive-purchase-order-dialog.component.scss',
 })
 export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy {
   private readonly fb = inject(FormBuilder);
@@ -630,6 +71,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private readonly drafts = inject(ReceivingDraftService);
   private readonly context = inject(ShopContextService);
   private readonly facade = inject(PurchaseOrdersFacade);
+  private readonly document = inject(DOCUMENT);
   protected readonly access = inject(OperatingAccessHintService);
   protected readonly status = signal<'editing' | 'sending' | 'unknown' | 'confirmed'>('editing');
   protected readonly localizedError = signal<LocalizedError | undefined>(undefined);
@@ -657,7 +99,18 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private readonly revisions = new Map<string, number>();
   private handlingResult = '';
 
+  private readonly onDocumentEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !this.visible) return;
+    const panes = this.document.querySelectorAll('.cdk-overlay-pane.ib-modal-pane');
+    const topPane = panes[panes.length - 1];
+    if (topPane && !topPane.classList.contains('receive-purchase-order-dialog')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.hide();
+  };
+
   constructor() {
+    this.document.addEventListener('keydown', this.onDocumentEscape, true);
     effect(() => {
       const correlation = this.correlation;
       if (!correlation) return;
@@ -723,6 +176,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   }
 
   ngOnDestroy(): void {
+    this.document.removeEventListener('keydown', this.onDocumentEscape, true);
     void this.flush();
     this.generation++;
     this.valueChanges?.unsubscribe();
@@ -869,10 +323,8 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
           mrp: line.mrp as number,
           salesPrice: line.salesPrice as number,
           taxRatePercent: line.taxRatePercent as number,
-          expiryDate: line.expiryDate ? parseDateOnlyAsLocalDate(line.expiryDate) : null,
-          manufacturingDate: line.manufacturingDate
-            ? parseDateOnlyAsLocalDate(line.manufacturingDate)
-            : null,
+          expiryDate: line.expiryDate ?? null,
+          manufacturingDate: line.manufacturingDate ?? null,
         },
         { emitEvent: false },
       );
@@ -887,12 +339,16 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
       receivedAt: this.record?.draft.receivedAt ?? null,
       lines: value.lines.map((line) => ({
         ...line,
-        expiryDate: line.expiryDate ? formatLocalIsoDate(line.expiryDate) : null,
-        manufacturingDate: line.manufacturingDate
-          ? formatLocalIsoDate(line.manufacturingDate)
-          : null,
+        expiryDate: this.toIsoDateOrNull(line.expiryDate),
+        manufacturingDate: this.toIsoDateOrNull(line.manufacturingDate),
       })),
     };
+  }
+  private toIsoDateOrNull(value: Date | string | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+    return typeof value === 'string' ? value.trim() || null : formatLocalIsoDate(value);
   }
   private queueSave(): void {
     if (!this.owner || this.recoveryOnly() || this.status() !== 'editing' || this.loading()) return;
@@ -1073,7 +529,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     void this.applyTaxDefault(index);
   }
 
-  protected onBarcodeFilter(index: number, event: AutoCompleteCompleteEvent): void {
+  protected onBarcodeFilter(index: number, event: { query: string }): void {
     this.setRecord(
       this.barcodeSuggestions,
       index,
@@ -1197,8 +653,8 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
         taxRatePercent: [0, InputValidators.percentage()],
         taxIncluded: [false],
         purchaseTaxIncluded: [false],
-        expiryDate: [null as Date | null],
-        manufacturingDate: [null as Date | null],
+        expiryDate: [null as Date | string | null],
+        manufacturingDate: [null as Date | string | null],
       },
       {
         validators: InputValidators.fieldLessThanOrEqual(

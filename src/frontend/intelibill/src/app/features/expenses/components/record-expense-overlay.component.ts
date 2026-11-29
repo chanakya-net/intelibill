@@ -1,56 +1,48 @@
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { signal as errorSignal } from '@angular/core';
-import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
-import { ViewChild } from '@angular/core';
-import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
-import { Component, EventEmitter, OnInit, Output, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { IbAutocompleteComponent, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCheck } from '@lucide/angular';
 import { filter, take } from 'rxjs/operators';
 
-import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-
-import { EXPENSE_TREATMENT_CHOICES, type ExpenseTreatment } from '../services/expense.service';
-import { ExpenseCategoryDto } from '../services/expense-category.service';
-import { ExpensesFacade } from '../state/expenses.facade';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
-import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
+import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
+import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
+import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
+import { ExpenseCategoryDto } from '../services/expense-category.service';
+import { EXPENSE_TREATMENT_CHOICES, type ExpenseTreatment } from '../services/expense.service';
+import { ExpensesFacade } from '../state/expenses.facade';
 
 @Component({
   selector: 'app-record-expense-overlay',
   standalone: true,
   imports: [
+    IbAutocompleteComponent,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideCheck,
+    ReactiveFormsModule,
     TillPendingActionsComponent,
     TillPostingFieldsComponent,
-    ReactiveFormsModule,
     TranslocoPipe,
-    SelectModule,
-    InputNumberModule,
-    DatePickerModule,
-    TextareaModule,
-    InputTextModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    InputGroupModule,
-    InputGroupAddonModule,
   ],
   templateUrl: './record-expense-overlay.component.html',
-  styleUrls: ['./record-expense-overlay.component.scss'],
+  styleUrl: './record-expense-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecordExpenseOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
@@ -60,15 +52,6 @@ export class RecordExpenseOverlayComponent implements OnInit {
   private readonly intentId = crypto.randomUUID();
   readonly treatment = signal<ExpenseTreatment>('Unclassified');
   readonly treatmentChoices = EXPENSE_TREATMENT_CHOICES;
-  selectTreatment(event: Event): void {
-    const choice = (event.target as HTMLSelectElement).value;
-    if (this.treatmentChoices.some((t) => t === choice))
-      this.treatment.set(choice as ExpenseTreatment);
-  }
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
 
   readonly categories = toSignal(this.expensesFacade.categories$, {
     initialValue: [] as readonly ExpenseCategoryDto[],
@@ -78,43 +61,24 @@ export class RecordExpenseOverlayComponent implements OnInit {
       (category) => category.name.trim().toLowerCase() !== 'supplier payments',
     ),
   );
+  readonly selectableCategoryNames = computed(() =>
+    this.selectableCategories().map((category) => category.name),
+  );
   readonly isSubmitting = toSignal(this.expensesFacade.submitting$, {
     initialValue: false,
   });
   readonly localizedError =
-    this.expensesFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
-  fieldError(field: string) {
-    return this.localizedError()?.fieldErrors.find((error) => error.field === field);
-  }
-
-  controlInvalid(field: string): boolean {
-    const control = this.form.get(field);
-    return !!this.fieldError(field) || !!(control?.touched && control.invalid);
-  }
-
-  controlDescriptions(field: string, localId?: string): string | undefined {
-    const control = this.form.get(field);
-    return [localId && control?.touched && control.invalid ? localId : '', this.fieldError(field) ? 'record-expense-overlay-' + field + '-error' : ''].filter(Boolean).join(' ') || undefined;
-  }
-
-  controlInputPt(field: string, localId?: string, base: any = {}): any {
-    return {...base, pcInputText: {...base.pcInputText, root: {...base.pcInputText?.root, 'aria-invalid': this.controlInvalid(field) ? 'true' : undefined, 'aria-describedby': this.controlDescriptions(field, localId)}}};
-  }
-
+    this.expensesFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
   readonly serverError = toSignal(this.expensesFacade.error$, {
     initialValue: '',
   });
 
   @Output() readonly closeRequested = new EventEmitter<void>();
-
   @ViewChild(TillPostingFieldsComponent) tillFields!: TillPostingFieldsComponent;
+
   readonly tillError = signal('');
   readonly tillLocked = signal(false);
-  onTillLocked(locked: boolean) {
-    this.tillLocked.set(locked);
-    if (locked) this.form.disable({ emitEvent: false });
-    else this.form.enable({ emitEvent: false });
-  }
+
   readonly form = this.formBuilder.nonNullable.group({
     categoryName: ['', InputValidators.requiredText(100)],
     amount: [0, InputValidators.positiveNumber()],
@@ -143,6 +107,59 @@ export class RecordExpenseOverlayComponent implements OnInit {
     this.expensesFacade.loadCategories();
   }
 
+  selectTreatment(event: Event): void {
+    const choice = (event.target as HTMLSelectElement).value;
+    if (this.treatmentChoices.some((t) => t === choice)) {
+      this.treatment.set(choice as ExpenseTreatment);
+    }
+  }
+
+  fieldError(field: string) {
+    return this.localizedError()?.fieldErrors.find((error) => error.field === field);
+  }
+
+  controlInvalid(field: string): boolean {
+    const control = this.form.get(field);
+    return !!this.fieldError(field) || !!(control?.touched && control.invalid);
+  }
+
+  controlDescriptions(field: string, localId?: string): string | undefined {
+    const control = this.form.get(field);
+    return (
+      [
+        localId && control?.touched && control.invalid ? localId : '',
+        this.fieldError(field) ? `record-expense-overlay-${field}-error` : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || undefined
+    );
+  }
+
+  expenseDateInputValue(): string {
+    const value = this.form.controls.expenseDate.value as Date | string | null;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return formatLocalIsoDate(value);
+    }
+    return typeof value === 'string' ? value : '';
+  }
+
+  onExpenseDateInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value;
+    this.form.controls.expenseDate.setValue(
+      raw ? parseDateOnlyAsLocalDate(raw) : (null as unknown as Date),
+    );
+    this.form.controls.expenseDate.markAsDirty();
+  }
+
+  onTillLocked(locked: boolean): void {
+    this.tillLocked.set(locked);
+    if (locked) {
+      this.form.disable({ emitEvent: false });
+    } else {
+      this.form.enable({ emitEvent: false });
+    }
+  }
+
   onClose(): void {
     if (this.tillLocked() || this.isSubmitting()) {
       return;
@@ -162,7 +179,7 @@ export class RecordExpenseOverlayComponent implements OnInit {
     this.expensesFacade.clearMutationStatus();
 
     const raw = this.form.getRawValue();
-    let tillFields;
+    let tillFields: Record<string, unknown>;
     try {
       tillFields = this.tillFields.fields(raw.amount);
     } catch {
@@ -190,7 +207,6 @@ export class RecordExpenseOverlayComponent implements OnInit {
     if (typeof value === 'string') {
       return value;
     }
-
     return formatLocalIsoDate(value);
   }
 }

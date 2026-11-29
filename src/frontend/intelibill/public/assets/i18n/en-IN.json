@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "Offline billing is on, but this tab still runs an earlier version. Select “Update now” before you go offline."
     },
     "billingAccounts": "Billing accounts",
-    "shopStatus": "Shop access status"
+    "shopStatus": "Shop access status",
+    "navGroups": {
+      "counter": "Counter",
+      "stockSupply": "Stock & Supply",
+      "moneyAccounts": "Money & Accounts",
+      "store": "Store"
+    },
+    "supplierReturns": "Supplier Returns",
+    "more": "More",
+    "posShort": "POS",
+    "onlineSynced": "Online",
+    "offlineReady": "Offline Ready",
+    "offlineIncomplete": "Repair Offline",
+    "offlineEnabling": "Enabling…",
+    "searchJump": "Search or jump to…",
+    "commandPaletteTitle": "Command palette",
+    "commandPaletteEmpty": "No matching pages or actions.",
+    "commandPaletteHintSelect": "↑↓ Navigate · ↵ Open",
+    "commandPaletteHintClose": "Esc Close",
+    "shortcutsTitle": "Keyboard shortcuts",
+    "shortcutsSubtitle": "Works across all screens. Single-key shortcuts pause while typing.",
+    "shortcutsEmpty": "No shortcuts registered on this screen.",
+    "shortcutsOpen": "Keyboard shortcuts",
+    "shortcutGroups": {
+      "global": "Global",
+      "navigation": "Navigation",
+      "screen": "Current screen"
+    },
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "cycle": "Switch theme"
+    },
+    "close": "Close"
   },
   "dashboard": {
     "header": {

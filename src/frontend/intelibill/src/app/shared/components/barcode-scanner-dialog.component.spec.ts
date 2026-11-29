@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BarcodeDetectorService } from '../../core/services/barcode-detector.service';
@@ -129,13 +129,13 @@ describe('scanner accessibility', () => {
     const fixture = TestBed.createComponent(BarcodeScannerDialogComponent);
     fixture.componentRef.setInput('visible', true); fixture.detectChanges();
     await Promise.resolve(); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain('inventory.scannerStarting');
+    expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('inventory.scannerStarting');
     reject(new Error('private camera diagnostics'));
     await vi.waitFor(() => expect(fixture.componentInstance.scannerError()).toBe('inventory.scannerOpenError'));
     fixture.detectChanges();
-    const statuses = fixture.nativeElement.querySelectorAll('[role="status"]');
+    const statuses = document.querySelectorAll('[role="dialog"] [role="status"]');
     expect(statuses).toHaveLength(1);
     expect(statuses[0].textContent).toContain('inventory.scannerOpenError');
-    expect(fixture.nativeElement.textContent).not.toContain('private camera diagnostics');
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('private camera diagnostics');
   });
 });

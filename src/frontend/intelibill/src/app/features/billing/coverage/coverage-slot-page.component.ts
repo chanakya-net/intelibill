@@ -2,7 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -12,9 +14,21 @@ import {
 } from './coverage-slot.service';
 
 @Component({
-  selector: 'app-coverage-slot-page', imports: [RouterLink, TranslocoPipe],
-  templateUrl: './coverage-slot-page.component.html', changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['section, form, article { display:grid; gap:.75rem; } section { max-width:44rem; } button, select { width:fit-content; }'],
+  selector: 'app-coverage-slot-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideRefreshCw,
+  ],
+  templateUrl: './coverage-slot-page.component.html',
+  styleUrl: '../_billing-shared.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoverageSlotPageComponent {
   private readonly api = inject(CoverageSlotService);

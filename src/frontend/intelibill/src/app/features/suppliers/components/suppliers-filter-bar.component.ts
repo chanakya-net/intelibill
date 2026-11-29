@@ -1,10 +1,7 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { IbKbdComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideSearch, LucideX } from '@lucide/angular';
 
 type SupplierStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -16,7 +13,8 @@ interface StatusOption {
 @Component({
   selector: 'app-suppliers-filter-bar',
   standalone: true,
-  imports: [FormsModule, IconFieldModule, InputIconModule, InputTextModule, SelectModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TranslocoPipe, IbKbdComponent, LucideSearch, LucideX],
   templateUrl: './suppliers-filter-bar.component.html',
   styleUrl: './suppliers-filter-bar.component.scss',
 })
@@ -33,8 +31,22 @@ export class SuppliersFilterBarComponent {
     { label: 'suppliers.inactive', value: 'inactive' },
   ];
 
+  onSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (input) {
+      this.onSearchChange(input.value);
+    }
+  }
+
   onSearchChange(value: string): void {
     this.searchValueChange.emit(value);
+  }
+
+  onStatusSelect(event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      this.onStatusChange(select.value as SupplierStatusFilter);
+    }
   }
 
   onStatusChange(statusFilter: SupplierStatusFilter): void {

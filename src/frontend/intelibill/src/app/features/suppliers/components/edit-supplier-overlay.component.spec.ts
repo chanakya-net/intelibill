@@ -1,7 +1,7 @@
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 
 import { EditSupplierOverlayComponent } from './edit-supplier-overlay.component';

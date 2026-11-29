@@ -60,11 +60,12 @@ Conventions visible in the code:
 
 - `provideBrowserGlobalErrorListeners()`, `provideAnimationsAsync()`
 - `provideHttpClient(withInterceptors([adminSessionInterceptor]))`
-- `providePrimeNG` with `INTELIBILL_PRIME_PRESET` and `INTELIBILL_PRIME_CSS_LAYER` from
-  `@intelibill/ui/theme`, ripple on, `darkModeSelector: false`
+- `provideTransloco(...)` with `AdminTranslocoLoader` and the 9 supported locale codes
 - `{ provide: SESSION_PORT, useExisting: AdminSessionService }`, binding the shared session port
   from `@intelibill/api` to this app's session service
-- `provideRouter([...])`
+- `provideRouter([...], withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' }))`
+
+PrimeNG, `@primeuix/themes`, and PrimeIcons have been removed (PrimeNG 22+ commercial PrimeUI License is incompatible with `AGPL-3.0-only`); the UI stack uses **Spartan/UI (`@spartan-ng/brain` 1.11) + Bazaar Ledger Helm (`@intelibill/ui`) + `@angular/cdk` 22.3 + Tailwind CSS 4.3**.
 
 ## Routing
 
@@ -99,19 +100,14 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 | `auth/invitation` | `AcceptInvitationPageComponent` | no |
 | `auth/mfa-enrollment` | `MfaEnrollmentPageComponent` | no |
 
-The root component (`app.ts`) renders one of two shells:
+The root component (`app.ts`) renders one of two shells and mounts the shared hosts (`<ib-form-section-styles />`, `<ib-command-palette>`, `<ib-shortcuts-dialog>`, `<ib-confirm-host>`, `<ib-toast-host>`):
 
-- **Console shell** (sidebar, top bar with sign-out) when the session state is `authenticated` and
-  the URL does not start with `/auth/`.
-- **Auth shell** (brand bar and a centred stage) otherwise.
+- **Console shell** (Bazaar Ledger sidebar with `IB` mark, capability-filtered groups, `<ib-kbd>` hints and session/grant footer; topbar with `⌘K` command-palette trigger, Spartan `BrnPopover` language switcher, `<ib-theme-toggle>`, shortcuts `?` button, and sign-out) when the session state is `authenticated` and the URL does not start with `/auth/`.
+- **Auth shell** (brand bar with `IB` mark and a centred stage) otherwise.
 
-Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page
-cards are computed by `console-navigation.ts` from the session's capability list (for example `support`,
-`billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`,
-`admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides
-navigation; the route guard checks for a live session, and each page enforces its own capability. Below
-960 px the sidebar becomes a modal drawer (inert when closed, focus-trapped when open), and route-path
-changes move focus to the destination heading.
+Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page cards are computed by `console-navigation.ts` from the session's capability list (for example `support`, `billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`, `admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides navigation; the route guard checks for a live session, and each page enforces its own capability. Below 960 px the desktop sidebar is unmounted and navigation opens in a portaled left-side Spartan `BrnSheet` (`BrnSheetOverlay`, `BrnSheetContent`, `BrnSheetTitle`, `BrnSheetClose`, `side="left"`) with CDK focus trapping, Escape/backdrop dismissal, and focus restoration to the toggle button; selecting a route closes the sheet and moves focus to the destination heading. Shared hosts and controls (`IbButtonDirective`, `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbConfirmHostComponent`, `IbCommandPaletteComponent`, `IbSegmentedControlComponent`) are Bazaar Ledger Helm components over Spartan `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, and `BrnToggleGroup`.
+
+When authenticated inside the console shell, `App` registers global shortcuts and command-palette entries with `IbShortcutRegistryService`: `⌘K`/`Ctrl+K` (command palette), `?` (shortcuts dialog), `Alt+M` (cycle theme), plus capability-filtered navigation shortcuts — `Alt+H` (Overview), `Alt+A` (Accounts / Device Permits), `Alt+F` (Finance Attention), `Alt+X` (Access Attention), `Alt+P` (Payments), `Alt+R` (Money Report), `Alt+C` (Catalogue), and `Alt+L` (Audit Log) — alongside per-screen shortcuts (`/`, `R`, etc.).
 
 ## Authentication and session flow
 
@@ -251,21 +247,25 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 - `@intelibill/api`: `SESSION_PORT` / `SessionPort` / `SessionState`, `problemCode`,
   `EntitlementSynchronization`, `validRefundOutcome` / `RefundOutcome`.
 - `@intelibill/ui`: `FormSectionStylesComponent` (mounted once in the root template),
-  `formatZonedInstant` and `ZonedInstantComponent` (`ib-zoned-instant`).
-- `@intelibill/ui/theme`: the PrimeNG preset and CSS layer name.
+  `formatZonedInstant` and `ZonedInstantComponent` (`ib-zoned-instant`), `IbThemeService` /
+  `IbThemeToggleComponent`, `IbShortcutRegistryService` / `IbCommandPaletteComponent` /
+  `IbShortcutsDialogComponent` / `IbKbdComponent`, and shared UI kit primitives (`IbButtonDirective`,
+  `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`,
+  `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbDialogComponent`, `IbConfirmService` /
+  `IbConfirmHostComponent`, `IbSegmentedControlComponent`, `IbPaginationComponent`,
+  `IbDataTableComponent`, `IbToastService` / `IbToastHostComponent`).
 - `@intelibill/ui/styles/{fonts,tokens,base}.css`, imported by `src/styles.css`.
-- Font files are copied from `../shared/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
+- Font files (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2) are copied from `node_modules/@intelibill/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
 
-## Styling and i18n
+## Styling, theme and i18n
 
-- `src/styles.css` imports the shared fonts, Tailwind, PrimeIcons and the shared tokens/base, then
-  defines admin tokens (`--adm-*`) and utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, ...)
-  in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
+- `src/styles.css` imports the shared `fonts.css`, `@angular/cdk/overlay-prebuilt.css`, `tailwindcss`, `tokens.css` (Direction A — Bazaar Ledger Helm · Palette A5, Light + Dark `[data-theme="dark"]` + light `@media print`), and `base.css`, then aliases `--adm-*` directly to `--ib-*` and defines admin utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, plus portaled overlay styles for `.adm-sheet-pane` / `.adm-mobile-sheet` and `.adm-lang-popover` / `.adm-lang-option`) in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
+- **Theme persistence.** `IbThemeService` defaults to `'system'` (`prefers-color-scheme`) and persists explicit overrides (`system | light | dark`) in `localStorage` under `intelibill.theme.v1`. `src/index.html` runs a synchronous pre-paint script to apply `data-theme` on `<html>` before first render so there is no light/dark flash.
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
 - Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
   `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
-  page language selectors and exact UTC/IST instant formatting via `formatZonedInstant` without reissuing
-  API reads. Some older workflow pages still hold English template copy.
+  the topbar language popover, page language selectors and exact UTC/IST instant formatting via
+  `formatZonedInstant` without reissuing API reads. Some older workflow pages still hold English template copy.
 
 ## Runtime server and security-relevant behaviour
 
@@ -314,6 +314,6 @@ Browser side:
 
 - `ng build` writes to `dist/ADMIN`; the deployable files are in `dist/ADMIN/browser`.
 - Production configuration: `outputHashing: all`, scripts and styles optimised, font inlining off.
-- Budgets: initial bundle warning at 650 kB and error at 1 MB; any component style warning at 7 kB
+- Budgets: initial bundle warning at 800 kB and error at 1 MB; any component style warning at 7 kB
   and error at 12 kB.
 - The `development` configuration (used by `ng serve`) disables optimisation and enables source maps.

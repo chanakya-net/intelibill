@@ -1,7 +1,7 @@
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, Validators } from '@angular/forms';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CartCheckoutSummaryComponent } from './cart-checkout-summary.component';
@@ -44,8 +44,8 @@ describe('CartCheckoutSummaryComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const controls = [
-      root.querySelector<HTMLElement>('[role="combobox"]'),
-      root.querySelector<HTMLInputElement>('input.p-inputnumber-input'),
+      root.querySelector<HTMLElement>('select'),
+      root.querySelector<HTMLInputElement>('input[type="number"]'),
     ];
     for (const control of controls) {
       expect(control?.id).toBeTruthy();

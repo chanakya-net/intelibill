@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 import { readFileSync } from 'node:fs';
@@ -108,10 +108,11 @@ describe('ServicesPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const selectedLabel = fixture.nativeElement.querySelector('.p-select-label') as HTMLElement | null;
+    const select = fixture.nativeElement.querySelector('#services-status-filter') as HTMLSelectElement | null;
+    const selectedLabel = select?.options[select.selectedIndex]?.textContent?.trim();
 
-    expect(selectedLabel?.textContent?.trim()).toBe('All');
-    expect(selectedLabel?.textContent).not.toContain('common.all');
+    expect(selectedLabel).toBe('All');
+    expect(selectedLabel).not.toContain('common.all');
   });
 
   it('filters and paginates the current list', () => {

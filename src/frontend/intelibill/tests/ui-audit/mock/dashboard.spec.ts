@@ -361,7 +361,7 @@ async function assertLongContentFits(page: Page): Promise<void> {
       '.latest-sales-list__customer',
       '.alerts-list__badge',
       '.alerts-list__message',
-      '.dashboard-quick-actions__button .p-button-label',
+      '.dashboard-quick-actions__btn span',
     ];
 
     return selectors.flatMap((selector) =>

@@ -10,214 +10,229 @@
         <header class="customer-card__header">
           <button
             type="button"
-            class="customer-card__identity"
+            class="customer-card__identity customer-name-button"
             (click)="onOpenCustomerAccount(customer)"
           >
-            <p-avatar
-              [label]="customerInitials(customer.name)"
-              [style]="{ 'background-color': customerAvatarColor(customer.name), color: '#ffffff' }"
-              shape="circle"
-              size="large"
-            />
-            <span>
+            <span
+              class="customer-card__avatar"
+              [style.background-color]="customerAvatarColor(customer.name)"
+              aria-hidden="true"
+            >
+              {{ customerInitials(customer.name) }}
+            </span>
+            <span class="customer-card__copy">
               <strong>{{ customer.name }}</strong>
               <em>{{ customer.phoneNumber }}</em>
             </span>
           </button>
 
-          <span class="status-badge" [ngClass]="customerStatusClass(customer)">
-            <span class="status-dot"></span>
+          <ib-tag [tone]="statusTone(customer)" [dot]="true">
             {{ customerStatusLabelKey(customer) | transloco }}
-          </span>
+          </ib-tag>
         </header>
 
         <div class="customer-card__metrics">
           <div>
             <span>{{ 'customers.account.outstandingDue' | transloco }}</span>
-            <strong>{{ customer.outstandingDue ?? 0 | localeMoney }}</strong>
+            <strong class="ib-num">{{ customer.outstandingDue ?? 0 | localeMoney }}</strong>
           </div>
           <div>
             <span>{{ 'customers.creditLimit' | transloco }}</span>
-            <strong>{{ customer.creditLimit | localeMoney }}</strong>
-            <small class="credit-policy-label" data-testid="credit-policy-label">{{
-              creditPolicyLabelKey(customer.creditPolicyMode) | transloco
-            }}</small>
+            <strong class="ib-num">{{ customer.creditLimit | localeMoney }}</strong>
+            <small class="credit-policy-label" data-testid="credit-policy-label">
+              {{ creditPolicyLabelKey(customer.creditPolicyMode) | transloco }}
+            </small>
           </div>
         </div>
 
         <div class="usage-block" data-testid="usage-block">
           <div class="usage-block__heading">
             <span>{{ 'customers.usage' | transloco }}</span>
-            <strong>{{ customerUsageLabel(customer) }}</strong>
+            <strong class="ib-num">{{ customerUsageLabel(customer) }}</strong>
           </div>
           <div class="usage-bar" aria-hidden="true">
             <span class="usage-bar__fill" [style.width.%]="customerUsagePercent(customer)"></span>
           </div>
         </div>
 
-        <footer class="customer-card__actions">
-          <p-button
+        <footer class="flex flex-wrap gap-1.5">
+          <button
             type="button"
-            [label]="'customers.newTransaction' | transloco"
-            icon="pi pi-plus"
-            severity="help"
-            [outlined]="true"
+            ibButton
+            variant="secondary"
+            size="sm"
             (click)="onNewTransaction(customer, $event)"
-          />
-          <p-button
+          >
+            <svg lucidePlus [size]="14" aria-hidden="true" />
+            <span>{{ 'customers.newTransaction' | transloco }}</span>
+          </button>
+          <button
             type="button"
-            [label]="'customers.editCustomer' | transloco"
-            icon="pi pi-pencil"
-            severity="secondary"
+            ibButton
+            variant="ghost"
+            size="sm"
             (click)="onOpenEditCustomer(customer)"
-          />
+          >
+            <svg lucidePencil [size]="14" aria-hidden="true" />
+            <span>{{ 'customers.editCustomer' | transloco }}</span>
+          </button>
         </footer>
       </article>
     }
 
     @if (tableCustomers.length === 0) {
       <div class="mobile-empty-state">
-        <h2>{{ 'customers.noCustomersFound' | transloco }}</h2>
-        <p>{{ 'customers.noCustomersDescription' | transloco }}</p>
+        <ib-empty-state
+          class="empty-state"
+          [icon]="emptyIcon"
+          [title]="'customers.noCustomersFound' | transloco"
+          [description]="'customers.noCustomersDescription' | transloco"
+        />
       </div>
     }
   </div>
 
-  <div class="customers-table-card desktop-table">
-    <p-table
-      [value]="tableCustomers"
-      [scrollable]="true"
-      scrollHeight="calc(100vh - 320px)"
-      class="p-datatable-sm"
-    >
-      <ng-template pTemplate="header">
-        <tr>
-          <th>{{ 'customers.name' | transloco }}</th>
-          <th>{{ 'customers.phoneNumber' | transloco }}</th>
-          <th>{{ 'customers.account.outstandingDue' | transloco }}</th>
-          <th>{{ 'customers.creditLimit' | transloco }}</th>
-          <th>{{ 'customers.usage' | transloco }}</th>
-          <th>{{ 'customers.status' | transloco }}</th>
-          <th>{{ 'common.actions' | transloco }}</th>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="body" let-customer>
-        <tr [class.customer-row--inactive]="customerStatus(customer) === 'inactive'">
-          <td>
-            <button
-              type="button"
-              class="customer-name-link"
-              (click)="onOpenCustomerAccount(customer)"
-            >
-              <span
-                class="customer-name-link__avatar"
-                [style.background-color]="customerAvatarColor(customer.name)"
-                aria-hidden="true"
-              >
-                {{ customerInitials(customer.name) }}
-              </span>
-              <span>
-                <strong>{{ customer.name }}</strong>
-                <small>{{ customer.address || '—' }}</small>
-              </span>
-            </button>
-          </td>
-          <td>{{ customer.phoneNumber }}</td>
-          <td class="money money--outstanding">
-            {{ customer.outstandingDue ?? 0 | localeMoney }}
-          </td>
-          <td class="money">
-            {{ customer.creditLimit | localeMoney }}
-            <small class="credit-policy-label">{{
-              creditPolicyLabelKey(customer.creditPolicyMode) | transloco
-            }}</small>
-          </td>
-          <td>
-            <div class="usage-cell">
-              <div class="usage-cell__top">
-                <span
-                  >{{ customer.outstandingDue ?? 0 | localeMoney }} /
-                  {{ customer.creditLimit | localeMoney }}</span
+  <div class="ib-table-wrap desktop-table">
+    @if (tableCustomers.length === 0) {
+      <ib-empty-state
+        class="empty-state"
+        [icon]="emptyIcon"
+        [title]="'customers.noCustomersFound' | transloco"
+        [description]="'customers.noCustomersDescription' | transloco"
+      />
+    } @else {
+      <table class="ib-table">
+        <thead>
+          <tr>
+            <th>{{ 'customers.name' | transloco }}</th>
+            <th>{{ 'customers.phoneNumber' | transloco }}</th>
+            <th class="ib-table__num">{{ 'customers.account.outstandingDue' | transloco }}</th>
+            <th class="ib-table__num">{{ 'customers.creditLimit' | transloco }}</th>
+            <th>{{ 'customers.usage' | transloco }}</th>
+            <th>{{ 'customers.status' | transloco }}</th>
+            <th>{{ 'common.actions' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (customer of tableCustomers; track customer.customerId) {
+            <tr [class.customer-row--inactive]="customerStatus(customer) === 'inactive'">
+              <td>
+                <button
+                  type="button"
+                  class="customer-name-link customer-name-button"
+                  (click)="onOpenCustomerAccount(customer)"
                 >
-                <small>{{ customerUsageLabel(customer) }}</small>
-              </div>
-              <div class="usage-bar" aria-hidden="true">
-                <span
-                  class="usage-bar__fill"
-                  [style.width.%]="customerUsagePercent(customer)"
-                ></span>
-              </div>
-            </div>
-          </td>
-          <td>
-            <span class="status-badge" [ngClass]="customerStatusClass(customer)">
-              <span class="status-dot"></span>
-              {{ customerStatusLabelKey(customer) | transloco }}
-            </span>
-          </td>
-          <td>
-            <div class="action-stack">
-              <p-button
-                type="button"
-                [label]="'customers.newTransaction' | transloco"
-                icon="pi pi-plus"
-                size="small"
-                severity="help"
-                [outlined]="true"
-                (click)="onNewTransaction(customer, $event)"
-              />
-              <p-button
-                type="button"
-                [label]="'customers.editCustomer' | transloco"
-                icon="pi pi-pencil"
-                size="small"
-                severity="secondary"
-                (click)="onOpenEditCustomer(customer)"
-              />
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="7">
-            <div class="empty-state">
-              <h2>{{ 'customers.noCustomersFound' | transloco }}</h2>
-              <p>{{ 'customers.noCustomersDescription' | transloco }}</p>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-      <ng-template pTemplate="footer">
-        <tr>
-          <td colspan="7">
-            <div class="table-footer">
-              <span>{{
-                'customers.showingCount' | transloco: { visible: visibleRows, total: totalRows }
-              }}</span>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+                  <span
+                    class="customer-name-link__avatar"
+                    [style.background-color]="customerAvatarColor(customer.name)"
+                    aria-hidden="true"
+                  >
+                    {{ customerInitials(customer.name) }}
+                  </span>
+                  <span class="customer-name-link__copy">
+                    <strong>{{ customer.name }}</strong>
+                    <small>{{ customer.address || '—' }}</small>
+                  </span>
+                </button>
+              </td>
+              <td class="ib-num">{{ customer.phoneNumber }}</td>
+              <td class="ib-table__num customer-due">
+                {{ customer.outstandingDue ?? 0 | localeMoney }}
+              </td>
+              <td class="ib-table__num">
+                <div class="customer-limit">
+                  <strong>{{ customer.creditLimit | localeMoney }}</strong>
+                  <small class="credit-policy-label">
+                    {{ creditPolicyLabelKey(customer.creditPolicyMode) | transloco }}
+                  </small>
+                </div>
+              </td>
+              <td>
+                <div class="usage-cell">
+                  <div class="usage-cell__top ib-num">
+                    <span>
+                      {{ customer.outstandingDue ?? 0 | localeMoney }} /
+                      {{ customer.creditLimit | localeMoney }}
+                    </span>
+                    <small>{{ customerUsageLabel(customer) }}</small>
+                  </div>
+                  <div class="usage-bar" aria-hidden="true">
+                    <span
+                      class="usage-bar__fill"
+                      [style.width.%]="customerUsagePercent(customer)"
+                    ></span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <ib-tag [tone]="statusTone(customer)" [dot]="true">
+                  {{ customerStatusLabelKey(customer) | transloco }}
+                </ib-tag>
+              </td>
+              <td>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    ibButton
+                    variant="secondary"
+                    size="sm"
+                    (click)="onNewTransaction(customer, $event)"
+                  >
+                    <svg lucidePlus [size]="14" aria-hidden="true" />
+                    <span>{{ 'customers.newTransaction' | transloco }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    ibButton
+                    variant="ghost"
+                    size="sm"
+                    (click)="onOpenEditCustomer(customer)"
+                  >
+                    <svg lucidePencil [size]="14" aria-hidden="true" />
+                    <span>{{ 'customers.editCustomer' | transloco }}</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
   </div>
 </section>
 
-<p role="status" class="text-sm text-slate-500">
-  {{
-    'partyDirectory.pageSummary'
-      | transloco
-        : {
-            start: totalRows ? (pageNumber - 1) * pageSize + 1 : 0,
-            end: pageNumber * pageSize > totalRows ? totalRows : pageNumber * pageSize,
-            total: totalRows,
-          }
-  }}
-</p>
-<p-paginator
-  [first]="(pageNumber - 1) * pageSize"
-  [rows]="pageSize"
-  [totalRecords]="totalRows"
-  [rowsPerPageOptions]="[20, 50, 100]"
-  (onPageChange)="onPageChange($event)"
-/>
+<div class="customers-pagination-bar">
+  <p role="status" class="customers-pagination-bar__summary ib-num">
+    {{
+      'partyDirectory.pageSummary'
+        | transloco
+          : {
+              start: totalRows ? (pageNumber - 1) * pageSize + 1 : 0,
+              end: pageNumber * pageSize > totalRows ? totalRows : pageNumber * pageSize,
+              total: totalRows,
+            }
+    }}
+  </p>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <select
+      class="ib-select customers-pagination-bar__size"
+      [value]="pageSize"
+      [attr.aria-label]="'customers.showingCount' | transloco: { visible: visibleRows, total: totalRows }"
+      (change)="onPageSizeSelect($event)"
+    >
+      @for (size of pageSizeOptions; track size) {
+        <option [value]="size">{{ size }}</option>
+      }
+    </select>
+
+    <ib-pagination
+      [page]="pageNumber"
+      [pageSize]="pageSize"
+      [total]="totalRows"
+      [prevLabel]="'tills.previous' | transloco"
+      [nextLabel]="'tills.next' | transloco"
+      (pageChange)="onIbPageChange($event)"
+    />
+  </div>
+</div>

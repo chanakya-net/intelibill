@@ -1,0 +1,23 @@
+:host {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+}
+
+button {
+  justify-self: start;
+}
+
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}

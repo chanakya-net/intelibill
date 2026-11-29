@@ -89,8 +89,8 @@ export function createShellScenario(options: ShellScenarioOptions = {}): ShellSc
   const session: AuthSession = {
     accessToken: `ui-audit-${role.toLowerCase()}-access`,
     refreshToken: `ui-audit-${role.toLowerCase()}-refresh`,
-    accessTokenExpiresAt: '2099-01-01T00:00:00.000Z',
-    refreshTokenExpiresAt: '2099-02-01T00:00:00.000Z',
+    accessTokenExpiresAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+    refreshTokenExpiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
     rememberMe: true,
     user,
     activeShopId: shops[0].shopId,

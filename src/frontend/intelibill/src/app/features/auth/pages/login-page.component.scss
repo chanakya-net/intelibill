@@ -1,29 +1,16 @@
-@use '../../../core/styles/auth-shared' as *;
+.login-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--ib-touch-min);
+  color: var(--ib-ink-2);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
 
-.login-form {
-  .field-wrap {
-    label {
-      display: none;
-    }
-  }
-}
-
-.signup-hint {
-  margin: 0.8rem 0 0.1rem;
-  text-align: center;
-  font-size: 1.05rem;
-  color: #020617;
-  font-weight: 700;
-
-  a {
-    color: var(--app-orange-700);
-    text-decoration: underline;
-    font-weight: 500;
-  }
-}
-
-@media (max-width: 640px) {
-  .signup-hint {
-    font-size: 1rem;
+  input {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: var(--ib-primary);
   }
 }

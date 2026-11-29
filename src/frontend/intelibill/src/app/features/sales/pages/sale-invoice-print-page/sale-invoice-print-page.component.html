@@ -1,14 +1,25 @@
+<app-ui-kit-styles />
 <main class="invoice-print-page" [class.invoice-print-page--thermal]="template() === 'thermal'">
   <div class="screen-controls" [attr.aria-label]="'sales.invoice.printControls' | transloco">
-    <button type="button" class="screen-controls__button" (click)="onPrintAgain()">
-      {{ 'sales.invoice.printAgain' | transloco }}
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      class="screen-controls__button"
+      (click)="onPrintAgain()"
+    >
+      <svg lucidePrinter [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.invoice.printAgain' | transloco }}</span>
     </button>
     <button
       type="button"
+      ibButton
+      variant="secondary"
       class="screen-controls__button screen-controls__button--secondary"
       (click)="onClose()"
     >
-      {{ 'sales.invoice.close' | transloco }}
+      <svg lucideX [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'sales.invoice.close' | transloco }}</span>
     </button>
   </div>
 

@@ -1,100 +1,101 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'suppliers.supplierForm' | transloco"
+<ib-dialog
+  [open]="true"
+  size="lg"
+  panelClass="add-supplier-dialog"
+  [eyebrow]="'suppliers.title' | transloco"
+  [title]="'suppliers.addSupplier' | transloco"
+  [subtitle]="'suppliers.addSupplierDescription' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  [dismissible]="!isSubmitting()"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
+  <form
+    id="add-supplier-form"
+    class="grid gap-4"
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+  >
+    <app-definition-access-notice class="contents" />
 
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'suppliers.title' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ 'suppliers.addSupplier' | transloco }}</h2>
-        <p class="ib-overlay__description">{{ 'suppliers.addSupplierDescription' | transloco }}</p>
-      </div>
-      <button
-        type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
-        (click)="onClose()"
-      >
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
-    </header>
-
-    <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <app-definition-access-notice class="contents" />
-      <label>
-        <span>{{ 'suppliers.name' | transloco }}</span>
-        <input pInputText type="text" formControlName="name" />
+    <div class="ib-form-grid">
+      <label class="ib-field ib-form-grid__wide">
+        <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="name" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.contactPerson' | transloco }}</span>
-        <input pInputText type="text" formControlName="contactPersonName" />
+      <label class="ib-field">
+        <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="contactPersonName" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.contactPhone' | transloco }}</span>
-        <input pInputText type="text" formControlName="contactPersonPhone" />
+      <label class="ib-field">
+        <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="contactPersonPhone" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.address' | transloco }}</span>
-        <input pInputText type="text" formControlName="address" />
+      <label class="ib-field ib-form-grid__wide">
+        <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="address" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.city' | transloco }}</span>
-        <input pInputText type="text" formControlName="city" />
+      <label class="ib-field">
+        <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="city" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.state' | transloco }}</span>
-        <input pInputText type="text" formControlName="state" />
+      <label class="ib-field">
+        <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="state" />
       </label>
 
-      <label>
-        <span>{{ 'suppliers.pin' | transloco }}</span>
-        <input pInputText type="text" formControlName="pin" />
+      <label class="ib-field">
+        <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="pin" />
       </label>
+    </div>
 
-      <label class="toggle-row" for="isActive">
-        <p-checkbox inputId="isActive" formControlName="isActive" [binary]="true"></p-checkbox>
+    <div class="supplier-overlay-toggles">
+      <label class="ib-field ib-checkbox-field" for="isActive">
+        <input id="isActive" type="checkbox" class="supplier-checkbox" formControlName="isActive" />
         <span>{{ 'suppliers.isActive' | transloco }}</span>
       </label>
 
-      <label class="toggle-row" for="isPreferred">
-        <p-checkbox
-          inputId="isPreferred"
+      <label class="ib-field ib-checkbox-field" for="isPreferred">
+        <input
+          id="isPreferred"
+          type="checkbox"
+          class="supplier-checkbox"
           formControlName="isPreferred"
-          [binary]="true"
-        ></p-checkbox>
+        />
         <span>{{ 'suppliers.isPreferred' | transloco }}</span>
       </label>
+    </div>
 
-      @if (serverError()) {
-        <p class="ib-overlay__error" role="alert">{{ serverError() | transloco }}</p>
-      }
+    @if (serverError()) {
+      <ib-error-banner [message]="serverError() | transloco" />
+    }
+  </form>
 
-      <div class="ib-overlay__actions">
-        <button
-          pButton
-          type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
-          [disabled]="isSubmitting()"
-          (click)="onClose()"
-        ></button>
-        <button
-          pButton
-          type="submit"
-          [label]="'suppliers.addSupplier' | transloco"
-          [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
-          [loading]="isSubmitting()"
-        ></button>
-      </div>
-    </form>
-  </div>
-</section>
+  <ng-container ibDialogFooter>
+    <button
+      ibButton
+      variant="secondary"
+      type="button"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="primary"
+      type="submit"
+      form="add-supplier-form"
+      [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
+      [loading]="isSubmitting()"
+    >
+      {{ 'suppliers.addSupplier' | transloco }}
+    </button>
+  </ng-container>
+</ib-dialog>

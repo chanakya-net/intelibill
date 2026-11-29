@@ -1,0 +1,56 @@
+:host {
+  display: block;
+}
+
+.receipt-block {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.receipt-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.receipt-number {
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.95rem;
+}
+
+.receipt-meta {
+  color: var(--ib-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.receipt-batch-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.receipt-link {
+  color: var(--ib-primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.receipt-link:hover {
+  text-decoration: underline;
+}
+
+.money {
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.receipt-transaction {
+  font-family: var(--ib-font-mono);
+  font-size: 0.78rem;
+  color: var(--ib-muted);
+  overflow-wrap: anywhere;
+}

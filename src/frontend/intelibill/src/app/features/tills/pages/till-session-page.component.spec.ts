@@ -2,7 +2,7 @@ import { OperatingAccessHintService } from '../../billing/status/operating-acces
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { EMPTY, of } from 'rxjs';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';

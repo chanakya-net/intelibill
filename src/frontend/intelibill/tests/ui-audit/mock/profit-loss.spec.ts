@@ -128,8 +128,7 @@ test.describe('profit-loss', () => {
     await selectDate(page, 1, 20);
     await toResponse;
     const typeResponse = waitForReportRequest(page, { type: 'saleReturn', page: '1' });
-    await page.locator('p-select.profit-loss-type').click();
-    await page.locator('.p-select-overlay:visible').getByText('Sale return', { exact: true }).click();
+    await page.locator('select.profit-loss-type').selectOption({ label: 'Sale return' });
     await typeResponse;
     const searchResponse = waitForReportRequest(page, { search: 'alexandria', page: '1' });
     await page.locator('.search-field input').fill('alexandria');
@@ -358,13 +357,10 @@ function waitForReportRequest(
 }
 
 async function selectDate(page: Page, index: number, day: number): Promise<void> {
-  const input = page.getByLabel(index === 0 ? 'From date' : 'To date');
-  await input.click();
-  await page
-    .locator('.p-datepicker-panel:visible .p-datepicker-day')
-    .getByText(String(day), { exact: true })
-    .click();
-  await page.locator('.profit-loss-hero h1').click();
+  const input = page.locator(index === 0 ? 'input#profit-loss-from' : 'input#profit-loss-to');
+  const current = await input.inputValue();
+  const yearMonth = /^\d{4}-\d{2}/.test(current) ? current.slice(0, 7) : '2026-07';
+  await input.fill(`${yearMonth}-${String(day).padStart(2, '0')}`);
 }
 
 async function fulfillReport(route: Route, report: ProfitLossReportResultDto): Promise<void> {

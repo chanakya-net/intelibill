@@ -113,10 +113,6 @@ async function setup(
     await desktopProfile.getByRole('button').first().click();
   else {
     await page.locator('.mobile-menu-trigger').click();
-    await page
-      .locator('.mobile-nav-drawer')
-      .getByRole('button', { name: /Receiving/ })
-      .click();
   }
   await page
     .getByText(tr(language, 'shell.manageShop'), { exact: true })

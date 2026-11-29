@@ -6,15 +6,9 @@
   width: 100%;
 }
 
-.mobile-grid-container,
-.expenses-table-card {
-  width: 100%;
-}
-
 .mobile-grid-container {
   display: grid;
-  gap: 0.65rem;
-  padding: 0.65rem;
+  gap: 0.7rem;
 }
 
 .desktop-table {
@@ -24,23 +18,24 @@
 .expense-card {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.75rem;
-  border: 1px solid var(--app-sand-300);
-  border-radius: var(--app-radius-lg);
-  background: linear-gradient(180deg, #fffdf9, #fff5e9);
-  box-shadow: 0 8px 22px rgba(87, 52, 20, 0.07);
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+  box-shadow: var(--ib-shadow-xs);
 }
 
-.expense-card--voided {
-  opacity: 0.84;
+.expense-card--voided,
+.expense-row--voided {
+  opacity: 0.72;
 }
 
 .expense-card__header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .expense-card__identity {
@@ -50,63 +45,77 @@
   min-width: 0;
 }
 
-.expense-card__avatar {
+.expense-card__avatar,
+.expense-name-cell__avatar {
   display: inline-grid;
   place-items: center;
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
-  height: 2.5rem;
   border-radius: 50%;
   color: #ffffff;
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
-.expense-card__identity strong,
-.expense-card__identity em {
-  display: block;
+.expense-card__avatar {
+  width: 2.35rem;
+  height: 2.35rem;
+  font-size: 0.8rem;
+}
+
+.expense-name-cell__avatar {
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.72rem;
+}
+
+.expense-card__copy {
+  display: grid;
+  gap: 0.1rem;
   min-width: 0;
-}
 
-.expense-card__identity strong {
-  color: #271911;
-  font-size: 1rem;
-  font-weight: 800;
-}
+  strong {
+    color: var(--ib-ink);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
 
-.expense-card__identity em {
-  color: #8a7565;
-  font-size: 0.85rem;
-  font-style: normal;
+  em {
+    color: var(--ib-muted);
+    font-size: 0.84rem;
+    font-style: normal;
+  }
+
+  small {
+    color: var(--ib-muted);
+    font-size: 0.75rem;
+  }
 }
 
 .expense-card__metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-}
+  gap: 0.5rem;
 
-.expense-card__metrics div {
-  display: grid;
-  gap: 0.18rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--app-sand-300);
-  border-radius: var(--app-radius-md);
-  background: #fffaf5;
-}
+  div {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface-2);
+  }
 
-.expense-card__metrics span {
-  color: var(--app-brown-600);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
+  span {
+    color: var(--ib-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
 
-.expense-card__metrics strong {
-  color: #271911;
-  font-size: 1rem;
-  font-weight: 800;
+  strong {
+    color: var(--ib-ink);
+    font-size: 0.94rem;
+    font-weight: 700;
+  }
 }
 
 .expense-card__actions {
@@ -115,164 +124,40 @@
   gap: 0.45rem;
 }
 
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 1.55rem;
-  padding: 0 0.6rem;
-  border-radius: var(--app-radius-pill);
-  border: 1px solid transparent;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.status-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: currentColor;
-  flex: 0 0 auto;
-}
-
-.status-badge--active {
-  border-color: #b7e4c2;
-  background: #edf9ef;
-  color: #0f7a28;
-}
-
-.status-badge--voided {
-  border-color: #f1b39d;
-  background: #fff1ea;
-  color: #b23b1f;
-}
-
-.mobile-empty-state,
-.empty-state {
-  display: grid;
-  place-items: center;
-  gap: 0.35rem;
-  padding: 1.5rem 1rem;
-  text-align: center;
-}
-
-.mobile-empty-state h2,
-.empty-state h2 {
-  margin: 0;
-  color: #271911;
-  font-size: 1.1rem;
-  font-weight: 800;
-}
-
-.mobile-empty-state p,
-.empty-state p,
-.table-footer {
-  padding: 1rem;
-  margin: 0;
-  color: #826a58;
-  font-size: 0.92rem;
-}
-
-.expenses-table-card {
-  overflow: hidden;
-  border: 1px solid var(--app-sand-300);
-  border-radius: 0.9rem;
-  background: var(--app-sand-50);
-  box-shadow: 0 8px 24px rgba(87, 52, 20, 0.07);
-}
-
-.expense-row--voided {
-  opacity: 0.84;
-}
-
 .expense-name-cell {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+
+  strong {
+    color: var(--ib-ink);
+    font-weight: 600;
+  }
 }
 
-.expense-name-cell__avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 0.75rem;
+.expense-payee {
+  display: block;
+  color: var(--ib-ink);
 }
 
-.expense-name-cell strong {
-  color: #271911;
-  font-size: 0.98rem;
-  font-weight: 800;
+.expense-treatment {
+  display: block;
+  color: var(--ib-muted);
+  font-size: 0.76rem;
 }
 
-.money {
-  color: #271911;
-  font-weight: 800;
-}
-
-.table-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.pagination-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.page-info {
-  color: #826a58;
-  font-size: 0.85rem;
+.expense-amount {
+  color: var(--ib-ink);
   font-weight: 700;
 }
 
-:host ::ng-deep {
-  .p-datatable {
-    .p-datatable-header,
-    .p-datatable-footer {
-      background: var(--app-sand-50);
-    }
-
-    .p-datatable-thead > tr > th {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: #fff6ea;
-      border-bottom: 1px solid var(--app-sand-300);
-      color: var(--app-brown-600);
-      font-size: 0.76rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      padding: 0.55rem 0.8rem;
-    }
-
-    .p-datatable-tbody > tr > td {
-      border-bottom: 1px solid #f0e1d2;
-      vertical-align: middle;
-      padding: 0.55rem 0.8rem;
-    }
-
-    .p-button {
-      white-space: nowrap;
-      min-height: 2.1rem;
-      padding: 0.35rem 0.6rem;
-    }
-
-    .p-datatable-tfoot > tr > td {
-      padding: 0.45rem 0.8rem;
-    }
-  }
+.expenses-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.85rem 0.1rem;
+  color: var(--ib-muted);
+  font-size: 0.825rem;
 }
 
 @media (min-width: 1024px) {

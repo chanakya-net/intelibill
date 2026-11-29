@@ -4,6 +4,7 @@ import { ViewChild } from '@angular/core';
 import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
@@ -14,11 +15,9 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { SelectModule } from 'primeng/select';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideCheck, LucidePrinter, LucideRefreshCw } from '@lucide/angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   RETURN_PAYOUT_DESTINATION_OPTIONS,
@@ -55,15 +54,17 @@ interface ReturnLineDraft {
 @Component({
   selector: 'app-sale-return-preview-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TillPendingActionsComponent,
     TillPostingFieldsComponent,
     CommonModule,
     FormsModule,
-    ButtonModule,
-    CheckboxModule,
-    DialogModule,
-    SelectModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    LucideCheck,
+    LucidePrinter,
+    LucideRefreshCw,
     TranslocoPipe,
   ],
   templateUrl: './sale-return-preview-dialog.component.html',

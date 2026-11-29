@@ -75,8 +75,7 @@ test.describe('suppliers', () => {
       await searchInput.fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('p-select[inputid="suppliers-status-filter"]').click();
-      await page.getByRole('option', { name: 'suppliers.inactive', exact: true }).click();
+      await page.locator('select#suppliers-status-filter').selectOption('inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Supplier');
       await expect(rows).not.toContainText('Active Audit Supplier');
@@ -123,7 +122,7 @@ test.describe('suppliers', () => {
     try {
       await openSuppliers(page);
       await page.getByRole('button', { name: /add supplier/i }).click();
-      const addOverlay = page.locator('app-add-supplier-overlay .ib-overlay');
+      const addOverlay = page.locator('.cdk-overlay-pane.add-supplier-dialog [role="dialog"]');
       await expect(addOverlay).toBeVisible();
       await addOverlay.getByRole('button', { name: /add supplier/i }).click();
       await expect(addOverlay.locator('input[formcontrolname="name"]')).toHaveClass(/ng-invalid/);
@@ -153,7 +152,7 @@ test.describe('suppliers', () => {
 
       const supplierRow = visibleSupplierRows(page).filter({ hasText: 'Audit Supplier One' });
       await supplierRow.getByRole('button', { name: /edit supplier/i }).click();
-      const editOverlay = page.locator('app-edit-supplier-overlay .ib-overlay');
+      const editOverlay = page.locator('.cdk-overlay-pane.edit-supplier-dialog [role="dialog"]');
       await expect(editOverlay).toBeVisible();
       await expect(editOverlay.locator('input[formcontrolname="name"]')).toHaveValue('Audit Supplier One');
       await editOverlay.locator('input[formcontrolname="name"]').fill('Updated Audit Supplier');
@@ -296,9 +295,9 @@ test.describe('suppliers', () => {
         await assertNoHorizontalOverflow(page);
 
         await page.getByRole('button', { name: /add supplier/i }).click();
-        const addOverlay = page.locator('app-add-supplier-overlay .ib-overlay');
+        const addOverlay = page.locator('.cdk-overlay-pane.add-supplier-dialog [role="dialog"]');
         await expect(addOverlay).toBeVisible();
-        await assertWithinViewport(page, addOverlay.locator('.ib-overlay__card'));
+        await assertWithinViewport(page, addOverlay.locator('.ib-modal'));
         await addOverlay.getByRole('button', { name: 'Close', exact: true }).click();
 
         const detail = await openSupplierDetail(page, LONG_SUPPLIER.name);
@@ -308,7 +307,7 @@ test.describe('suppliers', () => {
         await expect(detail).toBeHidden();
 
         const paymentOverlay = await openMakePaymentOverlay(page, LONG_SUPPLIER.name);
-        await assertWithinViewport(page, paymentOverlay.locator('.ib-overlay__card'));
+        await assertWithinViewport(page, paymentOverlay.locator('.ib-modal'));
         await assertNoHorizontalOverflow(page);
         await paymentOverlay.getByRole('button', { name: 'Close', exact: true }).click();
         await expect(paymentOverlay).toBeHidden();
@@ -367,7 +366,7 @@ async function openSupplierDetail(page: Page, supplierName = 'Audit Supplier One
     .filter({ hasText: supplierName });
   await expect(trigger).toBeVisible();
   await trigger.click();
-  const dialog = page.locator('.supplier-detail-dialog');
+  const dialog = page.locator('.cdk-overlay-pane.supplier-detail-dialog [role="dialog"]');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.supplier-detail, .error')).toBeVisible();
   return dialog;
@@ -376,7 +375,7 @@ async function openSupplierDetail(page: Page, supplierName = 'Audit Supplier One
 async function openMakePaymentOverlay(page: Page, supplierName = 'Audit Supplier One'): Promise<Locator> {
   const supplierRow = visibleSupplierRows(page).filter({ hasText: supplierName });
   await supplierRow.getByRole('button', { name: 'Make Payment' }).click();
-  const overlay = page.locator('app-make-payment-overlay .ib-overlay');
+  const overlay = page.locator('.cdk-overlay-pane.make-payment-dialog [role="dialog"]');
   await expect(overlay).toBeVisible();
   return overlay;
 }

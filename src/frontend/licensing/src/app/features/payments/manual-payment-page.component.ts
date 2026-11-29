@@ -4,8 +4,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -24,15 +25,9 @@ interface Invocation {
 
 @Component({
   selector: 'adm-manual-payment-page',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
+  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
   templateUrl: './manual-payment-page.component.html',
-  styleUrl: '../form-page.css',
-  styles: `
-    section { overflow-wrap: anywhere; }
-    fieldset { display: grid; gap: 0.75rem; border: 0; margin: 0; padding: 0; min-inline-size: 0; }
-    textarea { display: block; inline-size: 100%; }
-    input[type=checkbox] { width: auto; min-height: 0; accent-color: var(--p-primary-color); }
-  `,
+  styleUrls: ['../form-page.css', './manual-payment-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualPaymentPageComponent {

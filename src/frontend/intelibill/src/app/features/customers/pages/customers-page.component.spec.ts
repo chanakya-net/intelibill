@@ -6,7 +6,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -348,13 +348,14 @@ describe('CustomersPageComponent', () => {
     expect(component.monthlyRevenue()).toBe(680);
   });
 
-  it('account_pending_close_preserves_recovery while a payment or reversal is in flight', () => {
+  it('account_pending_close_preserves_recovery while a payment or reversal is in flight', async () => {
     component.onOpenCustomerAccount(customersSignal()[0]);
     component.submittingPayment.set(true);
     fixture.detectChanges();
-    fixture.nativeElement
+    await fixture.whenStable();
+    document
       .querySelector('[role="dialog"]')
-      .dispatchEvent(
+      ?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
       );
     component.onCloseCustomerAccount();
@@ -397,7 +398,7 @@ describe('CustomersPageComponent', () => {
     component.accountLoading.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
-    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     const heading = document.getElementById(dialog.getAttribute('aria-labelledby') ?? '');
     expect(heading?.textContent?.trim()).toBe('customers.account.title');
     component.onCloseCustomerAccount();
@@ -611,9 +612,7 @@ describe('CustomersPageComponent', () => {
     fixture.detectChanges();
 
     const statuses = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '[data-testid="invoice-due-status"] .statement-type',
-      ),
+      document.querySelectorAll('[data-testid="invoice-due-status"] .statement-type'),
     ).map((badge) => badge.classList.contains('overdue'));
     expect(statuses).toEqual([true, false]);
     expect(component.selectedAccountOverdueAmount()).toBe(70);
@@ -673,7 +672,7 @@ describe('CustomersPageComponent', () => {
     });
     fixture.detectChanges();
     const metric = Array.from(
-      fixture.nativeElement.querySelectorAll('.statement-metric') as NodeListOf<HTMLElement>,
+      document.querySelectorAll('.statement-metric') as NodeListOf<HTMLElement>,
     ).find((element) => element.textContent?.includes('customers.account.lifetimeRevenue'))!;
     expect(metric.querySelector('strong')?.textContent?.trim()).toBe('₹0.00');
     expect(metric.querySelector('small')?.textContent).toContain('1');

@@ -1,4 +1,4 @@
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import en from '../../../assets/i18n/en-IN.json';
 import hi from '../../../assets/i18n/hi-IN.json';
 

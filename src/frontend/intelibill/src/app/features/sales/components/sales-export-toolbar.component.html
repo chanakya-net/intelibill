@@ -1,26 +1,60 @@
 <section class="sales-export-toolbar">
-  <button
-    pButton
-    type="button"
-    class="export-trigger"
-    icon="pi pi-chevron-down"
-    iconPos="right"
-    data-export-trigger
-    [label]="'sales.export.action' | transloco"
-    [loading]="isExporting()"
-    [disabled]="isExporting()"
-    [attr.aria-label]="'sales.export.action' | transloco"
-    aria-haspopup="menu"
-    (click)="exportMenu.toggle($event)"
-  ></button>
+  <div class="export-menu-anchor">
+    <brn-popover
+      align="end"
+      [sideOffset]="6"
+      [id]="menuId"
+      [role]="null"
+      [attachTo]="exportTrigger"
+      [state]="menuOpen() ? 'open' : 'closed'"
+      (stateChanged)="onMenuStateChanged($event)"
+      (closed)="onMenuClosed()"
+    >
+      <button
+        #exportTrigger
+        brnPopoverTrigger
+        type="button"
+        ibButton
+        variant="secondary"
+        class="export-trigger"
+        data-export-trigger
+        [loading]="isExporting()"
+        [disabled]="isExporting()"
+        [attr.aria-label]="'sales.export.action' | transloco"
+        aria-haspopup="menu"
+      >
+        @if (isExporting()) {
+          <span class="ib-spinner" aria-hidden="true"></span>
+        } @else {
+          <svg lucideDownload [size]="15" aria-hidden="true" />
+        }
+        <span>{{ 'sales.export.action' | transloco }}</span>
+        <svg lucideChevronDown [size]="14" aria-hidden="true" />
+      </button>
 
-  <p-menu
-    #exportMenu
-    [model]="exportMenuItems()"
-    [popup]="true"
-    appendTo="body"
-    styleClass="sales-export-menu"
-  />
+      <ng-template brnPopoverContent class="ib-popover-pane">
+        <div
+          role="menu"
+          class="sales-export-menu"
+          [attr.aria-label]="'sales.export.action' | transloco"
+          (keydown)="onMenuKeydown($event)"
+        >
+          @for (item of exportMenuItems(); track item.id) {
+            <button
+              type="button"
+              role="menuitem"
+              class="sales-export-menu__item"
+              [attr.data-export-format]="item.automationId"
+              [disabled]="item.disabled"
+              (click)="selectMenuItem(item)"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+      </ng-template>
+    </brn-popover>
+  </div>
 
   @if (isExporting()) {
     <p class="export-status">{{ 'sales.export.loading' | transloco }}</p>

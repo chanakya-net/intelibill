@@ -1,17 +1,14 @@
-import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { TranslocoPipe } from '@jsverse/transloco';
 
 @Component({
   selector: 'app-bank-account-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, InputTextModule, SelectModule, TranslocoPipe],
+  imports: [ReactiveFormsModule, TranslocoPipe],
   templateUrl: './bank-account-form.component.html',
   styleUrl: './bank-account-form.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BankAccountFormComponent {
   @Input({ required: true }) form!: FormGroup;

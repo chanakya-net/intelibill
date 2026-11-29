@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
 import { RouterTestingHarness, RouterTestingModule } from '@angular/router/testing';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { EMPTY, of, filter, firstValueFrom } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -381,11 +381,10 @@ describe('ShellComponent', () => {
     shopsSignal.set([]);
     authService.needsShopSetup.set(true);
     const fixture = createFixture();
+    await fixture.whenStable();
     const router = TestBed.inject(Router);
     router.resetConfig([{ path: 'account/security', component: AccountRouteStub }]);
-    const button = Array.from(
-      fixture.nativeElement.querySelectorAll('app-create-shop-overlay button'),
-    ).find((element: any) =>
+    const button = Array.from(document.querySelectorAll('[role="dialog"] button')).find((element: any) =>
       element.textContent.includes('identity.manageIdentity'),
     ) as HTMLButtonElement;
     expect(button).toBeTruthy();

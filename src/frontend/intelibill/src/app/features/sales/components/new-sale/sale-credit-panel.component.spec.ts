@@ -2,7 +2,7 @@ import { LocalizationService } from '../../../../core/i18n/localization.service'
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { SimpleChange } from '@angular/core';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 

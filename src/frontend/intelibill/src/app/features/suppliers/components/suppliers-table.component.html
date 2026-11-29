@@ -1,251 +1,232 @@
-<app-suppliers-filter-bar
-  [searchValue]="search"
-  [statusFilter]="status"
-  (searchValueChange)="onSearchChange($event)"
-  (statusFilterChange)="onStatusChange($event)"
-/>
+<div class="suppliers-toolbar">
+  <app-suppliers-filter-bar
+    [searchValue]="search"
+    [statusFilter]="status"
+    (searchValueChange)="onSearchChange($event)"
+    (statusFilterChange)="onStatusChange($event)"
+  />
+</div>
 
 <div class="mobile-grid-container">
   <div class="supplier-list">
     @for (supplier of filteredSuppliers(); track supplier.supplierId) {
-      <p-card
-        class="supplier-card-item cursor-pointer"
-        [class.opacity-50]="!supplier.isActive"
+      <article
+        class="supplier-card"
+        [class.supplier-card--inactive]="!supplier.isActive"
         (click)="onOpenSupplierDetail(supplier)"
-        [pt]="{
-          root: {
-            class:
-              'border border-orange-100 shadow-none hover:border-orange-200 transition-colors duration-200',
-          },
-          body: { class: 'p-3' },
-          content: { class: 'p-0' },
-        }"
       >
-        <div class="supplier-card">
-          <!-- Left: Avatar -->
-          <p-avatar
-            [label]="supplierInitials(supplier.name)"
-            [style]="{ 'background-color': supplierAvatarColor(supplier.name), color: '#ffffff' }"
-            shape="circle"
-            size="large"
-            class="shadow-sm flex-shrink-0"
-          />
+        <span
+          class="supplier-avatar"
+          [style.background-color]="supplierAvatarColor(supplier.name)"
+          aria-hidden="true"
+        >
+          {{ supplierInitials(supplier.name) }}
+        </span>
 
-          <!-- Center: Info -->
-          <div class="supplier-card__content">
-            <div class="supplier-card__name">
-              {{ supplier.name }}
-            </div>
-            <div class="supplier-card__meta">
-              @if (supplier.city) {
-                <span> {{ supplier.city }}{{ supplier.state ? ', ' + supplier.state : '' }} </span>
-                <span>•</span>
-              }
-              <p-tag [severity]="supplier.isActive ? 'success' : 'danger'">
-                <div class="flex items-center gap-1.5 px-1">
-                  <span class="status-dot" [class.active]="supplier.isActive"></span>
-                  <span>{{
-                    supplier.isActive
-                      ? ('suppliers.active' | transloco)
-                      : ('suppliers.inactive' | transloco)
-                  }}</span>
-                </div>
-              </p-tag>
-            </div>
-          </div>
-
-          <!-- Right: Balance & Actions -->
-          <div class="supplier-card__aside">
-            <p-button
-              [label]="(supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2') || ''"
-              [title]="getBalanceLabel(supplier)"
-              severity="info"
-              [text]="true"
-              size="small"
-              (click)="$event.stopPropagation(); onOpenSupplierDetail(supplier)"
-              class="p-0 h-auto text-[11px] font-extrabold"
-            />
-
-            <div class="supplier-card__actions">
-              @if (canManageSuppliers) {
-                <p-button
-                  icon="pi pi-pencil"
-                  [outlined]="true"
-                  severity="secondary"
-                  [pt]="{
-                    root: {
-                      class: 'w-8 h-8 p-0 border-slate-200 text-slate-500 hover:bg-slate-50',
-                    },
-                  }"
-                  (click)="$event.stopPropagation(); onOpenEditSupplier(supplier)"
-                  [ariaLabel]="'suppliers.editSupplier' | transloco"
-                />
-              }
-              @if (canMakePayment) {
-                <p-button
-                  icon="pi pi-wallet"
-                  [outlined]="true"
-                  severity="success"
-                  [pt]="{
-                    root: {
-                      class: 'w-8 h-8 p-0 border-green-200 text-green-600 hover:bg-green-50',
-                    },
-                  }"
-                  (click)="$event.stopPropagation(); onOpenMakePayment(supplier)"
-                  [ariaLabel]="'suppliers.makePayment' | transloco"
-                />
-              }
-            </div>
+        <div class="supplier-card__content">
+          <div class="supplier-card__name">{{ supplier.name }}</div>
+          <div class="supplier-card__meta">
+            @if (supplier.city) {
+              <span>{{ supplier.city }}{{ supplier.state ? ', ' + supplier.state : '' }}</span>
+              <span>·</span>
+            }
+            <ib-tag [tone]="supplier.isActive ? 'success' : 'danger'" [dot]="true">
+              {{ (supplier.isActive ? 'suppliers.active' : 'suppliers.inactive') | transloco }}
+            </ib-tag>
           </div>
         </div>
-      </p-card>
+
+        <div class="supplier-card__aside">
+          <button
+            ibButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="balance-button ib-num"
+            [title]="getBalanceLabel(supplier)"
+            (click)="$event.stopPropagation(); onOpenSupplierDetail(supplier)"
+          >
+            {{ (supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2') || '' }}
+          </button>
+
+          <div class="supplier-card__actions">
+            @if (canManageSuppliers) {
+              <button
+                ibButton
+                variant="secondary"
+                size="icon"
+                type="button"
+                [attr.aria-label]="'suppliers.editSupplier' | transloco"
+                (click)="$event.stopPropagation(); onOpenEditSupplier(supplier)"
+              >
+                <svg lucidePencil [size]="15" />
+              </button>
+            }
+            @if (canMakePayment) {
+              <button
+                ibButton
+                variant="outline"
+                size="icon"
+                type="button"
+                [attr.aria-label]="'suppliers.makePayment' | transloco"
+                (click)="$event.stopPropagation(); onOpenMakePayment(supplier)"
+              >
+                <svg lucideWallet [size]="15" />
+              </button>
+            }
+          </div>
+        </div>
+      </article>
     }
 
     @if (filteredSuppliers().length === 0) {
-      <div class="mobile-empty-state">
-        <h2 class="text-xl font-bold text-slate-700">
-          {{ 'suppliers.noSuppliersFound' | transloco }}
-        </h2>
-        <p class="text-slate-500">{{ 'suppliers.noSuppliersDescription' | transloco }}</p>
+      <div class="mobile-empty-state ib-empty">
+        <span class="ib-empty__icon" aria-hidden="true">
+          <svg lucideUsers [size]="22" />
+        </span>
+        <h2 class="ib-empty__title">{{ 'suppliers.noSuppliersFound' | transloco }}</h2>
+        <p class="ib-empty__desc">{{ 'suppliers.noSuppliersDescription' | transloco }}</p>
       </div>
     }
   </div>
 </div>
 
-<!-- Desktop table -->
-<div class="suppliers-table-card desktop-table">
-  <p-table
-    [value]="tableSuppliers"
-    class="p-datatable-sm suppliers-directory-table"
-    [scrollable]="true"
-    scrollHeight="calc(100vh - 280px)"
-    [tableStyle]="{ width: '100%', 'min-width': '100%', 'table-layout': 'fixed' }"
-  >
-    <ng-template pTemplate="header">
-      <tr>
-        <th>{{ 'suppliers.name' | transloco }}</th>
-        <th>{{ 'suppliers.contactPerson' | transloco }}</th>
-        <th>{{ 'suppliers.contactPhone' | transloco }}</th>
-        <th>{{ 'suppliers.city' | transloco }}</th>
-        <th>{{ 'suppliers.state' | transloco }}</th>
-        <th>{{ 'suppliers.pin' | transloco }}</th>
-        <th>{{ 'suppliers.balance' | transloco }}</th>
-        <th>{{ 'suppliers.status' | transloco }}</th>
-        <th>{{ 'suppliers.preferred' | transloco }}</th>
-        @if (canManageSuppliers || canMakePayment) {
-          <th>{{ 'suppliers.actions' | transloco }}</th>
-        }
-      </tr>
-    </ng-template>
-    <ng-template pTemplate="body" let-supplier>
-      <tr>
-        <td>
-          <button type="button" class="supplier-name-link" (click)="onOpenSupplierDetail(supplier)">
-            <span
-              class="supplier-name-link__avatar"
-              [style.background-color]="supplierAvatarColor(supplier.name)"
-            >
-              {{ supplierInitials(supplier.name) }}
-            </span>
-            <span>
-              <strong>{{ supplier.name }}</strong>
-              <small>{{ supplier.address }}</small>
-            </span>
-          </button>
-        </td>
-        <td>{{ supplier.contactPersonName || '-' }}</td>
-        <td>{{ supplier.contactPersonPhone || '-' }}</td>
-        <td>{{ supplier.city }}</td>
-        <td>{{ supplier.state }}</td>
-        <td>{{ supplier.pin }}</td>
-        <td>
-          <p-button
-            type="button"
-            [label]="(supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2') || ''"
-            [title]="getBalanceLabel(supplier)"
-            severity="info"
-            text
-            size="small"
-            (click)="onOpenSupplierDetail(supplier)"
-            class="balance-button"
-          ></p-button>
-        </td>
-        <td>
-          <p-tag [severity]="supplier.isActive ? 'success' : 'danger'">
-            <div class="flex items-center gap-1.5 px-1">
-              <span class="status-dot" [class.active]="supplier.isActive"></span>
-              <span>{{
-                supplier.isActive
-                  ? ('suppliers.active' | transloco)
-                  : ('suppliers.inactive' | transloco)
-              }}</span>
-            </div>
-          </p-tag>
-        </td>
-        <td>
-          <p-tag
-            [severity]="supplier.isPreferred ? 'info' : 'warn'"
-            [value]="(supplier.isPreferred ? 'suppliers.yes' : 'suppliers.no') | transloco"
-          ></p-tag>
-        </td>
-        @if (canManageSuppliers || canMakePayment) {
-          <td>
-            <div class="flex gap-2">
-              @if (canManageSuppliers) {
-                <p-button
-                  type="button"
-                  [label]="'suppliers.editSupplier' | transloco"
-                  icon="pi pi-pencil"
-                  size="small"
-                  severity="secondary"
-                  [outlined]="true"
-                  (click)="onOpenEditSupplier(supplier)"
-                ></p-button>
-              }
-              @if (canMakePayment) {
-                <p-button
-                  type="button"
-                  [label]="'suppliers.makePayment' | transloco"
-                  icon="pi pi-wallet"
-                  size="small"
-                  severity="success"
-                  [outlined]="true"
-                  (click)="onOpenMakePayment(supplier)"
-                ></p-button>
-              }
-            </div>
-          </td>
-        }
-      </tr>
-    </ng-template>
-    <ng-template pTemplate="emptymessage">
-      <tr>
-        <td [attr.colspan]="9 + (canManageSuppliers || canMakePayment ? 1 : 0)">
-          <div class="empty-state">
-            <h2>{{ 'suppliers.noSuppliersFound' | transloco }}</h2>
-            <p>{{ 'suppliers.noSuppliersDescription' | transloco }}</p>
-          </div>
-        </td>
-      </tr>
-    </ng-template>
-  </p-table>
-</div>
-
-<p role="status" class="text-sm text-slate-500">
-  {{
-    'partyDirectory.pageSummary'
-      | transloco
-        : {
-            start: totalRows ? (pageNumber - 1) * pageSize + 1 : 0,
-            end: pageNumber * pageSize > totalRows ? totalRows : pageNumber * pageSize,
-            total: totalRows,
+<div class="desktop-table">
+  <div class="ib-table-wrap">
+    <table class="ib-table suppliers-directory-table">
+      <thead>
+        <tr>
+          <th>{{ 'suppliers.name' | transloco }}</th>
+          <th>{{ 'suppliers.contactPerson' | transloco }}</th>
+          <th>{{ 'suppliers.contactPhone' | transloco }}</th>
+          <th>{{ 'suppliers.city' | transloco }}</th>
+          <th>{{ 'suppliers.state' | transloco }}</th>
+          <th>{{ 'suppliers.pin' | transloco }}</th>
+          <th class="ib-table__num">{{ 'suppliers.balance' | transloco }}</th>
+          <th>{{ 'suppliers.status' | transloco }}</th>
+          <th>{{ 'suppliers.preferred' | transloco }}</th>
+          @if (canManageSuppliers || canMakePayment) {
+            <th class="suppliers-actions-col">{{ 'suppliers.actions' | transloco }}</th>
           }
-  }}
-</p>
-<p-paginator
-  [first]="(pageNumber - 1) * pageSize"
-  [rows]="pageSize"
-  [totalRecords]="totalRows"
-  [rowsPerPageOptions]="[20, 50, 100]"
-  (onPageChange)="onPageChange($event)"
-/>
+        </tr>
+      </thead>
+      <tbody>
+        @for (supplier of filteredSuppliers(); track supplier.supplierId) {
+          <tr [class.supplier-row--inactive]="!supplier.isActive">
+            <td>
+              <button
+                type="button"
+                class="supplier-name-link"
+                (click)="onOpenSupplierDetail(supplier)"
+              >
+                <span
+                  class="supplier-avatar supplier-avatar--sm"
+                  [style.background-color]="supplierAvatarColor(supplier.name)"
+                  aria-hidden="true"
+                >
+                  {{ supplierInitials(supplier.name) }}
+                </span>
+                <span class="supplier-name-link__copy">
+                  <strong>{{ supplier.name }}</strong>
+                  <small>{{ supplier.address }}</small>
+                </span>
+              </button>
+            </td>
+            <td>{{ supplier.contactPersonName || '-' }}</td>
+            <td class="ib-num">{{ supplier.contactPersonPhone || '-' }}</td>
+            <td>{{ supplier.city }}</td>
+            <td>{{ supplier.state }}</td>
+            <td class="ib-num">{{ supplier.pin }}</td>
+            <td class="ib-table__num">
+              <button
+                ibButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="balance-button ib-num"
+                [title]="getBalanceLabel(supplier)"
+                (click)="onOpenSupplierDetail(supplier)"
+              >
+                {{ (supplier.balanceDue | currency: 'INR' : 'symbol' : '1.0-2') || '' }}
+              </button>
+            </td>
+            <td>
+              <ib-tag [tone]="supplier.isActive ? 'success' : 'danger'" [dot]="true">
+                {{ (supplier.isActive ? 'suppliers.active' : 'suppliers.inactive') | transloco }}
+              </ib-tag>
+            </td>
+            <td>
+              <ib-tag [tone]="supplier.isPreferred ? 'primary' : 'neutral'">
+                {{ (supplier.isPreferred ? 'suppliers.yes' : 'suppliers.no') | transloco }}
+              </ib-tag>
+            </td>
+            @if (canManageSuppliers || canMakePayment) {
+              <td>
+                <div class="suppliers-row-actions">
+                  @if (canManageSuppliers) {
+                    <button
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      (click)="onOpenEditSupplier(supplier)"
+                    >
+                      <svg lucidePencil [size]="14" />
+                      <span>{{ 'suppliers.editSupplier' | transloco }}</span>
+                    </button>
+                  }
+                  @if (canMakePayment) {
+                    <button
+                      ibButton
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      (click)="onOpenMakePayment(supplier)"
+                    >
+                      <svg lucideWallet [size]="14" />
+                      <span>{{ 'suppliers.makePayment' | transloco }}</span>
+                    </button>
+                  }
+                </div>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td [attr.colspan]="9 + (canManageSuppliers || canMakePayment ? 1 : 0)">
+              <div class="empty-state ib-empty">
+                <span class="ib-empty__icon" aria-hidden="true">
+                  <svg lucideUsers [size]="22" />
+                </span>
+                <h2 class="ib-empty__title">{{ 'suppliers.noSuppliersFound' | transloco }}</h2>
+                <p class="ib-empty__desc">{{ 'suppliers.noSuppliersDescription' | transloco }}</p>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="suppliers-pagination-bar">
+      <div class="suppliers-page-size">
+        <select
+          class="ib-select suppliers-page-size__select"
+          [attr.aria-label]="'suppliers.title' | transloco"
+          [ngModel]="pageSize"
+          (ngModelChange)="onPageSizeChange($event)"
+        >
+          @for (size of pageSizeOptions; track size) {
+            <option [ngValue]="size">{{ size }}</option>
+          }
+        </select>
+      </div>
+      <ib-pagination
+        [page]="pageNumber"
+        [pageSize]="pageSize"
+        [total]="totalRows"
+        [summaryText]="pageSummaryText()"
+        (pageChange)="onIbPageChange($event)"
+      />
+    </div>
+  </div>
+</div>

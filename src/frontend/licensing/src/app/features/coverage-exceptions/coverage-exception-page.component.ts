@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective, ZonedInstantComponent } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
@@ -33,18 +33,9 @@ interface RunScope {
 
 @Component({
   selector: 'adm-coverage-exception-page',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
+  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './coverage-exception-page.component.html',
-  styleUrl: '../form-page.css',
-  styles: `
-    section, dd, li, p { overflow-wrap: anywhere; }
-    textarea { inline-size: 100%; border: 1px solid var(--app-sand-400); border-radius: 0.5rem; padding: 0.5rem; }
-    .exc-list { display: grid; gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
-    .exc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-    .exc-check { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
-    .exc-reasons { margin: 0.4rem 0 0; padding-inline-start: 1.25rem; display: grid; gap: 0.35rem; }
-    @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
-  `,
+  styleUrls: ['../form-page.css', './coverage-exception-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoverageExceptionPageComponent {

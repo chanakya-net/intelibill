@@ -1,11 +1,19 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnInit,
+  Output,
+  SimpleChanges,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../../shared/gst/gst-state-codes';
@@ -14,12 +22,12 @@ import { isAnotherShop } from './manage-shop-form.helper';
 import {
   E_INVOICE_STATUS_OPTIONS,
   TAX_REGIME_OPTIONS,
-  translatedOptions,
   createTaxProfileControls,
   taxProfileFormValue,
   taxRegistrationValidator,
   toCreateShopTaxProfileRequest,
   toOptionalGstin,
+  translatedOptions,
 } from './shop-tax-profile-form.helper';
 
 /**
@@ -29,12 +37,14 @@ import {
 @Component({
   selector: 'app-shop-tax-profile-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ButtonModule, InputTextModule, SelectModule, TranslocoPipe],
+  imports: [ReactiveFormsModule, IbButtonDirective, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-tax-profile-form.component.html',
   styleUrl: './shop-tax-profile-form.component.scss',
 })
 export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
   private readonly formBuilder = inject(FormBuilder);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() details: ShopDetailsDto | null = null;
   @Input() canEdit = false;
@@ -53,13 +63,19 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
     { validators: taxRegistrationValidator() },
   );
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed()).subscribe(() => this.cdr.markForCheck());
+  }
+
   ngOnInit(): void {
     this.syncEditability();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     // Refreshed details (after a shop details save) keep a profile the owner is still editing.
-    if (changes['details'] && (this.form.pristine || isAnotherShop(changes['details']))) this.patchFromDetails();
+    if (changes['details'] && (this.form.pristine || isAnotherShop(changes['details']))) {
+      this.patchFromDetails();
+    }
     this.syncEditability();
   }
 
@@ -76,7 +92,9 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
   }
 
   onSave(): void {
-    if (!this.canEdit || this.disabled || this.submitting) return;
+    if (!this.canEdit || this.disabled || this.submitting) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -90,8 +108,12 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
 
   private syncEditability(): void {
     const editable = this.canEdit && !this.disabled;
-    if (editable && this.form.disabled) this.form.enable({ emitEvent: false });
-    if (!editable && this.form.enabled) this.form.disable({ emitEvent: false });
+    if (editable && this.form.disabled) {
+      this.form.enable({ emitEvent: false });
+    }
+    if (!editable && this.form.enabled) {
+      this.form.disable({ emitEvent: false });
+    }
   }
 
   private patchFromDetails(): void {

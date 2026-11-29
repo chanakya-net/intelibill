@@ -1,0 +1,21 @@
+<section class="dashboard-charts" [attr.aria-label]="'dashboard.charts.ariaLabel' | transloco">
+  <ib-card
+    [eyebrow]="'dashboard.charts.trend' | transloco"
+    [title]="'dashboard.charts.salesTrend' | transloco"
+    [subtitle]="'dashboard.charts.salesTrendSubtitle' | transloco"
+  >
+    <div class="dashboard-chart__canvas">
+      <canvas #salesTrendCanvas class="dashboard-chart__el"></canvas>
+    </div>
+  </ib-card>
+
+  <ib-card
+    [eyebrow]="'dashboard.charts.comparison' | transloco"
+    [title]="'dashboard.charts.revenueVsExpenses' | transloco"
+    [subtitle]="'dashboard.charts.revenueVsExpensesSubtitle' | transloco"
+  >
+    <div class="dashboard-chart__canvas">
+      <canvas #revenueVsExpensesCanvas class="dashboard-chart__el"></canvas>
+    </div>
+  </ib-card>
+</section>

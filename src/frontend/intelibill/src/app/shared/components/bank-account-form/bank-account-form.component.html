@@ -1,77 +1,64 @@
-<div [formGroup]="form" class="bank-account-form space-y-4">
-  <div class="field-wrap space-y-1.5">
+<div [formGroup]="form" class="bank-account-form">
+  <div class="ib-field">
     <label [for]="idPrefix + '-bank-name'">{{ 'shops.bankName' | transloco }}</label>
     <input
       [id]="idPrefix + '-bank-name'"
       type="text"
-      pInputText
       formControlName="bankName"
-      class="w-full"
+      class="ib-input"
       [placeholder]="'shops.placeholders.bankName' | transloco"
     />
   </div>
 
-  <div class="field-grid">
-    <div class="field-wrap space-y-1.5">
+  <div class="ib-form-grid">
+    <div class="ib-field">
       <label [for]="idPrefix + '-account-number'">{{ 'shops.accountNumber' | transloco }}</label>
       <input
         [id]="idPrefix + '-account-number'"
         type="text"
-        pInputText
         formControlName="accountNumber"
-        class="w-full"
+        class="ib-input ib-num"
         [placeholder]="'shops.placeholders.accountNumber' | transloco"
       />
     </div>
 
-    <div class="field-wrap space-y-1.5">
+    <div class="ib-field">
       <label [for]="idPrefix + '-account-type'">{{ 'shops.accountType' | transloco }}</label>
-      <p-select
+      <select
         [id]="idPrefix + '-account-type'"
         formControlName="accountType"
-        [options]="accountTypeOptions"
-        optionLabel="labelKey"
-        optionValue="value"
-        [placeholder]="'shops.placeholders.accountType' | transloco"
-        class="w-full"
-        appendTo="body"
+        class="ib-select"
       >
-        <ng-template pTemplate="selectedItem" let-option>
-          {{ option?.labelKey | transloco }}
-        </ng-template>
-        <ng-template pTemplate="item" let-option>
-          {{ option.labelKey | transloco }}
-        </ng-template>
-      </p-select>
+        <option value="">{{ 'shops.placeholders.accountType' | transloco }}</option>
+        @for (option of accountTypeOptions; track option.value) {
+          <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+        }
+      </select>
     </div>
   </div>
 
-  <div class="field-wrap space-y-1.5">
+  <div class="ib-field">
     <label [for]="idPrefix + '-ifsc-code'">{{ 'shops.ifscCode' | transloco }}</label>
     <input
       [id]="idPrefix + '-ifsc-code'"
       type="text"
-      pInputText
       formControlName="ifscCode"
-      class="w-full"
+      class="ib-input bank-account-form__code"
       [placeholder]="'shops.placeholders.ifscCode' | transloco"
-      [class.ng-invalid]="form.get('ifscCode')?.invalid && form.get('ifscCode')?.touched"
+      [attr.aria-invalid]="form.get('ifscCode')?.invalid && form.get('ifscCode')?.touched ? 'true' : null"
     />
     @if (form.get('ifscCode')?.hasError('pattern') && form.get('ifscCode')?.touched) {
-      <p class="field-error">{{ 'shops.validation.ifscInvalid' | transloco }}</p>
+      <p class="ib-field__error">{{ 'shops.validation.ifscInvalid' | transloco }}</p>
     }
   </div>
 
-  <div class="field-wrap space-y-1.5">
-    <label [for]="idPrefix + '-account-holder-name'">{{
-      'shops.accountHolderName' | transloco
-    }}</label>
+  <div class="ib-field">
+    <label [for]="idPrefix + '-account-holder-name'">{{ 'shops.accountHolderName' | transloco }}</label>
     <input
       [id]="idPrefix + '-account-holder-name'"
       type="text"
-      pInputText
       formControlName="accountHolderName"
-      class="w-full"
+      class="ib-input"
       [placeholder]="'shops.placeholders.accountHolderName' | transloco"
     />
   </div>

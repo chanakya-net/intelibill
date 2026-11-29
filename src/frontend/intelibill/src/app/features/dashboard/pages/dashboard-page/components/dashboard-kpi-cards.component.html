@@ -1,0 +1,111 @@
+<div class="kpi-cards ib-kpi-grid">
+  <article class="ib-kpi ib-kpi--primary" data-testid="sales-revenue-card">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.salesRevenue' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="sales-revenue-value">
+      {{ dashboard()?.salesRevenue | currency: 'INR' : 'symbol' : '1.0-0' }}
+    </strong>
+  </article>
+
+  <article class="ib-kpi ib-kpi--success" data-testid="net-profit-card">
+    <span class="ib-kpi__label">{{ 'sales.profitLoss.economics.trading' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="net-profit-value">
+      {{
+        dashboard()?.economics?.grossTradingProfit ?? dashboard()?.netProfit
+          | currency: 'INR' : 'symbol' : '1.0-0'
+      }}
+    </strong>
+    @if (netProfitChangePercent() !== null) {
+      <span
+        class="ib-kpi__meta kpi-change"
+        data-testid="net-profit-change-value"
+        [class.kpi-change--positive]="netProfitChangePercent()! > 0"
+        [class.kpi-change--negative]="netProfitChangePercent()! < 0"
+      >
+        {{ netProfitChangePercent()! > 0 ? '+' : '' }}{{ netProfitChangePercent() | number: '1.1-1' }}%
+        {{ 'dashboard.kpis.vsPreviousPeriod' | transloco }}
+      </span>
+    }
+  </article>
+
+  <article class="ib-kpi" data-testid="invoice-count-card">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.invoiceCount' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="invoice-count-value">
+      {{ dashboard()?.salesCount | number }}
+    </strong>
+  </article>
+
+  <article class="ib-kpi ib-kpi--danger" data-testid="low-stock-items-card">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.lowStockItems' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="low-stock-items-value">
+      {{ dashboard()?.lowStockItemCount | number }}
+    </strong>
+  </article>
+
+  <article class="ib-kpi" data-testid="stock-value-kpi">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.stockValue' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value">{{ formattedStockValue() }}</strong>
+  </article>
+
+  <article class="ib-kpi ib-kpi--warn">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.customerCreditDue' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="customer-credit-due-value">
+      {{ dashboard()?.customerCreditDue | currency: 'INR' : 'symbol' : '1.0-0' }}
+    </strong>
+  </article>
+
+  <article class="ib-kpi">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.supplierPayables' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="supplier-payables-kpi-value">
+      {{ formattedSupplierPayables() }}
+    </strong>
+  </article>
+
+  <article class="ib-kpi ib-kpi--danger">
+    <span class="ib-kpi__label">{{ 'dashboard.kpis.expenses' | transloco }}</span>
+    <strong class="ib-kpi__value kpi-value" data-testid="expenses-kpi-value">
+      {{ formattedExpenses() }}
+    </strong>
+  </article>
+</div>
+
+<div class="kpi-context" [class.kpi-context--legacy]="!dashboard()?.economics">
+  <div class="kpi-context__summaries">
+    @if (dashboard()?.economics; as e) {
+      <aside class="kpi-context__summary" data-testid="dashboard-economics">
+        <span class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</span>
+        <strong class="kpi-context__value ib-num">
+          @if (e.operatingProfit !== null) {
+            {{ e.operatingProfit | currency: 'INR' : 'symbol' : '1.2-2' }}
+          } @else {
+            {{ 'sales.profitLoss.economics.notAvailable' | transloco }}
+          }
+        </strong>
+        <p class="kpi-context__status">
+          {{ 'sales.profitLoss.status.' + e.operatingProfitStatus | transloco }}
+        </p>
+      </aside>
+    }
+    <div class="kpi-context__summary" data-testid="cancellation-summary">
+      <span class="ib-kpi__label">{{ 'sales.cancellation.summary' | transloco }}</span>
+      <strong class="kpi-context__value ib-num">
+        {{ dashboard()?.cancellationAmount ?? 0 | currency: 'INR' }} ·
+        {{ dashboard()?.cancellationCount ?? 0 | number }}
+      </strong>
+    </div>
+  </div>
+  @if (dashboard()?.economics; as e) {
+    <div class="kpi-context__notes">
+      <p>{{ 'sales.profitLoss.economics.basis' | transloco }}</p>
+      @if (e.limitations.length > 0) {
+        <details class="kpi-context__details">
+          <summary>{{ 'dashboard.kpis.calculationDetails' | transloco }}</summary>
+          <ul>
+            @for (limitation of e.limitations; track limitation) {
+              <li>{{ 'sales.profitLoss.limitations.' + limitation | transloco }}</li>
+            }
+          </ul>
+        </details>
+      }
+    </div>
+  }
+</div>

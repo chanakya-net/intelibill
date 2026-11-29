@@ -4,7 +4,7 @@ import { CurrencyPipe } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -275,7 +275,7 @@ describe('DashboardPageComponent', () => {
     expect(fixture.componentInstance.isLoading()).toBe(true);
     expect(loadingEl).not.toBeNull();
     expect(loadingEl?.getAttribute('aria-busy')).toBe('true');
-    expect(loadingEl?.querySelector('p-progressspinner')).toBeTruthy();
+    expect(loadingEl?.querySelector('.ib-spinner')).toBeTruthy();
   });
 
   it('renders localized dashboard load errors', () => {
@@ -603,26 +603,18 @@ describe('DashboardPageComponent', () => {
     fixture.detectChanges();
 
     const actions = [
-      { testId: 'dashboard-quick-action-sales-new', label: 'dashboard.quickActions.newSale', icon: 'pi-shopping-cart' },
-      {
-        testId: 'dashboard-quick-action-inventory-batch',
-        label: 'dashboard.quickActions.addInventory',
-        icon: 'pi-plus',
-      },
-      { testId: 'dashboard-quick-action-expenses', label: 'dashboard.quickActions.expenses', icon: 'pi-wallet' },
-      {
-        testId: 'dashboard-quick-action-purchase-orders',
-        label: 'dashboard.quickActions.purchaseOrders',
-        icon: 'pi-list',
-      },
-      { testId: 'dashboard-quick-action-profit-loss', label: 'dashboard.quickActions.profitLoss', icon: 'pi-chart-line' },
+      { testId: 'dashboard-quick-action-sales-new', label: 'dashboard.quickActions.newSale' },
+      { testId: 'dashboard-quick-action-inventory-batch', label: 'dashboard.quickActions.addInventory' },
+      { testId: 'dashboard-quick-action-expenses', label: 'dashboard.quickActions.expenses' },
+      { testId: 'dashboard-quick-action-purchase-orders', label: 'dashboard.quickActions.purchaseOrders' },
+      { testId: 'dashboard-quick-action-profit-loss', label: 'dashboard.quickActions.profitLoss' },
     ] as const;
 
     for (const action of actions) {
       const button = fixture.nativeElement.querySelector(`[data-testid="${action.testId}"]`) as HTMLButtonElement | null;
       expect(button).toBeTruthy();
       expect(button?.textContent).toContain(action.label);
-      expect(button?.querySelector(`.${action.icon}`)).toBeTruthy();
+      expect(button?.querySelector('svg')).toBeTruthy();
     }
   });
 

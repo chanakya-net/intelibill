@@ -1,8 +1,9 @@
-@use '../../../shared/styles/editor-dialog';
+.expense-overlay__form {
+  display: grid;
+  gap: 1rem;
+}
 
-@include editor-dialog.overlay;
-
-.overlay-form > app-till-pending-actions:empty,
-.overlay-form > app-till-posting-fields:empty {
+.expense-overlay__form > app-till-pending-actions:empty,
+.expense-overlay__form > app-till-posting-fields:empty {
   display: none;
 }

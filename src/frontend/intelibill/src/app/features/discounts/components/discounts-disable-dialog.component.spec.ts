@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
 import { DiscountsDisableDialogComponent } from './discounts-disable-dialog.component';
@@ -31,7 +31,7 @@ describe('DiscountsDisableDialogComponent', () => {
     component.errorKey = 'discounts.errors.disableFailed';
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull();
   });
 
   it('forwards hide attempts when dismissal is unlocked', () => {

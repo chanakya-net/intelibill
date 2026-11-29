@@ -1,17 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideDownload, LucideFileText, LucideReceipt } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
-import { PaymentConfirmationService } from './payment-confirmation.service';
 import { CONFIRMATION_PAGE_SIZE, type PaymentConfirmation } from './payment-confirmation.models';
+import { PaymentConfirmationService } from './payment-confirmation.service';
 
 type Announcement =
   | { readonly kind: 'none' | 'loading' }
@@ -27,10 +38,16 @@ function isAuthorizationLoss(error: unknown): error is HttpErrorResponse {
 
 async function readProblemCode(error: HttpErrorResponse): Promise<string | null> {
   const direct = problemCode(error.error);
-  if (direct) return direct;
+  if (direct) {
+    return direct;
+  }
   try {
-    if (error.error instanceof Blob) return problemCode(JSON.parse(await error.error.text()));
-    if (typeof error.error === 'string') return problemCode(JSON.parse(error.error));
+    if (error.error instanceof Blob) {
+      return problemCode(JSON.parse(await error.error.text()));
+    }
+    if (typeof error.error === 'string') {
+      return problemCode(JSON.parse(error.error));
+    }
   } catch {
     return null;
   }
@@ -44,37 +61,12 @@ async function readProblemCode(error: HttpErrorResponse): Promise<string | null>
  */
 @Component({
   selector: 'app-payment-confirmation-links',
-  imports: [RouterLink, TranslocoPipe, ButtonDirective],
+  standalone: true,
+  imports: [RouterLink, TranslocoPipe, IbButtonDirective, LucideDownload, LucideFileText, LucideReceipt],
+  templateUrl: './payment-confirmation-links.component.html',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: `section { display: grid; gap: 0.5rem; overflow-wrap: anywhere; } p[role='status']:empty { display: none; }`,
-  template: `
-    @let t = 'billing.checkout.payment.confirmation.';
-    <section [attr.aria-label]="t + 'view' | transloco">
-      <button #listButton pButton type="button" data-testid="confirmation-list" [disabled]="busy()"
-        [label]="t + 'view' | transloco" (click)="load(false, listButton)"></button>
-      <p>{{ t + 'disclaimer' | transloco }}</p>
-      <p role="status" data-testid="confirmation-status">{{ announcement() }}</p>
-      @for (row of rows(); track row.confirmationId) {
-        <button #downloadButton pButton type="button" data-testid="confirmation-download" [disabled]="busy()"
-          [label]="t + 'download' | transloco"
-          [attr.aria-label]="t + 'downloadReference' | transloco: { reference: row.confirmationId }"
-          (click)="download(row, downloadButton)"></button>
-        <a data-testid="confirmation-request-refund"
-          [routerLink]="['/billing/accounts', account(), 'refunds']"
-          [queryParams]="{ order: order(), confirmation: row.confirmationId }">
-          {{ 'billing.refunds.requestFromConfirmation' | transloco }}
-        </a>
-        <small>{{ t + 'sources.' + row.source | transloco }} · <code>{{ row.confirmationId }}</code></small>
-      }
-      @if (hasMore()) {
-        <button #moreButton pButton type="button" data-testid="confirmation-more" [disabled]="busy()"
-          [label]="t + 'more' | transloco" (click)="load(true, moreButton)"></button>
-      }
-      @if (error(); as failure) {
-        <p role="alert">{{ (failure === 'denied' ? 'billing.checkout.payment.errors.denied' : t + failure) | transloco }}</p>
-      }
-    </section>
-  `,})
+})
 export class PaymentConfirmationLinksComponent {
   readonly account = input.required<string>();
   readonly order = input.required<string>();
@@ -98,11 +90,16 @@ export class PaymentConfirmationLinksComponent {
     this.language();
     const status = this.status();
     switch (status.kind) {
-      case 'loading': return this.transloco.translate(`${KEY}loading`);
-      case 'shown': return status.count === 0 ? this.transloco.translate(`${KEY}empty`)
-        : this.transloco.translate(`${KEY}${status.count === 1 ? 'shownOne' : 'shown'}`, { count: status.count });
-      case 'started': return this.transloco.translate(`${KEY}downloadStarted`, { reference: status.reference });
-      default: return '';
+      case 'loading':
+        return this.transloco.translate(`${KEY}loading`);
+      case 'shown':
+        return status.count === 0
+          ? this.transloco.translate(`${KEY}empty`)
+          : this.transloco.translate(`${KEY}${status.count === 1 ? 'shownOne' : 'shown'}`, { count: status.count });
+      case 'started':
+        return this.transloco.translate(`${KEY}downloadStarted`, { reference: status.reference });
+      default:
+        return '';
     }
   });
   private destroyed = false;
@@ -110,8 +107,12 @@ export class PaymentConfirmationLinksComponent {
   private appliedAuthorityRevision = 0;
   private appliedRecoveryRevision = 0;
   private accountDenialAlert = false;
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.destroyed = true; this.generation++; });
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.generation++;
+    });
     effect(() => {
       const scope = this.scope();
       const state = scope ? untracked(() => this.authority.state(scope.userId, scope.account)) : null;
@@ -122,7 +123,9 @@ export class PaymentConfirmationLinksComponent {
     });
     effect(() => {
       const scope = this.scope();
-      if (!scope) return;
+      if (!scope) {
+        return;
+      }
       const state = this.authority.state(scope.userId, scope.account);
       if (state.revision !== this.appliedAuthorityRevision) {
         this.appliedAuthorityRevision = state.revision;
@@ -140,67 +143,92 @@ export class PaymentConfirmationLinksComponent {
       }
     });
   }
+
   protected load(more = false, trigger?: HTMLElement) {
     void this.run('listError', trigger, async (scope, current) => {
       const prior = more ? this.rows() : [];
       this.status.set({ kind: 'loading' });
       const rows = await this.api.list(scope, scope.order, prior.at(-1)?.confirmationId);
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       this.confirmAuthority(scope);
       const combined = [...prior, ...rows];
-      if (new Set(combined.map(row => row.confirmationId)).size !== combined.length) throw new Error('Repeated confirmation page');
+      if (new Set(combined.map((row) => row.confirmationId)).size !== combined.length) {
+        throw new Error('Repeated confirmation page');
+      }
       this.rows.set(combined);
       this.hasMore.set(rows.length === CONFIRMATION_PAGE_SIZE);
       this.status.set({ kind: 'shown', count: combined.length });
       return more && rows.length ? prior.length : undefined;
     });
   }
+
   protected download(row: PaymentConfirmation, trigger?: HTMLElement) {
     void this.run('error', trigger, async (scope, current) => {
       const blob = await this.api.document(scope, scope.order, row.confirmationId);
-      if (!current()) return;
+      if (!current()) {
+        return;
+      }
       this.confirmAuthority(scope);
       this.blobs.download(blob, `payment-confirmation-${row.confirmationId}.txt`);
       this.status.set({ kind: 'started', reference: row.confirmationId });
       return undefined;
     });
   }
-  private async run(failure: 'listError' | 'error', trigger: HTMLElement | undefined,
-    work: (scope: NonNullable<ReturnType<typeof this.scope>>, current: () => boolean) => Promise<number | undefined>) {
+
+  private async run(
+    failure: 'listError' | 'error',
+    trigger: HTMLElement | undefined,
+    work: (scope: NonNullable<ReturnType<typeof this.scope>>, current: () => boolean) => Promise<number | undefined>,
+  ) {
     const scope = this.scope();
-    if (!scope || this.busy()) return;
+    if (!scope || this.busy()) {
+      return;
+    }
     const generation = this.generation;
     const revision = this.authority.state(scope.userId, scope.account).revision;
-    const current = () => !this.destroyed && this.scope() === scope && this.generation === generation
-      && this.authority.state(scope.userId, scope.account).revision === revision;
+    const current = () =>
+      !this.destroyed &&
+      this.scope() === scope &&
+      this.generation === generation &&
+      this.authority.state(scope.userId, scope.account).revision === revision;
     this.busy.set(true);
     this.error.set(null);
     this.accountDenialAlert = false;
     let next: number | undefined;
     let ownDenial = false;
-    try { next = await work(scope, current); }
-    catch (caught) { ownDenial = await this.handleFailure(scope, current, failure, caught); }
-    finally {
+    try {
+      next = await work(scope, current);
+    } catch (caught) {
+      ownDenial = await this.handleFailure(scope, current, failure, caught);
+    } finally {
       if ((current() || ownDenial) && !this.destroyed && this.scope() === scope) {
         this.busy.set(false);
         this.restoreFocus(trigger, next);
       }
     }
   }
+
   private confirmAuthority(scope: NonNullable<ReturnType<typeof this.scope>>) {
     this.authority.confirm(scope.userId, scope.account);
     this.appliedRecoveryRevision = this.authority.state(scope.userId, scope.account).recoveryRevision;
   }
+
   private async handleFailure(
     scope: NonNullable<ReturnType<typeof this.scope>>,
     current: () => boolean,
     failure: 'listError' | 'error',
     caught: unknown,
   ): Promise<boolean> {
-    if (!current()) return false;
+    if (!current()) {
+      return false;
+    }
     const authLoss = isAuthorizationLoss(caught);
-    const denied = authLoss && caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED;
-    if (!current()) return false;
+    const denied = authLoss && caught.status === 403 && (await readProblemCode(caught)) === ACCOUNT_ACCESS_DENIED;
+    if (!current()) {
+      return false;
+    }
     this.status.set({ kind: 'none' });
     if (!authLoss) {
       this.error.set(failure);
@@ -211,9 +239,14 @@ export class PaymentConfirmationLinksComponent {
     this.error.set('denied');
     if (denied) {
       this.accountDenialAlert = true;
-      this.authority.deny(scope.userId, scope.account, new HttpErrorResponse({
-        status: 403, error: { code: ACCOUNT_ACCESS_DENIED },
-      }));
+      this.authority.deny(
+        scope.userId,
+        scope.account,
+        new HttpErrorResponse({
+          status: 403,
+          error: { code: ACCOUNT_ACCESS_DENIED },
+        }),
+      );
       const updated = this.authority.state(scope.userId, scope.account);
       this.appliedAuthorityRevision = updated.revision;
       this.appliedRecoveryRevision = updated.recoveryRevision;
@@ -221,6 +254,7 @@ export class PaymentConfirmationLinksComponent {
     }
     return false;
   }
+
   private clearState(error: 'listError' | 'error' | 'denied' | null) {
     this.generation++;
     this.rows.set([]);
@@ -229,19 +263,28 @@ export class PaymentConfirmationLinksComponent {
     this.error.set(error);
     this.status.set({ kind: 'none' });
   }
+
   /** A disabled or removed trigger drops focus; return to the next receipt, trigger, last receipt, or list control. */
   private restoreFocus(trigger: HTMLElement | undefined, row: number | undefined) {
     const section = trigger?.closest('section');
-    afterNextRender(() => {
-      const active = document.activeElement;
-      const lost = active === document.body || active === null || active === trigger || !!trigger?.contains(active);
-      if (!lost) return;
-      const downloads = section?.querySelectorAll<HTMLElement>('[data-testid="confirmation-download"]');
-      const fallback = downloads && downloads.length > 0
-        ? downloads[downloads.length - 1]
-        : section?.querySelector<HTMLElement>('[data-testid="confirmation-list"]') ?? undefined;
-      const target = row !== undefined ? downloads?.[row] : (trigger?.isConnected ? trigger : fallback);
-      if (target?.isConnected) (target.querySelector<HTMLElement>('button') ?? target).focus();
-    }, { injector: this.injector });
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        const lost = active === document.body || active === null || active === trigger || !!trigger?.contains(active);
+        if (!lost) {
+          return;
+        }
+        const downloads = section?.querySelectorAll<HTMLElement>('[data-testid="confirmation-download"]');
+        const fallback =
+          downloads && downloads.length > 0
+            ? downloads[downloads.length - 1]
+            : (section?.querySelector<HTMLElement>('[data-testid="confirmation-list"]') ?? undefined);
+        const target = row !== undefined ? downloads?.[row] : trigger?.isConnected ? trigger : fallback;
+        if (target?.isConnected) {
+          (target.querySelector<HTMLElement>('button') ?? target).focus();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 }

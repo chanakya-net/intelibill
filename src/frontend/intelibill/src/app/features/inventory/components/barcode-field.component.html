@@ -1,0 +1,94 @@
+<div class="ib-field barcode-field">
+  <label [for]="inputId">{{ 'inventory.barcode' | transloco }}</label>
+  <div class="barcode-field__wrapper">
+    <div class="barcode-input-group">
+      <div class="barcode-input-wrap barcode-autocomplete">
+        <ib-autocomplete
+          [listId]="inputId + '-suggestions'"
+          [options]="suggestions"
+          [value]="control.value"
+          [filterLocally]="false"
+          [showToggle]="false"
+          [mono]="true"
+          [ariaLabel]="'inventory.barcode' | transloco"
+          (selected)="onSelectSuggestion($event)"
+        >
+          <input
+            [id]="inputId"
+            type="text"
+            class="ib-input barcode-input"
+            autocomplete="off"
+            [formControl]="control"
+            (input)="onInput($event)"
+            (focus)="onFocus()"
+            (blur)="onBlur()"
+          />
+        </ib-autocomplete>
+        @if (loadingProduct) {
+          <div class="barcode-loading-overlay" aria-hidden="true">
+            <span class="ib-spinner"></span>
+          </div>
+        }
+      </div>
+
+      @if (showScanner) {
+        <span class="camera-addon">
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="icon"
+            class="camera-button"
+            [attr.aria-label]="'inventory.openScanner' | transloco"
+            (click)="scannerRequested.emit()"
+          >
+            <svg lucideCamera [size]="17" aria-hidden="true" />
+          </button>
+        </span>
+      }
+
+      <button
+        type="button"
+        ibButton
+        variant="secondary"
+        class="generate-barcode-button"
+        [loading]="barcodeGenerating"
+        [disabled]="barcodeGenerating"
+        [attr.aria-label]="'inventory.generateBarcode' | transloco"
+        (click)="generateRequested.emit()"
+      >
+        {{ 'inventory.generateBarcode' | transloco }}
+      </button>
+    </div>
+  </div>
+
+  @if (productLookupError) {
+    <p class="ib-field__error" role="status">{{ productLookupError | transloco }}</p>
+  }
+  @if (barcodeGenerateError) {
+    <p class="ib-field__error">{{ barcodeGenerateError | transloco }}</p>
+  }
+  @if (barcodeReplaceConfirmVisible) {
+    <div class="barcode-replace-confirm">
+      <span>{{ replaceConfirmKey | transloco }}</span>
+      <button
+        type="button"
+        ibButton
+        variant="primary"
+        size="sm"
+        (click)="confirmReplace.emit()"
+      >
+        {{ 'inventory.confirmReplace' | transloco }}
+      </button>
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        (click)="cancelReplace.emit()"
+      >
+        {{ 'inventory.keepCurrentBarcode' | transloco }}
+      </button>
+    </div>
+  }
+</div>

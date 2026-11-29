@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
     </a>
     <p class="ib-eyebrow">Merchant Licensing</p>
     <h1 class="ib-page-title">{{ (!mayRead() && mayReadDevicePermits() ? 'resolution.account.deviceTitle' : 'resolution.account.title') | transloco }}</h1>
@@ -32,12 +33,23 @@
     <form class="ib-panel status-lookup" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="status-account">{{ 'resolution.common.accountId' | transloco }}</label>
-          <input id="status-account" autocomplete="off" spellcheck="false"
+          <label class="status-label-row" for="status-account">
+            <span>{{ 'resolution.common.accountId' | transloco }}</span>
+            <ib-kbd [keys]="['/']" />
+          </label>
+          <input
+            #accountInputEl
+            id="status-account"
+            autocomplete="off"
+            spellcheck="false"
             placeholder="00000000-0000-0000-0000-000000000000"
-            [value]="accountId()" (input)="accountId.set($any($event.target).value)" />
+            [value]="accountId()"
+            (input)="accountId.set($any($event.target).value)"
+          />
         </div>
-        <button pButton type="submit" [disabled]="outcome() === 'loading'">{{ (mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco }}</button>
+        <button ibButton variant="primary" type="submit" [disabled]="outcome() === 'loading'">
+          {{ (mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco }}
+        </button>
       </div>
     </form>
 
@@ -84,9 +96,9 @@
         </p>
       }
       @case ('unavailable') {
-        <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-attention-unavailable">
-          {{ 'resolution.account.linkedUnavailable' | transloco }}
-          <button #linkedRetry pButton type="button" class="p-button-sm" data-testid="linked-attention-retry" (click)="retryLinked(linkedRetry)">
+        <div class="adm-callout adm-callout--warn status-inline-alert" role="alert" data-testid="linked-attention-unavailable">
+          <span>{{ 'resolution.account.linkedUnavailable' | transloco }}</span>
+          <button #linkedRetry ibButton variant="secondary" size="sm" type="button" data-testid="linked-attention-retry" (click)="retryLinked(linkedRetry)">
             {{ 'resolution.common.retry' | transloco }}
           </button>
         </div>
@@ -100,9 +112,9 @@
         @case ('missing') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.account.missing' | transloco }}</p> }
         @case ('session') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.common.sessionEnded' | transloco }}</p> }
         @case ('unavailable') {
-          <div class="ib-error-banner" role="alert">
-            {{ 'resolution.account.unavailable' | transloco }}
-            <button #statusRetry pButton type="button" class="p-button-sm" data-testid="account-status-retry" (click)="reload(statusRetry)">
+          <div class="ib-error-banner status-inline-alert" role="alert">
+            <span>{{ 'resolution.account.unavailable' | transloco }}</span>
+            <button #statusRetry ibButton variant="secondary" size="sm" type="button" data-testid="account-status-retry" (click)="reload(statusRetry)">
               {{ 'resolution.common.retry' | transloco }}
             </button>
           </div>
@@ -121,14 +133,14 @@
             <p class="adm-panel-sub">Recorded closure decisions and merchant acknowledgement state.</p>
           </div>
           @if (saved.length) {
-            <span class="adm-pill adm-pill--warn">{{ saved.length }} {{ saved.length === 1 ? 'record' : 'records' }}</span>
+            <span class="adm-pill adm-pill--warn ib-num">{{ saved.length }} {{ saved.length === 1 ? 'record' : 'records' }}</span>
           }
         </div>
         @for (closure of saved; track closure.id) {
           <article class="adm-subcard closure-record">
             <div class="closure-record__head">
               <h3>{{ closure.scope === 'Account' ? 'Billing account closure' : 'Single shop closure' }}</h3>
-              <span class="adm-pill">Saved {{ exact(closure.savedAt) }}</span>
+              <span class="adm-pill ib-num">Saved {{ exact(closure.savedAt) }}</span>
             </div>
             <p class="adm-panel-sub">Subscriptions, payments and refunds remain unchanged by closure.</p>
             <ul class="closure-shops">
@@ -145,13 +157,13 @@
                     >{{ closureStates[shop.propagation] }}</p>
                   </div>
                   @if (shop.savedShopRevision) {
-                    <p class="closure-meta">Saved shop revision {{ shop.savedShopRevision }}</p>
+                    <p class="closure-meta ib-num">Saved shop revision {{ shop.savedShopRevision }}</p>
                   }
                   @if (shop.appliedShopRevision && shop.acknowledgedAt) {
-                    <p class="closure-meta">Shop revision {{ shop.appliedShopRevision }} acknowledged {{ exact(shop.acknowledgedAt) }}</p>
+                    <p class="closure-meta ib-num">Shop revision {{ shop.appliedShopRevision }} acknowledged {{ exact(shop.acknowledgedAt) }}</p>
                   }
                   @if (shop.reopening; as reopening) {
-                    <p class="closure-meta" data-testid="provider-reopening-propagation">
+                    <p class="closure-meta ib-num" data-testid="provider-reopening-propagation">
                       Reopening reviewed {{ exact(reopening.reopenedAt) }} ·
                       {{ closureStates[reopening.propagation === 'Acknowledged' ? 'Applied' : reopening.propagation] }}
                     </p>
@@ -175,7 +187,7 @@
       @if (!hasSynchronization()) {
         <p class="adm-callout adm-callout--warn">{{ 'resolution.account.syncUnavailable' | transloco }}</p>
       }
-      <p class="adm-field__hint" data-testid="provider-zone-note">
+      <p class="adm-field__hint ib-num" data-testid="provider-zone-note">
         {{ 'resolution.account.evaluatedAt' | transloco }}
         <ib-zoned-instant [value]="current.evaluatedAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />.
         {{ 'resolution.account.zoneNote' | transloco }}
@@ -249,7 +261,7 @@
             <dd>{{ item.status.coverageMode }}, {{ item.status.purchasedCapacity }}</dd>
             <dt>{{ 'resolution.account.membersPerShop' | transloco }}</dt><dd>{{ item.status.memberAllowance ?? ('resolution.account.notRecorded' | transloco) }}</dd>
             @if (item.status.commercial; as commercial) {
-              <dt>{{ 'resolution.account.subscriptionPrice' | transloco }}</dt><dd data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
+              <dt>{{ 'resolution.account.subscriptionPrice' | transloco }}</dt><dd class="ib-num" data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
             }
             <dt class="covered-shops-label">Covered shops ({{ item.coveredShopCount }})</dt>
             <dd class="covered-shops">
@@ -294,9 +306,10 @@
       }
     }
     @if (selected(); as account) {
-      <p class="ib-panel">
-        <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'timeline']" data-testid="account-timeline-link">
-          {{ 'reporting.title' | transloco }}
+      <p class="ib-panel status-nav-panel">
+        <a class="status-nav-link" [routerLink]="['/accounts', account, 'timeline']" data-testid="account-timeline-link">
+          <span>{{ 'reporting.title' | transloco }}</span>
+          <svg lucideArrowRight [size]="15" aria-hidden="true" />
         </a>
       </p>
       @if (mayRead()) {
@@ -305,12 +318,14 @@
       <adm-device-permit-panel [account]="account" [shops]="accountShops()" />
     }
     @if (mayGrant() && selected(); as account) {
-      <section class="ib-panel">
-        <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'coverage-exceptions']" data-testid="provider-coverage-exceptions-link">
-          {{ 'resolution.coverageExceptions.title' | transloco }}
+      <section class="ib-panel status-nav-panel">
+        <a class="status-nav-link" [routerLink]="['/accounts', account, 'coverage-exceptions']" data-testid="provider-coverage-exceptions-link">
+          <span>{{ 'resolution.coverageExceptions.title' | transloco }}</span>
+          <svg lucideArrowRight [size]="15" aria-hidden="true" />
         </a>
-        <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'coverage-transfers']" data-testid="provider-coverage-transfers-link">
-          {{ 'resolution.coverageTransfers.title' | transloco }}
+        <a class="status-nav-link" [routerLink]="['/accounts', account, 'coverage-transfers']" data-testid="provider-coverage-transfers-link">
+          <span>{{ 'resolution.coverageTransfers.title' | transloco }}</span>
+          <svg lucideArrowRight [size]="15" aria-hidden="true" />
         </a>
       </section>
       <div [attr.data-testid]="focusedSection() === 'grant' ? 'focused-grant-panel' : null">

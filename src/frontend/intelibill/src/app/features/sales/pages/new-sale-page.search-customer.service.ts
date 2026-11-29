@@ -3,7 +3,6 @@ import { CustomerService } from '../../customers/services/customer.service';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
 import { NewSalePageLifecycleService } from './new-sale-page.lifecycle.service';
 import { effect, runInInjectionContext, untracked } from '@angular/core';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import { CreditNoteRedemptionRequest, SellableDto } from '../services/sale.models';
@@ -66,7 +65,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchSuggestionFilter(value: string): void {
-    this.onFilterSearch({ query: value } as AutoCompleteCompleteEvent);
+    this.onFilterSearch({ query: value });
   }
 
   onBatchSearchRequested(value: string): void {
@@ -125,7 +124,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
     this.availableSellables.set([]);
   }
 
-  onFilterSearch(event: AutoCompleteCompleteEvent): void {
+  onFilterSearch(event: { query: string }): void {
     const query = event.query.trim();
     if (!query) {
       this.searchSuggestionsSubscription?.unsubscribe();
@@ -168,14 +167,14 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchSuggestions(query: string): void {
-    this.onFilterSearch({ query } as AutoCompleteCompleteEvent);
+    this.onFilterSearch({ query });
   }
 
   onSearchSuggestionSelected(value: string): void {
     this.searchInput.set(value?.trim() ?? '');
   }
 
-  onFilterCustomerName(event: AutoCompleteCompleteEvent): void {
+  onFilterCustomerName(event: { query: string }): void {
     if (this.isOfflineMode()) {
       this.onlineCustomerSearch.cancel();
       const query = event.query.trim().toLowerCase();
@@ -220,7 +219,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onCustomerSectionSearchCustomers(query: string): void {
-    this.onFilterCustomerName({ query } as AutoCompleteCompleteEvent);
+    this.onFilterCustomerName({ query });
   }
 
   onCustomerSectionSuggestionSelected(name: string): void {

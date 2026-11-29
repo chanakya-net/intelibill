@@ -1,27 +1,63 @@
-<section class="status-page" aria-labelledby="status-heading">
-  <header>
-    <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-    <h1 id="status-heading" class="ib-page-title">{{ 'billing.status.heading' | transloco }}</h1>
-    <p class="ib-subtitle">{{ (accountId() ? 'billing.status.accountDescription' : 'billing.status.shopDescription') | transloco }}</p>
-    <p class="hint" data-testid="status-zone">{{ 'billing.status.timeZone' | transloco }}: {{ 'billing.status.zone' | transloco }}</p>
-  </header>
+<section class="billing-shell" aria-labelledby="status-heading">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.status.heading' | transloco"
+      [subtitle]="(accountId() ? 'billing.status.accountDescription' : 'billing.status.shopDescription') | transloco"
+    >
+      <p ibHeaderMeta class="billing-muted mt-1" data-testid="status-zone">
+        {{ 'billing.status.timeZone' | transloco }}: {{ 'billing.status.zone' | transloco }}
+      </p>
+      <button
+        ibHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        data-testid="status-retry"
+        (click)="load()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'billing.status.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </ib-page-header>
+  </div>
+
   @let current = view();
   @if (accountId() || (current.kind === 'shop' && current.status.observeOnly === true && !current.status.closedAt)) {
-    <p class="ib-panel notice" data-testid="observe-only">{{ 'billing.status.observeOnly' | transloco }}</p>
+    <p class="billing-banner billing-banner--info" data-testid="observe-only">
+      {{ 'billing.status.observeOnly' | transloco }}
+    </p>
   }
 
   @if (trading(); as local) {
     <section class="ib-panel" aria-labelledby="trading-authority-heading">
-      <h2 id="trading-authority-heading">{{ 'billing.status.tradingAuthority.heading' | transloco }}</h2>
+      <h2 id="trading-authority-heading" class="ib-panel__title">
+        {{ 'billing.status.tradingAuthority.heading' | transloco }}
+      </h2>
       @switch (local.kind) {
-        @case ('loading') { <p role="status">{{ 'common.loading' | transloco }}</p> }
+        @case ('loading') {
+          <p class="billing-status-line" role="status">
+            <span class="ib-spinner" aria-hidden="true"></span>
+            {{ 'common.loading' | transloco }}
+          </p>
+        }
         @case ('verified') {
-          <p role="status" data-testid="trading-authority-deadline">
+          <p class="billing-banner billing-banner--success ib-num" role="status" data-testid="trading-authority-deadline">
             {{ 'billing.status.tradingAuthority.verified' | transloco: { time: instant(local.authority.validUntil, true) } }}
           </p>
         }
         @case ('failed') {
-          <p role="alert" [attr.data-testid]="'trading-authority-' + local.failure">
+          <p
+            class="billing-banner billing-banner--danger"
+            role="alert"
+            [attr.data-testid]="'trading-authority-' + local.failure"
+          >
             @switch (local.failure) {
               @case ('scope') { {{ 'billing.status.scope' | transloco }} }
               @case ('session') { {{ 'billing.status.session' | transloco }} }
@@ -36,62 +72,112 @@
   }
 
   @switch (current.kind) {
-    @case ('loading') { <p role="status">{{ 'common.loading' | transloco }}</p> }
-    @case ('noShop') { <p role="alert">{{ 'billing.status.noShop' | transloco }}</p> }
+    @case ('loading') {
+      <p class="billing-status-line" role="status">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        {{ 'common.loading' | transloco }}
+      </p>
+    }
+    @case ('noShop') {
+      <p class="billing-banner billing-banner--warn" role="alert">{{ 'billing.status.noShop' | transloco }}</p>
+    }
     @case ('failed') {
       @if (current.failure === 'unavailable') {
-        <p role="alert" data-testid="verification-unavailable">{{ 'billing.status.unavailable' | transloco }}</p>
+        <p class="billing-banner billing-banner--danger" role="alert" data-testid="verification-unavailable">
+          {{ 'billing.status.unavailable' | transloco }}
+        </p>
       } @else {
-        <p role="alert">{{ 'billing.status.' + current.failure | transloco }}</p>
+        <p class="billing-banner billing-banner--danger" role="alert">
+          {{ 'billing.status.' + current.failure | transloco }}
+        </p>
       }
     }
     @case ('shop') {
       @if (current.status.closedAt; as closedAt) {
-        <p class="ib-panel" role="status" data-testid="shop-closure-status">
-          {{ 'billing.closure.closedAt' | transloco: {time: instant(closedAt, true)} }}
+        <p class="billing-banner billing-banner--warn ib-num" role="status" data-testid="shop-closure-status">
+          {{ 'billing.closure.closedAt' | transloco: { time: instant(closedAt, true) } }}
           {{ (current.status.closureEnforced ? 'billing.closure.enforced' : 'billing.closure.enforcementUnconfirmed') | transloco }}
         </p>
       }
       @if (isShopOwner() && current.status.enforcedSuspensionMode !== 'Security') {
-        <app-closure-confirmation mode="shop" [shop]="current.status.shopId" [account]="current.status.accountId"
+        <app-closure-confirmation
+          mode="shop"
+          [shop]="current.status.shopId"
+          [account]="current.status.accountId"
           [closed]="!!current.status.closedAt || (!!current.status.reopenedAt && !current.status.reopeningReceived)"
-          [reopenedVersion]="current.status.reopenedVersion" />
-        <app-closure-confirmation mode="account" [shop]="current.status.shopId" [account]="current.status.accountId" />
+          [reopenedVersion]="current.status.reopenedVersion"
+        />
+        <app-closure-confirmation
+          mode="account"
+          [shop]="current.status.shopId"
+          [account]="current.status.accountId"
+        />
       }
       @if (current.status.reopenedAt; as reopenedAt) {
-        <p class="ib-panel" role="status" data-testid="shop-reopening-status">
+        <p class="billing-banner billing-banner--info ib-num" role="status" data-testid="shop-reopening-status">
           {{ 'billing.reopening.reopenedAt' | transloco: { time: instant(reopenedAt, true) } }}
-          {{ (current.status.reopeningEnforced ? 'billing.reopening.applied' : current.status.reopeningReceived ? 'billing.reopening.received' : 'billing.reopening.pending') | transloco }}
+          {{
+            (current.status.reopeningEnforced
+              ? 'billing.reopening.applied'
+              : current.status.reopeningReceived
+                ? 'billing.reopening.received'
+                : 'billing.reopening.pending') | transloco
+          }}
         </p>
       }
       @if (current.status.enforcedSuspensionMode; as mode) {
-        <p class="ib-panel" role="status" data-testid="enforced-suspension">
-          {{ (mode === 'Security' ? 'billing.status.suspension.enforcedSecurity'
-            : 'billing.status.suspension.enforcedTrading') | transloco }}
+        <p class="billing-banner billing-banner--danger" role="status" data-testid="enforced-suspension">
+          {{
+            (mode === 'Security'
+              ? 'billing.status.suspension.enforcedSecurity'
+              : 'billing.status.suspension.enforcedTrading') | transloco
+          }}
         </p>
       }
       @if (current.status.suspension; as suspension) {
-        <section class="ib-panel" data-testid="shop-suspension" aria-labelledby="suspension-heading">
-          <h2 id="suspension-heading">{{ 'billing.status.suspension.' + suspension.mode | transloco }}</h2>
+        <section class="ib-panel status-suspension" data-testid="shop-suspension" aria-labelledby="suspension-heading">
+          <h2 id="suspension-heading" class="ib-panel__title">
+            {{ 'billing.status.suspension.' + suspension.mode | transloco }}
+          </h2>
           <p>{{ suspension.customerExplanation }}</p>
-          <p>{{ 'billing.status.suspension.effective' | transloco: { time: instant(suspension.effectiveAt, true) } }}</p>
+          <p class="billing-muted ib-num">
+            {{ 'billing.status.suspension.effective' | transloco: { time: instant(suspension.effectiveAt, true) } }}
+          </p>
           @if (!current.status.observeOnly) {
-            <p>{{ 'billing.status.suspension.renewal' | transloco }}</p>
+            <p class="billing-muted">{{ 'billing.status.suspension.renewal' | transloco }}</p>
           }
         </section>
       }
-      <p>{{ 'billing.status.evaluatedAt' | transloco: { time: instant(current.status.evaluatedAt) } }}</p>
-      <p class="state" data-testid="status-state"><strong>{{ 'billing.status.states.' + current.status.state | transloco }}</strong></p>
+
+      <div class="status-summary-bar">
+        <p class="status-state" data-testid="status-state">
+          <ib-tag [tone]="stateTone(current.status.state)" [dot]="true">
+            <strong>{{ 'billing.status.states.' + current.status.state | transloco }}</strong>
+          </ib-tag>
+        </p>
+        <p class="billing-muted ib-num">
+          {{ 'billing.status.evaluatedAt' | transloco: { time: instant(current.status.evaluatedAt) } }}
+        </p>
+      </div>
+
       @if (current.status.term; as term) {
         <ng-container *ngTemplateOutlet="termFacts; context: { $implicit: term }" />
         @if (term.cancellation; as change) {
-          <p data-testid="shop-cancellation-end">
-            {{ 'billing.cancellation.scheduled' | transloco: {time: instant(change.effectiveAt, true)} }}
+          <p class="billing-banner billing-banner--warn ib-num" data-testid="shop-cancellation-end">
+            {{ 'billing.cancellation.scheduled' | transloco: { time: instant(change.effectiveAt, true) } }}
           </p>
         }
       } @else {
-        <p>{{ 'billing.status.pending' | transloco }}</p>
-        @if (isShopOwner() && !current.status.closedAt) { <p><a routerLink="/billing/trial">{{ 'billing.trial.title' | transloco }}</a></p> }
+        <div class="ib-panel">
+          <p>{{ 'billing.status.pending' | transloco }}</p>
+          @if (isShopOwner() && !current.status.closedAt) {
+            <div class="billing-actions">
+              <a ibButton variant="primary" size="sm" routerLink="/billing/trial">
+                {{ 'billing.trial.title' | transloco }}
+              </a>
+            </div>
+          }
+        </div>
       }
       <app-entitlement-synchronization [synchronization]="current.status.synchronization ?? null" />
     }
@@ -99,91 +185,141 @@
       @if (accountId(); as account) {
         <app-license-notice mode="account" [accountId]="account" />
         <app-account-closure [account]="account" />
+        <div class="billing-actions">
+          <a
+            ibButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/billing/accounts', account, 'transfers']"
+            data-testid="transfer-list-open"
+          >
+            {{ 'billing.coverageTransfer.incoming' | transloco }}
+          </a>
+        </div>
       }
-      @if (accountId(); as account) {
-        <p><a [routerLink]="['/billing/accounts', account, 'transfers']" data-testid="transfer-list-open">{{ 'billing.coverageTransfer.incoming' | transloco }}</a></p>
-      }
-      <p>{{ 'billing.status.evaluatedAt' | transloco: { time: instant(current.evaluatedAt) } }}</p>
+      <p class="billing-muted ib-num">
+        {{ 'billing.status.evaluatedAt' | transloco: { time: instant(current.evaluatedAt) } }}
+      </p>
       @for (item of current.items; track item.status.termId) {
         <article class="ib-panel" data-testid="account-term">
-          <p class="state"><strong>{{ 'billing.status.states.' + item.status.state | transloco }}</strong></p>
+          <div class="status-summary-bar">
+            <p class="status-state">
+              <ib-tag [tone]="stateTone(item.status.state)" [dot]="true">
+                <strong>{{ 'billing.status.states.' + item.status.state | transloco }}</strong>
+              </ib-tag>
+            </p>
+            <span class="billing-muted ib-num">
+              {{ 'billing.status.coveredShops' | transloco: { count: item.coveredShopCount } }}
+            </span>
+          </div>
+
           <ng-container *ngTemplateOutlet="termFacts; context: { $implicit: item.status }" />
+
           @if (accountId(); as account) {
             @if (item.status.basis === 'Paid') {
+              <div class="billing-actions">
+                <a
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'slots']"
+                  data-testid="slot-open"
+                >
+                  {{ 'billing.slot.heading' | transloco }}
+                </a>
+                <a
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'replacements']"
+                  data-testid="replacement-open"
+                >
+                  {{ 'billing.replacement.heading' | transloco }}
+                </a>
+                <a
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'transfers']"
+                  data-testid="transfer-open"
+                >
+                  {{ 'billing.coverageTransfer.open' | transloco }}
+                </a>
+              </div>
               <app-subscription-cancellation [account]="account" [term]="item.status" (saved)="load()" />
               <app-subscription-cancellation-withdrawal [account]="account" [term]="item.status" (saved)="load()" />
-              <a [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'slots']"
-                data-testid="slot-open">{{ 'billing.slot.heading' | transloco }}</a>
-              <a [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'replacements']"
-                data-testid="replacement-open">{{ 'billing.replacement.heading' | transloco }}</a>
-              <a [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'transfers']"
-                data-testid="transfer-open">{{ 'billing.coverageTransfer.open' | transloco }}</a>
               <app-capacity-reduction-preview [account]="account" [term]="item.status" (changed)="load()" />
             }
             @if (item.status.basis === 'Paid' || item.status.basis === 'Trial') {
               <app-capacity-change-preview [account]="account" [term]="item.status" />
             }
           }
-          <p>{{ 'billing.status.coveredShops' | transloco: { count: item.coveredShopCount } }}</p>
-          <ul>
+
+          <ul class="billing-list">
             @for (shop of item.coveredShops; track shop.shopId) {
-              <li>
-                {{ shop.shopName }}
+              <li class="status-covered-shop">
+                <strong class="status-covered-shop__name">{{ shop.shopName }}</strong>
                 <app-entitlement-synchronization [synchronization]="shop.synchronization ?? null" />
               </li>
             }
           </ul>
         </article>
       } @empty {
-        <p>{{ 'billing.status.noTerms' | transloco }}</p>
+        <p class="billing-muted">{{ 'billing.status.noTerms' | transloco }}</p>
       }
     }
   }
-  <button class="ib-btn-secondary" type="button" data-testid="status-retry" (click)="load()">{{ 'billing.status.refresh' | transloco }}</button>
 </section>
 
 <ng-template #termFacts let-term>
-  <div class="ib-panel" data-testid="status-term" [attr.data-term-id]="term.termId">
-    @if (term.evidenceState === 'Incomplete') { <p>{{ 'billing.status.incomplete' | transloco }}</p> }
-    @if (term.evidenceState === 'NeedsReview') { <p>{{ 'billing.status.needsReview' | transloco }}</p> }
-    @if (term.developmentFixture) { <p><strong>{{ 'billing.plans.fixture' | transloco }}</strong></p> }
-    <dl class="facts">
+  <div class="billing-subcard" data-testid="status-term" [attr.data-term-id]="term.termId">
+    @if (term.evidenceState === 'Incomplete') {
+      <p class="billing-banner billing-banner--warn">{{ 'billing.status.incomplete' | transloco }}</p>
+    }
+    @if (term.evidenceState === 'NeedsReview') {
+      <p class="billing-banner billing-banner--warn">{{ 'billing.status.needsReview' | transloco }}</p>
+    }
+    @if (term.developmentFixture) {
+      <div>
+        <ib-tag tone="warn"><strong>{{ 'billing.plans.fixture' | transloco }}</strong></ib-tag>
+      </div>
+    }
+    <dl class="billing-dl">
       <dt>{{ 'billing.status.basis' | transloco }}</dt>
       <dd>{{ term.basis ? ('billing.status.bases.' + term.basis | transloco) : ('billing.status.notRecorded' | transloco) }}</dd>
-      <dt>{{ 'billing.status.startsAt' | transloco }}</dt><dd data-testid="starts-at">{{ instant(term.startsAt, exact(term)) }}</dd>
+      <dt>{{ 'billing.status.startsAt' | transloco }}</dt>
+      <dd class="ib-num" data-testid="starts-at">{{ instant(term.startsAt, exact(term)) }}</dd>
       <dt>{{ endLabel(term) | transloco }}</dt>
-      <dd data-testid="paid-through"><ib-zoned-instant [value]="term.paidThrough" [locale]="language()" [timeZone]="zone"
-        zoneLabel="IST" precision="exact" [fallback]="'billing.status.notRecorded' | transloco" /></dd>
+      <dd class="ib-num" data-testid="paid-through"><ib-zoned-instant [value]="term.paidThrough" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact" [fallback]="'billing.status.notRecorded' | transloco" /></dd>
       <dt>{{ 'billing.status.graceEndsAt' | transloco }}</dt>
-      <dd data-testid="grace-ends"><ib-zoned-instant [value]="term.graceEndsAt" [locale]="language()" [timeZone]="zone"
-        zoneLabel="IST" precision="exact" [fallback]="(term.evidenceState === 'Complete' && !term.graceEndsAt
-          ? 'billing.status.noGrace' : 'billing.status.notRecorded') | transloco" /></dd>
+      <dd class="ib-num" data-testid="grace-ends"><ib-zoned-instant [value]="term.graceEndsAt" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact" [fallback]="(term.evidenceState === 'Complete' && !term.graceEndsAt ? 'billing.status.noGrace' : 'billing.status.notRecorded') | transloco" /></dd>
       <dt>{{ 'billing.status.nextDeadline' | transloco }}</dt>
-      <dd data-testid="next-deadline"><ib-zoned-instant [value]="term.nextDeadline" [locale]="language()" [timeZone]="zone"
-        zoneLabel="IST" precision="exact"
-        [fallback]="(term.nextDeadline ? 'billing.status.notRecorded' : 'billing.status.none') | transloco" /></dd>
+      <dd class="ib-num" data-testid="next-deadline"><ib-zoned-instant [value]="term.nextDeadline" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact" [fallback]="(term.nextDeadline ? 'billing.status.notRecorded' : 'billing.status.none') | transloco" /></dd>
       @if (term.nextPeriodEndsAt) {
         <dt>{{ 'billing.status.nextPeriodEndsAt' | transloco }}</dt>
-        <dd><ib-zoned-instant [value]="term.nextPeriodEndsAt" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact"
-          [fallback]="'billing.status.notRecorded' | transloco" /></dd>
+        <dd class="ib-num"><ib-zoned-instant [value]="term.nextPeriodEndsAt" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact" [fallback]="'billing.status.notRecorded' | transloco" /></dd>
       }
       @if (term.basis === 'Trial') {
         <dt>{{ 'billing.trial.coveredShops' | transloco }}</dt>
-        <dd data-testid="capacity">{{ term.purchasedCapacity }}</dd>
+        <dd class="ib-num" data-testid="capacity">{{ term.purchasedCapacity }}</dd>
       } @else {
         <dt>{{ (term.basis === 'Complimentary' ? 'billing.status.includedCapacity' : 'billing.status.capacity') | transloco }}</dt>
-        <dd data-testid="capacity">{{ 'billing.status.coverage.' + term.coverageMode | transloco: { count: term.purchasedCapacity } }}</dd>
+        <dd class="ib-num" data-testid="capacity">{{ 'billing.status.coverage.' + term.coverageMode | transloco: { count: term.purchasedCapacity } }}</dd>
       }
       <dt>{{ 'billing.status.memberAllowance' | transloco }}</dt>
-      <dd data-testid="member-allowance">{{ term.memberAllowance ?? ('billing.status.notRecorded' | transloco) }}</dd>
-      <dt>{{ 'billing.status.timeZone' | transloco }}</dt><dd>{{ 'billing.status.zone' | transloco }}</dd>
+      <dd class="ib-num" data-testid="member-allowance">{{ term.memberAllowance ?? ('billing.status.notRecorded' | transloco) }}</dd>
+      <dt>{{ 'billing.status.timeZone' | transloco }}</dt>
+      <dd>{{ 'billing.status.zone' | transloco }}</dd>
       @if (term.commercial; as commercial) {
         <dt>{{ 'billing.status.price' | transloco }}</dt>
-        <dd data-testid="commercial-price">{{ commercial.pricePaise === null ? ('billing.status.notRecorded' | transloco)
-          : (rupees(commercial.pricePaise) | localeMoney) }}</dd>
+        <dd class="ib-num" data-testid="commercial-price">
+          {{ commercial.pricePaise === null ? ('billing.status.notRecorded' | transloco) : (rupees(commercial.pricePaise) | localeMoney) }}
+        </dd>
       }
     </dl>
-    @if (term.basis === 'Complimentary') { <p class="hint" data-testid="courtesy-note">{{ 'billing.status.courtesyNote' | transloco }}</p> }
-    <p class="hint">{{ 'billing.status.endExclusive' | transloco }}</p>
+    @if (term.basis === 'Complimentary') {
+      <p class="billing-muted" data-testid="courtesy-note">{{ 'billing.status.courtesyNote' | transloco }}</p>
+    }
+    <p class="billing-muted">{{ 'billing.status.endExclusive' | transloco }}</p>
   </div>
 </ng-template>

@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ஆஃப்லைன் பில்லிங் இயக்கத்தில் உள்ளது, ஆனால் இந்தத் தாவல் இன்னும் பழைய பதிப்பை இயக்குகிறது. ஆஃப்லைன் ஆவதற்கு முன் “இப்போது புதுப்பி” என்பதைத் தேர்ந்தெடுக்கவும்."
     },
     "billingAccounts": "பில்லிங் கணக்குகள்",
-    "shopStatus": "கடை அணுகல் நிலை"
+    "shopStatus": "கடை அணுகல் நிலை",
+    "navGroups": {
+      "counter": "கவுண்டர்",
+      "stockSupply": "சரக்கு மற்றும் விநியோகம்",
+      "moneyAccounts": "பணம் மற்றும் கணக்குகள்",
+      "store": "கடை"
+    },
+    "supplierReturns": "விநியோகஸ்தர் திருப்பி அனுப்பல்",
+    "more": "மேலும்",
+    "posShort": "பில்லிங்",
+    "onlineSynced": "ஆன்லைன்",
+    "offlineReady": "ஆஃப்லைன் தயார்",
+    "offlineIncomplete": "ஆஃப்லைன் சரிசெய்",
+    "offlineEnabling": "இயக்கப்படுகிறது…",
+    "searchJump": "தேடு அல்லது நேரடியாக செல்…",
+    "commandPaletteTitle": "கட்டளைப் பட்டியல்",
+    "commandPaletteEmpty": "பொருந்தும் பக்கங்கள் அல்லது செயல்கள் இல்லை.",
+    "commandPaletteHintSelect": "↑↓ தேர்வு · ↵ திற",
+    "commandPaletteHintClose": "Esc மூடு",
+    "shortcutsTitle": "விசைப்பலகை குறுக்குவழிகள்",
+    "shortcutsSubtitle": "அனைத்து திரைகளிலும் செயல்படும். தட்டச்சு செய்யும்போது ஒற்றை விசை குறுக்குவழிகள் நிற்கும்.",
+    "shortcutsEmpty": "இந்த திரையில் குறுக்குவழிகள் இல்லை.",
+    "shortcutsOpen": "விசைப்பலகை குறுக்குவழிகள்",
+    "shortcutGroups": {
+      "global": "பொது",
+      "navigation": "வழிசெலுத்தல்",
+      "screen": "தற்போதைய திரை"
+    },
+    "theme": {
+      "label": "தீம்",
+      "light": "வெளிச்சம்",
+      "dark": "இருள்",
+      "system": "கணினி",
+      "cycle": "தீம் மாற்று"
+    },
+    "close": "மூடு"
   },
   "dashboard": {
     "header": {

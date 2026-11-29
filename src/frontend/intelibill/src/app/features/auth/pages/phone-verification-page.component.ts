@@ -1,15 +1,21 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
+import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideGlobe, LucidePhone } from '@lucide/angular';
+import { BrnTabs, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 import { finalize } from 'rxjs';
-import { AuthService } from '../../../core/auth/auth.service';
+
 import { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
+import { AuthService } from '../../../core/auth/auth.service';
 import { identityError } from '../../../core/auth/identity-errors';
 import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
+import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { LocalizationService } from '../../../core/i18n/localization.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 
 /**
  * Phone sign-in and enrollment. Two steps: ask for the number, then confirm the code that was
@@ -19,7 +25,21 @@ import { InputValidators } from '../../../shared/forms/input-validation';
 @Component({
   selector: 'app-phone-verification-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, TranslocoPipe, ButtonModule, InputTextModule],
+  imports: [
+    BrnTabs,
+    BrnTabsList,
+    BrnTabsTrigger,
+    AuthKitStylesComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbThemeToggleComponent,
+    LucideArrowLeft,
+    LucideGlobe,
+    LucidePhone,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './phone-verification-page.component.html',
   styleUrl: './phone-verification-page.component.scss',
 })
@@ -28,7 +48,13 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly identityFlow = inject(IdentityFlowService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly localizationService = inject(LocalizationService);
+  private readonly destroyRef = inject(DestroyRef);
   private ticker: ReturnType<typeof setInterval> | null = null;
+
+  readonly supportedLanguages = this.localizationService.supportedLanguages;
+  readonly currentLanguage = this.localizationService.currentLanguage;
+  readonly nativeLanguageNames = NATIVE_LANGUAGE_NAMES;
 
   /** null until the server has answered: neither offered nor refused yet. */
   readonly available = signal<boolean | null>(null);
@@ -59,16 +85,27 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
   readonly canResend = computed(() => this.resendSeconds() === 0 && !this.busy());
 
   ngOnInit(): void {
-    this.auth.getPhoneAuthAvailability().subscribe({
-      next: (availability) => this.available.set(availability.enabled),
-      error: () => this.available.set(false),
-    });
+    this.auth
+      .getPhoneAuthAvailability()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (availability) => this.available.set(availability.enabled),
+        error: () => this.available.set(false),
+      });
 
     this.ticker = setInterval(() => this.now.set(Date.now()), 1000);
   }
 
   ngOnDestroy(): void {
-    if (this.ticker) clearInterval(this.ticker);
+    if (this.ticker) {
+      clearInterval(this.ticker);
+    }
+  }
+
+  onModeTabActivated(tab: string): void {
+    if (tab === 'login' || tab === 'enrollment') {
+      this.setMode(tab);
+    }
   }
 
   setMode(mode: 'login' | 'enrollment'): void {
@@ -82,13 +119,18 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
       this.phoneForm.markAllAsTouched();
       return;
     }
-    if (this.busy()) return;
+    if (this.busy()) {
+      return;
+    }
 
     this.busy.set(true);
     this.error.set('');
     this.auth
       .requestPhoneChallenge(this.phoneForm.getRawValue().phoneNumber, this.mode())
-      .pipe(finalize(() => this.busy.set(false)))
+      .pipe(
+        finalize(() => this.busy.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (receipt) => this.receipt.set(receipt),
         error: (error) => this.error.set(identityError(error)),
@@ -97,7 +139,9 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
 
   confirmCode(): void {
     const receipt = this.receipt();
-    if (!receipt || this.busy()) return;
+    if (!receipt || this.busy()) {
+      return;
+    }
 
     if (this.codeForm.controls.code.invalid || (this.mode() === 'enrollment' && !this.namesGiven())) {
       this.codeForm.markAllAsTouched();
@@ -118,18 +162,30 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
             lastName: lastName.trim(),
           });
 
-    confirmation.pipe(finalize(() => this.busy.set(false))).subscribe({
-      next: () => {
-        this.receipt.set(null);
-        void this.router.navigateByUrl(this.identityFlow.afterSignIn());
-      },
-      error: (error) => {
-        // Only the code is cleared. The number, the names and the challenge stay, because the
-        // likely cause is a mistyped digit and retyping everything is the wrong penalty for that.
-        this.error.set(identityError(error));
-        this.codeForm.controls.code.reset();
-      },
-    });
+    confirmation
+      .pipe(
+        finalize(() => this.busy.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.receipt.set(null);
+          void this.router.navigateByUrl(this.identityFlow.afterSignIn());
+        },
+        error: (error) => {
+          // Only the code is cleared. The number, the names and the challenge stay, because the
+          // likely cause is a mistyped digit and retyping everything is the wrong penalty for that.
+          this.error.set(identityError(error));
+          this.codeForm.controls.code.reset();
+        },
+      });
+  }
+
+  async onLanguageChanged(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+    }
   }
 
   private namesGiven(): boolean {
@@ -138,7 +194,9 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
   }
 
   private secondsUntil(deadline: string | undefined): number {
-    if (!deadline) return 0;
+    if (!deadline) {
+      return 0;
+    }
     const remaining = Date.parse(deadline) - this.now();
     return Number.isNaN(remaining) ? 0 : Math.max(0, Math.ceil(remaining / 1000));
   }

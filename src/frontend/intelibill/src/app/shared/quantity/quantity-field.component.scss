@@ -14,19 +14,17 @@
 .quantity-field-input {
   width: 5.5rem;
   min-width: 0;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.5rem;
   text-align: center;
   font-weight: 600;
-}
-
-.quantity-field-input:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .quantity-field-unit {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--app-slate-500);
+  color: var(--ib-muted);
   white-space: nowrap;
 }
 
@@ -34,5 +32,5 @@
   margin: 0;
   max-width: 14rem;
   font-size: 0.75rem;
-  color: var(--app-red-600);
+  color: var(--ib-danger-fg);
 }

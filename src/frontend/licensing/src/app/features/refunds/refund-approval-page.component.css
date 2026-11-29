@@ -1,0 +1,21 @@
+section,
+dd {
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (min-width: 40rem) {
+  dl {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+  }
+}

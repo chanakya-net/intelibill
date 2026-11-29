@@ -6,17 +6,14 @@
 :host {
   display: block;
   min-height: 100vh;
-  background: #f6f1ea;
-  color: #1f2937;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
 }
 
 .credit-note-print-page {
   min-height: 100vh;
   padding: 24px;
-  background:
-    radial-gradient(circle at top left, rgba(255, 238, 213, 0.95), transparent 30%),
-    radial-gradient(circle at right 8rem top 14rem, rgba(225, 206, 184, 0.55), transparent 24%),
-    linear-gradient(180deg, #faf5ef 0%, #f3ebdf 100%);
+  background: var(--ib-bg);
 }
 
 .screen-controls {
@@ -27,49 +24,50 @@
   max-width: 210mm;
 }
 
-.screen-controls__button {
-  border: 1px solid #3f2d22;
-  border-radius: var(--app-radius-pill);
-  background: #3f2d22;
-  color: #ffffff;
-  cursor: pointer;
-  font: inherit;
-  padding: 8px 14px;
-}
-
-.screen-controls__button--secondary {
-  background: #fff8f1;
-  color: #3f2d22;
-}
-
 .print-state,
 .credit-note {
   margin: 0 auto;
   max-width: 210mm;
-  background: #ffffff;
 }
 
 .print-state {
-  border: 1px solid #e2d6c7;
-  padding: 24px;
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  padding: 20px 24px;
 }
 
 .print-state--error {
-  border-color: var(--app-amber-700);
-  color: var(--app-amber-700);
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
 }
 
+/* Printed sheet always renders on crisp white paper with dark ink, even in app dark mode. */
 .credit-note {
+  --paper-surface: #ffffff;
+  --paper-surface-2: #f7f6f4;
+  --paper-border: #d9d6cf;
+  --paper-ink: #161514;
+  --paper-ink-2: #4b4843;
+  --paper-muted: #6e6a63;
+
   min-height: 297mm;
   padding: 18mm;
-  box-shadow: 0 18px 36px rgb(73 44 22 / 12%);
+  background: var(--paper-surface);
+  color: var(--paper-ink);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  box-shadow: var(--ib-shadow-md);
+  font-variant-numeric: tabular-nums;
 }
 
 .credit-note__header {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  border-bottom: 1px solid #e2d6c7;
+  border-bottom: 1px solid var(--paper-border);
   padding-bottom: 16px;
 }
 
@@ -83,67 +81,68 @@
 }
 
 .credit-note__eyebrow {
-  color: #a45d19;
+  color: var(--ib-primary);
   font-size: 0.72rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .credit-note__shop h1 {
-  color: #24160f;
-  font-family: var(--app-font-heading);
+  color: var(--paper-ink);
+  font-family: var(--ib-font-display);
   font-size: 24px;
-  line-height: 1.1;
+  line-height: 1.15;
   margin-top: 4px;
 }
 
 .credit-note__shop-line,
 .credit-note__shop-meta {
-  color: #5b524a;
+  color: var(--paper-ink-2);
   margin-top: 4px;
 }
 
 .credit-note__status {
   min-width: 11rem;
-  border: 1px solid #d8c7b6;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffaf4 0%, #fff3e6 100%);
+  border: 1px solid var(--paper-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--paper-surface-2);
   padding: 14px 16px;
   text-align: right;
 }
 
 .credit-note__status--expired {
-  border-color: var(--app-amber-600);
-  background: linear-gradient(180deg, #fff8ed 0%, #ffedd5 100%);
+  border-color: #b45309;
+  background: #fef3c7;
 }
 
 .credit-note__status--voided {
-  border-color: var(--app-red-700);
-  background: linear-gradient(180deg, #fff5f5 0%, #fee2e2 100%);
+  border-color: #b91c1c;
+  background: #fee2e2;
 }
 
 .credit-note__status-label {
   display: block;
-  color: var(--app-orange-900);
+  color: var(--paper-muted);
   font-size: 0.72rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .credit-note__status strong {
   display: block;
-  color: #24160f;
+  color: var(--paper-ink);
   font-size: 1.1rem;
   margin-top: 4px;
 }
 
 .credit-note__code {
   display: block;
-  color: #5b524a;
+  color: var(--paper-ink-2);
   margin-top: 6px;
-  font-size: 0.9rem;
+  font-family: var(--ib-font-mono);
+  font-size: 0.875rem;
   word-break: break-word;
 }
 
@@ -155,23 +154,25 @@
 }
 
 .credit-note__panel {
-  border: 1px solid #ead9c9;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffdf9 0%, #fff8f0 100%);
+  border: 1px solid var(--paper-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--paper-surface-2);
   padding: 16px;
 }
 
 .credit-note__panel h2,
 .credit-note__terms h2 {
-  color: #24160f;
-  font-family: var(--app-font-heading);
-  font-size: 18px;
+  color: var(--paper-ink);
+  font-family: var(--ib-font-display);
+  font-size: 16px;
+  font-weight: 700;
   margin-bottom: 12px;
 }
 
 .credit-note__panel dl {
   display: grid;
   gap: 10px;
+  margin: 0;
 }
 
 .credit-note__panel dl div {
@@ -180,14 +181,15 @@
 }
 
 .credit-note__panel dt {
-  color: #7c6e62;
-  font-size: 0.78rem;
+  color: var(--paper-muted);
+  font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  font-weight: 600;
 }
 
 .credit-note__panel dd {
-  color: #24160f;
+  color: var(--paper-ink);
   margin: 0;
   word-break: break-word;
 }
@@ -200,24 +202,26 @@
 }
 
 .credit-note__metric {
-  border: 1px solid #ead9c9;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fffaf4 0%, #fff4e8 100%);
+  border: 1px solid var(--paper-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--paper-surface-2);
   padding: 16px;
 }
 
 .credit-note__metric span {
   display: block;
-  color: #7c6e62;
-  font-size: 0.78rem;
+  color: var(--paper-muted);
+  font-size: 0.75rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  font-weight: 600;
 }
 
 .credit-note__metric strong {
   display: block;
-  color: #24160f;
+  color: var(--paper-ink);
   font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
   margin-top: 6px;
 }
 
@@ -228,31 +232,31 @@
 }
 
 .credit-note__marker {
-  border-radius: var(--app-radius-pill);
+  border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 700;
   margin: 0;
-  padding: 8px 12px;
+  padding: 6px 12px;
 }
 
 .credit-note__marker--expired {
-  background: var(--app-orange-100);
-  color: var(--app-orange-800);
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .credit-note__marker--voided {
-  background: var(--app-red-100);
-  color: var(--app-red-800);
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .credit-note__terms {
-  border-top: 1px solid #e2d6c7;
+  border-top: 1px solid var(--paper-border);
   margin-top: 18px;
   padding-top: 14px;
 }
 
 .credit-note__terms p {
-  color: #5b524a;
+  color: var(--paper-ink-2);
   line-height: 1.6;
 }
 
@@ -265,6 +269,7 @@
   .credit-note-print-page {
     min-height: auto;
     padding: 0;
+    background: #ffffff;
   }
 
   .screen-controls {
@@ -274,6 +279,8 @@
   .print-state,
   .credit-note {
     max-width: none;
+    border: none;
+    border-radius: 0;
   }
 
   .credit-note {
@@ -283,6 +290,10 @@
     width: 100%;
     box-sizing: border-box;
     font-family: Arial, sans-serif;
+  }
+
+  .credit-note__shop h1 {
+    font-family: Georgia, 'Times New Roman', serif;
   }
 
   .credit-note__header,

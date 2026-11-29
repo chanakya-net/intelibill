@@ -1,7 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { AutoComplete } from 'primeng/autocomplete';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BatchSearchBarComponent } from './batch-search-bar.component';
@@ -11,6 +9,7 @@ describe('BatchSearchBarComponent', () => {
     TestBed.resetTestingModule();
     vi.unstubAllGlobals();
   });
+
   it('scanner_enter_only_searches and prevents the enclosing form default', async () => {
     TestBed.configureTestingModule({
       imports: [
@@ -39,11 +38,6 @@ describe('BatchSearchBarComponent', () => {
   });
 
   it('keeps autocomplete selection as the only Enter intent when an option is focused', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
     TestBed.configureTestingModule({
       imports: [
         BatchSearchBarComponent,
@@ -59,8 +53,7 @@ describe('BatchSearchBarComponent', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     input.focus();
-    // The suggestions already loaded; opening that public widget state avoids a debounce/network fake.
-    fixture.debugElement.query(By.directive(AutoComplete)).componentInstance.show();
+    fixture.componentInstance.openSuggestions();
     input.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'ArrowDown',
@@ -71,15 +64,6 @@ describe('BatchSearchBarComponent', () => {
     );
     fixture.detectChanges();
     await fixture.whenStable();
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'ArrowDown',
-        code: 'ArrowDown',
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-    fixture.detectChanges();
     input.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'Enter',
@@ -94,11 +78,6 @@ describe('BatchSearchBarComponent', () => {
   });
 
   it('searches on Enter when suggestions are open with no focused choice', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
     TestBed.configureTestingModule({
       imports: [
         BatchSearchBarComponent,
@@ -114,7 +93,7 @@ describe('BatchSearchBarComponent', () => {
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     await fixture.whenStable();
     input.focus();
-    fixture.debugElement.query(By.directive(AutoComplete)).componentInstance.show();
+    fixture.componentInstance.openSuggestions();
     fixture.detectChanges();
     await fixture.whenStable();
     input.dispatchEvent(
@@ -127,6 +106,7 @@ describe('BatchSearchBarComponent', () => {
     );
     expect(searches).toEqual(['milk']);
   });
+
   it('scanner Enter reads the current native value while the parent input still has the previous query', () => {
     TestBed.configureTestingModule({
       imports: [
@@ -153,11 +133,6 @@ describe('BatchSearchBarComponent', () => {
   });
 
   it('cancels the real input debounce across Enter and picker close without reopening empty suggestions', async () => {
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
     TestBed.configureTestingModule({
       imports: [
         BatchSearchBarComponent,
@@ -168,13 +143,12 @@ describe('BatchSearchBarComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
-    const widget = fixture.debugElement.query(By.directive(AutoComplete))
-      .componentInstance as AutoComplete;
+    const component = fixture.componentInstance;
     const filters = vi.fn();
     const searches = vi.fn();
-    fixture.componentInstance.suggestionFilter.subscribe(filters);
-    fixture.componentInstance.search.subscribe(searches);
-    fixture.componentInstance.searchTermChanged.subscribe((value) =>
+    component.suggestionFilter.subscribe(filters);
+    component.search.subscribe(searches);
+    component.searchTermChanged.subscribe((value) =>
       fixture.componentRef.setInput('searchTerm', value),
     );
     vi.useFakeTimers();
@@ -183,7 +157,7 @@ describe('BatchSearchBarComponent', () => {
       input.value = 'A11Y';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges();
-      expect(widget.searchTimeout).toBeDefined();
+      expect(component.hasPendingDebounce).toBe(true);
       input.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'Enter',
@@ -193,10 +167,10 @@ describe('BatchSearchBarComponent', () => {
         }),
       );
       expect(searches).toHaveBeenCalledExactlyOnceWith('A11Y');
-      expect(widget.searchTimeout).toBeUndefined();
+      expect(component.hasPendingDebounce).toBe(false);
       fixture.componentRef.setInput('pickerOpen', true);
       fixture.detectChanges();
-      await vi.advanceTimersByTimeAsync(widget.delay + 1);
+      await vi.advanceTimersByTimeAsync(component.debounceMs + 1);
       fixture.detectChanges();
       fixture.componentRef.setInput('searchTerm', '');
       fixture.componentRef.setInput('searchSuggestions', []);
@@ -205,18 +179,17 @@ describe('BatchSearchBarComponent', () => {
       await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
       expect(filters).not.toHaveBeenCalled();
-      expect(widget.loading).toBe(false);
       expect(input.value).toBe('');
       expect(input.getAttribute('aria-expanded')).toBe('false');
-      expect(widget.overlayVisible).toBe(false);
-      expect(document.querySelector('.p-autocomplete-overlay')).toBeNull();
+      expect(component.isPanelVisible).toBe(false);
+      expect(document.querySelector('[role="listbox"]')).toBeNull();
     } finally {
       fixture.destroy();
       vi.useRealTimers();
     }
   });
 
-  it('clears widget loading when an independent completion arrives while the picker is open', () => {
+  it('ignores completion requests while the picker is open', () => {
     TestBed.configureTestingModule({
       imports: [
         BatchSearchBarComponent,
@@ -226,13 +199,10 @@ describe('BatchSearchBarComponent', () => {
     const fixture = TestBed.createComponent(BatchSearchBarComponent);
     fixture.componentRef.setInput('pickerOpen', true);
     fixture.detectChanges();
-    const widget = fixture.debugElement.query(By.directive(AutoComplete))
-      .componentInstance as AutoComplete;
     const filter = vi.fn();
     fixture.componentInstance.suggestionFilter.subscribe(filter);
-    widget.loading = true;
-    fixture.componentInstance.onComplete({ query: 'late' } as never);
-    expect(widget.loading).toBe(false);
+    fixture.componentInstance.onComplete({ query: 'late' });
+    expect(fixture.componentInstance.isPanelVisible).toBe(false);
     expect(filter).not.toHaveBeenCalled();
   });
 
@@ -304,7 +274,7 @@ describe('BatchSearchBarComponent', () => {
     const spy = vi.fn();
 
     component.suggestionFilter.subscribe(spy);
-    component.onComplete({ query: 'milk' } as never);
+    component.onComplete({ query: 'milk' });
 
     expect(spy).toHaveBeenCalledWith('milk');
   });

@@ -1,52 +1,94 @@
 <div class="batch-search-bar">
   <div class="batch-search-input">
-    <label class="text-xs text-slate-500" [for]="searchInputId">{{
-      'inventory.searchPlaceholder' | transloco
-    }}</label>
-    <p-autocomplete
-      [inputId]="searchInputId"
-      [emptyMessage]="'common.noResults' | transloco"
-      [ngModel]="searchTerm"
-      (ngModelChange)="onSearchTermChanged($event)"
-      [suggestions]="pickerOpen ? [] : searchSuggestions"
-      (completeMethod)="onComplete($event)"
-      (onSelect)="onSuggestionSelected($event.value, $event.originalEvent)"
-      [placeholder]="'inventory.searchPlaceholder' | transloco"
-      appendTo="body"
-      [fluid]="true"
-      (keydown.enter)="onEnterKey($event)"
-    ></p-autocomplete>
+    <div class="batch-search-label-row">
+      <label class="ib-label batch-search-label" [for]="searchInputId">
+        {{ 'inventory.searchPlaceholder' | transloco }}
+      </label>
+      <ib-kbd keys="/" />
+    </div>
+    <div class="batch-combobox">
+      <input
+        #searchInput
+        type="text"
+        class="ib-input"
+        [id]="searchInputId"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="isPanelVisible ? 'true' : 'false'"
+        [attr.aria-controls]="listboxId"
+        [attr.aria-activedescendant]="activeOptionId()"
+        autocomplete="off"
+        [ngModel]="searchTerm"
+        (ngModelChange)="onSearchTermChanged($event)"
+        [placeholder]="'inventory.searchPlaceholder' | transloco"
+        (keydown)="onInputKeydown($event)"
+        (blur)="onInputBlur()"
+      />
+      @if (isPanelVisible) {
+        <div [id]="listboxId" role="listbox" class="batch-combobox__panel">
+          @if (visibleSuggestions.length > 0) {
+            @for (suggestion of visibleSuggestions; track suggestion; let i = $index) {
+              <button
+                type="button"
+                role="option"
+                [id]="optionId(i)"
+                class="batch-combobox__option"
+                [class.batch-combobox__option--active]="activeIndex() === i"
+                [attr.aria-selected]="activeIndex() === i ? 'true' : 'false'"
+                (mousedown)="$event.preventDefault()"
+                (click)="onSuggestionSelected(suggestion)"
+              >
+                {{ suggestion }}
+              </button>
+            }
+          } @else {
+            <div class="batch-combobox__empty" role="status">
+              {{ 'common.noResults' | transloco }}
+            </div>
+          }
+        </div>
+      }
+    </div>
   </div>
 
   <div class="batch-search-actions">
-    <p-button
+    <button
       type="button"
-      icon="pi pi-camera"
-      severity="secondary"
-      [text]="true"
-      [ariaLabel]="'inventory.openScanner' | transloco"
+      ibButton
+      variant="outline"
+      size="icon"
+      [attr.aria-label]="'inventory.openScanner' | transloco"
       (click)="openScanner()"
-    />
+    >
+      <svg lucideCamera [size]="18" aria-hidden="true" />
+    </button>
 
-    <p-button
-      [label]="'sales.newSale.search' | transloco"
-      icon="pi pi-search"
-      (click)="emitSearch()"
-      [disabled]="loading"
-    />
-
-    <p-button
+    <button
       type="button"
-      [label]="'sales.newSale.openPicker' | transloco"
-      icon="pi pi-box"
+      ibButton
+      variant="primary"
+      [disabled]="loading"
+      (click)="emitSearch()"
+    >
+      <svg lucideSearch [size]="16" aria-hidden="true" />
+      <span>{{ 'sales.newSale.search' | transloco }}</span>
+    </button>
+
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
       (click)="onOpenPicker()"
-    />
+    >
+      <svg lucidePackage [size]="16" aria-hidden="true" />
+      <span>{{ 'sales.newSale.openPicker' | transloco }}</span>
+    </button>
   </div>
 </div>
 
 @if (loading) {
-  <div class="flex items-center gap-2 mt-3 text-sm text-slate-500">
-    <p-progressSpinner styleClass="h-4 w-4" strokeWidth="6" />
+  <div class="batch-search-loading" role="status" aria-live="polite">
+    <span class="ib-spinner" aria-hidden="true"></span>
     <span>{{ 'sales.newSale.searching' | transloco }}</span>
   </div>
 }

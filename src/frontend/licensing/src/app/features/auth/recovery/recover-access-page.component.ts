@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize } from 'rxjs';
 import { AdminSessionService } from '../admin-session.service';
 import { AdminRecoveryApi, type RecoveryProof } from './admin-recovery-api.service';
@@ -24,7 +24,7 @@ const messages: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'adm-recover-access-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, RouterLink],
   templateUrl: './recover-access-page.component.html',
   styleUrl: '../../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,6 +1,6 @@
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ describe('SaleConfirmationDialogComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(
-      fixture.nativeElement.querySelector('[role="dialog"]')?.contains(document.activeElement),
+      document.querySelector('[role="dialog"]')?.contains(document.activeElement),
     ).toBe(true);
     opener.remove();
     fixture.componentRef.setInput('visible', false);
@@ -72,7 +72,7 @@ describe('SaleConfirmationDialogComponent', () => {
     fixture.componentInstance.saleResult = sale;
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
+    const text = document.body.textContent ?? '';
     expect(text).toContain('INV-001');
     expect(text).toContain('120.00');
   });
@@ -101,7 +101,7 @@ describe('SaleConfirmationDialogComponent', () => {
     };
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
+    const text = document.body.textContent ?? '';
     expect(text).toContain('Credit Note Settlement');
     expect(text).toContain('₹25.00');
     expect(text).toContain('Credit Note Codes');
@@ -154,8 +154,8 @@ describe('SaleConfirmationDialogComponent', () => {
     fixture.componentInstance.saleResult = { ...sale, isOffline: true };
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
-    const icon = fixture.nativeElement.querySelector('i') as HTMLElement;
+    const text = document.body.textContent ?? '';
+    const icon = document.querySelector('[role="dialog"] i') as HTMLElement;
     expect(text).toContain('sales.newSale.offline.confirmation.queued');
     expect(text).toContain('sales.newSale.offline.confirmation.description');
     expect(icon.className).toContain('pi-clock');

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BatchDraftStateService } from '../../services/batch-draft-state.service';
@@ -171,7 +171,7 @@ describe('BatchSaveResultsComponent', () => {
     const printed: any[] = [];
     component.printSuccessfulRows.subscribe((value) => printed.push(...value));
 
-    const printButton = fixture.debugElement.query(By.css('.table-actions button[icon=\"pi pi-print\"]'));
+    const printButton = fixture.debugElement.query(By.css('.table-actions button[data-testid="print-successful-rows"]'));
     expect(printButton).not.toBeNull();
     printButton.triggerEventHandler('click');
 

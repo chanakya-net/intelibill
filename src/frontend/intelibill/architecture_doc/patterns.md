@@ -53,3 +53,26 @@ Auth and loading concerns are cross-cutting and wired once in `app.config.ts`.
 - Applied in: `src/frontend/intelibill/src/app/app.routes.ts`
 
 **Convention:** Apply `authGuard` at the shell route level, not on individual leaf routes.
+
+---
+
+### 6. Spartan/UI Brain + Bazaar Ledger Helm UI Primitives
+
+Interactive UI primitives follow the **Spartan/UI (`@spartan-ng/brain` 1.11) + Bazaar Ledger Helm (`@intelibill/ui`) + `@angular/cdk` 22.3 + Tailwind CSS 4.3** architecture.
+
+| Spartan Brain Primitive | Backing / Usage |
+|---|---|
+| `BrnButton` | `@intelibill/ui` `IbButtonDirective` (`hostDirectives`) |
+| `BrnDialog` | `@intelibill/ui` `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbCommandPaletteComponent` |
+| `BrnAlertDialog` | `@intelibill/ui` `IbConfirmHostComponent` / `IbConfirmService` |
+| `BrnCommand` | `@intelibill/ui` `IbCommandPaletteComponent` |
+| `BrnToggleGroup` | `@intelibill/ui` `IbSegmentedControlComponent` |
+| `BrnCollapsible` | `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (collapsible batch details) |
+| `BrnSheet` | `MobileNavComponent` (mobile navigation drawer) |
+| `BrnPopover` | `ShellComponent` (active shop switcher), `SidebarProfileMenuComponent` (profile/language menu), `SalesExportToolbarComponent` (export menu) |
+| `BrnTabs` | `PhoneVerificationPageComponent` (verification method tabs) |
+
+**Convention:**
+- Prefer `@intelibill/ui` Helm components (`ibButton`, `<ib-dialog>`, `<ib-confirm-host>`, `<ib-segmented-control>`, `<ib-command-palette>`) whenever a shared primitive exists.
+- For app-specific drawers, popovers, collapsibles, and tabs, import the exact standalone directives directly from `@spartan-ng/brain/<entry>` (e.g., `@spartan-ng/brain/sheet`, `@spartan-ng/brain/popover`, `@spartan-ng/brain/collapsible`, `@spartan-ng/brain/tabs`) so Angular AOT resolves every symbol without unused-import warnings.
+- Style portaled overlay panes (`.cdk-overlay-pane` for `BrnDialog`, `BrnAlertDialog`, `BrnSheet`, `BrnPopover`) in global `@layer ib-kit` stylesheets (`ib-overlays.css` or shell/app global CSS) using `--ib-*` tokens so Light and Dark themes remain consistent outside component view encapsulation.
