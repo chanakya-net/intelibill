@@ -139,6 +139,16 @@ the owner, and ownership transfer commits only when the owner change succeeds; t
 invitation from revision 1 to 2 and writes the manager row it names from the same values. Every entitlement
 head writer advances `revision = revision + 1` in one statement.
 
+Coverage, slot and affiliation rules live in the writers, not in triggers. Affiliation delivery
+(`ShopAffiliationStore.ApplyAsync`) takes the billing-account lock, then requires the recorded request inside its
+window, its refund boundary and, for a term, one that is current, has a free slot, is not under a scheduled
+cancellation and was not created by a payment, a trial or a complimentary grant (those belong to the shops they
+name; the request answers `Billing.AffiliationConflict` for them); a refused selection is stored as **Needs review**.
+A slot request takes the account lock and then the shop's coverage lock (`'g' || shop_id`) before judging the paid
+term, cancellation revision and shop eligibility; the owner's consent repeats those checks and the free-slot check
+under the same locks before it applies. The exception, approval, replacement and transfer proposal writers name the
+state each update leaves and write each consent, revoke, consume and abort event once, while it is still null.
+
 ### Catalogue (`Catalogue`)
 
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.

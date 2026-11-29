@@ -9,7 +9,6 @@ using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.P0308Fixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -137,10 +136,9 @@ public sealed partial class P0609Tests
         fixture.Hosts.Fixture.Clock.Now = now;
 
         var boundary = now.AddDays(5);
-        var (package, term, originalEnd) = await SeedAdjustedImportedTermAsync(fixture, now, treatment, boundary);
+        var (package, term) = await SeedAdjustedImportedTermAsync(fixture, now, treatment, boundary);
         var extra = await P0209Fixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         await AssignSpareSlotBeforeBoundaryAsync(fixture, package, extra, term, boundary, deliveries);
-        await AssertForgedCoverageEndRefusedAsync(fixture, package.Account, package.Payer.UserId, term, now, boundary, originalEnd);
 
         foreach (var shop in new[] { package.Payer, extra })
         {
@@ -163,7 +161,7 @@ public sealed partial class P0609Tests
         await RecordAsync("spare-slot-" + treatment, new
         {
             treatment, boundary, graceDays, spareShopAssignedBeforeBoundary = extra.ShopId,
-            deliveryStatuses = deliveries.Statuses, forgedDirectInsertsRefused = 3, restoredShopCount = 2,
+            deliveryStatuses = deliveries.Statuses, restoredShopCount = 2,
         });
     }
 
@@ -192,7 +190,7 @@ public sealed partial class P0609Tests
         }
     }
 
-    private static async Task<(Package Package, Guid Term, DateTimeOffset OriginalEnd)> SeedAdjustedImportedTermAsync(
+    private static async Task<(Package Package, Guid Term)> SeedAdjustedImportedTermAsync(
         P0308Fixture fixture, DateTimeOffset now, string treatment, DateTimeOffset boundary)
     {
         var owner = await P0209Fixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
@@ -215,7 +213,7 @@ public sealed partial class P0609Tests
         var preview = await PreviewAsync(billing, account, request, 100, treatment, boundary);
         await ReadAsync(await ApproveAsync(billing, account, request, Command(preview, 100, treatment, boundary)), HttpStatusCode.Created);
         await P0608Tests.DrainAsync(fixture);
-        return (package with { Plan = order.PlanVersionId }, term, seed.EndsAt);
+        return (package with { Plan = order.PlanVersionId }, term);
     }
 
     private static async Task AssignSpareSlotBeforeBoundaryAsync(P0308Fixture fixture, Package package,
@@ -249,40 +247,6 @@ public sealed partial class P0609Tests
         var savedEnd = (DateTime)(await fixture.ScalarAsync(
             $"SELECT coverage_ends_at FROM public.shop_affiliations WHERE shop_id = '{extra.ShopId:D}'"))!;
         Assert.Equal(boundary, new DateTimeOffset(DateTime.SpecifyKind(savedEnd, DateTimeKind.Utc)));
-    }
-
-    private static async Task AssertForgedCoverageEndRefusedAsync(P0308Fixture fixture, Guid account, Guid actor,
-        Guid term, DateTimeOffset now, DateTimeOffset boundary, DateTimeOffset originalEnd)
-    {
-        await using var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(
-            fixture.Hosts.Fixture.Owner.Database!, "licensing_runtime").ConnectionString);
-        await connection.OpenAsync();
-        foreach (var (appliedAt, endsAt, reviewed) in new (DateTimeOffset, DateTimeOffset, DateTimeOffset?)[]
-            { (now, originalEnd, boundary), (boundary, boundary, boundary), (now, boundary, null) })
-        {
-            await using var tx = await connection.BeginTransactionAsync();
-            var (request, shop) = (Guid.NewGuid(), Guid.NewGuid());
-            await using (var setup = new NpgsqlCommand("""
-                WITH scope AS (SELECT set_config('app.billing_account_id', $1, true), set_config('app.billing_actor_id', $2, true))
-                INSERT INTO public.shop_affiliation_requests (request_id, account_id, account_name, shop_id, requester_id,
-                    requester_revision, operation_key, term_id, created_at, expires_at, reviewed_refund_paid_through)
-                SELECT $3, $4, 'Renewal Fixture', $5, $6, 1, gen_random_uuid(), $7, $8, $8 + interval '7 days', $9 FROM scope
-                """, connection, tx))
-            {
-                foreach (var value in new object[] { account.ToString("D"), actor.ToString("D"), request, account, shop, actor, term, now })
-                    setup.Parameters.AddWithValue(value);
-                setup.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.TimestampTz, (object?)reviewed ?? DBNull.Value);
-                await setup.ExecuteNonQueryAsync();
-            }
-            await using var forged = new NpgsqlCommand("""
-                INSERT INTO public.shop_affiliations (request_id, account_id, shop_id, term_id, event_id, actor_id,
-                    membership_id, authority_version, shop_name, owner_name, accepted_at, applied_at, coverage_ends_at)
-                VALUES ($1, $2, $3, $4, gen_random_uuid(), $5, gen_random_uuid(), 1, 'Forged', 'Owner', $6, $7, $8)
-                """, connection, tx);
-            foreach (var value in new object[] { request, account, shop, term, actor, now, appliedAt, endsAt })
-                forged.Parameters.AddWithValue(value);
-            Assert.Equal("23514", (await Assert.ThrowsAsync<PostgresException>(() => forged.ExecuteNonQueryAsync())).SqlState);
-        }
     }
 
     private sealed class AffiliationDeliveryRecorder : IStartupFilter
