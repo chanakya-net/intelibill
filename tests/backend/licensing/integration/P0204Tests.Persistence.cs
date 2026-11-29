@@ -75,9 +75,6 @@ public sealed partial class P0204Tests
         var removal = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(bootstrap,
             "UPDATE billing_ownership_acceptances SET effective_at = now()"));
         Assert.Equal("55000", removal.SqlState);
-        var zeroOwners = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(bootstrap,
-            "UPDATE billing_account_members SET role = 2 WHERE role = 1"));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, zeroOwners.SqlState);
         Assert.Equal(0L, await LicensingPostgreSqlFixture.ReadScalarAsync(host.Fixture.Runtime,
             "SELECT count(*) FROM billing_ownership_acceptances"));
     }

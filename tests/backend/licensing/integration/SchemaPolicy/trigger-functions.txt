@@ -2,10 +2,7 @@
 # that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
 # or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
 # evidence-only trigger, and say why in the PR.
-public.check_billing_active_owner
-public.check_billing_invitation_grant
 public.guard_billing_document_supersession
-public.guard_billing_invitation_transition
 public.guard_capacity_increase
 public.guard_capacity_quote
 public.guard_capacity_quote_shop
@@ -20,7 +17,6 @@ public.guard_coverage_exception
 public.guard_coverage_exception_approval
 public.guard_coverage_replacement
 public.guard_coverage_transfer_proposal
-public.guard_entitlement_source_revision
 public.guard_paid_fresh_start
 public.guard_paid_slot_handoff
 public.guard_payment_fulfilment_renewal
@@ -59,7 +55,6 @@ public.require_checkout_shop_seal
 public.require_checkout_trial_sources
 public.require_complete_complimentary_grant
 public.require_complete_payment_fulfilment
-public.require_recovery_enrollment
 public.require_reduction_preview_seal
 public.require_refund_access_decision
 public.require_scheduled_reduction_seal
