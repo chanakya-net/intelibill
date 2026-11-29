@@ -107,9 +107,7 @@ persisted administrator, grant and (where required) recent MFA inside the transa
   `/api/admin/sessions` lists and revokes device sessions; `/api/admin/auth/sign-out` ends the current one.
 - **Recovery**: anonymous `/api/admin/auth/recovery/{code,reset,continue}` plus a reviewed reset at
   `/api/admin/recovery/resets` behind the `ProviderRecoveryReview` policy
-  ([licensing-admin-recovery](../../../../docs/licensing-admin-recovery.md)). Once an administrator has a
-  recovery record, only recovery issues their enrollment credential: bootstrap resume refuses them under
-  the administrator row lock (`BootstrapStore.LockPendingOwnerAsync`).
+  ([licensing-admin-recovery](../../../../docs/licensing-admin-recovery.md)).
 - **Capabilities**: `AdminCapability` flags `Support`, `Billing`, `LicensingManager`,
   `SecurityAdministrator`, `PlatformOwner`, managed through `/api/admin/users`. `PlatformOwner` additionally
   yields the `admin.access.manage`, `admin.invitations.manage`, `admin.audit.identity.read` and
@@ -132,51 +130,25 @@ transfer. Shops are affiliated to an account after the shop owner's decision arr
 API. Coverage operations assign unused slots, schedule replacements, request and review replacement
 exceptions, and transfer coverage between accounts (customer request, shop consents, provider approval).
 
-Membership rules run in C# under the billing-account lock (`BillingAccountLock`): an account is created
-with its only owner in one transaction (`BillingAccount.Create`, `BillingAccountStore`), removal refuses
-the owner, and ownership transfer commits only when the owner change succeeds; the unique index
-`ux_billing_account_members_active_owner` keeps at most one active owner. Invitation acceptance moves the
-invitation from revision 1 to 2 and writes the manager row it names from the same values. Every entitlement
-head writer advances `revision = revision + 1` in one statement.
-
-Coverage, slot and affiliation rules live in the writers, not in triggers. Affiliation delivery
-(`ShopAffiliationStore.ApplyAsync`) takes the billing-account lock, then requires the recorded request inside its
-window, its refund boundary and, for a term, one that is current, has a free slot, is not under a scheduled
-cancellation and was not created by a payment, a trial or a complimentary grant (those belong to the shops they
-name; the request answers `Billing.AffiliationConflict` for them); a refused selection is stored as **Needs review**.
-A slot request takes the account lock and then the shop's coverage lock (`'g' || shop_id`) before judging the paid
-term, cancellation revision and shop eligibility; the owner's consent repeats those checks and the free-slot check
-under the same locks before it applies. The exception, approval, replacement and transfer proposal writers name the
-state each update leaves and write each consent, revoke, consume and abort event once, while it is still null.
+Membership, coverage, slot and affiliation rules run in the application writers under the billing-account
+lock, plus the shop's coverage lock when a shop is involved. The database backs them only with keys and
+constraints (for example at most one active owner per account).
 
 ### Catalogue (`Catalogue`)
 
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.
 Operations are keyed by an operation key and can be re-read (`/api/admin/catalogue/operations/{key}`,
 `/catalogue/history`). The merchant side reads the published catalogue through the delegated surface.
-`PlanVersion` and `TrialPolicyVersion` own the lifecycle (Draft to Published to Retired, one revision per
-change, never dated earlier than the last), build a successor from its published source, and build the
-publication and retirement evidence from the version itself. The publish and retire handlers write a
-public plan's offer and its withdrawal, and retire a predecessor only for the successor they publish, all
-under the catalogue fences (`catalogue:plan:{id}`, `catalogue:trial`, `catalogue:operation:…`). The
-database keeps only `refuse_catalogue_evidence_loss`, which refuses deleting versions and changing or
-deleting plans, draft changes, preparations, publications, offers, retirements and withdrawals.
+`PlanVersion` and `TrialPolicyVersion` own the version lifecycle (Draft, Published, Retired). The publish and
+retire handlers write the evidence under catalogue fences; the database only refuses loss of catalogue evidence.
 
 ### Trials, grants and status (`Trials`, `Grants`, `Status`)
 
 - Shop trials start from the merchant side (owner consent delivery); provider trial extensions go through
   `/api/admin/accounts/{account}/…` with preview and operation-key recovery.
 - Complimentary grants are provider-issued access (preview, create, recover by operation key).
-- Trial and grant rules live in the handlers, not in triggers, after the billing-account lock
-  (`'b' || account_id`). `StartTrialHandler` refuses a shop that appears in any paid fulfilment
-  (`CoverageExists`). `ExtendTrialHandler` also takes the shop's trial lock (`'t' || shop_id`, shared with trial
-  delivery) and extends only the account's own unconverted trial of a shop affiliated outside a paid term, from
-  its current end at the next version (`TrialExtension.NotEligible` once a fulfilment converted it). Both grant
-  writers (`GrantComplimentaryAccessHandler` and the courtesy-bridge consume receipt) take each named shop's
-  coverage lock (`'g' || shop_id`, shop order) and apply `ComplimentaryGrantShopPolicy`: still affiliated through
-  the frozen request, no overlapping complimentary window, no other in-flight courtesy bridge (`Grant.Overlap`).
-  Deferrable foreign keys require each extension's and grant's receipt, and a receipt naming a payment order its
-  service restoration adjustment, by commit.
+- Trial, extension and grant eligibility is checked in the handlers under the billing-account lock, with the
+  shop's trial or coverage lock where a shop is named.
 - Status: `SubscriptionAccessPolicy` projects `SubscriptionAccessFacts` (basis `Paid`, `Trial`,
   `Complimentary`, `Temporary`, `Transition`) to a `SubscriptionAccessState` (`PendingActivation`,
   `Scheduled`, `Active`, `Grace`, `Expired`, `Suspended`, `EvidenceIncomplete`, `NeedsReview`). Status
@@ -188,46 +160,16 @@ Capacity change quotes and paid capacity increases, scheduled capacity reduction
 and its withdrawal, provider suspensions and releases, shop and account closure proposals with owner
 consent, and reviewed reopening.
 
-Suspension, release and reopening sequencing lives in the handlers, not in triggers, and runs after they
-take the billing-account lock (`'b' || account_id`). `SuspendAccessHandler` saves the next version of a
-scope only when the operator previewed that version and the scope has no active suspension;
-`ReleaseSuspensionHandler` releases an unreleased suspension at its next version, no earlier than it was
-recorded; `ReviewReopeningHandler` reopens an active closure target of the current affiliation at the next
-shop closure version, with owner consent given after the closure. The stores write each prior revision from
-the current entitlement head, and a reopening's `opens_shop` from the shop's other active closures, in the
-insert. Losers answer `Suspension.VersionConflict` or `Reopening.AlreadyReopened`; unique keys on scope
-version, released restriction and reopened closure target back this up.
-
-Capacity change and cancellation rules also live in the writers, not in triggers, under the same lock. A
-quote, reduction preview or schedule is checked against the source its header, snapshot and shop rows are
-written from (`CapacityChangeQuoteEvidence`, `CapacityReductionEvidence`: shop count and hash, current
-capacity and paid interval, unsuperseded term; a schedule also carries its unexpired preview and retains
-shops whose live members fit the target allowance). Each shop is written only while still affiliated under
-the request and name the source read; a refusal answers the quote's or reduction's `SourceChanged` code and
-commits nothing. Shop rows must name their header's replay id at commit (deferrable foreign keys
-`capacity_change_quote_shops_quote_replay_fkey`, `capacity_reduction_preview_shops_preview_replay_fkey`,
-`scheduled_capacity_reduction_shops_schedule_replay_fkey`). `ScheduledReductionLifecycle` owns the
-forward-only reduction states; every update names its move and is guarded (order and payment set once,
-rising resolution generation, `Applied` only with its consume command and successor term). A capacity
-increase is funded from its payable quote at the order's amount and decided only while `Pending`.
-Cancellations need an unrenewed priced paid term ending at the change (`SubscriptionCancellationEvidence`);
-shops are frozen only from the current cancellation scope, a withdrawal copies the scheduled change it
-directly follows, and the receipt names a live Owner or Manager. Refusals answer
-`Billing.CancellationConflict`.
+Suspension, release, reopening, capacity change and cancellation rules run in their handlers and stores under
+the billing-account lock. `ScheduledReductionLifecycle` owns the scheduled reduction states, and
+`CapacityChangeQuoteEvidence`, `CapacityReductionEvidence` and `SubscriptionCancellationEvidence` check each
+change against the source it was quoted from. Unique keys and deferrable foreign keys back the sequencing.
 
 ### Payments, refunds and documents (`Payments`, `Refunds`, `Documents`)
 
 - **Checkout**: quote-based orders (`CheckoutQuotePolicy`, 15-minute quote lifetime), acceptance, then a
-  payment attempt pinned to one provider configuration. The order rules live in the writers, not in
-  triggers, under the billing-account lock. A first purchase, renewal, capacity increase or reduction order is
-  written by `CheckoutOrderStore.SaveAsync` from one quote and its source: `CheckoutOrderEvidence` checks that
-  the shop count and hash name exactly the written shops, the package is final INR, a renewal or increase
-  covers the term's whole effective roster and the fresh-start summary matches the frozen trial sources; each
-  shop is written only while still affiliated under the request the quote read, and each trial source only
-  while it is the shop's latest revision. A refusal answers `Billing.CheckoutSourceChanged` and commits
-  nothing. Shop rows must name their header's replay id at commit (deferrable foreign key
-  `checkout_order_shops_order_replay_fkey`). An acceptance is written from the live Owner or Manager row,
-  the consumed delegation and the retained quote inside its window.
+  payment attempt pinned to one provider configuration. `CheckoutOrderStore` writes an order from one quote
+  and its source, checked by `CheckoutOrderEvidence`, under the billing-account lock.
 - **Gateways**: `IPaymentGateway` is the provider-neutral port. Adapters: `RazorpayGateway`
   (`Payments/Razorpay`) and `DevelopmentPaymentGateway` (`Payments/Development`, Development/Testing
   only). No SQL transaction is held across a gateway call.
@@ -238,41 +180,15 @@ directly follows, and the receipt names a live Owner or Manager. Refusals answer
   Development/Testing.
 - **Manual payments**: provider-confirmed receipts with protected evidence; unmatched payments go to a
   review queue; immutable payment confirmations are readable by both sides.
-- **Evidence rules** live in the handlers and stores, not in triggers. `StartCheckoutPaymentHandler` builds
-  an attempt only from its accepted, unexpired order and the current provider selection, and
-  `PaymentStore.InsertAttemptAsync` queues it for `PendingPaymentAttemptWorker` in the same transaction
-  (`attempt_queue` policy). A capture funds only its attempt's pin, amount, currency and recorded provider
-  order (`PaymentFulfilmentPolicy.Funds`). Confirmations, manual receipts and review cases are written from
-  their source rows in one statement; a reviewed recovery fulfils the case's own receipt; a provider
-  selection advances the routing revision by exactly one after its audit row. A manual receipt that names a
-  term must be fulfilled for that term in the same transaction (deferrable foreign key
-  `manual_receipt_term_fulfilled`).
-- **Fulfilment rules** live in the writers, not in triggers, all under the billing-account lock. Each paid
-  shop link is written by `PaidShopLinks`, which takes the shop's coverage lock (`'g' || shop_id`, shop
-  order), computes the coverage the link carries (a renewal keeps the prior link, else the slot handoff on
-  the prior roster, else the replacement it applied; a slot consent starts at the applied assignment) and
-  refuses a shop that `PaidShopCoveragePolicy` rules out or another paid coverage overlaps.
-  `PaymentFulfilmentCompletenessPolicy` checks the written fulfilment (price, capacity, shop counts, payment
-  evidence, fresh start, quoted predecessor, continuity, carried or reduced capacity) before anything is
-  published; `PaymentStore.FulfilAsync` answers `Payment.FulfilmentCoverageInvalid`,
-  `Payment.FulfilmentTrialChanged` or `Payment.FulfilmentEvidenceIncomplete` and commits nothing. Converted
-  trials must still match the accepted trial evidence (`PaymentTrialConversionPolicy`); fresh starts and
-  restoration holds copy the account head read under lock. A slot handoff takes both shops' coverage locks
-  and is admitted by `PaidSlotHandoffPolicy`.
-- **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway. The
-  rules live in the handlers and stores, not in triggers. `CreateRefundRequestHandler` builds a request only
-  from the verified payment confirmation it names. `ApproveRefundHandler` holds the billing account fence and
-  then the original payment's receipt lock (`lock_refund_receipt`), checks recent MFA, and takes the next
-  receipt revision, the remaining refundable amount and the funded term's next revision, dates and shops from
-  reads made under those locks. `RefundApprovalStore.SaveAsync` writes the approval, its access decision and,
-  in the same transaction, the settlement work: an applied `refund_applications` row for a manual payment, or
-  a `refund_attempts` row and a `Reserved` `refund_work` row for an online one (insert policies
-  `manual_decision_application`, `approval_attempt`, `attempt_work`). An approval must have its decision at
-  commit (deferrable foreign key `refund_approval_decided`).
+- **Evidence and fulfilment**: handlers and stores build attempts, captures, confirmations and fulfilment from
+  their source rows under the billing-account lock. `PaymentFulfilmentPolicy`, `PaymentFulfilmentCompletenessPolicy`
+  and `PaidShopCoveragePolicy` decide what a payment funds and which shops it covers; a new attempt is queued for
+  `PendingPaymentAttemptWorker` in the transaction that creates it.
+- **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway.
+  `ApproveRefundHandler` approves under the billing-account and receipt locks, and `RefundApprovalStore` writes
+  the approval and its settlement work in one transaction.
 - **Billing documents**: PDF upload, validation (`Application/Documents/Pdf*.cs`), supersession and
-  download. A superseding version names a predecessor of the same account, order, document and kind, one
-  version lower (foreign key `billing_document_predecessor_fkey` over the generated
-  `supersedes_version_number`).
+  download. A superseding version names its immediate predecessor.
 
 ### Offline device observations (`Entitlements`, `Coverage/DevicePermitStatus.cs`)
 
@@ -297,18 +213,10 @@ transfer logic also reads these observations.
   threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
   recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
   Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
-- **Delivery leases** (`NotificationEmailDeliveryPolicy`, Domain): a claim leases a due delivery for 60 seconds
-  (expired lease first, then due retry, then pending); an expired `Sending` lease becomes `Uncertain` and an expired
-  lease at the fifth attempt `Failed`. Only the live lease token moves `Leased` to `Sending`, `Suppressed`, `Failed`
-  or `RetryPending`, and `Sending` to `SmtpAccepted`, `Uncertain`, `Failed` or `RetryPending`; a retry waits
-  `30 s * 2^(attempts-1)` and the fifth attempt fails instead. The policy also picks each history event's reason.
-  `NotificationEmailDeliveryStore` reads a batch of due delivery keys `(id, account_id)` from the read-only
-  `SECURITY DEFINER` `due_notice_email_candidates` (worker scope only, no other column), then for each candidate
-  sets that account in scope and locks it with `FOR UPDATE SKIP LOCKED` if it is still due, moving on when another
-  worker holds it. It updates only while id, account, token, state and live lease still match, and inserts the
-  `notification_email_events` row in the same transaction at the lease clock. The runtime may read, lock, change
-  and record history only with `app.notice_email_worker` and the planner context on and the delivery's billing
-  account in scope, never after an outcome, and records history only for a change its own transaction made.
+- **Delivery leases**: `NotificationEmailDeliveryPolicy` (Domain) owns the lease and delivery state machine
+  (60-second leases, bounded retries with backoff). `NotificationEmailDeliveryStore` claims due deliveries one
+  account at a time with `FOR UPDATE SKIP LOCKED` and records each change with its history event in one
+  transaction.
 
 ### Provider reporting and attention queues (`Reporting`)
 
@@ -364,8 +272,8 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
   (`*Mapping(s).cs`). The EF model covers identity, audit, billing accounts and catalogue tables. Most
   other stores use interpolated SQL through `db.Database` against tables and SQL functions that exist only
   in the migration SQL.
-- **Migrations**: one migration, `20261127074702_Baseline`, runs the embedded `pg_dump` script
-  `Migrations/20261127074702_Baseline.sql` (tables, functions, triggers, row-level security policies,
+- **Migrations**: one migration, `20261129150002_Baseline`, runs the embedded `pg_dump` script
+  `Migrations/20261129150002_Baseline.sql` (tables, functions, triggers, row-level security policies,
   privileges, seed rows). Never edit the script; add new migrations after it. `Down` throws: recreate the
   database instead of reverting.
 - **The API never migrates.** `LicensingDbContextFactory` (design time, bundle and the `bootstrap-admin`
@@ -385,8 +293,7 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
   report or planner entry point that checks its caller, or an RLS helper). `SqlLogicPolicyTests`
   compares every trigger function and SQL function in a migrated database with
   `tests/backend/licensing/integration/SchemaPolicy/*.txt`, so a new one fails the build until it is
-  listed deliberately. Many baseline triggers still hold rules or write rows; they are being moved to C# and
-  removed from those lists one by one. Notice email delivery has moved (see Delivery leases above).
+  listed deliberately.
 - **Lock timeouts**: `AddDatabaseLockTimeouts` from `Shared.Web` (section `DatabaseLocks`).
 - **Outbox**: outbound merchant deliveries use the shared leased HTTP outbox (`LeasedHttpOutbox`,
   `LeasedHttpDeliveryWorker`) on the licensing database.

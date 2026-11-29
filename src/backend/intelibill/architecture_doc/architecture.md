@@ -122,11 +122,8 @@ a verified number at all. A number held by an account with business history that
 refused with `Auth.RecoverySupportRequired`: carriers recycle numbers, so proving one today says
 nothing about having owned that account. A number held as unproved contact information on an
 account with no business history is released to whoever proves it rather than merged into it.
-Business history is `users.requires_operator_recovery`. `User.AddShopMembership` sets it, and every
-path that creates a membership (shop creation, invitation acceptance) goes through it; nothing clears
-it, even after every membership is removed.
-`ApplicationDbContext` never writes it back to false, so saving a whole user that was read before
-another request added a membership keeps the marker.
+Business history is `users.requires_operator_recovery`: `User.AddShopMembership` sets it and nothing
+clears it.
 
 **Delivery.** Codes go into `identity_sms` encrypted with AES-GCM under the shared
 `Identity:OutboxKey`, with the destination as associated data, and `IdentitySmsWorker` delivers them
@@ -1224,7 +1221,7 @@ Till sessions attach recorded external settlement and non-drawer settlement tota
 
 `TillSessions` defaults to `Enabled=false`, `AllowedShopIds=[]`, `MixedTenderEnabled=false`; enablement requires both gate and exact shop. Mixed tender is unsupported. Explicit new evidence with a disabled gate is refused; absent fields retain legacy behavior/hash. Deploy the five migrations and every API/read/write path before a separately approved pilot. All five Down methods refuse schema rollback. See [Till rollout](../../../../docs/till-sessions-rollout.md) for ordered migrations, contracts, verification and operational limits.
 
-`ITillPostingService.AcquireAsync` is called freshly inside the source's transaction after sorted period fences. It locks and reloads the same session used by close, enforces active cashier/manager override and same-day trading, then `AppendAsync` stages immutable source/movement facts without saving. Transaction order is operation receipt → reconciliation case where applicable → sorted posting periods → till/session → customer/supplier → sale/receipt → credit notes → batches/items. Each source owns one save/commit; keyed returns use the coordinator's pre-business-lock hook under the executor's existing transaction. Never reuse an acquired session across commit, rollback or retry: `AppendAsync` refuses (`Till.Forbidden`) a session acquired in another transaction. `TillPostingService` is the only writer of `till_source_records` and `till_movements`, and the database no longer checks that their session is open.
+`ITillPostingService.AcquireAsync` is called freshly inside the source's transaction after sorted period fences. It locks and reloads the same session used by close, enforces active cashier/manager override and same-day trading, then `AppendAsync` stages immutable source/movement facts without saving. Transaction order is operation receipt → reconciliation case where applicable → sorted posting periods → till/session → customer/supplier → sale/receipt → credit notes → batches/items. Each source owns one save/commit; keyed returns use the coordinator's pre-business-lock hook under the executor's existing transaction. Never reuse an acquired session across commit, rollback or retry. `TillPostingService` is the only writer of `till_source_records` and `till_movements`.
 
 `TillPostingContext` freezes session and override reason in each source hash. `TenderLine` conserves known external paid/refund amounts; cash tendered minus change equals applied cash. Store credit and receivable changes are separate totals. `TillSettlementEvidence` declares actual money paid/received or explicitly no physical movement. Customer/supplier receipts produce one signed movement; the supplier's linked expense does not produce a second movement. Expense corrections use MoneyPaid for increased cost and MoneyReceived for decreased cost, with absolute delta tender and inverse signed drawer effect; zero delta requires NoPhysicalMovement, and payment/return voids never infer physical recovery from legacy tender or generic Refund. Cancellation retains its existing capability/eligibility and exact confirmed cash refund. Supplier return credits and purchase receipt reversals have no drawer effect.
 
@@ -1303,25 +1300,16 @@ legacy arrays available. Local verification is documented in
 ## Migration baselines
 
 The product has not shipped, so each database starts from a single migration:
-`20261127074700_Baseline` (merchant) and `20261127074702_Baseline` (licensing). Each runs an
+`20261129150000_Baseline` (merchant) and `20261129150002_Baseline` (licensing). Each runs an
 embedded SQL script next to it, generated from `pg_dump --no-owner --column-inserts` of a
-database built by the former chain (91 merchant and 59 licensing migrations) plus the pre-release removal
-of legacy-only columns, constraints, triggers and functions. The chain's
-policies named the migrating role through `format(..., current_user)`; the script wraps those
-policies so they bind to whichever role applies the baseline (test owner, `id-migrator-dev`, …).
+database built by the former migration chain. Policies that named the migrating role are wrapped so they
+bind to whichever role applies the baseline (test owner, `id-migrator-dev`, …). A database restored from
+the baseline dumps identically to one built by the former chain, apart from PostgreSQL's normal re-deparse
+of CHECK expressions.
 
-Verification before the chain was deleted, on PostgreSQL 17 with a hyphenated migrator role:
-a database migrated by the old chain, round-tripped through the same dump and restore, and a
-database migrated by the new baseline through EF produced byte-identical `pg_dump` output
-(schema, functions, triggers, policies, grants, owners and seed rows). The only differences from
-the un-round-tripped chain are PostgreSQL's normal re-deparse of CHECK and policy expressions on
-restore. The EF model snapshots regenerated byte-identical. The same check was repeated after the legacy cleanup
-(baseline plus a cleanup migration versus the regenerated baseline): zero differences.
-
-Rules from here on: never edit a `*_Baseline.sql` script; add schema changes as new migrations;
-the baselines' `Down` throws, so recreate a database rather than reverting it. A database that
-recorded the former chain in `__EFMigrationsHistory` (for example an existing dev environment)
-must be dropped and recreated before the new migration job runs.
+Never edit a `*_Baseline.sql` script; add schema changes as new migrations. The baselines' `Down` throws,
+so recreate a database rather than reverting it. A database that recorded an earlier chain in
+`__EFMigrationsHistory` must be dropped and recreated.
 
 ## Database logic
 
@@ -1330,48 +1318,14 @@ Business rules, state transitions, locks and writes belong in Domain and Applica
 recorded evidence; a new SQL function may only read. Constraints, RLS policies and grants stay in
 migrations. `SqlLogicPolicyTests` compares every trigger function and SQL function in the migrated
 database with `tests/backend/intelibill/integration/Intelibill.Integration.Tests/SchemaPolicy/*.txt`,
-so a new one fails the build until it is listed deliberately. Every remaining merchant trigger only refuses
-changes to recorded evidence; the rules the baseline triggers used to check or write now live in C#, as below.
+so a new one fails the build until it is listed deliberately.
 
-Licence projection and offline permit rules moved out of triggers in
-`20261129095546_MoveLicenceProjectionTriggersToApplication`:
-
-- `MerchantEntitlementDelivery` writes `last_queued_at` and keeps `next_check_at` at most 55 seconds later.
-- `ShopAffiliationConsentStore` locks the shop and requires the live Owner, the matching earlier grant and no
-  earlier acceptance or revocation.
-- `ShopLicenseState.ActivateEnforcement` sets `EnforcementActivatedAt` once. A new projection starts
-  observe-only, and nothing in the application clears the activation or deletes the row. The database no longer
-  limits activation to the schema owner.
-- `EntitlementProjectionStore` advances a head only to a higher revision. It accepts an earlier stamp only as a
-  signing-time correction through the original, untransferred binding.
-- `OfflineLicencePermitIssuer` refuses a permit (`OfflinePermit.CoverageCutoff`) that would outlast a prepared
-  coverage transfer or a coverage exception cutoff of its grant. It reads the cutoff under the shared licence
-  fence; the cutoff writers hold that fence exclusively.
-
-Identity history moved out of triggers in `20261129101628_MoveIdentityHistoryTriggersToApplication`:
-`User.AddShopMembership` sets `RequiresOperatorRecovery`, and `ApplicationDbContext` never writes it back to
-false (see Identity rules).
-
-The open-session guard on till sources and movements moved out in
-`20261129101656_MoveTillSourceSessionGuardToApplication`: `TillPostingService.AcquireAsync` locks the session
-`FOR NO KEY UPDATE` and reloads it in the posting transaction, and `AppendAsync` stages only for an open session
-acquired in that transaction. The till immutability triggers stay.
-
-The deferred expiry disposition checks moved out in `20261129103730_MoveExpiryDispositionChecksToApplication`.
-`BatchDispositionService` is the only writer of quarantine roots, their children and
-`inventory_batches.quarantined_quantity`, and checks each rule under the batch lock it holds until commit:
-
-- A restoration builds a held line's root from the line and freezes the line on it; `IQuarantineSource.FreezeDisposition`
-  accepts only the line's own original root (same shop, kind, source and line, at most the line quantity; a
-  cancellation line also the same batch). A child copies its root's facts (`BatchDispositionChange.Consume`).
-- A restoration or return-void reversal refuses a movement that is not the held goods' own effect on the batch
-  (`Expiry.DispositionMovementMismatch`); a disposal builds its movement and linked loss adjustment itself.
-- After staging, every quarantine writer requires the batch's quarantined quantity to equal its open holds
-  (`Expiry.QuarantineUnreconciled`). Sales, counts and adjustments never change the quarantined quantity.
-
-`QuarantineReconciliation` in the integration tests reads the whole ledger after every disposition test and
-proves these never diverge. The evidence triggers on dispositions, source lines, disposal adjustments and sale
-expiry decisions stay.
+Rules that triggers used to enforce each have one owner in C#: `MerchantEntitlementDelivery` and
+`EntitlementProjectionStore` (licence projection heads and reconciliation schedule),
+`ShopAffiliationConsentStore` (consent), `ShopLicenseState.ActivateEnforcement` (enforcement activation),
+`OfflineLicencePermitIssuer` (permit coverage cutoffs), `User.AddShopMembership` (operator-recovery marker),
+`TillPostingService` (open-session guard) and `BatchDispositionService` (quarantine roots, children and batch
+quarantine totals, under the batch lock). The evidence triggers stay.
 
 ## Database lock budgets
 
