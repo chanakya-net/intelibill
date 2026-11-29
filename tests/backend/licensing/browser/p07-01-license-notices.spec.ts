@@ -2,21 +2,18 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
-  adminWeb, cfg, createDelayedRouteGate, evidence, inspectBilling, inspectShop,
-  merchantAuthedFetch, merchantWeb, settleFrames, signalHost, signInAdmin, signInMerchant,
+  adminWeb, cfg, closeSession, createDelayedRouteGate, evidence, gotoAndReadResponse, inspectBilling,
+  inspectShop, merchantAuthedFetch, merchantWeb, reloadAndReadResponse, settleFrames, signalHost,
+  signInAdmin, signInMerchant,
 } from './p07-01-notice-fixture';
 
 import { verifyBillingOperatorWithStaleCommercialRace } from './p07-01-provider-preview';
 
 async function verifyStaffOperationalBoundaries(page: Page) {
-  const noticeReplyPromise = page.waitForResponse(
-    (r) => r.url().includes('/api/licensing/shops/') && r.url().endsWith('/notices') && r.request().method() === 'GET',
-  );
-  await page.goto(`${merchantWeb}/`);
-  const noticeReply = await noticeReplyPromise;
-  expect(noticeReply.status()).toBe(200);
-  expect(noticeReply.headers()['cache-control'] ?? '').toContain('no-store');
-  const staffJsonText = await noticeReply.text();
+  const noticeReply = await gotoAndReadResponse(page, `${merchantWeb}/`, '**/api/licensing/shops/*/notices');
+  expect(noticeReply.status).toBe(200);
+  expect(noticeReply.headers['cache-control'] ?? '').toContain('no-store');
+  const staffJsonText = noticeReply.text;
   const staffJson = JSON.parse(staffJsonText);
   expect(staffJson.notices.length).toBe(1);
   expect(staffJsonText).not.toContain('12000');
@@ -36,7 +33,7 @@ async function verifyStaffOperationalBoundaries(page: Page) {
   expect(ariaText).toContain('North Shop');
   expect(ariaText).not.toContain('120');
   await page.screenshot({ path: join(evidence, 'merchant-staff-operational-notice.png'), fullPage: true });
-  return { status: noticeReply.status(), cacheControl: noticeReply.headers()['cache-control'], count: staffJson.notices.length };
+  return { status: noticeReply.status, cacheControl: noticeReply.headers['cache-control'], count: staffJson.notices.length };
 }
 
 async function verifyStaffClockProgression(page: Page) {
@@ -48,11 +45,10 @@ async function verifyStaffClockProgression(page: Page) {
   ];
   for (const step of steps) {
     await signalHost('advance-clock.req', 'advance-clock.ack', step.at);
-    const replyPromise = page.waitForResponse(
-      (r) => r.url().includes(`/api/licensing/shops/${cfg.northShopId}/notices`) && r.request().method() === 'GET',
+    const json = await reloadAndReadResponse<{ notices: Array<{ threshold: string; accessState: string }> }>(
+      page,
+      `**/api/licensing/shops/${cfg.northShopId}/notices**`,
     );
-    await page.reload();
-    const json = await (await replyPromise).json();
     expect(json.notices.length).toBe(1);
     expect(json.notices[0].threshold).toBe(step.threshold);
     expect(json.notices[0].accessState).toBe(step.state);
@@ -121,9 +117,10 @@ async function verifyBillingManagerPartialSuspensionStaleReplyAndRenewal(page: P
 
   // Partial suspension (North suspended, South active): raw commercial JSON & DOM must not promise uninterrupted trading.
   await signalHost('suspend-north.req', 'suspend-north.ack');
-  const suspReply = page.waitForResponse((r) => r.url().includes(`/api/billing/accounts/${cfg.accountA}/notices`));
-  await page.reload();
-  const suspJson = await (await suspReply).json();
+  const suspJson = await reloadAndReadResponse<{ notices: Array<{ paymentDoesNotLiftSuspension: boolean; guidanceCode: string }> }>(
+    page,
+    `**/api/billing/accounts/${cfg.accountA}/notices**`,
+  );
   expect(suspJson.notices.length).toBe(1);
   expect(suspJson.notices[0].paymentDoesNotLiftSuspension).toBe(true);
   expect(suspJson.notices[0].guidanceCode).toBe('PaidRenewalPartialSuspension');
@@ -131,9 +128,11 @@ async function verifyBillingManagerPartialSuspensionStaleReplyAndRenewal(page: P
   await expect(accountNotice).not.toContainText('keep trading uninterrupted');
 
   await signalHost('release-north.req', 'release-north.ack');
-  const relReply = page.waitForResponse((r) => r.url().includes(`/api/billing/accounts/${cfg.accountA}/notices`));
-  await page.reload();
-  expect((await (await relReply).json()).notices[0].paymentDoesNotLiftSuspension).toBe(false);
+  const relJson = await reloadAndReadResponse<{ notices: Array<{ paymentDoesNotLiftSuspension: boolean }> }>(
+    page,
+    `**/api/billing/accounts/${cfg.accountA}/notices**`,
+  );
+  expect(relJson.notices[0].paymentDoesNotLiftSuspension).toBe(false);
 
   // Deterministic delayed commercial Account A response released after SPA navigation away and unauthorized Account B view.
   const commercialGate = await createDelayedRouteGate(page, `**/api/billing/accounts/${cfg.accountA}/notices**`, inspectBilling);
@@ -160,9 +159,12 @@ async function verifyBillingManagerPartialSuspensionStaleReplyAndRenewal(page: P
 
   // Renewal: old predecessor deadline must no longer be presented as current on Account A.
   await signalHost('renew-account-a.req', 'renew-account-a.ack');
-  const postRenew = page.waitForResponse((r) => r.url().includes(`/api/billing/accounts/${cfg.accountA}/notices`));
-  await page.goto(`${merchantWeb}/billing/accounts/${cfg.accountA}/status`);
-  expect((await (await postRenew).json()).notices.length).toBe(0);
+  const postRenew = await gotoAndReadResponse(
+    page,
+    `${merchantWeb}/billing/accounts/${cfg.accountA}/status`,
+    `**/api/billing/accounts/${cfg.accountA}/notices**`,
+  );
+  expect((JSON.parse(postRenew.text) as { notices: unknown[] }).notices.length).toBe(0);
   await expect(page.getByTestId('account-license-notice')).toHaveCount(0);
   return { held, outcome: commercialOutcome, accountBStatus: denied.status, finalNotices: 0 };
 }
@@ -185,7 +187,7 @@ async function verifyStaffSession(browser: Browser) {
       coherentThroughGraceExpiry: true,
     };
   } finally {
-    await staffSession.context.close();
+    await closeSession(staffSession.context);
   }
 }
 
@@ -204,7 +206,7 @@ async function verifyOwnerSession(browser: Browser) {
     expect(deniedAccount).toBe(403);
     return { shopBannerVisible: true, accountReadStatus: deniedAccount };
   } finally {
-    await shopOwnerSession.context.close();
+    await closeSession(shopOwnerSession.context);
   }
 }
 
@@ -225,7 +227,7 @@ async function verifyManagerSession(browser: Browser) {
       accountBReadStatus: deniedAccountB,
     };
   } finally {
-    await managerSession.context.close();
+    await closeSession(managerSession.context);
   }
 }
 
@@ -247,7 +249,7 @@ async function verifyContactSession(browser: Browser) {
     expect(shopStatus).toBe(403);
     return { accountReadStatus: accStatus, shopReadStatus: shopStatus };
   } finally {
-    await contactCtx.close();
+    await closeSession(contactCtx);
   }
 }
 
@@ -255,15 +257,18 @@ async function verifyRetainedStaffSuccessor(browser: Browser) {
   await signalHost('advance-clock.req', 'advance-clock.ack', '2028-03-24T04:30:00Z');
   const staff = await signInMerchant(browser, cfg.staffEmail);
   try {
-    const reply = staff.page.waitForResponse(r => r.url().endsWith(`/shops/${cfg.northShopId}/notices`) && r.status() === 200);
-    await staff.page.reload();
-    expect((await (await reply).json()).notices[0].threshold).toBe('PaidMinus7Days');
+    const reply = await reloadAndReadResponse<{ notices: Array<{ threshold: string }> }>(
+      staff.page,
+      `**/shops/${cfg.northShopId}/notices`,
+      (r) => r.status() === 200,
+    );
+    expect(reply.notices[0].threshold).toBe('PaidMinus7Days');
     const banner = staff.page.getByTestId('shop-license-notice');
     await expect(banner).toContainText('North Shop');
     await expect(banner).toContainText('31 Mar 2028');
     return { threshold: 'PaidMinus7Days', visibleThrough: '2028-03-31' };
   } finally {
-    await staff.context.close();
+    await closeSession(staff.context);
   }
 }
 
@@ -274,9 +279,12 @@ async function verifyEndInOpenTab(browser: Browser, email: string, shopId: strin
     const { page } = trial;
     await page.clock.install();
     const route = `/shops/${shopId}/notices`;
-    const before = page.waitForResponse(r => r.url().endsWith(route) && r.status() === 200);
-    await page.reload();
-    expect((await (await before).json()).notices[0].threshold).toBe(threshold);
+    const before = await reloadAndReadResponse<{ notices: Array<{ threshold: string }> }>(
+      page,
+      `**${route}`,
+      (r) => r.status() === 200,
+    );
+    expect(before.notices[0].threshold).toBe(threshold);
     await expect(page.getByTestId('shop-license-notice-guidance')).toContainText(guidance);
     const at = page.waitForResponse(r => r.url().endsWith(route) && r.status() === 200);
     await signalHost('advance-clock.req', 'advance-clock.ack', end);
@@ -285,7 +293,7 @@ async function verifyEndInOpenTab(browser: Browser, email: string, shopId: strin
     await expect(page.getByTestId('shop-license-notice')).toHaveCount(0);
     return { timerRefreshed: true, finalNotices: 0 };
   } finally {
-    await trial.context.close();
+    await closeSession(trial.context);
   }
 }
 
@@ -314,7 +322,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     await signInAdmin(page, cfg.billingAdminEmail, cfg.billingAdminSeed, cfg.adminTime);
     adminEvidence.billingOperator = await verifyBillingOperatorWithStaleCommercialRace(page);
   } finally {
-    await billingCtx.close();
+    await closeSession(billingCtx);
   }
 
   const supportCtx = await browser.newContext();
@@ -337,7 +345,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     await page.screenshot({ path: join(evidence, 'admin-support-redacted-preview.png'), fullPage: true });
     adminEvidence.supportOperator = { commercialIncluded: false, redactedBannerVisible: true };
   } finally {
-    await supportCtx.close();
+    await closeSession(supportCtx);
   }
 
   const secCtx = await browser.newContext();
@@ -351,7 +359,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     expect(directDenied).toBe(403);
     adminEvidence.securityOnlyOperator = { directReadStatus: directDenied };
   } finally {
-    await secCtx.close();
+    await closeSession(secCtx);
   }
 
   writeFileSync(join(evidence, 'admin-browser-assertions.json'), JSON.stringify(adminEvidence, null, 2));
