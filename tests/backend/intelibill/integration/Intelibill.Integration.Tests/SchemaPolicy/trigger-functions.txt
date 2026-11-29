@@ -2,7 +2,6 @@
 # that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
 # or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
 # evidence-only trigger, and say why in the PR.
-public.bound_entitlement_reconciliation_schedule
 public.expiry_protect_disposal_adjustment
 public.expiry_protect_source_disposition
 public.expiry_reject_revision_mutation
@@ -10,11 +9,6 @@ public.expiry_reject_sale_evidence_mutation
 public.expiry_validate_batch_quarantine
 public.expiry_validate_disposition
 public.expiry_validate_source_disposition
-public.guard_enforcement_activation
-public.guard_license_projection
-public.guard_offline_permit_exception_cutoff
-public.guard_shop_affiliation_consent
-public.guard_transfer_permit
 public.mark_identity_business_access
 public.preserve_identity_business_history
 public.protect_return_settlement_evidence

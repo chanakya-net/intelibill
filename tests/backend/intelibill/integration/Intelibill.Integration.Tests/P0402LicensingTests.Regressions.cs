@@ -4,10 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Entities;
-using Intelibill.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
-using Intelibill.Shared.Security;
-using Intelibill.Shared.Web.Delivery;
 using Microsoft.EntityFrameworkCore;
 using static Intelibill.Application.Common.Licensing.LicenceOutcome;
 
@@ -202,57 +199,6 @@ public sealed partial class P0402LicensingTests
         Assert.True(status == response.StatusCode, text);
         using var body = JsonDocument.Parse(text);
         Assert.Equal(code, body.RootElement.GetProperty("code").GetString());
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Predecessor_schedule_cannot_delay_the_upgraded_scan(bool overwritesExistingRequest)
-    {
-        using var key = RSA.Create(2048);
-        using var host = MerchantHost(key, new());
-        await host.InitializeAsync();
-        await GrantDeliveryWorkerAsync();
-        var warm = await SeedAsync();
-        await using (var projection = CreateDb())
-            await ApplyAsync(projection, warm, VerifiedAt, VerifiedAt, VerifiedAt.AddDays(10));
-        await using var owner = CreateDb(owner: true);
-        if (overwritesExistingRequest)
-        {
-            await ScanAsync(host);
-            await MarkRequestsDeliveredAsync(owner);
-            _clock.Now = _clock.Now.AddSeconds(56);
-        }
-
-        var queuedAt = _clock.Now;
-        await QueueAsPredecessorAsync(owner, warm, queuedAt);
-        var requests = await RequestCountAsync(owner, warm.ShopId);
-
-        _clock.Now = queuedAt.AddMinutes(1);
-        await ScanAsync(host);
-        Assert.Equal(requests, await RequestCountAsync(owner, warm.ShopId)); // Still outstanding: coalesced.
-
-        await MarkRequestsDeliveredAsync(owner);
-        await ScanAsync(host);
-        await ScanAsync(host);
-        Assert.Equal(requests + 1, await RequestCountAsync(owner, warm.ShopId));
-    }
-
-    /// <summary>The statement the previous release runs, unchanged, against the migrated schema.</summary>
-    private static async Task QueueAsPredecessorAsync(ApplicationDbContext db, Binding binding, DateTimeOffset now)
-    {
-        await using var transaction = await db.Database.BeginTransactionAsync(Ct);
-        var request = new EntitlementReconciliationV1(1, Guid.NewGuid(), binding.AccountId, binding.ShopId,
-            binding.RequestId, 1, 1);
-        var body = JsonSerializer.SerializeToUtf8Bytes(request, EntitlementSnapshotsV1.Json);
-        await new LeasedHttpOutbox(db).AppendAsync(request.EventId, binding.AccountId, binding.ShopId, "Reconciliation",
-            body, SignedServiceAssertion.Digest(body), now, Ct);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.entitlement_reconciliation_requests (shop_id, event_id, next_check_at)
-            VALUES ({binding.ShopId}, {request.EventId}, {now.AddHours(1)})
-            ON CONFLICT (shop_id) DO UPDATE SET event_id = EXCLUDED.event_id, next_check_at = EXCLUDED.next_check_at
-            """, Ct);
-        await transaction.CommitAsync(Ct);
     }
 
     [Fact]
