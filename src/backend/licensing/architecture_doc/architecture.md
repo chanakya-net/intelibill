@@ -212,6 +212,9 @@ transfer logic also reads these observations.
   without credentials) claims due jobs with `SKIP LOCKED`, re-verifies recipient authority, scope and
   threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
   recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
+  The shared lock is a session lock pinned from the `Sending` commit until the SMTP reply, so account writers
+  wait for the handoff. Releasing it never fails the delivery: the SMTP reply is still recorded. If the pinned
+  session dies mid-handoff its lock goes with it, and writers can proceed before the reply.
   Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
 - **Delivery leases**: `NotificationEmailDeliveryPolicy` (Domain) owns the lease and delivery state machine
   (60-second leases, bounded retries with backoff). `NotificationEmailDeliveryStore` claims due deliveries one
