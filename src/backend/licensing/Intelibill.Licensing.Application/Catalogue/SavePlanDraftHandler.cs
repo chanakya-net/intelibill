@@ -55,8 +55,7 @@ public sealed class SavePlanDraftHandler(ICatalogueDraftStore store, TimeProvide
         if (source is null || source.Revision != sourceExpectedVersion) return CatalogueErrors.VersionConflict;
         var number = await store.NextPlanVersionNumberAsync(plan.Id, token);
         var now = clock.GetUtcNow();
-        var draft = PlanVersion.Draft(Guid.CreateVersion7(now), plan.Id, number, facts, caller.AdminId, now,
-            source.Source, source.Id, source.Revision);
+        var draft = source.Successor(Guid.CreateVersion7(now), number, facts, caller.AdminId, now);
         store.Add(draft);
         store.Add(CatalogueDraftChange.For(draft));
         return new PlanDraftSaved(CatalogueDraftViews.ToItem(plan, draft), Created: true);
@@ -65,7 +64,7 @@ public sealed class SavePlanDraftHandler(ICatalogueDraftStore store, TimeProvide
     private PlanDraftSaved Create(Guid planId, PlanKind kind, PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
     {
         var plan = Plan.Create(planId, kind, adminId, now);
-        var draft = PlanVersion.Draft(Guid.CreateVersion7(now), planId, 1, facts, adminId, now, approval.DraftSource);
+        var draft = PlanVersion.Draft(Guid.CreateVersion7(now), planId, facts, adminId, now, approval.DraftSource);
         store.Add(plan);
         store.Add(draft);
         store.Add(CatalogueDraftChange.For(draft));

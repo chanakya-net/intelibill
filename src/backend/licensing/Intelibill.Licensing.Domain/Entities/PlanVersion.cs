@@ -2,6 +2,7 @@ namespace Intelibill.Licensing.Domain.Entities;
 
 /// <summary>
 /// One numbered plan version. Draft saves advance the revision, and publication freezes the commercial facts.
+/// Its identity never changes; it moves only Draft to Published to Retired, one revision per change.
 /// </summary>
 public sealed class PlanVersion
 {
@@ -48,10 +49,29 @@ public sealed class PlanVersion
         ExtraShopsOffered, ExtraShopMonthlyPricePaise, ExtraShopAnnualPricePaise, CustomerTermsVersion,
         RefundPolicyVersion, NegotiationReason);
 
-    public static PlanVersion Draft(Guid id, Guid planId, int versionNumber, PlanDraftFacts facts, Guid adminId,
-        DateTimeOffset now, CatalogueSource source = CatalogueSource.Unknown, Guid? sourceVersionId = null, int? sourceExpectedVersion = null)
+    /// <summary>The first version of a new plan.</summary>
+    public static PlanVersion Draft(Guid id, Guid planId, PlanDraftFacts facts, Guid adminId, DateTimeOffset now,
+        CatalogueSource source)
     {
-        var version = new PlanVersion(id, planId, versionNumber, now, adminId) { Source = source, SourceVersionId = sourceVersionId, SourceExpectedVersion = sourceExpectedVersion };
+        var version = new PlanVersion(id, planId, 1, now, adminId) { Source = source };
+        version.Revise(facts, adminId, now);
+        return version;
+    }
+
+    /// <summary>
+    /// A draft that succeeds this published or retired version: same plan and source, a higher number, and the
+    /// source revision it was opened from.
+    /// </summary>
+    public PlanVersion Successor(Guid id, int versionNumber, PlanDraftFacts facts, Guid adminId, DateTimeOffset now)
+    {
+        if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+            throw new InvalidOperationException("A successor retains its published source.");
+        var version = new PlanVersion(id, PlanId, versionNumber, now, adminId)
+        {
+            Source = Source,
+            SourceVersionId = Id,
+            SourceExpectedVersion = Revision,
+        };
         version.Revise(facts, adminId, now);
         return version;
     }
@@ -72,21 +92,50 @@ public sealed class PlanVersion
         CustomerTermsVersion = facts.CustomerTermsVersion;
         RefundPolicyVersion = facts.RefundPolicyVersion;
         NegotiationReason = facts.NegotiationReason;
-        Revision++;
-        UpdatedAt = now;
-        UpdatedByAdminId = adminId;
+        Touch(adminId, now);
     }
 
-    public void Publish(Guid adminId, DateTimeOffset now) =>
-        Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, adminId, now);
+    /// <summary>
+    /// Publish the draft confirmed by <paramref name="prepared"/> with the published trial policy it names, and
+    /// return the confirmation evidence (same administrator, same instant) to store with it.
+    /// </summary>
+    public CataloguePublication Publish(CataloguePreparation prepared, TrialPolicyVersion trial, DateTimeOffset now)
+    {
+        if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId != PlanId
+            || prepared.ExpectedVersion != Revision || prepared.TrialPolicyVersionId != trial.Id
+            || trial.Status != CatalogueVersionStatus.Published || trial.Source != Source)
+            throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
+        return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
+    }
 
-    public void Retire(Guid adminId, DateTimeOffset now) =>
+    /// <summary>Retire this published version because <paramref name="successor"/> is published in its place.</summary>
+    public void RetireFor(PlanVersion successor, Guid adminId, DateTimeOffset now)
+    {
+        if (successor.PlanId != PlanId || successor.VersionNumber <= VersionNumber
+            || successor.Status != CatalogueVersionStatus.Draft)
+            throw new InvalidOperationException("A plan retirement needs evidence or a published successor.");
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
+    }
+
+    /// <summary>Retire this published version on an administrator's request and return the retirement evidence.</summary>
+    public CatalogueRetirement Retire(Guid adminId, Guid operationKey, string reason, DateTimeOffset now)
+    {
+        var expectedVersion = Revision;
+        Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
+        return new CatalogueRetirement(Id, PlanId, adminId, operationKey, expectedVersion, reason, now);
+    }
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
         if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
         Status = to;
+        Touch(adminId, now);
+    }
+
+    private void Touch(Guid adminId, DateTimeOffset now)
+    {
+        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;
