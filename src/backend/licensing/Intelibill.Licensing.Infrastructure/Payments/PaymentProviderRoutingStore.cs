@@ -108,7 +108,8 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         var pin = JsonSerializer.Serialize(bootstrap.Pin);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.payment_provider_selections (revision, profile_id, pin, provenance, reason, selected_at)
-            VALUES (1, {bootstrap.ProfileId}, {pin}::jsonb, 'DeploymentConfiguration', 'Legacy configuration bootstrap', {clock.GetUtcNow()})
+            VALUES (1, {bootstrap.ProfileId}, {pin}::jsonb, 'DeploymentConfiguration', 'Legacy configuration bootstrap',
+                {clock.GetUtcNow()})
             """, ct);
         await AdvanceRoutingAsync(0, 1, bootstrap.ProfileId, pin, ct);
     }
@@ -150,7 +151,8 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                 session_id, mfa_verified_at, operation_key, request_hash, reason, selected_at, receipt)
             VALUES ({receipt.Revision}, {receipt.ProfileId}, {pin}::jsonb, {JsonSerializer.Serialize(previous.Pin)}::jsonb,
                 'PlatformOwner', {receipt.AdminId}, nullif(current_setting('app.provider_session_id', true), '')::uuid,
-                {receipt.MfaVerifiedAt}, {receipt.OperationKey}, {hash}, {reason}, {receipt.SelectedAt}, {JsonSerializer.Serialize(receipt)}::jsonb)
+                {receipt.MfaVerifiedAt}, {receipt.OperationKey}, {hash}, {reason}, {receipt.SelectedAt},
+                {JsonSerializer.Serialize(receipt)}::jsonb)
             """, ct);
         await AdvanceRoutingAsync(previous.Revision, receipt.Revision, receipt.ProfileId, pin, ct);
         return true;

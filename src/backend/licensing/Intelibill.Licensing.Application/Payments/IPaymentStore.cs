@@ -7,8 +7,19 @@ public sealed record StoredPaymentAttempt(Guid AttemptId, Guid AccountId, Guid O
     PaymentProviderPin Pin, long AmountPaise, string Currency, DateTimeOffset CreatedAt, string? ProviderOrderReference,
     string? LauncherFlow);
 
-public sealed record NewPaymentAttempt(Guid AttemptId, Guid AccountId, Guid OrderId, Guid OperationKey, string RequestHash,
-    Guid ReplayId, PaymentProviderPin Pin, long AmountPaise, string Currency, string SnapshotHash, DateTimeOffset CreatedAt, long? SelectionRevision = null)
+public sealed record NewPaymentAttempt(
+    Guid AttemptId,
+    Guid AccountId,
+    Guid OrderId,
+    Guid OperationKey,
+    string RequestHash,
+    Guid ReplayId,
+    PaymentProviderPin Pin,
+    long AmountPaise,
+    string Currency,
+    string SnapshotHash,
+    DateTimeOffset CreatedAt,
+    long? SelectionRevision = null)
 {
     /// <summary>How long the background reconciler waits before its first provider read of a new attempt.</summary>
     public static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(30);
