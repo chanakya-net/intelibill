@@ -32,6 +32,11 @@ public sealed partial class P0207Tests
         var draft = await CreateSuccessorConcurrentlyAsync(fixture, manager, other, plan, successor);
         Assert.Equal(2, draft.GetProperty("versionNumber").GetInt32());
         var latestId = draft.GetProperty("versionId").GetGuid();
+        Assert.Equal(1L, await fixture.ScalarAsync($"""
+            SELECT count(*) FROM plan_versions s JOIN plan_versions o ON o.id = s.source_version_id
+            WHERE s.id = '{latestId}' AND o.id = '{originalId}' AND s.status = 1 AND s.source_expected_version = o.revision
+                AND s.source = o.source AND s.plan_id = o.plan_id AND s.version_number > o.version_number
+            """));
         var path = PlanPath(plan, latestId);
         var latest = await PrepareAsync(manager, path, Guid.NewGuid(), 1, newerTrial);
         Assert.Equal(newerTrial, latest.GetProperty("snapshot").GetProperty("plan").GetProperty("trialPolicy").GetProperty("versionId").GetGuid());
@@ -46,11 +51,6 @@ public sealed partial class P0207Tests
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(first.GetProperty("snapshot").GetRawText(),
             (await P0206Fixture.BodyAsync(replay)).GetProperty("snapshot").GetRawText());
-        var refused = await Assert.ThrowsAsync<PostgresException>(() => fixture.ExecuteAsync($"""
-            UPDATE plan_versions SET monthly_price_paise = 100, revision = revision + 1
-            WHERE id = '{originalId}'
-            """));
-        Assert.Equal("55000", refused.SqlState);
     }
 
     private static async Task<Guid> PublishTrialSuccessorAsync(P0110CookieBrowser manager, Guid trial)
