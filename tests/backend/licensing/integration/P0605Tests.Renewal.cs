@@ -23,6 +23,14 @@ public sealed partial class P0605Tests
         Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{p.Shops[2].ShopId}'"));
         Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{successor}' AND shop_id='{p.Shops[3].ShopId}'"));
         Assert.Equal(0L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{successor}' AND shop_id='{p.Shops[2].ShopId}'"));
+        // The incoming shop's successor link carries the applied replacement and starts at its incoming coverage.
+        Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops l", $"""
+            l.term_id='{successor}' AND l.shop_id='{p.Shops[3].ShopId}' AND l.replacement_id='{id}'
+                AND l.slot_assignment_id IS NULL AND l.coverage_from = (SELECT r.incoming_coverage_from
+                    FROM public.coverage_replacements r WHERE r.replacement_id='{id}' AND r.successor_term_id='{successor}')
+            """));
+        Assert.Equal(2L, await f.CountAsync("payment_fulfilment_shops",
+            $"term_id='{successor}' AND coverage_from IS NULL AND slot_assignment_id IS NULL AND replacement_id IS NULL"));
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
         var pending = await P0302Fixture.StatusAsync(p.Payer.Client, quote);

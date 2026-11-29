@@ -16,12 +16,6 @@ public.guard_coverage_exception
 public.guard_coverage_exception_approval
 public.guard_coverage_replacement
 public.guard_coverage_transfer_proposal
-public.guard_paid_fresh_start
-public.guard_paid_slot_handoff
-public.guard_payment_fulfilment_renewal
-public.guard_payment_fulfilment_shop
-public.guard_payment_restoration_hold
-public.guard_payment_trial_conversion
 public.guard_reduction_preview
 public.guard_reduction_preview_shop
 public.guard_scheduled_reduction
@@ -49,7 +43,6 @@ public.require_capacity_quote_seal
 public.require_checkout_shop_seal
 public.require_checkout_trial_sources
 public.require_complete_complimentary_grant
-public.require_complete_payment_fulfilment
 public.require_reduction_preview_seal
 public.require_scheduled_reduction_seal
 public.require_service_restoration_adjustment

@@ -191,6 +191,18 @@ consent, and reviewed reopening.
   selection advances the routing revision by exactly one after its audit row. A manual receipt that names a
   term must be fulfilled for that term in the same transaction (deferrable foreign key
   `manual_receipt_term_fulfilled`).
+- **Fulfilment rules** live in the writers, not in triggers, all under the billing-account lock. Each paid
+  shop link is written by `PaidShopLinks`, which takes the shop's coverage lock (`'g' || shop_id`, shop
+  order), computes the coverage the link carries (a renewal keeps the prior link, else the slot handoff on
+  the prior roster, else the replacement it applied; a slot consent starts at the applied assignment) and
+  refuses a shop that `PaidShopCoveragePolicy` rules out or another paid coverage overlaps.
+  `PaymentFulfilmentCompletenessPolicy` checks the written fulfilment (price, capacity, shop counts, payment
+  evidence, fresh start, quoted predecessor, continuity, carried or reduced capacity) before anything is
+  published; `PaymentStore.FulfilAsync` answers `Payment.FulfilmentCoverageInvalid`,
+  `Payment.FulfilmentTrialChanged` or `Payment.FulfilmentEvidenceIncomplete` and commits nothing. Converted
+  trials must still match the accepted trial evidence (`PaymentTrialConversionPolicy`); fresh starts and
+  restoration holds copy the account head read under lock. A slot handoff takes both shops' coverage locks
+  and is admitted by `PaidSlotHandoffPolicy`.
 - **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway. The
   rules live in the handlers and stores, not in triggers. `CreateRefundRequestHandler` builds a request only
   from the verified payment confirmation it names. `ApproveRefundHandler` holds the billing account fence and

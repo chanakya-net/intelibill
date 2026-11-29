@@ -64,10 +64,13 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
 
     private async Task PublishAsync(CoverageSlotConsentV1 c, DateTimeOffset now, CancellationToken ct)
     {
+        // The slot link covers the shop from the instant its assignment was applied, under the account and shop locks.
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.payment_fulfilment_shops(account_id,order_id,term_id,shop_id,affiliation_request_id)
-                SELECT account_id,order_id,term_id,shop_id,affiliation_request_id FROM public.coverage_slot_assignments
-                WHERE assignment_id={c.AssignmentId} AND account_id={c.AccountId}
+            INSERT INTO public.payment_fulfilment_shops(account_id,order_id,term_id,shop_id,affiliation_request_id,
+                    coverage_from,slot_assignment_id)
+                SELECT account_id,order_id,term_id,shop_id,affiliation_request_id,applied_at,assignment_id
+                FROM public.coverage_slot_assignments
+                WHERE assignment_id={c.AssignmentId} AND account_id={c.AccountId} AND state='Applied'
             """, ct);
         var snapshot = await publisher.PublishShopChangeAsync(c.AccountId, c.ShopId, now, ct);
         await db.Database.ExecuteSqlAsync($"""

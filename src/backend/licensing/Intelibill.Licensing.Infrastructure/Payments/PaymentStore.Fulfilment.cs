@@ -1,4 +1,5 @@
 using System.Globalization;
+using ErrorOr;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
 using Microsoft.EntityFrameworkCore;
@@ -22,30 +23,43 @@ internal sealed partial class PaymentStore
                 {p.CapturedAt ?? at}, {at}, {(p.CapturedAt is null ? "ObservedAtVerification" : "ProviderCapture")})
             """, ct);
 
-    /// <summary>Fulfilment, paid term, frozen facts, shop links, audit and per-shop entitlement snapshots together.</summary>
-    public async Task FulfilAsync(PaymentFulfilment f, CancellationToken ct)
+    /// <summary>
+    /// Fulfilment, paid term, frozen facts, shop links, audit and per-shop entitlement snapshots together. The caller
+    /// holds the billing-account lock; linking takes each shop's coverage lock. Nothing is published unless every shop
+    /// may be covered and the written fulfilment agrees with its order and money source.
+    /// </summary>
+    public async Task<ErrorOr<Success>> FulfilAsync(PaymentFulfilment f, CancellationToken ct)
     {
-        var term = f.Term;
         if (f.Fresh is not null)
             await RecordFreshStartAsync(f, ct);
         await SavePaidTermAsync(f, ct);
-        if (f.Fresh?.Kind == "TrialConversion")
-            await RecordTrialConversionsAsync(f, ct);
-        if (f.Replacement is { } change)
-            await ApplyReplacementAsync(f, change.ReplacementId, ct);
-        await LinkAndPublishAsync(f, ct);
+        if (f.Fresh?.Kind == "TrialConversion" && !await RecordTrialConversionsAsync(f, ct))
+            return PaymentFulfilmentErrors.TrialChanged;
+        var replacement = f.Replacement is { } change ? await ApplyReplacementAsync(f, change.ReplacementId, ct) : null;
+        if (!await LinkShopsAsync(f, replacement, ct))
+            return PaymentFulfilmentErrors.CoverageInvalid;
+        if (f.Attempt is { } attempt)
+            await AppendEventAsync(attempt, PaymentEventKinds.OrderFulfilled, null, f.At, ct);
+        await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
+        var evidence = await PaymentFulfilmentEvidenceReader.ReadAsync(db, f.AccountId, f.OrderId, ct);
+        if (evidence is null || !PaymentFulfilmentCompletenessPolicy.Complete(evidence))
+            return PaymentFulfilmentErrors.EvidenceIncomplete;
+        await PublishAsync(f, ct);
+        return Result.Success;
     }
 
-    private async Task ApplyReplacementAsync(PaymentFulfilment f, Guid replacement, CancellationToken ct)
+    private async Task<AppliedCoverageReplacement> ApplyReplacementAsync(PaymentFulfilment f, Guid replacement,
+        CancellationToken ct)
     {
-        var updated = await db.Database.ExecuteSqlAsync($"""
+        var applied = await db.Database.SqlQuery<AppliedCoverageReplacement>($"""
             UPDATE public.coverage_replacements SET state='Applied',successor_term_id={f.Term.TermId},
                 incoming_coverage_from=greatest({f.At},{f.Term.StartsAt},permit_deadline,
                     public.replacement_permit_end(account_id,outgoing_shop_id,outgoing_affiliation_id,{f.At}))
             WHERE account_id={f.AccountId} AND replacement_id={replacement} AND term_id={f.Renewal!.PredecessorTermId}
                 AND state='Scheduled' AND revoke_event IS NULL
-            """, ct);
-        if (updated != 1) throw new InvalidOperationException("Replacement no longer matches the verified renewal.");
+            RETURNING replacement_id, incoming_shop_id, incoming_affiliation_id, incoming_coverage_from
+            """).ToListAsync(ct);
+        return applied is [var row] ? row : throw new InvalidOperationException("Replacement no longer matches the verified renewal.");
     }
 
     private async Task SavePaidTermAsync(PaymentFulfilment f, CancellationToken ct)
@@ -73,16 +87,22 @@ internal sealed partial class PaymentStore
             """, ct);
     }
 
-    private async Task LinkAndPublishAsync(PaymentFulfilment f, CancellationToken ct)
+    /// <summary>Links each ordered shop under its current affiliation; false when a shop may not be covered.</summary>
+    private async Task<bool> LinkShopsAsync(PaymentFulfilment f, AppliedCoverageReplacement? replacement, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO public.payment_fulfilment_shops (account_id, order_id, term_id, shop_id, affiliation_request_id)
-            SELECT account_id, {f.OrderId}, {f.Term.TermId}, shop_id, request_id FROM public.current_shop_affiliations
+        var candidates = await db.Database.SqlQuery<LinkCandidate>($"""
+            SELECT shop_id, request_id AS affiliation_request_id FROM public.current_shop_affiliations
             WHERE account_id = {f.AccountId} AND shop_id = ANY({f.ShopIds})
-            """, ct);
-        if (f.Attempt is { } attempt)
-            await AppendEventAsync(attempt, PaymentEventKinds.OrderFulfilled, null, f.At, ct);
-        await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
+            """).ToListAsync(ct);
+        var scope = new PaidShopLinkScope(f.AccountId, f.OrderId, f.Term.TermId, f.Renewal?.PredecessorTermId,
+            f.Fresh?.Kind == "RestoredAccess", replacement);
+        var linked = await PaidShopLinks.LockShopsAndLinkAsync(db, scope,
+            [.. candidates.Select(c => (c.ShopId, c.AffiliationRequestId))], ct);
+        return linked is not null;
+    }
+
+    private async Task PublishAsync(PaymentFulfilment f, CancellationToken ct)
+    {
         if (f.Fresh is not null)
             await RefreshRestorationHeadAsync(f, ct);
         if (f.Replacement is { } change)
@@ -95,4 +115,6 @@ internal sealed partial class PaymentStore
             WHERE account_id = {f.AccountId} AND shop_id = ANY({f.ShopIds})
             """, ct);
     }
+
+    private sealed record LinkCandidate(Guid ShopId, Guid AffiliationRequestId);
 }

@@ -3,6 +3,7 @@ using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Licensing.Infrastructure.Payments;
 using Intelibill.Licensing.Infrastructure.Subscriptions;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,9 @@ internal sealed class ReductionReservationAcknowledgements(
         else if (ack.Outcome == "Applied")
         {
             // Authoritative merchant consume receipt, even if acknowledgement arrives after reserve expiry.
-            await ApplySuccessorAsync(c, row, now, ct);
+            // A successor its retained shops or payment evidence cannot support rolls the receipt back.
+            if (!await ApplySuccessorAsync(c, row, now, ct))
+                return false;
         }
         else if (now >= c.SuccessorEndsAt)
             await SetReviewAsync(c, "ReservationExpired", now, ct);
@@ -120,7 +123,7 @@ internal sealed class ReductionReservationAcknowledgements(
         await ScheduledCapacityReductionStore.RecordReviewRowAsync(db, c.AccountId, c.ScheduleId, reason, now, ct);
     }
 
-    private async Task ApplySuccessorAsync(ReductionReservationV1 c, SourceRow row, DateTimeOffset now, CancellationToken ct)
+    private async Task<bool> ApplySuccessorAsync(ReductionReservationV1 c, SourceRow row, DateTimeOffset now, CancellationToken ct)
     {
         var snap = JsonSerializer.Deserialize<ScheduledCapacityReductionV1>(row.Snapshot, Json)!;
         var updated = await db.Database.ExecuteSqlAsync($"""
@@ -153,19 +156,34 @@ internal sealed class ReductionReservationAcknowledgements(
                 {row.TargetMemberAllowance}, {row.AmountPaise}, 'INR', {row.TargetPlanVersionId},
                 {PaymentFulfilmentPolicy.Version}, {snap.DevelopmentFixture}, {now})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO public.payment_fulfilment_shops (account_id, order_id, term_id, shop_id, affiliation_request_id)
-            SELECT account_id, {c.OrderId}, {c.SuccessorTermId}, shop_id, affiliation_request_id
-            FROM public.scheduled_capacity_reduction_shops
-            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND retained
-            """, ct);
+        if (!await LinkRetainedShopsAsync(c, ct))
+            return false;
         if (row.AttemptId is { } attemptId)
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, recorded_at)
                 VALUES ({Guid.NewGuid()}, {c.AccountId}, {attemptId}, {c.OrderId}, {PaymentEventKinds.OrderFulfilled}, {now})
                 """, ct);
         await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
+        var evidence = await PaymentFulfilmentEvidenceReader.ReadAsync(db, c.AccountId, c.OrderId, ct);
+        if (evidence is null || !PaymentFulfilmentCompletenessPolicy.Complete(evidence))
+            return false;
+        await PublishSuccessorAsync(c, now, ct);
+        return true;
+    }
 
+    private async Task<bool> LinkRetainedShopsAsync(ReductionReservationV1 c, CancellationToken ct)
+    {
+        var retained = await db.Database.SqlQuery<RetainedShop>($"""
+            SELECT shop_id, affiliation_request_id FROM public.scheduled_capacity_reduction_shops
+            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND retained
+            """).ToListAsync(ct);
+        var scope = new PaidShopLinkScope(c.AccountId, c.OrderId, c.SuccessorTermId, c.TermId, false, null);
+        return await PaidShopLinks.LockShopsAndLinkAsync(db, scope,
+            [.. retained.Select(s => (s.ShopId, s.AffiliationRequestId))], ct) is not null;
+    }
+
+    private async Task PublishSuccessorAsync(ReductionReservationV1 c, DateTimeOffset now, CancellationToken ct)
+    {
         var allShops = await reductions.ScheduleShopsAsync(c.AccountId, c.ScheduleId, ct);
         foreach (var shop in allShops.OrderBy(s => s.ShopId))
             await publisher.PublishAsync(c.AccountId, shop.ShopId, ct, evaluatedAt: now);
@@ -181,4 +199,6 @@ internal sealed class ReductionReservationAcknowledgements(
     private sealed record SourceRow(byte[] Payload, string Digest, string SourceHash, bool Suspended, string Snapshot,
         Guid? AttemptId, Guid? ReceiptId, DateTimeOffset? PaymentEffectiveAt, int? GraceDaysIncluded,
         string TargetMode, int TargetCapacity, int TargetMemberAllowance, long AmountPaise, Guid TargetPlanVersionId);
+
+    private sealed record RetainedShop(Guid ShopId, Guid AffiliationRequestId);
 }

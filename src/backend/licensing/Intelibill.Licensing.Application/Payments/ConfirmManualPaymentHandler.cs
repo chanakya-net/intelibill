@@ -68,7 +68,9 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
             if (prior.Receipt.ReviewReason == "RestorationPending")
             {
                 await store.UseManualReceiptAsync(prior.Receipt.ReceiptId, ct);
-                await fulfilment.RetryLockedAsync(account, order, null, prior.Receipt.ReceiptId, ct);
+                var retried = await fulfilment.RetryLockedAsync(account, order, null, prior.Receipt.ReceiptId, ct);
+                if (retried.IsError)
+                    return retried.Errors;
             }
             return new ManualPaymentOutcome(prior.Receipt, false);
         }
@@ -95,7 +97,11 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
         if (decision.Hold is { } hold)
             await payments.RecordRestorationHoldAsync(account, order, null, id, receipt.ReceivedAt, hold, ct);
         if (decision.Term is not null)
-            await fulfilment.FulfilAsync(quote, decision, null, id, ct);
+        {
+            var fulfilled = await fulfilment.FulfilAsync(quote, decision, null, id, ct);
+            if (fulfilled.IsError)
+                return fulfilled.Errors;
+        }
         await confirmations.IssueAsync(account, order, null, id, receipt.VerifiedAt, ct);
         return new ManualPaymentOutcome(receipt, true);
     }
