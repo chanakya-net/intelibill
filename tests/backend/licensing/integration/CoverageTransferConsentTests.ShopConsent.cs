@@ -47,7 +47,8 @@ public sealed partial class CoverageTransferConsentTests
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         Assert.Equal("Coverage.TransferConsentInvalid", await CodeAsync(duplicate));
         Assert.Equal(1L, await MerchantCountAsync(s, "coverage_transfer_consent_events", $"transfer_id='{id}'"));
-        Assert.Equal(1L, await MerchantCountAsync(s, "entitlement_messages", "kind='CoverageTransferConsent'"));
+        Assert.Equal(1L, await MerchantCountAsync(s, "entitlement_messages",
+            $"kind='CoverageTransferConsent' AND shop_id='{s.North.ShopId}'"));
         Assert.Equal(0L, await s.F.CountAsync("coverage_transfer_consents"));
 
         await s.F.Checkout.Delivery.DrainAsync(false);
@@ -103,7 +104,8 @@ public sealed partial class CoverageTransferConsentTests
         await s.F.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("Revoked", Status(await ReadAsync(s.Source.Payer.Client, s.Source.Account, id), "ShopOwner"));
         Assert.Equal(4L, await s.F.CountAsync("coverage_transfer_consents", "purpose='ShopOwner'"));
-        Assert.Equal(0L, await MerchantCountAsync(s, "entitlement_outbox", "status='DeadLetter'"));
+        Assert.Equal(0L, await MerchantCountAsync(s, "entitlement_outbox",
+            $"status='DeadLetter' AND account_id IN ('{s.Source.Account}', '{s.Destination.Account}')"));
     }
 
     private static async Task<long> MerchantCountAsync(Scenario s, string table, string where) =>

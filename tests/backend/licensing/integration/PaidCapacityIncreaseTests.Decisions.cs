@@ -50,7 +50,7 @@ public sealed partial class PaidCapacityIncreaseTests
         var package = await fixture.PackageAsync(2);
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         fixture.At(now);
-        fixture.Hosts.Fixture.Clock.Now = now;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, now);
         var (purchase, term) = await PurchaseAsync(package, "Month");
         var delivery = fixture.Checkout.Delivery;
         var first = await IncreaseSeatsAsync(fixture, package, term, purchase.PreviewEndsAt);

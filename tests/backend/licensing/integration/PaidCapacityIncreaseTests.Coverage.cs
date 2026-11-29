@@ -15,7 +15,7 @@ public sealed partial class PaidCapacityIncreaseTests
         var package = await fixture.PackageAsync(3);
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         fixture.At(now);
-        fixture.Hosts.Fixture.Clock.Now = now;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, now);
         var (purchase, term) = await PurchaseAsync(package, "Month");
         var order = await IncreaseSeatsAsync(fixture, package, term, purchase.PreviewEndsAt);
         var delivery = fixture.Checkout.Delivery;
@@ -51,7 +51,7 @@ public sealed partial class PaidCapacityIncreaseTests
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         await using var fixture = await StartAsync(database, now);
         fixture.At(now);
-        fixture.Hosts.Fixture.Clock.Now = now;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, now);
         var package = await fixture.PackageAsync(2);
         var grant = await ComplimentaryGrantFixture.GrantAsync(fixture.Checkout.Trial.CatalogueManager!, package.Account,
             ComplimentaryGrantFixture.Draft([package.Shops[0].ShopId], now, now.AddDays(10)));

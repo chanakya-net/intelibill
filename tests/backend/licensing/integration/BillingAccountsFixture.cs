@@ -36,9 +36,13 @@ internal static class BillingAccountsFixture
     /// <c>nbf</c> from this clock while the bearer validator reads system time with no skew, so a token minted
     /// ahead of system time is refused with 401 until system time catches up.
     /// </summary>
-    internal static async Task AdvanceSignInClockAsync(BillingDelegationClock clock, TimeSpan by)
+    internal static Task AdvanceSignInClockAsync(BillingDelegationClock clock, TimeSpan by) =>
+        SetSignInClockAsync(clock, clock.Now + by);
+
+    /// <summary>Sets the merchant sign-in clock, then waits until system time reaches it (see above).</summary>
+    internal static async Task SetSignInClockAsync(BillingDelegationClock clock, DateTimeOffset at)
     {
-        clock.Now += by;
+        clock.Now = at;
         while (DateTimeOffset.UtcNow < clock.Now)
             await Task.Delay(clock.Now - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(1));
     }

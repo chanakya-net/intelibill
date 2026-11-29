@@ -85,7 +85,7 @@ public sealed partial class RefundApprovalTests
     {
         var now = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         await using var fixture = await StartAsync(database, now, ManualPaymentTests.Settings);
-        fixture.Hosts.Fixture.Clock.Now = now;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, now);
         var owner = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         var extra = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await AccessStatusFixture.CreateAccountAsync(owner.Client);
@@ -133,7 +133,7 @@ public sealed partial class RefundApprovalTests
         var deliveries = new AffiliationDeliveryRecorder();
         await using var fixture = await StartAsync(database, now, ManualPaymentTests.Settings,
             services => services.AddSingleton<IStartupFilter>(deliveries));
-        fixture.Hosts.Fixture.Clock.Now = now;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, now);
 
         var boundary = now.AddDays(5);
         var (package, term) = await SeedAdjustedImportedTermAsync(fixture, now, treatment, boundary);

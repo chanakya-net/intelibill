@@ -23,7 +23,7 @@ public sealed partial class PaidCapacityIncreaseTests
         // the same (post-consent) second, including the real merchant decision and service-signing clock.
         var decisionAt = BillingAccountsFixture.WholeSecondNow().AddSeconds(1);
         fixture.At(decisionAt);
-        fixture.Hosts.Fixture.Clock.Now = decisionAt;
+        await BillingAccountsFixture.SetSignInClockAsync(fixture.Hosts.Fixture.Clock, decisionAt);
         var (purchase, term) = await PurchaseAsync(package, "Month");
         var delivery = fixture.Checkout.Delivery;
         var shop = package.Shops[1]; // Deliberately admit on a covered shop independent of the routing shop.
