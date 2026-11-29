@@ -173,6 +173,9 @@ GoogleService-Info.plist
 # ------------------------------------------------------------
 [Tt]est[Rr]esult*/
 coverage/
+# Source folders named Coverage are code, not test output (git ignores case on macOS).
+!src/backend/licensing/**/Coverage/
+!src/frontend/intelibill/src/app/features/billing/coverage/
 *.coverage
 *.coveragexml
 lcov.info
