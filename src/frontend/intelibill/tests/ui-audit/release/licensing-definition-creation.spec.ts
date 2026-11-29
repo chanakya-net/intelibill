@@ -152,7 +152,7 @@ async function openPurchaseLine(page: Page) {
   return page.locator('app-purchase-order-line-form p-autocomplete input');
 }
 
-test('P04-08a pending shops can read directories and select an existing purchase order item', async ({ page }, info) => {
+test('DefinitionCreationGate pending shops can read directories and select an existing purchase order item', async ({ page }, info) => {
   fixture.state.hint = 'pending';
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/inventory');
@@ -166,7 +166,7 @@ test('P04-08a pending shops can read directories and select an existing purchase
   await expect(page.getByRole('row').getByText(SERVICE.name, { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('pending-services-desktop.png'), animations: 'disabled' });
 
-  // P04-07 disables new purchase order creation while pending, keeping existing POs readable.
+  // PurchaseOrderGate disables new purchase order creation while pending, keeping existing POs readable.
   await page.goto(server.origin + '/inventory/purchase-orders');
   await expect(notice(page)).toContainText(MESSAGE.pending);
   await expect(page.locator('.po-list-header__new-button')).toBeDisabled();
@@ -175,7 +175,7 @@ test('P04-08a pending shops can read directories and select an existing purchase
   await page.screenshot({ path: info.outputPath('pending-existing-po-line.png'), animations: 'disabled' });
 });
 
-test('P04-08a stale item form keeps its values through expiry, outage and verified recovery', async ({ page }, info) => {
+test('DefinitionCreationGate stale item form keeps its values through expiry, outage and verified recovery', async ({ page }, info) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/inventory');
   await addProduct(page).click();
@@ -213,7 +213,7 @@ test('P04-08a stale item form keeps its values through expiry, outage and verifi
   expect(fixture.counts().newItems).toBe(1);
 });
 
-test('P04-08a stale service refusal stays on the mobile form and observe-only allows creation', async ({ page }, info) => {
+test('DefinitionCreationGate stale service refusal stays on the mobile form and observe-only allows creation', async ({ page }, info) => {
   await page.setViewportSize(MOBILE);
   await page.goto(server.origin + '/services');
   await addService(page).click();
@@ -243,7 +243,7 @@ test('P04-08a stale service refusal stays on the mobile form and observe-only al
   expect(fixture.counts().newServices).toBe(1);
 });
 
-test('P04-08a quick-create honours the typed POST refusal and keeps the line draft', async ({ page }, info) => {
+test('DefinitionCreationGate quick-create honours the typed POST refusal and keeps the line draft', async ({ page }, info) => {
   await page.setViewportSize(DESKTOP);
   const description = await openPurchaseLine(page);
   const lineForm = page.locator('app-purchase-order-line-form');
@@ -269,7 +269,7 @@ test('P04-08a quick-create honours the typed POST refusal and keeps the line dra
   await page.screenshot({ path: info.outputPath('quick-create-refused-desktop.png'), animations: 'disabled' });
 });
 
-test('P04-08a batch lookup shows restricted import while a local lookup can still fill the row', async ({ page }, info) => {
+test('DefinitionCreationGate batch lookup shows restricted import while a local lookup can still fill the row', async ({ page }, info) => {
   await page.setViewportSize(MOBILE);
   fixture.state.writeDenial = 'restricted';
   await page.goto(server.origin + '/inventory/batch');
@@ -293,7 +293,7 @@ test('P04-08a batch lookup shows restricted import while a local lookup can stil
 });
 
 
-test('P04-08a optional cart enrichment shows its refusal without losing the sale line', async ({ page }, info) => {
+test('DefinitionCreationGate optional cart enrichment shows its refusal without losing the sale line', async ({ page }, info) => {
   await accessibilityFixtures(page);
   fixture.state.writeDenial = 'restricted';
   await page.setViewportSize(DESKTOP);

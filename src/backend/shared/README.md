@@ -38,8 +38,8 @@ versions live only in `Directory.Packages.props` (`<PackageReference>` entries h
 The libraries have no unit test project of their own. They are verified through their consumers:
 
 ```bash
-dotnet test tests/backend/shared/P0102ConsumerRegressionTests   # Shared.Web: errors, log sinks, spans
-dotnet test tests/backend/shared/P0103ConsumerRegressionTests   # Shared.Security / Contracts: hashing, tokens, boundaries
+dotnet test tests/backend/shared/SafeDiagnosticsConsumerRegressionTests   # Shared.Web: errors, log sinks, spans
+dotnet test tests/backend/shared/SharedSecurityConsumerRegressionTests   # Shared.Security / Contracts: hashing, tokens, boundaries
 ```
 
 - Both projects need Docker (Testcontainers PostgreSQL) and start the real merchant and licensing API hosts.

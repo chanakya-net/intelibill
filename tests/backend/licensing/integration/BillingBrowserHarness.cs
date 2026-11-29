@@ -66,7 +66,7 @@ internal static class BillingBrowserHarness
     // Stage the unchanged build as the shipping image does under /app/dist.
     internal sealed class MerchantWebBuild : IDisposable
     {
-        private readonly DirectoryInfo _staging = Directory.CreateTempSubdirectory("intelibill-web-p0201-");
+        private readonly DirectoryInfo _staging = Directory.CreateTempSubdirectory("intelibill-web-billing-delegation-");
 
         internal MerchantWebBuild(string root)
         {

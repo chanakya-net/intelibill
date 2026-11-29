@@ -363,9 +363,9 @@ Details: [shared libraries doc](../../shared/architecture_doc/architecture.md).
 
 | Location | Content |
 | --- | --- |
-| `tests/backend/licensing/integration/` | xUnit project `Intelibill.Licensing.Integration.Tests`. Classes are named by slice (`P0106Tests`, `P0212Tests`, …) and split into partials by concern. It references both the licensing and merchant APIs and runs real hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) against Testcontainers PostgreSQL (`LicensingPostgreSqlFixture`), with `MailpitFixture` and `FakeRazorpay` as stand-ins. `*BrowserTests.cs` classes launch the Playwright specs with `bun x playwright test` |
-| `tests/backend/licensing/browser/` | Playwright specs and configs per slice (`pNN-NN-*.spec.ts`, `playwright.pNNNN.config.ts`) |
-| `tests/backend/licensing/acceptance/` | Acceptance criteria per slice (`*.md`), `run-p01NN-browser.sh` runners, `p01-foundation-harness.test.sh`, `p04-enforcement-inventory.tsv` |
+| `tests/backend/licensing/integration/` | xUnit project `Intelibill.Licensing.Integration.Tests`. Classes are named for the behaviour they verify (`OwnerBootstrapTests`, `ComplimentaryGrantTests`, …) and split into partials by concern. It references both the licensing and merchant APIs and runs real hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) against Testcontainers PostgreSQL (`LicensingPostgreSqlFixture`), with `MailpitFixture` and `FakeRazorpay` as stand-ins. `*BrowserTests.cs` classes launch the Playwright specs with `bun x playwright test` |
+| `tests/backend/licensing/browser/` | Playwright specs and configs named for the behaviour they cover (`<behaviour>.spec.ts`, `playwright.<behaviour>.config.ts`) |
+| `tests/backend/licensing/acceptance/` | Acceptance criteria per slice (`*.md`), `run-<behaviour>-browser.sh` runners, `p01-foundation-harness.test.sh`, `p04-enforcement-inventory.tsv` |
 | `tests/contracts/licensing/` | Versioned JSON contract fixtures shared with the merchant side (`*-v1.json`) and scenario notes |
 
 Run with `scripts/dev/test-integration.sh --licensing [--filter "..."]` from the repository root (Docker
@@ -379,12 +379,12 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 | --- | --- |
 | [licensing-rollout](../../../../docs/licensing-rollout.md) | Local stack, ports, databases and identities, configuration keys, CI, per-slice rollout notes |
 | [licensing-admin-recovery](../../../../docs/licensing-admin-recovery.md) | Administrator recovery |
-| [licensing-p02-05-affiliation](../../../../docs/licensing-p02-05-affiliation.md) | Shop affiliation |
-| [licensing-p02-09-status](../../../../docs/licensing-p02-09-status.md) | Access status and deadlines |
-| [licensing-p02-10-trials](../../../../docs/licensing-p02-10-trials.md) | Shop trials |
-| [licensing-p02-11-trial-extensions](../../../../docs/licensing-p02-11-trial-extensions.md) | Trial extensions |
-| [licensing-p02-12-grants](../../../../docs/licensing-p02-12-grants.md) | Complimentary grants |
-| [licensing-p02-13-entitlement-delivery](../../../../docs/licensing-p02-13-entitlement-delivery.md) | Entitlement delivery |
-| [licensing-p02-14-synchronization-status](../../../../docs/licensing-p02-14-synchronization-status.md) | Synchronization status |
-| [licensing-p02-15-cancellation](../../../../docs/licensing-p02-15-cancellation.md) | Scheduled cancellation |
-| [licensing-p02-16-cancellation-withdrawal](../../../../docs/licensing-p02-16-cancellation-withdrawal.md) | Cancellation withdrawal |
+| [licensing-shop-affiliation](../../../../docs/licensing-shop-affiliation.md) | Shop affiliation |
+| [licensing-access-status](../../../../docs/licensing-access-status.md) | Access status and deadlines |
+| [licensing-shop-trial](../../../../docs/licensing-shop-trial.md) | Shop trials |
+| [licensing-trial-extension](../../../../docs/licensing-trial-extension.md) | Trial extensions |
+| [licensing-complimentary-grant](../../../../docs/licensing-complimentary-grant.md) | Complimentary grants |
+| [licensing-entitlement-delivery](../../../../docs/licensing-entitlement-delivery.md) | Entitlement delivery |
+| [licensing-synchronization-status](../../../../docs/licensing-synchronization-status.md) | Synchronization status |
+| [licensing-scheduled-cancellation](../../../../docs/licensing-scheduled-cancellation.md) | Scheduled cancellation |
+| [licensing-cancellation-withdrawal](../../../../docs/licensing-cancellation-withdrawal.md) | Cancellation withdrawal |

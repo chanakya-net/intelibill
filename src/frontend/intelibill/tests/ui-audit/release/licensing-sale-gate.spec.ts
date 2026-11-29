@@ -127,7 +127,7 @@ test.afterEach(async ({ browser }, info) => {
   await server.close();
 });
 
-test('P04-05 stale mixed checkout keeps its cart when trading ends', async ({ page }, info) => {
+test('SalePostingGate stale mixed checkout keeps its cart when trading ends', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(server.origin + '/sales/new');
   await addLine(page, 'A11Y');
@@ -153,7 +153,7 @@ test('P04-05 stale mixed checkout keeps its cart when trading ends', async ({ pa
 });
 
 for (const committed of [true, false]) {
-  test(`P04-05 pending owner checkout retries the same key when the first sale ${committed ? 'committed' : 'never committed'}`, async ({ page }, info) => {
+  test(`SalePostingGate pending owner checkout retries the same key when the first sale ${committed ? 'committed' : 'never committed'}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(server.origin + '/sales/new');
     await addLine(page, 'A11Y');
@@ -208,7 +208,7 @@ for (const committed of [true, false]) {
   });
 }
 
-test('P04-05 lost checkout stays recoverable after membership denial and reload', async ({ page }) => {
+test('SalePostingGate lost checkout stays recoverable after membership denial and reload', async ({ page }) => {
   await page.goto(server.origin + '/sales/new');
   await addLine(page, 'A11Y');
   await expect(page.getByTestId('checkout-economics')).toContainText('50.00');
@@ -239,7 +239,7 @@ test('P04-05 lost checkout stays recoverable after membership denial and reload'
   expect(fixture.committed.size).toBe(1);
 });
 
-test('P04-05 verification outage keeps the cart and gives its own recovery guidance', async ({ page }, info) => {
+test('SalePostingGate verification outage keeps the cart and gives its own recovery guidance', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(server.origin + '/sales/new');
   await addLine(page, 'A11Y');
@@ -259,7 +259,7 @@ test('P04-05 verification outage keeps the cart and gives its own recovery guida
   await expect(page.getByText(OUTAGE, { exact: false })).toHaveCount(0);
 });
 
-test('P04-05 refreshed authority replaces an expired POST message with the current decision', async ({ page }) => {
+test('SalePostingGate refreshed authority replaces an expired POST message with the current decision', async ({ page }) => {
   await page.goto(server.origin + '/sales/new');
   await addLine(page, 'A11Y');
   await expect(page.getByTestId('checkout-economics')).toContainText('50.00');
@@ -291,7 +291,7 @@ test('P04-05 refreshed authority replaces an expired POST message with the curre
   expect(fixture.posts().map(({ status }) => status)).toEqual([403]);
 });
 
-test('P04-05 observe-only expiry leaves checkout available', async ({ page }) => {
+test('SalePostingGate observe-only expiry leaves checkout available', async ({ page }) => {
   fixture.state.phase = 'observe-only';
   await page.goto(server.origin + '/sales/new');
   await addLine(page, 'A11Y');

@@ -193,12 +193,12 @@ Compatibility is tested through the consumers, in `tests/backend/shared/` (both 
 real merchant and licensing hosts on Testcontainers PostgreSQL; the host-based classes share one
 non-parallel collection, `SharedHostsGroup`):
 
-- `P0102ConsumerRegressionTests` (`Shared.Web`): both APIs answer the identical safe problem
+- `SafeDiagnosticsConsumerRegressionTests` (`Shared.Web`): both APIs answer the identical safe problem
   document, sinks never receive exception text or secrets (including background-worker failures),
   PII masking follows host configuration while credential masking does not depend on it, exported
   spans drop exception text, both hosts resolve the shared error and diagnostic types, and
   `Shared.Web` has no `Intelibill.*` assembly or project reference.
-- `P0103ConsumerRegressionTests` (`Shared.Security`, `Contracts`): password and refresh-credential
+- `SharedSecurityConsumerRegressionTests` (`Shared.Security`, `Contracts`): password and refresh-credential
   compatibility for the merchant, BCrypt edge cases, both hosts resolving `OpaqueTokenPrimitives`,
   the `OpaqueTokenV1` wire shape and redacted `ToString()`, authority isolation between the two
   services, and `BuildBoundaryTests`.

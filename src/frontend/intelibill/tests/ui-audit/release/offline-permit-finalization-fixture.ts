@@ -10,20 +10,20 @@ import { accessibilityFixtures } from './accessibility-localization-fixtures';
 import { SHOP_A, USER, session } from './purchase-receiving-server';
 
 /**
- * Fixture for the P05-03 browser proof.
+ * Fixture for the OfflineFinalizationGuard browser proof.
  *
  * Evidence boundary: the API answers are local fixtures and the signing key is a throwaway RSA-2048 key made in this
  * test process. Its private half never leaves this process; only the public half (base64 DER SPKI) is given to the
  * merchant build, through the same `--define` a release uses. What runs for real is the production build, the
  * protected service worker, the offline pack, WebCrypto RSA verification and IndexedDB. Server-side signing and
- * deadlines are proved on real PostgreSQL by `P0501LicensingTests` / `P0502LicensingTests`. No live licensing
+ * deadlines are proved on real PostgreSQL by `OfflinePermitIssuanceLicensingTests` / `PermitLeaseBindingLicensingTests`. No live licensing
  * provider, payment provider or key vault is contacted.
  */
 const FRONTEND = resolve(__dirname, '../../..');
 export const PINNED_BUILD_ROOT = join(FRONTEND, '.ui-audit', 'offline-permit-build');
 export const PINNED_BUILD = join(PINNED_BUILD_ROOT, 'browser');
 
-export const DEVICE_ID = 'device-p0503-browser';
+export const DEVICE_ID = 'device-offline-finalization-guard-browser';
 export const SESSION_ID = '50000000-0000-4000-8000-000000000001';
 export const LEASE_ID = '11111111-1111-4111-8111-111111111111';
 export const GRANT_ID = '22222222-2222-4222-8222-222222222222';
@@ -31,7 +31,7 @@ export const ACCOUNT_ID = '44444444-4444-4444-8444-444444444444';
 export const GRANT_SHA256 = '6eceaedcda11fb4caa3d3bc4a9894ed5ebe33141ea01c3d2beee62c58094ba81';
 export const BATCH_ID = '60000000-0000-4000-8000-000000000001';
 export const ITEM_NAME = 'Permit Proof Rice 1kg';
-export const BARCODE = 'P0503';
+export const BARCODE = 'OfflineFinalizationGuard';
 export const FISCAL_YEAR = '2026-27';
 export const LEASE_KEY = `${SHOP_A}::${DEVICE_ID}::${FISCAL_YEAR}`;
 export const CLOCK_KEY = `clock::${SHOP_A}::${DEVICE_ID}::${USER}`;
@@ -178,7 +178,7 @@ export function batchRecord(nowMs: number) {
     barcode: BARCODE,
     uom: 'NOS',
     hsnCode: null,
-    batchNumber: 'LOT-P0503',
+    batchNumber: 'LOT-OfflineFinalizationGuard',
     quantity: 10,
     costPrice: 40,
     mrp: 60,

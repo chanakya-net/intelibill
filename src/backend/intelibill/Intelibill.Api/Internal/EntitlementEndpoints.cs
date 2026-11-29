@@ -98,7 +98,7 @@ internal static class EntitlementEndpoints
         }
     }
 
-    // P06-07a: licensing's signed review-time question about one named shop; the answer is signed back.
+    // CoverageTransferConsent: licensing's signed review-time question about one named shop; the answer is signed back.
     private static async Task<IResult> CheckTransferAuthorityAsync(HttpContext context, MerchantEntitlementTransport transport,
         ICoverageTransferAuthorityReceiver receiver)
     {

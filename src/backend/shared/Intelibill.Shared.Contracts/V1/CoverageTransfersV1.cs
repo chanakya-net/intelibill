@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Intelibill.Shared.Contracts.V1;
 
 /// <summary>
-/// P06-07a: a proposed move of one named shop between two billing accounts and the three purpose-bound owner
+/// CoverageTransferConsent: a proposed move of one named shop between two billing accounts and the three purpose-bound owner
 /// consents it needs. A proposal or consent never changes affiliation, coverage, money or access; provider review
 /// and application are a separate contract.
 /// </summary>

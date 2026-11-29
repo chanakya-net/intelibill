@@ -9,13 +9,13 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// <summary>
 /// The rules a capacity quote, reduction preview, scheduled reduction and cancellation change must meet before they are
 /// written, and the scheduled reduction lifecycle, without a database. They replace the former database
-/// triggers; the P02-15/16 and P06-01..03 tests prove the writers end to end.
+/// triggers; the ScheduledCancellation/16 and CapacityIncreaseQuote..03 tests prove the writers end to end.
 /// </summary>
 public sealed class CapacityChangeEvidenceTests
 {
-    private static readonly DateTimeOffset Starts = P0601Tests.January31;
-    private static readonly DateTimeOffset Ends = P0601Tests.February29;
-    private static readonly DateTimeOffset Now = P0601Tests.February14;
+    private static readonly DateTimeOffset Starts = CapacityIncreaseQuoteTests.January31;
+    private static readonly DateTimeOffset Ends = CapacityIncreaseQuoteTests.February29;
+    private static readonly DateTimeOffset Now = CapacityIncreaseQuoteTests.February14;
     private static readonly Guid Account = Guid.Parse("10000000-0000-4000-8000-000000000001");
     private static readonly Guid Term = Guid.Parse("30000000-0000-4000-8000-000000000001");
     private static readonly CapacityChangeSourceShop ShopA = new(Guid.Parse("20000000-0000-4000-8000-000000000001"), "A",

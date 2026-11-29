@@ -410,7 +410,7 @@ run "prod_sizing_contract" {
   }
 }
 
-# P01-05: the local Compose stack's fixture settings (Development environment,
+# LicensingStack: the local Compose stack's fixture settings (Development environment,
 # Mailpit capture, relaxed rate limits, literal JWT/outbox keys, fixed local
 # database logins, licensing database settings) must never reach production.
 run "prod_excludes_local_stack_settings" {

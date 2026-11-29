@@ -128,9 +128,9 @@ internal sealed class SwappableAdminMailer : IAdminInvitationMailer
 
 internal sealed class SwappableTrafficFilter : IStartupFilter
 {
-    private P0213Traffic? _current;
+    private EntitlementDeliveryTraffic? _current;
 
-    internal void Set(P0213Traffic? traffic) => Volatile.Write(ref _current, traffic);
+    internal void Set(EntitlementDeliveryTraffic? traffic) => Volatile.Write(ref _current, traffic);
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {

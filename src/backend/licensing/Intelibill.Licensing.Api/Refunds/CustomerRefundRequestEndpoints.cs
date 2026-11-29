@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Intelibill.Licensing.Api.Refunds;
 
-/// <summary>Signed merchant delegation routes for billing-member refund requests (P06-08).</summary>
+/// <summary>Signed merchant delegation routes for billing-member refund requests (RefundRequest).</summary>
 internal static class CustomerRefundRequestEndpoints
 {
     internal static void MapCustomerRefundRequests(this WebApplication app, AuthorizationPolicy policy)

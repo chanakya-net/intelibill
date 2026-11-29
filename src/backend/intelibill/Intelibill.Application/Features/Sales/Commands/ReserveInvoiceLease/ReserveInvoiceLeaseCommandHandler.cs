@@ -190,7 +190,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     }
 
     /// <summary>
-    /// Applies the P05-01 legacy-fallback contract: null lets the unanchored lease commit with no
+    /// Applies the OfflinePermitIssuance legacy-fallback contract: null lets the unanchored lease commit with no
     /// licence evidence; a non-null error rolls the reservation back.
     /// </summary>
     private async Task<Error?> ClassifyCaptureErrorAsync(Guid shopId, Error error, CancellationToken cancellationToken)

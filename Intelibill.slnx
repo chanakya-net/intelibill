@@ -8,7 +8,7 @@
   <Project Path="src/backend/intelibill/Intelibill.Domain/Intelibill.Domain.csproj" />
   <Project Path="src/backend/intelibill/Intelibill.Infrastructure/Intelibill.Infrastructure.csproj" />
   <Project Path="tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj" />
-  <Project Path="tests/backend/shared/P0102ConsumerRegressionTests/Intelibill.Shared.P0102ConsumerRegressionTests.csproj" />
+  <Project Path="tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/Intelibill.Shared.SafeDiagnosticsConsumerRegressionTests.csproj" />
   <Project Path="src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Licensing.Api.csproj" />
   <Project Path="src/backend/licensing/Intelibill.Licensing.Application/Intelibill.Licensing.Application.csproj" />
   <Project Path="src/backend/licensing/Intelibill.Licensing.Domain/Intelibill.Licensing.Domain.csproj" />
@@ -16,7 +16,7 @@
   <Project Path="src/backend/shared/Intelibill.Shared.Web/Intelibill.Shared.Web.csproj" />
   <Project Path="src/backend/shared/Intelibill.Shared.Contracts/Intelibill.Shared.Contracts.csproj" />
   <Project Path="src/backend/shared/Intelibill.Shared.Security/Intelibill.Shared.Security.csproj" />
-  <Project Path="tests/backend/shared/P0103ConsumerRegressionTests/Intelibill.Shared.P0103ConsumerRegressionTests.csproj" />
+  <Project Path="tests/backend/shared/SharedSecurityConsumerRegressionTests/Intelibill.Shared.SharedSecurityConsumerRegressionTests.csproj" />
   <Project Path="tests/backend/hsn-finder-ai/HsnFinder.Api.Tests/HsnFinder.Api.Tests.csproj" />
   <Project Path="tests/backend/barcode-master-api/BarcodeAPI.Api.Tests/BarcodeAPI.Api.Tests.csproj" />
   <Project Path="src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj" />

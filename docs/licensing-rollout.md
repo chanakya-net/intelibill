@@ -8,7 +8,7 @@ access and commercial flows require separate rollout gates.
 
 Use `scripts/dev/test-integration.sh --licensing` to run the licensing suite
 with pre-generated Wolverine handlers in the merchant test hosts, as CI does.
-Add `--filter 'FullyQualifiedName~P0217Tests'` to run the lifecycle checks alone.
+Add `--filter 'FullyQualifiedName~CommerceContinuityTests'` to run the lifecycle checks alone.
 
 The suite uses the merchant suite's CPU- and memory-based concurrency limit.
 One PostgreSQL container serves ordinary test classes. Each class owns its
@@ -38,7 +38,7 @@ licensing calls may take 30 s instead of 5 s
 (`MerchantBillingDelegation:RequestTimeout`), so a loaded machine is not
 mistaken for an outage, merchant access tokens last 360 minutes (fixtures freeze
 the token clock, so a slow class would otherwise outlive the 15-minute default),
-and `P0210Fixture` hosts start without background payment workers unless a test
+and `ShopTrialFixture` hosts start without background payment workers unless a test
 sets `Payments:ReconcileInBackground` (they can only fail against fixture
 databases and otherwise poll every two seconds for a whole class). Merchant
 databases are cloned once per class from a migrated `merchant_template`, like
@@ -251,12 +251,12 @@ Compose projects (never your default stack, containers or volume) and records
 evidence. The harness uses Docker Compose and `jq` to check resolved resources
 and existing ownership before changing or removing a fixture. It reads the
 checked-in Compose file with fixture-specific ports and skips local Compose
-overrides and `.env`. See `tests/backend/licensing/acceptance/p01-05-infrastructure.md`.
+overrides and `.env`. See `tests/backend/licensing/acceptance/licensing-stack-infrastructure.md`.
 
 ```bash
-P0105_PROJECT=intelibill-p01-05-local P0105_ARTIFACTS=/tmp/p0105 \
+LICENSING_STACK_PROJECT=intelibill-licensing-stack-local LICENSING_STACK_ARTIFACTS=/tmp/licensing-stack \
   bash scripts/dev/test-licensing-stack.sh --case all
-bash scripts/dev/test-licensing-stack.sh --case cleanup   # same P0105_PROJECT
+bash scripts/dev/test-licensing-stack.sh --case cleanup   # same LICENSING_STACK_PROJECT
 ```
 
 ## Merchant billing delegation
@@ -315,7 +315,7 @@ A licensing clock trailing the merchant can cause intermittent 503
 Local PEM signing (`LocalKeyId`, `LocalPrivateKeyPem` under the merchant section)
 and loopback HTTP are restricted to Development and Testing.
 
-### Billing accounts (P02-02)
+### Billing accounts (BillingAccounts)
 
 A verified merchant creates a billing account explicitly. Nothing creates one
 from a shop, email address, phone number, GSTIN or login, and no table holds
@@ -390,11 +390,11 @@ Run the local browser check after `bun run build` from each of `src/frontend/int
 and `src/frontend/intelibill/licensing`.
 
 ```sh
-P0201_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~P0201BrowserTests'
-P0202_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~P0202BrowserTests'
+BILLING_DELEGATION_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~BillingDelegationBrowserTests'
+BILLING_ACCOUNTS_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~BillingAccountsBrowserTests'
 ```
 
-The P0202 check needs only the merchant web build. It runs the production
+The BillingAccounts check needs only the merchant web build. It runs the production
 membership adapter and exercises explicit creation, retry, reload, the listing
 and another merchant's refusal at desktop and narrow mobile widths.
 
@@ -404,7 +404,7 @@ from a test-only schema. Chromium exercises merchant sign-in, allowed and denied
 billing access, an existing merchant read and the proxy boundaries. The harness
 prints the location of its sanitized observations.
 
-### Billing manager invitations (P02-03)
+### Billing manager invitations (BillingInvitation)
 
 Rollout order is licensing migration `20261115152000_AddBillingManagerInvitations`,
 licensing API, merchant API, then merchant web. The migration preserves existing
@@ -427,7 +427,7 @@ Verify through the local PostgreSQL and Chromium fixtures. This slice adds
 commercial membership under the observe-only configuration. Shop authorization
 continues through merchant sessions and memberships.
 
-### Draft plans and trial policy (P02-06)
+### Draft plans and trial policy (CatalogueAdmin)
 
 Rollout order is licensing migration `20261116090000_AddCatalogueDrafts`, then the
 licensing API, then the admin web. The migration adds `plans`, `plan_versions`,
@@ -454,11 +454,11 @@ shop with no extra shops; Multi-shop needs at least two shops and prices extra
 shops only when offered; Custom needs a recorded negotiation reason. No invoice
 quotas, feature tiers, metered seats or extra fees exist. Every draft stays
 inactive: publication, retirement and customer catalogue reads are later slices.
-The admin web exposes the editor at `/catalogue`. Verify with `P0206Tests` and,
-after building the admin web, `P0206_RUN_BROWSER=1` `P0206BrowserTests`; all
+The admin web exposes the editor at `/catalogue`. Verify with `CatalogueAdminTests` and,
+after building the admin web, `CATALOGUE_ADMIN_RUN_BROWSER=1` `CatalogueAdminBrowserTests`; all
 amounts in those runs are local fixture values.
 
-### Billing ownership transfer (P02-04)
+### Billing ownership transfer (OwnershipTransfer)
 
 Apply licensing migration `20261116120000_AddBillingOwnershipTransfers` before
 deploying the licensing API, merchant API and merchant web. All licensing
@@ -479,11 +479,11 @@ both participants' authority and request evidence.
 Local verification, after building the merchant web from `src/frontend/intelibill/intelibill`:
 
 ```bash
-dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~P0204Tests'
-P0204_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~P0204BrowserTests' --logger 'console;verbosity=normal'
+dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~OwnershipTransferTests'
+OWNERSHIP_TRANSFER_RUN_BROWSER=1 dotnet test tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj --filter 'FullyQualifiedName~OwnershipTransferBrowserTests' --logger 'console;verbosity=normal'
 ```
 
-### Plan retirement (P02-08)
+### Plan retirement (PlanRetirement)
 
 Apply licensing migration `20261116140000_AddCatalogueRetirement` before the
 licensing API, merchant API and both web builds. Upgrade all licensing catalogue
@@ -503,13 +503,13 @@ current availability of a previously public version. Existing coverage and
 shop affiliations continue under their recorded terms. The version read works
 within its original environment even when new publication is disabled.
 
-Verify locally with `P0208Tests` and `P0208_RUN_BROWSER=1` `P0208BrowserTests`
+Verify locally with `PlanRetirementTests` and `PLAN_RETIREMENT_RUN_BROWSER=1` `PlanRetirementBrowserTests`
 after building both apps. The Chromium fixture drops the retirement response
 after it commits, reloads the console to recover it, and checks the fresh
 merchant catalogue and the saved terms link. The fixtures use local prices and
 preserve the observe-only licensing configuration.
 
-### Access status and exact deadlines (P02-09)
+### Access status and exact deadlines (AccessStatus)
 
 Apply licensing migration `20261116150000_AddSubscriptionStatusFacts` before the
 licensing API, merchant API and both web builds. It adds the append-only
@@ -524,23 +524,23 @@ Coverage without a supplement reads as incomplete evidence, never as paid
 access with grace. Licensing storage or transport failure answers 503
 `Billing.DelegationUnavailable`, which the web apps show as an outage, never as
 an expiry. Payment verification reads `NotAvailable`. See
-[access status and deadlines](licensing-p02-09-status.md).
+[access status and deadlines](licensing-access-status.md).
 
-### Explicit shop trials (P02-10)
+### Explicit shop trials (ShopTrial)
 
 Apply both trial migrations before deploying the writers. The trial flow uses
 separate service-delivery credentials, a complete published policy and live
 owner consent. Trial status remains observe-only. See
-[Shop trial activation](licensing-p02-10-trials.md) for the migration identifiers,
+[Shop trial activation](licensing-shop-trial.md) for the migration identifiers,
 fixture configuration and Chromium checks.
 
-### P02-13 entitlement delivery
+### EntitlementDelivery
 
-Apply both entitlement migrations and runtime grants before enabling local transport. New projections stay observe-only. See [entitlement snapshot delivery](licensing-p02-13-entitlement-delivery.md) and [P02-14 synchronization status](licensing-p02-14-synchronization-status.md) for the UI and API rollout order.
+Apply both entitlement migrations and runtime grants before enabling local transport. New projections stay observe-only. See [entitlement snapshot delivery](licensing-entitlement-delivery.md) and [SynchronizationStatus](licensing-synchronization-status.md) for the UI and API rollout order.
 
-Apply `20261116210000_AddScheduledSubscriptionCancellations` before starting the cancellation-aware licensing API. Upgrade all licensing coverage writers and status readers before accepting cancellations. See [scheduled subscription cancellation](licensing-p02-15-cancellation.md) for deployment order, retained evidence and the local verification entry points.
+Apply `20261116210000_AddScheduledSubscriptionCancellations` before starting the cancellation-aware licensing API. Upgrade all licensing coverage writers and status readers before accepting cancellations. See [scheduled subscription cancellation](licensing-scheduled-cancellation.md) for deployment order, retained evidence and the local verification entry points.
 
-Apply `20261116220000_AddSubscriptionCancellationWithdrawals` after the cancellation migration, then upgrade every licensing API replica before accepting a withdrawal. See [withdrawing a scheduled cancellation](licensing-p02-16-cancellation-withdrawal.md) for the revision model, deployment order and local verification.
+Apply `20261116220000_AddSubscriptionCancellationWithdrawals` after the cancellation migration, then upgrade every licensing API replica before accepting a withdrawal. See [withdrawing a scheduled cancellation](licensing-cancellation-withdrawal.md) for the revision model, deployment order and local verification.
 
 ### P02 lifecycle acceptance
 
@@ -552,7 +552,7 @@ Apply `20261116230000_CheckoutPayments` to the licensing database, apply the exi
 
 Acceptance appends a receipt to the frozen quote. The merchant can reload or recover the original operation when a response is lost. Quote acceptance creates no payment attempt and confers no entitlement. Roll back by retiring the quote reviewers and writers while retaining the tables and their facts. The migration refuses a downgrade after the first quote.
 
-See [P03-01 fixture verification](../tests/backend/licensing/acceptance/p03-01-checkout.md) for the browser run.
+See [CheckoutQuote fixture verification](../tests/backend/licensing/acceptance/checkout-quote.md) for the browser run.
 
 ### Simulator full-payment purchase
 
@@ -562,15 +562,15 @@ An accepted first-purchase quote (no renewal term, start at fulfilment, no trial
 
 The only adapter in this slice is the development simulator. It is registered only when `Payments:Mode = LocalSimulator` in a Development or Testing host; otherwise `canStart` is false, starting answers `Billing.PaymentUnavailable`, and the simulator capture route is not mapped (the merchant relay also answers 404 outside Development/Testing). A started simulator attempt keeps its status when it is later served by a host that no longer permits the simulator, but licensing offers no launcher for it, and a merchant host outside Development/Testing strips any simulator launcher before it reaches the browser. A trial delivery re-reads shop coverage after taking the billing-account lock, and `trial_history` refuses a shop with paid coverage, so a trial that loses the race to a paid fulfilment answers `NeedsReview`/`CoverageExists`; a fulfilment that loses to a committed trial keeps the verified payment as `PaidNeedsReview`. No production payment, real provider or enforcement is enabled by this slice. Renewals, trial conversion, recovery of unknown dispatch, webhooks, manual payments and unmatched funds belong to later P03 slices.
 
-See [P03-02 simulator purchase](../tests/backend/licensing/acceptance/p03-02-simulator-purchase.md) for the browser run.
+See [SimulatorPurchase](../tests/backend/licensing/acceptance/simulator-purchase.md) for the browser run.
 
-### Early and grace renewals (P03-08)
+### Early and grace renewals (SubscriptionRenewal)
 
 Apply `20261117120000_PaidRenewals` to the licensing database after `20261117110000_ManualPaymentReceipts`, then roll out licensing API and merchant web. The migration adds nullable renewal provenance to `payment_fulfilments` (`predecessor_term_id`, `payment_effective_at`, `grace_days_included`, `renewal_policy_version`) with one successor per predecessor (`payment_fulfilment_one_successor`), replaces lifetime shop uniqueness of paid links with per-term uniqueness, and extends the quote, attempt, manual receipt, shop link and completeness guards. Existing rows keep null provenance. `Down` refuses (55000) once a renewal has been paid or a renewal attempt or manual receipt exists; rollback otherwise restores the #869 guards and retains every fact.
 
 A paid package (imported or bought through checkout) renews as a whole from its latest paid period only: the quote's `previewStartsAt` is the previous paid-through and `previewEndsAt` the next boundary of the original anchor (31 January → 28 February → 31 March; 29 February clips only in common years). A renewal may be accepted or started only while `now < previous paid-through + 7 days`, independently of the 15-minute quote lifetime; proof of a payment made inside that window may arrive later and is judged against the accepted quote and its verified effective time (online capture time, manual `receivedAt`), never the observation time. The fulfilment records the grace days actually included. All renewals run under the billing-account lock; a superseded predecessor can never be quoted or extended again, and a losing paid order is kept as `PaidNeedsReview`/manual review evidence. Shop status projects a contiguous renewed chain as one continuous paid interval with grace only after its last end. Restored-access starts and trial conversion stay unsupported (#872). Simulator evidence only; no real provider is enabled.
 
-### Retained payment provider routing (P03-10)
+### Retained payment provider routing (ProviderSwitch)
 
 Apply licensing migration `20261117170000_PaymentProviderRouting` before writers. It retains selection revisions and their immutable audit, the selection revision used by each new intention, append-only routing review/restoration events, and the simulator session's original account/environment/configuration. No merchant schema changes. Rollback retains schema, facts, readers, all original adapters and keys; select a retained profile through another audited revision. Downgrade refuses after selection history exists.
 
@@ -586,11 +586,11 @@ Operators with Billing capability can open `/payments?account=...&order=...` to 
 
 Webhook ingress authenticates all retained candidates independently of current selection. Cross-account/environment ambiguity is rejected. For several validating versions of the same identity, the ordinal-lowest configuration version is the deterministic ingress choice; version strings do not imply chronological ordering. Inbox deduplication still excludes configuration version, and verification resolves the attempt's original four-part pin. Recovery never creates another provider order after a missing profile, timeout or lookup 404. Restore credentials and use the existing leased recovery/requeue paths.
 
-The contract in `tests/contracts/licensing/provider-routing-v1.json` and P0310 tests cover simulator and in-process Razorpay HTTP fixtures. The Chromium harness uses current shipping builds and real APIs/PostgreSQL, including lost response, reload/tabs/account changes, unavailable historical configuration and delayed capture. Fixture evidence is not Razorpay account certification. Refund request/lookup probes resolve the persisted verified-payment pin but both adapters still advertise no refund capability and return `Unsupported`; P06 approval/processing, real charges and production activation remain outside this slice.
+The contract in `tests/contracts/licensing/provider-routing-v1.json` and ProviderSwitch tests cover simulator and in-process Razorpay HTTP fixtures. The Chromium harness uses current shipping builds and real APIs/PostgreSQL, including lost response, reload/tabs/account changes, unavailable historical configuration and delayed capture. Fixture evidence is not Razorpay account certification. Refund request/lookup probes resolve the persisted verified-payment pin but both adapters still advertise no refund capability and return `Unsupported`; P06 approval/processing, real charges and production activation remain outside this slice.
 
-P03-10 acceptance uses the isolated `intelibill-p0310` Compose project (and its test-only suffixes). The harness admits this namespace under the same model, mount and ownership guards as its original P01-05 projects; it never targets the default developer stack.
+ProviderSwitch acceptance uses the isolated `intelibill-provider-switch` Compose project (and its test-only suffixes). The harness admits this namespace under the same model, mount and ownership guards as its original LicensingStack projects; it never targets the default developer stack.
 
-## P03-11 — Immutable payment confirmations
+## PaymentConfirmation — Immutable payment confirmations
 
 New online verification and full manual confirmation freeze one `payment-confirmation/1` snapshot per receipt inside the existing account-locked transaction, including a receipt held for review. Replay and access restoration never reissue it. Failed/unverified captures get no confirmation. The SQL-owned table has forced RLS, source uniqueness, exact-source guards and retained-row/table triggers; EF's model remains unchanged. Downgrade refuses once confirmations exist. Keep schema and facts on rollback.
 
@@ -598,7 +598,7 @@ The versioned UTF-8 plain-text attachment freezes the full gross integer-paise a
 
 Billing Owners/Managers use authenticated merchant routes under `/api/billing/accounts/{account}/orders/{order}/payment/confirmations` and `/{id}/document`. Provider reads use `/api/admin/accounts/{account}/orders/{order}/payment-confirmations` and `/{id}/document`, rechecking live Billing capability and session; PlatformOwner or Support alone grants no billing-document access. Downloads are `text/plain; charset=utf-8`, authenticated attachments with `no-store` and `nosniff`. Listing returns at most 25 rows ordered by `(issued_at, confirmation_id)`. Request `/confirmations/after/{lastConfirmationId}` (provider: `/payment-confirmations/after/{lastConfirmationId}`) for the next page, until a page has fewer than 25 rows; an exact full final page is followed by an empty page. Cursor lookup is scoped to the same account/order; unknown or foreign cursors produce an empty page. These are live immutable-history pages, not an export snapshot: newly issued receipts can be discovered by refreshing from the first page. Both UIs append pages on explicit “Load more confirmations” and retain earlier download links. Cursor paths are included in delegated request signatures. Merchant relay keeps the 16 KiB response limit, enforces the 25-row contract and validates attachment identity/type. UI requests use authenticated blob downloads and discard answers after owner/account/session changes or page disposal.
 
-P0311 backend tests and the gated Chromium acceptance harness use fixed-clock development simulator fixtures and real PostgreSQL/services. Build both current web apps first, then run `P0311_RUN_BROWSER=1` with `P0311_EVIDENCE_DIR` outside the checkout. Screenshots, videos, attachment bytes, build hashes and observations are evidence for that local fixture only, never live Razorpay verification. No production activation, accounting invoice generation/upload, tax engine, refund workflow, mobile, merchant ledger or invoice sequence change is included.
+PaymentConfirmation backend tests and the gated Chromium acceptance harness use fixed-clock development simulator fixtures and real PostgreSQL/services. Build both current web apps first, then run `PAYMENT_CONFIRMATION_RUN_BROWSER=1` with `PAYMENT_CONFIRMATION_EVIDENCE_DIR` outside the checkout. Screenshots, videos, attachment bytes, build hashes and observations are evidence for that local fixture only, never live Razorpay verification. No production activation, accounting invoice generation/upload, tax engine, refund workflow, mobile, merchant ledger or invoice sequence change is included.
 
 ## P03 payment acceptance gate
 
@@ -643,7 +643,7 @@ Keep both services offline during schema downgrades. EF Core commits each migrat
 
 ### P07 local notice delivery
 
-Run [the isolated P07-02 demonstration](../tests/backend/licensing/acceptance/p07-02-email-delivery.md) for source-built
+Run [the isolated NoticeEmailDelivery demonstration](../tests/backend/licensing/acceptance/notice-email-delivery.md) for source-built
 merchant and licensing services, local signing roots, browser sessions and Mailpit.
 Grant the runtime its notice delivery privileges before enabling workers: `EXECUTE` on
 `public.notification_planner_context(uuid)` and `public.due_notice_email_candidates(timestamptz,timestamptz,integer)`.

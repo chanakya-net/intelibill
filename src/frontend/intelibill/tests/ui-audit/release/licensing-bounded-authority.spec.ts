@@ -93,7 +93,7 @@ test('recovers from verification outage and distinguishes known expiry', async (
 });
 
 for (const width of [1440, 390]) {
-  test(`P04-04 release refresh preserves the expired term at ${width}px`, async ({ page }, info) => {
+  test(`RestrictionRelease release refresh preserves the expired term at ${width}px`, async ({ page }, info) => {
     const server = await startPurchaseReceivingServer(resolve(__dirname, '../../../dist/INVENTORY/browser'));
     const evaluatedAt = '2027-03-07T04:30:00Z';
     const restricted = { status: 403, json: { status: 403, code: 'Licence.SecuritySuspended', traceId: 'fixture-restriction' } };

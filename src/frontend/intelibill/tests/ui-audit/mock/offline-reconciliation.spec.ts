@@ -300,7 +300,7 @@ test.describe('offline-reconciliation', () => {
     }
   });
 
-  test('P05-05 holds uncertain licence history, reloads after authority change, and resolves safely', async ({
+  test('LicenceHistoryReview holds uncertain licence history, reloads after authority change, and resolves safely', async ({
     page,
   }, testInfo) => {
     const collector = collectBrowserFailures(page, {
@@ -308,7 +308,7 @@ test.describe('offline-reconciliation', () => {
       ignoreResponse: (response) => response.url().includes('/resolve') && response.status() === 409,
     });
     const resolveBodies: Record<string, unknown>[] = [];
-    const screenshotDir = process.env['P0505_SCREENSHOT_DIR'];
+    const screenshotDir = process.env['LICENCE_HISTORY_REVIEW_SCREENSHOT_DIR'];
     let keyRestored = false;
     let retryResolveAttempts = 0;
 
@@ -320,15 +320,15 @@ test.describe('offline-reconciliation', () => {
       });
 
       const historyCases: ReconciliationCaseSummary[] = [
-        summary('case-p0505-retry', 'A/2627/000904', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceInvalid', {
+        summary('case-licence-history-review-retry', 'A/2627/000904', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceInvalid', {
           version: 3,
           message: 'The original offline licence evidence could not be verified.',
         }),
-        summary('case-p0505-link', 'A/2627/000905', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceMissing', {
+        summary('case-licence-history-review-link', 'A/2627/000905', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceMissing', {
           version: 4,
           message: 'The original offline licence evidence is missing.',
         }),
-        summary('case-p0505-legacy', 'A/2627/000903', 'ProvenanceReview', 'OfflineLicenceHistory.EvidenceUnsupported', {
+        summary('case-licence-history-review-legacy', 'A/2627/000903', 'ProvenanceReview', 'OfflineLicenceHistory.EvidenceUnsupported', {
           version: 2,
           message: 'The original offline licence evidence version is unsupported.',
         }),
@@ -353,7 +353,7 @@ test.describe('offline-reconciliation', () => {
         if (request.method() === 'POST' && resolveMatch) {
           const body = request.postDataJSON() as Record<string, unknown>;
           resolveBodies.push(body);
-          if (resolveMatch[1] === 'case-p0505-retry') {
+          if (resolveMatch[1] === 'case-licence-history-review-retry') {
             retryResolveAttempts += 1;
             if (retryResolveAttempts === 1) {
               await fulfillJson(route, { title: 'Reconciliation.CaseVersionConflict', status: 409 }, 409);
@@ -361,7 +361,7 @@ test.describe('offline-reconciliation', () => {
             }
             await fulfillJson(
               route,
-              p0505CaseDetail('case-p0505-retry', {
+              licenceHistoryReviewCaseDetail('case-licence-history-review-retry', {
                 version: 6,
                 status: 'Resolved',
                 saleId: 'sale-retried-904',
@@ -382,17 +382,17 @@ test.describe('offline-reconciliation', () => {
                   },
                 ],
                 licenceHistory: {
-                  ...p0505HistoryEvidence(true, false, true),
+                  ...licenceHistoryReviewHistoryEvidence(true, false, true),
                   retryEligible: false,
                 },
               }),
             );
             return;
           }
-          if (resolveMatch[1] === 'case-p0505-link') {
+          if (resolveMatch[1] === 'case-licence-history-review-link') {
             await fulfillJson(
               route,
-              p0505CaseDetail('case-p0505-link', {
+              licenceHistoryReviewCaseDetail('case-licence-history-review-link', {
                 version: 5,
                 status: 'Resolved',
                 saleId: LINKED_SALE_ID,
@@ -415,7 +415,7 @@ test.describe('offline-reconciliation', () => {
                   },
                 ],
                 licenceHistory: {
-                  ...p0505HistoryEvidence(false, false, true),
+                  ...licenceHistoryReviewHistoryEvidence(false, false, true),
                   currentReasonCode: 'OfflineLicenceHistory.EvidenceMissing',
                   currentSubreason: 'EvidenceMissingOnAnchoredLease',
                   linkEligible: false,
@@ -429,22 +429,22 @@ test.describe('offline-reconciliation', () => {
         const detailMatch = url.pathname.match(/^\/api\/offline-reconciliation\/([^/]+)$/);
         if (request.method() === 'GET' && detailMatch) {
           const id = detailMatch[1];
-          if (id === 'case-p0505-retry') {
+          if (id === 'case-licence-history-review-retry') {
             const ver = retryResolveAttempts > 0 ? 5 : keyRestored ? 4 : 3;
             await fulfillJson(
               route,
-              p0505CaseDetail(id, {
+              licenceHistoryReviewCaseDetail(id, {
                 version: ver,
                 availableActions: keyRestored ? ['RetryHistoricalLease', 'Escalate'] : ['Escalate'],
-                licenceHistory: p0505HistoryEvidence(keyRestored, false, true),
+                licenceHistory: licenceHistoryReviewHistoryEvidence(keyRestored, false, true),
               }),
             );
             return;
           }
-          if (id === 'case-p0505-link') {
+          if (id === 'case-licence-history-review-link') {
             await fulfillJson(
               route,
-              p0505CaseDetail(id, {
+              licenceHistoryReviewCaseDetail(id, {
                 version: 4,
                 invoiceNumber: 'A/2627/000905',
                 reasonCodes: ['OfflineLicenceHistory.EvidenceMissing'],
@@ -459,7 +459,7 @@ test.describe('offline-reconciliation', () => {
                   },
                 ],
                 licenceHistory: {
-                  ...p0505HistoryEvidence(false, true, true),
+                  ...licenceHistoryReviewHistoryEvidence(false, true, true),
                   currentReasonCode: 'OfflineLicenceHistory.EvidenceMissing',
                   currentSubreason: 'EvidenceMissingOnAnchoredLease',
                 },
@@ -467,17 +467,17 @@ test.describe('offline-reconciliation', () => {
             );
             return;
           }
-          if (id === 'case-p0505-legacy') {
+          if (id === 'case-licence-history-review-legacy') {
             await fulfillJson(
               route,
-              p0505CaseDetail(id, {
+              licenceHistoryReviewCaseDetail(id, {
                 version: 2,
                 issueType: 'ProvenanceReview',
                 invoiceNumber: 'A/2627/000903',
                 reasonCodes: ['OfflineLicenceHistory.EvidenceUnsupported'],
                 availableActions: ['Escalate'],
                 licenceHistory: {
-                  ...p0505HistoryEvidence(false, false, false),
+                  ...licenceHistoryReviewHistoryEvidence(false, false, false),
                   currentReasonCode: 'OfflineLicenceHistory.EvidenceUnsupported',
                   currentSubreason: 'EvidenceVersionUnsupported',
                   observations: [],
@@ -521,7 +521,7 @@ test.describe('offline-reconciliation', () => {
 
       if (screenshotDir) {
         await page.screenshot({
-          path: `${screenshotDir}/p0505-${testInfo.project.name}-held.png`,
+          path: `${screenshotDir}/licence-history-review-${testInfo.project.name}-held.png`,
           fullPage: true,
         });
       }
@@ -540,13 +540,13 @@ test.describe('offline-reconciliation', () => {
       await page.getByRole('option', { name: 'Post under the original invoice number' }).click();
       await detail.locator('.resolve-reason').fill('Archived signing key restored; original proof verified.');
 
-      const conflict = page.waitForResponse((r) => r.url().endsWith('/case-p0505-retry/resolve'));
+      const conflict = page.waitForResponse((r) => r.url().endsWith('/case-licence-history-review-retry/resolve'));
       await detail.locator('.resolve-submit-btn').click();
       await conflict;
       await expect(detail.locator('.resolve-message.error')).toContainText('This case changed while you were looking at it.');
       await expect(detail.locator('.case-status')).toContainText('Open');
 
-      const okRetry = page.waitForResponse((r) => r.url().endsWith('/case-p0505-retry/resolve'));
+      const okRetry = page.waitForResponse((r) => r.url().endsWith('/case-licence-history-review-retry/resolve'));
       await detail.locator('.resolve-submit-btn').click();
       await okRetry;
       await expect(detail.locator('.case-status')).toContainText('Resolved');
@@ -558,7 +558,7 @@ test.describe('offline-reconciliation', () => {
 
       if (screenshotDir) {
         await page.screenshot({
-          path: `${screenshotDir}/p0505-${testInfo.project.name}-resolved.png`,
+          path: `${screenshotDir}/licence-history-review-${testInfo.project.name}-resolved.png`,
           fullPage: true,
         });
       }
@@ -573,7 +573,7 @@ test.describe('offline-reconciliation', () => {
       await detail.locator('.linked-operation-select').click();
       await page.getByRole('option', { name: /Invoice A\/2627\/000905/ }).click();
       await detail.locator('.resolve-reason').fill('Matched exact posted offline sale.');
-      const okLink = page.waitForResponse((r) => r.url().endsWith('/case-p0505-link/resolve'));
+      const okLink = page.waitForResponse((r) => r.url().endsWith('/case-licence-history-review-link/resolve'));
       await detail.locator('.resolve-submit-btn').click();
       await okLink;
       await expect(detail.locator('.case-status')).toContainText('Resolved');
@@ -596,7 +596,7 @@ test.describe('offline-reconciliation', () => {
     }
   });
 
-  test('P05-05 enforces staff visibility and renders licence history cleanly in all 9 locales', async ({
+  test('LicenceHistoryReview enforces staff visibility and renders licence history cleanly in all 9 locales', async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -610,7 +610,7 @@ test.describe('offline-reconciliation', () => {
         if (request.method() === 'GET' && url.pathname === '/api/offline-reconciliation') {
           await fulfillJson(route, {
             items: [
-              summary('case-p0505-staff', 'A/2627/000910', 'LicenseHistoryReview', 'OfflineLicenceHistory.OutsidePermitWindow'),
+              summary('case-licence-history-review-staff', 'A/2627/000910', 'LicenseHistoryReview', 'OfflineLicenceHistory.OutsidePermitWindow'),
             ],
             page: 1,
             pageSize: 20,
@@ -619,15 +619,15 @@ test.describe('offline-reconciliation', () => {
           });
           return;
         }
-        if (request.method() === 'GET' && url.pathname === '/api/offline-reconciliation/case-p0505-staff') {
+        if (request.method() === 'GET' && url.pathname === '/api/offline-reconciliation/case-licence-history-review-staff') {
           await fulfillJson(
             route,
-            p0505CaseDetail('case-p0505-staff', {
+            licenceHistoryReviewCaseDetail('case-licence-history-review-staff', {
               invoiceNumber: 'A/2627/000910',
               reasonCodes: ['OfflineLicenceHistory.OutsidePermitWindow'],
               availableActions: ['Escalate'],
               licenceHistory: {
-                ...p0505HistoryEvidence(false, false, true),
+                ...licenceHistoryReviewHistoryEvidence(false, false, true),
                 currentReasonCode: 'OfflineLicenceHistory.OutsidePermitWindow',
                 currentSubreason: 'SoldAtAtOrAfterPermitEnd',
               },
@@ -660,7 +660,7 @@ test.describe('offline-reconciliation', () => {
           if (url.pathname === '/api/offline-reconciliation') {
             await fulfillJson(route, {
               items: [
-                summary('case-p0505-loc', 'A/2627/000904', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceInvalid'),
+                summary('case-licence-history-review-loc', 'A/2627/000904', 'LicenseHistoryReview', 'OfflineLicenceHistory.EvidenceInvalid'),
               ],
               page: 1,
               pageSize: 20,
@@ -671,9 +671,9 @@ test.describe('offline-reconciliation', () => {
           }
           await fulfillJson(
             route,
-            p0505CaseDetail('case-p0505-loc', {
+            licenceHistoryReviewCaseDetail('case-licence-history-review-loc', {
               availableActions: ['Escalate'],
-              licenceHistory: p0505HistoryEvidence(false, false, true),
+              licenceHistory: licenceHistoryReviewHistoryEvidence(false, false, true),
             }),
           );
         });
@@ -1020,7 +1020,7 @@ function queuedRecord(
   };
 }
 
-function p0505HistoryEvidence(
+function licenceHistoryReviewHistoryEvidence(
   retryEligible: boolean,
   linkEligible: boolean,
   hasStoredObservations: boolean,
@@ -1064,7 +1064,7 @@ function p0505HistoryEvidence(
   };
 }
 
-function p0505CaseDetail(
+function licenceHistoryReviewCaseDetail(
   caseId: string,
   overrides: Partial<ReconciliationCase> = {},
 ): ReconciliationCase {

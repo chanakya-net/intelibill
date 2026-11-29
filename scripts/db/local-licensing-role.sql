@@ -42,12 +42,12 @@
   \set stage ''
 \endif
 
-select :'environment' in ('Development', 'Testing') as p0105_local_environment,
-       :'stage' = 'bootstrap' as p0105_bootstrap,
-       :'stage' = 'grants' as p0105_grants
+select :'environment' in ('Development', 'Testing') as licensing_stack_local_environment,
+       :'stage' = 'bootstrap' as licensing_stack_bootstrap,
+       :'stage' = 'grants' as licensing_stack_grants
 \gset
 
-\if :p0105_local_environment
+\if :licensing_stack_local_environment
 \else
   do $$ begin
     raise exception 'local-licensing-role.sql prepares local Development/Testing stacks only; pass -v environment=Development';
@@ -55,9 +55,9 @@ select :'environment' in ('Development', 'Testing') as p0105_local_environment,
 \endif
 
 -- One preparation at a time, across both stages and every concurrent `up`.
-select pg_advisory_lock(hashtext('intelibill.local-database-preparation')) is null as p0105_locked \gset
+select pg_advisory_lock(hashtext('intelibill.local-database-preparation')) is null as licensing_stack_locked \gset
 
-\if :p0105_bootstrap
+\if :licensing_stack_bootstrap
 
 do $$
 begin
@@ -134,7 +134,7 @@ from pg_database d
 where d.datname in ('intelibill_dev', 'intelibill_licensing_dev')
 order by d.datname;
 
-\elif :p0105_grants
+\elif :licensing_stack_grants
 
 do $$
 begin

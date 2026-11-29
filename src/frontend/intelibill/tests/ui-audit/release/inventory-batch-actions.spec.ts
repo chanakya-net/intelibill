@@ -111,11 +111,11 @@ for (const width of [1440, 390]) {
   });
 }
 
-test.describe('P04-13d receipt correction recovery', () => {
+test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
   const build = resolve(__dirname, '../../../dist/INVENTORY/browser');
   const check = (page: Page) => page.getByTestId('receipt-cost-recovery').getByRole('button', { name: 'Check correction outcome' });
 
-  test('P04-13d desktop restores a lost correction across shops and confirms without reposting', async ({ page, context }, info) => {
+  test('ReceiptCorrectionGate desktop restores a lost correction across shops and confirms without reposting', async ({ page, context }, info) => {
     const server = await startPurchaseReceivingServer(build);
     const url = `${server.origin}/inventory/batches`;
     const state = await installReceiptFixture(page);
@@ -189,7 +189,7 @@ test.describe('P04-13d receipt correction recovery', () => {
       await expect.poll(() => receiptDrafts(page)).toEqual([]);
       expect(state.sequence).toEqual(['POST', 'GET denied', 'GET mismatch', 'GET match']);
       expect(otherState.posts).toEqual([]);
-      console.log('P04-13d desktop 1440px: persisted key suffix %s; original owner recovery after reload and shop switch; POST → denied GET → mismatched GET → matching GET; zero resends.', frozen.operationKey.slice(-8));
+      console.log('ReceiptCorrectionGate desktop 1440px: persisted key suffix %s; original owner recovery after reload and shop switch; POST → denied GET → mismatched GET → matching GET; zero resends.', frozen.operationKey.slice(-8));
 
       const later = await enterReceiptCorrection(page, '450');
       await expect(later.getByTestId('receipt-cost-delta')).toContainText('-₹50.00');
@@ -203,7 +203,7 @@ test.describe('P04-13d receipt correction recovery', () => {
     }
   });
 
-  test('P04-13d narrow viewport only resends identical frozen JSON after a typed miss', async ({ page }, info) => {
+  test('ReceiptCorrectionGate narrow viewport only resends identical frozen JSON after a typed miss', async ({ page }, info) => {
     const server = await startPurchaseReceivingServer(build);
     const state = await installReceiptFixture(page);
     state.dropNext = true;
@@ -232,14 +232,14 @@ test.describe('P04-13d receipt correction recovery', () => {
       expect(state.posts).toHaveLength(2);
       expect(state.postBodies[1]).toBe(state.postBodies[0]);
       expect(state.sequence).toEqual(['POST', 'GET other-404', 'GET miss', 'POST']);
-      console.log('P04-13d narrow 390px: POST → unrelated 404 GET → Operation.NotFound GET → one identical POST; key suffix %s.', state.posts[0].operationKey.slice(-8));
+      console.log('ReceiptCorrectionGate narrow 390px: POST → unrelated 404 GET → Operation.NotFound GET → one identical POST; key suffix %s.', state.posts[0].operationKey.slice(-8));
       await page.screenshot({ animations: 'disabled', path: info.outputPath('confirmed-narrow.png') });
     } finally {
       await server.close();
     }
   });
 
-  test('P04-13d a definitive stale resend releases the old intent for a new correction', async ({ page }, info) => {
+  test('ReceiptCorrectionGate a definitive stale resend releases the old intent for a new correction', async ({ page }, info) => {
     const server = await startPurchaseReceivingServer(build);
     const state = await installReceiptFixture(page);
     state.dropNext = true;
@@ -279,7 +279,7 @@ test.describe('P04-13d receipt correction recovery', () => {
   });
 
   for (const read of ['denied', 'failed', 'authorized'] as const) {
-    test(`P04-13d cached lot stays hidden pending the ${read} shop read`, async ({ page }, info) => {
+    test(`ReceiptCorrectionGate cached lot stays hidden pending the ${read} shop read`, async ({ page }, info) => {
       const server = await startPurchaseReceivingServer(build);
       const state = await installReceiptFixture(page);
       state.dropNext = true;

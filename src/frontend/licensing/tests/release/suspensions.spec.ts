@@ -99,7 +99,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 
 function preview(scope: 'Account' | 'Shop') {
   const selection = { scope, shopId: scope === 'Shop' ? shopId : null };
-  const evidence = process.env['P0403_PREVIEW_EVIDENCE_DIR'];
+  const evidence = process.env['RESTRICTION_PROPAGATION_PREVIEW_EVIDENCE_DIR'];
   const actual = evidence
     ? JSON.parse(readFileSync(resolve(evidence, `preview-${scope}.json`), 'utf8'))
     : {
@@ -225,7 +225,7 @@ async function seedDraft(page: Page, draft: { adminId: string; accountId: string
 }
 
 for (const width of [1440, 390]) {
-  test(`P04-04 previews and recovers an explicit release at ${width}px`, async ({ page }, info) => {
+  test(`RestrictionRelease previews and recovers an explicit release at ${width}px`, async ({ page }, info) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     const id = 'e1111111-1111-4111-8111-111111111111';
     const recordedAt = '2027-03-07T04:30:00Z';

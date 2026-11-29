@@ -2,19 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
-import { adminPost, createOwner, origin as admin, signIn } from './p01-12-fixture';
+import { adminPost, createOwner, origin as admin, signIn } from './admin-recovery-fixture';
 
-export const merchant = process.env['P0213_MERCHANT_WEB']!;
-export const evidence = process.env['P0213_EVIDENCE']!;
-export const account = process.env['P0213_ACCOUNT']!;
+export const merchant = process.env['ENTITLEMENT_DELIVERY_MERCHANT_WEB']!;
+export const evidence = process.env['ENTITLEMENT_DELIVERY_EVIDENCE']!;
+export const account = process.env['ENTITLEMENT_DELIVERY_ACCOUNT']!;
 
 export async function merchantSession(page: Page, role: 'owner' | 'staff'): Promise<string> {
   await page.goto(merchant + '/login');
-  await page.locator('#identifier').fill(process.env[`P0213_${role.toUpperCase()}_EMAIL`]!);
+  await page.locator('#identifier').fill(process.env[`EntitlementDelivery_${role.toUpperCase()}_EMAIL`]!);
   await page.locator('#password').evaluate((input: HTMLInputElement, secret) => {
     input.value = secret;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  }, process.env['P0213_MERCHANT_PASSWORD']!);
+  }, process.env['ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD']!);
   const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/login'
     && response.request().method() === 'POST');
   await page.locator('button[type=submit]').click();
@@ -33,7 +33,7 @@ export async function commerce(browser: Browser, staff: Page, staffToken: string
       headers: { Authorization: `Bearer ${ownerToken}` },
       data: {
         itemName: `Entitlement fixture ${phase}`, barcode: randomUUID().replaceAll('-', ''), uom: 'pcs',
-        batchNumber: 'p0213', quantity: 5, totalPurchaseCost: 50, mrp: 12, salesPrice: 12,
+        batchNumber: 'entitlement-delivery', quantity: 5, totalPurchaseCost: 50, mrp: 12, salesPrice: 12,
         taxRatePercent: 0, taxIncluded: false, purchaseTaxIncluded: false,
       },
     });
@@ -69,7 +69,7 @@ export async function prepareProvider(page: Page) {
   await expect.poll(async () => (await page.request.get(admin + '/api/admin/auth/session')).status()).toBe(401);
   const active = await signIn(page, owner);
   await publishTrialPolicy(page);
-  await page.context().storageState({ path: process.env['P0213_PROVIDER_STATE']! });
+  await page.context().storageState({ path: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
   writeFileSync(join(evidence, 'observations-prepare.json'), JSON.stringify({ signedInWithMfa: true, publishedLocalTrialPolicy: true }));
   return active;
 }

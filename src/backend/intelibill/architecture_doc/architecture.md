@@ -260,7 +260,7 @@ references) and serve both the merchant and the licensing API; each host injects
 (log level, PII masking, exporters). The licensing API reads `Observability:Logging`
 (`MinimumLevel`, `EnablePiiMasking` — on by default — and `AsyncBufferSize`), writes compact JSON
 to the console and traces requests through `SafeSpanProcessor` with no exporter yet.
-`tests/backend/shared/P0102ConsumerRegressionTests` holds both hosts to the same envelope, sink and span
+`tests/backend/shared/SafeDiagnosticsConsumerRegressionTests` holds both hosts to the same envelope, sink and span
 outcome.
 
 **Public contract.** An exception that reaches `ExceptionHandlingMiddleware` is answered as

@@ -6,7 +6,7 @@ namespace Intelibill.Application.Features.Billing;
 public enum CoverageTransferShopAction { Read, Accept, Revoke }
 
 /// <summary>
-/// P06-07a merchant bridge. Billing-owner actions are delegated to licensing under the caller's live session;
+/// CoverageTransferConsent merchant bridge. Billing-owner actions are delegated to licensing under the caller's live session;
 /// the named shop owner's consent is decided against live merchant membership and delivered by the outbox.
 /// </summary>
 public interface IMerchantCoverageTransfers

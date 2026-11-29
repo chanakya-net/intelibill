@@ -141,7 +141,7 @@ async function assertRefusedDraft(form: Locator, denial: Denial) {
 }
 
 for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as const) {
-  test(`P04-08c pending shop keeps the directory readable and Add Supplier disabled on ${layout}`, async ({ page }, info) => {
+  test(`SupplierCreationGate pending shop keeps the directory readable and Add Supplier disabled on ${layout}`, async ({ page }, info) => {
     fixture.state.hint = 'pending';
     await page.setViewportSize(viewport);
     await page.goto(server.origin + '/suppliers');
@@ -153,7 +153,7 @@ for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as c
   });
 }
 
-test('P04-08c stale form retains values through expiry, outage and verified recovery', async ({ page }, info) => {
+test('SupplierCreationGate stale form retains values through expiry, outage and verified recovery', async ({ page }, info) => {
   const form = await openForm(page, DESKTOP);
   fixture.state.writeDenial = 'expired';
   await addSupplier(form).click();
@@ -180,7 +180,7 @@ test('P04-08c stale form retains values through expiry, outage and verified reco
   expect(fixture.writes()).toBe(1);
 });
 
-test('P04-08c mobile form retains the refused draft and observe-only permits creation', async ({ page }, info) => {
+test('SupplierCreationGate mobile form retains the refused draft and observe-only permits creation', async ({ page }, info) => {
   const form = await openForm(page, MOBILE);
   fixture.state.writeDenial = 'busy';
   await addSupplier(form).click();

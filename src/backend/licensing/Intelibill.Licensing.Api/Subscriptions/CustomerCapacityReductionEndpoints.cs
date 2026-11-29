@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Intelibill.Licensing.Api.Subscriptions;
 
-/// <summary>Signed merchant delegation routes for owner-selected capacity reductions at renewal (P06-03).</summary>
+/// <summary>Signed merchant delegation routes for owner-selected capacity reductions at renewal (CapacityReduction).</summary>
 internal static class CustomerCapacityReductionEndpoints
 {
     internal static void MapCustomerCapacityReductions(this WebApplication app, AuthorizationPolicy policy)

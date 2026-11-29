@@ -1,9 +1,9 @@
 # Helpers for scripts/dev/test-licensing-stack.sh. Sourced, not executed.
 #
-# Every helper acts on the isolated Compose project named by P0105_PROJECT; the
+# Every helper acts on the isolated Compose project named by LICENSING_STACK_PROJECT; the
 # entry script refuses any other name before anything here runs.
 
-log() { printf '[p01-05] %s\n' "$*" | tee -a "${evidence}/run.log" >&2; }
+log() { printf '[licensing-stack] %s\n' "$*" | tee -a "${evidence}/run.log" >&2; }
 fail() {
   log "FAIL: $*"
   exit 1
@@ -111,8 +111,8 @@ guard_project() {
 }
 
 validate_project_name() {
-  [[ "${project}" =~ ^intelibill-p01-05-[a-z0-9-]+$ || "${project}" =~ ^intelibill-p0310(-[a-z0-9-]+)?$ ]] \
-    || fail "P0105_PROJECT must match intelibill-p01-05-* or intelibill-p0310[-*]; got '${project}'"
+  [[ "${project}" =~ ^intelibill-licensing-stack-[a-z0-9-]+$ || "${project}" =~ ^intelibill-provider-switch(-[a-z0-9-]+)?$ ]] \
+    || fail "LICENSING_STACK_PROJECT must match intelibill-licensing-stack-* or intelibill-provider-switch[-*]; got '${project}'"
 }
 
 # Host ports for this project; refuses ports something else already listens on.

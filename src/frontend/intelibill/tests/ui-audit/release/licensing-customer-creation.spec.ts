@@ -130,7 +130,7 @@ async function assertRefusedDraft(form: Locator, denial: Denial) {
   expect(fixture.writes()).toBe(0);
 }
 
-test('P04-08b pending shop keeps the directory readable and Add Customer disabled', async ({ page }, info) => {
+test('CustomerCreationGate pending shop keeps the directory readable and Add Customer disabled', async ({ page }, info) => {
   fixture.state.hint = 'pending';
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/customers');
@@ -141,7 +141,7 @@ test('P04-08b pending shop keeps the directory readable and Add Customer disable
   await page.screenshot({ path: info.outputPath('pending-directory-desktop.png') });
 });
 
-test('P04-08b stale form retains values through expiry, outage and verified recovery', async ({ page }, info) => {
+test('CustomerCreationGate stale form retains values through expiry, outage and verified recovery', async ({ page }, info) => {
   const form = await openForm(page, DESKTOP);
   fixture.state.writeDenial = 'expired';
   await addCustomer(form).click();
@@ -168,7 +168,7 @@ test('P04-08b stale form retains values through expiry, outage and verified reco
   expect(fixture.writes()).toBe(1);
 });
 
-test('P04-08b mobile form retains the refused draft and observe-only permits creation', async ({ page }, info) => {
+test('CustomerCreationGate mobile form retains the refused draft and observe-only permits creation', async ({ page }, info) => {
   const form = await openForm(page, MOBILE);
   fixture.state.writeDenial = 'restricted';
   await addCustomer(form).click();
@@ -189,7 +189,7 @@ test('P04-08b mobile form retains the refused draft and observe-only permits cre
   expect(fixture.writes()).toBe(1);
 });
 
-test('P04-08b expired checkout accepts walk-in text without creating a customer', async ({ page }, info) => {
+test('CustomerCreationGate expired checkout accepts walk-in text without creating a customer', async ({ page }, info) => {
   fixture.state.hint = 'expired';
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/sales/new');

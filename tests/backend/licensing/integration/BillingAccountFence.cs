@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 internal sealed class BillingAccountFence(NpgsqlConnectionStringBuilder owner, NpgsqlConnection connection,
     NpgsqlTransaction transaction, int pid) : IAsyncDisposable
 {
-    internal static async Task<BillingAccountFence> HoldAsync(P0209Fixture.Hosts hosts, Guid account)
+    internal static async Task<BillingAccountFence> HoldAsync(AccessStatusFixture.Hosts hosts, Guid account)
     {
         var connection = new NpgsqlConnection(hosts.LicensingOwner.ConnectionString);
         await connection.OpenAsync();

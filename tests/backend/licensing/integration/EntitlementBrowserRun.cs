@@ -1,14 +1,14 @@
 using System.Diagnostics;
 using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
-using static Intelibill.Licensing.Integration.Tests.P0209Fixture;
+using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
 internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Output, string Root, string Evidence,
     string Admin, string MerchantOrigin, string OwnerEmail, string StaffEmail, Guid Account, string Proof, string ProviderState)
 {
-    internal static async Task WithWebAsync(P0213Fixture fixture, Merchant owner, Merchant staff, Guid account,
+    internal static async Task WithWebAsync(EntitlementDeliveryFixture fixture, Merchant owner, Merchant staff, Guid account,
         string evidence, string suite, ITestOutputHelper output, Func<EntitlementBrowserRun, CancellationToken, Task> exercise)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
@@ -19,7 +19,7 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
         var secrets = Directory.CreateTempSubdirectory("intelibill-entitlement-provider-");
         try
         {
-            var proof = await P0207BrowserTests.WriteBootstrapProofAsync(fixture.Hosts.Licensing.Services, secrets.FullName,
+            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(fixture.Hosts.Licensing.Services, secrets.FullName,
                 adminWeb.Origin, timeout.Token);
             var run = new EntitlementBrowserRun(suite, output, adminRoot, evidence, adminWeb.Origin, merchantWeb.Origin, owner.Email, staff.Email,
                 account, proof, Path.Combine(secrets.FullName, "browser-state.json"));
@@ -31,7 +31,7 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
         }
     }
 
-    internal async Task AssertPhaseAsync(P0213Fixture fixture, string phase, CancellationToken ct)
+    internal async Task AssertPhaseAsync(EntitlementDeliveryFixture fixture, string phase, CancellationToken ct)
     {
         var before = (fixture.MerchantTraffic.Count, fixture.LicensingTraffic.Count);
         var start = new ProcessStartInfo("bun") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true };
@@ -39,16 +39,16 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
             "--grep", "@" + phase })
             start.ArgumentList.Add(arg);
         start.Environment["NODE_PATH"] = Path.Combine(Root, "node_modules");
-        start.Environment["P0112_ADMIN_WEB"] = Admin;
-        start.Environment["P0213_MERCHANT_WEB"] = MerchantOrigin;
-        start.Environment["P0213_OWNER_EMAIL"] = OwnerEmail;
-        start.Environment["P0213_STAFF_EMAIL"] = StaffEmail;
-        start.Environment["P0213_MERCHANT_PASSWORD"] = P0201Tests.Password;
-        start.Environment["P0112_PROOF_FILE"] = Proof;
-        start.Environment["P0213_PROVIDER_STATE"] = ProviderState;
-        start.Environment["P0214_SESSION_DIR"] = Path.GetDirectoryName(ProviderState);
-        start.Environment["P0213_ACCOUNT"] = Account.ToString("D");
-        start.Environment["P0213_EVIDENCE"] = Evidence;
+        start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = Admin;
+        start.Environment["ENTITLEMENT_DELIVERY_MERCHANT_WEB"] = MerchantOrigin;
+        start.Environment["ENTITLEMENT_DELIVERY_OWNER_EMAIL"] = OwnerEmail;
+        start.Environment["ENTITLEMENT_DELIVERY_STAFF_EMAIL"] = StaffEmail;
+        start.Environment["ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD"] = BillingDelegationTests.Password;
+        start.Environment["ADMIN_RECOVERY_PROOF_FILE"] = Proof;
+        start.Environment["ENTITLEMENT_DELIVERY_PROVIDER_STATE"] = ProviderState;
+        start.Environment["SYNCHRONIZATION_STATUS_SESSION_DIR"] = Path.GetDirectoryName(ProviderState);
+        start.Environment["ENTITLEMENT_DELIVERY_ACCOUNT"] = Account.ToString("D");
+        start.Environment["ENTITLEMENT_DELIVERY_EVIDENCE"] = Evidence;
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);

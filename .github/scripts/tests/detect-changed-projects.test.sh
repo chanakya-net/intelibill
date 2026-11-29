@@ -73,9 +73,9 @@ expect 'database scripts' backend_suites "${all_suites}" scripts/db/verify-tenan
 
 # The consumer regression suites run alone only when nothing else is selected.
 expect 'shared regressions' backend_suites "[${shared_suite}]" \
-  tests/backend/shared/P0102ConsumerRegressionTests/SomeTests.cs
+  tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
 expect 'shared regressions' images '[]' \
-  tests/backend/shared/P0102ConsumerRegressionTests/SomeTests.cs
+  tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
 
 # Repository-wide inputs select everything.
 for path in .github/workflows/deploy.yml .github/scripts/detect-changed-projects.sh \

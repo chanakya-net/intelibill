@@ -27,15 +27,15 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
     internal PooledCatalogueHost AcquireCatalogueHost(
         NpgsqlConnectionStringBuilder runtime,
         Dictionary<string, string?> settings,
-        P0106Tests.TestClock clock,
-        P0114Tests.FixtureMailer mailer,
+        OwnerBootstrapTests.TestClock clock,
+        AuditHistoryTests.FixtureMailer mailer,
         TimeProvider? statusClock,
         TimeProvider? checkoutClock,
         bool useDelivery,
         bool liveDelivery,
         bool publishEntitlements,
-        P0213Transport? transport,
-        P0213Traffic? traffic,
+        EntitlementDeliveryTransport? transport,
+        EntitlementDeliveryTraffic? traffic,
         HttpMessageHandler? razorpayHandler = null)
     {
         var useRazorpayHandler = razorpayHandler is not null;
@@ -66,7 +66,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                 configure: services =>
                 {
                     services.AddSingleton<IAdminInvitationMailer>(mailerSlot);
-                    services.AddKeyedSingleton<TimeProvider>(P0209Fixture.StatusClockKey, statusClockSlot);
+                    services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, statusClockSlot);
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
                     if (!publishEntitlements)
@@ -116,8 +116,8 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         bool useDelivery,
         bool liveDelivery,
         bool publishEntitlements,
-        P0213Transport? transport,
-        P0213Traffic? traffic,
+        EntitlementDeliveryTransport? transport,
+        EntitlementDeliveryTraffic? traffic,
         HttpMessageHandler? razorpayHandler = null)
     {
         var useRazorpayHandler = razorpayHandler is not null;
@@ -146,7 +146,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                 databaseSlot: dbSlot,
                 configure: services =>
                 {
-                    services.AddKeyedSingleton<TimeProvider>(P0209Fixture.StatusClockKey, statusClockSlot);
+                    services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, statusClockSlot);
                     services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, trialClockSlot);
                     services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, checkoutClockSlot);
                     services.AddKeyedSingleton<TimeProvider>("pending-payment-lease", pendingLeaseClockSlot);
@@ -189,15 +189,15 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
     }
 
     internal PooledMerchantHost AcquireMerchantHost(
-        P0201Fixture signing,
+        BillingDelegationFixture signing,
         Dictionary<string, string?> settings,
         TimeProvider clock,
         TimeProvider businessClock,
         HttpMessageHandler delegationHandler,
         bool useDelivery,
         bool liveDelivery,
-        P0213Transport? transport,
-        P0213Traffic? traffic)
+        EntitlementDeliveryTransport? transport,
+        EntitlementDeliveryTraffic? traffic)
     {
         var key = BuildKey("mer", settings, useDelivery, liveDelivery, flag3: false);
         if (!_merchantHosts.TryGetValue(key, out var host))

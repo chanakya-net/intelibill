@@ -6,8 +6,8 @@ import { accessibilityFixtures } from './accessibility-localization-fixtures';
 import { session, SHOP_A, startPurchaseReceivingServer, USER } from './purchase-receiving-server';
 
 /**
- * P04-11 merchant flows against local API fixtures (production-built assets). Real seat counting,
- * locking and races are proven on PostgreSQL by P0411LicensingTests; this spec shows what each
+ * MemberSeatCapacity merchant flows against local API fixtures (production-built assets). Real seat counting,
+ * locking and races are proven on PostgreSQL by MemberSeatCapacityLicensingTests; this spec shows what each
  * person sees when a seat is refused and that the supported action can be retried.
  */
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
@@ -16,7 +16,7 @@ const MOBILE = { width: 390, height: 844 };
 const CAPACITY = 'Licence.MemberCapacityReached';
 const SHOP_FULL = 'This shop has no free member seat right now.';
 const OWNER_FULL = 'All member seats are in use: 3 of 3 taken.';
-const INVITATION = { invitationId: 'invitation-p0411', token: 'P0411-SECRET-TOKEN' };
+const INVITATION = { invitationId: 'invitation-member-seat-capacity', token: 'MEMBER-SEAT-CAPACITY-SECRET-TOKEN' };
 
 type Member = { userId: string; firstName: string; lastName: string; role: string; status: string; version: number };
 type Event = { method: string; path: string; status: number; code?: string; memberCapacity?: unknown };
@@ -121,7 +121,7 @@ async function editMember(page: Page, name: string, change: { role?: string; sta
 }
 
 for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as const) {
-  test(`P04-11 invitee at a full shop keeps a redeemable invitation on ${layout}`, async ({ page }, info) => {
+  test(`MemberSeatCapacity invitee at a full shop keeps a redeemable invitation on ${layout}`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
     await page.goto(`${server.origin}/invitations/accept#invitationId=${INVITATION.invitationId}&token=${INVITATION.token}`);
     const accept = page.getByRole('button', { name: 'Accept Invitation' });
@@ -145,7 +145,7 @@ for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as c
     expect(accepts[0].memberCapacity).toBeUndefined();
   });
 
-  test(`P04-11 invitee keeps the renewed session when a refreshed acceptance finds the shop full on ${layout}`, async ({ page }, info) => {
+  test(`MemberSeatCapacity invitee keeps the renewed session when a refreshed acceptance finds the shop full on ${layout}`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
     const acceptPath = `/invitations/accept`;
     await page.goto(`${server.origin}${acceptPath}#invitationId=${INVITATION.invitationId}&token=${INVITATION.token}`);
@@ -177,7 +177,7 @@ for (const [layout, viewport] of [['desktop', DESKTOP], ['mobile', MOBILE]] as c
     expect(sequence[2].memberCapacity).toBeUndefined();
   });
 
-  test(`P04-11 owner sees seat usage, frees a seat and reinstates on ${layout}`, async ({ page }, info) => {
+  test(`MemberSeatCapacity owner sees seat usage, frees a seat and reinstates on ${layout}`, async ({ page }, info) => {
     await page.setViewportSize(viewport);
     await page.goto(server.origin + '/users');
     await expect(editButton(page, 'Sunil Suspended')).toBeVisible();

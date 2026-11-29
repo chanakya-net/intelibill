@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Contract for the combined local stack (issue #835, P01-05).
+# Contract for the combined local stack (issue #835, LicensingStack).
 #
 # Resolves docker-compose.yml exactly as `docker compose --profile full up`
 # would and asserts the service graph: one database preparation job, an
@@ -24,7 +24,7 @@ resolve() {
   resolve docker compose --profile full config --format json >"${scratch}/full.json"
   resolve docker compose config --services >"${scratch}/db-only.txt"
   resolve env \
-    INTELIBILL_CONTAINER_PREFIX=intelibill-p01-05-contract \
+    INTELIBILL_CONTAINER_PREFIX=intelibill-licensing-stack-contract \
     INTELIBILL_POSTGRES_PORT=25432 \
     INTELIBILL_MERCHANT_API_PORT=25277 \
     INTELIBILL_WEB_PORT=24000 \
@@ -33,7 +33,7 @@ resolve() {
     INTELIBILL_HSN_FINDER_PORT=25279 \
     INTELIBILL_MAILPIT_SMTP_PORT=21025 \
     INTELIBILL_MAILPIT_UI_PORT=28025 \
-    docker compose -p intelibill-p01-05-contract --profile full config --format json >"${scratch}/isolated.json"
+    docker compose -p intelibill-licensing-stack-contract --profile full config --format json >"${scratch}/isolated.json"
 )
 
 ruby - "${scratch}" <<'RUBY'
@@ -208,7 +208,7 @@ assert(grants_args.include?("stage=grants"), "licensing-runtime-role must run th
 iso = isolated.fetch("services")
 iso.each do |name, service|
   container = service["container_name"].to_s
-  assert(container.start_with?("intelibill-p01-05-contract"), "#{name} keeps a fixed container name: #{container.inspect}")
+  assert(container.start_with?("intelibill-licensing-stack-contract"), "#{name} keeps a fixed container name: #{container.inspect}")
   Array(service["ports"]).each do |port|
     assert(port["published"].to_s.start_with?("2"), "#{name} keeps a default host port: #{port.inspect}")
   end
@@ -218,7 +218,7 @@ assert(
   "merchant links must follow the web port override",
 )
 iso_volumes = isolated.fetch("volumes").values.map { |v| v["name"] }
-assert(iso_volumes.all? { |v| v.start_with?("intelibill-p01-05-contract") }, "isolated project reuses a default volume: #{iso_volumes.inspect}")
+assert(iso_volumes.all? { |v| v.start_with?("intelibill-licensing-stack-contract") }, "isolated project reuses a default volume: #{iso_volumes.inspect}")
 
 puts "Licensing stack contract passed (#{services.size} services)."
 RUBY

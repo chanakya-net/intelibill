@@ -548,7 +548,7 @@ test('frozen completion survives denied lookup and recovers the matching outcome
   await expect(page.getByText('Frozen rice', { exact: true })).toHaveCount(0);
   expect(requests).toEqual(['POST', 'GET']);
   await page.reload();
-  // P04-15 keeps the standalone shop-data route hidden while security suspension remains in force.
+  // ProtectedHistoryAccess keeps the standalone shop-data route hidden while security suspension remains in force.
   await expect(page.getByTestId('shop-data-restricted')).toHaveText('Security suspension is enforced for this shop.');
   await expect(page.getByText('Frozen rice', { exact: true })).toHaveCount(0);
   await expect(recover).toHaveCount(0);
@@ -983,7 +983,7 @@ test('release restores the selected shipment lot and initializes pending credit 
 
   suspended = true;
   await page.reload();
-  // P04-15 hides standalone shop-data routes until local authority confirms release.
+  // ProtectedHistoryAccess hides standalone shop-data routes until local authority confirms release.
   await expect(restricted).toHaveText('Security suspension is enforced for this shop.');
   await expect(second).toHaveCount(0);
   suspended = false;

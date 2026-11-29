@@ -17,8 +17,8 @@
   "deviceRef": {
     "algorithm": "lowercase hex SHA-256 of UTF-8 \"{shopId:D}\\n{deviceId}\"",
     "shopId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-    "deviceId": "p0507 front counter",
-    "expected": "fc77331c4d341d069fdad99830a22716d2efd126696d477f08140e9fd7073657"
+    "deviceId": "device-permit-observation front counter",
+    "expected": "73176b22162076a3f4eab69b09ef26d701b6e1253826d64f8359d45e6ea57e3a"
   },
   "limits": {
     "LicenceEnd": "LicenceEnd",

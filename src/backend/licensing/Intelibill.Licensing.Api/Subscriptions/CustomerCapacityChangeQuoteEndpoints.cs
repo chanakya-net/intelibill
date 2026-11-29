@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Intelibill.Licensing.Api.Subscriptions;
 
-/// <summary>Signed merchant delegation routes for owner capacity-increase previews (P06-01). Preview only.</summary>
+/// <summary>Signed merchant delegation routes for owner capacity-increase previews (CapacityIncreaseQuote). Preview only.</summary>
 internal static class CustomerCapacityChangeQuoteEndpoints
 {
     internal static void MapCustomerCapacityChangeQuotes(this WebApplication app, AuthorizationPolicy policy)

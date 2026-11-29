@@ -95,7 +95,7 @@ no schema or role authority, and only then does `licensing-api` start. See
 
 The baseline includes the provider-only draft catalogue (plans, plan versions,
 trial policy versions and their change evidence) under forced row-level
-security. See "Draft plans and trial policy (P02-06)" in the rollout guide.
+security. See "Draft plans and trial policy (CatalogueAdmin)" in the rollout guide.
 
 ## Security primitives
 
@@ -141,7 +141,7 @@ stored as a bcrypt hash.
 The enrollment cookie grants pending enrollment access through
 `BootstrapEnrollment`. Provider business endpoints use
 `ProviderBusinessAccess` and require independent business authentication.
-P01-06 ends at pending enrollment.
+OwnerBootstrap ends at pending enrollment.
 
 ## Administrator invitations
 
@@ -247,9 +247,9 @@ sign-ins without credential material. Device session revocation
 (`/api/admin/sessions`), account recovery (`/api/admin/auth/recovery`) and
 capability management (`/api/admin/users`) are served by the same API.
 
-`tests/backend/licensing/acceptance/run-p0109-browser.sh` is the disposable
+`tests/backend/licensing/acceptance/run-admin-sign-in-browser.sh` is the disposable
 PostgreSQL, migration job and Chromium acceptance runner for this slice. The
-`run-p01NN-browser.sh` runners from P01-08 to P01-14 still name migration IDs
+`run-<behaviour>-browser.sh` runners from MfaEnrollment to AuditHistory still name migration IDs
 from before the baseline squash, so update them before relying on a run.
 
 ## Provider session refresh
@@ -291,8 +291,8 @@ definitive rejection clears grants and discards authorized invitation forms
 and their request proofs. Invitation recovery checks the session and requests
 a fresh proof before showing the form.
 
-`tests/backend/licensing/acceptance/run-p0110-browser.sh` is the acceptance
-runner for this slice. It was written as an upgrade from the P01-09 migration
+`tests/backend/licensing/acceptance/run-session-refresh-browser.sh` is the acceptance
+runner for this slice. It was written as an upgrade from the AdminSignIn migration
 and is affected by the baseline note above.
 
 ## Recovering a checkout
@@ -315,7 +315,7 @@ The merchant web app keeps the frozen start command in owner, account and order
 scoped browser storage. The existing payment status and verification routes
 recover that attempt. The simulator offers timeout, delayed full capture and
 definitive failure on an existing session. See
-[P03-03 checkout recovery](../../../tests/backend/licensing/acceptance/p03-03-checkout-recovery.md)
+[CheckoutRecovery](../../../tests/backend/licensing/acceptance/checkout-recovery.md)
 for the PostgreSQL and browser fixtures.
 
 ### Fresh paid periods and service restoration
