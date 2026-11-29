@@ -40,13 +40,6 @@ public partial class MovePaymentEvidenceRulesToApplication : Migration
             DROP FUNCTION public.guard_payment_provider_selection();
             """);
 
-    /// <summary>Rolling back to an earlier migration passes through here, so it restores the baseline objects exactly.</summary>
-    protected override void Down(MigrationBuilder migrationBuilder)
-    {
-        migrationBuilder.Sql("""
-            ALTER TABLE public.manual_payment_receipts DROP CONSTRAINT manual_receipt_term_fulfilled;
-            ALTER TABLE public.payment_fulfilments DROP CONSTRAINT payment_fulfilment_manual_receipt_term;
-            """);
-        migrationBuilder.Sql(RestoreBaselineTriggers);
-    }
+    protected override void Down(MigrationBuilder migrationBuilder) =>
+        throw new NotSupportedException("This migration cannot be reverted. Drop and recreate the database instead.");
 }
