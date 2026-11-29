@@ -27,9 +27,24 @@ public interface IScheduledSubscriptionChangeStore
     Task<CancellationShop[]> ReadAssignedShopsAsync(Guid account, Guid term, CancellationToken ct);
     Task<CancellationShopV1[]> ReadFrozenShopsAsync(Guid account, Guid change, Guid? after, CancellationToken ct);
     Task<CancellationReceipt?> FindReceiptAsync(Guid account, Guid key, CancellationToken ct);
-    Task AppendAsync(VerifiedBillingDelegation proof, CancellationSource source, Guid change, long revision,
+
+    /// <summary>True when any paid fulfilment names the term as its predecessor.</summary>
+    Task<bool> HasSuccessorAsync(Guid account, Guid term, CancellationToken ct);
+
+    /// <summary>
+    /// Writes the scheduled change, its shops and the Owner's or Manager's acceptance receipt in the caller's
+    /// transaction. False when a shop is no longer in the term's cancellation scope at that boundary; the caller must
+    /// then commit nothing.
+    /// </summary>
+    Task<bool> AppendAsync(VerifiedBillingDelegation proof, CancellationSource source, Guid change, long revision,
         Guid operationKey, string payloadHash, DateTimeOffset at, CancellationToken ct);
-    Task AppendWithdrawalAsync(VerifiedBillingDelegation proof, CancellationWithdrawal withdrawal, CancellationToken ct);
+
+    /// <summary>
+    /// Writes the withdrawal, copied from the scheduled change it directly follows, and its receipt in the caller's
+    /// transaction. False when that change is no longer the previous revision or was recorded after the withdrawal;
+    /// the caller must then commit nothing.
+    /// </summary>
+    Task<bool> AppendWithdrawalAsync(VerifiedBillingDelegation proof, CancellationWithdrawal withdrawal, CancellationToken ct);
 }
 
 public sealed record CancellationSource(TermFactsRow Term, CancellationShop[] Shops, string ShopHash, string SourceHash);

@@ -54,16 +54,20 @@ internal sealed partial class CapacityReservationAcknowledgements(LicensingDbCon
         await increases.AppendAsync(next, ct);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE public.capacity_increases SET consume_event={next.EventId}
-            WHERE account_id={c.AccountId} AND order_id={c.OrderId} AND consume_event IS NULL
+            WHERE account_id={c.AccountId} AND order_id={c.OrderId} AND consume_event IS NULL AND state='Pending'
             """, ct);
     }
 
+    // Only a pending increase is decided, once; it is applied only after its consume command was queued.
     private async Task SetDecisionAsync(CapacityReservationV1 c, string state, string? reason, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
+        var decided = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.capacity_increases SET state={state},reason={reason}
                 WHERE account_id={c.AccountId} AND order_id={c.OrderId} AND state='Pending'
+                    AND ({state} <> 'Applied' OR consume_event IS NOT NULL)
             """, ct);
+        if (decided != 1 && state == "Applied")
+            throw new InvalidOperationException("Capacity increase could not transition to Applied.");
 
         if (reason is not null) await RecordReviewAsync(c, reason, ct);
     }

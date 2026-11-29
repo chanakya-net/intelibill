@@ -2,22 +2,13 @@
 # that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
 # or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
 # evidence-only trigger, and say why in the PR.
-public.guard_capacity_increase
-public.guard_capacity_quote
-public.guard_capacity_quote_shop
 public.guard_complimentary_grant_scope
 public.guard_coverage_exception
 public.guard_coverage_exception_approval
 public.guard_coverage_replacement
 public.guard_coverage_transfer_proposal
-public.guard_reduction_preview
-public.guard_reduction_preview_shop
-public.guard_scheduled_reduction
-public.guard_scheduled_reduction_shop
 public.guard_shop_affiliation_coverage
 public.guard_slot_assignment
-public.guard_subscription_cancellation
-public.guard_subscription_cancellation_shop
 public.preserve_admin_invitation
 public.preserve_initial_admin_bootstrap
 public.protect_admin_recovery_evidence
@@ -26,9 +17,6 @@ public.refuse_billing_delegation_use_mutation
 public.refuse_catalogue_evidence_loss
 public.refuse_notification_evidence_mutation
 public.refuse_provider_audit_mutation
-public.require_capacity_quote_seal
-public.require_reduction_preview_seal
-public.require_scheduled_reduction_seal
 public.reserve_complimentary_coverage
 public.reserve_paid_fulfilment_coverage
 public.reserve_trial_coverage

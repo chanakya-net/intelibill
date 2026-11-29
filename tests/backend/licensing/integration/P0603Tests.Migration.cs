@@ -20,7 +20,11 @@ public sealed partial class P0603Tests
         var solo = await PublishReductionPlanAsync(fixture, "single-shop", "Solo Migration", 1, 3, 6000L);
         fixture.At(February14);
         var preview = await CreatePreviewAsync(package, term, solo, 1, 3, 5, February29);
-        await ScheduleAsync(package, term, preview, [package.Shops[0].ShopId]);
+        var schedule = await ScheduleAsync(package, term, preview, [package.Shops[0].ShopId]);
+        var owner = fixture.Hosts.LicensingOwner;
+        await CapacityChangeEvidenceAssertions.AssertPreviewWrittenFromSnapshotAsync(owner, package.Account, preview.PreviewId);
+        await CapacityChangeEvidenceAssertions.AssertScheduleWrittenFromSnapshotAsync(owner, package.Account, schedule.ScheduleId);
+        await CapacityChangeEvidenceAssertions.AssertShopsKeyedToHeaderReplayAsync(owner);
 
         foreach (var statement in new[]
         {

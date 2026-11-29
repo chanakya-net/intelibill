@@ -22,6 +22,8 @@ public sealed partial class P0601Tests
         fixture.At(February14);
         var quote = await QuoteAsync(package, term, Request(package.Plan, 4, 3, February29));
         Assert.Equal("Payable", quote.GetProperty("outcome").GetString());
+        await CapacityChangeEvidenceAssertions.AssertQuoteWrittenFromSnapshotAsync(fixture.Hosts.LicensingOwner,
+            package.Account, quote.GetProperty("quoteId").GetGuid());
         foreach (var statement in new[]
         {
             "UPDATE public.capacity_change_quotes SET amount_paise = 1",

@@ -45,7 +45,9 @@ public sealed partial class ScheduleCapacityReductionHandler(
             if (!MatchesSourceAffiliations(source, observed.Value)) return CapacityReductionErrors.SourceChanged;
 
             var preview = BuildPreview(account, source, target.Value, observed.Value, now);
-            await store.SavePreviewAsync(preview, source, observed.Value, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            if (!CapacityReductionEvidence.PreviewIsComplete(preview, source) || !await store.SavePreviewAsync(preview, source,
+                    observed.Value, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+                return CapacityReductionErrors.SourceChanged;
             return new ReductionPreviewCreation(preview, true);
         }, ct);
 
@@ -91,9 +93,15 @@ public sealed partial class ScheduleCapacityReductionHandler(
             var expectedRev = checkoutSource?.Prior?.CapacityRevision ?? 0;
             var retained = new HashSet<Guid>(request.RetainedShopIds);
             var schedule = BuildSchedule(preview, live.Value, request.RetainedShopIds, now);
-            var saved = await store.SaveScheduleAsync(schedule, source, live.Value, retained, expectedRev,
-                proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
-            return saved ? new ReductionScheduleCreation(schedule, true) : CapacityReductionErrors.AlreadyScheduled;
+            if (!CapacityReductionEvidence.ScheduleIsComplete(schedule, preview, source.Shops, retained, live.Value))
+                return CapacityReductionErrors.SourceChanged;
+            return await store.SaveScheduleAsync(schedule, source, live.Value, retained, expectedRev,
+                proof.ActorId, request.OperationKey, hash, proof.ReplayId, token) switch
+            {
+                ReductionScheduleWrite.Saved => new ReductionScheduleCreation(schedule, true),
+                ReductionScheduleWrite.AlreadyScheduled => CapacityReductionErrors.AlreadyScheduled,
+                _ => CapacityReductionErrors.SourceChanged,
+            };
         }, ct);
 
     public Task<ErrorOr<ScheduledCapacityReductionV1>> ReadAsync(VerifiedBillingDelegation proof, Guid account, Guid term,

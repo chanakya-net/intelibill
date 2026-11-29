@@ -75,11 +75,14 @@ public sealed class ScheduleCancellationHandler(IBillingDelegationAccess access,
         var current = row.Cancellation?.Version ?? 0;
         if (source is null || request.ExpectedVersion != current || request.AcceptedEffectiveAt != row.EndsAt
             || request.SourceHash != source.SourceHash || request.AffectedShopSetHash != source.ShopHash
-            || request.AffectedShopCount != source.Shops.Length)
+            || request.AffectedShopCount != source.Shops.Length
+            || !SubscriptionCancellationEvidence.FitsPaidBoundary(row, await store.HasSuccessorAsync(account, term, ct), row.EndsAt,
+                at, source.Shops.Length))
             return Conflict;
 
         var change = Guid.NewGuid();
-        await store.AppendAsync(proof, source, change, current + 1, request.OperationKey, digest, at, ct);
+        if (!await store.AppendAsync(proof, source, change, current + 1, request.OperationKey, digest, at, ct))
+            return Conflict;
         foreach (var shop in source.Shops)
             await publisher.PublishAsync(account, shop.ShopId, ct);
         return new SubscriptionCancellationOutcomeV1(1, account, term, request.OperationKey,

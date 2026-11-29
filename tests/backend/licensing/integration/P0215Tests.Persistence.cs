@@ -111,7 +111,6 @@ public sealed partial class P0215Tests
         using var scheduled = await owner.Client.PostAsJsonAsync(path, Accept(await PreviewAsync(owner, path), Guid.NewGuid()));
         await ReadAsync(scheduled);
         await CheckIsolationAsync(fixture, account, owner);
-        await AssertIncompleteEvidenceRejectedAsync(fixture, owner, account);
         Assert.Equal(before, await PaidFactsAsync(fixture, term));
     }
 
@@ -132,21 +131,6 @@ public sealed partial class P0215Tests
                 Assert.Equal("55000", exception.SqlState);
             }
         }
-    }
-
-    private static async Task AssertIncompleteEvidenceRejectedAsync(P0213Fixture fixture, Merchant payer, Guid account)
-    {
-        var other = await SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var unscheduled = await SeedPaidAsync(fixture.Hosts, payer, account, other);
-        var error = await Assert.ThrowsAsync<PostgresException>(() =>
-            LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
-                INSERT INTO scheduled_subscription_changes
-                    (change_id, account_id, term_id, revision, kind, effective_at, recorded_at, policy_version, shop_count, shop_hash)
-                SELECT gen_random_uuid(), account_id, term_id, 1, 'ScheduleCancellation', ends_at,
-                    starts_at, 'term-boundary/1', 1, repeat('0', 64)
-                FROM subscription_coverage_terms WHERE term_id = '{unscheduled:D}'
-                """));
-        Assert.Equal("23514", error.SqlState);
     }
 
     private static async Task<string?> ScopedAsync(NpgsqlConnectionStringBuilder settings, Guid? account, Guid? shop, Guid? actor)
