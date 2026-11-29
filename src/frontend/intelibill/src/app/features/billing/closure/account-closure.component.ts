@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { IbButtonDirective, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClosureApi, type AccountClosureCommand, type AccountClosureProposal, type ClosedBillingAccount } from './closure-api.service';
 import { ClosureDrafts, isClosureDigest, isClosureId, type OwnerBoundClosureDraft } from './closure-drafts';
@@ -15,9 +15,10 @@ interface AccountIntent {
 
 @Component({
   selector: 'app-account-closure',
-  imports: [TranslocoPipe, ButtonDirective],
+  standalone: true,
+  imports: [TranslocoPipe, IbButtonDirective, IbTagComponent],
   templateUrl: './account-closure.component.html',
-  styleUrl: './closure-confirmation.component.css',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:storage)': 'restore()' },
 })
@@ -57,6 +58,10 @@ export class AccountClosureComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => this.generation++);
+  }
+
+  protected onConfirmedChange(event: Event): void {
+    this.confirmed.set((event.target as HTMLInputElement).checked);
   }
 
   protected restore() {

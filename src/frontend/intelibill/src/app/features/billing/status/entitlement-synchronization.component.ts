@@ -1,19 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import type { EntitlementSynchronization } from '@intelibill/api';
+import { IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from './subscription-status.models';
 
 @Component({
   selector: 'app-entitlement-synchronization',
-  imports: [TranslocoPipe],
+  standalone: true,
+  imports: [TranslocoPipe, IbTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './entitlement-synchronization.component.html',
-  styles: [`
-    :host { display: block; }
-    .facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0.5rem; margin: 0; }
-    dd { margin: 0; overflow-wrap: anywhere; }
-  `],
+  styleUrl: '../_billing-shared.scss',
 })
 export class EntitlementSynchronizationComponent {
   readonly synchronization = input<EntitlementSynchronization | null>(null);

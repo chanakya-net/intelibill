@@ -2,7 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -14,10 +16,20 @@ import {
 
 @Component({
   selector: 'app-coverage-exception-page',
-  imports: [RouterLink, TranslocoPipe],
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideRefreshCw,
+  ],
   templateUrl: './coverage-exception-page.component.html',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['section, article, fieldset { display:grid; gap:.75rem; } section { max-width:48rem; } button, select, input[type=text] { width:fit-content; } textarea { width:100%; }'],
 })
 export class CoverageExceptionPageComponent {
   private readonly api = inject(CoverageExceptionService);
@@ -111,6 +123,22 @@ export class CoverageExceptionPageComponent {
       this.incoming.set(p?.eligibleShops.find(s => s.shopId === id) ?? null);
     }
     this.confirms.set([false, false, false, false]);
+  }
+
+  protected onEarlyStartInput(event: Event): void {
+    this.earlyStart.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onPaidCutoverInput(event: Event): void {
+    this.paidCutover.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onDispositionChange(value: string): void {
+    this.disposition.set(value === 'CourtesyBridge' ? 'CourtesyBridge' : 'Wait');
+  }
+
+  protected onReasonInput(event: Event): void {
+    this.reason.set((event.target as HTMLTextAreaElement).value);
   }
 
   protected tick(index: number, checked: boolean) {

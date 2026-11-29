@@ -1,28 +1,53 @@
 import { KeyValuePipe, isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideArrowLeft, LucideCreditCard, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import type { PublishedPlan } from '../plans/billing-plans.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
-import { CheckoutDrafts } from './checkout-drafts';
-import { isUuid, type CheckoutShop, type Period } from './checkout.models';
-import { CheckoutReview, DraftError, checkoutFailure, type Failure, type Invocation } from './checkout-review';
-import { CheckoutService } from './checkout.service';
-import { CheckoutPaymentComponent } from './checkout-payment.component';
 import { SubscriptionRenewalPreviewComponent } from '../subscriptions/subscription-renewal-preview.component';
+import { CheckoutDrafts } from './checkout-drafts';
+import { CheckoutPaymentComponent } from './checkout-payment.component';
+import { CheckoutReview, DraftError, checkoutFailure, type Failure, type Invocation } from './checkout-review';
+import { isUuid, type CheckoutShop, type Period } from './checkout.models';
+import { CheckoutService } from './checkout.service';
 
 @Component({
   selector: 'app-checkout-page',
-  imports: [KeyValuePipe, ButtonDirective, RouterLink, TranslocoPipe, LocaleMoneyPipe, CheckoutPaymentComponent,
-    SubscriptionRenewalPreviewComponent],
+  standalone: true,
+  imports: [
+    KeyValuePipe,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    RouterLink,
+    TranslocoPipe,
+    LocaleMoneyPipe,
+    CheckoutPaymentComponent,
+    SubscriptionRenewalPreviewComponent,
+    LucideArrowLeft,
+    LucideCreditCard,
+    LucideRefreshCw,
+  ],
   providers: [CheckoutReview],
   templateUrl: './checkout-page.component.html',
-  styleUrl: './checkout-page.component.scss',
+  styleUrls: ['../_billing-shared.scss', './checkout-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:storage)': 'onStorage($event)' },
 })
@@ -45,8 +70,9 @@ export class CheckoutPageComponent {
   private readonly clock = signal(Date.now());
 
   private readonly checkoutPayment = viewChild(CheckoutPaymentComponent);
-  protected readonly blocksNewQuote = computed(() =>
-    !!this.quote()?.acceptance && (this.checkoutPayment()?.blocksNewQuote() ?? true));
+  protected readonly blocksNewQuote = computed(
+    () => !!this.quote()?.acceptance && (this.checkoutPayment()?.blocksNewQuote() ?? true),
+  );
 
   protected readonly quote = this.review.quote;
   protected readonly covered = this.review.covered;
@@ -61,11 +87,13 @@ export class CheckoutPageComponent {
   protected readonly confirmed = signal(false);
   protected readonly busy = signal(false);
   protected readonly problem = this.review.problem;
-  protected readonly openShops = computed(() => this.candidates().filter(shop => shop.termId === null));
+  protected readonly openShops = computed(() => this.candidates().filter((shop) => shop.termId === null));
   protected readonly renewals = computed(() => {
     const groups = new Map<string, string[]>();
     for (const { termId, name } of this.candidates()) {
-      if (!termId) continue;
+      if (!termId) {
+        continue;
+      }
       const names = groups.get(termId) ?? [];
       names.push(name);
       groups.set(termId, names);
@@ -78,9 +106,14 @@ export class CheckoutPageComponent {
   });
 
   constructor() {
-    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) {
+      return;
+    }
     const timer = window.setInterval(() => this.clock.set(Date.now()), 1000);
-    inject(DestroyRef).onDestroy(() => { this.generation++; window.clearInterval(timer); });
+    inject(DestroyRef).onDestroy(() => {
+      this.generation++;
+      window.clearInterval(timer);
+    });
     effect(() => {
       this.scope();
       const order = this.orderParam()?.get('order');
@@ -91,61 +124,110 @@ export class CheckoutPageComponent {
   protected onStorage(event: StorageEvent) {
     const scope = this.scope();
     const order = this.quote()?.orderId;
-    if (scope && !this.busy() && (event.key === this.drafts.key(scope) ||
-      (order && event.key === this.drafts.key(scope, order)))) void this.load(this.orderParam()?.get('order'));
+    if (
+      scope &&
+      !this.busy() &&
+      (event.key === this.drafts.key(scope) || (order && event.key === this.drafts.key(scope, order)))
+    ) {
+      void this.load(this.orderParam()?.get('order'));
+    }
   }
 
   protected choose(event: Event, field: 'plan' | 'period' | 'term') {
     const value = (event.target as HTMLSelectElement).value;
-    if (field === 'plan') this.planId.set(value);
-    if (field === 'term') this.term.set(value);
-    if (field === 'period') this.period.set(value === 'Year' ? 'Year' : 'Month');
+    if (field === 'plan') {
+      this.planId.set(value);
+    }
+    if (field === 'term') {
+      this.term.set(value);
+    }
+    if (field === 'period') {
+      this.period.set(value === 'Year' ? 'Year' : 'Month');
+    }
+  }
+
+  protected onConfirmedChange(event: Event): void {
+    this.confirmed.set((event.target as HTMLInputElement).checked);
   }
 
   protected toggle(shop: string, event: Event) {
     const next = new Set(this.selected());
-    if ((event.target as HTMLInputElement).checked) next.add(shop);
-    else next.delete(shop);
+    if ((event.target as HTMLInputElement).checked) {
+      next.add(shop);
+    } else {
+      next.delete(shop);
+    }
     this.selected.set(next);
   }
 
   protected async create() {
-    const plan = this.plans().find(item => item.versionId === this.planId());
+    const plan = this.plans().find((item) => item.versionId === this.planId());
     const term = this.term() || null;
-    if (!plan || this.busy() || this.createDraft() || (!term && !this.selected().size)) return;
+    if (!plan || this.busy() || this.createDraft() || (!term && !this.selected().size)) {
+      return;
+    }
     const ids = term ? [] : Array.from(this.selected()).sort();
-    await this.perform(invocation => this.review.create(invocation, {
-      planVersionId: plan.versionId, period: this.period(), shopIds: ids,
-      extraShops: term ? 0 : Math.max(0, ids.length - plan.includedShops), expectedRevision: 1, termId: term,
-    }), 'storage');
+    await this.perform(
+      (invocation) =>
+        this.review.create(invocation, {
+          planVersionId: plan.versionId,
+          period: this.period(),
+          shopIds: ids,
+          extraShops: term ? 0 : Math.max(0, ids.length - plan.includedShops),
+          expectedRevision: 1,
+          termId: term,
+        }),
+      'storage',
+    );
   }
 
   protected async accept() {
     const quote = this.quote();
-    if (!quote || !this.canAccept()) return;
-    await this.perform(invocation => this.review.accept(invocation, quote), 'storage');
+    if (!quote || !this.canAccept()) {
+      return;
+    }
+    await this.perform((invocation) => this.review.accept(invocation, quote), 'storage');
   }
 
   protected async retry() {
-    await this.perform(invocation => this.review.retry(invocation), 'unknown');
+    await this.perform((invocation) => this.review.retry(invocation), 'unknown');
   }
 
   protected async startOver() {
     const quote = this.quote();
-    if (!quote || this.busy() || (this.acceptDraft() && !this.acceptDraft()?.settled)) return;
-    if (quote.acceptance && !this.checkoutPayment()?.canReviewNewQuote()) return;
-    await this.perform(async invocation => {
+    if (!quote || this.busy() || (this.acceptDraft() && !this.acceptDraft()?.settled)) {
+      return;
+    }
+    if (quote.acceptance && !this.checkoutPayment()?.canReviewNewQuote()) {
+      return;
+    }
+    await this.perform(async (invocation) => {
       await this.drafts.startOver(invocation.scope, quote.orderId);
-      if (!invocation.current()) return;
-      if (this.orderParam()?.has('order'))
-        await this.router.navigate([], { relativeTo: this.route, queryParams: { order: null }, queryParamsHandling: 'merge' });
-      else void this.load(null);
+      if (!invocation.current()) {
+        return;
+      }
+      if (this.orderParam()?.has('order')) {
+        await this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { order: null },
+          queryParamsHandling: 'merge',
+        });
+      } else {
+        void this.load(null);
+      }
     }, 'storage');
   }
 
   protected canAccept() {
-    return !!this.covered() && this.confirmed() && !this.busy() && !this.expired() && !this.acceptDraft() &&
-      !this.quote()?.acceptance && !this.problem();
+    return (
+      !!this.covered() &&
+      this.confirmed() &&
+      !this.busy() &&
+      !this.expired() &&
+      !this.acceptDraft() &&
+      !this.quote()?.acceptance &&
+      !this.problem()
+    );
   }
 
   protected reload() {
@@ -166,21 +248,27 @@ export class CheckoutPageComponent {
     this.planId.set('');
     this.term.set('');
     this.busy.set(false);
-    await this.perform(async invocation => {
-      if (!await this.review.restore(invocation, order)) await this.loadOptions(invocation);
+    await this.perform(async (invocation) => {
+      if (!(await this.review.restore(invocation, order))) {
+        await this.loadOptions(invocation);
+      }
     }, 'unavailable');
   }
 
   private async loadOptions({ scope, current }: Invocation) {
     const [plans, shops] = await Promise.all([this.api.plans(current), this.api.shops(scope, null, current)]);
-    if (!current()) return;
+    if (!current()) {
+      return;
+    }
     this.plans.set(plans);
     this.candidates.set(shops);
   }
 
   private async perform(work: (invocation: Invocation) => Promise<void>, onError: Failure) {
     const scope = this.scope();
-    if (!scope || this.busy()) return;
+    if (!scope || this.busy()) {
+      return;
+    }
     const generation = this.generation;
     const current = () => this.scope() === scope && this.generation === generation;
     this.busy.set(true);
@@ -188,9 +276,13 @@ export class CheckoutPageComponent {
     try {
       await work({ scope, current });
     } catch (error) {
-      if (current()) this.problem.set(error instanceof DraftError ? 'storage' : checkoutFailure(error) ?? onError);
+      if (current()) {
+        this.problem.set(error instanceof DraftError ? 'storage' : (checkoutFailure(error) ?? onError));
+      }
     } finally {
-      if (current()) this.busy.set(false);
+      if (current()) {
+        this.busy.set(false);
+      }
     }
   }
 }

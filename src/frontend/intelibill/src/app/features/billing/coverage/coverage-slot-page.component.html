@@ -1,60 +1,181 @@
-<section class="ib-panel">
-  <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-  <h1 class="ib-page-title">{{ 'billing.slot.heading' | transloco }}</h1>
-  @if (scope(); as s) {
-    @if (term(); as t) {
-      <p>{{ 'billing.slot.remaining' | transloco: { count: t.unusedSlots } }}</p>
-      <time data-testid="slot-shared-end" [attr.datetime]="t.paidThrough">{{ instant(t.paidThrough) }}</time>
-      @if (t.unusedSlots > 0 && t.eligibleShops.length && !draft()) {
-        <label>{{ 'billing.affiliation.shop' | transloco }}
-          <select #shop data-testid="slot-shop" [value]="selected()" (change)="selected.set(shop.value); shared.set(false); free.set(false)">
-            <option value="">—</option>
-            @for (item of t.eligibleShops; track item.shopId) { <option [value]="item.shopId">{{ item.shopName }}</option> }
-          </select>
-        </label>
-        <label><input #end type="checkbox" [checked]="shared()" (change)="shared.set(end.checked)"> {{ 'billing.slot.shared' | transloco }}</label>
-        <label><input #fee type="checkbox" [checked]="free()" (change)="free.set(fee.checked)"> {{ 'billing.slot.free' | transloco }}</label>
-        <button type="button" data-testid="slot-confirm" [disabled]="busy() || !selected() || !shared() || !free()"
-          (click)="submit('assign')">{{ 'billing.slot.confirm' | transloco }}</button>
-      }
-      @if (page() > 1 || t.hasMore) {
-        <nav>
-          <button [disabled]="busy() || page() === 1" (click)="load(s, page() - 1)">{{ 'expenses.previousPage' | transloco }}</button>
-          <button [disabled]="busy() || !t.hasMore" (click)="load(s, page() + 1)">{{ 'expenses.nextPage' | transloco }}</button>
-        </nav>
-      }
-      @for (a of t.assignments; track a.assignmentId) {
-        <article><strong>{{ a.shopName }}</strong>
-          <span data-testid="slot-status">{{ billingStatusKey(a) | transloco }}</span>
-          @if (a.state === 'AwaitingConsent') {
-            <a data-testid="slot-consent-link" [routerLink]="['/billing/slot-consent', s.account, a.shopId, a.assignmentId]">{{ 'billing.affiliation.ownerLink' | transloco }}</a>
-          }
-        </article>
-      }
-    }
-    @if (owner(); as o) {
-      <h2>{{ o.assignment.shopName }}</h2>
-      <p>{{ 'billing.slot.free' | transloco }} · <time>{{ instant(o.assignment.coverageEndsAt) }}</time></p>
-      <p role="status">{{ ownerStatusKey(o) | transloco }}</p>
-      @if (!draft() && o.assignment.state === 'AwaitingConsent') {
-        @if (o.status === 'AwaitingConsent') {
-          <button [disabled]="busy()" data-testid="slot-grant" (click)="submit('grant')">{{ 'billing.affiliation.grant' | transloco }}</button>
-        }
-        @if (o.status === 'Granted') {
-          <button [disabled]="busy()" data-testid="slot-accept" (click)="submit('accept')">{{ 'billing.slot.confirm' | transloco }}</button>
-          <button [disabled]="busy()" data-testid="slot-revoke" (click)="submit('revoke')">{{ 'billing.affiliation.revoke' | transloco }}</button>
-        }
-      }
-    }
-    @if (draft(); as pending) {
-      <div data-testid="slot-pending-intent">
-        <p>{{ 'billing.slot.pendingNotice' | transloco: { action: (actionLabelKey(pending.action) | transloco), shop: pending.shopName } }}</p>
-        <button type="button" data-testid="slot-retry-pending" [disabled]="busy()" (click)="retryPending(pending.operationKey)">
-          {{ 'billing.slot.retryNamed' | transloco: { action: (actionLabelKey(pending.action) | transloco), shop: pending.shopName } }}
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.slot.heading' | transloco"
+    >
+      @if (scope(); as s) {
+        <button
+          ibHeaderActions
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="busy()"
+          data-testid="slot-refresh"
+          (click)="load(s)"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.status.refresh' | transloco }}
         </button>
-      </div>
+      }
+    </ib-page-header>
+  </div>
+
+  @if (scope(); as s) {
+    @if (error()) {
+      <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
     }
-    <button [disabled]="busy()" data-testid="slot-refresh" (click)="load(s)">{{ 'billing.status.refresh' | transloco }}</button>
-    @if (error()) { <p role="alert">{{ error() | transloco }}</p> }
+
+    @if (draft(); as pending) {
+      <section class="ib-panel" data-testid="slot-pending-intent">
+        <p class="billing-banner billing-banner--warn">
+          {{
+            'billing.slot.pendingNotice'
+              | transloco: { action: (actionLabelKey(pending.action) | transloco), shop: pending.shopName }
+          }}
+        </p>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="primary"
+            size="sm"
+            type="button"
+            data-testid="slot-retry-pending"
+            [disabled]="busy()"
+            (click)="retryPending(pending.operationKey)"
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{
+              'billing.slot.retryNamed'
+                | transloco: { action: (actionLabelKey(pending.action) | transloco), shop: pending.shopName }
+            }}
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (term(); as t) {
+      <section class="ib-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-semibold text-sm ib-num">{{ 'billing.slot.remaining' | transloco: { count: t.unusedSlots } }}</p>
+          <time class="billing-muted ib-num" data-testid="slot-shared-end" [attr.datetime]="t.paidThrough">
+            {{ instant(t.paidThrough) }}
+          </time>
+        </div>
+
+        @if (t.unusedSlots > 0 && t.eligibleShops.length && !draft()) {
+          <div class="billing-subcard billing-form-stack">
+            <div class="ib-field">
+              <label for="slot-shop-select">{{ 'billing.affiliation.shop' | transloco }}</label>
+              <select
+                class="ib-select"
+                id="slot-shop-select"
+                #shop
+                data-testid="slot-shop"
+                [value]="selected()"
+                (change)="selected.set(shop.value); shared.set(false); free.set(false)"
+              >
+                <option value="">—</option>
+                @for (item of t.eligibleShops; track item.shopId) {
+                  <option [value]="item.shopId">{{ item.shopName }}</option>
+                }
+              </select>
+            </div>
+            <label class="billing-check">
+              <input #end type="checkbox" [checked]="shared()" (change)="shared.set(end.checked)" />
+              <span>{{ 'billing.slot.shared' | transloco }}</span>
+            </label>
+            <label class="billing-check">
+              <input #fee type="checkbox" [checked]="free()" (change)="free.set(fee.checked)" />
+              <span>{{ 'billing.slot.free' | transloco }}</span>
+            </label>
+            <div class="billing-actions">
+              <button
+                ibButton
+                variant="primary"
+                type="button"
+                data-testid="slot-confirm"
+                [disabled]="busy() || !selected() || !shared() || !free()"
+                (click)="submit('assign')"
+              >
+                {{ 'billing.slot.confirm' | transloco }}
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (page() > 1 || t.hasMore) {
+          <nav class="billing-actions">
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || page() === 1" (click)="load(s, page() - 1)">
+              {{ 'expenses.previousPage' | transloco }}
+            </button>
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || !t.hasMore" (click)="load(s, page() + 1)">
+              {{ 'expenses.nextPage' | transloco }}
+            </button>
+          </nav>
+        }
+
+        @if (t.assignments.length) {
+          <div class="billing-list">
+            @for (a of t.assignments; track a.assignmentId) {
+              <article class="billing-list-row">
+                <div class="flex flex-wrap items-center gap-2">
+                  <strong class="text-sm">{{ a.shopName }}</strong>
+                  <ib-tag tone="info" data-testid="slot-status">{{ billingStatusKey(a) | transloco }}</ib-tag>
+                </div>
+                @if (a.state === 'AwaitingConsent') {
+                  <a
+                    ibButton
+                    variant="secondary"
+                    size="sm"
+                    data-testid="slot-consent-link"
+                    [routerLink]="['/billing/slot-consent', s.account, a.shopId, a.assignmentId]"
+                  >
+                    <span>{{ 'billing.affiliation.ownerLink' | transloco }}</span>
+                    <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                  </a>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (owner(); as o) {
+      <section class="ib-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="ib-panel__title">{{ o.assignment.shopName }}</h2>
+          <p role="status" class="m-0">
+            <ib-tag tone="info" [dot]="true">{{ ownerStatusKey(o) | transloco }}</ib-tag>
+          </p>
+        </div>
+        <p class="billing-muted ib-num">
+          {{ 'billing.slot.free' | transloco }} · <time>{{ instant(o.assignment.coverageEndsAt) }}</time>
+        </p>
+        @if (!draft() && o.assignment.state === 'AwaitingConsent') {
+          <div class="billing-actions">
+            @if (o.status === 'AwaitingConsent') {
+              <button ibButton variant="primary" type="button" [disabled]="busy()" data-testid="slot-grant" (click)="submit('grant')">
+                {{ 'billing.affiliation.grant' | transloco }}
+              </button>
+            }
+            @if (o.status === 'Granted') {
+              <button ibButton variant="primary" type="button" [disabled]="busy()" data-testid="slot-accept" (click)="submit('accept')">
+                {{ 'billing.slot.confirm' | transloco }}
+              </button>
+              <button ibButton variant="danger-soft" type="button" [disabled]="busy()" data-testid="slot-revoke" (click)="submit('revoke')">
+                {{ 'billing.affiliation.revoke' | transloco }}
+              </button>
+            }
+          </div>
+        }
+      </section>
+    }
   }
 </section>

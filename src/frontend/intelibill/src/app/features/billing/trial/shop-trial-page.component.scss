@@ -1,11 +1,9 @@
-.trial-confirmation {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-block: 1rem 0.75rem;
+.trial-copy {
+  color: var(--ib-ink-2);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
-.trial-confirmation input {
-  flex: 0 0 auto;
-  accent-color: var(--app-primary);
+.trial-confirm {
+  margin-top: 0.25rem;
 }

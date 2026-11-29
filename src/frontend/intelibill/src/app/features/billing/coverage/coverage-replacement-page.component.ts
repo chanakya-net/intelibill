@@ -2,7 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -10,9 +12,21 @@ import { CoverageReplacementService, ReplacementDrafts, type CoveredShop, type D
   type OwnerView, type Preview, type ReplacementScope, type Shop } from './coverage-replacement.service';
 
 @Component({
-  selector: 'app-coverage-replacement-page', imports: [RouterLink, TranslocoPipe],
-  templateUrl: './coverage-replacement-page.component.html', changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: ['section, article, fieldset { display:grid; gap:.75rem; } section { max-width:44rem; } button, select { width:fit-content; }'],
+  selector: 'app-coverage-replacement-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideRefreshCw,
+  ],
+  templateUrl: './coverage-replacement-page.component.html',
+  styleUrl: '../_billing-shared.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoverageReplacementPageComponent {
   private readonly api = inject(CoverageReplacementService);

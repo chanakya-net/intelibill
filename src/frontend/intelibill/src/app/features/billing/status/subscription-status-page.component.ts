@@ -1,9 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+  ZonedInstantComponent,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { map, Subscription } from 'rxjs';
 import { CapacityChangePreviewComponent } from '../changes/capacity-change-preview.component';
 import { CapacityReductionPreviewComponent } from '../changes/capacity-reduction-preview.component';
@@ -13,8 +22,14 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import {
-  BILLING_TIME_ZONE, formatBillingInstant, isShopTradingAuthority,
-  type AccountTermStatus, type ShopSubscriptionStatus, type ShopTradingAuthority, type StatusFailure, type SubscriptionTermStatus,
+  BILLING_TIME_ZONE,
+  formatBillingInstant,
+  isShopTradingAuthority,
+  type AccountTermStatus,
+  type ShopSubscriptionStatus,
+  type ShopTradingAuthority,
+  type StatusFailure,
+  type SubscriptionTermStatus,
   type TradingAuthorityFailure,
 } from './subscription-status.models';
 import { SubscriptionCancellationComponent } from '../subscriptions/subscription-cancellation.component';
@@ -41,11 +56,30 @@ type TradingAuthorityView =
  */
 @Component({
   selector: 'app-subscription-status-page',
-  imports: [NgTemplateOutlet, RouterLink, TranslocoPipe, LocaleMoneyPipe, EntitlementSynchronizationComponent, LicenseNoticeComponent,
-    SubscriptionCancellationComponent, SubscriptionCancellationWithdrawalComponent, ClosureConfirmationComponent, AccountClosureComponent,
-    CapacityChangePreviewComponent, CapacityReductionPreviewComponent, ZonedInstantComponent],
+  standalone: true,
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    TranslocoPipe,
+    LocaleMoneyPipe,
+    EntitlementSynchronizationComponent,
+    LicenseNoticeComponent,
+    SubscriptionCancellationComponent,
+    SubscriptionCancellationWithdrawalComponent,
+    ClosureConfirmationComponent,
+    AccountClosureComponent,
+    CapacityChangePreviewComponent,
+    CapacityReductionPreviewComponent,
+    ZonedInstantComponent,
+    IbButtonDirective,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideRefreshCw,
+  ],
   templateUrl: './subscription-status-page.component.html',
-  styleUrl: './subscription-status-page.component.scss',
+  styleUrls: ['../_billing-shared.scss', './subscription-status-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:focus)': 'revalidate()', '(document:visibilitychange)': 'revalidate()' },
 })
@@ -54,11 +88,17 @@ export class SubscriptionStatusPageComponent {
   private readonly auth = inject(AuthService);
   private readonly localization = inject(LocalizationService);
   private readonly route = inject(ActivatedRoute);
-  protected readonly accountId = toSignal(this.route.paramMap.pipe(map(params => params.get('accountId')?.toLowerCase() ?? null)),
-    { initialValue: this.route.snapshot.paramMap.get('accountId')?.toLowerCase() ?? null });
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly accountId = toSignal(
+    this.route.paramMap.pipe(map((params) => params.get('accountId')?.toLowerCase() ?? null)),
+    { initialValue: this.route.snapshot.paramMap.get('accountId')?.toLowerCase() ?? null },
+  );
   protected readonly isShopOwner = computed(() => {
     const session = this.auth.session();
-    return !!session?.activeShopId && session.shops?.some(shop => shop.shopId === session.activeShopId && shop.role === 'Owner');
+    return !!session?.activeShopId && session.shops?.some((shop) => shop.shopId === session.activeShopId && shop.role === 'Owner');
   });
   private readonly scope = computed(() => {
     const session = this.auth.session();
@@ -78,10 +118,23 @@ export class SubscriptionStatusPageComponent {
       this.accountId();
       untracked(() => this.load());
     });
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       this.request?.unsubscribe();
       this.authorityRequest?.unsubscribe();
     });
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'billing-status-refresh',
+          keys: 'R',
+          displayKeys: ['R'],
+          label: this.transloco.translate('billing.status.refresh'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          run: () => this.load(),
+        },
+      ],
+      this.destroyRef,
+    );
   }
 
   protected load() {
@@ -91,12 +144,17 @@ export class SubscriptionStatusPageComponent {
     const generation = ++this.generation;
     this.view.set({ kind: 'loading' });
     const settle = (view: StatusView) => generation === this.generation && this.view.set(view);
-    const fail = (error: unknown) => settle({ kind: 'failed', failure: error instanceof StatusReadError ? error.failure : 'unavailable' });
+    const fail = (error: unknown) =>
+      settle({ kind: 'failed', failure: error instanceof StatusReadError ? error.failure : 'unavailable' });
     const account = this.accountId();
     if (account) {
-      this.request = this.api.account(account).subscribe({
-        next: result => settle({ kind: 'account', ...result }), error: fail,
-      });
+      this.request = this.api
+        .account(account)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (result) => settle({ kind: 'account', ...result }),
+          error: fail,
+        });
       return;
     }
     const shopId = this.auth.session()?.activeShopId;
@@ -105,26 +163,43 @@ export class SubscriptionStatusPageComponent {
       return;
     }
     this.loadTradingAuthority(shopId, generation);
-    this.request = this.api.shop(shopId).subscribe({
-      next: status => settle(status.shopId === shopId ? { kind: 'shop', status } : { kind: 'failed', failure: 'unavailable' }),
-      error: fail,
-    });
+    this.request = this.api
+      .shop(shopId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => settle(status.shopId === shopId ? { kind: 'shop', status } : { kind: 'failed', failure: 'unavailable' }),
+        error: fail,
+      });
   }
 
   private loadTradingAuthority(shopId: string, generation: number) {
     this.trading.set({ kind: 'loading' });
     const settle = (view: TradingAuthorityView) => generation === this.generation && this.trading.set(view);
-    this.authorityRequest = this.api.tradingAuthority(shopId).subscribe({
-      next: authority => settle(isShopTradingAuthority(authority, shopId)
-        ? { kind: 'verified', authority } : { kind: 'failed', failure: 'unavailable' }),
-      error: (error: unknown) => settle({ kind: 'failed',
-        failure: error instanceof TradingAuthorityReadError ? error.failure : 'unavailable' }),
-    });
+    this.authorityRequest = this.api
+      .tradingAuthority(shopId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (authority) =>
+          settle(
+            isShopTradingAuthority(authority, shopId)
+              ? { kind: 'verified', authority }
+              : { kind: 'failed', failure: 'unavailable' },
+          ),
+        error: (error: unknown) =>
+          settle({
+            kind: 'failed',
+            failure: error instanceof TradingAuthorityReadError ? error.failure : 'unavailable',
+          }),
+      });
   }
 
   protected revalidate() {
-    if ((this.request && !this.request.closed) || (this.authorityRequest && !this.authorityRequest.closed)) return;
-    if (document.visibilityState === 'visible') this.load();
+    if ((this.request && !this.request.closed) || (this.authorityRequest && !this.authorityRequest.closed)) {
+      return;
+    }
+    if (document.visibilityState === 'visible') {
+      this.load();
+    }
   }
 
   protected instant(value: string | null, exact = false) {
@@ -138,8 +213,25 @@ export class SubscriptionStatusPageComponent {
 
   /** A courtesy grant has an access end, never a paid-through date. */
   protected endLabel(term: SubscriptionTermStatus) {
-    return term.basis === 'Trial' ? 'billing.trial.deadline'
-      : term.basis === 'Complimentary' ? 'billing.status.courtesyEnds' : 'billing.status.paidThrough';
+    return term.basis === 'Trial'
+      ? 'billing.trial.deadline'
+      : term.basis === 'Complimentary'
+        ? 'billing.status.courtesyEnds'
+        : 'billing.status.paidThrough';
+  }
+
+  protected stateTone(state: string): IbTagTone {
+    const normalized = state.toLowerCase();
+    if (normalized.includes('active') || normalized.includes('trial')) {
+      return 'success';
+    }
+    if (normalized.includes('grace') || normalized.includes('pending')) {
+      return 'warn';
+    }
+    if (normalized.includes('suspend') || normalized.includes('expired') || normalized.includes('closed') || normalized.includes('blocked')) {
+      return 'danger';
+    }
+    return 'neutral';
   }
 
   protected rupees(paise: number | null) {

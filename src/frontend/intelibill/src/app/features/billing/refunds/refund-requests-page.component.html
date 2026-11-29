@@ -1,129 +1,236 @@
-<section class="refunds-page">
-  <header>
-    <p class="ib-eyebrow">{{ 'billing.eyebrow' | transloco }}</p>
-    <h1 class="ib-page-title">{{ 'billing.refunds.heading' | transloco }}</h1>
-    <p class="ib-subtitle ib-subtitle--measure">{{ 'billing.refunds.description' | transloco }}</p>
-    <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-  </header>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.refunds.heading' | transloco"
+      [subtitle]="'billing.refunds.description' | transloco"
+    >
+      <button
+        ibHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        [disabled]="loading() || submitting()"
+        (click)="reload()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'billing.reload' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </ib-page-header>
+  </div>
 
-  <p class="ib-panel" role="note" data-testid="refund-request-notice">
+  <p class="billing-banner billing-banner--info" role="note" data-testid="refund-request-notice">
     {{ 'billing.refunds.noAccessChangeNotice' | transloco }}
   </p>
 
   @if (displayErrorKey(); as key) {
-    <p role="alert" class="ib-error-banner" data-testid="refund-request-error">{{ key | transloco }}</p>
+    <p role="alert" class="billing-banner billing-banner--danger" data-testid="refund-request-error">
+      {{ key | transloco }}
+    </p>
   }
 
   @if (submittedNotice()) {
-    <p role="status" class="ib-panel" data-testid="refund-request-submitted">
+    <p role="status" class="billing-banner billing-banner--success" data-testid="refund-request-submitted">
       {{ 'billing.refunds.submitted' | transloco }}
     </p>
   }
 
   @if (unreadableDraft()) {
     <section class="ib-panel" role="alert" data-testid="refund-request-unreadable">
-      <p>{{ 'billing.refunds.unreadableDraftNotice' | transloco }}</p>
-      <button class="ib-btn-secondary" type="button" data-testid="refund-request-clear-unreadable"
-        (click)="clearUnreadableDraft()">
-        {{ 'billing.refunds.clearUnreadableDraft' | transloco }}
-      </button>
+      <p class="billing-banner billing-banner--warn">{{ 'billing.refunds.unreadableDraftNotice' | transloco }}</p>
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          data-testid="refund-request-clear-unreadable"
+          (click)="clearUnreadableDraft()"
+        >
+          {{ 'billing.refunds.clearUnreadableDraft' | transloco }}
+        </button>
+      </div>
     </section>
   }
 
   @if (pendingDraft(); as draft) {
     <section class="ib-panel" data-testid="refund-request-pending">
-      <p data-testid="refund-pending-notice">
-        {{ (pendingConflict() ? 'billing.refunds.pendingConflictNotice' : 'billing.refunds.pendingRetryNotice') | transloco }}
+      <p class="billing-banner billing-banner--warn" data-testid="refund-pending-notice">
+        {{
+          (pendingConflict()
+            ? 'billing.refunds.pendingConflictNotice'
+            : 'billing.refunds.pendingRetryNotice') | transloco
+        }}
       </p>
-      <dl class="refunds-page__meta">
+      <dl class="billing-dl">
         <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-        <dd data-testid="refund-pending-confirmation">{{ draft.confirmationId }}</dd>
+        <dd class="font-mono text-xs" data-testid="refund-pending-confirmation">{{ draft.confirmationId }}</dd>
         <dt>{{ 'billing.refunds.requestedAmountLabel' | transloco }}</dt>
-        <dd data-testid="refund-pending-amount">{{ rupees(draft.amountPaise) | localeMoney }}</dd>
+        <dd class="ib-num" data-testid="refund-pending-amount">{{ rupees(draft.amountPaise) | localeMoney }}</dd>
         <dt>{{ 'billing.refunds.reasonLabel' | transloco }}</dt>
         <dd data-testid="refund-pending-reason">{{ draft.reason }}</dd>
       </dl>
-      <button class="ib-btn-primary" type="button" data-testid="refund-request-retry"
-        [disabled]="submitting()" (click)="retryPending()">
-        {{ 'billing.refunds.retry' | transloco }}
-      </button>
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="primary"
+          size="sm"
+          type="button"
+          data-testid="refund-request-retry"
+          [disabled]="submitting()"
+          (click)="retryPending()"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.refunds.retry' | transloco }}
+        </button>
+      </div>
     </section>
   }
 
   @if (payment(); as verified) {
-    <form class="ib-panel refunds-page__form" data-testid="refund-request-form"
-      (ngSubmit)="submit()" aria-labelledby="refund-request-form-heading">
-      <h2 id="refund-request-form-heading" class="ib-panel__title">{{ 'billing.refunds.formHeading' | transloco }}</h2>
-      <dl class="refunds-page__meta">
-        <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-        <dd data-testid="refund-target-confirmation">{{ verified.confirmationId }}</dd>
-        <dt>{{ 'billing.refunds.verifiedAmountLabel' | transloco }}</dt>
-        <dd data-testid="refund-target-amount">{{ rupees(verified.amountPaise) | localeMoney }}</dd>
-      </dl>
+    <form
+      class="ib-panel"
+      data-testid="refund-request-form"
+      (ngSubmit)="submit()"
+      aria-labelledby="refund-request-form-heading"
+    >
+      <h2 id="refund-request-form-heading" class="ib-panel__title">
+        {{ 'billing.refunds.formHeading' | transloco }}
+      </h2>
+      <div class="billing-subcard">
+        <dl class="billing-dl">
+          <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
+          <dd class="font-mono text-xs" data-testid="refund-target-confirmation">{{ verified.confirmationId }}</dd>
+          <dt>{{ 'billing.refunds.verifiedAmountLabel' | transloco }}</dt>
+          <dd class="ib-num font-semibold" data-testid="refund-target-amount">
+            {{ rupees(verified.amountPaise) | localeMoney }}
+          </dd>
+        </dl>
+      </div>
 
-      <label for="refund-amount-input">
-        {{ 'billing.refunds.amountLabel' | transloco }}
-        <input id="refund-amount-input" name="amount" type="text" inputmode="decimal"
-          data-testid="refund-request-amount"
-          [ngModel]="amountInput()" (ngModelChange)="amountInput.set($event)"
-          [disabled]="formLocked()" required />
-      </label>
+      <div class="billing-form-stack">
+        <div class="ib-field">
+          <label for="refund-amount-input">{{ 'billing.refunds.amountLabel' | transloco }}</label>
+          <input
+            class="ib-input ib-num"
+            id="refund-amount-input"
+            name="amount"
+            type="text"
+            inputmode="decimal"
+            data-testid="refund-request-amount"
+            [ngModel]="amountInput()"
+            (ngModelChange)="amountInput.set($event)"
+            [disabled]="formLocked()"
+            required
+          />
+        </div>
 
-      <label for="refund-reason-input">
-        {{ 'billing.refunds.reasonLabel' | transloco }}
-        <textarea id="refund-reason-input" name="reason" rows="3"
-          data-testid="refund-request-reason" [attr.maxlength]="maxReasonLength"
-          [ngModel]="reasonInput()" (ngModelChange)="reasonInput.set($event)"
-          [disabled]="formLocked()" required></textarea>
-      </label>
+        <div class="ib-field">
+          <label for="refund-reason-input">{{ 'billing.refunds.reasonLabel' | transloco }}</label>
+          <textarea
+            class="ib-textarea"
+            id="refund-reason-input"
+            name="reason"
+            rows="3"
+            data-testid="refund-request-reason"
+            [attr.maxlength]="maxReasonLength"
+            [ngModel]="reasonInput()"
+            (ngModelChange)="reasonInput.set($event)"
+            [disabled]="formLocked()"
+            required
+          ></textarea>
+        </div>
 
-      <button class="ib-btn-primary" type="submit" data-testid="refund-request-submit" [disabled]="!canSubmit()">
-        {{ 'billing.refunds.submit' | transloco }}
-      </button>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="primary"
+            type="submit"
+            data-testid="refund-request-submit"
+            [disabled]="!canSubmit()"
+          >
+            <svg lucideSend [size]="15" aria-hidden="true" />
+            {{ 'billing.refunds.submit' | transloco }}
+          </button>
+        </div>
+      </div>
     </form>
   }
 
   <section class="ib-panel" aria-labelledby="refund-requests-list-heading">
-    <h2 id="refund-requests-list-heading" class="ib-panel__title">{{ 'billing.refunds.listHeading' | transloco }}</h2>
+    <h2 id="refund-requests-list-heading" class="ib-panel__title">
+      {{ 'billing.refunds.listHeading' | transloco }}
+    </h2>
 
     @if (loading() && items().length === 0) {
-      <p role="status">{{ 'common.loading' | transloco }}</p>
+      <p class="billing-status-line" role="status">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        {{ 'common.loading' | transloco }}
+      </p>
     } @else if (items().length > 0) {
-      <ul class="refunds-page__list" data-testid="refund-request-list">
+      <ul class="billing-list" data-testid="refund-request-list">
         @for (item of items(); track item.refundRequestId) {
-          <li class="ib-panel refunds-page__card" data-testid="refund-request-row"
-            [attr.data-refund-id]="item.refundRequestId" [attr.data-status]="item.status">
-            <strong data-testid="refund-request-status">{{ statusLabel(item) | transloco }}</strong>
-            <p data-testid="refund-request-status-detail">{{ statusDetail(item) | transloco }}</p>
-            <dl class="refunds-page__meta">
+          <li
+            class="billing-subcard"
+            data-testid="refund-request-row"
+            [attr.data-refund-id]="item.refundRequestId"
+            [attr.data-status]="item.status"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <ib-tag [tone]="statusTone(item)" [dot]="true">
+                <strong data-testid="refund-request-status">{{ statusLabel(item) | transloco }}</strong>
+              </ib-tag>
+              <span class="billing-muted ib-num">{{ instant(item.requestedAt) }}</span>
+            </div>
+            <p class="text-sm" data-testid="refund-request-status-detail">{{ statusDetail(item) | transloco }}</p>
+            <dl class="billing-dl">
               <dt>{{ 'billing.refunds.requestedAmountLabel' | transloco }}</dt>
-              <dd data-testid="refund-request-row-amount">{{ rupees(item.amountPaise) | localeMoney }}</dd>
+              <dd class="ib-num font-semibold" data-testid="refund-request-row-amount">
+                {{ rupees(item.amountPaise) | localeMoney }}
+              </dd>
               @if (item.approvedAmountPaise != null) {
                 <dt>{{ approvedAmountLabel(item) | transloco }}</dt>
-                <dd data-testid="refund-request-row-approved-amount">{{ rupees(item.approvedAmountPaise) | localeMoney }}</dd>
+                <dd class="ib-num font-semibold" data-testid="refund-request-row-approved-amount">
+                  {{ rupees(item.approvedAmountPaise) | localeMoney }}
+                </dd>
                 <dt>{{ 'billing.refunds.accessDecision' | transloco }}</dt>
-                <dd data-testid="refund-request-row-access">{{ ('billing.refunds.' + item.accessDisposition) | transloco }}</dd>
+                <dd data-testid="refund-request-row-access">{{ 'billing.refunds.' + item.accessDisposition | transloco }}</dd>
               }
               <dt>{{ 'billing.refunds.verifiedAmountLabel' | transloco }}</dt>
-              <dd>{{ rupees(item.paymentAmountPaise) | localeMoney }}</dd>
+              <dd class="ib-num">{{ rupees(item.paymentAmountPaise) | localeMoney }}</dd>
               <dt>{{ 'billing.refunds.reasonLabel' | transloco }}</dt>
               <dd data-testid="refund-request-row-reason">{{ item.reason }}</dd>
               <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-              <dd>{{ item.confirmationId }}</dd>
+              <dd class="font-mono text-xs">{{ item.confirmationId }}</dd>
               <dt>{{ 'billing.refunds.requestedAtLabel' | transloco }}</dt>
-              <dd>{{ instant(item.requestedAt) }}</dd>
+              <dd class="ib-num">{{ instant(item.requestedAt) }}</dd>
             </dl>
           </li>
         }
       </ul>
       @if (nextCursor()) {
-        <button class="ib-btn-secondary" type="button" data-testid="refund-request-more"
-          [disabled]="loading()" (click)="loadMore()">
-          {{ 'billing.refunds.more' | transloco }}
-        </button>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            data-testid="refund-request-more"
+            [disabled]="loading()"
+            (click)="loadMore()"
+          >
+            {{ 'billing.refunds.more' | transloco }}
+          </button>
+        </div>
       }
     } @else if (listLoaded() && !listErrorKey()) {
-      <p data-testid="refund-request-empty">{{ 'billing.refunds.empty' | transloco }}</p>
+      <p class="billing-muted" data-testid="refund-request-empty">{{ 'billing.refunds.empty' | transloco }}</p>
     }
   </section>
 </section>

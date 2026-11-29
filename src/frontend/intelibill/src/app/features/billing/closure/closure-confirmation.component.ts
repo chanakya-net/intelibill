@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -17,9 +17,10 @@ interface ShopIntent {
 
 @Component({
   selector: 'app-closure-confirmation',
-  imports: [TranslocoPipe, ButtonDirective],
+  standalone: true,
+  imports: [TranslocoPipe, IbButtonDirective],
   templateUrl: './closure-confirmation.component.html',
-  styleUrl: './closure-confirmation.component.css',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:storage)': 'restore()' },
 })
@@ -75,6 +76,18 @@ export class ClosureConfirmationComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => this.generation++);
+  }
+
+  protected onKnownChange(event: Event): void {
+    this.known.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected onQueuesChange(event: Event): void {
+    this.queues.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected onFinancialChange(event: Event): void {
+    this.financial.set((event.target as HTMLInputElement).checked);
   }
 
   protected restore() {

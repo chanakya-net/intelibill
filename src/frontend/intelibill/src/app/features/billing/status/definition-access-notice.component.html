@@ -1,0 +1,20 @@
+@if (access.blockingMessage(); as message) {
+  <div class="ib-error-banner flex flex-wrap items-center justify-between gap-3">
+    <span class="flex items-start gap-2">
+      <svg lucideAlertCircle [size]="18" class="shrink-0 mt-0.5" aria-hidden="true" />
+      <p class="m-0" role="alert">{{ message | transloco }}</p>
+    </span>
+    <button
+      ibButton
+      variant="danger-soft"
+      size="sm"
+      type="button"
+      [disabled]="access.checking()"
+      [loading]="access.checking()"
+      (click)="access.refresh()"
+    >
+      <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+      {{ 'billing.status.refresh' | transloco }}
+    </button>
+  </div>
+}

@@ -3,8 +3,9 @@ import { PaymentConfirmationLinksComponent } from '../payments/payment-confirmat
 import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { LucideCreditCard, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -59,8 +60,19 @@ function draftAhead(state: PaymentDraftState | undefined, payment: CheckoutPayme
 
 @Component({
   selector: 'app-checkout-payment',
-  imports: [PaymentConfirmationLinksComponent, BillingDocumentLinksComponent, ButtonDirective, TranslocoPipe, DevelopmentSimulatorLauncherComponent, RazorpayLauncherComponent],
+  standalone: true,
+  imports: [
+    PaymentConfirmationLinksComponent,
+    BillingDocumentLinksComponent,
+    IbButtonDirective,
+    TranslocoPipe,
+    DevelopmentSimulatorLauncherComponent,
+    RazorpayLauncherComponent,
+    LucideCreditCard,
+    LucideRefreshCw,
+  ],
   templateUrl: './checkout-payment.component.html',
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:storage)': 'onStorage($event)' },
 })

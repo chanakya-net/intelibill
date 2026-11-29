@@ -1,32 +1,24 @@
-import { Component, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
+import { LucideAlertCircle, LucideRefreshCw } from '@lucide/angular';
 import { OperatingAccessHintService } from './operating-access-hint.service';
 
 @Component({
   selector: 'app-definition-access-notice',
-  imports: [ButtonModule, TranslocoPipe],
-  template: `
-    @if (access.blockingMessage(); as message) {
-      <div class="ib-error-banner flex flex-wrap items-center justify-between gap-3">
-        <p class="m-0" role="alert">{{ message | transloco }}</p>
-        <p-button
-          [label]="'billing.status.refresh' | transloco"
-          severity="secondary"
-          [outlined]="true"
-          [loading]="access.checking()"
-          (onClick)="access.refresh()"
-        />
-      </div>
-    }
-  `,
+  standalone: true,
+  imports: [IbButtonDirective, TranslocoPipe, LucideAlertCircle, LucideRefreshCw],
+  templateUrl: './definition-access-notice.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DefinitionAccessNoticeComponent {
   readonly access = inject(OperatingAccessHintService);
 
   constructor() {
     effect(() => {
-      if (this.access.scope()?.shopId) untracked(() => void this.access.refresh());
+      if (this.access.scope()?.shopId) {
+        untracked(() => void this.access.refresh());
+      }
     });
   }
 }

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -37,16 +38,10 @@ const knownCodes: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-capacity-change-preview',
-  imports: [FormsModule, RouterLink, TranslocoPipe, LocaleMoneyPipe],
+  standalone: true,
+  imports: [FormsModule, RouterLink, TranslocoPipe, LocaleMoneyPipe, IbButtonDirective, IbTagComponent],
   templateUrl: './capacity-change-preview.component.html',
-  styles: [`
-    :host { display: block; }
-    section { display: grid; gap: 0.5rem; }
-    h3, p { margin: 0; }
-    dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; }
-    dd { margin: 0; overflow-wrap: anywhere; }
-    form { display: grid; gap: 0.5rem; max-width: 32rem; }
-  `],
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CapacityChangePreviewComponent {

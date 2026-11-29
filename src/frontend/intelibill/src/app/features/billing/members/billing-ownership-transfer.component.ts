@@ -1,13 +1,12 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
 import { problemCode } from '@intelibill/api';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
+import { IbButtonDirective, IbPageHeaderComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw, LucideSend } from '@lucide/angular';
 import { finalize, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -19,9 +18,21 @@ import {
 
 @Component({
   selector: 'app-billing-ownership-transfer',
-  imports: [RouterLink, TranslocoPipe, DatePipe, NgTemplateOutlet, ButtonModule, InputTextModule, TextareaModule],
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    DatePipe,
+    NgTemplateOutlet,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    LucideArrowLeft,
+    LucideRefreshCw,
+    LucideSend,
+  ],
   templateUrl: './billing-ownership-transfer.component.html',
-  styleUrls: ['../pages/billing-accounts-page.component.scss', './billing-members.scss'],
+  styleUrl: '../_billing-shared.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:focus)': 'refresh()' },
 })
 export class BillingOwnershipTransferComponent {

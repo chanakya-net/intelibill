@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonDirective } from 'primeng/button';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant, type SubscriptionTermStatus } from '../status/subscription-status.models';
@@ -22,17 +22,10 @@ const definitive: Readonly<Record<string, Failure>> = {
  */
 @Component({
   selector: 'app-subscription-cancellation-withdrawal',
-  imports: [ButtonDirective, TranslocoPipe],
+  standalone: true,
+  imports: [IbButtonDirective, TranslocoPipe],
   templateUrl: './subscription-cancellation-withdrawal.component.html',
-  styles: [`
-    :host { display: grid; gap: 0.75rem; }
-    :host:empty { display: none; }
-    button { justify-self: start; }
-    section { display: grid; gap: 0.5rem; }
-    p { margin: 0; }
-    label { display: flex; gap: 0.5rem; align-items: baseline; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  `],
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:storage)': 'restore()' },
 })
@@ -44,10 +37,13 @@ export class SubscriptionCancellationWithdrawalComponent {
   private readonly drafts = inject(SubscriptionCancellationWithdrawalDrafts);
   private readonly auth = inject(AuthService);
   private readonly localization = inject(LocalizationService);
-  private readonly scope = computed(() => {
-    const actor = this.auth.session()?.user.id;
-    return actor ? { actor, account: this.account(), term: this.term().termId } : null;
-  }, { equal: (left, right) => left?.actor === right?.actor && left?.account === right?.account && left?.term === right?.term });
+  private readonly scope = computed(
+    () => {
+      const actor = this.auth.session()?.user.id;
+      return actor ? { actor, account: this.account(), term: this.term().termId } : null;
+    },
+    { equal: (left, right) => left?.actor === right?.actor && left?.account === right?.account && left?.term === right?.term },
+  );
   protected readonly reviewing = signal(false);
   protected readonly checked = signal(false);
   protected readonly waiting = signal(false);
@@ -75,11 +71,22 @@ export class SubscriptionCancellationWithdrawalComponent {
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
+  protected onCheckedChange(event: Event): void {
+    this.checked.set((event.target as HTMLInputElement).checked);
+  }
+
+  protected openReview(): void {
+    this.reviewing.set(true);
+    this.checked.set(false);
+  }
+
   protected restore() {
     const scope = this.scope();
     try {
       this.draft.set(scope ? this.drafts.read(scope) : null);
-      if (this.error() === 'storage') this.error.set(null);
+      if (this.error() === 'storage') {
+        this.error.set(null);
+      }
     } catch {
       this.draft.set(null);
       this.error.set('storage');
@@ -99,15 +106,22 @@ export class SubscriptionCancellationWithdrawalComponent {
   protected async confirm() {
     const scope = this.scope();
     const change = this.term().cancellation;
-    if (!scope || !change || !this.checked() || this.waiting() || !this.canStart()) return;
+    if (!scope || !change || !this.checked() || this.waiting() || !this.canStart()) {
+      return;
+    }
     const generation = this.generation;
     this.waiting.set(true);
     this.error.set(null);
     const key = crypto.randomUUID();
     let draft: WithdrawalDraft;
     try {
-      draft = await this.drafts.prepare(scope, { operationKey: key, currentVersion: change.version,
-        changeId: change.changeId, acceptedEffectiveAt: change.effectiveAt, confirmed: true });
+      draft = await this.drafts.prepare(scope, {
+        operationKey: key,
+        currentVersion: change.version,
+        changeId: change.changeId,
+        acceptedEffectiveAt: change.effectiveAt,
+        confirmed: true,
+      });
     } catch {
       if (this.current(scope, generation)) {
         this.error.set('storage');
@@ -115,63 +129,88 @@ export class SubscriptionCancellationWithdrawalComponent {
       }
       return;
     }
-    if (!this.current(scope, generation)) return;
+    if (!this.current(scope, generation)) {
+      return;
+    }
     this.draft.set(draft);
     this.reviewing.set(false);
     this.waiting.set(false);
-    if (draft.command.operationKey === key && !draft.settled) await this.resolve(true);
+    if (draft.command.operationKey === key && !draft.settled) {
+      await this.resolve(true);
+    }
   }
 
   protected async resolve(send: boolean) {
     const scope = this.scope();
     const draft = this.draft();
-    if (!scope || !draft || draft.settled || this.waiting()) return;
+    if (!scope || !draft || draft.settled || this.waiting()) {
+      return;
+    }
     const generation = this.generation;
     const command = draft.command;
     this.waiting.set(true);
     this.error.set(null);
     try {
-      const response = await (send ? this.api.withdraw(scope.account, scope.term, command)
+      const response = await (send
+        ? this.api.withdraw(scope.account, scope.term, command)
         : this.api.recoverWithdrawal(scope.account, scope.term, command.operationKey));
-      if (!this.matches(scope, command, response)) throw new Error('Withdrawal receipt does not match');
+      if (!this.matches(scope, command, response)) {
+        throw new Error('Withdrawal receipt does not match');
+      }
       await this.drafts.settle(scope, command.operationKey);
-      if (!this.current(scope, generation)) return;
+      if (!this.current(scope, generation)) {
+        return;
+      }
       this.restore();
       this.saved.emit();
     } catch (error) {
       await this.handleFailure(error, send, scope, generation, command.operationKey);
     } finally {
-      if (this.current(scope, generation)) this.waiting.set(false);
+      if (this.current(scope, generation)) {
+        this.waiting.set(false);
+      }
     }
   }
 
   // A same-key send that is refused is definitive (the receipt lookup precedes every check); anything else is unknown.
   private async handleFailure(error: unknown, send: boolean, scope: CancellationScope, generation: number, key: string) {
-    if (!this.current(scope, generation)) return;
-    const failure = send && error instanceof HttpErrorResponse && error.status === 409
-      ? definitive[error.error?.code as string] : undefined;
+    if (!this.current(scope, generation)) {
+      return;
+    }
+    const failure =
+      send && error instanceof HttpErrorResponse && error.status === 409
+        ? definitive[error.error?.code as string]
+        : undefined;
     if (!failure) {
       this.error.set('unknown');
       return;
     }
     try {
       await this.drafts.discardRejected(scope, key);
-      if (!this.current(scope, generation)) return;
+      if (!this.current(scope, generation)) {
+        return;
+      }
       this.checked.set(false);
       this.restore();
       this.error.set(failure);
       this.saved.emit();
     } catch {
-      if (this.current(scope, generation)) this.error.set('storage');
+      if (this.current(scope, generation)) {
+        this.error.set('storage');
+      }
     }
   }
 
   private matches(scope: CancellationScope, command: WithdrawalCommand, response: WithdrawalOutcome) {
-    return response.accountId === scope.account && response.termId === scope.term
-      && response.operationKey === command.operationKey && response.withdrawnChangeId === command.changeId
-      && response.version === command.currentVersion + 1
-      && Date.parse(response.effectiveAt) === Date.parse(command.acceptedEffectiveAt)
-      && Date.parse(response.withdrawnAt) < Date.parse(response.effectiveAt);
+    return (
+      response.accountId === scope.account &&
+      response.termId === scope.term &&
+      response.operationKey === command.operationKey &&
+      response.withdrawnChangeId === command.changeId &&
+      response.version === command.currentVersion + 1 &&
+      Date.parse(response.effectiveAt) === Date.parse(command.acceptedEffectiveAt) &&
+      Date.parse(response.withdrawnAt) < Date.parse(response.effectiveAt)
+    );
   }
 
   protected instant(value: string) {
