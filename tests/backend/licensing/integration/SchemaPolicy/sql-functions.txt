@@ -21,7 +21,6 @@ public.claim_entitlement_delivery
 public.claim_gateway_inbox_event
 public.claim_pending_payment
 public.claim_refund
-public.complete_fresh_start
 public.complete_pending_payment
 public.coverage_exception_leg_activation
 public.coverage_exception_owner_current
