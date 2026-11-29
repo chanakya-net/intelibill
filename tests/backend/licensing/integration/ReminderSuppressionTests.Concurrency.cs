@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -103,6 +104,49 @@ public sealed partial class ReminderSuppressionTests
                 AND classid::bigint = ((hashtextextended('b{package.Account:D}', 0) >> 32) & 4294967295)
                 AND objid::bigint = (hashtextextended('b{package.Account:D}', 0) & 4294967295))
             """));
+    }
+
+    [Fact]
+    public async Task LostPinAfterSmtpHandoffStillRecordsTheAcceptedReply()
+    {
+        await using var peer = new NoticeEmailDeliverySmtpPeer(pauseBeforeData: true);
+        var clock = new BillingDelegationClock { Now = Start };
+        await using var paid = await StartPeerFixtureAsync(peer, clock);
+        var package = await QueuePaidReminderAsync(paid);
+        var delivery = DeliverAsync(paid);
+        await peer.BeforeData.WaitAsync(TimeSpan.FromSeconds(10));
+        try
+        {
+            // The pinned session dies after the Sending commit; the server releases its lock with it.
+            Assert.Equal(true, await TerminatePinnedSessionAsync(paid, package));
+        }
+        finally
+        {
+            peer.AllowData();
+            peer.Finish(true);
+        }
+        // Releasing the pin used to throw here, so an accepted message never left Sending and expired as Uncertain.
+        Assert.True(await delivery);
+        Assert.Equal("SmtpAccepted", await StateAsync(paid, package));
+        Assert.False(await DeliverAsync(paid));
+        Assert.Equal(1, peer.Submissions);
+        Assert.Equal(false, await paid.ScalarAsync($"""
+            SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory'
+                AND classid::bigint = ((hashtextextended('b{package.Account:D}', 0) >> 32) & 4294967295)
+                AND objid::bigint = (hashtextextended('b{package.Account:D}', 0) & 4294967295))
+            """));
+        await ReviewedShopReopeningTests.CloseShopAsync(package.Payer, package.Account);
+    }
+
+    private Task<object?> TerminatePinnedSessionAsync(SubscriptionRenewalFixture paid, Package package)
+    {
+        var name = new NpgsqlConnectionStringBuilder(paid.Hosts.LicensingOwner.ConnectionString).Database;
+        return LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(), $"""
+            SELECT bool_and(pg_terminate_backend(l.pid)) FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+            WHERE d.datname = '{name}' AND l.locktype = 'advisory' AND l.granted AND l.mode = 'ShareLock'
+                AND l.classid::bigint = ((hashtextextended('b{package.Account:D}', 0) >> 32) & 4294967295)
+                AND l.objid::bigint = (hashtextextended('b{package.Account:D}', 0) & 4294967295)
+            """);
     }
 
     private static async Task<bool> HasWaitingAccountWriterAsync(SubscriptionRenewalFixture paid, Package package, Task writer)

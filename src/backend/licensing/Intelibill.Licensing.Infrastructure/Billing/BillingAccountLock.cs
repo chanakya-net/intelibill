@@ -48,6 +48,9 @@ internal static class BillingAccountLock
 
     private static string Key(Guid account) => "b" + account.ToString("D");
 
+    // Release runs after the guarded SMTP handoff, so it never throws: the caller still has to record the reply.
+    // A session that died already lost its lock server-side; an unlock that fails on a live session keeps that
+    // connection out of the pool instead.
     private sealed class PinnedLock(LicensingDbContext db, Guid account) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
@@ -55,16 +58,13 @@ internal static class BillingAccountLock
             try
             {
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                var released = await db.Database.SqlQuery<bool>($"""
+                await db.Database.SqlQuery<bool>($"""
                     SELECT pg_advisory_unlock_shared(hashtextextended({Key(account)}, 0)) AS "Value"
                     """).SingleAsync(cleanup.Token);
-                if (!released)
-                    throw new InvalidOperationException("Notification account lock was lost.");
             }
-            catch
+            catch (Exception error) when (error is NpgsqlException or InvalidOperationException or OperationCanceledException)
             {
                 NpgsqlConnection.ClearPool((NpgsqlConnection)db.Database.GetDbConnection());
-                throw;
             }
             finally
             {
