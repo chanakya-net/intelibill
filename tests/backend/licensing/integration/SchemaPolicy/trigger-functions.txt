@@ -23,14 +23,10 @@ public.guard_coverage_exception_approval
 public.guard_coverage_replacement
 public.guard_coverage_transfer_proposal
 public.guard_entitlement_source_revision
-public.guard_manual_payment_receipt
 public.guard_paid_fresh_start
 public.guard_paid_slot_handoff
-public.guard_payment_attempt
-public.guard_payment_confirmation
 public.guard_payment_fulfilment_renewal
 public.guard_payment_fulfilment_shop
-public.guard_payment_provider_selection
 public.guard_payment_restoration_hold
 public.guard_payment_trial_conversion
 public.guard_reduction_preview
@@ -49,8 +45,6 @@ public.guard_suspension_apply
 public.guard_suspension_release
 public.guard_trial_against_paid_coverage
 public.guard_trial_extension
-public.guard_unmatched_payment_source
-public.guard_verified_payment
 public.prepare_approved_refund
 public.preserve_admin_invitation
 public.preserve_initial_admin_bootstrap
@@ -69,9 +63,7 @@ public.require_catalogue_retirement_state
 public.require_checkout_shop_seal
 public.require_checkout_trial_sources
 public.require_complete_complimentary_grant
-public.require_complete_manual_payment_receipt
 public.require_complete_payment_fulfilment
-public.require_payment_review_recovery
 public.require_plan_retirement_evidence
 public.require_recovery_enrollment
 public.require_reduction_preview_seal
