@@ -178,6 +178,23 @@ the current entitlement head, and a reopening's `opens_shop` from the shop's oth
 insert. Losers answer `Suspension.VersionConflict` or `Reopening.AlreadyReopened`; unique keys on scope
 version, released restriction and reopened closure target back this up.
 
+Capacity change and cancellation rules also live in the writers, not in triggers, under the same lock. A
+quote, reduction preview or schedule is checked against the source its header, snapshot and shop rows are
+written from (`CapacityChangeQuoteEvidence`, `CapacityReductionEvidence`: shop count and hash, current
+capacity and paid interval, unsuperseded term; a schedule also carries its unexpired preview and retains
+shops whose live members fit the target allowance). Each shop is written only while still affiliated under
+the request and name the source read; a refusal answers the quote's or reduction's `SourceChanged` code and
+commits nothing. Shop rows must name their header's replay id at commit (deferrable foreign keys
+`capacity_change_quote_shops_quote_replay_fkey`, `capacity_reduction_preview_shops_preview_replay_fkey`,
+`scheduled_capacity_reduction_shops_schedule_replay_fkey`). `ScheduledReductionLifecycle` owns the
+forward-only reduction states; every update names its move and is guarded (order and payment set once,
+rising resolution generation, `Applied` only with its consume command and successor term). A capacity
+increase is funded from its payable quote at the order's amount and decided only while `Pending`.
+Cancellations need an unrenewed priced paid term ending at the change (`SubscriptionCancellationEvidence`);
+shops are frozen only from the current cancellation scope, a withdrawal copies the scheduled change it
+directly follows, and the receipt names a live Owner or Manager. Refusals answer
+`Billing.CancellationConflict`.
+
 ### Payments, refunds and documents (`Payments`, `Refunds`, `Documents`)
 
 - **Checkout**: quote-based orders (`CheckoutQuotePolicy`, 15-minute quote lifetime), acceptance, then a
