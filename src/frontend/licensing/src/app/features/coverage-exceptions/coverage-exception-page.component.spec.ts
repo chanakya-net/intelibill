@@ -226,4 +226,41 @@ describe('CoverageExceptionPageComponent', () => {
     expect(alert).toBe(hi.resolution.coverageExceptions.errors.changed);
     http.verify();
   });
+
+  it('localizes Aborting approval state and Pending, Closed and Suspended leg activations in hi-IN', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    const states = hi.resolution.coverageExceptions.states as Record<string, string>;
+    const activations = hi.resolution.coverageExceptions.activation as Record<string, string>;
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+
+    const approval: CoverageExceptionApproval = {
+      ...makeApproval('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Aborting'),
+      outgoingActivation: 'Pending',
+      courtesyActivation: 'Closed',
+      incomingActivation: 'Suspended',
+    };
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush(sampleList);
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-hi' });
+    await flush(fixture);
+    http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview'))
+      .flush({ ...samplePreview, canApprove: false, state: 'Aborting', approval });
+    await flush(fixture);
+
+    const el: HTMLElement = fixture.nativeElement;
+    const stateText = el.querySelector('[data-testid="exception-receipt-state"]')?.textContent?.trim() ?? '';
+    const outgoingText = el.querySelector('[data-testid="exception-leg-outgoing"]')?.textContent?.trim() ?? '';
+    const courtesyText = el.querySelector('[data-testid="exception-leg-courtesy"]')?.textContent?.trim() ?? '';
+    const incomingText = el.querySelector('[data-testid="exception-leg-incoming"]')?.textContent?.trim() ?? '';
+    expect(stateText).toBe(states['Aborting']);
+    expect(stateText).not.toBe('Aborting');
+    expect(outgoingText).toBe(activations['Pending']);
+    expect(outgoingText).not.toBe('Pending');
+    expect(courtesyText).toBe(activations['Closed']);
+    expect(courtesyText).not.toBe('Closed');
+    expect(incomingText).toBe(activations['Suspended']);
+    expect(incomingText).not.toBe('Suspended');
+    http.verify();
+  });
 });

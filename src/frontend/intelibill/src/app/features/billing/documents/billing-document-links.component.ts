@@ -155,6 +155,8 @@ export class BillingDocumentLinksComponent {
   private destroyed = false;
   private generation = 0;
   private appliedAuthorityRevision = 0;
+  private appliedRecoveryRevision = 0;
+  private accountDenialAlert = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -165,15 +167,28 @@ export class BillingDocumentLinksComponent {
       const scope = this.scope();
       const state = scope ? untracked(() => this.authority.state(scope.userId, scope.account)) : null;
       this.appliedAuthorityRevision = state?.revision ?? 0;
+      this.appliedRecoveryRevision = state?.recoveryRevision ?? 0;
+      this.accountDenialAlert = !!state?.denied;
       this.clearState(state?.denied ? 'billing.denied' : null);
     });
     effect(() => {
       const scope = this.scope();
       if (!scope) return;
       const state = this.authority.state(scope.userId, scope.account);
-      if (state.revision === this.appliedAuthorityRevision) return;
-      this.appliedAuthorityRevision = state.revision;
-      this.clearState(state.denied ? 'billing.denied' : null);
+      if (state.revision !== this.appliedAuthorityRevision) {
+        this.appliedAuthorityRevision = state.revision;
+        this.appliedRecoveryRevision = state.recoveryRevision;
+        this.accountDenialAlert = state.denied;
+        this.clearState(state.denied ? 'billing.denied' : null);
+        return;
+      }
+      if (state.recoveryRevision !== this.appliedRecoveryRevision) {
+        this.appliedRecoveryRevision = state.recoveryRevision;
+        if (!state.denied && this.accountDenialAlert) {
+          this.accountDenialAlert = false;
+          this.error.set(null);
+        }
+      }
     });
   }
 
@@ -181,7 +196,7 @@ export class BillingDocumentLinksComponent {
     void this.run(async (scope, current) => {
       const documents = await this.api.list(scope, scope.order);
       if (!current()) return;
-      this.authority.confirm(scope.userId, scope.account);
+      this.confirmAuthority(scope);
       this.rows.set(documents);
       this.loaded.set(true);
     });
@@ -193,7 +208,7 @@ export class BillingDocumentLinksComponent {
     void this.run(async (scope, current) => {
       const older = await this.api.list(scope, scope.order, before);
       if (!current() || this.nextBeforeVersion() !== before) return;
-      this.authority.confirm(scope.userId, scope.account);
+      this.confirmAuthority(scope);
       if (older.length === 0) return;
       const existing = this.rows();
       const tail = existing[existing.length - 1];
@@ -209,7 +224,7 @@ export class BillingDocumentLinksComponent {
     void this.run(async (scope, current) => {
       const blob = await this.api.content(scope, scope.order, doc);
       if (!current()) return;
-      this.authority.confirm(scope.userId, scope.account);
+      this.confirmAuthority(scope);
       this.blobs.download(blob, billingDocumentFileName(doc.versionId));
     });
   }
@@ -223,6 +238,7 @@ export class BillingDocumentLinksComponent {
       && this.authority.state(scope.userId, scope.account).revision === revision;
     this.busy.set(true);
     this.error.set(null);
+    this.accountDenialAlert = false;
     let ownDenial = false;
     try {
       await work(scope, current);
@@ -231,6 +247,11 @@ export class BillingDocumentLinksComponent {
     } finally {
       if ((current() || ownDenial) && !this.destroyed && this.scope() === scope) this.busy.set(false);
     }
+  }
+
+  private confirmAuthority(scope: NonNullable<ReturnType<typeof this.scope>>) {
+    this.authority.confirm(scope.userId, scope.account);
+    this.appliedRecoveryRevision = this.authority.state(scope.userId, scope.account).recoveryRevision;
   }
 
   private async handleFailure(
@@ -247,11 +268,14 @@ export class BillingDocumentLinksComponent {
       this.loaded.set(false);
       this.error.set('billing.denied');
       if (denied) {
+        this.accountDenialAlert = true;
         this.authority.deny(scope.userId, scope.account, new HttpErrorResponse({
           status: 403,
           error: { code: ACCOUNT_ACCESS_DENIED },
         }));
-        this.appliedAuthorityRevision = this.authority.state(scope.userId, scope.account).revision;
+        const updated = this.authority.state(scope.userId, scope.account);
+        this.appliedAuthorityRevision = updated.revision;
+        this.appliedRecoveryRevision = updated.recoveryRevision;
         return true;
       }
       return false;

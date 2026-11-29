@@ -108,21 +108,36 @@ export class PaymentConfirmationLinksComponent {
   private destroyed = false;
   private generation = 0;
   private appliedAuthorityRevision = 0;
+  private appliedRecoveryRevision = 0;
+  private accountDenialAlert = false;
   constructor() {
     inject(DestroyRef).onDestroy(() => { this.destroyed = true; this.generation++; });
     effect(() => {
       const scope = this.scope();
       const state = scope ? untracked(() => this.authority.state(scope.userId, scope.account)) : null;
       this.appliedAuthorityRevision = state?.revision ?? 0;
+      this.appliedRecoveryRevision = state?.recoveryRevision ?? 0;
+      this.accountDenialAlert = !!state?.denied;
       this.clearState(state?.denied ? 'denied' : null);
     });
     effect(() => {
       const scope = this.scope();
       if (!scope) return;
       const state = this.authority.state(scope.userId, scope.account);
-      if (state.revision === this.appliedAuthorityRevision) return;
-      this.appliedAuthorityRevision = state.revision;
-      this.clearState(state.denied ? 'denied' : null);
+      if (state.revision !== this.appliedAuthorityRevision) {
+        this.appliedAuthorityRevision = state.revision;
+        this.appliedRecoveryRevision = state.recoveryRevision;
+        this.accountDenialAlert = state.denied;
+        this.clearState(state.denied ? 'denied' : null);
+        return;
+      }
+      if (state.recoveryRevision !== this.appliedRecoveryRevision) {
+        this.appliedRecoveryRevision = state.recoveryRevision;
+        if (!state.denied && this.accountDenialAlert) {
+          this.accountDenialAlert = false;
+          this.error.set(null);
+        }
+      }
     });
   }
   protected load(more = false, trigger?: HTMLElement) {
@@ -131,7 +146,7 @@ export class PaymentConfirmationLinksComponent {
       this.status.set({ kind: 'loading' });
       const rows = await this.api.list(scope, scope.order, prior.at(-1)?.confirmationId);
       if (!current()) return;
-      this.authority.confirm(scope.userId, scope.account);
+      this.confirmAuthority(scope);
       const combined = [...prior, ...rows];
       if (new Set(combined.map(row => row.confirmationId)).size !== combined.length) throw new Error('Repeated confirmation page');
       this.rows.set(combined);
@@ -144,7 +159,7 @@ export class PaymentConfirmationLinksComponent {
     void this.run('error', trigger, async (scope, current) => {
       const blob = await this.api.document(scope, scope.order, row.confirmationId);
       if (!current()) return;
-      this.authority.confirm(scope.userId, scope.account);
+      this.confirmAuthority(scope);
       this.blobs.download(blob, `payment-confirmation-${row.confirmationId}.txt`);
       this.status.set({ kind: 'started', reference: row.confirmationId });
       return undefined;
@@ -160,6 +175,7 @@ export class PaymentConfirmationLinksComponent {
       && this.authority.state(scope.userId, scope.account).revision === revision;
     this.busy.set(true);
     this.error.set(null);
+    this.accountDenialAlert = false;
     let next: number | undefined;
     let ownDenial = false;
     try { next = await work(scope, current); }
@@ -171,6 +187,10 @@ export class PaymentConfirmationLinksComponent {
       }
     }
   }
+  private confirmAuthority(scope: NonNullable<ReturnType<typeof this.scope>>) {
+    this.authority.confirm(scope.userId, scope.account);
+    this.appliedRecoveryRevision = this.authority.state(scope.userId, scope.account).recoveryRevision;
+  }
   private async handleFailure(
     scope: NonNullable<ReturnType<typeof this.scope>>,
     current: () => boolean,
@@ -178,19 +198,25 @@ export class PaymentConfirmationLinksComponent {
     caught: unknown,
   ): Promise<boolean> {
     if (!current()) return false;
+    const authLoss = isAuthorizationLoss(caught);
+    const denied = authLoss && caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED;
+    if (!current()) return false;
     this.status.set({ kind: 'none' });
-    if (!isAuthorizationLoss(caught)) {
+    if (!authLoss) {
       this.error.set(failure);
       return false;
     }
     this.rows.set([]);
     this.hasMore.set(false);
     this.error.set('denied');
-    if (caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED && current()) {
+    if (denied) {
+      this.accountDenialAlert = true;
       this.authority.deny(scope.userId, scope.account, new HttpErrorResponse({
         status: 403, error: { code: ACCOUNT_ACCESS_DENIED },
       }));
-      this.appliedAuthorityRevision = this.authority.state(scope.userId, scope.account).revision;
+      const updated = this.authority.state(scope.userId, scope.account);
+      this.appliedAuthorityRevision = updated.revision;
+      this.appliedRecoveryRevision = updated.recoveryRevision;
       return true;
     }
     return false;

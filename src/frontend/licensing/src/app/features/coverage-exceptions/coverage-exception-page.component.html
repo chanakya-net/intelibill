@@ -174,7 +174,7 @@
         <div class="adm-panel-head">
           <h2 id="exc-receipt-heading" class="ib-panel__title">{{ 'resolution.coverageExceptions.recordedHeading' | transloco }}</h2>
           <span class="adm-pill" [class.adm-pill--success]="r.state === 'Applied'"
-            [class.adm-pill--warn]="r.state === 'Preparing' || r.state === 'Consuming'"
+            [class.adm-pill--warn]="r.state === 'Preparing' || r.state === 'Consuming' || r.state === 'Aborting'"
             [class.adm-pill--danger]="r.state === 'Refused' || r.state === 'Aborted'"
             data-testid="exception-receipt-state">{{ stateLabel(r.state) }}</span>
         </div>

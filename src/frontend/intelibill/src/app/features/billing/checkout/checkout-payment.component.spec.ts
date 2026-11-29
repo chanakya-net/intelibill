@@ -981,4 +981,96 @@ describe('payment confirmation availability', () => {
     expect(page.root.textContent).not.toContain(invoiceRow.issuerReference);
     page.close();
   });
+
+  it('clears the sibling account-denied alert on one-panel recovery in either direction without refetching', async () => {
+    const confirmationsPath = `${path}/confirmations`;
+    const firstReceipt = {
+      confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
+      amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
+    };
+    const secondReceipt = { ...firstReceipt, confirmationId: '00000000-0000-4000-8000-00000000000a', source: 'Manual' as const };
+    const invoiceRow: BillingDocument = {
+      accountId: account, orderId: order, documentId: id(8), versionId: id(7), version: 1,
+      supersedesVersionId: null, kind: 'AccountingInvoice', mediaType: 'application/pdf', byteLength: 512,
+      sha256: 'b'.repeat(64), issuerName: 'Fixture Accounting', issuerReference: 'FIXTURE-INV-114',
+      issuedOn: '2026-11-16', uploadedAt: '2026-11-16T12:03:00Z',
+    };
+    const denied = () => new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } });
+    const docsApi = TestBed.inject(BillingDocumentService) as unknown as { list: ReturnType<typeof vi.fn> };
+    docsApi.list.mockResolvedValueOnce([invoiceRow]).mockRejectedValueOnce(denied()).mockResolvedValueOnce([invoiceRow]);
+
+    const page = await render(verified('Applied', 3));
+    const receiptAlert = () => page.root.querySelector('app-payment-confirmation-links [role="alert"]')?.textContent?.trim() ?? null;
+    const invoiceAlert = () => page.root.querySelector('[data-testid="billing-documents-error"]')?.textContent?.trim() ?? null;
+
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush([firstReceipt, secondReceipt]);
+    page.click('billing-documents-list');
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(2);
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+
+    // Direction 1: Receipt 403 -> refresh ONLY Receipts (200) -> Invoice alert clears, stays empty, zero refetch.
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush({ code: 'Billing.AccountAccessDenied' }, { status: 403, statusText: 'Forbidden' });
+    await page.update();
+    expect(invoiceAlert()).toBe(en.billing.denied);
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush([firstReceipt, secondReceipt]);
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(2);
+    expect(receiptAlert()).toBeNull();
+    expect(invoiceAlert()).toBeNull();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.root.querySelector('[data-testid="billing-documents-empty"]')).toBeNull();
+    expect(page.root.textContent).not.toContain(invoiceRow.issuerReference);
+    expect(docsApi.list).toHaveBeenCalledTimes(1);
+
+    // Direction 2: Invoice 403 -> refresh ONLY Invoices (200) -> Receipt alert clears, stays empty, zero refetch.
+    page.click('billing-documents-list');
+    await page.update();
+    expect(receiptAlert()).toBe(en.billing.checkout.payment.errors.denied);
+    page.click('billing-documents-list');
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+    expect(invoiceAlert()).toBeNull();
+    expect(receiptAlert()).toBeNull();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(page.root.textContent).not.toContain(firstReceipt.confirmationId);
+    http.expectNone(confirmationsPath);
+    page.close();
+  });
+
+  it('preserves an independent sibling endpoint error when the other checkout panel recovers', async () => {
+    const confirmationsPath = `${path}/confirmations`;
+    const receiptRow = {
+      confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
+      amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
+    };
+    const docsApi = TestBed.inject(BillingDocumentService) as unknown as { list: ReturnType<typeof vi.fn> };
+    docsApi.list.mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
+
+    const page = await render(verified('Applied', 3));
+    const invoiceAlert = () => page.root.querySelector('[data-testid="billing-documents-error"]')?.textContent?.trim() ?? null;
+
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush({ code: 'Billing.AccountAccessDenied' }, { status: 403, statusText: 'Forbidden' });
+    await page.update();
+    expect(invoiceAlert()).toBe(en.billing.denied);
+
+    page.click('billing-documents-list');
+    await page.update();
+    expect(invoiceAlert()).toBe(en.billing.documents.error);
+
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush([receiptRow]);
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(invoiceAlert()).toBe(en.billing.documents.error);
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(docsApi.list).toHaveBeenCalledTimes(1);
+    page.close();
+  });
 });

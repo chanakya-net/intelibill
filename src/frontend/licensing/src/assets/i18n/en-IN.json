@@ -1050,10 +1050,13 @@
       "confirmCourtesy": "I confirm the named shops, remaining paid access allocation, observed and unknown disconnected offline device permissions, and explicit separate complimentary courtesy bridge.",
       "confirmWait": "I confirm the named shops, remaining paid access allocation, observed and unknown disconnected offline device permissions, and explicit wait-until-cutover treatment.",
       "activation": {
+        "Pending": "Pending",
         "Acknowledged": "Acknowledged by merchant service",
         "Applying": "Applying (awaiting signed merchant acknowledgement)",
         "Waiting": "Waiting for cutover boundary",
         "TermEnded": "Window ended",
+        "Closed": "Closed",
+        "Suspended": "Suspended",
         "NotApplicable": "Not applicable",
         "NeedsReview": "Needs review"
       },
@@ -1063,6 +1066,7 @@
         "Consuming": "Consuming",
         "Applied": "Applied",
         "Refused": "Refused",
+        "Aborting": "Aborting",
         "Aborted": "Aborted"
       },
       "errors": {
@@ -1089,10 +1093,12 @@
       "savedApproval": "Saved approval",
       "reviewRequired": "Review required",
       "states": {
+        "Preparing": "Preparing",
+        "Scheduled": "Scheduled",
+        "Consuming": "Consuming",
+        "PendingActivation": "Pending activation",
         "Applied": "Applied",
         "NeedsReview": "Needs review",
-        "Preparing": "Preparing",
-        "Consuming": "Consuming",
         "Refused": "Refused",
         "Aborted": "Aborted"
       },

@@ -326,6 +326,79 @@ describe('immutable confirmation downloads', () => {
     expect(el.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
   });
 
+  it('clears only the obsolete account-denied alert on sibling recovery without refetching or restoring rows', async () => {
+    const list = vi.fn(async () => [row]);
+    const page = setup(async () => new Blob(['receipt']), list);
+    const authority = TestBed.inject(BillingAccountAuthority);
+    const el = page.fixture.nativeElement as HTMLElement;
+
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+
+    authority.deny('payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }));
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+
+    authority.confirm('payer', account);
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves independent 503/401 errors and in-flight post-denial reads across sibling recovery', async () => {
+    let resolveInFlight!: (rows: PaymentConfirmation[]) => void;
+    let calls = 0;
+    const list = vi.fn(() => {
+      calls++;
+      if (calls === 1) return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      if (calls === 2) return Promise.reject(new HttpErrorResponse({ status: 401 }));
+      return new Promise<PaymentConfirmation[]>(resolve => { resolveInFlight = resolve; });
+    });
+    const page = setup(async () => new Blob(['receipt']), list);
+    const authority = TestBed.inject(BillingAccountAuthority);
+    const el = page.fixture.nativeElement as HTMLElement;
+    const deny = () => authority.deny(
+      'payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }),
+    );
+
+    deny();
+    page.fixture.detectChanges();
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.confirmation.listError);
+    authority.confirm('payer', account);
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.confirmation.listError);
+
+    deny();
+    page.fixture.detectChanges();
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+    authority.confirm('payer', account);
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+
+    deny();
+    page.fixture.detectChanges();
+    page.click('confirmation-list');
+    authority.confirm('payer', account);
+    page.fixture.detectChanges();
+    resolveInFlight([row]);
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
   it('rejects cross-account, malformed and non-full-amount list records', () => {
     expect(confirmations([row], account, order)).toEqual([row]);
     expect(() => confirmations(Array.from({ length: 26 }, (_, i) => ({ ...row,
