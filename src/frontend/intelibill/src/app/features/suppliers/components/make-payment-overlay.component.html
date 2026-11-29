@@ -21,9 +21,10 @@
         [attr.aria-label]="'common.close' | transloco"
         (click)="onClose()"
       >
-        <i class="pi pi-times" aria-hidden="true"></i>
+        <svg lucideX [size]="18" />
       </button>
     </header>
+
     @if (pendingPayment(); as pending) {
       <app-pending-financial-operation
         class="ib-overlay__form"
@@ -34,6 +35,7 @@
         (retry)="onRetryPendingPayment()"
       />
     }
+
     <app-supplier-payment-form
       [hidden]="!!pendingPayment()"
       [targetId]="supplier.supplierId"

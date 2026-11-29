@@ -1,19 +1,10 @@
-@use '../../../shared/styles/editor-dialog';
+:host {
+  display: block;
+}
 
-@include editor-dialog.styles;
-
-.supplier-detail-header {
+.supplier-detail-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-  gap: 1rem;
-  flex-wrap: wrap;
-  min-width: 0;
-
-  > a {
-    font-size: 0.82rem;
-  }
+  justify-content: flex-end;
 }
 
 .ledger-content,
@@ -34,70 +25,30 @@
 
 .details-heading {
   margin: 0;
-  color: var(--app-brown-900);
-  font-size: 1.05rem;
-  font-weight: 800;
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-.filter-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+:host ::ng-deep .supplier-detail-dialog .payment-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
 }
 
-.error {
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--app-red-200);
-  border-radius: 0.8rem;
-  background: #fff1f2;
-  color: var(--app-red-700);
-  font-size: 0.9rem;
-}
-
-:host ::ng-deep .supplier-detail-dialog {
-  .payment-form {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem;
-
-    > label {
-      min-width: 0;
-    }
-
-    > label > span {
-      color: var(--app-brown-700);
-    }
-
-    > label:nth-of-type(3),
-    > .actions,
-    > .error-message,
-    > app-till-pending-actions,
-    > app-till-posting-fields,
-    > [role='alert'] {
-      grid-column: 1 / -1;
-    }
-
-    > .actions {
-      gap: 0.55rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--app-sand-300);
-    }
-  }
+:host ::ng-deep .supplier-detail-dialog .payment-form > .payment-field--wide,
+:host ::ng-deep .supplier-detail-dialog .payment-form > .actions,
+:host ::ng-deep .supplier-detail-dialog .payment-form > .error-message,
+:host ::ng-deep .supplier-detail-dialog .payment-form > app-till-pending-actions,
+:host ::ng-deep .supplier-detail-dialog .payment-form > app-till-posting-fields,
+:host ::ng-deep .supplier-detail-dialog .payment-form > [role='alert'],
+:host ::ng-deep .supplier-detail-dialog .payment-form > [role='status'] {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 640px) {
-  .supplier-detail-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.65rem;
-  }
-
   :host ::ng-deep .supplier-detail-dialog .payment-form {
     grid-template-columns: 1fr;
-
-    > .actions {
-      flex-direction: column-reverse;
-      align-items: stretch;
-    }
   }
 }

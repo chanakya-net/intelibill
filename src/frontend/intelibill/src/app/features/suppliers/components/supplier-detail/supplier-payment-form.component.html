@@ -1,10 +1,10 @@
 <form class="payment-form" [formGroup]="form" (ngSubmit)="onSubmit()">
-  <label>
-    <span>{{ 'suppliers.paymentAmount' | transloco }}</span>
+  <label class="ib-field">
+    <span class="ib-label">{{ 'suppliers.paymentAmount' | transloco }}</span>
     <p-inputgroup [pt]="currencyGroupPt">
-      <p-inputgroup-addon [pt]="currencyAddonPt">{{
-        'common.currencySymbol' | transloco
-      }}</p-inputgroup-addon>
+      <p-inputgroup-addon [pt]="currencyAddonPt">
+        {{ 'common.currencySymbol' | transloco }}
+      </p-inputgroup-addon>
       <p-inputNumber
         formControlName="amount"
         [ariaDescribedBy]="settlementLimit() !== null ? 'supplier-payment-limit' : undefined"
@@ -18,19 +18,8 @@
     </p-inputgroup>
   </label>
 
-  @if (settlementLimit() !== null) {
-    <p id="supplier-payment-limit" class="m-0 text-sm" role="status" data-testid="settlement-limit">
-      {{ 'paymentSettlement.remainingDue' | transloco }} {{ settlementLimit() | localeMoney }}
-    </p>
-  } @else if (settlementPreview().status === 'unavailable') {
-    <p role="alert">{{ 'paymentSettlement.unavailable' | transloco }}</p>
-    <button type="button" (click)="refreshSettlementPreview()">
-      {{ 'financialOperations.pending.check' | transloco }}
-    </button>
-  }
-
-  <label>
-    <span>{{ 'suppliers.paymentDate' | transloco }}</span>
+  <label class="ib-field">
+    <span class="ib-label">{{ 'suppliers.paymentDate' | transloco }}</span>
     <p-datepicker
       formControlName="paymentDate"
       dateFormat="dd/mm/yy"
@@ -41,38 +30,61 @@
     ></p-datepicker>
   </label>
 
-  <label>
-    <span>{{ 'suppliers.paymentNotes' | transloco }}</span>
-    <input pInputText type="text" formControlName="notes" />
+  @if (settlementLimit() !== null) {
+    <p
+      id="supplier-payment-limit"
+      class="payment-limit ib-num"
+      role="status"
+      data-testid="settlement-limit"
+    >
+      {{ 'paymentSettlement.remainingDue' | transloco }} {{ settlementLimit() | localeMoney }}
+    </p>
+  } @else if (settlementPreview().status === 'unavailable') {
+    <div class="payment-unavailable" role="alert">
+      <span>{{ 'paymentSettlement.unavailable' | transloco }}</span>
+      <button ibButton variant="secondary" size="sm" type="button" (click)="refreshSettlementPreview()">
+        {{ 'financialOperations.pending.check' | transloco }}
+      </button>
+    </div>
+  }
+
+  <label class="ib-field payment-field--wide">
+    <span class="ib-label">{{ 'suppliers.paymentNotes' | transloco }}</span>
+    <input type="text" class="ib-input" formControlName="notes" />
   </label>
 
   @if (serverError()) {
-    <p class="error-message">{{ serverError() | transloco }}</p>
+    <div class="error-message">
+      <ib-error-banner [message]="serverError()! | transloco" />
+    </div>
   }
 
   <div class="actions">
     <button
-      pButton
+      ibButton
+      variant="secondary"
       type="button"
-      [label]="'common.cancel' | transloco"
-      severity="secondary"
-      [outlined]="true"
       [disabled]="submitting()"
       (click)="onCancel()"
-    ></button>
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
     <button
-      pButton
+      ibButton
+      variant="primary"
       type="submit"
-      [label]="'suppliers.recordPayment' | transloco"
       [disabled]="submitting() || form.invalid || !paymentAllowed()"
-    ></button>
+    >
+      {{ 'suppliers.recordPayment' | transloco }}
+    </button>
   </div>
 
   @if (submitting()) {
-    <div class="submit-overlay">
-      <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
+    <div class="submit-overlay" aria-live="polite">
+      <span class="ib-spinner" role="status"></span>
     </div>
   }
+
   <app-till-pending-actions
     (lockedChange)="onTillLocked($event)"
     (confirmed)="refreshSettlementPreview()"
@@ -80,7 +92,8 @@
     [target]="targetId()"
   />
   <app-till-posting-fields [disabled]="tillLocked()" />
+
   @if (tillError()) {
-    <p role="alert">{{ tillError() | transloco }}</p>
+    <ib-error-banner [message]="tillError() | transloco" />
   }
 </form>

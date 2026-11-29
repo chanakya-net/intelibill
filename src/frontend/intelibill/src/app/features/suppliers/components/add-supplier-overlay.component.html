@@ -19,81 +19,90 @@
         [attr.aria-label]="'common.close' | transloco"
         (click)="onClose()"
       >
-        <i class="pi pi-times" aria-hidden="true"></i>
+        <svg lucideX [size]="18" />
       </button>
     </header>
 
     <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
       <app-definition-access-notice class="contents" />
-      <label>
-        <span>{{ 'suppliers.name' | transloco }}</span>
-        <input pInputText type="text" formControlName="name" />
-      </label>
 
-      <label>
-        <span>{{ 'suppliers.contactPerson' | transloco }}</span>
-        <input pInputText type="text" formControlName="contactPersonName" />
-      </label>
+      <div class="ib-form-grid">
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="name" />
+        </label>
 
-      <label>
-        <span>{{ 'suppliers.contactPhone' | transloco }}</span>
-        <input pInputText type="text" formControlName="contactPersonPhone" />
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="contactPersonName" />
+        </label>
 
-      <label>
-        <span>{{ 'suppliers.address' | transloco }}</span>
-        <input pInputText type="text" formControlName="address" />
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="contactPersonPhone" />
+        </label>
 
-      <label>
-        <span>{{ 'suppliers.city' | transloco }}</span>
-        <input pInputText type="text" formControlName="city" />
-      </label>
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="address" />
+        </label>
 
-      <label>
-        <span>{{ 'suppliers.state' | transloco }}</span>
-        <input pInputText type="text" formControlName="state" />
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="city" />
+        </label>
 
-      <label>
-        <span>{{ 'suppliers.pin' | transloco }}</span>
-        <input pInputText type="text" formControlName="pin" />
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="state" />
+        </label>
 
-      <label class="toggle-row" for="isActive">
-        <p-checkbox inputId="isActive" formControlName="isActive" [binary]="true"></p-checkbox>
-        <span>{{ 'suppliers.isActive' | transloco }}</span>
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="pin" />
+        </label>
+      </div>
 
-      <label class="toggle-row" for="isPreferred">
-        <p-checkbox
-          inputId="isPreferred"
-          formControlName="isPreferred"
-          [binary]="true"
-        ></p-checkbox>
-        <span>{{ 'suppliers.isPreferred' | transloco }}</span>
-      </label>
+      <div class="supplier-overlay-toggles">
+        <label class="ib-field ib-checkbox-field" for="isActive">
+          <input id="isActive" type="checkbox" class="supplier-checkbox" formControlName="isActive" />
+          <span>{{ 'suppliers.isActive' | transloco }}</span>
+        </label>
+
+        <label class="ib-field ib-checkbox-field" for="isPreferred">
+          <input
+            id="isPreferred"
+            type="checkbox"
+            class="supplier-checkbox"
+            formControlName="isPreferred"
+          />
+          <span>{{ 'suppliers.isPreferred' | transloco }}</span>
+        </label>
+      </div>
 
       @if (serverError()) {
-        <p class="ib-overlay__error" role="alert">{{ serverError() | transloco }}</p>
+        <ib-error-banner [message]="serverError() | transloco" />
       }
 
       <div class="ib-overlay__actions">
         <button
-          pButton
+          ibButton
+          variant="secondary"
           type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
           [disabled]="isSubmitting()"
           (click)="onClose()"
-        ></button>
+        >
+          {{ 'common.cancel' | transloco }}
+        </button>
         <button
-          pButton
+          ibButton
+          variant="primary"
           type="submit"
-          [label]="'suppliers.addSupplier' | transloco"
           [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
           [loading]="isSubmitting()"
-        ></button>
+        >
+          {{ 'suppliers.addSupplier' | transloco }}
+        </button>
       </div>
     </form>
   </div>

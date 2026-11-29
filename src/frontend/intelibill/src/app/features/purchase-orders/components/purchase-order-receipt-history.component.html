@@ -1,0 +1,99 @@
+@if (receipts.length > 0) {
+  <section class="directory-panel ib-panel receipt-panel">
+    <header class="ib-panel__header">
+      <div>
+        <p class="ib-eyebrow">{{ 'purchaseOrders.receipts.title' | transloco }}</p>
+        <h2 class="ib-panel__title">{{ 'purchaseOrders.receipts.title' | transloco }}</h2>
+      </div>
+      <div
+        class="ib-panel__metrics"
+        [attr.aria-label]="'purchaseOrders.receipts.count' | transloco"
+      >
+        <span class="ib-metric-chip">
+          <strong class="ib-num">{{ receipts.length }}</strong>
+          <span>{{ 'purchaseOrders.receipts.title' | transloco }}</span>
+        </span>
+      </div>
+    </header>
+
+    @for (receipt of receipts; track receipt.receiptId) {
+      <article class="receipt-block">
+        <div class="receipt-header">
+          <strong class="receipt-number ib-num">{{ receipt.receiptNumber }}</strong>
+          @if (receipt.lines[0]?.receiptValueId) {
+            <a
+              class="receipt-link"
+              [routerLink]="['/purchase-receipts', receipt.lines[0].receiptValueId]"
+              [queryParams]="{ group: receipt.receiptId, lots: receiptIds(receipt) }"
+            >
+              {{ 'supplierReturns.receiptActions' | transloco }}
+            </a>
+          }
+          <span class="receipt-meta ib-num">{{ receipt.receivedAt | localeInstant }}</span>
+          @if (receipt.referenceNumber) {
+            <span class="receipt-meta">{{ receipt.referenceNumber }}</span>
+          }
+          @if (receipt.receivedByDisplayName) {
+            <span class="receipt-meta">{{ receipt.receivedByDisplayName }}</span>
+          }
+        </div>
+        <div class="directory-panel__surface ib-panel__surface">
+          <p-table [value]="[...receipt.lines]" dataKey="receiptLineId">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'purchaseOrders.receipts.batch' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receipts.quantity' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receipts.unitCost' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receipts.totalCost' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receipts.pricing' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receipts.tax' | transloco }}</th>
+                <th>{{ 'purchaseOrders.receipts.stockTransaction' | transloco }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-line>
+              <tr>
+                <td>
+                  <div class="receipt-batch-cell">
+                    <a
+                      class="receipt-link"
+                      [routerLink]="['/inventory/batches']"
+                      [queryParams]="{ batchId: line.inventoryBatchId }"
+                    >
+                      {{ line.batchNumber || line.inventoryBatchId }}
+                    </a>
+                    @if (line.batchVoided) {
+                      <ib-tag tone="danger" [dot]="true">
+                        {{ 'purchaseOrders.receipts.voided' | transloco }}
+                      </ib-tag>
+                    }
+                  </div>
+                </td>
+                <td class="ib-table__num">
+                  <span class="historical-quantity">{{ line.quantity }}</span>
+                  <div class="receipt-meta">
+                    {{ 'supplierReturns.netRetained' | transloco }}:
+                    {{ line.netRetainedQuantity ?? line.quantity }}
+                  </div>
+                  @if (line.receiptValueId) {
+                    <div>
+                      <a class="receipt-link" [routerLink]="['/purchase-receipts', line.receiptValueId]">
+                        {{ 'supplierReturns.receiptLot' | transloco }}
+                      </a>
+                    </div>
+                  }
+                </td>
+                <td class="money ib-table__num">{{ line.unitCost | localeMoney }}</td>
+                <td class="money ib-table__num">{{ line.totalPurchaseCost | localeMoney }}</td>
+                <td class="ib-table__num">
+                  {{ line.salesPrice | localeMoney }} / {{ line.mrp | localeMoney }}
+                </td>
+                <td class="ib-table__num">{{ line.taxRatePercent | number: '1.0-2' }}%</td>
+                <td class="receipt-transaction ib-num">{{ line.stockTransactionId }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+      </article>
+    }
+  </section>
+}

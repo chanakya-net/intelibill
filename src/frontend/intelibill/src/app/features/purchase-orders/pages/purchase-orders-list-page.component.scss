@@ -1,0 +1,196 @@
+:host {
+  display: block;
+}
+
+.po-page {
+  min-height: 100%;
+  padding: 1rem 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+}
+
+.po-hero {
+  margin-bottom: 0;
+}
+
+.po-list-header__new-button {
+  white-space: nowrap;
+}
+
+.po-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) 11rem minmax(9rem, 12.5rem) minmax(9rem, 12.5rem) auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.po-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.po-search-field__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.po-filter-bar__search {
+  padding-left: 2.2rem;
+  padding-right: 2.5rem;
+}
+
+.po-search-field__kbd {
+  position: absolute;
+  right: 0.6rem;
+  pointer-events: none;
+}
+
+.po-filter-bar__date {
+  width: 100%;
+}
+
+.directory-panel__surface {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+}
+
+.po-table-row {
+  cursor: pointer;
+}
+
+.po-number,
+.money {
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.po-table-cell {
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.po-table-supplier {
+  max-width: 17rem;
+}
+
+.po-table-reference {
+  max-width: 15rem;
+}
+
+.po-actions-col {
+  text-align: right;
+}
+
+.po-row-action-group,
+.po-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+}
+
+.po-row-action-group {
+  width: max-content;
+  margin-inline-start: auto;
+}
+
+.po-row-action-menu-trigger {
+  display: none;
+}
+
+.empty-state {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--ib-muted);
+}
+
+.po-loading {
+  display: flex;
+  justify-content: center;
+  padding: 2rem;
+}
+
+:host ::ng-deep .po-filter-bar__select,
+:host ::ng-deep .po-filter-bar__date .p-datepicker-input,
+:host ::ng-deep .po-filter-bar__date-input {
+  width: 100%;
+  min-height: var(--ib-touch-min);
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+}
+
+:host ::ng-deep .directory-panel__surface .p-datatable-table {
+  border-collapse: collapse;
+  min-width: 72rem;
+}
+
+:host ::ng-deep .directory-panel__surface .p-datatable-thead > tr > th {
+  border-color: var(--ib-border);
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-family: var(--ib-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.65rem 0.85rem;
+}
+
+:host ::ng-deep .directory-panel__surface .p-datatable-tbody > tr > td {
+  border-color: var(--ib-border);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  padding: 0.65rem 0.85rem;
+}
+
+:host ::ng-deep .directory-panel__surface .p-datatable-tbody > tr:hover > td {
+  background: var(--ib-surface-2);
+}
+
+:host ::ng-deep .p-paginator {
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0 0;
+  min-height: 2.5rem;
+  color: var(--ib-muted);
+}
+
+:host ::ng-deep .po-row-action-menu {
+  min-width: 12rem;
+}
+
+@media (max-width: 1100px) {
+  .po-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .po-page {
+    padding: 0.75rem;
+  }
+
+  .po-filter-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .po-row-actions {
+    display: none;
+  }
+
+  .po-row-action-menu-trigger {
+    display: inline-flex;
+  }
+}

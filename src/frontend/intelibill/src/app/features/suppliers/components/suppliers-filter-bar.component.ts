@@ -1,9 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
+import { LucideSearch, LucideX } from '@lucide/angular';
 import { SelectModule } from 'primeng/select';
 
 type SupplierStatusFilter = 'all' | 'active' | 'inactive';
@@ -16,7 +15,8 @@ interface StatusOption {
 @Component({
   selector: 'app-suppliers-filter-bar',
   standalone: true,
-  imports: [FormsModule, IconFieldModule, InputIconModule, InputTextModule, SelectModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, TranslocoPipe, IbKbdComponent, LucideSearch, LucideX, SelectModule],
   templateUrl: './suppliers-filter-bar.component.html',
   styleUrl: './suppliers-filter-bar.component.scss',
 })

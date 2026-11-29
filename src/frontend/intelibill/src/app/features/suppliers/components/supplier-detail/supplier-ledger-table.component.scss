@@ -3,18 +3,11 @@
   min-width: 0;
 }
 
-.loading {
+.ledger-loading {
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 2rem;
-}
-
-.ledger-table-card {
-  border: 1px solid var(--app-sand-300);
-  border-radius: 0.85rem;
-  background: #fffaf3;
-  overflow: hidden;
 }
 
 .table-caption {
@@ -22,67 +15,61 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem;
+  margin-bottom: 0.75rem;
   flex-wrap: wrap;
+}
+
+.ledger-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(100%, 18rem);
+}
+
+.ledger-search-field__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.ledger-search-field__input {
+  padding-left: 2.2rem;
 }
 
 .empty-state {
   text-align: center;
-  padding: 2rem;
-  color: var(--app-brown-500);
+  padding: 1.75rem 1rem;
+  color: var(--ib-muted);
 }
 
 .entry-type {
   white-space: nowrap;
+  font-weight: 600;
+  color: var(--ib-ink);
 }
 
-:host ::ng-deep .ledger-table {
-  .p-datatable-header {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
+.ledger-link {
+  margin-inline-start: 0.45rem;
+  color: var(--ib-primary-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
 
-  .p-datatable-table {
-    border-collapse: collapse;
-  }
+.ledger-link:hover {
+  text-decoration: underline;
+}
 
-  .p-datatable-thead > tr > th {
-    padding: 0.75rem;
-    border-color: var(--app-sand-300);
-    background: #fff5e7;
-    color: var(--app-brown-600);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
+.ledger-table tbody tr.payment-made-row td {
+  background: var(--ib-success-bg);
+}
 
-  .p-datatable-tbody > tr > td {
-    padding: 0.7rem 0.75rem;
-    border-color: var(--app-sand-300);
-    background: #fff;
-    color: #34281f;
-    font-size: 0.88rem;
-  }
-
-  .p-datatable-tbody > .payment-made-row > td {
-    background: #f0fdf4;
-  }
-
-  .p-datatable-tfoot > tr > td {
-    padding: 0.7rem 0.75rem;
-    border-color: var(--app-sand-300);
-    background: #fff5e7;
-    color: var(--app-brown-900);
-    font-size: 0.88rem;
-    font-weight: 700;
-  }
-
-  .p-paginator {
-    border: 0;
-    background: transparent;
-  }
+.ledger-table tfoot td {
+  padding: 0.7rem 0.85rem;
+  border-top: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+  font-weight: 700;
 }
 
 .mobile-ledger-container {
@@ -105,7 +92,7 @@
     display: none;
   }
 
-  .mobile-search-field {
+  .ledger-search-field {
     width: 100%;
   }
 
@@ -121,19 +108,19 @@
     flex-direction: column;
     gap: 0.45rem;
     padding: 0.85rem;
-    border: 1px solid var(--app-sand-300);
-    border-radius: 0.85rem;
-    background: #fffaf3;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface-2);
+  }
 
-    &--payment {
-      background: #f0fdf4;
-      border-color: #bbdfb5;
-    }
+  .ledger-entry-card--payment {
+    background: var(--ib-success-bg);
+    border-color: var(--ib-success-border);
   }
 
   .ledger-entry-date {
-    color: var(--app-brown-500);
-    font-size: 0.72rem;
+    color: var(--ib-muted);
+    font-size: 0.74rem;
     font-weight: 600;
   }
 
@@ -143,7 +130,7 @@
     align-items: flex-start;
     gap: 0.4rem;
     min-width: 0;
-    color: #34281f;
+    color: var(--ib-ink);
     font-size: 0.85rem;
   }
 
@@ -154,7 +141,7 @@
   .ledger-entry-balance,
   .ledger-entry-notes {
     margin: 0;
-    color: var(--app-brown-700);
+    color: var(--ib-ink-2);
     font-size: 0.8rem;
     overflow-wrap: anywhere;
   }
@@ -164,8 +151,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.75rem;
-    border-top: 1px solid var(--app-sand-300);
-    color: var(--app-brown-900);
+    border-top: 1px solid var(--ib-border);
+    color: var(--ib-ink);
     font-size: 0.88rem;
     font-weight: 700;
   }

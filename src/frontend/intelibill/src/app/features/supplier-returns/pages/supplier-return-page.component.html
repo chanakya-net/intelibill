@@ -1,88 +1,110 @@
 <section class="returns-page">
-  <header class="returns-hero no-print">
-    <a
-      pButton
-      routerLink="/inventory/batches"
-      severity="secondary"
-      [text]="true"
-      icon="pi pi-arrow-left"
-      class="returns-back"
-      [label]="'supplierReturns.back' | transloco"
-    ></a>
-    <p class="eyebrow">{{ 'inventory.directory' | transloco }}</p>
-    <h1>{{ 'supplierReturns.title' | transloco }}</h1>
-    <p class="returns-hero__description">{{ 'supplierReturns.noRefund' | transloco }}</p>
+  <header class="returns-hero ib-page-header no-print">
+    <div class="ib-page-header__copy">
+      <a ibButton variant="ghost" size="sm" routerLink="/inventory/batches" class="returns-back">
+        <svg lucideArrowLeft [size]="15" />
+        <span>{{ 'supplierReturns.back' | transloco }}</span>
+      </a>
+      <p class="ib-eyebrow">{{ 'inventory.directory' | transloco }}</p>
+      <h1 class="ib-page-title">{{ 'supplierReturns.title' | transloco }}</h1>
+      <p class="ib-subtitle ib-subtitle--measure">{{ 'supplierReturns.noRefund' | transloco }}</p>
+    </div>
+
+    <div class="ib-page-header__actions">
+      <button
+        ibButton
+        variant="secondary"
+        type="button"
+        [disabled]="busy()"
+        (click)="refresh()"
+      >
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'tills.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </div>
   </header>
+
   @if (busy()) {
     <p class="returns-notice" role="status" aria-live="polite">
-      <i class="pi pi-spinner pi-spin" aria-hidden="true"></i
-      >{{ 'supplierReturns.loading' | transloco }}
+      <span class="ib-spinner" aria-hidden="true"></span>
+      <span>{{ 'supplierReturns.loading' | transloco }}</span>
     </p>
   }
+
   @if (securityNotice(); as notice) {
-    <p role="alert" class="error no-print">{{ notice | transloco }}</p>
-    @if (!frozen()) {
-      <button pButton type="button" [disabled]="busy()" (click)="refreshAccess()">
-        {{ 'billing.reload' | transloco }}
-      </button>
-    }
+    <div class="no-print returns-security-banner">
+      <ib-error-banner [message]="notice | transloco" />
+      @if (!frozen()) {
+        <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refreshAccess()">
+          {{ 'billing.reload' | transloco }}
+        </button>
+      }
+    </div>
   }
+
   @if (error()) {
-    <p role="alert" class="error no-print">{{ error() | transloco }}</p>
+    <div class="no-print">
+      <ib-error-banner [message]="error() | transloco" />
+    </div>
   }
+
   @if (status()) {
     <p role="status" class="returns-notice returns-notice--success no-print">
       {{ status() | transloco }}
     </p>
   }
+
   @if (document(); as doc) {
-    <section class="returns-panel returns-document">
+    <section class="ib-panel returns-document">
       <app-supplier-return-print-view [document]="doc" />
+
       <div class="returns-source-links no-print">
         @for (line of doc.lines; track line.returnLineId) {
           <p>
-            <a [routerLink]="['/purchase-receipts', line.receiptValueId]">{{
-              'supplierReturns.receiptLot' | transloco
-            }}</a>
-            · {{ line.batchNumberSnapshot || line.receiptValueId }}
+            <a class="returns-link" [routerLink]="['/purchase-receipts', line.receiptValueId]">
+              {{ 'supplierReturns.receiptLot' | transloco }}
+            </a>
+            · <span class="ib-num">{{ line.batchNumberSnapshot || line.receiptValueId }}</span>
           </p>
         }
       </div>
-      <p class="no-print">
-        <button
-          pButton
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-print"
-          type="button"
-          (click)="print()"
-        >
-          {{ 'supplierReturns.print' | transloco }}
+
+      <div class="returns-doc-actions no-print">
+        <button ibButton variant="outline" type="button" (click)="print()">
+          <svg lucidePrinter [size]="15" />
+          <span>{{ 'supplierReturns.print' | transloco }}</span>
+          <ib-kbd keys="P" />
         </button>
-      </p>
+      </div>
     </section>
+
     @if (canAcceptCredit()) {
-      <form class="returns-form returns-panel" (ngSubmit)="submit()">
-        <h2>{{ 'supplierReturns.acceptCredit' | transloco }}</h2>
+      <form class="ib-panel returns-form" (ngSubmit)="submit()">
+        <h2 class="ib-panel__title">{{ 'supplierReturns.acceptCredit' | transloco }}</h2>
         <fieldset [disabled]="busy() || frozen() || !ready()">
-          <legend>{{ 'supplierReturns.agreedAmounts' | transloco }}</legend>
-          @for (line of doc.lines; track line.returnLineId) {
-            <label
-              >{{ line.itemName
-              }}<input
-                pInputText
-                type="number"
-                [name]="line.returnLineId"
-                min="0"
-                step="0.01"
-                [(ngModel)]="credits[line.returnLineId]"
-                (blur)="save()"
-            /></label>
-          }
-          <label
-            >{{ 'supplierReturns.reason' | transloco
-            }}<textarea
-              pTextarea
+          <legend class="ib-section-label">{{ 'supplierReturns.agreedAmounts' | transloco }}</legend>
+          <div class="returns-form__grid">
+            @for (line of doc.lines; track line.returnLineId) {
+              <label class="ib-field">
+                <span class="ib-label">{{ line.itemName }}</span>
+                <input
+                  type="number"
+                  class="ib-input ib-num"
+                  [name]="line.returnLineId"
+                  min="0"
+                  step="0.01"
+                  [(ngModel)]="credits[line.returnLineId]"
+                  (blur)="save()"
+                />
+              </label>
+            }
+          </div>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'supplierReturns.reason' | transloco }}</span>
+            <textarea
+              class="ib-textarea"
               rows="3"
               name="creditReason"
               minlength="3"
@@ -92,125 +114,144 @@
               required
             ></textarea>
           </label>
-          <label
-            >{{ 'supplierReturns.supplierReference' | transloco
-            }}<input
-              pInputText
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'supplierReturns.supplierReference' | transloco }}</span>
+            <input
+              type="text"
+              class="ib-input"
               name="creditReference"
               maxlength="255"
               [(ngModel)]="reference"
               (blur)="save()"
-          /></label>
+            />
+          </label>
+
           <div class="returns-form__footer">
-            <button pButton icon="pi pi-check" type="submit" [disabled]="!valid() || !ready()">
-              {{ 'supplierReturns.acceptCredit' | transloco }}
+            <button ibButton variant="primary" type="submit" [disabled]="!valid() || !ready()">
+              <svg lucideCheck [size]="15" />
+              <span>{{ 'supplierReturns.acceptCredit' | transloco }}</span>
             </button>
           </div>
         </fieldset>
       </form>
     }
   }
+
   @if (lots().length) {
-    <section class="returns-panel returns-receipt-panel">
-      <header class="returns-panel__header">
-        <h2>{{ 'supplierReturns.receiptLot' | transloco }}</h2>
-        <i class="pi pi-box" aria-hidden="true"></i>
+    <section class="ib-panel returns-receipt-panel">
+      <header class="ib-panel__header">
+        <h2 class="ib-panel__title">{{ 'supplierReturns.receiptLot' | transloco }}</h2>
+        <svg lucidePackage [size]="18" class="returns-panel-icon" aria-hidden="true" />
       </header>
-      <div class="table-wrap">
-        <table>
+
+      <div class="ib-table-wrap">
+        <table class="ib-table">
           <thead>
             <tr>
               <th>{{ 'supplierReturns.item' | transloco }}</th>
-              <th>{{ 'supplierReturns.received' | transloco }}</th>
-              <th>{{ 'supplierReturns.available' | transloco }}</th>
-              <th>{{ 'supplierReturns.returned' | transloco }}</th>
-              <th>{{ 'supplierReturns.netRetained' | transloco }}</th>
-              <th>{{ 'supplierReturns.netPayable' | transloco }}</th>
-              <th>{{ 'supplierReturns.outstanding' | transloco }}</th>
-              <th>{{ 'supplierReturns.supplierCredit' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.received' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.available' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.returned' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.netRetained' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.netPayable' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.outstanding' | transloco }}</th>
+              <th class="ib-table__num">{{ 'supplierReturns.supplierCredit' | transloco }}</th>
             </tr>
           </thead>
           <tbody>
             @for (lot of lots(); track lot.receiptValueId) {
               <tr>
                 <td class="receipt-item">
-                  <strong>{{ lot.itemName }}</strong
-                  ><span>{{ lot.batchNumber }}</span>
+                  <strong>{{ lot.itemName }}</strong>
+                  <span>{{ lot.batchNumber }}</span>
                 </td>
-                <td>{{ lot.receivedQuantity }}</td>
-                <td>{{ lot.availableQuantity }}</td>
-                <td>{{ lot.returnedQuantity }}</td>
-                <td>{{ lot.netRetainedQuantity }}</td>
-                <td>{{ lot.netPayableAmount | number: '1.2-2' }}</td>
-                <td>{{ lot.outstandingAmount | number: '1.2-2' }}</td>
-                <td>{{ lot.supplierCreditAmount | number: '1.2-2' }}</td>
+                <td class="ib-table__num">{{ lot.receivedQuantity }}</td>
+                <td class="ib-table__num">{{ lot.availableQuantity }}</td>
+                <td class="ib-table__num">{{ lot.returnedQuantity }}</td>
+                <td class="ib-table__num">{{ lot.netRetainedQuantity }}</td>
+                <td class="ib-table__num">{{ lot.netPayableAmount | number: '1.2-2' }}</td>
+                <td class="ib-table__num">{{ lot.outstandingAmount | number: '1.2-2' }}</td>
+                <td class="ib-table__num">{{ lot.supplierCreditAmount | number: '1.2-2' }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
     </section>
+
     @if (canShip() && !securityNotice()) {
       <nav
-        class="returns-action-switch"
+        class="returns-action-switch no-print"
         [attr.aria-label]="'supplierReturns.receiptActions' | transloco"
       >
         <button
-          pButton
-          icon="pi pi-send"
-          [outlined]="action !== 'shipment'"
+          ibButton
+          [variant]="action === 'shipment' ? 'primary' : 'outline'"
           [attr.aria-pressed]="action === 'shipment'"
           type="button"
           [disabled]="busy() || frozen() || !ready()"
           (click)="choose('shipment')"
         >
-          {{ 'supplierReturns.ship' | transloco }}
+          <svg lucideSend [size]="15" />
+          <span>{{ 'supplierReturns.ship' | transloco }}</span>
         </button>
+
         @if (owner()) {
           <button
-            pButton
-            icon="pi pi-undo"
-            severity="danger"
-            [outlined]="action !== 'reversal'"
+            ibButton
+            [variant]="action === 'reversal' ? 'danger' : 'danger-soft'"
             [attr.aria-pressed]="action === 'reversal'"
             type="button"
             [disabled]="busy() || frozen() || !ready()"
             (click)="choose('reversal')"
           >
-            {{ (group ? 'supplierReturns.reverseGroup' : 'supplierReturns.reverse') | transloco }}
+            <svg lucideUndo2 [size]="15" />
+            <span>
+              {{ (group ? 'supplierReturns.reverseGroup' : 'supplierReturns.reverse') | transloco }}
+            </span>
           </button>
         }
       </nav>
-      <form class="returns-form returns-panel" (ngSubmit)="submit()">
+
+      <form class="ib-panel returns-form" (ngSubmit)="submit()">
         <fieldset [disabled]="busy() || frozen() || !ready()">
-          <legend>
+          <legend class="ib-panel__title">
             {{
-              (action === 'shipment' ? 'supplierReturns.ship' : 'supplierReturns.reverse')
-                | transloco
+              (action === 'shipment' ? 'supplierReturns.ship' : 'supplierReturns.reverse') | transloco
             }}
           </legend>
+
           @if (action === 'shipment') {
             <p class="returns-form__description">
               {{ 'supplierReturns.pendingExplanation' | transloco }}
             </p>
+
             @for (lot of lots(); track lot.receiptValueId) {
               <div class="lot-inputs">
-                <label class="lot-selection"
-                  ><input
+                <label class="lot-selection">
+                  <input
                     type="checkbox"
+                    class="lot-checkbox"
                     [name]="'select-' + lot.receiptValueId"
                     [disabled]="!shippable(lot)"
                     [(ngModel)]="selected[lot.receiptValueId]"
                     (change)="save()"
-                  /><span class="lot-selection__copy"
-                    ><strong>{{ lot.itemName }}</strong
-                    ><span>{{ lot.batchNumber }}</span></span
-                  ></label
-                ><label
-                  >{{ 'supplierReturns.quantity' | transloco }} ({{ lot.uqc }}, ≤
-                  {{ lot.returnableQuantity }})<input
-                    pInputText
+                  />
+                  <span class="lot-selection__copy">
+                    <strong>{{ lot.itemName }}</strong>
+                    <span>{{ lot.batchNumber }}</span>
+                  </span>
+                </label>
+
+                <label class="ib-field">
+                  <span class="ib-label ib-num">
+                    {{ 'supplierReturns.quantity' | transloco }} ({{ lot.uqc }}, ≤
+                    {{ lot.returnableQuantity }})
+                  </span>
+                  <input
                     type="number"
+                    class="ib-input ib-num"
                     [name]="'q-' + lot.receiptValueId"
                     min="0"
                     [max]="lot.returnableQuantity"
@@ -225,48 +266,60 @@
                     "
                     [disabled]="!shippable(lot)"
                     [(ngModel)]="quantities[lot.receiptValueId]"
-                    (change)="previewLot(lot)" /></label
-                ><label
-                  >{{ 'supplierReturns.proposedCredit' | transloco
-                  }}<input
-                    pInputText
+                    (change)="previewLot(lot)"
+                  />
+                </label>
+
+                <label class="ib-field">
+                  <span class="ib-label">{{ 'supplierReturns.proposedCredit' | transloco }}</span>
+                  <input
                     type="number"
+                    class="ib-input ib-num"
                     [name]="'c-' + lot.receiptValueId"
                     min="0"
                     step="0.01"
                     [disabled]="!shippable(lot)"
                     [(ngModel)]="credits[lot.receiptValueId]"
                     (blur)="save()"
-                /></label>
+                  />
+                </label>
               </div>
             }
+
             <div class="returns-form__grid">
               @if (owner()) {
-                <label
-                  >{{ 'supplierReturns.creditMode' | transloco
-                  }}<select name="accepted" [(ngModel)]="accepted" (change)="save()">
+                <label class="ib-field">
+                  <span class="ib-label">{{ 'supplierReturns.creditMode' | transloco }}</span>
+                  <select class="ib-select" name="accepted" [(ngModel)]="accepted" (change)="save()">
                     <option [ngValue]="false">{{ 'supplierReturns.pending' | transloco }}</option>
                     <option [ngValue]="true">{{ 'supplierReturns.accepted' | transloco }}</option>
-                  </select></label
-                >
+                  </select>
+                </label>
               } @else {
-                <p>{{ 'supplierReturns.managerPendingOnly' | transloco }}</p>
+                <p class="returns-form__description">
+                  {{ 'supplierReturns.managerPendingOnly' | transloco }}
+                </p>
               }
-              <label
-                >{{ 'supplierReturns.supplierReference' | transloco
-                }}<input
-                  pInputText
+
+              <label class="ib-field">
+                <span class="ib-label">{{ 'supplierReturns.supplierReference' | transloco }}</span>
+                <input
+                  type="text"
+                  class="ib-input"
                   name="reference"
                   maxlength="255"
                   [(ngModel)]="reference"
                   (blur)="save()"
-              /></label>
+                />
+              </label>
             </div>
           } @else {
-            <p>{{ 'supplierReturns.reversalWarning' | transloco }}</p>
+            <p class="returns-notice returns-notice--warning">
+              {{ 'supplierReturns.reversalWarning' | transloco }}
+            </p>
             @for (lot of lots(); track lot.receiptValueId) {
               @if (lot.reversalEligibilityReasons.length) {
-                <p role="status">
+                <p class="returns-notice" role="status">
                   {{ lot.batchNumber }}: {{ 'supplierReturns.ineligible' | transloco }} ({{
                     lot.reversalEligibilityReasons.join(', ')
                   }})
@@ -274,10 +327,11 @@
               }
             }
           }
-          <label
-            >{{ 'supplierReturns.reason' | transloco
-            }}<textarea
-              pTextarea
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'supplierReturns.reason' | transloco }}</span>
+            <textarea
+              class="ib-textarea"
               rows="3"
               name="reason"
               required
@@ -287,41 +341,57 @@
               (blur)="save()"
             ></textarea>
           </label>
+
           <div class="returns-form__footer">
             <button
-              pButton
-              [icon]="action === 'shipment' ? 'pi pi-send' : 'pi pi-undo'"
-              [severity]="action === 'reversal' ? 'danger' : 'primary'"
+              ibButton
+              [variant]="action === 'reversal' ? 'danger' : 'primary'"
               type="submit"
               [disabled]="!valid() || !ready()"
             >
-              {{
-                (action === 'shipment' ? 'supplierReturns.ship' : 'supplierReturns.confirmReversal')
-                  | transloco
-              }}
+              @if (action === 'shipment') {
+                <svg lucideSend [size]="15" />
+              } @else {
+                <svg lucideUndo2 [size]="15" />
+              }
+              <span>
+                {{
+                  (action === 'shipment' ? 'supplierReturns.ship' : 'supplierReturns.confirmReversal')
+                    | transloco
+                }}
+              </span>
             </button>
           </div>
         </fieldset>
       </form>
     }
-    <section class="returns-panel returns-history">
-      <h2>{{ 'supplierReturns.history' | transloco }}</h2>
+
+    <section class="ib-panel returns-history">
+      <h2 class="ib-panel__title">{{ 'supplierReturns.history' | transloco }}</h2>
       @for (lot of lots(); track lot.receiptValueId) {
         @for (ret of lot.returns; track ret.returnId) {
-          <p>
-            <a [routerLink]="['/supplier-returns', ret.returnId]">{{ ret.returnNumber }}</a> ·
-            {{
-              'supplierReturns.' + (ret.status === 'CreditAccepted' ? 'accepted' : 'pending')
-                | transloco
-            }}
-          </p>
+          <div class="returns-history__entry">
+            <div class="returns-history__top">
+              <a class="returns-link ib-num" [routerLink]="['/supplier-returns', ret.returnId]">
+                {{ ret.returnNumber }}
+              </a>
+              <ib-tag [tone]="ret.status === 'CreditAccepted' ? 'success' : 'warn'" [dot]="true">
+                {{
+                  'supplierReturns.' + (ret.status === 'CreditAccepted' ? 'accepted' : 'pending')
+                    | transloco
+                }}
+              </ib-tag>
+            </div>
+          </div>
         }
         @for (reversal of lot.reversals; track reversal.reversalId) {
-          <p>
-            {{ 'supplierReturns.reversed' | transloco }}
-            {{ reversal.reversedAt | date: 'medium' }} ·
-            {{ reversal.effectiveAmount | number: '1.2-2' }} · {{ reversal.reason }}
-          </p>
+          <div class="returns-history__entry">
+            <p class="ib-num">
+              {{ 'supplierReturns.reversed' | transloco }}
+              {{ reversal.reversedAt | date: 'medium' }} ·
+              {{ reversal.effectiveAmount | number: '1.2-2' }} · {{ reversal.reason }}
+            </p>
+          </div>
         }
         @if (!lot.returns.length && !lot.reversals.length) {
           <p class="returns-empty">{{ 'supplierReturns.empty' | transloco }}</p>
@@ -329,55 +399,67 @@
       }
     </section>
   }
+
   @if (frozen() && canShip() && !printMode) {
     <aside class="returns-notice returns-notice--warning no-print" aria-live="polite">
       <p>{{ 'supplierReturns.unknown' | transloco }}</p>
-      <button pButton icon="pi pi-refresh" type="button" [disabled]="busy()" (click)="recover()">
-        {{ 'supplierReturns.checkRetry' | transloco }}
+      <button ibButton variant="primary" size="sm" type="button" [disabled]="busy()" (click)="recover()">
+        <svg lucideRefreshCw [size]="14" />
+        <span>{{ 'supplierReturns.checkRetry' | transloco }}</span>
       </button>
     </aside>
   }
+
   @if (!lots().length && !document() && ready() && !securityNotice()) {
-    <section class="returns-panel returns-history">
-      <header class="returns-panel__header">
-        <h2>{{ 'supplierReturns.history' | transloco }}</h2>
-        <label class="returns-filter"
-          >{{ 'supplierReturns.status' | transloco
-          }}<select [(ngModel)]="filter" (change)="refresh()" [disabled]="busy()">
+    <section class="ib-panel returns-history">
+      <header class="ib-panel__header">
+        <h2 class="ib-panel__title">{{ 'supplierReturns.history' | transloco }}</h2>
+        <label class="ib-field returns-filter">
+          <span class="ib-label">{{ 'supplierReturns.status' | transloco }}</span>
+          <select class="ib-select" [(ngModel)]="filter" (change)="refresh()" [disabled]="busy()">
             <option value="">{{ 'supplierReturns.all' | transloco }}</option>
             <option value="PendingSupplierCredit">
               {{ 'supplierReturns.pending' | transloco }}
             </option>
             <option value="CreditAccepted">{{ 'supplierReturns.accepted' | transloco }}</option>
-          </select></label
-        >
+          </select>
+        </label>
       </header>
+
       @for (ret of history(); track ret.returnId) {
         <article class="returns-history__entry">
-          <a [routerLink]="['/supplier-returns', ret.returnId]">{{ ret.returnNumber }}</a>
-          <p>
-            {{ ret.supplierName }} · {{ ret.shippedAt | date: 'medium' }} ·
-            {{
-              'supplierReturns.' + (ret.status === 'CreditAccepted' ? 'accepted' : 'pending')
-                | transloco
-            }}
+          <div class="returns-history__top">
+            <a class="returns-link ib-num" [routerLink]="['/supplier-returns', ret.returnId]">
+              {{ ret.returnNumber }}
+            </a>
+            <ib-tag [tone]="ret.status === 'CreditAccepted' ? 'success' : 'warn'" [dot]="true">
+              {{
+                'supplierReturns.' + (ret.status === 'CreditAccepted' ? 'accepted' : 'pending')
+                  | transloco
+              }}
+            </ib-tag>
+          </div>
+          <p class="returns-history__meta ib-num">
+            {{ ret.supplierName }} · {{ ret.shippedAt | date: 'medium' }}
           </p>
         </article>
       } @empty {
         <p class="returns-empty">{{ 'supplierReturns.empty' | transloco }}</p>
       }
+
       @if (hasMoreHistory()) {
-        <button
-          pButton
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-chevron-down"
-          type="button"
-          [disabled]="busy()"
-          (click)="loadMoreHistory()"
-        >
-          {{ 'supplierReturns.loadMore' | transloco }}
-        </button>
+        <div>
+          <button
+            ibButton
+            variant="outline"
+            type="button"
+            [disabled]="busy()"
+            (click)="loadMoreHistory()"
+          >
+            <svg lucideChevronDown [size]="15" />
+            <span>{{ 'supplierReturns.loadMore' | transloco }}</span>
+          </button>
+        </div>
       }
     </section>
   }

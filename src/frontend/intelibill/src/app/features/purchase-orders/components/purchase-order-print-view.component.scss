@@ -6,14 +6,15 @@
 :host {
   display: block;
   min-height: 100vh;
-  background: #f5f5f5;
-  color: #111827;
-  font-family: Arial, sans-serif;
+  background: var(--ib-bg);
+  color: #18181b;
+  font-family: var(--ib-font-body);
 }
 
 h1,
 h2 {
-  font-family: var(--app-font-heading);
+  font-family: var(--ib-font-display);
+  color: #18181b;
 }
 
 .po-print-page {
@@ -30,18 +31,22 @@ h2 {
 }
 
 .screen-controls__button {
-  border: 1px solid #111827;
-  border-radius: 4px;
-  background: #111827;
-  color: #ffffff;
+  min-height: var(--ib-touch-min);
+  border: 1px solid var(--ib-primary);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-primary);
+  color: var(--ib-primary-fg);
   cursor: pointer;
-  font: inherit;
-  padding: 8px 14px;
+  font-family: var(--ib-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0 1rem;
 }
 
 .screen-controls__button--secondary {
-  background: #ffffff;
-  color: #111827;
+  border-color: var(--ib-border-strong);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
 }
 
 .print-state,
@@ -49,29 +54,33 @@ h2 {
   margin: 0 auto;
   max-width: 210mm;
   background: #ffffff;
+  color: #18181b;
 }
 
 .print-state {
-  border: 1px solid #d1d5db;
+  border: 1px solid #d4d4d8;
+  border-radius: var(--ib-radius-md);
   padding: 24px;
 }
 
 .print-state--error {
-  border-color: var(--app-red-700);
-  color: var(--app-red-700);
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #9f1239;
 }
 
 .po-document {
   min-height: 297mm;
   padding: 18mm;
-  box-shadow: 0 12px 30px rgb(15 23 42 / 12%);
+  border: 1px solid #e4e4e7;
+  box-shadow: var(--ib-shadow-md);
 }
 
 .po-document__header {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  border-bottom: 1px solid #d1d5db;
+  border-bottom: 1px solid #d4d4d8;
   padding-bottom: 16px;
 }
 
@@ -81,10 +90,10 @@ h2 {
 }
 
 .po-document__eyebrow {
-  color: #4b5563;
+  color: #52525b;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -107,11 +116,7 @@ h2 {
 }
 
 .po-document__supplier,
-.po-document__order {
-  overflow-wrap: break-word;
-  word-break: break-word;
-}
-
+.po-document__order,
 .po-document__supplier--name,
 .po-document__supplier--reference {
   overflow-wrap: break-word;
@@ -141,17 +146,19 @@ dl div {
 }
 
 dt {
-  color: #4b5563;
+  color: #52525b;
   font-weight: 700;
 }
 
 dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.po-document__notes {
+.po-document__notes,
+.po-document__receipts {
   margin: 0 0 24px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #d4d4d8;
   padding: 12px;
 }
 
@@ -160,27 +167,18 @@ dd {
   white-space: pre-wrap;
 }
 
-.po-document__receipts {
-  margin: 0 0 24px;
-  border: 1px solid #d1d5db;
-  padding: 12px;
-}
-
-.po-document__receipts h2 {
-  margin-top: 0;
-}
-
 .receipt-status {
   margin: 8px 0;
   padding: 8px;
-  background: #f9fafb;
-  border-left: 3px solid #3b82f6;
+  background: #f4f4f5;
+  border-left: 3px solid #c2410c;
 }
 
 .receipt-status p {
   margin: 0;
   font-size: 14px;
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 table {
@@ -190,7 +188,7 @@ table {
 
 th,
 td {
-  border: 1px solid #d1d5db;
+  border: 1px solid #d4d4d8;
   padding: 8px;
   text-align: left;
   vertical-align: top;
@@ -198,11 +196,13 @@ td {
 
 thead th,
 tfoot th {
-  background: #f3f4f6;
+  background: #f4f4f5;
+  color: #18181b;
 }
 
 .numeric {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 @media print {
@@ -223,6 +223,7 @@ tfoot th {
   .print-state,
   .po-document {
     max-width: none;
+    border: 0;
   }
 
   .po-document {

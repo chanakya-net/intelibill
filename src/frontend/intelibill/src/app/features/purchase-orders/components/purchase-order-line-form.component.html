@@ -1,0 +1,63 @@
+<app-definition-access-notice />
+<form class="po-line-form" [formGroup]="form" (ngSubmit)="submitLine()">
+  <label class="po-line-form__field">
+    <span class="ib-label">{{ 'purchaseOrders.builder.item' | transloco }}</span>
+    <p-autocomplete
+      formControlName="description"
+      [suggestions]="itemSuggestions()"
+      (completeMethod)="onItemSearch($event)"
+      appendTo="body"
+      [fluid]="true"
+    ></p-autocomplete>
+  </label>
+
+  <label class="po-line-form__field">
+    <span class="ib-label">{{ 'purchaseOrders.builder.qty' | transloco }}</span>
+    <p-inputNumber
+      styleClass="po-line-form__qty-input"
+      formControlName="expectedQuantity"
+      [min]="1"
+      [maxFractionDigits]="0"
+      [showButtons]="true"
+      buttonLayout="horizontal"
+      decrementButtonIcon="pi pi-minus"
+      incrementButtonIcon="pi pi-plus"
+      [fluid]="true"
+    ></p-inputNumber>
+  </label>
+
+  <label class="po-line-form__field">
+    <span class="ib-label">{{ 'purchaseOrders.builder.unitCost' | transloco }}</span>
+    <p-inputNumber
+      formControlName="unitCost"
+      mode="decimal"
+      [min]="0"
+      [minFractionDigits]="0"
+      [maxFractionDigits]="2"
+      [fluid]="true"
+    ></p-inputNumber>
+  </label>
+
+  <button ibButton variant="primary" type="submit" [disabled]="form.invalid">
+    <svg lucidePlus [size]="15" />
+    <span>{{ 'purchaseOrders.builder.addLine' | transloco }}</span>
+  </button>
+
+  <button
+    ibButton
+    variant="secondary"
+    type="button"
+    [disabled]="form.controls.description.invalid || !!definitionAccess.blockingMessage() || quickCreating()"
+    [loading]="quickCreating()"
+    (click)="quickCreateProduct()"
+  >
+    <svg lucideZap [size]="15" />
+    <span>{{ 'purchaseOrders.builder.quickCreateProduct' | transloco }}</span>
+  </button>
+
+  @if (quickCreateError()) {
+    <p class="ib-field__error po-line-form__error" aria-live="polite">
+      {{ quickCreateError() | transloco }}
+    </p>
+  }
+</form>

@@ -2,288 +2,327 @@
   <p-confirmDialog />
   <app-definition-access-notice />
   @if (!receivingAccess.securityHidden()) {
-
-  @if (facade.isLoadingDetail() && !facade.selectedOrder()) {
-    <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
-      <div class="loading">
-        <p-progressSpinner />
-      </div>
-    </section>
-  } @else if (facade.selectedOrder(); as order) {
-    <header class="po-hero">
-      <div class="po-hero__copy">
-        <button
-          pButton
-          type="button"
-          class="po-detail-back"
-          icon="pi pi-arrow-left"
-          severity="secondary"
-          [text]="true"
-          [label]="'purchaseOrders.title' | transloco"
-          (click)="goBack()"
-        ></button>
-        <p class="ib-eyebrow">{{ 'purchaseOrders.detail.title' | transloco }}</p>
-        <div class="po-detail-title-row">
-          <h1>{{ order.purchaseOrderNumber }}</h1>
-          <span class="po-status-pill" [ngClass]="'po-status-pill--' + statusTone(order.status)">
-            {{ 'purchaseOrders.status.' + order.status | transloco }}
-          </span>
+    @if (facade.isLoadingDetail() && !facade.selectedOrder()) {
+      <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
+        <div class="po-loading">
+          <span class="ib-spinner" role="status"></span>
         </div>
-        <div class="po-hero__meta ib-meta-row">
-          @if (order.supplierName || order.supplierId) {
-            <span class="meta-chip ib-meta-chip meta-chip--primary ib-meta-chip--primary">
-              {{ 'purchaseOrders.detail.supplier' | transloco }}:
-              {{ order.supplierName || order.supplierId }}
-            </span>
-          }
-          @if (order.orderDate) {
-            <span class="meta-chip ib-meta-chip">
-              {{ 'purchaseOrders.detail.orderDate' | transloco }}:
-              {{ order.orderDate | localeBusinessDate }}
-            </span>
-          }
-          @if (order.expectedDeliveryDate) {
-            <span class="meta-chip ib-meta-chip">
-              {{ 'purchaseOrders.detail.expectedDeliveryDate' | transloco }}:
-              {{ order.expectedDeliveryDate | localeBusinessDate }}
-            </span>
-          }
-          <span class="meta-chip ib-meta-chip">
-            {{ 'purchaseOrders.createdAt' | transloco }}: {{ order.createdAt | localeInstant }}
-          </span>
-        </div>
-      </div>
-
-      <div class="po-hero__actions po-detail-actions">
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-print"
-          [label]="'purchaseOrders.actions.print' | transloco"
-          (click)="openPrintView(order.purchaseOrderId)"
-        ></button>
-        @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
+      </section>
+    } @else if (facade.selectedOrder(); as order) {
+      <header class="po-hero ib-page-header">
+        <div class="po-hero__copy ib-page-header__copy">
           <button
-            pButton
+            ibButton
+            variant="ghost"
+            size="sm"
             type="button"
-            severity="secondary"
-            icon="pi pi-pencil"
-            [label]="'purchaseOrders.editPo' | transloco"
-            (click)="openEditOverlay(order.purchaseOrderId)"
-          ></button>
-          <button
-            pButton
-            type="button"
-            severity="success"
-            icon="pi pi-send"
-            [label]="'purchaseOrders.actions.placeOrder' | transloco"
-            [disabled]="!!receivingAccess.hint.blockingMessage()"
-            (click)="placeOrder(order.purchaseOrderId)"
-          ></button>
-          <button
-            pButton
-            type="button"
-            severity="danger"
-            [outlined]="true"
-            icon="pi pi-trash"
-            [label]="'purchaseOrders.actions.deleteDraft' | transloco"
-            (click)="deleteDraft(order.purchaseOrderId)"
-          ></button>
-        }
-        @if (
-          permissions.canManagePurchaseOrders() &&
-          (order.status === 'Placed' ||
-            order.status === 'PartiallyReceived' ||
-            order.status === 'Received' ||
-            order.status === 'Closed')
-        ) {
-          <button
-            pButton
-            type="button"
-            icon="pi pi-inbox"
-            [label]="receivingAccess.label(order.status) | transloco"
-            (click)="showReceiveDialog.set(true)"
-          ></button>
-        }
-      </div>
-    </header>
-
-    <div class="summary-grid ib-summary-grid" [attr.aria-label]="'purchaseOrders.summary.ariaLabel' | transloco">
-      @for (card of summaryCards(order); track card.labelKey) {
-        <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
-          <div class="summary-card__label ib-summary-card__label">{{ card.labelKey | transloco }}</div>
-          <div class="summary-card__value ib-summary-card__value">
-            @if (card.variant === 'money') {
-              {{ card.value | localeMoney }}
-            } @else if (card.variant === 'progress') {
-              {{ totalReceivedQuantity(order) }} / {{ totalExpectedQuantity(order) }}
-            } @else {
-              {{ card.value | number: '1.0-0' }}
-            }
+            class="po-detail-back"
+            (click)="goBack()"
+          >
+            <svg lucideArrowLeft [size]="15" />
+            <span>{{ 'purchaseOrders.title' | transloco }}</span>
+          </button>
+          <p class="ib-eyebrow">{{ 'purchaseOrders.detail.title' | transloco }}</p>
+          <div class="po-detail-title-row">
+            <h1 class="ib-page-title ib-num">{{ order.purchaseOrderNumber }}</h1>
+            <ib-tag class="po-status-pill" [tone]="statusTagTone(order.status)" [dot]="true">
+              {{ 'purchaseOrders.status.' + order.status | transloco }}
+            </ib-tag>
           </div>
-        </article>
-      }
-    </div>
+          <div class="po-hero__meta ib-meta-row">
+            @if (order.supplierName || order.supplierId) {
+              <span class="ib-meta-chip ib-meta-chip--primary">
+                {{ 'purchaseOrders.detail.supplier' | transloco }}:
+                {{ order.supplierName || order.supplierId }}
+              </span>
+            }
+            @if (order.orderDate) {
+              <span class="ib-meta-chip ib-num">
+                {{ 'purchaseOrders.detail.orderDate' | transloco }}:
+                {{ order.orderDate | localeBusinessDate }}
+              </span>
+            }
+            @if (order.expectedDeliveryDate) {
+              <span class="ib-meta-chip ib-num">
+                {{ 'purchaseOrders.detail.expectedDeliveryDate' | transloco }}:
+                {{ order.expectedDeliveryDate | localeBusinessDate }}
+              </span>
+            }
+            <span class="ib-meta-chip ib-num">
+              {{ 'purchaseOrders.createdAt' | transloco }}: {{ order.createdAt | localeInstant }}
+            </span>
+          </div>
+        </div>
 
-    @if (permissions.canManagePurchaseOrders() && order.status === 'Placed') {
-      <section class="directory-panel ib-panel po-detail-form-panel">
-        <div class="po-cancel-form">
-          <input
-            pInputText
-            class="po-cancel-form__input"
-            [(ngModel)]="cancelReason"
-            [placeholder]="'purchaseOrders.dialog.cancelReasonLabel' | transloco"
-          />
+        <div class="po-hero__actions po-detail-actions ib-page-header__actions">
           <button
-            pButton
+            ibButton
+            variant="secondary"
             type="button"
-            severity="danger"
-            [outlined]="true"
-            icon="pi pi-times"
-            [label]="'purchaseOrders.actions.cancelOrder' | transloco"
-            [disabled]="!cancelReason.trim()"
-            (click)="cancelOrder(order.purchaseOrderId)"
-          ></button>
-        </div>
-      </section>
-    }
-
-    @if (permissions.canManagePurchaseOrders() && order.status === 'PartiallyReceived') {
-      <section class="directory-panel ib-panel po-detail-form-panel">
-        <div class="po-cancel-form">
-          <input
-            pInputText
-            class="po-cancel-form__input"
-            [(ngModel)]="closeReason"
-            [placeholder]="'purchaseOrders.dialog.closeReasonLabel' | transloco"
-          />
+            (click)="refreshDetail()"
+          >
+            <svg lucideRefreshCw [size]="15" />
+            <span>{{ 'tills.refresh' | transloco }}</span>
+            <ib-kbd keys="R" />
+          </button>
           <button
-            pButton
+            ibButton
+            variant="outline"
             type="button"
-            severity="warn"
-            [outlined]="true"
-            icon="pi pi-lock"
-            [label]="'purchaseOrders.actions.close' | transloco"
-            [disabled]="!closeReason.trim()"
-            (click)="closeOrder(order.purchaseOrderId)"
-          ></button>
-        </div>
-      </section>
-    }
-
-    <section class="directory-panel ib-panel">
-      <header class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="directory-panel__eyebrow ib-eyebrow">{{ 'purchaseOrders.detail.lines' | transloco }}</p>
-          <h2>{{ 'purchaseOrders.detail.title' | transloco }}</h2>
-        </div>
-        <div
-          class="directory-panel__metrics ib-panel__metrics"
-          [attr.aria-label]="'purchaseOrders.detail.metrics' | transloco"
-        >
-          <span class="metric-chip ib-metric-chip">
-            <strong>{{ order.expectedTotal | localeMoney }}</strong>
-            <span>{{ 'purchaseOrders.expectedTotal' | transloco }}</span>
-          </span>
+            (click)="openPrintView(order.purchaseOrderId)"
+          >
+            <svg lucidePrinter [size]="15" />
+            <span>{{ 'purchaseOrders.actions.print' | transloco }}</span>
+            <ib-kbd keys="P" />
+          </button>
+          @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
+            <button
+              ibButton
+              variant="secondary"
+              type="button"
+              (click)="openEditOverlay(order.purchaseOrderId)"
+            >
+              <svg lucidePencil [size]="15" />
+              <span>{{ 'purchaseOrders.editPo' | transloco }}</span>
+            </button>
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              [disabled]="!!receivingAccess.hint.blockingMessage()"
+              (click)="placeOrder(order.purchaseOrderId)"
+            >
+              <svg lucideSend [size]="15" />
+              <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
+            </button>
+            <button
+              ibButton
+              variant="danger-soft"
+              type="button"
+              (click)="deleteDraft(order.purchaseOrderId)"
+            >
+              <svg lucideTrash [size]="15" />
+              <span>{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
+            </button>
+          }
+          @if (
+            permissions.canManagePurchaseOrders() &&
+            (order.status === 'Placed' ||
+              order.status === 'PartiallyReceived' ||
+              order.status === 'Received' ||
+              order.status === 'Closed')
+          ) {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              (click)="showReceiveDialog.set(true)"
+            >
+              <svg lucideInbox [size]="15" />
+              <span>{{ receivingAccess.label(order.status) | transloco }}</span>
+            </button>
+          }
         </div>
       </header>
 
-      @if (
-        order.supplierReferenceNumber ||
-        order.notes ||
-        order.cancellationReason ||
-        order.closeReason
-      ) {
-        <div class="po-detail-meta-grid">
-          @if (order.supplierReferenceNumber) {
-            <article class="po-detail-meta-card">
-              <span>{{ 'purchaseOrders.detail.supplierReferenceNumber' | transloco }}</span>
-              <strong>{{ order.supplierReferenceNumber }}</strong>
-            </article>
-          }
-          @if (order.notes) {
-            <article class="po-detail-meta-card po-detail-meta-card--wide">
-              <span>{{ 'purchaseOrders.detail.notes' | transloco }}</span>
-              <strong>{{ order.notes }}</strong>
-            </article>
-          }
-          @if (order.cancellationReason) {
-            <article class="po-detail-meta-card po-detail-meta-card--wide">
-              <span>{{ 'purchaseOrders.detail.cancellationReason' | transloco }}</span>
-              <strong>{{ order.cancellationReason }}</strong>
-            </article>
-          }
-          @if (order.closeReason) {
-            <article class="po-detail-meta-card po-detail-meta-card--wide">
-              <span>{{ 'purchaseOrders.closeReason' | transloco }}</span>
-              <strong>{{ order.closeReason }}</strong>
-            </article>
-          }
-        </div>
-      }
-
-      <div class="directory-panel__surface ib-panel__surface">
-        <p-table [value]="[...order.lines]" dataKey="lineId">
-          <ng-template pTemplate="header">
-            <tr>
-              <th>{{ 'purchaseOrders.lineDescription' | transloco }}</th>
-              <th>{{ 'purchaseOrders.expectedQuantity' | transloco }}</th>
-              <th>{{ 'purchaseOrders.receivedQuantity' | transloco }}</th>
-              <th>{{ 'purchaseOrders.remainingQuantity' | transloco }}</th>
-              <th>{{ 'purchaseOrders.unitCost' | transloco }}</th>
-              <th>{{ 'purchaseOrders.lineTotal' | transloco }}</th>
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-line>
-            <tr>
-              <td>{{ line.description }}</td>
-              <td>{{ line.expectedQuantity }}</td>
-              <td>{{ line.receivedQuantity ?? 0 }}</td>
-              <td>{{ line.remainingQuantity ?? line.expectedQuantity }}</td>
-              <td class="money">{{ line.unitCost | localeMoney }}</td>
-              <td class="money">{{ line.lineTotal | localeMoney }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
-    </section>
-
-    <app-purchase-order-receipt-history [receipts]="order.receipts ?? []" />
-
-    @if (
-      permissions.canManagePurchaseOrders() &&
-      (order.status === 'Placed' ||
-        order.status === 'PartiallyReceived' ||
-        order.status === 'Received' ||
-        order.status === 'Closed')
-    ) {
-      <app-receive-purchase-order-dialog
-        [order]="order"
-        [visible]="showReceiveDialog()"
-        (visibleChange)="showReceiveDialog.set($event)"
-        (receive)="receiveOrder(order.purchaseOrderId, $event)"
-      />
-    }
-  } @else if (facade.errorMessage()) {
-    <section class="directory-panel ib-panel">
-      <div role="alert" class="po-detail-error">
-        {{ facade.errorMessage() | transloco: localizedError()?.params ?? {} }}
-        @if (localizedError()?.correlationId; as reference) {
-          <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
+      <div class="summary-grid ib-summary-grid" [attr.aria-label]="'purchaseOrders.summary.ariaLabel' | transloco">
+        @for (card of summaryCards(order); track card.labelKey) {
+          <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
+            <div class="ib-summary-card__label">{{ card.labelKey | transloco }}</div>
+            <div class="ib-summary-card__value ib-num">
+              @if (card.variant === 'money') {
+                {{ card.value | localeMoney }}
+              } @else if (card.variant === 'progress') {
+                {{ totalReceivedQuantity(order) }} / {{ totalExpectedQuantity(order) }}
+              } @else {
+                {{ card.value | number: '1.0-0' }}
+              }
+            </div>
+          </article>
         }
       </div>
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        icon="pi pi-arrow-left"
-        [label]="'purchaseOrders.title' | transloco"
-        (click)="goBack()"
-      ></button>
-    </section>
-  }
+
+      <section class="po-progress-panel ib-panel ib-panel--compact">
+        <div class="po-progress-panel__header">
+          <span class="po-progress-panel__label">{{ 'purchaseOrders.receivedProgress' | transloco }}</span>
+          <span class="po-progress-panel__stats ib-num">
+            <strong>{{ totalReceivedQuantity(order) }}</strong> / {{ totalExpectedQuantity(order) }}
+            ({{ receivingProgressPercent(order) }}%)
+          </span>
+        </div>
+        <div
+          class="po-progress-track"
+          role="progressbar"
+          [attr.aria-label]="'purchaseOrders.receivedProgress' | transloco"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="receivingProgressPercent(order)"
+        >
+          <div
+            class="po-progress-fill"
+            [class.po-progress-fill--complete]="receivingProgressPercent(order) >= 100"
+            [style.width.%]="receivingProgressPercent(order)"
+          ></div>
+        </div>
+      </section>
+
+      @if (permissions.canManagePurchaseOrders() && order.status === 'Placed') {
+        <section class="directory-panel ib-panel ib-panel--compact po-detail-form-panel">
+          <div class="po-cancel-form">
+            <input
+              type="text"
+              class="ib-input po-cancel-form__input"
+              [(ngModel)]="cancelReason"
+              [placeholder]="'purchaseOrders.dialog.cancelReasonLabel' | transloco"
+            />
+            <button
+              ibButton
+              variant="danger-soft"
+              type="button"
+              [disabled]="!cancelReason.trim()"
+              (click)="cancelOrder(order.purchaseOrderId)"
+            >
+              <svg lucideX [size]="15" />
+              <span>{{ 'purchaseOrders.actions.cancelOrder' | transloco }}</span>
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (permissions.canManagePurchaseOrders() && order.status === 'PartiallyReceived') {
+        <section class="directory-panel ib-panel ib-panel--compact po-detail-form-panel">
+          <div class="po-cancel-form">
+            <input
+              type="text"
+              class="ib-input po-cancel-form__input"
+              [(ngModel)]="closeReason"
+              [placeholder]="'purchaseOrders.dialog.closeReasonLabel' | transloco"
+            />
+            <button
+              ibButton
+              variant="outline"
+              type="button"
+              [disabled]="!closeReason.trim()"
+              (click)="closeOrder(order.purchaseOrderId)"
+            >
+              <svg lucideLock [size]="15" />
+              <span>{{ 'purchaseOrders.actions.close' | transloco }}</span>
+            </button>
+          </div>
+        </section>
+      }
+
+      <section class="directory-panel ib-panel">
+        <header class="ib-panel__header">
+          <div>
+            <p class="ib-eyebrow">{{ 'purchaseOrders.detail.lines' | transloco }}</p>
+            <h2 class="ib-panel__title">{{ 'purchaseOrders.detail.title' | transloco }}</h2>
+          </div>
+          <div
+            class="ib-panel__metrics"
+            [attr.aria-label]="'purchaseOrders.detail.metrics' | transloco"
+          >
+            <span class="ib-metric-chip">
+              <strong class="ib-num">{{ order.expectedTotal | localeMoney }}</strong>
+              <span>{{ 'purchaseOrders.expectedTotal' | transloco }}</span>
+            </span>
+          </div>
+        </header>
+
+        @if (
+          order.supplierReferenceNumber ||
+          order.notes ||
+          order.cancellationReason ||
+          order.closeReason
+        ) {
+          <div class="po-detail-meta-grid">
+            @if (order.supplierReferenceNumber) {
+              <article class="po-detail-meta-card">
+                <span>{{ 'purchaseOrders.detail.supplierReferenceNumber' | transloco }}</span>
+                <strong>{{ order.supplierReferenceNumber }}</strong>
+              </article>
+            }
+            @if (order.notes) {
+              <article class="po-detail-meta-card po-detail-meta-card--wide">
+                <span>{{ 'purchaseOrders.detail.notes' | transloco }}</span>
+                <strong>{{ order.notes }}</strong>
+              </article>
+            }
+            @if (order.cancellationReason) {
+              <article class="po-detail-meta-card po-detail-meta-card--wide po-detail-meta-card--danger">
+                <span>{{ 'purchaseOrders.detail.cancellationReason' | transloco }}</span>
+                <strong>{{ order.cancellationReason }}</strong>
+              </article>
+            }
+            @if (order.closeReason) {
+              <article class="po-detail-meta-card po-detail-meta-card--wide">
+                <span>{{ 'purchaseOrders.closeReason' | transloco }}</span>
+                <strong>{{ order.closeReason }}</strong>
+              </article>
+            }
+          </div>
+        }
+
+        <div class="directory-panel__surface ib-panel__surface">
+          <p-table [value]="[...order.lines]" dataKey="lineId">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'purchaseOrders.lineDescription' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.expectedQuantity' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.receivedQuantity' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.remainingQuantity' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.unitCost' | transloco }}</th>
+                <th class="ib-table__num">{{ 'purchaseOrders.lineTotal' | transloco }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-line>
+              <tr>
+                <td>{{ line.description }}</td>
+                <td class="ib-table__num">{{ line.expectedQuantity }}</td>
+                <td class="ib-table__num">{{ line.receivedQuantity ?? 0 }}</td>
+                <td class="ib-table__num">{{ line.remainingQuantity ?? line.expectedQuantity }}</td>
+                <td class="money ib-table__num">{{ line.unitCost | localeMoney }}</td>
+                <td class="money ib-table__num">{{ line.lineTotal | localeMoney }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+      </section>
+
+      <app-purchase-order-receipt-history [receipts]="order.receipts ?? []" />
+
+      @if (
+        permissions.canManagePurchaseOrders() &&
+        (order.status === 'Placed' ||
+          order.status === 'PartiallyReceived' ||
+          order.status === 'Received' ||
+          order.status === 'Closed')
+      ) {
+        <app-receive-purchase-order-dialog
+          [order]="order"
+          [visible]="showReceiveDialog()"
+          (visibleChange)="showReceiveDialog.set($event)"
+          (receive)="receiveOrder(order.purchaseOrderId, $event)"
+        />
+      }
+    } @else if (facade.errorMessage()) {
+      <section class="directory-panel ib-panel">
+        <div role="alert" class="ib-error-banner po-detail-error">
+          <span>
+            {{ facade.errorMessage() | transloco: localizedError()?.params ?? {} }}
+            @if (localizedError()?.correlationId; as reference) {
+              <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
+            }
+          </span>
+        </div>
+        <div>
+          <button ibButton variant="secondary" type="button" (click)="goBack()">
+            <svg lucideArrowLeft [size]="15" />
+            <span>{{ 'purchaseOrders.title' | transloco }}</span>
+          </button>
+        </div>
+      </section>
+    }
   }
 </section>
 

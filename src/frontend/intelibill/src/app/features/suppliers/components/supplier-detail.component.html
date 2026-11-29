@@ -1,97 +1,96 @@
-<p-dialog
-  [visible]="isOpen()"
-  (visibleChange)="onVisibilityChange($event)"
-  [header]="'suppliers.ledgerEntries' | transloco"
-  [modal]="true"
-  [style]="{ width: 'min(1120px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="editor-dialog supplier-detail-dialog"
->
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="supplier-detail-header">
-      <div class="editor-dialog-header ib-editor-dialog-header">
-        <p class="ib-editor-dialog-header__eyebrow">{{ 'suppliers.title' | transloco }}</p>
-        <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'suppliers.ledgerEntries' | transloco }}</h2>
-      </div>
-      @if (currentSupplierId()) {
-        <a
-          pButton
-          severity="secondary"
-          [outlined]="true"
-          icon="pi pi-history"
-          [label]="'supplierReturns.history' | transloco"
-          [routerLink]="['/supplier-returns']"
-          [queryParams]="{ supplierId: currentSupplierId() }"
-        ></a>
-      }
-    </div>
-  </ng-template>
-  <div class="ledger-content">
-    @if (currentSupplier()) {
-      <app-supplier-info-card [supplier]="currentSupplier()!" />
-    }
-
-    @if (facade.ledgerErrorMessage()) {
-      <div class="error">{{ facade.ledgerErrorMessage() | transloco }}</div>
-    } @else {
-      <div class="supplier-detail">
-        <section class="editor-dialog-section ib-editor-dialog-section ledger-section">
-          <div class="ledger-controls">
-            <h3 class="details-heading">{{ 'suppliers.details' | transloco }}</h3>
-            <div class="filter-buttons">
-              <p-button
-                [label]="'suppliers.all' | transloco"
-                [outlined]="ledgerFilter() !== 'all'"
-                [severity]="ledgerFilter() === 'all' ? 'primary' : 'secondary'"
-                [attr.aria-pressed]="ledgerFilter() === 'all'"
-                size="small"
-                (click)="ledgerFilter.set('all')"
-              />
-              <p-button
-                [label]="'suppliers.goodsReceived' | transloco"
-                [outlined]="ledgerFilter() !== 'goods'"
-                [severity]="ledgerFilter() === 'goods' ? 'primary' : 'secondary'"
-                [attr.aria-pressed]="ledgerFilter() === 'goods'"
-                size="small"
-                (click)="ledgerFilter.set('goods')"
-              />
-              <p-button
-                [label]="'suppliers.payments' | transloco"
-                [outlined]="ledgerFilter() !== 'payments'"
-                [severity]="ledgerFilter() === 'payments' ? 'primary' : 'secondary'"
-                [attr.aria-pressed]="ledgerFilter() === 'payments'"
-                size="small"
-                (click)="ledgerFilter.set('payments')"
-              />
-            </div>
-          </div>
-
-          <app-supplier-ledger-table [entries]="tableEntries()" [loading]="isLoading()" />
-        </section>
-
-        @if (canMakePayment) {
-          <section class="editor-dialog-section ib-editor-dialog-section payment-section">
-            <h3 class="details-heading">{{ 'suppliers.recordPayment' | transloco }}</h3>
-            @if (pendingPayment(); as pending) {
-              <app-pending-financial-operation
-                [intent]="pending"
-                [busy]="isSubmittingPayment() || isCheckingPayment()"
-                [notice]="pendingNotice() ?? (paymentErrorMessage() || null)"
-                (checkStatus)="onCheckPendingPayment()"
-                (retry)="onRetryPendingPayment()"
-              />
-            }
-            <app-supplier-payment-form
-              [hidden]="!!pendingPayment()"
-              [targetId]="currentSupplierId() ?? ''"
-              [submitting]="isSubmittingPayment()"
-              [serverError]="paymentErrorMessage()"
-              (paymentSubmitted)="onPaymentSubmitted($event)"
-            />
-          </section>
+<div class="supplier-detail-dialog">
+  <ib-dialog
+    [open]="isOpen()"
+    [eyebrow]="'suppliers.title' | transloco"
+    [title]="'suppliers.ledgerEntries' | transloco"
+    [closeLabel]="'common.close' | transloco"
+    size="xl"
+    [showFooter]="false"
+    (closed)="onVisibilityChange(false)"
+  >
+    <div class="ledger-content">
+      <div class="supplier-detail-toolbar">
+        @if (currentSupplierId()) {
+          <a
+            ibButton
+            variant="outline"
+            size="sm"
+            [routerLink]="['/supplier-returns']"
+            [queryParams]="{ supplierId: currentSupplierId() }"
+          >
+            <svg lucideClock [size]="14" />
+            <span>{{ 'supplierReturns.history' | transloco }}</span>
+          </a>
         }
       </div>
-    }
-  </div>
-</p-dialog>
+
+      @if (currentSupplier()) {
+        <app-supplier-info-card [supplier]="currentSupplier()!" />
+      }
+
+      @if (facade.ledgerErrorMessage()) {
+        <div class="error">
+          <ib-error-banner [message]="facade.ledgerErrorMessage() | transloco" />
+        </div>
+      } @else {
+        <div class="supplier-detail">
+          <section class="ib-panel ledger-section">
+            <div class="ledger-controls">
+              <h3 class="details-heading">{{ 'suppliers.details' | transloco }}</h3>
+              <div class="ib-segmented filter-buttons" role="group">
+                <button
+                  type="button"
+                  class="ib-segmented__item"
+                  [attr.aria-pressed]="ledgerFilter() === 'all'"
+                  (click)="ledgerFilter.set('all')"
+                >
+                  {{ 'suppliers.all' | transloco }}
+                </button>
+                <button
+                  type="button"
+                  class="ib-segmented__item"
+                  [attr.aria-pressed]="ledgerFilter() === 'goods'"
+                  (click)="ledgerFilter.set('goods')"
+                >
+                  {{ 'suppliers.goodsReceived' | transloco }}
+                </button>
+                <button
+                  type="button"
+                  class="ib-segmented__item"
+                  [attr.aria-pressed]="ledgerFilter() === 'payments'"
+                  (click)="ledgerFilter.set('payments')"
+                >
+                  {{ 'suppliers.payments' | transloco }}
+                </button>
+              </div>
+            </div>
+
+            <app-supplier-ledger-table [entries]="tableEntries()" [loading]="isLoading()" />
+          </section>
+
+          @if (canMakePayment) {
+            <section class="ib-panel payment-section">
+              <h3 class="details-heading">{{ 'suppliers.recordPayment' | transloco }}</h3>
+              @if (pendingPayment(); as pending) {
+                <app-pending-financial-operation
+                  [intent]="pending"
+                  [busy]="isSubmittingPayment() || isCheckingPayment()"
+                  [notice]="pendingNotice() ?? (paymentErrorMessage() || null)"
+                  (checkStatus)="onCheckPendingPayment()"
+                  (retry)="onRetryPendingPayment()"
+                />
+              }
+              <app-supplier-payment-form
+                [hidden]="!!pendingPayment()"
+                [targetId]="currentSupplierId() ?? ''"
+                [submitting]="isSubmittingPayment()"
+                [serverError]="paymentErrorMessage()"
+                (paymentSubmitted)="onPaymentSubmitted($event)"
+              />
+            </section>
+          }
+        </div>
+      }
+    </div>
+  </ib-dialog>
+</div>

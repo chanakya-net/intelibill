@@ -1,0 +1,60 @@
+@if (document) {
+  <article class="reference">
+    <header class="reference__header">
+      <p class="reference__eyebrow">{{ 'supplierReturns.printTitle' | transloco }}</p>
+      <p class="reference__disclaimer">{{ 'supplierReturns.commercialDisclaimer' | transloco }}</p>
+      <h2 class="reference__number ib-num">{{ document.returnNumber }}</h2>
+      <p class="reference__parties">{{ document.shopName }} → {{ document.supplierName }}</p>
+      <p class="reference__meta ib-num">
+        {{ 'supplierReturns.shippedAt' | transloco }}: {{ document.shippedAt | date: 'medium' }}
+      </p>
+      <p class="reference__reason">{{ document.reason }}</p>
+    </header>
+
+    <div class="reference__table-wrap">
+      <table class="reference__table">
+        <thead>
+          <tr>
+            <th>{{ 'supplierReturns.item' | transloco }}</th>
+            <th class="reference__num">{{ 'supplierReturns.quantity' | transloco }}</th>
+            <th>{{ 'supplierReturns.source' | transloco }}</th>
+            <th class="reference__num">{{ 'supplierReturns.acceptedCredit' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of document.lines; track line.returnLineId) {
+            <tr>
+              <td>{{ line.itemName }}</td>
+              <td class="reference__num ib-num">{{ line.quantity }} {{ line.uqc }}</td>
+              <td>
+                {{ line.batchNumberSnapshot || line.receiptValueId }}
+                @if (line.sourceReference) {
+                  <br />{{ line.sourceReference }}
+                }
+              </td>
+              <td class="reference__num ib-num">
+                {{
+                  line.acceptedAmount === null
+                    ? ('supplierReturns.pending' | transloco)
+                    : (line.acceptedAmount | number: '1.2-2')
+                }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="reference__footer">
+      @if (document.credit) {
+        <p class="ib-num">
+          {{ 'supplierReturns.acceptedAt' | transloco }}:
+          {{ document.credit.acceptedAt | date: 'medium' }}
+        </p>
+        <p>{{ document.credit.reason }} {{ document.credit.supplierReference }}</p>
+      } @else {
+        <p>{{ 'supplierReturns.pending' | transloco }}</p>
+      }
+    </footer>
+  </article>
+}

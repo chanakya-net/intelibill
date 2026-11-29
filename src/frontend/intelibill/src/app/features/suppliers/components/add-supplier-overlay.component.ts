@@ -1,20 +1,33 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
+  inject,
+} from '@angular/core';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { IbButtonDirective, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideX } from '@lucide/angular';
+
+import { InputValidators } from '../../../shared/forms/input-validation';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { Component, EventEmitter, OnInit, Output, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@jsverse/transloco';
-
-import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-
 import { SuppliersFacade } from '../state/suppliers.facade';
-import { InputValidators } from '../../../shared/forms/input-validation';
 
 @Component({
   selector: 'app-add-supplier-overlay',
   standalone: true,
-  imports: [ReactiveFormsModule, InputTextModule, CheckboxModule, ButtonModule, TranslocoPipe, DefinitionAccessNoticeComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    LucideX,
+    DefinitionAccessNoticeComponent,
+  ],
   templateUrl: './add-supplier-overlay.component.html',
   styleUrl: './add-supplier-overlay.component.scss',
 })
@@ -39,8 +52,6 @@ export class AddSupplierOverlayComponent implements OnInit {
     isActive: [true],
     isPreferred: [false],
   });
-
-  constructor() {}
 
   ngOnInit(): void {
     this.suppliersFacade.clearError();

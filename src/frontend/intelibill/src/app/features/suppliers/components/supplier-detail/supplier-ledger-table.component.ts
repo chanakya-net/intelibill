@@ -1,15 +1,17 @@
-import { RouterLink } from '@angular/router';
 import { CommonModule, CurrencyPipe } from '@angular/common';
-import { Component, Input, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import {
+  IbButtonDirective,
+  IbPaginationComponent,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { BadgeModule } from 'primeng/badge';
-import { ButtonModule } from 'primeng/button';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { Table, TableModule } from 'primeng/table';
+import { LucideFunnelX, LucideSearch } from '@lucide/angular';
+
+type LedgerSortKey = 'entryTypeLabel' | 'displayAmount' | 'balance' | 'entryDate' | 'notes';
 
 type LedgerRow = {
   readonly id: string;
@@ -27,29 +29,30 @@ type LedgerRow = {
 @Component({
   selector: 'app-supplier-ledger-table',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BadgeModule,
-    ButtonModule,
     CommonModule,
-    RouterLink,
     CurrencyPipe,
     FormsModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    ProgressSpinnerModule,
-    TableModule,
+    RouterLink,
     TranslocoPipe,
+    IbButtonDirective,
+    IbPaginationComponent,
+    IbTagComponent,
+    LucideFunnelX,
+    LucideSearch,
   ],
   templateUrl: './supplier-ledger-table.component.html',
   styleUrl: './supplier-ledger-table.component.scss',
 })
 export class SupplierLedgerTableComponent {
   private readonly entryRows = signal<LedgerRow[]>([]);
+  protected readonly pageSize = 10;
 
   @Input({ required: true })
   set entries(entries: LedgerRow[]) {
     this.entryRows.set(entries ?? []);
+    this.currentPage.set(1);
   }
   get entries(): LedgerRow[] {
     return this.entryRows();
@@ -58,28 +61,64 @@ export class SupplierLedgerTableComponent {
   @Input({ required: true }) loading = false;
 
   protected readonly searchValue = signal('');
+  protected readonly sortKey = signal<LedgerSortKey>('entryDate');
+  protected readonly sortDir = signal<1 | -1>(-1);
+  protected readonly currentPage = signal(1);
 
   protected readonly filteredEntries = computed(() => {
-    const q = this.searchValue().toLowerCase();
-    const entries = this.entries ?? [];
-    const filtered = q
+    const query = this.searchValue().trim().toLowerCase();
+    const entries = this.entryRows();
+    const filtered = query
       ? entries.filter(
-          (e) =>
-            e.entryTypeLabel.toLowerCase().includes(q) ||
-            (e.notes ?? '').toLowerCase().includes(q) ||
-            (e.entryDate ?? '').includes(q),
+          (entry) =>
+            entry.entryTypeLabel.toLowerCase().includes(query) ||
+            (entry.notes ?? '').toLowerCase().includes(query) ||
+            (entry.entryDate ?? '').includes(query),
         )
       : entries;
-    return [...filtered].sort((a, b) => ((b.entryDate ?? '') > (a.entryDate ?? '') ? 1 : -1));
+
+    const key = this.sortKey();
+    const dir = this.sortDir();
+    return [...filtered].sort((left, right) => {
+      const a = left[key] ?? '';
+      const b = right[key] ?? '';
+      if (typeof a === 'number' && typeof b === 'number') {
+        return (a - b) * dir;
+      }
+      return String(a).localeCompare(String(b)) * dir;
+    });
+  });
+
+  protected readonly pagedEntries = computed(() => {
+    const list = this.filteredEntries();
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return list.slice(start, start + this.pageSize);
   });
 
   protected readonly totalAmount = computed(() =>
-    (this.entries ?? []).reduce((sum, e) => sum + (e.displayAmount ?? 0), 0),
+    this.entryRows().reduce((sum, entry) => sum + (entry.displayAmount ?? 0), 0),
   );
 
-  clearFilters(table: Table): void {
-    table.clear();
+  onSearchChange(value: string): void {
+    this.searchValue.set(value);
+    this.currentPage.set(1);
+  }
+
+  toggleSort(key: LedgerSortKey): void {
+    if (this.sortKey() === key) {
+      this.sortDir.set(this.sortDir() === 1 ? -1 : 1);
+    } else {
+      this.sortKey.set(key);
+      this.sortDir.set(key === 'entryDate' ? -1 : 1);
+    }
+    this.currentPage.set(1);
+  }
+
+  clearFilters(): void {
     this.searchValue.set('');
+    this.sortKey.set('entryDate');
+    this.sortDir.set(-1);
+    this.currentPage.set(1);
   }
 
   formatSignedAmount(amount: number): string {
@@ -93,17 +132,19 @@ export class SupplierLedgerTableComponent {
     if (amount > 0) {
       return `+${formatted}`;
     }
-
     if (amount < 0) {
       return `-${formatted}`;
     }
-
     return formatted;
   }
 
-  amountSeverity(amount: number): 'danger' | 'success' | 'secondary' {
-    if (amount > 0) return 'danger';
-    if (amount < 0) return 'success';
-    return 'secondary';
+  amountTone(amount: number): IbTagTone {
+    if (amount > 0) {
+      return 'danger';
+    }
+    if (amount < 0) {
+      return 'success';
+    }
+    return 'neutral';
   }
 }

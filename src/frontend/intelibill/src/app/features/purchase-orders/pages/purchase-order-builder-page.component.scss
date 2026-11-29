@@ -1,0 +1,80 @@
+.po-builder__card {
+  margin: 2vh auto;
+  width: min(1120px, calc(100vw - 2rem));
+  max-height: 96vh;
+  display: grid;
+  gap: 1rem;
+}
+
+.po-builder__form {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.po-builder__notes,
+.po-builder__field-error {
+  grid-column: 1 / -1;
+}
+
+.po-builder__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.po-builder__actions-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.po-builder__form .p-datepicker,
+.po-builder__form .p-autocomplete {
+  width: 100%;
+}
+
+.po-builder__form .p-autocomplete-input,
+.po-builder__form .p-datepicker-input,
+.po-builder__form textarea[pTextarea] {
+  width: 100%;
+  min-height: var(--ib-touch-min);
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  padding: 0.5rem 0.75rem;
+}
+
+.po-builder__form .p-autocomplete-input:enabled:focus,
+.po-builder__form .p-datepicker-input:enabled:focus,
+.po-builder__form textarea[pTextarea]:focus {
+  border-color: var(--ib-primary);
+  box-shadow: 0 0 0 3px var(--ib-ring);
+  outline: 0;
+}
+
+.po-builder__form .p-datepicker:has(.p-datepicker-dropdown) .p-datepicker-input {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.po-builder__form .p-datepicker-dropdown {
+  min-width: var(--ib-touch-min);
+  border: 1px solid var(--ib-border-strong);
+  border-left: 0;
+  border-radius: 0 var(--ib-radius-md) var(--ib-radius-md) 0;
+  background: var(--ib-surface-2);
+  color: var(--ib-ink-2);
+}
+
+@media (max-width: 860px) {
+  .po-builder__form {
+    grid-template-columns: 1fr;
+  }
+}
