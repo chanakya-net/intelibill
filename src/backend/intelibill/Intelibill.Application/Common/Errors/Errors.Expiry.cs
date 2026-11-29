@@ -45,6 +45,14 @@ public static partial class Errors
         public static Error Quarantined =>
             Error.Conflict("Expiry.Quarantined", "All stock in this lot is quarantined.");
 
+        public static Error QuarantineUnreconciled =>
+            Error.Conflict(
+                "Expiry.QuarantineUnreconciled",
+                "The lot's quarantined quantity does not equal its open holds; its quarantine cannot change until it is corrected.");
+
+        public static Error DispositionMovementMismatch =>
+            Error.Conflict("Expiry.DispositionMovementMismatch", "The stock movement does not match the held goods it records.");
+
         public static Error RequiredDateMissing =>
             Error.Validation("Expiry.RequiredDateMissing", "This item requires an expiry date.");
 

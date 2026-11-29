@@ -177,6 +177,9 @@ public sealed class SaleReturn : BaseEntity
             IsVoided = false,
         };
 
+        // A held line's quarantine root names this return before EF Core fixes up the foreign key on save.
+        foreach (var item in items)
+            item.BelongTo(saleReturn.Id);
         saleReturn._items.AddRange(items);
         return saleReturn;
     }

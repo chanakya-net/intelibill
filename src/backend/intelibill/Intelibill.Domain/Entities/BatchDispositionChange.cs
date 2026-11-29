@@ -35,7 +35,31 @@ public sealed class BatchDispositionChange : BaseEntity
         ExpiryDate = batch.ExpiryDate, ManufacturingDate = batch.ManufacturingDate, ReasonCode = reasonCode, Reason = reasonCode,
         PolicyJson = JsonSerializer.Serialize(policy), BusinessDate = date, ActorUserId = actor, RecordedAt = now,
     };
+    /// <summary>A child copies its root's source, cause, dates and policy, so it can never consume another root's goods.</summary>
     public static BatchDispositionChange Consume(BatchDispositionChange root, string action, decimal quantity, string reason,
+        Guid? movementId, Guid? adjustmentId, DateOnly date, Guid actor, DateTimeOffset now)
+    {
+        if (!root.IsQuarantineRoot)
+            throw new InvalidOperationException("A disposition must consume an original quarantine root.");
+        return ConsumeRoot(root, action, quantity, reason, movementId, adjustmentId, date, actor, now);
+    }
+
+    /// <summary>
+    /// True when this is the original quarantine root recorded for exactly <paramref name="source"/> and holds no more
+    /// than <paramref name="lineQuantity"/> recovered goods.
+    /// </summary>
+    internal bool IsRootOf(IQuarantineSource source, decimal lineQuantity) =>
+        IsQuarantineRoot
+        && ShopId == source.ShopId
+        && SourceKind == source.DispositionSourceKind
+        && SourceId == source.DispositionSourceId
+        && SourceLineId == source.Id
+        && Quantity > 0
+        && Quantity <= lineQuantity;
+
+    private bool IsQuarantineRoot => RootChangeId is null && Action == "Quarantine";
+
+    private static BatchDispositionChange ConsumeRoot(BatchDispositionChange root, string action, decimal quantity, string reason,
         Guid? movementId, Guid? adjustmentId, DateOnly date, Guid actor, DateTimeOffset now) => new()
     {
         ShopId = root.ShopId, ItemId = root.ItemId, InventoryBatchId = root.InventoryBatchId, RootChangeId = root.Id,
