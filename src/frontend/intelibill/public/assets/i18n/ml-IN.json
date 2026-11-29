@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ഓഫ്‌ലൈൻ ബില്ലിംഗ് ഓണാണ്, പക്ഷേ ഈ ടാബ് ഇപ്പോഴും പഴയ പതിപ്പാണ് പ്രവർത്തിപ്പിക്കുന്നത്. ഓഫ്‌ലൈനാകുന്നതിന് മുമ്പ് “ഇപ്പോൾ അപ്‌ഡേറ്റ് ചെയ്യുക” തിരഞ്ഞെടുക്കുക."
     },
     "billingAccounts": "ബില്ലിംഗ് അക്കൗണ്ടുകൾ",
-    "shopStatus": "ഷോപ്പ് ആക്‌സസ് നില"
+    "shopStatus": "ഷോപ്പ് ആക്‌സസ് നില",
+    "navGroups": {
+      "counter": "കൗണ്ടർ",
+      "stockSupply": "സ്റ്റോക്കും വിതരണവും",
+      "moneyAccounts": "പണവും കണക്കുകളും",
+      "store": "കട"
+    },
+    "supplierReturns": "സപ്ലയർ റിട്ടേൺ",
+    "more": "കൂടുതൽ",
+    "posShort": "ബില്ലിംഗ്",
+    "onlineSynced": "ഓൺലൈൻ",
+    "offlineReady": "ഓഫ്‌ലൈൻ സജ്ജം",
+    "offlineIncomplete": "ഓഫ്‌ലൈൻ ശരിയാക്കുക",
+    "offlineEnabling": "സജ്ജമാക്കുന്നു…",
+    "searchJump": "തിരയുക അല്ലെങ്കിൽ പോകുക…",
+    "commandPaletteTitle": "കമാൻഡ് പാലറ്റ്",
+    "commandPaletteEmpty": "പൊരുത്തപ്പെടുന്ന പേജുകളൊന്നും കണ്ടെത്തിയില്ല.",
+    "commandPaletteHintSelect": "↑↓ തിരഞ്ഞെടുക്കുക · ↵ തുറക്കുക",
+    "commandPaletteHintClose": "Esc അടയ്ക്കുക",
+    "shortcutsTitle": "കീബോർഡ് ഷോർട്ട്കട്ടുകൾ",
+    "shortcutsSubtitle": "എല്ലാ സ്ക്രീനുകളിലും പ്രവർത്തിക്കും. ടൈപ്പ് ചെയ്യുമ്പോൾ ഒറ്റ-കീ ഷോർട്ട്കട്ടുകൾ നിൽക്കും.",
+    "shortcutsEmpty": "ഈ സ്ക്രീനിൽ ഷോർട്ട്കട്ടുകൾ ഒന്നുമില്ല.",
+    "shortcutsOpen": "കീബോർഡ് ഷോർട്ട്കട്ടുകൾ",
+    "shortcutGroups": {
+      "global": "പൊതുവായത്",
+      "navigation": "നാവിഗേഷൻ",
+      "screen": "നിലവിലെ സ്ക്രീൻ"
+    },
+    "theme": {
+      "label": "തീം",
+      "light": "ലൈറ്റ്",
+      "dark": "ഡാർക്ക്",
+      "system": "സിസ്റ്റം",
+      "cycle": "തീം മാറ്റുക"
+    },
+    "close": "അടയ്ക്കുക"
   },
   "dashboard": {
     "header": {

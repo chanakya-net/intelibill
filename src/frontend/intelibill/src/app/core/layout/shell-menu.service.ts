@@ -1,14 +1,78 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { MenuItem } from 'primeng/api';
-
-import { ShopPermissionsService } from './shop-permissions.service';
-import { LocalizationService } from '../i18n/localization.service';
 import {
-  SupportedLanguage,
+  LucideBanknote,
+  LucideBriefcase,
+  LucideClipboardList,
+  LucideClock,
+  LucideCreditCard,
+  LucideFileText,
+  LucideKeyRound,
+  LucideLandmark,
+  LucideLayers,
+  LucideLayoutDashboard,
+  LucideLogOut,
+  LucidePackage,
+  LucidePackagePlus,
+  LucidePercent,
+  LucideCirclePlus,
+  LucideReceiptIndianRupee,
+  LucideRefreshCw,
+  LucideRotateCcw,
+  LucideShield,
+  LucideShieldCheck,
+  LucideTrendingUp,
+  LucideTruck,
+  LucideUsers,
+  LucideWallet,
+  LucideWrench,
+  type LucideIconData,
+} from '@lucide/angular';
+import type { MenuItem } from 'primeng/api';
+
+import {
   NATIVE_LANGUAGE_NAMES,
   SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
 } from '../i18n/language.constants';
+import { LocalizationService } from '../i18n/localization.service';
+import { ShopPermissionsService } from './shop-permissions.service';
+
+export interface ShellNavItem {
+  readonly id: string;
+  readonly label: string;
+  readonly route: string;
+  readonly icon: LucideIconData;
+  readonly exact?: boolean;
+  readonly shortcut?: readonly string[];
+}
+
+export interface ShellNavGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly items: readonly ShellNavItem[];
+}
+
+export interface ShellProfileAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: LucideIconData;
+  readonly disabled?: boolean;
+  readonly danger?: boolean;
+  readonly run: () => void;
+}
+
+export interface ShellProfileCallbacks {
+  onLanguageSelected: (language: SupportedLanguage) => void;
+  closeMenus: () => void;
+  isSigningOut: boolean;
+  navigate: (path: string) => void;
+  onSignOut: () => void;
+  hasShops: boolean;
+  onOpenAddShop: () => void;
+  onOpenManageShop: () => void;
+  onOpenChangePassword: () => void;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ShellMenuService {
@@ -16,96 +80,81 @@ export class ShellMenuService {
   private readonly router = inject(Router);
   private readonly localizationService = inject(LocalizationService);
   private readonly currentLanguage = this.localizationService.currentLanguage;
+
   readonly panelMenuPt = {
     root: { class: 'shell-panelmenu-root' },
-    panel: { class: 'shell-panelmenu-panel' },
-    header: { class: 'shell-panelmenu-header' },
-    headerContent: { class: 'shell-panelmenu-header-content' },
-    headerLink: { class: 'shell-panelmenu-header-link' },
-    headerIcon: { class: 'shell-panelmenu-header-icon' },
-    headerLabel: { class: 'shell-panelmenu-header-label' },
-    contentContainer: { class: 'shell-panelmenu-content-container' },
-    content: { class: 'shell-panelmenu-content' },
-    item: { class: 'shell-panelmenu-item' },
-    itemContent: { class: 'shell-panelmenu-item-content' },
-    itemLink: { class: 'shell-panelmenu-item-link' },
-    itemIcon: { class: 'shell-panelmenu-item-icon' },
-    itemLabel: { class: 'shell-panelmenu-item-label' },
-    submenuIcon: { class: 'shell-panelmenu-submenu-icon' },
-    submenu: { class: 'shell-panelmenu-submenu' },
   };
+
+  readonly canCreateSale = computed(() => this.permissions.canManageSales());
+
+  readonly navGroups = computed<readonly ShellNavGroup[]>(() => {
+    this.currentLanguage();
+    const groups: ShellNavGroup[] = [];
+
+    const counterItems = this.buildCounterItems();
+    if (counterItems.length > 0) {
+      groups.push({
+        id: 'counter',
+        label: this.t('shell.navGroups.counter'),
+        items: counterItems,
+      });
+    }
+
+    const stockItems = this.buildStockSupplyItems();
+    if (stockItems.length > 0) {
+      groups.push({
+        id: 'stock-supply',
+        label: this.t('shell.navGroups.stockSupply'),
+        items: stockItems,
+      });
+    }
+
+    const moneyItems = this.buildMoneyItems();
+    if (moneyItems.length > 0) {
+      groups.push({
+        id: 'money-accounts',
+        label: this.t('shell.navGroups.moneyAccounts'),
+        items: moneyItems,
+      });
+    }
+
+    const storeItems = this.buildStoreItems();
+    if (storeItems.length > 0) {
+      groups.push({
+        id: 'store',
+        label: this.t('shell.navGroups.store'),
+        items: storeItems,
+      });
+    }
+
+    return groups;
+  });
 
   readonly mainMenuItems = computed<MenuItem[]>(() => {
     this.currentLanguage();
-
     const items: MenuItem[] = [
-      {
-        label: this.localizationService.translate('shell.dashboard'),
-        icon: 'pi pi-home',
-        routerLink: ['/dashboard'],
-        command: () => this.router.navigate(['/dashboard']),
-      },
+      this.menuLink('shell.dashboard', 'pi pi-home', '/dashboard'),
     ];
-
     const inventoryItems = this.inventoryMenuItems();
     if (inventoryItems.length > 0) {
-      items.push({
-        label: this.localizationService.translate('shell.manageInventory'),
-        icon: 'pi pi-box',
-        items: inventoryItems,
-      });
+      items.push({ label: this.t('shell.manageInventory'), icon: 'pi pi-box', items: inventoryItems });
     }
-
     const supplierItems = this.supplierMenuItems();
     if (supplierItems.length > 0) {
-      items.push({
-        label: this.localizationService.translate('shell.manageSuppliers'),
-        icon: 'pi pi-truck',
-        items: supplierItems,
-      });
+      items.push({ label: this.t('shell.manageSuppliers'), icon: 'pi pi-truck', items: supplierItems });
     }
-
     if (this.permissions.canManageCustomers()) {
-      items.push({
-        label: this.localizationService.translate('shell.manageCustomers'),
-        icon: 'pi pi-address-book',
-        routerLink: ['/customers'],
-        command: () => this.router.navigate(['/customers']),
-      });
+      items.push(this.menuLink('shell.manageCustomers', 'pi pi-address-book', '/customers'));
     }
-
     if (this.permissions.canManageSales()) {
-      items.push({
-        label: this.localizationService.translate('shell.manageSales'),
-        icon: 'pi pi-shopping-cart',
-        items: this.salesMenuItems(),
-      });
+      items.push({ label: this.t('shell.manageSales'), icon: 'pi pi-shopping-cart', items: this.salesMenuItems() });
     }
-
     if (this.permissions.canManageExpenses()) {
-      items.push({
-        label: this.localizationService.translate('shell.manageExpenses'),
-        icon: 'pi pi-wallet',
-        routerLink: ['/expenses'],
-        command: () => this.router.navigate(['/expenses']),
-      });
+      items.push(this.menuLink('shell.manageExpenses', 'pi pi-wallet', '/expenses'));
     }
-
-    items.push({
-      label: this.localizationService.translate('tills.title'),
-      icon: 'pi pi-money-bill',
-      routerLink: ['/tills'],
-      command: () => this.router.navigate(['/tills']),
-    });
-
-    // Operational access status of the active shop: every shop role, never prices or payment details.
+    items.push(this.menuLink('tills.title', 'pi pi-money-bill', '/tills'));
     if (this.permissions.activeShopId()) {
-      items.push({
-        label: this.localizationService.translate('shell.shopStatus'),
-        icon: 'pi pi-verified',
-        routerLink: ['/billing/status'],
-        command: () => this.router.navigate(['/billing/status']),
-      });
+      items.push(this.menuLink('shell.shopStatus', 'pi pi-verified', '/billing/status'));
     }
     return items;
   });
@@ -115,182 +164,81 @@ export class ShellMenuService {
     if (!this.permissions.canViewInventory()) {
       return [];
     }
-
     const items: MenuItem[] = [];
-
     if (this.permissions.isOwnerOrManagerOfActiveShop()) {
       items.push(
-        {
-          label: this.localizationService.translate('shell.addNewProduct'),
-          icon: 'pi pi-plus-circle',
-          routerLink: ['/inventory'],
-          command: () => this.router.navigate(['/inventory']),
-        },
-        {
-          label: this.localizationService.translate('shell.manageServices'),
-          icon: 'pi pi-briefcase',
-          routerLink: ['/services'],
-          command: () => this.router.navigate(['/services']),
-        },
-        {
-          label: this.localizationService.translate('shell.batchInventoryInbound'),
-          icon: 'pi pi-plus',
-          routerLink: ['/inventory/batch'],
-          command: () => this.router.navigate(['/inventory/batch']),
-        },
-        {
-          label: this.localizationService.translate('shell.inventoryBatchesOverview'),
-          icon: 'pi pi-list',
-          routerLink: ['/inventory/batches'],
-          command: () => this.router.navigate(['/inventory/batches']),
-        },
+        this.menuLink('shell.addNewProduct', 'pi pi-plus-circle', '/inventory'),
+        this.menuLink('shell.manageServices', 'pi pi-briefcase', '/services'),
+        this.menuLink('shell.batchInventoryInbound', 'pi pi-plus', '/inventory/batch'),
+        this.menuLink('shell.inventoryBatchesOverview', 'pi pi-list', '/inventory/batches'),
       );
     }
-
-    items.push({
-      label: this.localizationService.translate('shell.inventoryAdjustments'),
-      icon: 'pi pi-history',
-      routerLink: ['/inventory/adjustments'],
-      command: () => this.router.navigate(['/inventory/adjustments']),
-    });
-
+    items.push(this.menuLink('shell.inventoryAdjustments', 'pi pi-history', '/inventory/adjustments'));
     return items;
   });
 
-  private supplierMenuItems(): MenuItem[] {
-    const items: MenuItem[] = [];
-
-    if (this.permissions.canManageSuppliers()) {
-      items.push({
-        label: this.localizationService.translate('suppliers.supplierDirectory'),
-        icon: 'pi pi-truck',
-        routerLink: ['/suppliers'],
-        command: () => this.router.navigate(['/suppliers']),
-      });
-    }
-
-    if (this.permissions.canViewInventory()) {
-      items.push({
-        label: this.localizationService.translate('shell.purchaseOrders'),
-        icon: 'pi pi-list',
-        routerLink: ['/inventory/purchase-orders'],
-        command: () => this.router.navigate(['/inventory/purchase-orders']),
-      });
-    }
-
-    return items;
-  }
-
-  private salesMenuItems(): MenuItem[] {
-    if (!this.permissions.canManageSales()) {
-      return [];
-    }
-
-    const items: MenuItem[] = [
+  profileActions(actions: ShellProfileCallbacks): readonly ShellProfileAction[] {
+    this.currentLanguage();
+    const list: ShellProfileAction[] = [
       {
-        label: this.localizationService.translate('shell.newSale'),
-        icon: 'pi pi-plus-circle',
-        routerLink: ['/sales/new'],
-        command: () => this.router.navigate(['/sales/new']),
-      },
-      {
-        label: this.localizationService.translate('shell.salesHistory'),
-        icon: 'pi pi-list',
-        routerLink: ['/sales'],
-        command: () => this.router.navigate(['/sales']),
-      },
-      {
-        label: this.localizationService.translate('shell.creditNotes'),
-        icon: 'pi pi-file-edit',
-        routerLink: ['/sales/credit-notes'],
-        command: () => this.router.navigate(['/sales/credit-notes']),
-      },
-      {
-        label: this.localizationService.translate('shell.offlineReconciliation'),
-        icon: 'pi pi-sync',
-        routerLink: ['/sales/offline-reconciliation'],
-        command: () => this.router.navigate(['/sales/offline-reconciliation']),
-      },
-    ];
-
-    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
-      items.push({
-        label: this.localizationService.translate('shell.profitLossReport'),
-        icon: 'pi pi-chart-line',
-        routerLink: ['/sales/profit-loss'],
-        command: () => this.router.navigate(['/sales/profit-loss']),
-      });
-    }
-
-    return items;
-  }
-
-  profileMenuItems(actions: {
-    onLanguageSelected: (language: SupportedLanguage) => void;
-    closeMenus: () => void;
-    isSigningOut: boolean;
-    navigate: (path: string) => void;
-    onSignOut: () => void;
-    hasShops: boolean;
-    onOpenAddShop: () => void;
-    onOpenManageShop: () => void;
-    onOpenChangePassword: () => void;
-  }): MenuItem[] {
-    const currentLanguage = this.localizationService.currentLanguage();
-    const items: MenuItem[] = [
-      {
-        label: this.localizationService.translate('identity.profileAndSecurity'),
-        icon: 'pi pi-shield',
-        command: () => {
+        id: 'security',
+        label: this.t('identity.profileAndSecurity'),
+        icon: LucideShield.icon,
+        run: () => {
           actions.closeMenus();
           actions.navigate('/account/security');
         },
       },
       {
-        // Billing accounts belong to the person, not the active shop: every role sees its own.
-        label: this.localizationService.translate('shell.billingAccounts'),
-        icon: 'pi pi-credit-card',
-        command: () => {
+        id: 'billing',
+        label: this.t('shell.billingAccounts'),
+        icon: LucideCreditCard.icon,
+        run: () => {
           actions.closeMenus();
           actions.navigate('/billing');
         },
       },
       {
-        label: this.localizationService.translate('shell.manageUsers'),
-        icon: 'pi pi-users',
-        command: () => {
+        id: 'users',
+        label: this.t('shell.manageUsers'),
+        icon: LucideUsers.icon,
+        run: () => {
           actions.closeMenus();
           actions.navigate('/users');
         },
       },
       {
-        label: this.localizationService.translate('shell.changePassword'),
-        icon: 'pi pi-key',
-        command: () => actions.onOpenChangePassword(),
+        id: 'password',
+        label: this.t('shell.changePassword'),
+        icon: LucideKeyRound.icon,
+        run: () => actions.onOpenChangePassword(),
       },
     ];
 
     if (this.permissions.isOwnerOfActiveShop()) {
-      items.push({
-        label: this.localizationService.translate('shell.addShop'),
-        icon: 'pi pi-plus-circle',
-        command: () => actions.onOpenAddShop(),
+      list.push({
+        id: 'add-shop',
+        label: this.t('shell.addShop'),
+        icon: LucideCirclePlus.icon,
+        run: () => actions.onOpenAddShop(),
       });
     }
 
     if (this.permissions.isOwnerOrManagerOfActiveShop() && actions.hasShops) {
-      items.push({
-        label: this.localizationService.translate('shell.manageShop'),
-        icon: 'pi pi-wrench',
-        command: () => actions.onOpenManageShop(),
+      list.push({
+        id: 'manage-shop',
+        label: this.t('shell.manageShop'),
+        icon: LucideWrench.icon,
+        run: () => actions.onOpenManageShop(),
       });
     }
 
     if (this.permissions.canManageDiscounts()) {
-      items.push({
-        label: this.localizationService.translate('shell.manageDiscounts'),
-        icon: 'pi pi-tag',
-        command: () => {
+      list.push({
+        id: 'discounts',
+        label: this.t('shell.manageDiscounts'),
+        icon: LucidePercent.icon,
+        run: () => {
           actions.closeMenus();
           actions.navigate('/discounts');
         },
@@ -298,18 +246,37 @@ export class ShellMenuService {
     }
 
     if (this.permissions.isOwnerOfActiveShop()) {
-      items.push({
-        label: this.localizationService.translate('shell.manageBankAccounts'),
-        icon: 'pi pi-building-columns',
-        command: () => {
+      list.push({
+        id: 'bank-accounts',
+        label: this.t('shell.manageBankAccounts'),
+        icon: LucideLandmark.icon,
+        run: () => {
           actions.closeMenus();
           actions.navigate('/bank-accounts');
         },
       });
     }
 
-    items.push({
-      label: this.localizationService.translate('shell.language'),
+    list.push({
+      id: 'logout',
+      label: this.t('shell.logout'),
+      icon: LucideLogOut.icon,
+      disabled: actions.isSigningOut,
+      danger: true,
+      run: () => actions.onSignOut(),
+    });
+
+    return list;
+  }
+
+  profileMenuItems(actions: ShellProfileCallbacks): MenuItem[] {
+    const currentLanguage = this.localizationService.currentLanguage();
+    const mapped: MenuItem[] = this.profileActions(actions)
+      .filter((item) => item.id !== 'logout')
+      .map((item) => ({ label: item.label, command: () => item.run() }));
+
+    mapped.push({
+      label: this.t('shell.language'),
       icon: 'pi pi-globe',
       items: SUPPORTED_LANGUAGES.map((language) => ({
         label: NATIVE_LANGUAGE_NAMES[language] ?? language,
@@ -318,13 +285,226 @@ export class ShellMenuService {
       })),
     });
 
-    items.push({
-      label: this.localizationService.translate('shell.logout'),
+    mapped.push({
+      label: this.t('shell.logout'),
       icon: 'pi pi-sign-out',
       disabled: actions.isSigningOut,
       command: () => actions.onSignOut(),
     });
+    return mapped;
+  }
 
+  private buildCounterItems(): ShellNavItem[] {
+    const items: ShellNavItem[] = [
+      {
+        id: 'dashboard',
+        label: this.t('shell.dashboard'),
+        route: '/dashboard',
+        icon: LucideLayoutDashboard.icon,
+        exact: true,
+        shortcut: ['Alt', 'D'],
+      },
+    ];
+    if (this.permissions.canManageSales()) {
+      items.push(
+        {
+          id: 'sales-history',
+          label: this.t('shell.salesHistory'),
+          route: '/sales',
+          icon: LucideReceiptIndianRupee.icon,
+          exact: true,
+          shortcut: ['Alt', 'S'],
+        },
+        {
+          id: 'credit-notes',
+          label: this.t('shell.creditNotes'),
+          route: '/sales/credit-notes',
+          icon: LucideFileText.icon,
+        },
+        {
+          id: 'offline-reconciliation',
+          label: this.t('shell.offlineReconciliation'),
+          route: '/sales/offline-reconciliation',
+          icon: LucideRefreshCw.icon,
+        },
+      );
+    }
     return items;
+  }
+
+  private buildStockSupplyItems(): ShellNavItem[] {
+    const items: ShellNavItem[] = [];
+    if (this.permissions.canViewInventory()) {
+      if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+        items.push(
+          {
+            id: 'products',
+            label: this.t('shell.addNewProduct'),
+            route: '/inventory',
+            icon: LucidePackage.icon,
+            exact: true,
+            shortcut: ['Alt', 'I'],
+          },
+          {
+            id: 'services',
+            label: this.t('shell.manageServices'),
+            route: '/services',
+            icon: LucideBriefcase.icon,
+          },
+          {
+            id: 'batch-inbound',
+            label: this.t('shell.batchInventoryInbound'),
+            route: '/inventory/batch',
+            icon: LucidePackagePlus.icon,
+          },
+          {
+            id: 'batches',
+            label: this.t('shell.inventoryBatchesOverview'),
+            route: '/inventory/batches',
+            icon: LucideLayers.icon,
+          },
+        );
+      }
+      items.push(
+        {
+          id: 'adjustments',
+          label: this.t('shell.inventoryAdjustments'),
+          route: '/inventory/adjustments',
+          icon: LucideClock.icon,
+        },
+        {
+          id: 'purchase-orders',
+          label: this.t('shell.purchaseOrders'),
+          route: '/inventory/purchase-orders',
+          icon: LucideClipboardList.icon,
+          shortcut: ['Alt', 'P'],
+        },
+      );
+    }
+    if (this.permissions.canManageSuppliers()) {
+      items.push(
+        {
+          id: 'suppliers',
+          label: this.t('suppliers.supplierDirectory'),
+          route: '/suppliers',
+          icon: LucideTruck.icon,
+        },
+        {
+          id: 'supplier-returns',
+          label: this.t('shell.supplierReturns'),
+          route: '/supplier-returns',
+          icon: LucideRotateCcw.icon,
+        },
+      );
+    }
+    return items;
+  }
+
+  private buildMoneyItems(): ShellNavItem[] {
+    const items: ShellNavItem[] = [
+      {
+        id: 'tills',
+        label: this.t('tills.title'),
+        route: '/tills',
+        icon: LucideBanknote.icon,
+        shortcut: ['Alt', 'T'],
+      },
+    ];
+    if (this.permissions.canManageExpenses()) {
+      items.push({
+        id: 'expenses',
+        label: this.t('shell.manageExpenses'),
+        route: '/expenses',
+        icon: LucideWallet.icon,
+        shortcut: ['Alt', 'E'],
+      });
+    }
+    if (this.permissions.canManageCustomers()) {
+      items.push({
+        id: 'customers',
+        label: this.t('shell.manageCustomers'),
+        route: '/customers',
+        icon: LucideUsers.icon,
+        shortcut: ['Alt', 'C'],
+      });
+    }
+    if (this.permissions.canManageSales() && this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push({
+        id: 'profit-loss',
+        label: this.t('shell.profitLossReport'),
+        route: '/sales/profit-loss',
+        icon: LucideTrendingUp.icon,
+      });
+    }
+    return items;
+  }
+
+  private buildStoreItems(): ShellNavItem[] {
+    const items: ShellNavItem[] = [];
+    if (this.permissions.canManageDiscounts()) {
+      items.push({
+        id: 'discounts',
+        label: this.t('shell.manageDiscounts'),
+        route: '/discounts',
+        icon: LucidePercent.icon,
+      });
+    }
+    if (this.permissions.isOwnerOfActiveShop()) {
+      items.push({
+        id: 'bank-accounts',
+        label: this.t('shell.manageBankAccounts'),
+        route: '/bank-accounts',
+        icon: LucideLandmark.icon,
+      });
+    }
+    if (this.permissions.activeShopId()) {
+      items.push({
+        id: 'shop-status',
+        label: this.t('shell.shopStatus'),
+        route: '/billing/status',
+        icon: LucideShieldCheck.icon,
+      });
+    }
+    return items;
+  }
+
+  private supplierMenuItems(): MenuItem[] {
+    const items: MenuItem[] = [];
+    if (this.permissions.canManageSuppliers()) {
+      items.push(this.menuLink('suppliers.supplierDirectory', 'pi pi-truck', '/suppliers'));
+    }
+    if (this.permissions.canViewInventory()) {
+      items.push(this.menuLink('shell.purchaseOrders', 'pi pi-list', '/inventory/purchase-orders'));
+    }
+    return items;
+  }
+
+  private salesMenuItems(): MenuItem[] {
+    if (!this.permissions.canManageSales()) {
+      return [];
+    }
+    const items: MenuItem[] = [
+      this.menuLink('shell.newSale', 'pi pi-plus-circle', '/sales/new'),
+      this.menuLink('shell.salesHistory', 'pi pi-list', '/sales'),
+      this.menuLink('shell.creditNotes', 'pi pi-file-edit', '/sales/credit-notes'),
+      this.menuLink('shell.offlineReconciliation', 'pi pi-sync', '/sales/offline-reconciliation'),
+    ];
+    if (this.permissions.isOwnerOrManagerOfActiveShop()) {
+      items.push(this.menuLink('shell.profitLossReport', 'pi pi-chart-line', '/sales/profit-loss'));
+    }
+    return items;
+  }
+
+  private menuLink(labelKey: string, icon: string, route: string): MenuItem {
+    return {
+      label: this.t(labelKey),
+      icon,
+      routerLink: [route],
+      command: () => void this.router.navigate([route]),
+    };
+  }
+
+  private t(key: string): string {
+    return this.localizationService.translate(key);
   }
 }

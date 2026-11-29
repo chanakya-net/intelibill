@@ -1,81 +1,94 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import {
-  Component, ElementRef, Injector, Input, OnChanges, SimpleChanges, afterNextRender, effect, inject, signal, untracked,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MenuItem, MenuItemCommandEvent } from 'primeng/api';
-import { DrawerModule } from 'primeng/drawer';
-import { PanelMenuModule } from 'primeng/panelmenu';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  LucideDynamicIcon,
+  LucideEllipsis,
+  LucideLayoutDashboard,
+  LucideMenu,
+  LucidePackage,
+  LucidePlus,
+  LucideX,
+} from '@lucide/angular';
 import { filter } from 'rxjs';
 
-import { ShellMenuService } from './shell-menu.service';
+import {
+  NATIVE_LANGUAGE_NAMES,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from '../i18n/language.constants';
+import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
 
 @Component({
   selector: 'app-mobile-nav',
   standalone: true,
-  imports: [DrawerModule, PanelMenuModule, TranslocoPipe],
+  imports: [
+    A11yModule,
+    IbThemeToggleComponent,
+    LucideDynamicIcon,
+    LucideEllipsis,
+    LucideLayoutDashboard,
+    LucideMenu,
+    LucidePackage,
+    LucidePlus,
+    LucideX,
+    RouterLink,
+    RouterLinkActive,
+    TranslocoPipe,
+  ],
   templateUrl: './mobile-nav.component.html',
   styleUrl: './mobile-nav.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MobileNavComponent implements OnChanges {
-  private readonly menuService = inject(ShellMenuService);
-  private readonly translocoService = inject(TranslocoService);
+export class MobileNavComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly navigated = toSignal(inject(Router).events.pipe(filter(event => event instanceof NavigationEnd)));
+  private readonly navigated = toSignal(inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)));
 
-  @Input() menuItems: MenuItem[] = [];
-  @Input() profileMenuItems: MenuItem[] = [];
-  @Input() profileInitials = 'U';
-  @Input() profileDisplayName = '';
+  readonly navGroups = input<readonly ShellNavGroup[]>([]);
+  readonly profileActions = input<readonly ShellProfileAction[]>([]);
+  readonly profileInitials = input('U');
+  readonly profileDisplayName = input('');
+  readonly canCreateSale = input(true);
+  readonly currentLanguage = input<string>('en-IN');
+
+  readonly languageSelected = output<SupportedLanguage>();
 
   readonly isDrawerVisible = signal(false);
-  readonly panelMenuPt = this.menuService.panelMenuPt;
-  drawerMenuItems: MenuItem[] = [];
-  profileDrawerMenuItems: MenuItem[] = [];
+  readonly languages = SUPPORTED_LANGUAGES.map((code) => ({
+    code,
+    label: NATIVE_LANGUAGE_NAMES[code] ?? code,
+  }));
 
   constructor() {
-    // A destination opened by keyboard follows its router link without a menu command; close the modal drawer
-    // after any completed navigation.
     effect(() => {
-      if (this.navigated() && untracked(this.isDrawerVisible)) this.isDrawerVisible.set(false);
+      if (this.navigated() && untracked(this.isDrawerVisible)) {
+        this.isDrawerVisible.set(false);
+      }
     });
     let wasOpen = false;
     effect(() => {
       const open = this.isDrawerVisible();
-      if (wasOpen && !open) untracked(() => this.returnFocusToTrigger());
+      if (wasOpen && !open) {
+        untracked(() => this.returnFocusToTrigger());
+      }
       wasOpen = open;
     });
-  }
-
-  /** When the drawer closes, focus goes back to the trigger that opened it instead of the page body. */
-  private returnFocusToTrigger(): void {
-    afterNextRender(() => {
-      const active = document.activeElement;
-      if (active && active !== document.body && !active.closest('.mobile-nav-drawer')) return;
-      this.host.nativeElement.querySelector<HTMLElement>('.mobile-menu-trigger')?.focus();
-    }, { injector: this.injector });
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['menuItems']) {
-      this.drawerMenuItems = this.wrapMenuItems(this.menuItems);
-    }
-
-    if (changes['profileMenuItems'] || changes['profileDisplayName']) {
-      const wrappedItems = this.wrapMenuItems(this.profileMenuItems);
-      const profileName = this.profileDisplayName.trim() || this.translocoService.translate('shell.userFallback');
-      const profileCaption = this.translocoService.translate('shell.profile');
-      this.profileDrawerMenuItems = wrappedItems.length > 0
-        ? [{
-            label: `${profileName}\n${profileCaption}`,
-            icon: 'pi pi-user',
-            items: wrappedItems,
-            expanded: false,
-          }]
-        : [];
-    }
   }
 
   onToggleMobileMenu(): void {
@@ -86,27 +99,29 @@ export class MobileNavComponent implements OnChanges {
     this.isDrawerVisible.set(visible);
   }
 
-  private wrapMenuItems(items: MenuItem[]): MenuItem[] {
-    return items.map((item) => {
-      const childItems = item.items?.length ? this.wrapMenuItems(item.items) : undefined;
-      const hasChildren = !!childItems?.length;
-
-      return {
-        ...item,
-        items: childItems,
-        command: hasChildren ? item.command : this.wrapLeafCommand(item.command),
-      };
-    });
+  onProfileAction(action: ShellProfileAction): void {
+    this.isDrawerVisible.set(false);
+    action.run();
   }
 
-  private wrapLeafCommand(original?: MenuItem['command']): MenuItem['command'] {
-    if (!original) {
-      return () => this.isDrawerVisible.set(false);
-    }
+  onLanguageChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.languageSelected.emit(select.value as SupportedLanguage);
+  }
 
-    return (event: MenuItemCommandEvent) => {
-      original(event);
+  onBackdropClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
       this.isDrawerVisible.set(false);
-    };
+    }
+  }
+
+  private returnFocusToTrigger(): void {
+    afterNextRender(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !active.closest('.mobile-nav-drawer')) {
+        return;
+      }
+      this.host.nativeElement.querySelector<HTMLElement>('.mobile-menu-trigger')?.focus();
+    }, { injector: this.injector });
   }
 }

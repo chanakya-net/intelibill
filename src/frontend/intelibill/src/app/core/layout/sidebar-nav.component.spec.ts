@@ -1,71 +1,71 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { MenuItem } from 'primeng/api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LucideLayers, LucideLayoutDashboard } from '@lucide/angular';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ShellMenuService } from './shell-menu.service';
+import type { ShellNavGroup } from './shell-menu.service';
 import { SidebarNavComponent } from './sidebar-nav.component';
 
 describe('SidebarNavComponent', () => {
-  const childCommand = vi.fn();
-
-  const menuItems: MenuItem[] = [
+  const navGroups: ShellNavGroup[] = [
     {
-      label: 'Inventory',
+      id: 'counter',
+      label: 'Counter',
       items: [
         {
+          id: 'dashboard',
+          label: 'Dashboard',
+          route: '/dashboard',
+          icon: LucideLayoutDashboard.icon,
+          shortcut: ['Alt', 'D'],
+        },
+      ],
+    },
+    {
+      id: 'stock',
+      label: 'Stock & Supply',
+      items: [
+        {
+          id: 'batches',
           label: 'Batches',
-          icon: 'pi pi-list',
-          command: childCommand,
+          route: '/inventory/batches',
+          icon: LucideLayers.icon,
         },
       ],
     },
   ];
 
   beforeEach(() => {
-    childCommand.mockReset();
-
     TestBed.configureTestingModule({
       imports: [
         SidebarNavComponent,
         TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
       ],
-      providers: [{ provide: ShellMenuService, useValue: { panelMenuPt: {} } }],
+      providers: [provideRouter([])],
     });
   });
 
-  it('runs submenu leaf commands and requests sidebar auto-hide', () => {
+  it('renders semantic navigation groups and links with keyboard hints', () => {
     const fixture = TestBed.createComponent(SidebarNavComponent);
-    const component = fixture.componentInstance;
-    const autoHideSpy = vi.fn();
-    fixture.componentRef.setInput('menuItems', menuItems);
+    fixture.componentRef.setInput('navGroups', navGroups);
     fixture.detectChanges();
-    component.autoHideSidebarRequested.subscribe(autoHideSpy);
 
-    const wrappedChild = component.displayMenuItems[0]?.items?.[0]?.command;
-    expect(wrappedChild).toBeTruthy();
-
-    wrappedChild?.({
-      originalEvent: new Event('click'),
-      item: menuItems[0]!.items![0]!,
-    });
-
-    expect(childCommand).toHaveBeenCalledTimes(1);
-    expect(autoHideSpy).toHaveBeenCalledTimes(1);
+    const links = fixture.nativeElement.querySelectorAll('a.ib-nav-link') as NodeListOf<HTMLAnchorElement>;
+    expect(links.length).toBe(2);
+    expect(links[0].getAttribute('href')).toBe('/dashboard');
+    expect(links[0].textContent).toContain('Dashboard');
+    expect(fixture.nativeElement.querySelectorAll('kbd.ib-kbd').length).toBe(2);
   });
 
-  it('requests expansion when the collapsed sidebar is clicked', () => {
+  it('hides group labels and sets aria-label on icon links when collapsed', () => {
     const fixture = TestBed.createComponent(SidebarNavComponent);
-    const component = fixture.componentInstance;
-    const expandSpy = vi.fn();
-    component.expandSidebarRequested.subscribe(expandSpy);
+    fixture.componentRef.setInput('navGroups', navGroups);
     fixture.componentRef.setInput('collapsed', true);
     fixture.detectChanges();
 
-    const link = document.createElement('button');
-    link.className = 'p-panelmenu-item-link';
-    component.onSidebarClick({ target: link } as unknown as MouseEvent);
-
-    expect(expandSpy).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelectorAll('.ib-nav-group__label').length).toBe(0);
+    const firstLink = fixture.nativeElement.querySelector('a.ib-nav-link') as HTMLAnchorElement;
+    expect(firstLink.getAttribute('aria-label')).toBe('Dashboard');
   });
 });

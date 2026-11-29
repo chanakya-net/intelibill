@@ -1,64 +1,69 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
-import { TranslocoService } from '@jsverse/transloco';
-import { MenuItem } from 'primeng/api';
-import { PanelMenuModule } from 'primeng/panelmenu';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, input, output, signal } from '@angular/core';
+import { IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideChevronsUpDown, LucideDynamicIcon } from '@lucide/angular';
 
-import { ShellMenuService } from './shell-menu.service';
+import {
+  NATIVE_LANGUAGE_NAMES,
+  SUPPORTED_LANGUAGES,
+  type SupportedLanguage,
+} from '../i18n/language.constants';
+import type { ShellProfileAction } from './shell-menu.service';
 
 @Component({
   selector: 'app-sidebar-profile-menu',
   standalone: true,
-  imports: [PanelMenuModule],
+  imports: [IbThemeToggleComponent, LucideChevronsUpDown, LucideDynamicIcon, TranslocoPipe],
   templateUrl: './sidebar-profile-menu.component.html',
   styleUrl: './sidebar-profile-menu.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SidebarProfileMenuComponent implements OnChanges {
-  private readonly menuService = inject(ShellMenuService);
-  private readonly translocoService = inject(TranslocoService);
+export class SidebarProfileMenuComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  @Input() menuItems: MenuItem[] = [];
-  @Input() collapsed = false;
-  @Input() profileInitials = 'U';
-  @Input() profileDisplayName = '';
+  readonly actions = input<readonly ShellProfileAction[]>([]);
+  readonly collapsed = input(false);
+  readonly profileInitials = input('U');
+  readonly profileDisplayName = input('');
+  readonly currentLanguage = input<string>('en-IN');
 
-  @Output() readonly expandSidebarRequested = new EventEmitter<void>();
+  readonly languageSelected = output<SupportedLanguage>();
 
-  readonly panelMenuPt = this.menuService.panelMenuPt;
-  displayMenuItems: MenuItem[] = [];
+  readonly isOpen = signal(false);
+  readonly languages = SUPPORTED_LANGUAGES.map((code) => ({
+    code,
+    label: NATIVE_LANGUAGE_NAMES[code] ?? code,
+  }));
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['menuItems'] || changes['profileDisplayName']) {
-      this.displayMenuItems = this.buildDisplayMenuItems();
-    }
+  toggleMenu(): void {
+    this.isOpen.update((open) => !open);
   }
 
-  onProfileSectionClick(event: MouseEvent): void {
-    if (!this.collapsed) {
+  onActionClick(action: ShellProfileAction): void {
+    this.isOpen.set(false);
+    action.run();
+  }
+
+  onLanguageChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.languageSelected.emit(select.value as SupportedLanguage);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.isOpen()) {
       return;
     }
-
-    const target = event.target as HTMLElement;
-    if (target.closest('.p-panelmenu-header, .p-panelmenu-item-link')) {
-      this.expandSidebarRequested.emit();
+    const target = event.target as Node | null;
+    if (target && !this.host.nativeElement.contains(target)) {
+      this.isOpen.set(false);
     }
   }
 
-  private buildDisplayMenuItems(): MenuItem[] {
-    if (this.menuItems.length === 0) {
-      return [];
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.isOpen()) {
+      this.isOpen.set(false);
     }
-
-    const profileName = this.profileDisplayName.trim()
-      || this.translocoService.translate('shell.userFallback');
-    const profileCaption = this.translocoService.translate('shell.profile');
-
-    return [
-      {
-        label: `${profileName}\n${profileCaption}`,
-        icon: 'pi pi-user',
-        items: [...this.menuItems],
-        expanded: false,
-      },
-    ];
   }
 }

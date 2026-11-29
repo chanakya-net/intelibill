@@ -34,6 +34,8 @@ function stubViewport(narrow: boolean) {
     media: query,
     addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => media.listeners.push(listener),
     removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
   }));
 }
 

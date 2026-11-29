@@ -24,11 +24,11 @@
         <button
           #drawerClose
           type="button"
-          class="adm-drawer-close"
+          class="adm-drawer-close ib-btn ib-btn--ghost ib-btn--icon"
           [attr.aria-label]="'console.shell.closeNavigation' | transloco"
           (click)="closeMobileNav(true)"
         >
-          <i class="pi pi-times" aria-hidden="true"></i>
+          <svg lucideX [size]="18" />
         </button>
       </div>
 
@@ -45,8 +45,11 @@
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
                 (click)="onNavigate()"
               >
-                <i class="pi" [class]="item.icon" aria-hidden="true"></i>
-                <span>{{ item.labelKey | transloco }}</span>
+                <svg [lucideIcon]="item.icon" [size]="17" class="adm-nav-link__icon" />
+                <span class="adm-nav-link__label">{{ item.labelKey | transloco }}</span>
+                @if (item.shortcut?.length) {
+                  <ib-kbd [keys]="item.shortcut!" class="adm-nav-link__kbd" />
+                }
               </a>
             }
           </div>
@@ -65,22 +68,79 @@
           <button
             #menuToggle
             type="button"
-            class="adm-menu-toggle"
+            class="adm-menu-toggle ib-btn ib-btn--ghost ib-btn--icon"
             [attr.aria-label]="'console.shell.openNavigation' | transloco"
             [attr.aria-expanded]="mobileNavOpen()"
             (click)="toggleMobileNav()"
           >
-            <i class="pi pi-bars" aria-hidden="true"></i>
+            <svg lucideMenu [size]="20" />
           </button>
-          <span class="adm-topbar__context">
-            <i class="pi pi-shield" aria-hidden="true"></i>
-            <span>{{ 'console.shell.context' | transloco }}</span>
-          </span>
+
+          <button
+            type="button"
+            class="adm-cmdk-trigger"
+            [attr.aria-label]="'console.shell.commandPaletteTitle' | transloco"
+            (click)="shortcutsRegistry.openPalette()"
+          >
+            <svg lucideSearch [size]="16" />
+            <span class="adm-cmdk-trigger__text">{{ 'console.shell.searchJump' | transloco }}</span>
+            <ib-kbd [keys]="cmdkKeys" class="adm-cmdk-trigger__kbd" />
+          </button>
         </div>
 
         <div class="adm-topbar__right">
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="session.signOut()">
-            <i class="pi pi-sign-out" aria-hidden="true"></i>{{ 'console.shell.signOut' | transloco }}
+          <div class="adm-lang-menu">
+            <button
+              type="button"
+              class="ib-btn ib-btn--ghost ib-btn--sm adm-lang-trigger"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="langMenuOpen()"
+              [attr.title]="'console.language' | transloco"
+              (click)="toggleLangMenu()"
+            >
+              <svg lucideGlobe [size]="16" />
+              <span class="adm-lang-trigger__label">{{ activeLanguageLabel() }}</span>
+            </button>
+
+            @if (langMenuOpen()) {
+              <div class="adm-lang-popover" role="menu">
+                @for (lang of languages; track lang.code) {
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    class="adm-lang-option"
+                    [class.is-active]="language() === lang.code"
+                    [attr.aria-checked]="language() === lang.code"
+                    (click)="selectLanguage(lang.code)"
+                  >
+                    {{ lang.label }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <ib-theme-toggle
+            mode="cycle"
+            [ariaLabel]="'console.shell.themeCycle' | transloco"
+            [lightLabel]="'console.shell.themeLight' | transloco"
+            [darkLabel]="'console.shell.themeDark' | transloco"
+            [systemLabel]="'console.shell.themeSystem' | transloco"
+          />
+
+          <button
+            type="button"
+            class="ib-btn ib-btn--ghost ib-btn--icon adm-shortcuts-btn"
+            [attr.aria-label]="'console.shell.shortcuts' | transloco"
+            [attr.title]="'console.shell.shortcuts' | transloco"
+            (click)="shortcutsRegistry.openCheatsheet()"
+          >
+            <svg lucideKeyboard [size]="18" />
+          </button>
+
+          <button type="button" ibButton variant="secondary" size="sm" (click)="session.signOut()">
+            <svg lucideLogOut [size]="16" />
+            <span>{{ 'console.shell.signOut' | transloco }}</span>
           </button>
         </div>
       </header>
@@ -100,14 +160,43 @@
           <span class="adm-brand__name">InteliBill</span>
         </div>
       </div>
-      @if (session.state() === 'authenticated' || session.notice() === 'expired') {
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="session.signOut()">
-          <i class="pi pi-sign-out" aria-hidden="true"></i>{{ 'console.shell.signOut' | transloco }}
-        </button>
-      }
+
+      <div class="adm-topbar__right">
+        <ib-theme-toggle
+          mode="cycle"
+          [ariaLabel]="'console.shell.themeCycle' | transloco"
+          [lightLabel]="'console.shell.themeLight' | transloco"
+          [darkLabel]="'console.shell.themeDark' | transloco"
+          [systemLabel]="'console.shell.themeSystem' | transloco"
+        />
+
+        @if (session.state() === 'authenticated' || session.notice() === 'expired') {
+          <button type="button" ibButton variant="secondary" size="sm" (click)="session.signOut()">
+            <svg lucideLogOut [size]="16" />
+            <span>{{ 'console.shell.signOut' | transloco }}</span>
+          </button>
+        }
+      </div>
     </header>
     <div class="adm-auth-stage">
       <router-outlet />
     </div>
   </div>
 }
+
+<ib-command-palette
+  [ariaLabel]="'console.shell.commandPaletteTitle' | transloco"
+  [placeholder]="'console.shell.searchJump' | transloco"
+  [emptyLabel]="'console.shell.commandPaletteEmpty' | transloco"
+  [closeLabel]="'console.shell.close' | transloco"
+  [hintSelect]="'console.shell.commandPaletteHintSelect' | transloco"
+  [hintClose]="'console.shell.commandPaletteHintClose' | transloco"
+/>
+<ib-shortcuts-dialog
+  [title]="'console.shell.shortcutsTitle' | transloco"
+  [subtitle]="'console.shell.shortcutsSubtitle' | transloco"
+  [closeLabel]="'console.shell.close' | transloco"
+  [emptyLabel]="'console.shell.shortcutsEmpty' | transloco"
+/>
+<ib-confirm-host />
+<ib-toast-host [closeLabel]="'console.shell.close' | transloco" />

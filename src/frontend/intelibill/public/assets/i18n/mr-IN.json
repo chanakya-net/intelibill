@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ऑफलाइन बिलिंग सुरू आहे, पण हा टॅब अजून जुनी आवृत्ती चालवत आहे. ऑफलाइन होण्यापूर्वी “आता अपडेट करा” निवडा."
     },
     "billingAccounts": "बिलिंग खाती",
-    "shopStatus": "दुकान प्रवेश स्थिती"
+    "shopStatus": "दुकान प्रवेश स्थिती",
+    "navGroups": {
+      "counter": "काउंटर",
+      "stockSupply": "स्टॉक आणि पुरवठा",
+      "moneyAccounts": "पैसे आणि खाती",
+      "store": "दुकान"
+    },
+    "supplierReturns": "पुरवठादार परत",
+    "more": "अधिक",
+    "posShort": "बिलिंग",
+    "onlineSynced": "ऑनलाइन",
+    "offlineReady": "ऑफलाइन तयार",
+    "offlineIncomplete": "ऑफलाइन दुरुस्त करा",
+    "offlineEnabling": "सुरू होत आहे…",
+    "searchJump": "शोधा किंवा थेट जा…",
+    "commandPaletteTitle": "कमांड पॅलेट",
+    "commandPaletteEmpty": "कोणतेही जुळणारे पृष्ठ किंवा कृती नाही.",
+    "commandPaletteHintSelect": "↑↓ निवडा · ↵ उघडा",
+    "commandPaletteHintClose": "Esc बंद",
+    "shortcutsTitle": "कीबोर्ड शॉर्टकट्स",
+    "shortcutsSubtitle": "सर्व स्क्रीनवर कार्य करते. टाइप करताना एकल-की शॉर्टकट थांबतात.",
+    "shortcutsEmpty": "या स्क्रीनवर कोणतेही शॉर्टकट नाहीत.",
+    "shortcutsOpen": "कीबोर्ड शॉर्टकट्स",
+    "shortcutGroups": {
+      "global": "सामान्य",
+      "navigation": "नेव्हिगेशन",
+      "screen": "सध्याची स्क्रीन"
+    },
+    "theme": {
+      "label": "थीम",
+      "light": "लाइट",
+      "dark": "डार्क",
+      "system": "सिस्टम",
+      "cycle": "थीम बदला"
+    },
+    "close": "बंद करा"
   },
   "dashboard": {
     "header": {

@@ -1,55 +1,61 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { MenuItem } from 'primeng/api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoTestingModule } from '@jsverse/transloco';
+import { LucideLayoutDashboard, LucideLogOut } from '@lucide/angular';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MobileNavComponent } from './mobile-nav.component';
-import { ShellMenuService } from './shell-menu.service';
+import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
 
-@Component({ template: '' })
+@Component({ standalone: true, template: '' })
 class EmptyPage {}
 
 describe('MobileNavComponent', () => {
-  const childCommand = vi.fn();
-  const dashboardCommand = vi.fn();
-
-  const menuItems: MenuItem[] = [
+  const navGroups: ShellNavGroup[] = [
     {
-      label: 'Dashboard',
-      icon: 'pi pi-home',
-      command: dashboardCommand,
-    },
-    {
-      label: 'inventory',
+      id: 'counter',
+      label: 'Counter',
       items: [
         {
-          label: 'Child',
-          icon: 'pi pi-list',
-          command: childCommand,
+          id: 'dashboard',
+          label: 'Dashboard',
+          route: '/dashboard',
+          icon: LucideLayoutDashboard.icon,
         },
       ],
     },
   ];
 
+  const signOutSpy = vi.fn();
+  const profileActions: ShellProfileAction[] = [
+    {
+      id: 'logout',
+      label: 'Logout',
+      icon: LucideLogOut.icon,
+      danger: true,
+      run: signOutSpy,
+    },
+  ];
+
   beforeEach(() => {
-    childCommand.mockReset();
-    dashboardCommand.mockReset();
+    signOutSpy.mockReset();
 
     TestBed.configureTestingModule({
       imports: [MobileNavComponent, TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true })],
       providers: [
-        { provide: ShellMenuService, useValue: { panelMenuPt: {} } },
-        provideRouter([{ path: 'billing/status', component: EmptyPage }]),
+        provideRouter([
+          { path: 'dashboard', component: EmptyPage },
+          { path: 'billing/status', component: EmptyPage },
+        ]),
       ],
     });
   });
 
-  it('opens the drawer from the hamburger trigger', () => {
+  it('opens the drawer from the menu trigger', () => {
     const fixture = TestBed.createComponent(MobileNavComponent);
     const component = fixture.componentInstance;
-    fixture.componentRef.setInput('menuItems', menuItems);
+    fixture.componentRef.setInput('navGroups', navGroups);
     fixture.detectChanges();
 
     expect(component.isDrawerVisible()).toBe(false);
@@ -59,52 +65,31 @@ describe('MobileNavComponent', () => {
     fixture.detectChanges();
 
     expect(component.isDrawerVisible()).toBe(true);
-    expect(document.body.querySelector('.mobile-nav-drawer')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.mobile-nav-drawer')).toBeTruthy();
   });
 
-  it('wraps leaf commands and closes the drawer after navigation', () => {
+  it('runs profile actions and closes the drawer', () => {
     const fixture = TestBed.createComponent(MobileNavComponent);
     const component = fixture.componentInstance;
-    fixture.componentRef.setInput('menuItems', menuItems);
+    fixture.componentRef.setInput('navGroups', navGroups);
+    fixture.componentRef.setInput('profileActions', profileActions);
     fixture.detectChanges();
 
     component.onDrawerVisibleChange(true);
     fixture.detectChanges();
 
-    const wrappedDashboard = component.drawerMenuItems[0]?.command;
-    expect(wrappedDashboard).toBeTruthy();
+    const actionButton = fixture.nativeElement.querySelector('button.mobile-nav-drawer__link') as HTMLButtonElement;
+    actionButton.click();
+    fixture.detectChanges();
 
-    wrappedDashboard?.({ originalEvent: new Event('click'), item: menuItems[0]! });
-
-    expect(dashboardCommand).toHaveBeenCalledTimes(1);
+    expect(signOutSpy).toHaveBeenCalledTimes(1);
     expect(component.isDrawerVisible()).toBe(false);
   });
 
-  it('wraps nested leaf commands and closes the drawer', () => {
+  it('closes after any navigation and returns focus to the trigger once hidden', async () => {
     const fixture = TestBed.createComponent(MobileNavComponent);
     const component = fixture.componentInstance;
-    fixture.componentRef.setInput('menuItems', menuItems);
-    fixture.detectChanges();
-
-    component.onDrawerVisibleChange(true);
-    fixture.detectChanges();
-
-    const wrappedChild = component.drawerMenuItems[1]?.items?.[0]?.command;
-    expect(wrappedChild).toBeTruthy();
-
-    wrappedChild?.({
-      originalEvent: new Event('click'),
-      item: menuItems[1]!.items![0]!,
-    });
-
-    expect(childCommand).toHaveBeenCalledTimes(1);
-    expect(component.isDrawerVisible()).toBe(false);
-  });
-
-  it('closes after any navigation, including a keyboard-activated link, and returns focus to the trigger once hidden', async () => {
-    const fixture = TestBed.createComponent(MobileNavComponent);
-    const component = fixture.componentInstance;
-    fixture.componentRef.setInput('menuItems', menuItems);
+    fixture.componentRef.setInput('navGroups', navGroups);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
     const trigger = fixture.nativeElement.querySelector('.mobile-menu-trigger') as HTMLButtonElement;

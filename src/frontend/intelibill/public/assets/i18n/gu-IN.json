@@ -174,7 +174,42 @@
       "offlineNeedsUpdate": "ઑફલાઇન બિલિંગ ચાલુ છે, પણ આ ટૅબ હજી જૂનું સંસ્કરણ ચલાવે છે. ઑફલાઇન થતાં પહેલાં “હમણાં અપડેટ કરો” પસંદ કરો."
     },
     "billingAccounts": "બિલિંગ ખાતાં",
-    "shopStatus": "દુકાન ઍક્સેસ સ્થિતિ"
+    "shopStatus": "દુકાન ઍક્સેસ સ્થિતિ",
+    "navGroups": {
+      "counter": "કાઉન્ટર",
+      "stockSupply": "સ્ટોક અને સપ્લાય",
+      "moneyAccounts": "નાણાં અને ખાતા",
+      "store": "દુકાન"
+    },
+    "supplierReturns": "સપ્લાયર રિટર્ન",
+    "more": "વધુ",
+    "posShort": "બિલિંગ",
+    "onlineSynced": "ઓનલાઇન",
+    "offlineReady": "ઓફલાઇન તૈયાર",
+    "offlineIncomplete": "ઓફલાઇન સુધારો",
+    "offlineEnabling": "સક્રિય થાય છે…",
+    "searchJump": "શોધો અથવા સીધા જાઓ…",
+    "commandPaletteTitle": "કમાન્ડ પેલેટ",
+    "commandPaletteEmpty": "કોઈ મેળ ખાતું પેજ કે ક્રિયા મળી નથી.",
+    "commandPaletteHintSelect": "↑↓ પસંદ · ↵ ખોલો",
+    "commandPaletteHintClose": "Esc બંધ",
+    "shortcutsTitle": "કીબોર્ડ શોર્ટકટ્સ",
+    "shortcutsSubtitle": "બધી સ્ક્રીન પર કામ કરે છે. ટાઇપ કરતી વખતે સિંગલ-કી શોર્ટકટ્સ થોભે છે.",
+    "shortcutsEmpty": "આ સ્ક્રીન માટે કોઈ શોર્ટકટ નથી.",
+    "shortcutsOpen": "કીબોર્ડ શોર્ટકટ્સ",
+    "shortcutGroups": {
+      "global": "સામાન્ય",
+      "navigation": "નેવિગેશન",
+      "screen": "વર્તમાન સ્ક્રીન"
+    },
+    "theme": {
+      "label": "થીમ",
+      "light": "લાઇટ",
+      "dark": "ડાર્ક",
+      "system": "સિસ્ટમ",
+      "cycle": "થીમ બદલો"
+    },
+    "close": "બંધ કરો"
   },
   "dashboard": {
     "header": {
