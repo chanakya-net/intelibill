@@ -122,6 +122,11 @@ a verified number at all. A number held by an account with business history that
 refused with `Auth.RecoverySupportRequired`: carriers recycle numbers, so proving one today says
 nothing about having owned that account. A number held as unproved contact information on an
 account with no business history is released to whoever proves it rather than merged into it.
+Business history is `users.requires_operator_recovery`. `User.AddShopMembership` sets it, and every
+path that creates a membership (shop creation, invitation acceptance) goes through it; nothing clears
+it, even after every membership is removed.
+`ApplicationDbContext` never writes it back to false, so saving a whole user that was read before
+another request added a membership keeps the marker.
 
 **Delivery.** Codes go into `identity_sms` encrypted with AES-GCM under the shared
 `Identity:OutboxKey`, with the destination as associated data, and `IdentitySmsWorker` delivers them
@@ -1219,7 +1224,7 @@ Till sessions attach recorded external settlement and non-drawer settlement tota
 
 `TillSessions` defaults to `Enabled=false`, `AllowedShopIds=[]`, `MixedTenderEnabled=false`; enablement requires both gate and exact shop. Mixed tender is unsupported. Explicit new evidence with a disabled gate is refused; absent fields retain legacy behavior/hash. Deploy the five migrations and every API/read/write path before a separately approved pilot. All five Down methods refuse schema rollback. See [Till rollout](../../../../docs/till-sessions-rollout.md) for ordered migrations, contracts, verification and operational limits.
 
-`ITillPostingService.AcquireAsync` is called freshly inside the source's transaction after sorted period fences. It locks and reloads the same session used by close, enforces active cashier/manager override and same-day trading, then `AppendAsync` stages immutable source/movement facts without saving. Transaction order is operation receipt → reconciliation case where applicable → sorted posting periods → till/session → customer/supplier → sale/receipt → credit notes → batches/items. Each source owns one save/commit; keyed returns use the coordinator's pre-business-lock hook under the executor's existing transaction. Never reuse an acquired session across commit, rollback or retry.
+`ITillPostingService.AcquireAsync` is called freshly inside the source's transaction after sorted period fences. It locks and reloads the same session used by close, enforces active cashier/manager override and same-day trading, then `AppendAsync` stages immutable source/movement facts without saving. Transaction order is operation receipt → reconciliation case where applicable → sorted posting periods → till/session → customer/supplier → sale/receipt → credit notes → batches/items. Each source owns one save/commit; keyed returns use the coordinator's pre-business-lock hook under the executor's existing transaction. Never reuse an acquired session across commit, rollback or retry: `AppendAsync` refuses (`Till.Forbidden`) a session acquired in another transaction. `TillPostingService` is the only writer of `till_source_records` and `till_movements`, and the database no longer checks that their session is open.
 
 `TillPostingContext` freezes session and override reason in each source hash. `TenderLine` conserves known external paid/refund amounts; cash tendered minus change equals applied cash. Store credit and receivable changes are separate totals. `TillSettlementEvidence` declares actual money paid/received or explicitly no physical movement. Customer/supplier receipts produce one signed movement; the supplier's linked expense does not produce a second movement. Expense corrections use MoneyPaid for increased cost and MoneyReceived for decreased cost, with absolute delta tender and inverse signed drawer effect; zero delta requires NoPhysicalMovement, and payment/return voids never infer physical recovery from legacy tender or generic Refund. Cancellation retains its existing capability/eligibility and exact confirmed cash refund. Supplier return credits and purchase receipt reversals have no drawer effect.
 
@@ -1342,6 +1347,15 @@ Licence projection and offline permit rules moved out of triggers in
 - `OfflineLicencePermitIssuer` refuses a permit (`OfflinePermit.CoverageCutoff`) that would outlast a prepared
   coverage transfer or a coverage exception cutoff of its grant. It reads the cutoff under the shared licence
   fence; the cutoff writers hold that fence exclusively.
+
+Identity history moved out of triggers in `20261129101628_MoveIdentityHistoryTriggersToApplication`:
+`User.AddShopMembership` sets `RequiresOperatorRecovery`, and `ApplicationDbContext` never writes it back to
+false (see Identity rules).
+
+The open-session guard on till sources and movements moved out in
+`20261129101656_MoveTillSourceSessionGuardToApplication`: `TillPostingService.AcquireAsync` locks the session
+`FOR NO KEY UPDATE` and reloads it in the posting transaction, and `AppendAsync` stages only for an open session
+acquired in that transaction. The till immutability triggers stay.
 
 ## Database lock budgets
 
