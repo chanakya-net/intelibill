@@ -234,11 +234,13 @@ transfer logic also reads these observations.
   lease at the fifth attempt `Failed`. Only the live lease token moves `Leased` to `Sending`, `Suppressed`, `Failed`
   or `RetryPending`, and `Sending` to `SmtpAccepted`, `Uncertain`, `Failed` or `RetryPending`; a retry waits
   `30 s * 2^(attempts-1)` and the fifth attempt fails instead. The policy also picks each history event's reason.
-  `NotificationEmailDeliveryStore` locks the candidate with `FOR UPDATE SKIP LOCKED`, updates only while id,
-  account, token, state and live lease still match, and inserts the `notification_email_events` row in the same
-  transaction at the lease clock. The runtime may do this only with `app.notice_email_worker` and the planner
-  context on: it may see and lock due deliveries across accounts, but change one and record its history only for
-  the billing account in scope, never after an outcome, and only for a change its own transaction made.
+  `NotificationEmailDeliveryStore` reads a batch of due delivery keys `(id, account_id)` from the read-only
+  `SECURITY DEFINER` `due_notice_email_candidates` (worker scope only, no other column), then for each candidate
+  sets that account in scope and locks it with `FOR UPDATE SKIP LOCKED` if it is still due, moving on when another
+  worker holds it. It updates only while id, account, token, state and live lease still match, and inserts the
+  `notification_email_events` row in the same transaction at the lease clock. The runtime may read, lock, change
+  and record history only with `app.notice_email_worker` and the planner context on and the delivery's billing
+  account in scope, never after an outcome, and records history only for a change its own transaction made.
 
 ### Provider reporting and attention queues (`Reporting`)
 

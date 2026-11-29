@@ -22,6 +22,7 @@ public partial class LicensingPostgreSqlFixture
         GRANT EXECUTE ON FUNCTION public.due_transfer_applications(timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.due_scheduled_capacity_reductions(timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO licensing_runtime;
+        GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz,timestamptz,integer) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz,uuid,integer) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid,uuid,integer) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)

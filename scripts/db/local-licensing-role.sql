@@ -214,6 +214,9 @@ DO $$ BEGIN
   IF to_regprocedure('public.notification_planner_context(uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.due_notice_email_candidates(timestamptz,timestamptz,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz,timestamptz,integer) TO intelibill_licensing_app;
+  END IF;
   IF to_regprocedure('public.due_notification_planning(timestamptz,uuid,integer)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz,uuid,integer) TO intelibill_licensing_app;
   END IF;

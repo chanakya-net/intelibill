@@ -645,5 +645,5 @@ the simulator and drain the worker. Billing can refresh the account preview to s
 Mailpit should contain the unaffected control reminder and zero messages for the superseded delivery.
 Apply `20261129114503_MoveNoticeEmailDeliveryToApplication` together with the licensing API that claims and advances
 deliveries itself, then reapply the runtime grants: the runtime now needs `EXECUTE` on
-`public.notification_planner_context(uuid)`, and the `next_notice_email` and `advance_notice_email` grants are gone
-with their functions. Earlier licensing binaries cannot deliver email after this migration, and it cannot be reverted.
+`public.notification_planner_context(uuid)` and `public.due_notice_email_candidates(timestamptz,timestamptz,integer)`,
+and the `next_notice_email` and `advance_notice_email` grants are gone with their functions. Earlier licensing binaries cannot deliver email after this migration, and it cannot be reverted.

@@ -210,8 +210,13 @@ public sealed partial class P0701Tests
             .Options;
         await using (var context = new LicensingDbContext(options))
             await context.Database.MigrateAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants);
+        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants + DeliveryCandidateGrant);
     }
+
+    private const string DeliveryCandidateGrant = """
+
+            GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz, timestamptz, integer) TO licensing_runtime;
+            """;
 
     private const string ProductionGrants = """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;

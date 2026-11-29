@@ -8,6 +8,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class P0702Tests
 {
+    private static readonly string[] CandidateColumns = ["id", "account_id"];
+
     private const string ForgeLease = """
         UPDATE public.notification_email_deliveries SET lease_token = gen_random_uuid() WHERE proof_contact_id = $1
         """;
@@ -26,7 +28,8 @@ public sealed partial class P0702Tests
 
     /// <summary>
     /// Only the email worker scope of the delivery's own account may change a delivery or record its history, and only
-    /// history for a change its own transaction made. A recorded outcome is final even for that scope.
+    /// history for a change its own transaction made. The worker flags alone read nothing. A recorded outcome is final
+    /// even for that scope.
     /// </summary>
     [Fact]
     public async Task ScopedRuntimeCannotChangeAnActiveLeaseOutsideItsAccountWorkerScope()
@@ -71,9 +74,11 @@ public sealed partial class P0702Tests
         string account,
         Guid contact)
     {
-        // Discovery without an account may see and lock a due delivery for a claim, but never change it.
+        // The worker flags alone, without an account, neither read nor lock nor change any delivery.
         await ScopeAsync(connection, tx, "", worker: "on");
-        Assert.Equal("42501", await RefusalAsync(connection, tx, ForgeLease, contact));
+        Assert.Equal(0, await ProbeAsync(connection, tx, ForgeLease, contact));
+        await using var unscoped = new NpgsqlCommand("SELECT count(*) FROM notification_email_deliveries", connection, tx);
+        Assert.Equal(0L, await unscoped.ExecuteScalarAsync());
 
         await ScopeAsync(connection, tx, Guid.NewGuid().ToString("D"), worker: "on");
         Assert.Equal(0, await ProbeAsync(connection, tx, ForgeLease, contact));
@@ -111,6 +116,7 @@ public sealed partial class P0702Tests
         clock.Now = clock.Now.AddSeconds(60).AddTicks(-10);
         Assert.False(await DeliverAsync(fixture));
         clock.Now = clock.Now.AddTicks(10);
+        await AssertDiscoveryReturnsOnlyKeysAsync(fixture, connection, account, contact, clock.Now);
         Assert.True(await DeliverAsync(fixture));
         Assert.Equal("SmtpAccepted", await ProofStateAsync(fixture, contact));
         Assert.Equal(2, await fixture.SourceScalarAsync(
@@ -155,6 +161,41 @@ public sealed partial class P0702Tests
         Assert.Equal(1, await history.ExecuteNonQueryAsync());
         await tx.CommitAsync();
         return token;
+    }
+
+    /// <summary>
+    /// With only the worker flags, the runtime reads no delivery row; discovery returns the due delivery's id and
+    /// account and nothing else, and answers nothing once an account is in scope.
+    /// </summary>
+    private static async Task AssertDiscoveryReturnsOnlyKeysAsync(
+        P0213Fixture fixture,
+        NpgsqlConnection connection,
+        string account,
+        Guid contact,
+        DateTimeOffset now)
+    {
+        var delivery = Assert.IsType<Guid>(await fixture.SourceScalarAsync(
+            $"SELECT id FROM notification_email_deliveries WHERE proof_contact_id = '{contact:D}'"));
+        await using var tx = await connection.BeginTransactionAsync();
+        await ScopeAsync(connection, tx, "", worker: "on");
+        await using var rows = new NpgsqlCommand("SELECT count(*) FROM notification_email_deliveries", connection, tx);
+        Assert.Equal(0L, await rows.ExecuteScalarAsync());
+        await using var discover = new NpgsqlCommand(
+            "SELECT * FROM due_notice_email_candidates('infinity', $1, 16)", connection, tx);
+        discover.Parameters.AddWithValue(now);
+        await using (var reader = await discover.ExecuteReaderAsync())
+        {
+            Assert.Equal(CandidateColumns, Enumerable.Range(0, reader.FieldCount).Select(reader.GetName));
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal((delivery, Guid.Parse(account)), (reader.GetGuid(0), reader.GetGuid(1)));
+            Assert.False(await reader.ReadAsync());
+        }
+        await ScopeAsync(connection, tx, account, worker: "on");
+        await using var scoped = new NpgsqlCommand(
+            "SELECT count(*) FROM due_notice_email_candidates('infinity', $1, 16)", connection, tx);
+        scoped.Parameters.AddWithValue(now);
+        Assert.Equal(0L, await scoped.ExecuteScalarAsync());
+        await tx.RollbackAsync();
     }
 
     private static async Task<string> ProofAccountAsync(P0213Fixture fixture, Guid contact)
@@ -258,8 +299,9 @@ public sealed partial class P0702Tests
     }
 
     /// <summary>
-    /// No SQL function claims, advances or records a delivery. The runtime reaches deliveries and their history only
-    /// through these scoped policies, and may execute their shared context helper.
+    /// No SQL function claims, advances or records a delivery. The runtime discovers due deliveries only through the
+    /// read-only key list, which answers nothing without the worker scope, reaches deliveries and their history only
+    /// through these account-scoped policies, and may execute their shared context helper.
     /// </summary>
     internal static async Task AssertRuntimePrivilegesAsync(NpgsqlConnectionStringBuilder runtime)
     {
@@ -272,13 +314,20 @@ public sealed partial class P0702Tests
                 AND NOT EXISTS (SELECT FROM aclexplode(p.proacl) acl WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')
             FROM pg_proc p WHERE p.oid = 'public.notification_planner_context(uuid)'::regprocedure
             """));
+        Assert.Equal(true, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime, """
+            SELECT has_function_privilege(current_user,p.oid,'EXECUTE') AND p.prosecdef AND p.provolatile = 's'
+                AND pg_get_function_result(p.oid) = 'TABLE(id uuid, account_id uuid)'
+                AND NOT EXISTS (SELECT FROM aclexplode(p.proacl) acl WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')
+            FROM pg_proc p WHERE p.oid = 'public.due_notice_email_candidates(timestamptz,timestamptz,integer)'::regprocedure
+            """));
+        Assert.Equal(0L, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime,
+            "SELECT count(*) FROM due_notice_email_candidates('infinity', 'infinity', 16)"));
         Assert.Equal(2L, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime, """
             SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relrowsecurity AND relforcerowsecurity
                 AND relname IN ('notification_email_events','notification_email_deliveries')
             """));
         Assert.Equal(
-            "notification_email_deliveries:discover_due_email_delivery:SELECT,"
-            + "notification_email_deliveries:enqueue_email_delivery:INSERT,"
+            "notification_email_deliveries:enqueue_email_delivery:INSERT,"
             + "notification_email_deliveries:lease_email_delivery:UPDATE,"
             + "notification_email_deliveries:read_email_delivery:SELECT,"
             + "notification_email_events:read_email_event:SELECT,"
