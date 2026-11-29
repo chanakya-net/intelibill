@@ -97,13 +97,13 @@ public sealed partial class P0417Tests(LicensingPostgreSqlFixture database) : IC
     }
 
     internal static async Task<P0110CookieBrowser> SignInAsync(P0213Fixture fixture, string capability = "licensing-manager",
-        P0110CookieBrowser? ownerSession = null)
+        P0110CookieBrowser? ownerSession = null, string? operatorEmail = null)
     {
         var catalogue = fixture.Trial.Catalogue;
         AlignProviderClock(fixture);
         using var ownedPlatform = ownerSession is null ? await catalogue.SignInOwnerAsync() : null;
         var platform = ownerSession ?? ownedPlatform!;
-        var email = $"reopening-{capability}@example.test";
+        var email = operatorEmail ?? $"reopening-{capability}@example.test";
         var seed = await catalogue.EnrollOperatorAsync(platform, email);
         await P0206Fixture.GrantAsync(platform, email, capability);
         var admin = await catalogue.SignInOperatorAsync(seed, email);

@@ -9,7 +9,6 @@ public.guard_checkout_acceptance
 public.guard_checkout_order
 public.guard_checkout_shop
 public.guard_checkout_trial_source
-public.guard_closure_reopening
 public.guard_complimentary_grant_scope
 public.guard_complimentary_grant_shop
 public.guard_coverage_exception
@@ -25,8 +24,6 @@ public.guard_shop_affiliation_coverage
 public.guard_slot_assignment
 public.guard_subscription_cancellation
 public.guard_subscription_cancellation_shop
-public.guard_suspension_apply
-public.guard_suspension_release
 public.guard_trial_against_paid_coverage
 public.guard_trial_extension
 public.preserve_admin_invitation

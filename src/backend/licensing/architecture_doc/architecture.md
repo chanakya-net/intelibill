@@ -168,6 +168,16 @@ Capacity change quotes and paid capacity increases, scheduled capacity reduction
 and its withdrawal, provider suspensions and releases, shop and account closure proposals with owner
 consent, and reviewed reopening.
 
+Suspension, release and reopening sequencing lives in the handlers, not in triggers, and runs after they
+take the billing-account lock (`'b' || account_id`). `SuspendAccessHandler` saves the next version of a
+scope only when the operator previewed that version and the scope has no active suspension;
+`ReleaseSuspensionHandler` releases an unreleased suspension at its next version, no earlier than it was
+recorded; `ReviewReopeningHandler` reopens an active closure target of the current affiliation at the next
+shop closure version, with owner consent given after the closure. The stores write each prior revision from
+the current entitlement head, and a reopening's `opens_shop` from the shop's other active closures, in the
+insert. Losers answer `Suspension.VersionConflict` or `Reopening.AlreadyReopened`; unique keys on scope
+version, released restriction and reopened closure target back this up.
+
 ### Payments, refunds and documents (`Payments`, `Refunds`, `Documents`)
 
 - **Checkout**: quote-based orders (`CheckoutQuotePolicy`, 15-minute quote lifetime), acceptance, then a
