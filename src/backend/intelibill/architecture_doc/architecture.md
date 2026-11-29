@@ -1318,6 +1318,16 @@ the baselines' `Down` throws, so recreate a database rather than reverting it. A
 recorded the former chain in `__EFMigrationsHistory` (for example an existing dev environment)
 must be dropped and recreated before the new migration job runs.
 
+## Database logic
+
+Business rules, state transitions, locks and writes belong in Domain and Application, not in SQL
+(`.agents/rules/maintainability.md` §4). A trigger may only refuse UPDATE, DELETE or TRUNCATE of
+recorded evidence; a new SQL function may only read. Constraints, RLS policies and grants stay in
+migrations. `SqlLogicPolicyTests` compares every trigger function and SQL function in the migrated
+database with `tests/backend/intelibill/integration/Intelibill.Integration.Tests/SchemaPolicy/*.txt`,
+so a new one fails the build until it is listed deliberately. Several baseline triggers still check
+cross-table rules or write rows; they are being moved to C# and removed from those lists one by one.
+
 ## Database lock budgets
 
 `lock_timeout` comes from `DatabaseLockOptions` (`DatabaseLocks:Brief`, default 3 s, for fences,

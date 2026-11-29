@@ -247,7 +247,7 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
 - **Mappings**: `IEntityTypeConfiguration<T>` classes in `Data/Configurations` and beside their stores
   (`*Mapping(s).cs`). The EF model covers identity, audit, billing accounts and catalogue tables. Most
   other stores use interpolated SQL through `db.Database` against tables and SQL functions that exist only
-  in the baseline script.
+  in the migration SQL.
 - **Migrations**: one migration, `20261127074702_Baseline`, runs the embedded `pg_dump` script
   `Migrations/20261127074702_Baseline.sql` (tables, functions, triggers, row-level security policies,
   privileges, seed rows). Never edit the script; add new migrations after it. `Down` throws: recreate the
@@ -263,6 +263,15 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
 - **Row-level security**: policies read transaction-local settings such as `app.billing_account_id`,
   `app.billing_actor_id` and `app.entitlement_account_id`, set by the stores with `set_config(…, true)` so
   commit or rollback clears them before the pooled connection is reused.
+- **Database logic**: business rules, state transitions, locks and writes belong in Domain and
+  Application, not in SQL (`.agents/rules/maintainability.md` §4). A trigger may only refuse UPDATE,
+  DELETE or TRUNCATE of recorded evidence; a new SQL function may only read (a `SECURITY DEFINER`
+  report or planner entry point that checks its caller, or an RLS helper). `SqlLogicPolicyTests`
+  compares every trigger function and SQL function in a migrated database with
+  `tests/backend/licensing/integration/SchemaPolicy/*.txt`, so a new one fails the build until it is
+  listed deliberately. Many baseline triggers, and the notice email delivery functions
+  (`next_notice_email`, `advance_notice_email`, `record_notice_email_event`), still hold rules or write
+  rows; they are being moved to C# and removed from those lists one by one.
 - **Lock timeouts**: `AddDatabaseLockTimeouts` from `Shared.Web` (section `DatabaseLocks`).
 - **Outbox**: outbound merchant deliveries use the shared leased HTTP outbox (`LeasedHttpOutbox`,
   `LeasedHttpDeliveryWorker`) on the licensing database.
