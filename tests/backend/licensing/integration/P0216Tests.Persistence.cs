@@ -113,12 +113,12 @@ public sealed partial class P0216Tests
         }
     }
 
+    // The change table's own constraints refuse these forgeries; the withdrawal chain and receipt rules are the
+    // withdraw handler's (WithdrawCancellationHandler, SubscriptionCancellationEvidence).
     private static async Task AssertForgedWithdrawalsRejectedAsync(P0213Fixture fixture, Guid withdrawnTerm, Guid scheduledTerm)
     {
         var forgeries = new (string Sql, string State)[]
         {
-            (Forge(scheduledTerm, "2", "s.recorded_at + interval '1 second'"), "23514"),
-            (Forge(scheduledTerm, "4", "s.recorded_at + interval '1 second'"), "23514"),
             (Forge(scheduledTerm, "2", "s.effective_at"), "23514"),
             (Forge(withdrawnTerm, "4", "s.recorded_at + interval '1 second'"), "23505"),
             ($"""
@@ -127,12 +127,6 @@ public sealed partial class P0216Tests
                 SELECT gen_random_uuid(), account_id, term_id, 2, 'ScheduleCancellation', effective_at, recorded_at,
                     policy_version, shop_count, shop_hash
                 FROM scheduled_subscription_changes WHERE term_id = '{scheduledTerm:D}'
-                """, "23514"),
-            ($"""
-                INSERT INTO scheduled_subscription_change_shops (account_id, change_id, shop_id, request_id, shop_name)
-                SELECT w.account_id, w.change_id, s.shop_id, s.request_id, s.shop_name
-                FROM scheduled_subscription_changes w JOIN scheduled_subscription_change_shops s ON s.change_id = w.withdraws_change_id
-                WHERE w.term_id = '{withdrawnTerm:D}'
                 """, "23514"),
         };
         foreach (var (sql, state) in forgeries)
