@@ -1244,7 +1244,7 @@ Posting order is operation/reconciliation → period → shared expiry (`FOR SHA
 
 Schema4 catalogs persist immutable seven-day `OfflineExpiryEvidence` before yielding records. The shared offline poster validates historical server policy/date facts, issue/lease/issuer standing and relevant revisions; partial/untrusted proof holds `ExpiryReview=14`. Legacy compatibility requires proven migrated pre-feature Ignore, not a new shop or changed-back Ignore. Offline approval is unavailable; disconnected stale-policy authority is conservatively held on sync. Issued invoices/hashes are never decorated with current proof.
 
-`InventoryBatch.QuarantinedQuantity` is a physical subset. Expired/required-undated recovered returns and cancellations retain exact roots in `batch_disposition_changes`; child balances equal batch quarantine via deferred PostgreSQL checks. `GET/POST /api/inventory/batches/{id}/dispositions` provides history and Owner-only keyed Release/Dispose (operation27; result `/api/financial-operations/batch-disposition/{key}`). Originally expired roots cannot release; missing-date roots require audited correction/current eligibility. Dispose reduces both quantities and recognizes dated independent loss at recorded cost. Quarantine itself is no write-off; return/cancellation COGS reverses once. Source void reverses exact untouched roots; counts/adjustments/supplier/reversal writers preserve quarantine and journal history. All new tables have forced RLS, tenant manifest entries and immutable history triggers; source disposition and disposal links are protected.
+`InventoryBatch.QuarantinedQuantity` is a physical subset. Expired/required-undated recovered returns and cancellations retain exact roots in `batch_disposition_changes`; `BatchDispositionService` keeps child balances equal to batch quarantine under the batch lock (see Database logic). `GET/POST /api/inventory/batches/{id}/dispositions` provides history and Owner-only keyed Release/Dispose (operation27; result `/api/financial-operations/batch-disposition/{key}`). Originally expired roots cannot release; missing-date roots require audited correction/current eligibility. Dispose reduces both quantities and recognizes dated independent loss at recorded cost. Quarantine itself is no write-off; return/cancellation COGS reverses once. Source void reverses exact untouched roots; counts/adjustments/supplier/reversal writers preserve quarantine and journal history. All new tables have forced RLS, tenant manifest entries and immutable history triggers; source disposition and disposal links are protected.
 
 See [expiry rollout](../../../../docs/expiry-aware-selling-rollout.md) for the four ordered migrations, every-writer deployment, explicit-shop read-only audit, nonregulated/offline/accounting limits and forward-only recovery. No merchant policy is enabled by deployment; retain schema/evidence and compatible readers/writers on rollback.
 
@@ -1330,8 +1330,8 @@ Business rules, state transitions, locks and writes belong in Domain and Applica
 recorded evidence; a new SQL function may only read. Constraints, RLS policies and grants stay in
 migrations. `SqlLogicPolicyTests` compares every trigger function and SQL function in the migrated
 database with `tests/backend/intelibill/integration/Intelibill.Integration.Tests/SchemaPolicy/*.txt`,
-so a new one fails the build until it is listed deliberately. Several baseline triggers still check
-cross-table rules or write rows; they are being moved to C# and removed from those lists one by one.
+so a new one fails the build until it is listed deliberately. Every remaining merchant trigger only refuses
+changes to recorded evidence; the rules the baseline triggers used to check or write now live in C#, as below.
 
 Licence projection and offline permit rules moved out of triggers in
 `20261129095546_MoveLicenceProjectionTriggersToApplication`:
@@ -1356,6 +1356,22 @@ The open-session guard on till sources and movements moved out in
 `20261129101656_MoveTillSourceSessionGuardToApplication`: `TillPostingService.AcquireAsync` locks the session
 `FOR NO KEY UPDATE` and reloads it in the posting transaction, and `AppendAsync` stages only for an open session
 acquired in that transaction. The till immutability triggers stay.
+
+The deferred expiry disposition checks moved out in `20261129103730_MoveExpiryDispositionChecksToApplication`.
+`BatchDispositionService` is the only writer of quarantine roots, their children and
+`inventory_batches.quarantined_quantity`, and checks each rule under the batch lock it holds until commit:
+
+- A restoration builds a held line's root from the line and freezes the line on it; `IQuarantineSource.FreezeDisposition`
+  accepts only the line's own original root (same shop, kind, source and line, at most the line quantity; a
+  cancellation line also the same batch). A child copies its root's facts (`BatchDispositionChange.Consume`).
+- A restoration or return-void reversal refuses a movement that is not the held goods' own effect on the batch
+  (`Expiry.DispositionMovementMismatch`); a disposal builds its movement and linked loss adjustment itself.
+- After staging, every quarantine writer requires the batch's quarantined quantity to equal its open holds
+  (`Expiry.QuarantineUnreconciled`). Sales, counts and adjustments never change the quarantined quantity.
+
+`QuarantineReconciliation` in the integration tests reads the whole ledger after every disposition test and
+proves these never diverge. The evidence triggers on dispositions, source lines, disposal adjustments and sale
+expiry decisions stay.
 
 ## Database lock budgets
 
