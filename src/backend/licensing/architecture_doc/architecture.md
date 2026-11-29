@@ -166,6 +166,15 @@ consent, and reviewed reopening.
   Development/Testing.
 - **Manual payments**: provider-confirmed receipts with protected evidence; unmatched payments go to a
   review queue; immutable payment confirmations are readable by both sides.
+- **Evidence rules** live in the handlers and stores, not in triggers. `StartCheckoutPaymentHandler` builds
+  an attempt only from its accepted, unexpired order and the current provider selection, and
+  `PaymentStore.InsertAttemptAsync` queues it for `PendingPaymentAttemptWorker` in the same transaction
+  (`attempt_queue` policy). A capture funds only its attempt's pin, amount, currency and recorded provider
+  order (`PaymentFulfilmentPolicy.Funds`). Confirmations, manual receipts and review cases are written from
+  their source rows in one statement; a reviewed recovery fulfils the case's own receipt; a provider
+  selection advances the routing revision by exactly one after its audit row. A manual receipt that names a
+  term must be fulfilled for that term in the same transaction (deferrable foreign key
+  `manual_receipt_term_fulfilled`).
 - **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway.
 - **Billing documents**: PDF upload, validation (`Application/Documents/Pdf*.cs`), supersession and
   download.

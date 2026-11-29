@@ -143,7 +143,7 @@ internal sealed partial class ScheduledCapacityReductionStore
             LEFT JOIN public.verified_payments v USING (account_id, order_id, attempt_id)
             LEFT JOIN public.payment_attempt_sessions ps ON ps.account_id = s.account_id AND ps.attempt_id = s.attempt_id
             LEFT JOIN public.manual_payment_receipts r ON r.account_id = s.account_id AND r.receipt_id = s.receipt_id
-            WHERE s.account_id = {account} AND s.schedule_id = {scheduleId} AND s.state = 'NeedsReview'
+            WHERE s.account_id = {account} AND s.schedule_id = {scheduleId} AND s.state = 'NeedsReview' AND s.reason = {reason}
             ON CONFLICT DO NOTHING
             """, ct);
         if (cases == 1)

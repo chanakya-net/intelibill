@@ -94,6 +94,47 @@ public sealed partial class P0303Tests
         await P0302Tests.AssertSingleFulfilmentAsync(fixture, quote, 1);
     }
 
+    [Fact]
+    public async Task StartedAttemptIsQueuedOnceForItsFirstProviderReadThirtySecondsLater()
+    {
+        var clock = new P0201Clock { Now = P0210Fixture.Start };
+        await using var fixture = await P0302Fixture.StartAsync(database, clock);
+        var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
+        var key = Guid.NewGuid();
+        var attempt = (await StartAsync(payer.Client, quote, System.Net.HttpStatusCode.Created, key)).GetProperty("attemptId").GetGuid();
+        await StartAsync(payer.Client, quote, System.Net.HttpStatusCode.OK, key);
+
+        Assert.Equal(1L, await fixture.CountAsync("pending_payment_attempts"));
+        Assert.Equal(1L, await fixture.CountAsync("pending_payment_attempts p", $"""
+            p.attempt_id = '{attempt:D}' AND p.account_id = '{account:D}' AND p.attempts = 0 AND NOT p.completed
+                AND p.lease_token IS NULL AND p.lease_expires_at IS NULL
+                AND p.next_attempt_at = (SELECT a.created_at + interval '30 seconds' FROM public.payment_attempts a
+                    WHERE a.attempt_id = p.attempt_id)
+            """));
+        var services = fixture.Hosts.Licensing.Services;
+        clock.Now = clock.Now.AddSeconds(30).AddTicks(-10);
+        Assert.Null(await ClaimAsync(services, clock));
+        clock.Now = clock.Now.AddTicks(10);
+        Assert.Equal(attempt, Assert.IsType<PendingPaymentLease>(await ClaimAsync(services, clock)).AttemptId);
+        await AssertRuntimeCannotQueueForeignWorkAsync(fixture, account);
+    }
+
+    /// <summary>The runtime may queue only an attempt its own transaction created on the account in scope.</summary>
+    private static async Task AssertRuntimeCannotQueueForeignWorkAsync(P0302Fixture fixture, Guid account)
+    {
+        await using var connection = new NpgsqlConnection(fixture.Hosts.Fixture.Runtime.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var command = new NpgsqlCommand("""
+            SELECT set_config('app.billing_account_id', @account, true);
+            INSERT INTO public.pending_payment_attempts (attempt_id, account_id, next_attempt_at)
+            SELECT attempt_id, account_id, now() FROM public.payment_attempts WHERE account_id = @account::uuid;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("account", account.ToString("D"));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, refused.SqlState);
+    }
+
     private static async Task ProveDatabaseAvailableAsync(P0302Fixture fixture, Guid account)
     {
         await using var connection = new NpgsqlConnection(fixture.Hosts.Fixture.Runtime.ConnectionString);

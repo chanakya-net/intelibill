@@ -299,8 +299,9 @@ The local Compose role preparation script grants the
 runtime execute permission on the payment scheduler's private routines. Refresh
 those grants after manually migrating a local database.
 
-The original payment attempt is queued in the same transaction that saves its
-operation key and provider pin. The local simulator worker claims due attempts
+The payment store queues the original payment attempt, due 30 seconds after it
+was created, in the same transaction that saves its operation key and provider
+pin. The local simulator worker claims due attempts
 with 30-second leases, performs provider reads outside SQL transactions, and
 validates the live claim when it records the result. Twelve observations with
 bounded backoff leave unresolved attempts available for an owner to check

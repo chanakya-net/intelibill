@@ -14,6 +14,12 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class P0701Tests
 {
+    /// <summary>
+    /// The last P07 migration. The schema contract and its rollback replay stop here: the trigger-removal migrations
+    /// after it are irreversible by design, so a rollback must never cross them.
+    /// </summary>
+    internal const string LastP07Migration = "20261129040000_AccessAttention";
+
     [Fact]
     public void LicenseNoticesContractV1MatchesWireVocabulariesPathsAndTimeVectors()
     {
@@ -184,7 +190,7 @@ public sealed partial class P0701Tests
             .Options;
         await using (var context = new LicensingDbContext(options))
         {
-            await context.Database.MigrateAsync();
+            await context.Database.GetService<IMigrator>().MigrateAsync(LastP07Migration);
             Assert.False(context.Database.HasPendingModelChanges());
         }
 
@@ -287,7 +293,7 @@ public sealed partial class P0701Tests
         Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
         Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
 
-        await migratorService.MigrateAsync();
+        await migratorService.MigrateAsync(LastP07Migration);
         Assert.Equal("notification_jobs", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
         Assert.Equal("billing_notice_contact_operations", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
     }
