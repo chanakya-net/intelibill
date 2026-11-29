@@ -199,7 +199,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     private protected async Task ApplyAsync(
         Binding binding, DateTimeOffset end, long revision = 1, string restriction = "Unrestricted",
         string state = "Active", DateTimeOffset? boundary = null, DateTimeOffset? suspensionEffectiveAt = null,
-        long? accountRevision = null)
+        long? accountRevision = null, string basis = "Paid", Guid? term = null)
     {
         await using var db = Open(RestrictedRuntimeRole.ConnectionStringFor(Migrator));
         var now = _clock.Now;
@@ -208,7 +208,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             : null;
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.Account, binding.Shop, binding.Request, new(accountRevision ?? revision, now, restriction, null, suspension),
-            new(revision, now, state, binding.Term, "Paid", now.AddDays(-1), end, boundary ?? end, 2, 3));
+            new(revision, now, state, term ?? binding.Term, basis, now.AddDays(-1), end, boundary ?? end, 2, 3));
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var proof = new VerifiedServiceAssertion(Guid.NewGuid(), "test-key", "test-public-key", now, now.AddMinutes(1),
             SignedServiceAssertion.Digest(body), "fixture-verified-assertion");

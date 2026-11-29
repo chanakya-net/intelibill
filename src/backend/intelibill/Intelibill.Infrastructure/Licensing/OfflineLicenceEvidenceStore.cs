@@ -129,6 +129,20 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
             .ThenBy(row => row.EventId)
             .ToListAsync(ct);
 
+    public Task<DateTimeOffset?> ReadCoverageCutoffAsync(OfflineLicenseGrant grant, CancellationToken ct) =>
+        db.Database.SqlQuery<DateTimeOffset?>($"""
+            SELECT least(public.transfer_source_cutoff({grant.ShopId}, {grant.AffiliationRequestId}), (
+                SELECT min(c.cutoff_at) FROM public.merchant_coverage_exception_cutoffs c
+                LEFT JOIN public.shop_license_states s ON s.shop_id = c.shop_id AND s.account_id = c.account_id
+                    AND s.affiliation_request_id = c.affiliation_request_id
+                LEFT JOIN public.license_grant_evidence e ON e.event_id = {grant.ShopEvidenceId}
+                    AND e.shop_id = c.shop_id AND e.account_id = c.account_id
+                WHERE c.shop_id = {grant.ShopId} AND c.account_id = {grant.AccountId}
+                    AND c.affiliation_request_id = {grant.AffiliationRequestId}
+                    AND (s.term_id = c.term_id OR (convert_from(e.payload, 'UTF8')::jsonb -> 'shop' ->> 'termId')::uuid = c.term_id)
+            )) AS "Value"
+            """).SingleAsync(ct);
+
     public async Task<ErrorOr<Success>> RetainKeyAsync(Guid shopId, string keyId, byte[] publicKey, DateTimeOffset now,
         CancellationToken ct)
     {

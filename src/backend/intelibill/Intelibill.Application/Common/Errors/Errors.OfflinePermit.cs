@@ -36,6 +36,9 @@ public static partial class Errors
         public static Error DeadlineReached(string reason) => Error.Conflict("OfflinePermit.DeadlineReached",
             "The offline permission window has already ended.", new() { ["limitingReason"] = reason });
 
+        public static Error CoverageCutoff => Error.Conflict("OfflinePermit.CoverageCutoff",
+            "This shop's licence coverage moves on before the offline permission would end. Reserve again online.");
+
         public static Error Tightened => Error.Conflict("OfflinePermit.Tightened",
             "A stricter limit now applies to the recorded offline permission. Reserve again online.");
 
