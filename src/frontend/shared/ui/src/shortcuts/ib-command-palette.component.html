@@ -7,6 +7,7 @@
       [attr.aria-label]="ariaLabel()"
       cdkTrapFocus
       [cdkTrapFocusAutoCapture]="true"
+      (keydown)="onKeydown($event)"
     >
       <div class="ib-cmdk__search">
         <svg lucideSearch [size]="18" class="shrink-0" style="color: var(--ib-muted)" />
@@ -17,12 +18,15 @@
           [value]="query()"
           [placeholder]="placeholder()"
           [attr.aria-label]="placeholder()"
+          [attr.aria-activedescendant]="
+            orderedItems().length > 0 ? 'ib-cmdk-opt-' + activeIndex() : null
+          "
           (input)="onQueryInput($event)"
-          (keydown)="onKeydown($event)"
         />
         <button
           type="button"
           class="ib-btn ib-btn--ghost ib-btn--icon"
+          data-cmdk-close="true"
           [attr.aria-label]="closeLabel()"
           (click)="registry.closePalette()"
         >
@@ -30,8 +34,8 @@
         </button>
       </div>
 
-      <div class="ib-cmdk__list" role="listbox" [attr.aria-label]="ariaLabel()">
-        @if (filteredItems().length === 0) {
+      <div #listEl class="ib-cmdk__list" role="listbox" [attr.aria-label]="ariaLabel()">
+        @if (orderedItems().length === 0) {
           <div class="ib-empty">
             <p class="ib-empty__desc">{{ emptyLabel() }}</p>
           </div>
@@ -43,9 +47,11 @@
                 type="button"
                 role="option"
                 class="ib-cmdk__item"
+                [id]="'ib-cmdk-opt-' + entry.flatIndex"
+                [attr.data-cmd-index]="entry.flatIndex"
                 [class.ib-cmdk__item--active]="entry.flatIndex === activeIndex()"
                 [attr.aria-selected]="entry.flatIndex === activeIndex()"
-                (mouseenter)="activeIndex.set(entry.flatIndex)"
+                (mousemove)="onItemPointerMove(entry.flatIndex)"
                 (click)="execute(entry.item)"
               >
                 <span class="ib-cmdk__item-main">

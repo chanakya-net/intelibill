@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   IB_THEME_STORAGE_KEY,
+  IbCommandPaletteComponent,
   IbConfirmHostComponent,
   IbConfirmService,
   IbDataTableComponent,
@@ -188,5 +189,43 @@ describe('@intelibill/ui foundation', () => {
     expect(buttons.length).toBe(2);
     buttons[1].click();
     expect(await decision).toBe(true);
+  });
+
+  it('navigates grouped IbCommandPaletteComponent items with ArrowDown/ArrowUp, scrolls, and runs Enter', async () => {
+    const registry = TestBed.inject(IbShortcutRegistryService);
+    const runSecond = vi.fn();
+    const unregister = registry.registerCommands([
+      { id: 'a1', label: 'Dashboard', group: 'Counter', run: vi.fn() },
+      { id: 'b1', label: 'Products', group: 'Stock', run: vi.fn() },
+      { id: 'a2', label: 'Sales', group: 'Counter', run: runSecond },
+    ]);
+
+    const fixture = TestBed.createComponent(IbCommandPaletteComponent);
+    fixture.componentRef.setInput('ariaLabel', 'Command Palette');
+    registry.openPalette();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('.ib-cmdk') as HTMLElement;
+    const options = Array.from(dialog.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(options.map((el) => el.textContent?.trim())).toEqual(['Dashboard', 'Sales', 'Products']);
+    const scrollSpy = vi.fn();
+    options[1].scrollIntoView = scrollSpy;
+
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await Promise.resolve();
+    expect(fixture.componentInstance.activeIndex()).toBe(1);
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeIndex()).toBe(0);
+
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(runSecond).toHaveBeenCalledTimes(1);
+    expect(registry.paletteOpen()).toBe(false);
+
+    unregister();
   });
 });
