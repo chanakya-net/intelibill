@@ -3,10 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
 import { CoverageExceptionPageComponent } from './coverage-exception-page.component';
 import type { ApproveCoverageExceptionCommand, CoverageExceptionApproval, CoverageExceptionPreview } from './coverage-exception-api.service';
@@ -210,6 +212,18 @@ describe('CoverageExceptionPageComponent', () => {
 
     expect(el.querySelector('[data-testid="exception-pending"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="exception-sign-in"]')).not.toBeNull();
+    http.verify();
+  });
+
+  it('localizes coverage exception refusal alerts in hi-IN', async () => {
+    const { fixture, http } = mount(['licensing-manager']);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions'))
+      .flush({ code: 'Coverage.ExceptionChanged' }, { status: 409, statusText: 'Conflict' });
+    await flush(fixture);
+    const alert = fixture.nativeElement.querySelector('[data-testid="exception-error"]')?.textContent?.trim() ?? '';
+    expect(alert).toBe(hi.resolution.coverageExceptions.errors.changed);
     http.verify();
   });
 });

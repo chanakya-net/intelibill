@@ -34,6 +34,10 @@ describe('admin i18n dictionary parity', () => {
         expect(current[key].trim().length, `${code}:${key} empty`).toBeGreaterThan(0);
         expect(placeholders(current[key]), `${code}:${key} placeholders`).toEqual(placeholders(base[key]));
       }
+      expect(current['resolution.account.zoneNote'], `${code} zoneNote must name Asia/Kolkata (IST, UTC+05:30)`)
+        .toContain('Asia/Kolkata (IST, UTC+05:30)');
+      expect(current['resolution.account.zoneNote'], `${code} zoneNote must not claim every deadline ends access`)
+        .not.toMatch(/end of access|पहुँच की सटीक समाप्ति|ಪ್ರವೇಶದ ನಿಖರ ಅಂತ್ಯ|ആക്‌സസിന്റെ കൃത്യമായ അവസാന|प्रवेशाचा अचूक शेवट|యాక్సెస్ యొక్క ఖచ్చితమైన ముగింపు|অ্যাক্সেসের সঠিক সমাপ্তি|அணுகலின் துல்லியமான முடிவாகும்|ઍક્સેસનો ચોક્કસ અંત/i);
     }
   });
 });

@@ -217,7 +217,81 @@ describe('provider account access status', () => {
     expect(graceCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
     expect(graceCell?.textContent).toContain('8 मार्च 2028, 00:00:59.654321 IST');
     expect(nextCell?.querySelector('time')?.getAttribute('datetime')).toBe('2028-03-07T18:30:59.654321Z');
-    expect(page.querySelector('[data-testid="provider-zone-note"]')?.textContent).toContain('Asia/Kolkata (IST, UTC+05:30)');
+    const zoneNote = page.querySelector('[data-testid="provider-zone-note"]')?.textContent ?? '';
+    expect(zoneNote).toContain('Asia/Kolkata (IST, UTC+05:30)');
+    expect(zoneNote).toContain(hi.resolution.account.zoneNote);
+    expect(zoneNote).not.toContain('पहुँच की सटीक समाप्ति');
+  });
+
+  it('hands off keyboard focus after account-status retry succeeds or fails again, without stealing focus moved elsewhere', async () => {
+    const slow = new Subject<AccountStatus>();
+    const read = vi
+      .fn<AccountStatusApi['read']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(status()))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(slow.asObservable());
+    const { view, page, lookup } = render(read);
+    document.body.appendChild(page);
+    try {
+      lookup();
+      const firstRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      firstRetry.focus();
+      firstRetry.click();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      const secondRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      expect(document.activeElement).toBe(secondRetry);
+
+      secondRetry.click();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      expect(document.activeElement).toBe(page.querySelector('[data-testid="provider-term"] h2'));
+
+      // Slow retry where operator tabs to account input -> account input keeps focus.
+      lookup();
+      const thirdRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      thirdRetry.focus();
+      thirdRetry.click();
+      view.detectChanges();
+      const input = page.querySelector<HTMLInputElement>('#status-account')!;
+      input.focus();
+      slow.next(status());
+      slow.complete();
+      await view.whenStable();
+      view.detectChanges();
+      await view.whenStable();
+      expect(document.activeElement).toBe(input);
+    } finally {
+      page.remove();
+    }
+  });
+
+  it('localizes trial and courtesy end labels in hi-IN', () => {
+    const current = status();
+    const trial: TermStatus = { ...term, state: 'Active', basis: 'Trial', graceEndsAt: null, accessEndsAt: '2028-02-29T18:30:59.123456Z' };
+    const courtesy: TermStatus = {
+      ...term, termId: '55555555-5555-4555-8555-555555555555', state: 'Active', basis: 'Complimentary',
+      graceEndsAt: null, accessEndsAt: '2028-03-07T18:30:59.654321Z',
+    };
+    const { view, page, lookup } = render(() => of({
+      ...current,
+      items: [
+        { ...current.items[0], status: trial },
+        { ...current.items[0], status: courtesy },
+      ],
+    }));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.detectChanges();
+    lookup();
+    const termsText = [...page.querySelectorAll('[data-testid="provider-term"]')].map(el => el.textContent ?? '').join(' ');
+    expect(termsText).toContain(hi.resolution.account.trialEnds);
+    expect(termsText).toContain(hi.resolution.account.courtesyEnds);
+    expect(termsText).not.toContain('Trial ends');
+    expect(termsText).not.toContain('Courtesy access ends');
   });
 
   it('formats the billing zone whatever the browser zone is', () => {

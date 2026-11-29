@@ -639,7 +639,7 @@
       "loading": "Loading access status…",
       "missing": "No access status exists for that account.",
       "unavailable": "Access status could not be verified right now. This is not an expiry; try again.",
-      "zoneNote": "Times are Asia/Kolkata (IST, UTC+05:30); each deadline is the exact end of access.",
+      "zoneNote": "All times are shown in Asia/Kolkata (IST, UTC+05:30) at the exact recorded instant.",
       "evaluatedAt": "Evaluated at",
       "paidThrough": "Paid through",
       "graceEnds": "Grace ends",
@@ -654,7 +654,44 @@
       "linkedDenied": "Your current provider grant does not permit inspecting this linked attention item.",
       "linkedSession": "Your provider session ended before this linked attention item could be revalidated. Sign in again.",
       "linkedUnavailable": "Linked attention context could not be revalidated right now.",
-      "linkedOwnerGuidance": "Awaiting merchant billing owner selection or payment resolution before capacity changes take effect."
+      "linkedOwnerGuidance": "Awaiting merchant billing owner selection or payment resolution before capacity changes take effect.",
+      "accessBasis": "Access basis",
+      "starts": "Starts",
+      "courtesyStarts": "Courtesy access starts",
+      "courtesyEnds": "Courtesy access ends",
+      "trialStarts": "Trial starts",
+      "trialEnds": "Trial ends",
+      "payment": "Payment",
+      "paymentComplimentary": "None recorded (complimentary)",
+      "paymentTrial": "None recorded (trial)",
+      "includedCapacity": "Included capacity",
+      "purchasedCapacity": "Purchased capacity",
+      "membersPerShop": "Members per shop",
+      "subscriptionPrice": "Subscription price",
+      "basisNotRecorded": "Basis not recorded",
+      "evidenceIncomplete": "Some subscription facts are not recorded; no grace is assumed.",
+      "evidenceNeedsReview": "The recorded facts disagree and need review; no basis or grace is assumed.",
+      "closureUnavailable": "Shop closure status is temporarily unavailable.",
+      "syncUnavailable": "Entitlement delivery to devices is not available yet.",
+      "shopSyncUnavailable": "Entitlement synchronization is unavailable for this shop.",
+      "noTerms": "This account has no subscription terms.",
+      "states": {
+        "PendingActivation": "Not yet active",
+        "Scheduled": "Scheduled",
+        "Active": "Active",
+        "Grace": "In grace period",
+        "Expired": "Expired",
+        "Suspended": "Suspended",
+        "EvidenceIncomplete": "Facts incomplete",
+        "NeedsReview": "Needs review"
+      },
+      "bases": {
+        "Paid": "Paid subscription",
+        "Trial": "Trial",
+        "Complimentary": "Courtesy access",
+        "Temporary": "Temporary access",
+        "Transition": "Transition access"
+      }
     },
     "recovery": {
       "title": "Review administrator recovery",
@@ -686,6 +723,29 @@
         "Admin.AccessDenied": "You cannot review administrator recovery.",
         "Admin.Throttled": "Too many attempts. Try again later.",
         "Admin.RequestRejected": "This request expired. Reload the page and try again."
+      },
+      "issuedLead": "Every session of {{email}} has ended and their authenticator was removed. Hand this one-use reset code to them over the channel you verified. It expires",
+      "issuedTail": "and works only with their own password.",
+      "resetCodeLabel": "Reset code",
+      "oneTimeWarning": "This is the only time the code is shown. It is never stored in audit history.",
+      "formWarning": "Use this only after verifying the person out of band. The administrator's devices are signed out immediately, and they must enroll a new authenticator before any provider access returns.",
+      "fields": {
+        "email": "Administrator email",
+        "reason": "Reason",
+        "verification": "How you verified the person",
+        "evidenceReference": "Evidence reference",
+        "evidenceHint": "A ticket or case reference such as SEC-2026-0412. No names, emails or notes.",
+        "confirmCheck": "I verified this person out of band and reviewed this reset."
+      },
+      "reasons": {
+        "authenticatorLost": "Authenticator lost",
+        "recoveryCodesLost": "Recovery codes lost",
+        "suspectedCompromise": "Suspected compromise"
+      },
+      "verifications": {
+        "videoCall": "Video call",
+        "inPerson": "In person",
+        "verifiedCallback": "Call back on a verified number"
       }
     },
     "documents": {
@@ -732,7 +792,44 @@
         "BillingDocument.PredecessorNotFound": "The invoice version to supersede was not found for this order.",
         "BillingDocument.AlreadyAttached": "An accounting invoice already exists for this order.",
         "BillingDocument.PredecessorStale": "A newer invoice version already exists. Review the current invoice again.",
-        "BillingDocument.PreviewStale": "Review the order and invoice again before attaching."
+        "BillingDocument.PreviewStale": "Review the order and invoice again before attaching.",
+        "invalidFileName": "Select a PDF with a valid file name.",
+        "missingMetadata": "Enter the issuer, issuing reference and issue date.",
+        "missingReason": "Enter a correction reason (1 to 400 characters)."
+      },
+      "issueCorrectionHeading": "Issue corrective invoice",
+      "supersedingSummary": "Superseding current version {{version}} · {{reference}}",
+      "correctionPreviewHeading": "Correction preview",
+      "previewHeading": "Invoice metadata preview",
+      "versionNumber": "Version {{version}}",
+      "attachedVersion": "Attached accounting invoice · Version {{version}}",
+      "confirmAttach": "I confirm this invoice and its metadata belong to the displayed account and order.",
+      "confirmCorrection": "I confirm this corrective invoice supersedes version {{version}} for the displayed account and order.",
+      "pendingSupersedes": "Supersedes version {{version}} ({{reference}}) · {{reason}}",
+      "operation": "Operation",
+      "cleanupPending": "Local draft cleanup pending for operation",
+      "fields": {
+        "invoicePdf": "Invoice PDF (up to 10 MiB)",
+        "correctivePdf": "Corrective PDF (up to 10 MiB)",
+        "issuerName": "Issuer name",
+        "issuerReference": "Issuing reference",
+        "issuedOn": "Issue date",
+        "correctionReason": "Correction reason (finance only)",
+        "correctionReasonLabel": "Correction reason",
+        "outgoingVersion": "Outgoing version",
+        "supersedes": "Supersedes",
+        "pdf": "PDF",
+        "issuer": "Issuer",
+        "version": "Version",
+        "sha256": "SHA-256",
+        "bytes": "{{count}} bytes"
+      },
+      "orderFields": {
+        "account": "Billing account",
+        "orderId": "Order ID",
+        "plan": "Plan",
+        "total": "Order total",
+        "confirmations": "Payment confirmations"
       }
     },
     "payments": {
@@ -751,7 +848,42 @@
         "referenceConflict": "This reference has already been recorded.",
         "rejected": "Check the complete frozen amount and receipt evidence, then preview again.",
         "cleanupFailed": "Saved confirmation could not be cleared. Check the original key.",
-        "unavailable": "Could not load or save this payment. Check browser storage and try again."
+        "unavailable": "Could not load or save this payment. Check browser storage and try again.",
+        "invalidReceivedAt": "Enter a valid receipt date and time in IST.",
+        "checkExisting": "Check the existing confirmation.",
+        "changedInOtherTab": "The receipt changed in another tab. Load a fresh preview."
+      },
+      "receiptResult": "{{source}} payment {{payment}} · {{fulfilment}}",
+      "orderAccess": "Access · {{access}}",
+      "routingAvailable": "Original configuration available for recovery.",
+      "routingBlocker": "Historical configuration needs review · {{blocker}}. Restore the original configuration; do not replace the charge.",
+      "manualUnavailable": "Manual confirmation is unavailable for this environment.",
+      "confirmHeading": "Confirm the full receipt",
+      "confirmAttestation": "I verified one full receipt against the receiving account evidence.",
+      "confirmAction": "Confirm verified receipt",
+      "previewAction": "Preview full receipt",
+      "sources": {
+        "Manual": "Manual",
+        "Online": "Online"
+      },
+      "paymentStates": {
+        "Verified": "Verified",
+        "PendingVerification": "Pending verification",
+        "AwaitingPayment": "Awaiting payment",
+        "NotStarted": "Not started",
+        "Failed": "Failed"
+      },
+      "fulfilmentStates": {
+        "Fulfilled": "Fulfilled",
+        "Pending": "Pending",
+        "NeedsReview": "Needs review",
+        "NotFulfilled": "Not fulfilled"
+      },
+      "accessStates": {
+        "Applying": "Applying",
+        "Applied": "Applied",
+        "NeedsReview": "Needs review",
+        "NotApplicable": "Not applicable"
       }
     },
     "paymentReview": {
@@ -766,6 +898,41 @@
         "declined": "The decision was declined. Review the refreshed case before submitting.",
         "cleanupFailed": "The saved decision could not be refreshed. Reload the case.",
         "unavailable": "Payment review is unavailable. Refresh the case to try again."
+      },
+      "empty": "No payment cases found.",
+      "awaitingDecision": "Awaiting decision",
+      "checkOriginal": "Check original decision",
+      "retryOriginal": "Retry original decision",
+      "recordDecision": "Record finance decision",
+      "refreshCase": "Refresh case",
+      "recoveryPending": "Recovery pending · {{blocker}}",
+      "decisionLabel": "Decision",
+      "chooseDecision": "Choose a decision",
+      "reasonLabel": "Reason",
+      "evidenceLabel": "Evidence reference",
+      "actions": {
+        "RecordNoAccessDecision": "Record no-access decision",
+        "ReferForRefundReview": "Refer for refund review",
+        "RecoverAcceptedTerms": "Recover original accepted terms"
+      },
+      "labels": {
+        "ReceivingPinMismatch": "Receiving account, environment or order mismatch",
+        "CurrencyMismatch": "Currency mismatch",
+        "Underpayment": "Underpayment",
+        "Overpayment": "Overpayment",
+        "DuplicateFunds": "Duplicate funds",
+        "ReservationExpired": "Capacity reservation expired",
+        "ReservationChanged": "Reserved capacity changed before application",
+        "SourceChanged": "Subscription capacity changed",
+        "ReservationBusy": "Another capacity reservation was active",
+        "CoverageChanged": "Coverage revision changed",
+        "TermUnavailable": "Accepted period unavailable",
+        "CaptureTimeUnproven": "Capture timing unavailable",
+        "RestorationPending": "Access restoration pending",
+        "AcceptedTermsUnavailable": "Accepted terms unavailable",
+        "RefundReviewPending": "Referred for refund review",
+        "NoAccessDecisionRecorded": "No-access decision recorded",
+        "AcceptedTermsRecovered": "Original accepted terms recovered"
       }
     },
     "refunds": {
@@ -777,14 +944,96 @@
       "pendingHeading": "Approval sent — outcome not confirmed",
       "checkApproval": "Check original approval",
       "retryApproval": "Retry original approval",
-      "receiptHeading": "Original approval receipt"
+      "receiptHeading": "Original approval receipt",
+      "continueMfa": "to continue with this refund request.",
+      "pendingNote": "This exact approval is saved on this device. Check it or retry it; a different approval cannot be started.",
+      "alreadyDecided": "This refund request already has a decision ({{outcome}}). It cannot be approved again.",
+      "previewAction": "Preview impact",
+      "approveAction": "Approve refund",
+      "confirmAttestation": "I reviewed this amount and this named access impact.",
+      "remainingRefundable": "Remaining refundable: {{amount}}.",
+      "approvedAmount": "Approved amount",
+      "confirmedAmount": "Confirmed amount",
+      "errors": {
+        "releaseFailed": "The saved approval could not be released. Reload this request.",
+        "recentMfa": "Sign in with MFA again to continue. The reviewed approval is kept.",
+        "accessDenied": "Billing access is required to approve refunds.",
+        "operationNotFound": "No approval is recorded under this key yet. The original key is kept: retry the exact approval or check again.",
+        "unknownOutcome": "The approval outcome is unknown. Check or retry the original approval; a new key is never created.",
+        "notRecorded": "The approval was not recorded: {{reason}}. Review the current preview and approve again.",
+        "notAvailable": "Not available: {{reason}}.",
+        "unavailable": "Refund approval is unavailable. Reload this request to try again."
+      },
+      "reasons": {
+        "PreviewStale": "the payment or its access changed after the preview",
+        "AmountExceedsRemaining": "the amount exceeds the request or what remains refundable on the verified payment",
+        "AccessTreatmentUnavailable": "this access treatment cannot apply to the payment’s current term at that instant",
+        "ApprovalInvalid": "the amount, reason or access treatment is incomplete",
+        "AlreadyDecided": "this refund request already has a decision",
+        "RequestNotFound": "this refund request is unavailable"
+      },
+      "outcomes": {
+        "Requested": "Requested",
+        "Pending": "Pending provider",
+        "Confirmed": "Refund confirmed",
+        "Failed": "Refund failed",
+        "Unknown": "Outcome unknown",
+        "Reserved": "Reserved",
+        "Manual": "Manual follow-up",
+        "Historical": "Historical approval",
+        "BelowProviderMinimum": "Reserved — below provider minimum",
+        "ProviderRefundUnsupported": "Reserved — provider unsupported",
+        "LiveDispatchDisabled": "Reserved — live dispatch disabled",
+        "OriginalAdapterUnavailable": "Reserved — credentials unavailable"
+      },
+      "providerStates": {
+        "Reserved": "Reserved",
+        "Pending": "Pending provider",
+        "Manual": "Manual follow-up",
+        "Historical": "Historical approval",
+        "Confirmed": "Confirmed",
+        "Failed": "Failed",
+        "Unknown": "Unknown"
+      },
+      "accessDispositions": {
+        "AwaitingConfirmation": "Awaiting confirmation",
+        "NeedsReview": "Finance review required",
+        "Applied": "Applied"
+      }
     },
     "restrictions": {
       "title": "Operational restrictions",
       "denied": "Your provider account does not have access to operational restrictions.",
       "previewImpact": "Preview impact",
       "retrySaved": "Retry saved request",
-      "refreshSaved": "Refresh saved restrictions"
+      "refreshSaved": "Refresh saved restrictions",
+      "alreadySuspended": "This scope already has a saved suspension.",
+      "applyAction": "Apply suspension",
+      "previewRelease": "Preview release",
+      "confirmRelease": "Confirm release",
+      "releaseHeading": "Access after release",
+      "pendingRelease": "Saved request awaiting confirmation for release of suspension {{id}}.",
+      "pendingAccount": "Saved request awaiting confirmation for Entire billing account {{account}}. {{mode}} suspension · {{effective}}",
+      "pendingShop": "Saved request awaiting confirmation for Shop {{shop}}. {{mode}} suspension · {{effective}}",
+      "applyImmediately": "Apply immediately",
+      "propagation": {
+        "Pending": "Pending merchant acknowledgement",
+        "Acknowledged": "Acknowledged by merchant service",
+        "NeedsReview": "Delivery needs review",
+        "NoShops": "Saved for future affiliated shops"
+      },
+      "errors": {
+        "scopeRequired": "Select account scope or enter the shop ID for shop scope.",
+        "formIncomplete": "Complete the mode, customer explanation, internal reason and review reference. Check the effective time.",
+        "accountInvalid": "Enter a valid billing account ID.",
+        "recentMfa": "Sign in again with MFA to change a suspension.",
+        "versionConflict": "The scope or its impact changed. Preview it again.",
+        "notFound": "The account or selected shop could not be found.",
+        "invalidRelease": "Enter a reason and confirm a current release preview.",
+        "invalid": "Check the details and choose an effective time in the future or apply immediately.",
+        "unconfirmed": "The save outcome is unconfirmed. Retry the saved request.",
+        "unavailable": "The request could not be completed. Try again."
+      }
     },
     "coverageExceptions": {
       "title": "Early coverage-replacement review",
@@ -793,13 +1042,67 @@
       "refresh": "Refresh",
       "pendingHeading": "Approval in progress or outcome unknown",
       "checkSaved": "Check saved approval",
-      "retryOriginal": "Retry with original key"
+      "retryOriginal": "Retry with original key",
+      "signInMfa": "Sign in again with MFA",
+      "reviewReasonLabel": "Licensing Manager review reason (required)",
+      "approveAction": "Approve early replacement",
+      "recordedHeading": "Recorded approval",
+      "confirmCourtesy": "I confirm the named shops, remaining paid access allocation, observed and unknown disconnected offline device permissions, and explicit separate complimentary courtesy bridge.",
+      "confirmWait": "I confirm the named shops, remaining paid access allocation, observed and unknown disconnected offline device permissions, and explicit wait-until-cutover treatment.",
+      "activation": {
+        "Acknowledged": "Acknowledged by merchant service",
+        "Applying": "Applying (awaiting signed merchant acknowledgement)",
+        "Waiting": "Waiting for cutover boundary",
+        "TermEnded": "Window ended",
+        "NotApplicable": "Not applicable",
+        "NeedsReview": "Needs review"
+      },
+      "states": {
+        "ReadyForReview": "Ready for review",
+        "Preparing": "Preparing",
+        "Consuming": "Consuming",
+        "Applied": "Applied",
+        "Refused": "Refused",
+        "Aborted": "Aborted"
+      },
+      "errors": {
+        "accountInvalid": "Enter a valid billing account UUID.",
+        "recentMfa": "Recent MFA verification is required before approving or checking this exception. Your original operation key is preserved.",
+        "denied": "Only a Licensing Manager can review or approve early coverage-replacement exceptions.",
+        "changed": "The exception, consents, or account state changed since preview. Refresh and review again.",
+        "consentsRequired": "This exception is no longer ready for approval. Review the current consent and permit status.",
+        "payloadMismatch": "This operation key was already used with different approval details.",
+        "notFoundPending": "No saved approval was found for this key yet. Your original key is kept so you can retry safely.",
+        "notFound": "No matching coverage-replacement exception was found for this account.",
+        "unknownOutcome": "The approval outcome is unknown. Check the saved approval or retry using the preserved original key.",
+        "unavailable": "Coverage-replacement review is temporarily unavailable. Try again."
+      }
     },
     "coverageTransfers": {
       "title": "Review coverage transfers",
       "denied": "Licensing Manager access is required.",
       "checkSaved": "Check saved decision",
-      "retryOriginal": "Retry same decision"
+      "retryOriginal": "Retry same decision",
+      "reasonLabel": "Approval reason",
+      "confirmAttestation": "I confirm the allocation, permit limits, unknown queues and original-account document ownership.",
+      "approveAction": "Approve transfer",
+      "savedApproval": "Saved approval",
+      "reviewRequired": "Review required",
+      "states": {
+        "Applied": "Applied",
+        "NeedsReview": "Needs review",
+        "Preparing": "Preparing",
+        "Consuming": "Consuming",
+        "Refused": "Refused",
+        "Aborted": "Aborted"
+      },
+      "errors": {
+        "loadFailed": "Transfer review could not be loaded.",
+        "listFailed": "Transfer requests could not be listed.",
+        "recentMfa": "Sign in again with MFA to check this decision.",
+        "changed": "The transfer terms changed. Check the saved decision before reviewing a new proposal.",
+        "unconfirmed": "Outcome unconfirmed. Check the saved decision or retry the same operation."
+      }
     }
   }
 }

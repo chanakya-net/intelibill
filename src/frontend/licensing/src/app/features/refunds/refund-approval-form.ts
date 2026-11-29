@@ -1,4 +1,8 @@
-import type { RefundTreatment } from './refund-approval-api.service';
+import type { RefundIntakeItem } from '../payments/refunds/refund-intake-api.service';
+import {
+  sameAccess, sameInstant, type ApproveRefundCommand, type RefundApprovalPreview,
+  type RefundApprovalReceipt, type RefundTreatment,
+} from './refund-approval-api.service';
 
 export const TREATMENT_CHOICES: readonly { readonly value: RefundTreatment; readonly label: string; readonly detail: string }[] = [
   { value: 'Preserve', label: 'Preserve access',
@@ -40,6 +44,35 @@ export function effectiveInstant(value: string): string | null {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
 
+const reasonKeys: Readonly<Record<string, string>> = {
+  'Refund.PreviewStale': 'resolution.refunds.reasons.PreviewStale',
+  'Refund.AmountExceedsRemaining': 'resolution.refunds.reasons.AmountExceedsRemaining',
+  'Refund.AccessTreatmentUnavailable': 'resolution.refunds.reasons.AccessTreatmentUnavailable',
+  'Refund.ApprovalInvalid': 'resolution.refunds.reasons.ApprovalInvalid',
+  'Refund.AlreadyDecided': 'resolution.refunds.reasons.AlreadyDecided',
+  'Refund.RequestNotFound': 'resolution.refunds.reasons.RequestNotFound',
+};
+
+export interface RefundRefusalKey {
+  readonly key: string;
+  readonly reasonKey?: string;
+}
+
+export function refusalDescriptor(code: string | null, stillPending: boolean, wasPending: boolean): RefundRefusalKey {
+  if (code === 'ManualPayment.RecentMfaRequired') return { key: 'resolution.refunds.errors.recentMfa' };
+  if (code === 'ManualPayment.AccessDenied') return { key: 'resolution.refunds.errors.accessDenied' };
+  if (stillPending) {
+    return {
+      key: code === 'Refund.OperationNotFound'
+        ? 'resolution.refunds.errors.operationNotFound'
+        : 'resolution.refunds.errors.unknownOutcome',
+    };
+  }
+  const reasonKey = code ? reasonKeys[code] : undefined;
+  if (wasPending && reasonKey) return { key: 'resolution.refunds.errors.notRecorded', reasonKey };
+  return reasonKey ? { key: 'resolution.refunds.errors.notAvailable', reasonKey } : { key: 'resolution.refunds.errors.unavailable' };
+}
+
 export function refusalMessage(code: string | null, stillPending: boolean, wasPending: boolean): string {
   if (code === 'ManualPayment.RecentMfaRequired') return 'Sign in with MFA again to continue. The reviewed approval is kept.';
   if (code === 'ManualPayment.AccessDenied') return 'Billing access is required to approve refunds.';
@@ -49,4 +82,50 @@ export function refusalMessage(code: string | null, stillPending: boolean, wasPe
   const reason = code ? reasons[code] : undefined;
   if (wasPending && reason) return `The approval was not recorded: ${reason}. Review the current preview and approve again.`;
   return reason ? `Not available: ${reason}.` : 'Refund approval is unavailable. Reload this request to try again.';
+}
+
+export function refundOutcomeKey(item: RefundIntakeItem): string {
+  const code = item.providerState === 'Reserved' && item.observationReason
+    ? item.observationReason
+    : (item.providerState ?? item.status);
+  return `resolution.refunds.outcomes.${code}`;
+}
+
+export function refundApprovedAmountKey(item: RefundIntakeItem): string {
+  return item.providerState === 'Confirmed' || item.status === 'Confirmed'
+    ? 'resolution.refunds.confirmedAmount'
+    : 'resolution.refunds.approvedAmount';
+}
+
+export function assertMatchingRefundPreview(
+  preview: RefundApprovalPreview,
+  item: RefundIntakeItem | null,
+): void {
+  if (!item || preview.orderId !== item.orderId || preview.confirmationId !== item.confirmationId ||
+    preview.verifiedAmountPaise !== item.paymentAmountPaise || preview.requestedAmountPaise !== item.amountPaise) {
+    throw new Error('Unexpected payment in refund preview');
+  }
+}
+
+export function assertMatchingRefundReceipt(
+  result: RefundApprovalReceipt,
+  command: ApproveRefundCommand,
+  item: RefundIntakeItem | null,
+  adminId: string,
+): void {
+  const payment = command.reviewedPayment;
+  if (result.orderId !== (payment?.orderId ?? item?.orderId) ||
+    result.confirmationId !== (payment?.confirmationId ?? item?.confirmationId) ||
+    result.verifiedAmountPaise !== (payment?.verifiedAmountPaise ?? item?.paymentAmountPaise) ||
+    result.requestedAmountPaise !== (payment?.requestedAmountPaise ?? item?.amountPaise) ||
+    (payment && result.remainingBeforePaise !== payment.remainingAmountPaise) ||
+    (command.reviewedAccess && !sameAccess(result.access, command.reviewedAccess)) ||
+    !sameInstant(result.access.effectiveAt, command.effectiveAt) ||
+    result.reason !== command.reason || result.receiptVersion !== command.expectedVersion + 1) {
+    throw new Error('Unexpected reviewed refund receipt');
+  }
+  if (result.operationKey !== command.operationKey || result.adminId !== adminId
+    || result.approvedAmountPaise !== command.amountPaise || result.access.treatment !== command.treatment) {
+    throw new Error('Unexpected refund approval identity');
+  }
 }

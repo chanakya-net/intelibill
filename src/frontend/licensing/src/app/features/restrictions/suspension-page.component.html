@@ -50,12 +50,20 @@
         @if (pending(); as draft) {
           <div class="adm-subcard restriction-pending">
             <p class="adm-callout adm-callout--warn" role="status" data-testid="pending-suspension">
-              Saved request awaiting confirmation for
               @if (draft.restrictionId !== undefined) {
-                release of suspension {{ draft.restrictionId }}.
+                {{ 'resolution.restrictions.pendingRelease' | transloco: { id: draft.restrictionId } }}
+              } @else if (draft.command.scope === 'Account') {
+                {{ 'resolution.restrictions.pendingAccount' | transloco: {
+                  account: draft.accountId,
+                  mode: draft.command.mode,
+                  effective: draft.command.effectiveAt ? format(draft.command.effectiveAt) : ('resolution.restrictions.applyImmediately' | transloco)
+                } }}
               } @else {
-                {{ draft.command.scope === 'Account' ? 'Entire billing account ' + draft.accountId : 'Shop ' + draft.command.shopId }}.
-                {{ draft.command.mode }} suspension · {{ draft.command.effectiveAt ? format(draft.command.effectiveAt) : 'Apply immediately' }}
+                {{ 'resolution.restrictions.pendingShop' | transloco: {
+                  shop: draft.command.shopId,
+                  mode: draft.command.mode,
+                  effective: draft.command.effectiveAt ? format(draft.command.effectiveAt) : ('resolution.restrictions.applyImmediately' | transloco)
+                } }}
               }
             </p>
             <div class="adm-actions">
@@ -86,7 +94,7 @@
           </section>
 
           @if (preview.alreadySuspended) {
-            <p class="adm-callout adm-callout--warn" role="status">This scope already has a saved suspension.</p>
+            <p class="adm-callout adm-callout--warn" role="status">{{ 'resolution.restrictions.alreadySuspended' | transloco }}</p>
           } @else {
             <div class="ib-form-section">
               <div class="adm-grid-2">
@@ -124,13 +132,13 @@
                 <input id="restriction-reference" formControlName="reviewReference" maxlength="120" placeholder="CASE-878" />
               </div>
               <div class="adm-actions">
-                <button pButton severity="danger" type="submit" [disabled]="busy() || !!pending()">Apply suspension</button>
+                <button pButton severity="danger" type="submit" [disabled]="busy() || !!pending()">{{ 'resolution.restrictions.applyAction' | transloco }}</button>
               </div>
             </div>
           }
         }
       }
-      @if (error(); as message) { <p class="ib-error-banner" role="alert">{{ message }}</p> }
+      @if (error(); as messageKey) { <p class="ib-error-banner" role="alert">{{ messageKey | transloco }}</p> }
     </form>
 
     <section class="ib-panel restriction-saved" aria-labelledby="restriction-saved">
@@ -152,7 +160,7 @@
               [class.adm-pill--warn]="restriction.propagation === 'Pending'"
               [class.adm-pill--danger]="restriction.propagation !== 'Acknowledged' && restriction.propagation !== 'Pending'"
               role="status"
-            ><strong>{{ labels[restriction.propagation] }}</strong></p>
+            ><strong>{{ propagationLabel(restriction.propagation) }}</strong></p>
           </div>
           <p class="adm-panel-sub">Saved {{ format(restriction.recordedAt) }} · Effective {{ format(restriction.effectiveAt) }}</p>
           <p class="restriction-explanation">{{ restriction.customerExplanation }}</p>
@@ -160,7 +168,7 @@
           <ul class="restriction-shops">
             @for (shop of restriction.shops; track shop.shopId) {
               <li>
-                {{ shop.shopName }} · {{ labels[shop.status] }}
+                {{ shop.shopName }} · {{ propagationLabel(shop.status) }}
                 @if (shop.accountRevision !== null && shop.shopRevision !== null) {
                   · Account revision {{ shop.accountRevision }}, shop revision {{ shop.shopRevision }}
                 }
@@ -178,11 +186,11 @@
                   [class.adm-pill--warn]="release.propagation === 'Pending'"
                   role="status"
                   data-testid="release-propagation"
-                >{{ labels[release.propagation] }}</p>
+                >{{ propagationLabel(release.propagation) }}</p>
               </div>
               <ul class="restriction-shops">
                 @for (shop of release.shops; track shop.shopId) {
-                  <li>{{ shop.shopName }} · {{ labels[shop.status] }}
+                  <li>{{ shop.shopName }} · {{ propagationLabel(shop.status) }}
                     @if (shop.accountRevision !== null && shop.shopRevision !== null) {
                       · Account revision {{ shop.accountRevision }}, shop revision {{ shop.shopRevision }}
                     }
@@ -192,12 +200,12 @@
             </div>
           } @else if (canSuspend()) {
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy() || !!pending()" (click)="previewRelease(restriction)">Preview release</button>
+              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy() || !!pending()" (click)="previewRelease(restriction)">{{ 'resolution.restrictions.previewRelease' | transloco }}</button>
             </div>
             @if (releaseImpact(); as preview) {
               @if (preview.restrictionId === restriction.id) {
                 <section class="ib-form-section restriction-release" aria-labelledby="release-impact">
-                  <h4 id="release-impact">Access after release</h4>
+                  <h4 id="release-impact">{{ 'resolution.restrictions.releaseHeading' | transloco }}</h4>
                   <p class="adm-panel-sub">Existing subscription deadlines still apply.</p>
                   <ul class="restriction-shops">
                     @for (shop of preview.shops; track shop.shopId) {
@@ -220,7 +228,7 @@
                   </div>
                   <div class="adm-actions">
                     <button pButton type="button" [disabled]="busy() || !!pending() || releaseReason.invalid"
-                      (click)="confirmRelease()">Confirm release</button>
+                      (click)="confirmRelease()">{{ 'resolution.restrictions.confirmRelease' | transloco }}</button>
                   </div>
                 </section>
               }

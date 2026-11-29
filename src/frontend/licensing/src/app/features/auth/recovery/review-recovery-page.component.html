@@ -15,39 +15,39 @@
       </p>
     }
     @case ('invalid') {
-      <p class="ib-error-banner" role="alert" data-testid="linked-recovery-invalid">
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-recovery-invalid">
         {{ 'resolution.recovery.invalid' | transloco }}
       </p>
     }
     @case ('denied') {
-      <p class="ib-error-banner" role="alert" data-testid="linked-recovery-denied">
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-recovery-denied">
         {{ 'resolution.recovery.denied' | transloco }}
       </p>
     }
     @case ('session') {
-      <p class="ib-error-banner" role="alert" data-testid="linked-recovery-session">
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-recovery-session">
         {{ 'resolution.common.sessionEnded' | transloco }}
       </p>
     }
     @case ('resolved') {
-      <p class="adm-callout adm-callout--info" role="status" data-testid="linked-recovery-resolved">
+      <p class="adm-callout adm-callout--info" role="status" tabindex="-1" data-testid="linked-recovery-resolved">
         {{ 'resolution.recovery.resolved' | transloco }}
       </p>
     }
     @case ('unavailable') {
       <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-recovery-unavailable">
         {{ 'resolution.recovery.unavailable' | transloco }}
-        <button pButton type="button" class="p-button-sm" data-testid="linked-recovery-retry" (click)="retryLinkedRecovery()">
+        <button #linkedRetry pButton type="button" class="p-button-sm" data-testid="linked-recovery-retry" (click)="retryLinkedRecovery(linkedRetry)">
           {{ 'resolution.common.retry' | transloco }}
         </button>
       </div>
     }
     @case ('open') {
       @if (linkedRecovery(); as item) {
-        <section class="ib-panel" aria-labelledby="linked-recovery-heading" data-testid="linked-recovery-card">
+        <section class="ib-panel" aria-labelledby="linked-recovery-heading" aria-live="polite" data-testid="linked-recovery-card">
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
-              <h2 id="linked-recovery-heading" class="ib-panel__title">{{ 'resolution.recovery.openHeading' | transloco }}</h2>
+              <h2 id="linked-recovery-heading" tabindex="-1" class="ib-panel__title">{{ 'resolution.recovery.openHeading' | transloco }}</h2>
               <p class="adm-panel-sub">
                 {{ 'resolution.recovery.openSubtitle' | transloco }}
               </p>
@@ -87,61 +87,59 @@
         </div>
         <span class="adm-pill adm-pill--success">{{ 'resolution.recovery.codeReady' | transloco }}</span>
       </div>
-      <p class="adm-callout adm-callout--success" role="status">
-        Every session of {{ reset.email }} has ended and their authenticator was removed.
-        Hand this one-use reset code to them over the channel you verified. It expires
+      <p class="adm-callout adm-callout--success" role="status" data-testid="reset-issued-status">
+        {{ 'resolution.recovery.issuedLead' | transloco: { email: reset.email } }}
         <ib-zoned-instant [value]="reset.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
         (<ib-zoned-instant [value]="reset.expiresAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
-        and works only with their own password.
+        {{ 'resolution.recovery.issuedTail' | transloco }}
       </p>
       <div class="adm-field">
-        <span class="ib-section-label">Reset code</span>
+        <span class="ib-section-label">{{ 'resolution.recovery.resetCodeLabel' | transloco }}</span>
         <code class="adm-code-box" data-testid="reset-code">{{ reset.resetToken }}</code>
       </div>
       <p class="adm-callout adm-callout--warn">
-        This is the only time the code is shown. It is never stored in audit history.
+        {{ 'resolution.recovery.oneTimeWarning' | transloco }}
       </p>
       <div class="adm-actions">
         <button pButton type="button" (click)="done()">{{ 'resolution.recovery.handedOver' | transloco }}</button>
       </div>
     } @else {
       <p class="adm-callout adm-callout--warn">
-        Use this only after verifying the person out of band. The administrator's devices are signed out
-        immediately, and they must enroll a new authenticator before any provider access returns.
+        {{ 'resolution.recovery.formWarning' | transloco }}
       </p>
       <form #form class="ib-form-section" (submit)="submit($event, form)">
         <div class="adm-field">
-          <label for="review-email">Administrator email</label>
+          <label for="review-email">{{ 'resolution.recovery.fields.email' | transloco }}</label>
           <input id="review-email" name="email" type="email" autocomplete="off" maxlength="254" required spellcheck="false" />
         </div>
         <div class="adm-grid-2">
           <div class="adm-field">
-            <label for="review-reason">Reason</label>
+            <label for="review-reason">{{ 'resolution.recovery.fields.reason' | transloco }}</label>
             <select id="review-reason" name="reason" required>
-              <option value="authenticator-lost">Authenticator lost</option>
-              <option value="recovery-codes-lost">Recovery codes lost</option>
-              <option value="suspected-compromise">Suspected compromise</option>
+              <option value="authenticator-lost">{{ 'resolution.recovery.reasons.authenticatorLost' | transloco }}</option>
+              <option value="recovery-codes-lost">{{ 'resolution.recovery.reasons.recoveryCodesLost' | transloco }}</option>
+              <option value="suspected-compromise">{{ 'resolution.recovery.reasons.suspectedCompromise' | transloco }}</option>
             </select>
           </div>
           <div class="adm-field">
-            <label for="review-verification">How you verified the person</label>
+            <label for="review-verification">{{ 'resolution.recovery.fields.verification' | transloco }}</label>
             <select id="review-verification" name="verification" required>
-              <option value="video-call">Video call</option>
-              <option value="in-person">In person</option>
-              <option value="verified-callback">Call back on a verified number</option>
+              <option value="video-call">{{ 'resolution.recovery.verifications.videoCall' | transloco }}</option>
+              <option value="in-person">{{ 'resolution.recovery.verifications.inPerson' | transloco }}</option>
+              <option value="verified-callback">{{ 'resolution.recovery.verifications.verifiedCallback' | transloco }}</option>
             </select>
           </div>
         </div>
         <div class="adm-field">
-          <label for="review-evidence">Evidence reference</label>
+          <label for="review-evidence">{{ 'resolution.recovery.fields.evidenceReference' | transloco }}</label>
           <input id="review-evidence" name="evidenceReference" type="text" autocomplete="off" spellcheck="false"
             minlength="3" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9._:#\/\-]{2,63}" required
             aria-describedby="review-evidence-hint" placeholder="SEC-2026-0412" />
-          <p class="adm-field__hint" id="review-evidence-hint">A ticket or case reference such as SEC-2026-0412. No names, emails or notes.</p>
+          <p class="adm-field__hint" id="review-evidence-hint">{{ 'resolution.recovery.fields.evidenceHint' | transloco }}</p>
         </div>
         <label class="adm-choice-card">
           <input name="confirmed" type="checkbox" required />
-          <span>I verified this person out of band and reviewed this reset.</span>
+          <span>{{ 'resolution.recovery.fields.confirmCheck' | transloco }}</span>
         </label>
         <div class="adm-actions">
           <button pButton severity="danger" type="submit" [disabled]="busy()">{{ 'resolution.recovery.submit' | transloco }}</button>

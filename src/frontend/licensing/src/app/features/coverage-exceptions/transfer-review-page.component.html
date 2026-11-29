@@ -36,27 +36,27 @@
         <p>Known permits {{ p.observedPermitCount }} @if (p.observedPermitDeadline) { · Latest expiry {{ instant(p.observedPermitDeadline) }} }. Disconnected queues are unknown.</p>
         <ul>@for (c of p.consents; track c.purpose) { <li>{{ label(c.purpose) }} · {{ label(c.status) }}</li> }</ul>
         @if (p.approvalState || receipt(); as saved) {
-          <p role="status" data-testid="transfer-outcome">{{ label(receipt()?.state ?? p.approvalState) }} {{ label(receipt()?.outcomeReason) }}</p>
-        } @else if (p.blocker) { <p role="status">Review required · {{ label(p.blocker) }}</p> }
+          <p role="status" data-testid="transfer-outcome">{{ stateLabel(receipt()?.state ?? p.approvalState) }} {{ label(receipt()?.outcomeReason) }}</p>
+        } @else if (p.blocker) { <p role="status">{{ 'resolution.coverageTransfers.reviewRequired' | transloco }} · {{ label(p.blocker) }}</p> }
         @if (!pending() && !p.approvalState && !receipt() && !p.blocker) {
-          <label class="adm-field">Approval reason
+          <label class="adm-field">{{ 'resolution.coverageTransfers.reasonLabel' | transloco }}
             <textarea #input maxlength="500" [value]="reason()" (input)="reason.set(input.value)"></textarea>
           </label>
           <label><input #check type="checkbox" [checked]="confirmed()" (change)="confirmed.set(check.checked)" />
-            I confirm the allocation, permit limits, unknown queues and original-account document ownership.</label>
-          <button pButton type="button" [disabled]="!canApprove()" (click)="submit('approve')">Approve transfer</button>
+            {{ 'resolution.coverageTransfers.confirmAttestation' | transloco }}</label>
+          <button pButton type="button" [disabled]="!canApprove()" (click)="submit('approve')">{{ 'resolution.coverageTransfers.approveAction' | transloco }}</button>
         }
       </section>
     }
     @if (!review() && receipt(); as recovered) {
-      <p role="status" data-testid="transfer-outcome">{{ label(recovered.state) }} {{ label(recovered.outcomeReason) }}</p>
+      <p role="status" data-testid="transfer-outcome">{{ stateLabel(recovered.state) }} {{ label(recovered.outcomeReason) }}</p>
     }
     @if (pending(); as intent) {
-      <section class="ib-panel"><p>Saved approval · {{ intent.operationKey }}</p>
+      <section class="ib-panel"><p>{{ 'resolution.coverageTransfers.savedApproval' | transloco }} · {{ intent.operationKey }}</p>
         <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">{{ 'resolution.coverageTransfers.checkSaved' | transloco }}</button>
         <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">{{ 'resolution.coverageTransfers.retryOriginal' | transloco }}</button>
       </section>
     }
-    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (errorText()) { <p role="alert">{{ errorText() }}</p> }
   }
 </main>

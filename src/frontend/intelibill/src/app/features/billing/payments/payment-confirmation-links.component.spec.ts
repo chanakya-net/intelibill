@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { PaymentConfirmationLinksComponent } from './payment-confirmation-links.component';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 import { confirmations, type PaymentConfirmation } from './payment-confirmation.models';
@@ -268,6 +269,61 @@ describe('immutable confirmation downloads', () => {
     } finally {
       docEl.remove();
     }
+  });
+
+  it('clears cached receipts and ignores late pre-denial reads or downloads when sibling account denial fires, while permitting fresh authorized reads and transient retries', async () => {
+    let resolveList!: (rows: PaymentConfirmation[]) => void;
+    let resolveDoc!: (blob: Blob) => void;
+    let listCalls = 0;
+    const list = vi.fn(() => {
+      listCalls++;
+      if (listCalls === 1) return Promise.resolve([row]);
+      if (listCalls === 2) return new Promise<PaymentConfirmation[]>(resolve => { resolveList = resolve; });
+      if (listCalls === 3) return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      return Promise.resolve([row]);
+    });
+    const doc = vi.fn(() => new Promise<Blob>(resolve => { resolveDoc = resolve; }));
+    const page = setup(doc, list);
+    const authority = TestBed.inject(BillingAccountAuthority);
+    const el = page.fixture.nativeElement as HTMLElement;
+
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+
+    // Start a pre-denial refresh and fire an account-wide denial from the sibling panel while route/shop stay unchanged.
+    page.click('confirmation-list');
+    authority.deny('payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }));
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelectorAll('[data-testid="confirmation-request-refund"]')).toHaveLength(0);
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+
+    // Late pre-denial list completion must not repopulate rows.
+    resolveList([row]);
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
+
+    // Transient 503 on next read surfaces listError, then fresh authorized read succeeds and confirms authority.
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.confirmation.listError);
+    page.click('confirmation-list');
+    await page.settle();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(authority.state('payer', account).denied).toBe(false);
+
+    // Pending pre-denial download must also be dropped after a new account denial.
+    page.click('confirmation-download');
+    authority.deny('payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }));
+    page.fixture.detectChanges();
+    resolveDoc(new Blob(['stale-private']));
+    await page.settle();
+    expect(page.download).not.toHaveBeenCalled();
+    expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(el.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
   });
 
   it('rejects cross-account, malformed and non-full-amount list records', () => {

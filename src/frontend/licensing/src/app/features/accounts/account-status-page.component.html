@@ -43,19 +43,19 @@
 
     @switch (linkedState()) {
       @case ('invalid') {
-        <p class="ib-error-banner" role="alert" data-testid="linked-attention-invalid">
+        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-invalid">
           {{ 'resolution.account.linkedInvalid' | transloco }}
         </p>
       }
       @case ('resolved') {
-        <p class="adm-callout adm-callout--info" role="status" data-testid="linked-attention-resolved">
+        <p class="adm-callout adm-callout--info" role="status" tabindex="-1" data-testid="linked-attention-resolved">
           {{ 'resolution.account.linkedResolved' | transloco }}
         </p>
       }
       @case ('open') {
         @if (linkedItem(); as focused) {
-          <section class="ib-panel" data-testid="linked-attention-banner" [attr.data-focus]="focusedSection()">
-            <h2 class="ib-panel__title">{{ 'resolution.account.linkedHeading' | transloco }}</h2>
+          <section class="ib-panel" aria-labelledby="linked-attention-heading" aria-live="polite" data-testid="linked-attention-banner" [attr.data-focus]="focusedSection()">
+            <h2 id="linked-attention-heading" tabindex="-1" class="ib-panel__title">{{ 'resolution.account.linkedHeading' | transloco }}</h2>
             <p class="adm-panel-sub">
               {{ 'accessAttention.subKind.' + focused.subKind | transloco }} (<code>{{ focused.subKind }}</code>) ·
               {{ 'accessAttention.status.' + focused.status | transloco }}
@@ -74,19 +74,19 @@
         }
       }
       @case ('denied') {
-        <p class="ib-error-banner" role="alert" data-testid="linked-attention-denied">
+        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-denied">
           {{ 'resolution.account.linkedDenied' | transloco }}
         </p>
       }
       @case ('session') {
-        <p class="ib-error-banner" role="alert" data-testid="linked-attention-session">
+        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-session">
           {{ 'resolution.account.linkedSession' | transloco }}
         </p>
       }
       @case ('unavailable') {
         <div class="adm-callout adm-callout--warn" role="alert" data-testid="linked-attention-unavailable">
           {{ 'resolution.account.linkedUnavailable' | transloco }}
-          <button pButton type="button" class="p-button-sm" data-testid="linked-attention-retry" (click)="retryLinked()">
+          <button #linkedRetry pButton type="button" class="p-button-sm" data-testid="linked-attention-retry" (click)="retryLinked(linkedRetry)">
             {{ 'resolution.common.retry' | transloco }}
           </button>
         </div>
@@ -96,13 +96,13 @@
     @if (mayRead()) {
       @switch (outcome()) {
         @case ('loading') { <p class="adm-callout adm-callout--info" role="status">{{ 'resolution.account.loading' | transloco }}</p> }
-        @case ('denied') { <p class="ib-error-banner" role="alert">{{ 'resolution.account.denied' | transloco }}</p> }
-        @case ('missing') { <p class="ib-error-banner" role="alert">{{ 'resolution.account.missing' | transloco }}</p> }
-        @case ('session') { <p class="ib-error-banner" role="alert">{{ 'resolution.common.sessionEnded' | transloco }}</p> }
+        @case ('denied') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.account.denied' | transloco }}</p> }
+        @case ('missing') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.account.missing' | transloco }}</p> }
+        @case ('session') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.common.sessionEnded' | transloco }}</p> }
         @case ('unavailable') {
           <div class="ib-error-banner" role="alert">
             {{ 'resolution.account.unavailable' | transloco }}
-            <button pButton type="button" class="p-button-sm" data-testid="account-status-retry" (click)="reload()">
+            <button #statusRetry pButton type="button" class="p-button-sm" data-testid="account-status-retry" (click)="reload(statusRetry)">
               {{ 'resolution.common.retry' | transloco }}
             </button>
           </div>
@@ -111,7 +111,7 @@
     }
 
     @if (closureUnavailable()) {
-      <p class="adm-callout adm-callout--warn" role="status">Shop closure status is temporarily unavailable.</p>
+      <p class="adm-callout adm-callout--warn" role="status">{{ 'resolution.account.closureUnavailable' | transloco }}</p>
     }
     @if (closures(); as saved) {
       <section class="ib-panel" aria-labelledby="closure-heading" data-testid="provider-closure-detail">
@@ -173,7 +173,7 @@
 
     @if (status(); as current) {
       @if (!hasSynchronization()) {
-        <p class="adm-callout adm-callout--warn">Entitlement delivery to devices is not available yet.</p>
+        <p class="adm-callout adm-callout--warn">{{ 'resolution.account.syncUnavailable' | transloco }}</p>
       }
       <p class="adm-field__hint" data-testid="provider-zone-note">
         {{ 'resolution.account.evaluatedAt' | transloco }}
@@ -189,8 +189,8 @@
         >
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
-              <h2 class="ib-panel__title">{{ states[item.status.state] ?? item.status.state }}</h2>
-              <p class="adm-panel-sub">{{ item.status.basis ? bases[item.status.basis] : 'Basis not recorded' }}</p>
+              <h2 class="ib-panel__title" tabindex="-1">{{ stateLabel(item.status.state) }}</h2>
+              <p class="adm-panel-sub">{{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.basisNotRecorded' | transloco) }}</p>
             </div>
             <div class="adm-actions">
               <span
@@ -198,7 +198,7 @@
                 [class.adm-pill--success]="item.status.state === 'Active'"
                 [class.adm-pill--warn]="item.status.state === 'Grace'"
                 [class.adm-pill--danger]="item.status.state === 'Expired' || item.status.state === 'Suspended'"
-              >{{ states[item.status.state] ?? item.status.state }}</span>
+              >{{ stateLabel(item.status.state) }}</span>
               @if (item.status.developmentFixture) {
                 <span class="adm-pill adm-pill--info"><strong>Development fixture</strong></span>
               }
@@ -206,28 +206,28 @@
           </div>
 
           @if (item.status.evidenceState === 'Incomplete') {
-            <p class="adm-callout adm-callout--warn">Some subscription facts are not recorded; no grace is assumed.</p>
+            <p class="adm-callout adm-callout--warn">{{ 'resolution.account.evidenceIncomplete' | transloco }}</p>
           }
           @if (item.status.evidenceState === 'NeedsReview') {
-            <p class="ib-error-banner">The recorded facts disagree and need review; no basis or grace is assumed.</p>
+            <p class="ib-error-banner">{{ 'resolution.account.evidenceNeedsReview' | transloco }}</p>
           }
 
           <dl class="status-facts">
-            <dt>Access basis</dt><dd>{{ item.status.basis ? bases[item.status.basis] : 'Not recorded' }}</dd>
+            <dt>{{ 'resolution.account.accessBasis' | transloco }}</dt><dd>{{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.notRecorded' | transloco) }}</dd>
             @if (item.status.basis === 'Complimentary') {
-              <dt>Courtesy access starts</dt>
+              <dt>{{ 'resolution.account.courtesyStarts' | transloco }}</dt>
               <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>Courtesy access ends</dt>
+              <dt>{{ 'resolution.account.courtesyEnds' | transloco }}</dt>
               <dd data-testid="provider-courtesy-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>Payment</dt><dd>None recorded (complimentary)</dd>
+              <dt>{{ 'resolution.account.payment' | transloco }}</dt><dd>{{ 'resolution.account.paymentComplimentary' | transloco }}</dd>
             } @else if (item.status.basis === 'Trial') {
-              <dt>Trial starts</dt>
+              <dt>{{ 'resolution.account.trialStarts' | transloco }}</dt>
               <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>Trial ends</dt>
+              <dt>{{ 'resolution.account.trialEnds' | transloco }}</dt>
               <dd data-testid="provider-trial-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>Payment</dt><dd>None recorded (trial)</dd>
+              <dt>{{ 'resolution.account.payment' | transloco }}</dt><dd>{{ 'resolution.account.paymentTrial' | transloco }}</dd>
             } @else {
-              <dt>Starts</dt>
+              <dt>{{ 'resolution.account.starts' | transloco }}</dt>
               <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
               <dt>{{ 'resolution.account.paidThrough' | transloco }}</dt>
               <dd data-testid="provider-paid-through">
@@ -245,11 +245,11 @@
               <ib-zoned-instant [value]="item.status.nextDeadline" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
                 [fallback]="'resolution.account.none' | transloco" />
             </dd>
-            <dt>{{ item.status.basis === 'Complimentary' || item.status.basis === 'Trial' ? 'Included capacity' : 'Purchased capacity' }}</dt>
+            <dt>{{ (item.status.basis === 'Complimentary' || item.status.basis === 'Trial' ? 'resolution.account.includedCapacity' : 'resolution.account.purchasedCapacity') | transloco }}</dt>
             <dd>{{ item.status.coverageMode }}, {{ item.status.purchasedCapacity }}</dd>
-            <dt>Members per shop</dt><dd>{{ item.status.memberAllowance ?? 'Not recorded' }}</dd>
+            <dt>{{ 'resolution.account.membersPerShop' | transloco }}</dt><dd>{{ item.status.memberAllowance ?? ('resolution.account.notRecorded' | transloco) }}</dd>
             @if (item.status.commercial; as commercial) {
-              <dt>Subscription price</dt><dd data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
+              <dt>{{ 'resolution.account.subscriptionPrice' | transloco }}</dt><dd data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
             }
             <dt class="covered-shops-label">Covered shops ({{ item.coveredShopCount }})</dt>
             <dd class="covered-shops">
@@ -275,7 +275,7 @@
                       }
                     </dl>
                   } @else if (hasSynchronization()) {
-                    <p class="adm-field__hint">Entitlement synchronization is unavailable for this shop.</p>
+                    <p class="adm-field__hint">{{ 'resolution.account.shopSyncUnavailable' | transloco }}</p>
                   }
                 </div>
               }
@@ -289,7 +289,7 @@
         </section>
       } @empty {
         <section class="ib-panel">
-          <p class="adm-callout">This account has no subscription terms.</p>
+          <p class="adm-callout" role="status" tabindex="-1" data-testid="account-status-empty">{{ 'resolution.account.noTerms' | transloco }}</p>
         </section>
       }
     }

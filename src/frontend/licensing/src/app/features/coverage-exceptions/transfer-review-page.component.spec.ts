@@ -2,9 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { TransferDrafts, TransferReviewApi, type TransferCommand } from './transfer-review-api';
 import { TransferReviewPageComponent } from './transfer-review-page.component';
@@ -87,5 +89,18 @@ describe('coverage transfer review', () => {
     expect(ui.api.decide).toHaveBeenLastCalledWith(source, transfer, 'session', frozen, true);
     expect(page.textContent).toContain('Applied');
     expect(ui.drafts.settle).toHaveBeenCalledWith(ui.scope, frozen.operationKey);
+  });
+
+  it('localizes transfer refusal alerts and outcomes in hi-IN', async () => {
+    const ui = mount();
+    ui.api.preview.mockRejectedValueOnce(new Error('offline'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    const fixture = ui.create();
+    const el = await render(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')?.textContent?.trim())
+        .toBe(hi.resolution.coverageTransfers.errors.loadFailed);
+    });
   });
 });

@@ -9,8 +9,10 @@ import { ButtonDirective } from 'primeng/button';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatIstExact } from '../accounts/account-status-api.service';
-import { ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentPreview,
-  type ManualPaymentEvidence, type ManualPaymentReceipt, type ManualPaymentView, type PaymentRoutingDetail, type PaymentScope } from './manual-payment-api.service';
+import {
+  ManualPaymentApi, type ManualPaymentCommand, type ManualPaymentEvidence, type ManualPaymentPreview,
+  type ManualPaymentReceipt, type ManualPaymentView, type PaymentRoutingDetail, type PaymentScope,
+} from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
 
 const identifier = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -62,6 +64,10 @@ export class ManualPaymentPageComponent {
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected readonly money = (amount: number) =>
     new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(amount / 100);
+  protected readonly sourceLabel = (value: string) => this.translateKnown('resolution.payments.sources', value);
+  protected readonly paymentStateLabel = (value: string) => this.translateKnown('resolution.payments.paymentStates', value);
+  protected readonly fulfilmentStateLabel = (value: string) => this.translateKnown('resolution.payments.fulfilmentStates', value);
+  protected readonly accessStateLabel = (value: string) => this.translateKnown('resolution.payments.accessStates', value);
   private command: ManualPaymentCommand | null = null;
   private draftRevision = 0;
   private generation = 0;
@@ -101,7 +107,7 @@ export class ManualPaymentPageComponent {
     const local = String(fields.get('receivedAt'));
     const received = Date.parse(local + (local.length === 16 ? ':00' : '') + '+05:30');
     if (!Number.isFinite(received)) {
-      this.error.set('Enter a valid receipt date and time in IST.');
+      this.error.set('resolution.payments.errors.invalidReceivedAt');
       return;
     }
     const command: ManualPaymentCommand = {
@@ -147,7 +153,7 @@ export class ManualPaymentPageComponent {
       this.invalidatePreview();
       this.pending.set(claimed.pending ?? null);
       if (claimed.pending?.operationKey !== command.operationKey) {
-        this.error.set(claimed.pending ? 'Check the existing confirmation.' : 'The receipt changed in another tab. Load a fresh preview.');
+        this.error.set(claimed.pending ? 'resolution.payments.errors.checkExisting' : 'resolution.payments.errors.changedInOtherTab');
         return;
       }
       await this.send(invocation, claimed.pending, false);
@@ -264,5 +270,12 @@ export class ManualPaymentPageComponent {
       code === 'ManualPayment.ReferenceConflict' ? 'resolution.payments.errors.referenceConflict' :
       rejected ? 'resolution.payments.errors.rejected' :
       'resolution.payments.errors.unavailable');
+  }
+
+  private translateKnown(prefix: string, code: string): string {
+    this.language();
+    const key = `${prefix}.${code}`;
+    const value = this.transloco.translate(key);
+    return value === key ? code : value;
   }
 }

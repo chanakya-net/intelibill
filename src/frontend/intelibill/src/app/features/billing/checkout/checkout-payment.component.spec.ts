@@ -14,6 +14,9 @@ import type { Quote } from './checkout.models';
 import { RAZORPAY_OPENER, type RazorpayOutcome } from './razorpay-checkout';
 import { CheckoutDrafts } from './checkout-drafts';
 import { BillingDocumentService } from '../documents/billing-document.service';
+import type { BillingDocument } from '../documents/billing-document.models';
+import { HttpErrorResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 
 const id = (value: number) => '00000000-0000-4000-8000-00000000000' + value;
 const owner = { userId: id(1), shopId: id(2) };
@@ -72,7 +75,7 @@ beforeEach(() => {
       langs: { 'en-IN': en }, translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' }, preloadLangs: true,
     })],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ShopContextService, useValue: { scope: contextScope } },
       { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
       { provide: RAZORPAY_OPENER, useValue: (launch: unknown, signal?: AbortSignal) => razorpayOpener(launch, signal) },
@@ -906,5 +909,76 @@ describe('payment confirmation availability', () => {
     expect(heldLive.textContent?.trim()).toBe(t.restorationHeld);
     expect(heldLive.querySelector('button')).toBeNull();
     held.close();
+  });
+
+  it('propagates account-wide denial in either direction between confirmation and invoice panels mounted together and drops late sibling replies', async () => {
+    const confirmationsPath = `${path}/confirmations`;
+    const confirmationRow = {
+      confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
+      amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
+    };
+    const invoiceRow: BillingDocument = {
+      accountId: account, orderId: order, documentId: id(8), versionId: id(7), version: 1,
+      supersedesVersionId: null, kind: 'AccountingInvoice', mediaType: 'application/pdf', byteLength: 512,
+      sha256: 'b'.repeat(64), issuerName: 'Fixture Accounting', issuerReference: 'FIXTURE-INV-114',
+      issuedOn: '2026-11-16', uploadedAt: '2026-11-16T12:03:00Z',
+    };
+    const denied = () => new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } });
+    const docsApi = TestBed.inject(BillingDocumentService) as unknown as {
+      list: ReturnType<typeof vi.fn>;
+      content: ReturnType<typeof vi.fn>;
+    };
+
+    // Direction 1: invoice panel reports 403 AccountAccessDenied -> clears both panels and drops in-flight confirmation read.
+    docsApi.list.mockResolvedValueOnce([invoiceRow]).mockRejectedValueOnce(denied());
+    const page = await render(verified('Applied', 3));
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush([confirmationRow]);
+    page.click('billing-documents-list');
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+
+    page.click('confirmation-list');
+    const pendingConfirm = http.expectOne(confirmationsPath);
+    page.click('billing-documents-list');
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(page.root.querySelectorAll('[data-testid="confirmation-request-refund"]')).toHaveLength(0);
+    expect(page.root.textContent).not.toContain(confirmationRow.confirmationId);
+    expect(page.root.textContent).not.toContain(invoiceRow.issuerReference);
+
+    pendingConfirm.flush([confirmationRow]);
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(page.root.textContent).not.toContain(confirmationRow.confirmationId);
+
+    // Direction 2: fresh authorized reads repopulate both panels, then confirmation panel 403 clears both and drops in-flight invoice read.
+    let resolveLateDocs!: (docs: readonly BillingDocument[]) => void;
+    docsApi.list
+      .mockResolvedValueOnce([invoiceRow])
+      .mockImplementationOnce(() => new Promise<readonly BillingDocument[]>(resolve => { resolveLateDocs = resolve; }));
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush([confirmationRow]);
+    page.click('billing-documents-list');
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+
+    page.click('billing-documents-list');
+    page.click('confirmation-list');
+    http.expectOne(confirmationsPath).flush({ code: 'Billing.AccountAccessDenied' }, { status: 403, statusText: 'Forbidden' });
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(0);
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.root.textContent).not.toContain(invoiceRow.issuerReference);
+
+    resolveLateDocs([invoiceRow]);
+    await page.update();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.root.textContent).not.toContain(invoiceRow.issuerReference);
+    page.close();
   });
 });

@@ -87,10 +87,15 @@ export class PaymentReviewPageComponent {
   });
   protected readonly reauthenticate = signal(false);
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
-  protected readonly label = (code: string) => caseLabels[code] ?? code;
+  protected readonly label = (code: string) => {
+    this.language();
+    const key = `resolution.paymentReview.labels.${code}`;
+    const value = this.transloco.translate(key);
+    return value === key ? (caseLabels[code] ?? code) : value;
+  };
   protected readonly money = (amount: number, currency: string) => currency === 'INR'
-    ? new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(amount / 100)
-    : new Intl.NumberFormat('en-IN').format(amount) + ' minor units (' + currency + ')';
+    ? new Intl.NumberFormat(this.language(), { style: 'currency', currency }).format(amount / 100)
+    : new Intl.NumberFormat(this.language()).format(amount) + ' minor units (' + currency + ')';
   private generation = 0;
   private revision = 0;
 

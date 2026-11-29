@@ -266,4 +266,58 @@ describe('accounting invoice attachment and supersession', () => {
     expect(h.page().querySelector('[role="status"]')?.textContent?.trim()).toBe(hi.resolution.documents.savedAttached);
     h.http.verify();
   });
+
+  it('localizes attach fields, preview attestation checkbox and client-side validation errors in hi-IN', async () => {
+    const h = await open();
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+
+    const labels = [...h.page().querySelectorAll('form label')].map(el => el.textContent?.trim() ?? '');
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.invoicePdf);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuerName);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuerReference);
+    expect(labels.join(' | ')).toContain(hi.resolution.documents.fields.issuedOn);
+
+    // Invalid filename client-side validation error must resolve from hi-IN dictionary.
+    review(h, bytes, '../invoice.pdf');
+    await h.waitForText(hi.resolution.documents.errors.invalidFileName);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.invalidFileName);
+
+    // Missing metadata client-side validation error must resolve from hi-IN dictionary.
+    const fileInput = h.page().querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: { item: () => ({ name: metadata.fileName, type: 'application/pdf', size: bytes.length, arrayBuffer: async () => Uint8Array.from(bytes).buffer }) },
+    });
+    h.page().querySelector<HTMLInputElement>('[name=issuerName]')!.value = '';
+    fileInput.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await h.waitForText(hi.resolution.documents.errors.missingMetadata);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.missingMetadata);
+
+    // Valid preview shows localized attestation checkbox accessible name and heading.
+    await vi.waitFor(() => { h.sync(); expect(h.page().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false); });
+    review(h);
+    (await post(h, '/preview')).flush({ ...view(), metadata, version: 1, previewDigest: 'b'.repeat(64) });
+    await vi.waitFor(() => {
+      h.sync();
+      expect(h.page().querySelector('#invoice-preview-heading')?.textContent?.trim()).toBe(hi.resolution.documents.previewHeading);
+    });
+    const checkboxLabel = h.page().querySelector('input[type=checkbox]')!.closest('label')?.textContent?.trim() ?? '';
+    expect(checkboxLabel).toBe(hi.resolution.documents.confirmAttach);
+    h.http.verify();
+  });
+
+  it('localizes correction reason validation error and correction confirmation checkbox in hi-IN', async () => {
+    const v1 = savedVersion('99999999-9999-4999-8999-999999999991');
+    const h = await open(['billing'], [v1]);
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    h.sync();
+
+    click(h, hi.resolution.documents.supersedeAction);
+    h.sync();
+    submitCorrection(h, v2Metadata, v2Bytes, '   ');
+    await h.waitForText(hi.resolution.documents.errors.missingReason);
+    expect(h.page().querySelector('[role="alert"]')?.textContent?.trim()).toBe(hi.resolution.documents.errors.missingReason);
+    h.http.verify();
+  });
 });

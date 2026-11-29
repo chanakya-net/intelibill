@@ -39,3 +39,28 @@ export function restoreAttentionFocus(
     if (candidate?.isConnected) (candidate.querySelector<HTMLElement>('button') ?? candidate).focus();
   }, { injector });
 }
+
+/**
+ * Hands focus from a removed retry trigger to its replacement outcome, alert, or replacement retry button
+ * only when the keyboard user did not move focus elsewhere while the read was running.
+ */
+export function restoreTriggerFocus(
+  host: HTMLElement,
+  injector: Injector,
+  trigger: HTMLElement | undefined,
+  selectors: readonly string[],
+) {
+  if (!trigger) return;
+  afterNextRender(() => {
+    const active = document.activeElement;
+    const stillOwned = active === null || active === document.body || active === trigger || trigger.contains(active);
+    if (!stillOwned) return;
+    for (const selector of selectors) {
+      const candidate = host.querySelector<HTMLElement>(selector);
+      if (candidate?.isConnected) {
+        (candidate.querySelector<HTMLElement>('button') ?? candidate).focus();
+        return;
+      }
+    }
+  }, { injector });
+}

@@ -545,4 +545,126 @@ describe('Guarded direct-link destinations', () => {
     expect(expiresCell.textContent).toContain('1 मार्च 2028, 00:00:59.123456 IST');
     expect(expiresCell.textContent).toContain('29 फ़र॰ 2028, 18:30:59.123456 UTC');
   });
+
+  it('hands off keyboard focus after linked recovery retry succeeds or fails again, without stealing focus moved elsewhere', async () => {
+    const recoveryItem = sample.items[4];
+    const pending = new Subject<AccessAttentionResponse>();
+    const readItem = vi
+      .fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of({ ...sample, items: [recoveryItem] }))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(pending.asObservable());
+    const query = new BehaviorSubject(convertToParamMap({ recovery: recoveryItem.itemId }));
+    TestBed.configureTestingModule({
+      imports: [i18nModule()],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable() } },
+        {
+          provide: AdminSessionService,
+          useValue: {
+            state: signal<SessionState>('authenticated'),
+            capabilities: signal(['admin.recovery.review']),
+            adminId: signal('owner-1'),
+            sessionId: signal('session-1'),
+          },
+        },
+        { provide: AdminRecoveryApi, useValue: { context: () => of({ requestToken: 'csrf-1' }), review: vi.fn() } },
+        { provide: AccessAttentionApi, useValue: { readItem } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ReviewRecoveryPageComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    try {
+      fixture.detectChanges();
+      await settle(fixture);
+
+      // Retry -> second 503 -> replacement retry button keeps focus.
+      const firstRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      firstRetry.focus();
+      firstRetry.click();
+      await settle(fixture);
+      await settle(fixture);
+      const secondRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      expect(document.activeElement).toBe(secondRetry);
+
+      // Retry -> open recovery card loads -> card has live region and heading receives focus (not BODY).
+      secondRetry.click();
+      await settle(fixture);
+      await settle(fixture);
+      const card = el.querySelector<HTMLElement>('[data-testid="linked-recovery-card"]')!;
+      expect(card.closest('[role="status"],[aria-live]')).not.toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('#linked-recovery-heading'));
+
+      // Slow retry where operator tabs to email input during the read -> email input keeps focus.
+      query.next(convertToParamMap({ recovery: '11111111-1111-4111-8111-111111111111' }));
+      fixture.detectChanges();
+      await settle(fixture);
+      const thirdRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      thirdRetry.focus();
+      thirdRetry.click();
+      fixture.detectChanges();
+      const emailInput = el.querySelector<HTMLInputElement>('#review-email')!;
+      emailInput.focus();
+      pending.next({ ...sample, items: [] });
+      pending.complete();
+      await settle(fixture);
+      await settle(fixture);
+      expect(text(el, 'linked-recovery-resolved')).toContain('no longer open');
+      expect(document.activeElement).toBe(emailInput);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('hands off keyboard focus after linked account attention retry succeeds or fails again, without stealing focus moved elsewhere', async () => {
+    const pending = new Subject<AccessAttentionResponse>();
+    const readItem = vi
+      .fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of({ ...sample, items: [sample.items[1]] }))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(pending.asObservable());
+    const view = await setupAccountStatus(linkParams(sample.items[1], 'grant'), readItem);
+    document.body.appendChild(view.el);
+    try {
+      const firstRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      firstRetry.focus();
+      firstRetry.click();
+      await settle(view.fixture);
+      await settle(view.fixture);
+      const secondRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      expect(document.activeElement).toBe(secondRetry);
+
+      secondRetry.click();
+      await settle(view.fixture);
+      await settle(view.fixture);
+      const banner = view.el.querySelector<HTMLElement>('[data-testid="linked-attention-banner"]')!;
+      expect(banner.closest('[role="status"],[aria-live]')).not.toBeNull();
+      expect(document.activeElement).toBe(view.el.querySelector('#linked-attention-heading'));
+
+      // Re-trigger via query change -> 503 -> slow retry where operator moves focus to #status-account.
+      view.query.next(convertToParamMap({ account: sample.items[2].accountId!, focus: 'capacity', item: sample.items[2].itemId }));
+      view.fixture.detectChanges();
+      await settle(view.fixture);
+      const thirdRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      thirdRetry.focus();
+      thirdRetry.click();
+      view.fixture.detectChanges();
+      const accountInput = view.el.querySelector<HTMLInputElement>('#status-account')!;
+      accountInput.focus();
+      pending.next({ ...sample, items: [] });
+      pending.complete();
+      await settle(view.fixture);
+      await settle(view.fixture);
+      expect(text(view.el, 'linked-attention-resolved')).toContain('no longer open');
+      expect(document.activeElement).toBe(accountInput);
+    } finally {
+      view.el.remove();
+    }
+  });
 });

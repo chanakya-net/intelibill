@@ -56,13 +56,27 @@ async function serve(page: Page, width: number): Promise<Ledger> {
   page.on('pageerror', error => ledger.problems.push(error.message));
   await page.setViewportSize({ width, height: 900 });
   let docReads = 0;
+  let endingRevalidations = 0;
+  let statusReads = 0;
   let recoveryRevalidations = 0;
   const missingInvoice = finance.items.find(item => item.itemKind === 'MissingInvoice')!;
   const recoveryItem = access.items.find(item => item.itemKind === 'ReviewedRecovery')!;
+  const orderSummary = {
+    planName: 'Starter Monthly', period: 'Month', amountPaise: 12000, currency: 'INR',
+    revision: 1, snapshotHash: 'b'.repeat(64), acceptedAt: missingInvoice.sourceAt,
+  };
   await page.route('**/api/admin/**', route => {
     const request = route.request();
     const url = new URL(request.url());
     ledger.requests.push(url.pathname);
+    if (request.method() === 'POST' && url.pathname.endsWith('/billing-documents/preview')) {
+      const metadata = request.postDataJSON();
+      return route.fulfill({ json: {
+        schemaVersion: 1, accountId: missingInvoice.accountId, orderId: missingInvoice.orderId,
+        order: orderSummary, paymentConfirmations: 1, documents: [],
+        metadata, version: 1, previewDigest: 'c'.repeat(64),
+      } });
+    }
     if (request.method() !== 'GET') {
       ledger.mutations.push(`${request.method()} ${url.pathname}`);
       return route.fulfill({ status: 403, json: { code: 'Fixture.UnexpectedMutation' } });
@@ -79,7 +93,10 @@ async function serve(page: Page, width: number): Promise<Ledger> {
     if (url.pathname === '/api/admin/attention/access') {
       const kind = url.searchParams.get('kind');
       const itemId = url.searchParams.get('itemId');
-      if (itemId && kind === 'EndingException') return route.fulfill({ json: { ...access, items: [], nextCursor: null } });
+      if (itemId && kind === 'EndingException') {
+        if (endingRevalidations++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
+        return route.fulfill({ json: { ...access, items: [], nextCursor: null } });
+      }
       if (itemId && kind === 'ReviewedRecovery') {
         if (recoveryRevalidations++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
         return route.fulfill({ json: {
@@ -94,13 +111,12 @@ async function serve(page: Page, width: number): Promise<Ledger> {
       if (docReads++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
       return route.fulfill({ json: {
         schemaVersion: 1, accountId: missingInvoice.accountId, orderId: missingInvoice.orderId,
-        order: { planName: 'Starter Monthly', period: 'Month', amountPaise: 12000, currency: 'INR',
-          revision: 1, snapshotHash: 'b'.repeat(64), acceptedAt: missingInvoice.sourceAt },
-        paymentConfirmations: 1, documents: [],
+        order: orderSummary, paymentConfirmations: 1, documents: [],
       } });
     }
     if (url.pathname.endsWith('/closures')) return route.fulfill({ json: [] });
     if (url.pathname.endsWith('/status')) {
+      if (statusReads++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
       return route.fulfill({ json: {
         evaluatedAt: access.evaluatedAt, nextCursor: null,
         items: [{
@@ -192,6 +208,34 @@ async function checkFinanceAndInvoiceHandoff(page: Page, dict: Dictionary, local
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 2, name: text(dict, 'resolution.documents.orderHeading') })).toBeVisible();
   await expect(page.locator('main')).toContainText('Starter Monthly');
+
+  // Verify localized required invoice fields, client-side validation error, and read-only preview attestation control.
+  const pdfInput = page.getByLabel(text(dict, 'resolution.documents.fields.invoicePdf'));
+  const issuerInput = page.getByLabel(text(dict, 'resolution.documents.fields.issuerName'));
+  const referenceInput = page.getByLabel(text(dict, 'resolution.documents.fields.issuerReference'));
+  const issuedOnInput = page.getByLabel(text(dict, 'resolution.documents.fields.issuedOn'));
+  await expect(pdfInput).toBeVisible();
+  await issuerInput.fill('Fixture Accounting');
+  await referenceInput.fill('INV-P07-08');
+  await issuedOnInput.fill('2028-02-29');
+  await pdfInput.setInputFiles({ name: 'bad..name?.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n') });
+  const previewBtn = page.getByRole('button', { name: text(dict, 'resolution.documents.previewAction') });
+  await tabTo(page, previewBtn);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText(text(dict, 'resolution.documents.errors.invalidFileName'));
+
+  await pdfInput.setInputFiles({ name: 'fixture-invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n') });
+  await tabTo(page, previewBtn);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: text(dict, 'resolution.documents.previewHeading') })).toBeVisible();
+  const attest = page.getByRole('checkbox', { name: text(dict, 'resolution.documents.confirmAttach') });
+  const attachBtn = page.getByRole('button', { name: text(dict, 'resolution.documents.attachAction') });
+  await expect(attest).toBeVisible();
+  await expect(attachBtn).toBeDisabled();
+  await tabTo(page, attest);
+  await page.keyboard.press('Space');
+  await expect(attest).toBeChecked();
+  await expect(attachBtn).toBeEnabled();
   await noOverflow(page, width);
 }
 
@@ -205,13 +249,26 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
     .toContainText(exactClock(locale, access.evaluatedAt, 'UTC', 'UTC').text);
   await noOverflow(page, width);
 
-  // Follow EndingException -> /accounts and verify localized resolved outcome + exact subsecond deadlines in active locale.
+  // Follow EndingException -> /accounts, exercise both retries by keyboard with focus handoff, and verify exact deadlines + zoneNote.
   const grantAction = page.locator('[data-kind="EndingException"] [data-testid="access-attention-action"]').first();
   await tabTo(page, grantAction);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/accounts\?account=.+&focus=grant/);
   await expect(page.getByRole('heading', { level: 1, name: text(dict, 'resolution.account.title') })).toBeFocused();
-  await expect(page.getByTestId('linked-attention-resolved')).toHaveText(text(dict, 'resolution.account.linkedResolved'));
+  const linkedRetry = page.getByTestId('linked-attention-retry');
+  await expect(linkedRetry).toBeVisible();
+  await tabTo(page, linkedRetry);
+  await page.keyboard.press('Enter');
+  const linkedResolved = page.getByTestId('linked-attention-resolved');
+  await expect(linkedResolved).toHaveText(text(dict, 'resolution.account.linkedResolved'));
+  await expect(linkedResolved).toBeFocused();
+
+  const statusRetry = page.getByTestId('account-status-retry');
+  await expect(statusRetry).toBeVisible();
+  await tabTo(page, statusRetry);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeFocused();
+
   const paidExpected = exactClock(locale, paidDeadline, 'Asia/Kolkata', 'IST', '123456');
   const graceExpected = exactClock(locale, graceDeadline, 'Asia/Kolkata', 'IST', '654321');
   const paidCell = page.getByTestId('provider-paid-through');
@@ -223,6 +280,7 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await expect(graceCell).toContainText(graceExpected.day);
   await expect(graceCell).toContainText(graceExpected.text);
   await expect(page.getByTestId('provider-next-deadline').locator('time')).toHaveAttribute('datetime', graceDeadline);
+  await expect(page.getByTestId('provider-zone-note')).toContainText(text(dict, 'resolution.account.zoneNote'));
   await expect(page.getByTestId('provider-zone-note')).toContainText('Asia/Kolkata (IST, UTC+05:30)');
   await noOverflow(page, width);
 
@@ -239,6 +297,8 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await page.keyboard.press('Enter');
   const recoveryExpires = page.getByTestId('linked-recovery-expires');
   await expect(recoveryExpires.locator('time').first()).toHaveAttribute('datetime', paidDeadline);
+  await expect(page.locator('#linked-recovery-heading')).toBeFocused();
+  expect(await page.evaluate(() => !!document.querySelector('[data-testid="linked-recovery-card"]')?.closest('[role="status"],[aria-live]'))).toBe(true);
   await expect(recoveryExpires).toContainText(paidExpected.day);
   await expect(recoveryExpires).toContainText(paidExpected.text);
   await expect(recoveryExpires).toContainText(exactClock(locale, paidDeadline, 'UTC', 'UTC', '123456').text);

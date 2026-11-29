@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -106,23 +106,32 @@ export class PaymentConfirmationLinksComponent {
     }
   });
   private destroyed = false;
+  private generation = 0;
+  private appliedAuthorityRevision = 0;
   constructor() {
-    inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
+    inject(DestroyRef).onDestroy(() => { this.destroyed = true; this.generation++; });
     effect(() => {
-      this.scope();
-      this.rows.set([]);
-      this.hasMore.set(false);
-      this.busy.set(false);
-      this.error.set(null);
-      this.status.set({ kind: 'none' });
+      const scope = this.scope();
+      const state = scope ? untracked(() => this.authority.state(scope.userId, scope.account)) : null;
+      this.appliedAuthorityRevision = state?.revision ?? 0;
+      this.clearState(state?.denied ? 'denied' : null);
+    });
+    effect(() => {
+      const scope = this.scope();
+      if (!scope) return;
+      const state = this.authority.state(scope.userId, scope.account);
+      if (state.revision === this.appliedAuthorityRevision) return;
+      this.appliedAuthorityRevision = state.revision;
+      this.clearState(state.denied ? 'denied' : null);
     });
   }
   protected load(more = false, trigger?: HTMLElement) {
-    void this.run('listError', trigger, async scope => {
+    void this.run('listError', trigger, async (scope, current) => {
       const prior = more ? this.rows() : [];
       this.status.set({ kind: 'loading' });
       const rows = await this.api.list(scope, scope.order, prior.at(-1)?.confirmationId);
-      if (this.destroyed || this.scope() !== scope) return;
+      if (!current()) return;
+      this.authority.confirm(scope.userId, scope.account);
       const combined = [...prior, ...rows];
       if (new Set(combined.map(row => row.confirmationId)).size !== combined.length) throw new Error('Repeated confirmation page');
       this.rows.set(combined);
@@ -132,45 +141,67 @@ export class PaymentConfirmationLinksComponent {
     });
   }
   protected download(row: PaymentConfirmation, trigger?: HTMLElement) {
-    void this.run('error', trigger, async scope => {
+    void this.run('error', trigger, async (scope, current) => {
       const blob = await this.api.document(scope, scope.order, row.confirmationId);
-      if (this.destroyed || this.scope() !== scope) return;
+      if (!current()) return;
+      this.authority.confirm(scope.userId, scope.account);
       this.blobs.download(blob, `payment-confirmation-${row.confirmationId}.txt`);
       this.status.set({ kind: 'started', reference: row.confirmationId });
       return undefined;
     });
   }
   private async run(failure: 'listError' | 'error', trigger: HTMLElement | undefined,
-    work: (scope: NonNullable<ReturnType<typeof this.scope>>) => Promise<number | undefined>) {
+    work: (scope: NonNullable<ReturnType<typeof this.scope>>, current: () => boolean) => Promise<number | undefined>) {
     const scope = this.scope();
     if (!scope || this.busy()) return;
+    const generation = this.generation;
+    const revision = this.authority.state(scope.userId, scope.account).revision;
+    const current = () => !this.destroyed && this.scope() === scope && this.generation === generation
+      && this.authority.state(scope.userId, scope.account).revision === revision;
     this.busy.set(true);
     this.error.set(null);
     let next: number | undefined;
-    try { next = await work(scope); }
-    catch (caught) { await this.handleFailure(scope, failure, caught); }
+    let ownDenial = false;
+    try { next = await work(scope, current); }
+    catch (caught) { ownDenial = await this.handleFailure(scope, current, failure, caught); }
     finally {
-      if (!this.destroyed && this.scope() === scope) {
+      if ((current() || ownDenial) && !this.destroyed && this.scope() === scope) {
         this.busy.set(false);
         this.restoreFocus(trigger, next);
       }
     }
   }
-  private async handleFailure(scope: NonNullable<ReturnType<typeof this.scope>>, failure: 'listError' | 'error', caught: unknown) {
-    if (this.destroyed || this.scope() !== scope) return;
+  private async handleFailure(
+    scope: NonNullable<ReturnType<typeof this.scope>>,
+    current: () => boolean,
+    failure: 'listError' | 'error',
+    caught: unknown,
+  ): Promise<boolean> {
+    if (!current()) return false;
     this.status.set({ kind: 'none' });
     if (!isAuthorizationLoss(caught)) {
       this.error.set(failure);
-      return;
+      return false;
     }
     this.rows.set([]);
     this.hasMore.set(false);
     this.error.set('denied');
-    if (caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED && !this.destroyed && this.scope() === scope) {
+    if (caught.status === 403 && await readProblemCode(caught) === ACCOUNT_ACCESS_DENIED && current()) {
       this.authority.deny(scope.userId, scope.account, new HttpErrorResponse({
         status: 403, error: { code: ACCOUNT_ACCESS_DENIED },
       }));
+      this.appliedAuthorityRevision = this.authority.state(scope.userId, scope.account).revision;
+      return true;
     }
+    return false;
+  }
+  private clearState(error: 'listError' | 'error' | 'denied' | null) {
+    this.generation++;
+    this.rows.set([]);
+    this.hasMore.set(false);
+    this.busy.set(false);
+    this.error.set(error);
+    this.status.set({ kind: 'none' });
   }
   /** A disabled or removed trigger drops focus; return to the next receipt, trigger, last receipt, or list control. */
   private restoreFocus(trigger: HTMLElement | undefined, row: number | undefined) {

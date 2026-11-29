@@ -1,46 +1,36 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  PendingTasks,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, PendingTasks,
+  computed, effect, inject, signal, untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom, type Subscription } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
-  AccountStatusApi,
-  type AccountStatus,
-  type ProviderClosure,
-  basisLabels,
-  formatIstExact,
-  stateLabels,
-  statusReaders,
+  AccountStatusApi, type AccountStatus, type ProviderClosure,
+  basisLabels, formatIstExact, stateLabels, statusReaders,
 } from './account-status-api.service';
 import { AccountCancellationDetailComponent } from './account-cancellation-detail.component';
 import { ComplimentaryGrantComponent } from './complimentary-grant.component';
 import { devicePermitReaders } from './device-permit-api.service';
 import { DevicePermitPanelComponent } from './device-permit-panel.component';
-import { isLinkedFocus, type LinkedFocus, type LinkedKind, linkedKind } from './linked-attention-link';
+import {
+  accountUuidPattern, linkedAttentionFocusSelectors, parseAccountQueryLink, statusRetryFocusSelectors,
+  type LinkedFocus, type LinkedKind,
+} from './linked-attention-link';
 import { TrialExtensionComponent } from './trial-extension.component';
 import { AccessAttentionApi, type AccessAttentionItem } from '../attention/access-attention-api.service';
+import { restoreTriggerFocus } from '../attention/attention-focus';
 import { NotificationPreviewComponent } from '../notifications/notification-preview.component';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
 
 type Outcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'session';
 type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denied' | 'session' | 'unavailable';
-
-const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Read-only account access status for Support and commercial operators. The server decides redaction and
@@ -49,15 +39,9 @@ const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 @Component({
   selector: 'adm-account-status-page',
   imports: [
-    TranslocoPipe,
-    ZonedInstantComponent,
-    ButtonDirective,
-    RouterLink,
-    ComplimentaryGrantComponent,
-    TrialExtensionComponent,
-    AccountCancellationDetailComponent,
-    DevicePermitPanelComponent,
-    NotificationPreviewComponent,
+    TranslocoPipe, ZonedInstantComponent, ButtonDirective, RouterLink,
+    ComplimentaryGrantComponent, TrialExtensionComponent, AccountCancellationDetailComponent,
+    DevicePermitPanelComponent, NotificationPreviewComponent,
   ],
   templateUrl: './account-status-page.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
@@ -70,6 +54,9 @@ export class AccountStatusPageComponent {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly session = inject(SESSION_PORT);
   private readonly tasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly transloco = inject(TranslocoService);
 
   protected readonly language = injectAdminLanguage();
   protected readonly mayRead = computed(
@@ -154,7 +141,7 @@ export class AccountStatusPageComponent {
   protected lookup(event: Event) {
     event.preventDefault();
     const account = this.accountId().trim().toLowerCase();
-    if (!accountPattern.test(account) || !this.mayLookup()) return;
+    if (!accountUuidPattern.test(account) || !this.mayLookup()) return;
     this.clearLink();
     this.selectedAccount = account;
     this.selected.set(account);
@@ -162,14 +149,14 @@ export class AccountStatusPageComponent {
   }
 
   /** Refresh the evaluated account terms after an access change. */
-  protected reload() {
+  protected reload(trigger?: HTMLElement) {
     const account = this.selectedAccount;
-    if (account && this.mayRead()) this.read(account);
+    if (account && this.mayRead()) this.read(account, trigger);
   }
 
-  protected retryLinked() {
+  protected retryLinked(trigger?: HTMLElement) {
     if (!this.linkedTarget || !this.mayRead() || !this.attentionApi) return;
-    void this.revalidateLinkedItem(this.linkedTarget.kind, this.linkedTarget.itemId, this.linkedTarget.accountId);
+    void this.revalidateLinkedItem(this.linkedTarget.kind, this.linkedTarget.itemId, this.linkedTarget.accountId, trigger);
   }
 
   protected revalidate() {
@@ -180,48 +167,36 @@ export class AccountStatusPageComponent {
   }
 
   private applyQueryLink(params: { get(name: string): string | null }) {
-    const rawAccount = params.get('account')?.trim().toLowerCase() ?? null;
-    const rawFocus = params.get('focus')?.trim() ?? null;
-    const rawTerm = params.get('term')?.trim().toLowerCase() ?? null;
-    const rawShop = params.get('shop')?.trim().toLowerCase() ?? null;
-    const rawItem = params.get('item')?.trim().toLowerCase() ?? null;
-    const rawKind = params.get('kind')?.trim() ?? null;
-    if (!rawAccount && !rawFocus && !rawTerm && !rawShop && !rawItem && !rawKind) return;
-
-    const focus = rawFocus !== null && isLinkedFocus(rawFocus) ? rawFocus : null;
-    const kind = rawFocus !== null && focus === null ? 'invalid' : linkedKind(focus, rawKind);
-    const badAccount = !rawAccount || !accountPattern.test(rawAccount);
-    const badTerm = rawTerm !== null && !accountPattern.test(rawTerm);
-    const badShop = rawShop !== null && !accountPattern.test(rawShop);
-    const badItem = rawItem !== null && !accountPattern.test(rawItem);
-    if (badAccount || kind === 'invalid' || badTerm || badShop || badItem) {
+    const parsed = parseAccountQueryLink(params);
+    if (parsed.state === 'empty') return;
+    if (parsed.state === 'invalid') {
       this.linkedState.set('invalid');
       return;
     }
 
-    this.accountId.set(rawAccount);
-    this.focusedSection.set(focus);
-    this.focusedTerm.set(rawTerm);
+    this.accountId.set(parsed.account);
+    this.focusedSection.set(parsed.focus);
+    this.focusedTerm.set(parsed.term);
     if (!this.mayLookup()) {
       this.linkedState.set(this.session.state() === 'authenticated' ? 'denied' : 'session');
       return;
     }
 
-    this.selectedAccount = rawAccount;
-    this.selected.set(rawAccount);
+    this.selectedAccount = parsed.account;
+    this.selected.set(parsed.account);
     if (!this.mayRead()) {
-      if (kind && rawItem) this.linkedState.set('denied');
+      if (parsed.kind && parsed.item) this.linkedState.set('denied');
       return;
     }
 
-    this.read(rawAccount);
-    if (kind && rawItem && this.attentionApi) {
-      this.linkedTarget = { kind, itemId: rawItem, accountId: rawAccount };
-      void this.revalidateLinkedItem(kind, rawItem, rawAccount);
+    this.read(parsed.account);
+    if (parsed.kind && parsed.item && this.attentionApi) {
+      this.linkedTarget = { kind: parsed.kind, itemId: parsed.item, accountId: parsed.account };
+      void this.revalidateLinkedItem(parsed.kind, parsed.item, parsed.account);
     }
   }
 
-  private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string) {
+  private async revalidateLinkedItem(kind: LinkedKind, itemId: string, accountId: string, trigger?: HTMLElement) {
     const generation = ++this.linkGeneration;
     this.linkedState.set('loading');
     const done = this.tasks.add();
@@ -231,16 +206,18 @@ export class AccountStatusPageComponent {
       const found = result.items.find((entry) => entry.itemId.toLowerCase() === itemId) ?? null;
       this.linkedItem.set(found);
       this.linkedState.set(found ? 'open' : 'resolved');
+      restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, linkedAttentionFocusSelectors);
     } catch (error: unknown) {
       if (generation !== this.linkGeneration) return;
       const code = error instanceof HttpErrorResponse ? error.status : 0;
       this.linkedState.set(code === 401 ? 'session' : code === 403 ? 'denied' : 'unavailable');
+      restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, linkedAttentionFocusSelectors);
     } finally {
       done();
     }
   }
 
-  private read(account: string) {
+  private read(account: string, trigger?: HTMLElement) {
     this.reset();
     const generation = this.generation;
     this.outcome.set('loading');
@@ -257,11 +234,13 @@ export class AccountStatusPageComponent {
         if (generation !== this.generation) return;
         this.status.set(status);
         this.outcome.set('idle');
+        restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, statusRetryFocusSelectors);
       },
       error: (error: unknown) => {
         if (generation !== this.generation) return;
         const code = error instanceof HttpErrorResponse ? error.status : 0;
         this.outcome.set(code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing' : 'unavailable');
+        restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, statusRetryFocusSelectors);
       },
     });
   }
@@ -276,9 +255,24 @@ export class AccountStatusPageComponent {
   }
 
   protected rupees(paise: number | null) {
+    this.language();
     return paise === null
-      ? 'Not recorded'
+      ? this.transloco.translate('resolution.account.notRecorded')
       : new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(paise / 100);
+  }
+
+  protected stateLabel(state: string): string {
+    return this.translateLabel(`resolution.account.states.${state}`, this.states[state] ?? state);
+  }
+
+  protected basisLabel(basis: string): string {
+    return this.translateLabel(`resolution.account.bases.${basis}`, this.bases[basis] ?? basis);
+  }
+
+  private translateLabel(key: string, fallback: string): string {
+    this.language();
+    const value = this.transloco.translate(key);
+    return value === key ? fallback : value;
   }
 
   private clearLink() {

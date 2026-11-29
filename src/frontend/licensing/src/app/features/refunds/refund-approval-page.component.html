@@ -14,14 +14,14 @@
   @if (!allowed()) {
     <section class="ib-panel"><p class="ib-error-banner" role="alert">{{ 'resolution.refunds.denied' | transloco }}</p></section>
   } @else {
-    @if (error()) {
-      <p role="alert" class="ib-error-banner" data-testid="refund-approval-error">{{ error() }}</p>
+    @if (errorText()) {
+      <p role="alert" class="ib-error-banner" data-testid="refund-approval-error">{{ errorText() }}</p>
     }
     @if (reauthenticate()) {
       <p class="adm-callout">
         <a routerLink="/auth/sign-in" data-testid="refund-approval-sign-in"
           [queryParams]="{ refundAccount: account(), refundRequest: request() }">{{ 'resolution.common.signInMfa' | transloco }}</a>
-        to continue with this refund request.
+        {{ 'resolution.refunds.continueMfa' | transloco }}
       </p>
     }
 
@@ -58,7 +58,7 @@
     @if (pending(); as frozen) {
       <section class="ib-panel" data-testid="refund-approval-pending" aria-labelledby="refund-approval-pending-title">
         <h2 class="ib-panel__title" id="refund-approval-pending-title">{{ 'resolution.refunds.pendingHeading' | transloco }}</h2>
-        <p class="adm-panel-sub">This exact approval is saved on this device. Check it or retry it; a different approval cannot be started.</p>
+        <p class="adm-panel-sub">{{ 'resolution.refunds.pendingNote' | transloco }}</p>
         <dl>
           <dt>Operation key</dt><dd data-testid="refund-approval-operation">{{ frozen.operationKey }}</dd>
           <dt>Amount</dt><dd>{{ money(frozen.amountPaise) }}</dd>
@@ -90,7 +90,7 @@
     } @else if (item() && item()!.status !== 'Requested') {
       <section class="ib-panel">
         <p class="adm-callout" data-testid="refund-approval-decided">
-          This refund request already has a decision ({{ outcomeLabel(item()!) }}). It cannot be approved again.
+          {{ 'resolution.refunds.alreadyDecided' | transloco: { outcome: outcomeLabel(item()!) } }}
         </p>
       </section>
     } @else if (item()) {
@@ -123,7 +123,7 @@
           <textarea id="refund-approval-reason" rows="3" maxlength="500" [value]="reason()" (input)="edit('reason', $event)"></textarea>
         </div>
         <div class="adm-actions">
-          <button pButton type="submit" data-testid="refund-approval-preview" [disabled]="busy() || !input()">Preview impact</button>
+          <button pButton type="submit" data-testid="refund-approval-preview" [disabled]="busy() || !input()">{{ 'resolution.refunds.previewAction' | transloco }}</button>
         </div>
       </form>
 
@@ -171,11 +171,11 @@
           </dl>
           <label>
             <input id="refund-approval-confirm" type="checkbox" [checked]="confirmed()" (change)="confirm($event)" />
-            I reviewed this amount and this named access impact.
+            {{ 'resolution.refunds.confirmAttestation' | transloco }}
           </label>
           <div class="adm-actions">
             <button pButton type="button" data-testid="refund-approval-submit" [disabled]="busy() || !confirmed()" (click)="submit()">
-              Approve refund
+              {{ 'resolution.refunds.approveAction' | transloco }}
             </button>
           </div>
         </section>

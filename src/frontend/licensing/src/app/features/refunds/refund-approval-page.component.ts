@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -13,11 +13,14 @@ import {
   providerOutcomeLabel, refundOutcomeMeta, RefundIntakeApi, type RefundIntakeItem,
 } from '../payments/refunds/refund-intake-api.service';
 import {
-  RefundApprovalApi, sameAccess, sameInstant, type ApproveRefundCommand, type RefundApprovalPreview, type RefundApprovalReceipt,
+  RefundApprovalApi, type ApproveRefundCommand, type RefundApprovalPreview, type RefundApprovalReceipt,
   type RefundPreviewInput, type RefundTreatment,
 } from './refund-approval-api.service';
 import { RefundApprovalDrafts } from './refund-approval-drafts';
-import { effectiveInstant, parseRupees, refusalMessage, RELEASING_REFUSALS, TREATMENT_CHOICES } from './refund-approval-form';
+import {
+  assertMatchingRefundPreview, assertMatchingRefundReceipt, effectiveInstant, parseRupees, refusalDescriptor,
+  refundApprovedAmountKey, refundOutcomeKey, RELEASING_REFUSALS, TREATMENT_CHOICES, type RefundRefusalKey,
+} from './refund-approval-form';
 
 interface Invocation {
   readonly admin: string;
@@ -50,6 +53,7 @@ export class RefundApprovalPageComponent {
   private readonly intake = inject(RefundIntakeApi);
   private readonly drafts = inject(RefundApprovalDrafts);
   private readonly session = inject(AdminSessionService);
+  private readonly transloco = inject(TranslocoService);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
 
   protected readonly account = computed(() => canonicalAccountId(this.params()?.get('account') ?? '') ?? '');
@@ -61,7 +65,17 @@ export class RefundApprovalPageComponent {
   protected readonly preview = signal<RefundApprovalPreview | null>(null);
   protected readonly receipt = signal<RefundApprovalReceipt | null>(null);
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  protected readonly error = signal<(RefundRefusalKey & { readonly remainingPaise?: number | null }) | null>(null);
+  protected readonly errorText = computed(() => {
+    this.language();
+    const issue = this.error();
+    if (!issue) return '';
+    const params = issue.reasonKey ? { reason: this.transloco.translate(issue.reasonKey) } : undefined;
+    const base = this.transloco.translate(issue.key, params);
+    const remaining = issue.remainingPaise;
+    if (remaining === undefined || remaining === null) return base;
+    return `${base} ${this.transloco.translate('resolution.refunds.remainingRefundable', { amount: this.money(remaining) })}`;
+  });
   protected readonly reauthenticate = signal(false);
   protected readonly amount = signal('');
   protected readonly reason = signal('');
@@ -73,11 +87,16 @@ export class RefundApprovalPageComponent {
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected readonly money = (paise: number) =>
     new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(paise / 100);
-  protected readonly outcomeLabel = (item: RefundIntakeItem) => refundOutcomeMeta(item).label;
+  protected readonly outcomeLabel = (item: RefundIntakeItem) => this.translateOr(refundOutcomeKey(item), refundOutcomeMeta(item).label);
   protected readonly outcomeDetail = (item: RefundIntakeItem) => refundOutcomeMeta(item).detail;
-  protected readonly approvedLabel = (item: RefundIntakeItem) => approvedAmountLabel(item);
-  protected readonly providerLabel = (item: RefundIntakeItem) => providerOutcomeLabel(item.providerState);
-  protected readonly accessLabel = (disposition: RefundIntakeItem['accessDisposition']) => accessDispositionLabel(disposition);
+  protected readonly approvedLabel = (item: RefundIntakeItem) =>
+    this.translateOr(refundApprovedAmountKey(item), approvedAmountLabel(item));
+  protected readonly providerLabel = (item: RefundIntakeItem) => {
+    const state = item.providerState;
+    return state ? this.translateOr(`resolution.refunds.providerStates.${state}`, providerOutcomeLabel(state)) : '';
+  };
+  protected readonly accessLabel = (disposition: RefundIntakeItem['accessDisposition']) =>
+    this.translateOr(`resolution.refunds.accessDispositions.${disposition ?? 'Applied'}`, accessDispositionLabel(disposition));
   protected readonly treatmentLabel = (treatment: RefundTreatment) =>
     TREATMENT_CHOICES.find(choice => choice.value === treatment)!.label;
 
@@ -127,10 +146,7 @@ export class RefundApprovalPageComponent {
     void this.run(async invocation => {
       const preview = await this.api.preview(invocation, input);
       if (!invocation.current() || this.input() !== input) return;
-      const item = this.item();
-      if (!item || preview.orderId !== item.orderId || preview.confirmationId !== item.confirmationId ||
-        preview.verifiedAmountPaise !== item.paymentAmountPaise || preview.requestedAmountPaise !== item.amountPaise)
-        throw new Error('Unexpected payment in refund preview');
+      assertMatchingRefundPreview(preview, this.item());
       this.preview.set(preview);
     });
   }
@@ -180,8 +196,8 @@ export class RefundApprovalPageComponent {
 
   private restore() {
     this.generation++;
-    for (const cleared of [this.item, this.pending, this.preview, this.receipt]) cleared.set(null);
-    for (const text of [this.amount, this.reason, this.effective, this.error]) text.set('');
+    for (const cleared of [this.item, this.pending, this.preview, this.receipt, this.error]) cleared.set(null);
+    for (const text of [this.amount, this.reason, this.effective]) text.set('');
     this.treatment.set('');
     for (const flag of [this.loaded, this.busy, this.confirmed, this.reauthenticate]) flag.set(false);
     if (this.account() && this.request()) void this.run(invocation => this.load(invocation));
@@ -208,29 +224,18 @@ export class RefundApprovalPageComponent {
       return;
     }
     if (!invocation.current()) return;
-    const payment = command.reviewedPayment;
-    const item = this.item();
-    if (result.orderId !== (payment?.orderId ?? item?.orderId) ||
-      result.confirmationId !== (payment?.confirmationId ?? item?.confirmationId) ||
-      result.verifiedAmountPaise !== (payment?.verifiedAmountPaise ?? item?.paymentAmountPaise) ||
-      result.requestedAmountPaise !== (payment?.requestedAmountPaise ?? item?.amountPaise) ||
-      (payment && result.remainingBeforePaise !== payment.remainingAmountPaise) ||
-      (command.reviewedAccess && !sameAccess(result.access, command.reviewedAccess)) ||
-      !sameInstant(result.access.effectiveAt, command.effectiveAt) ||
-      result.reason !== command.reason || result.receiptVersion !== command.expectedVersion + 1)
-      throw new Error('Unexpected reviewed refund receipt');
-    if (result.operationKey !== command.operationKey || result.adminId !== invocation.admin
-      || result.approvedAmountPaise !== command.amountPaise || result.access.treatment !== command.treatment)
-      throw new Error('Unexpected refund approval identity');
+    assertMatchingRefundReceipt(result, command, this.item(), invocation.admin);
     if (!invocation.current()) return;
     await this.drafts.settle(this.scope(invocation), command.operationKey);
     if (!invocation.current()) return;
     this.revision++;
     this.pending.set(null);
     this.receipt.set(result);
-    this.item.update(item => item?.status === 'Requested' ? { ...item, status: result.status, approvedAmountPaise: result.approvedAmountPaise,
+    this.item.update(item => item?.status === 'Requested' ? {
+      ...item, status: result.status, approvedAmountPaise: result.approvedAmountPaise,
       providerState: item.paymentSource === 'Online' ? 'Reserved' : 'Manual',
-      accessDisposition: item.paymentSource === 'Online' ? 'AwaitingConfirmation' : 'Applied' } : item);
+      accessDisposition: item.paymentSource === 'Online' ? 'AwaitingConfirmation' : 'Applied',
+    } : item);
   }
 
   private scope(invocation: Invocation) {
@@ -248,7 +253,7 @@ export class RefundApprovalPageComponent {
       && this.request() === request && this.session.adminId() === admin && this.session.sessionId() === session;
     const invocation = { admin, session, account, request, current };
     this.busy.set(true);
-    this.error.set('');
+    this.error.set(null);
     this.reauthenticate.set(false);
     try {
       await work(invocation);
@@ -267,7 +272,7 @@ export class RefundApprovalPageComponent {
       try {
         await this.drafts.settle(this.scope(invocation), pending.operationKey);
       } catch {
-        if (invocation.current()) this.error.set('The saved approval could not be released. Reload this request.');
+        if (invocation.current()) this.error.set({ key: 'resolution.refunds.errors.releaseFailed' });
         return;
       }
       if (!invocation.current()) return;
@@ -278,10 +283,16 @@ export class RefundApprovalPageComponent {
     this.unreview();
     this.reauthenticate.set(code === 'ManualPayment.RecentMfaRequired');
     const remaining = error instanceof HttpErrorResponse ? error.error?.remainingAmountPaise : null;
-    const balance = code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0
-      ? ` Remaining refundable: ${this.money(remaining)}.` : '';
-    this.error.set(refusalMessage(code, !!this.pending(), !!pending) + balance);
+    const remainingPaise = code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0
+      ? remaining : null;
+    this.error.set({ ...refusalDescriptor(code, !!this.pending(), !!pending), remainingPaise });
     if (code === 'Refund.AlreadyDecided' && this.item()?.status === 'Requested')
       this.item.set({ ...this.item()!, status: 'Pending' });
+  }
+
+  private translateOr(key: string, fallback: string): string {
+    this.language();
+    const value = this.transloco.translate(key);
+    return !value || value === key ? fallback : value;
   }
 }

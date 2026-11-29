@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PendingTasks,
   computed,
   effect,
@@ -19,6 +21,7 @@ import { ButtonDirective } from 'primeng/button';
 import { finalize, firstValueFrom } from 'rxjs';
 import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
 import { AccessAttentionApi, type AccessAttentionItem } from '../../attention/access-attention-api.service';
+import { restoreTriggerFocus } from '../../attention/attention-focus';
 import { AdminSessionService } from '../admin-session.service';
 import { AdminRecoveryApi, type IssuedRecoveryReset, type RecoveryReview } from './admin-recovery-api.service';
 
@@ -36,6 +39,15 @@ const knownErrorCodes = new Set([
   'Admin.Throttled',
   'Admin.RequestRejected',
 ]);
+
+const linkedFocusSelectors = [
+  '#linked-recovery-heading',
+  '[data-testid="linked-recovery-resolved"]',
+  '[data-testid="linked-recovery-retry"]',
+  '[data-testid="linked-recovery-denied"]',
+  '[data-testid="linked-recovery-session"]',
+  '[data-testid="linked-recovery-invalid"]',
+] as const;
 
 /**
  * A platform owner resets another administrator's MFA on explicit evidence. The one-use reset code is
@@ -56,6 +68,8 @@ export class ReviewRecoveryPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly tasks = inject(PendingTasks);
   private readonly destroy = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly language = injectAdminLanguage();
   private requestToken = '';
   private linkGeneration = 0;
@@ -148,12 +162,12 @@ export class ReviewRecoveryPageComponent {
     this.issued.set(null);
   }
 
-  protected retryLinkedRecovery() {
+  protected retryLinkedRecovery(trigger?: HTMLElement) {
     if (!this.linkedRecoveryId) return;
-    this.loadLinkedRecovery(this.linkedRecoveryId);
+    this.loadLinkedRecovery(this.linkedRecoveryId, trigger);
   }
 
-  private loadLinkedRecovery(recoveryId: string) {
+  private loadLinkedRecovery(recoveryId: string, trigger?: HTMLElement) {
     if (!uuid.test(recoveryId)) {
       this.linkedState.set('invalid');
       return;
@@ -174,10 +188,10 @@ export class ReviewRecoveryPageComponent {
     }
 
     this.linkedRecoveryId = recoveryId;
-    void this.readLinkedRecovery(recoveryId);
+    void this.readLinkedRecovery(recoveryId, trigger);
   }
 
-  private async readLinkedRecovery(recoveryId: string) {
+  private async readLinkedRecovery(recoveryId: string, trigger?: HTMLElement) {
     const generation = ++this.linkGeneration;
     this.linkedState.set('loading');
     const done = this.tasks.add();
@@ -187,10 +201,12 @@ export class ReviewRecoveryPageComponent {
       const found = page.items.find((item) => item.itemId.toLowerCase() === recoveryId) ?? null;
       this.linkedRecovery.set(found);
       this.linkedState.set(found ? 'open' : 'resolved');
+      restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, linkedFocusSelectors);
     } catch (error: unknown) {
       if (generation !== this.linkGeneration) return;
       const code = error instanceof HttpErrorResponse ? error.status : 0;
       this.linkedState.set(code === 401 ? 'session' : code === 403 ? 'denied' : 'unavailable');
+      restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, linkedFocusSelectors);
     } finally {
       done();
     }

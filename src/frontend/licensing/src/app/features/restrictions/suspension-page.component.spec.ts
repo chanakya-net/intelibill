@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { TranslocoService } from '@ngneat/transloco';
 import { of, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { SuspensionApi, type ReleaseImpact, type SuspensionCommand, type SuspensionImpact, type SuspensionStatus } from './suspension-api.service';
 import { SuspensionDrafts, type PendingSuspension } from './suspension-drafts';
@@ -222,5 +224,17 @@ describe('restriction editor', () => {
     view.fixture.detectChanges();
     expect(view.page.querySelector<HTMLInputElement>('#restriction-account')?.value).toBe('');
     expect(view.page.querySelector('#restriction-internal')).toBeNull();
+  });
+
+  it('localizes suspension validation and refusal alerts in hi-IN', async () => {
+    const view = render();
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    view.fixture.detectChanges();
+    view.set('account', account);
+    const previewBtn = [...view.page.querySelectorAll('button')][0]!;
+    previewBtn.click();
+    await view.settle();
+    const alert = view.page.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
+    expect(alert).toBe(hi.resolution.restrictions.errors.scopeRequired);
   });
 });

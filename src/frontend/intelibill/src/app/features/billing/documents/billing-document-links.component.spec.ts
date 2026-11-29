@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
+import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingDocumentLinksComponent } from './billing-document-links.component';
 import type { BillingDocument } from './billing-document.models';
 import { BillingDocumentService } from './billing-document.service';
@@ -256,5 +257,57 @@ describe('BillingDocumentLinksComponent', () => {
     await page.settle();
     expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(2);
     expect(page.text('billing-documents-error')).toBeNull();
+  });
+
+  it('clears cached invoices and ignores late pre-denial reads or downloads when sibling account denial fires, while permitting fresh authorized reads', async () => {
+    let resolveList!: (docs: readonly BillingDocument[]) => void;
+    let resolveDoc!: (blob: Blob) => void;
+    let calls = 0;
+    const list = vi.fn(() => {
+      calls++;
+      if (calls === 1) return Promise.resolve([row]);
+      if (calls === 2) return new Promise<readonly BillingDocument[]>(resolve => { resolveList = resolve; });
+      if (calls === 3) return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      return Promise.resolve([row]);
+    });
+    const content = vi.fn(() => new Promise<Blob>(resolve => { resolveDoc = resolve; }));
+    const page = setup(content, list);
+    const authority = TestBed.inject(BillingAccountAuthority);
+
+    page.click('billing-documents-list');
+    await page.settle();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+
+    // Start pre-denial refresh, then receive sibling account-wide denial while shop/account/order stay unchanged.
+    page.click('billing-documents-list');
+    authority.deny('payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }));
+    page.fixture.detectChanges();
+    await page.settle();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.text('billing-documents-error')).toBe(en.billing.denied);
+
+    // Late pre-denial response must be discarded.
+    resolveList([row]);
+    await page.settle();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
+    expect(page.text('billing-documents-error')).toBe(en.billing.denied);
+
+    // Transient 503 surfaces retryable error, then fresh authorized read succeeds and confirms authority.
+    page.click('billing-documents-list');
+    await page.settle();
+    expect(page.text('billing-documents-error')).toBe(en.billing.documents.error);
+    page.click('billing-documents-list');
+    await page.settle();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(1);
+    expect(authority.state('payer', account).denied).toBe(false);
+
+    // Late pre-denial download must also be discarded after a new account denial.
+    page.click('billing-document-download');
+    authority.deny('payer', account, new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } }));
+    page.fixture.detectChanges();
+    resolveDoc(new Blob(['%PDF-1.7'], { type: 'application/octet-stream' }));
+    await page.settle();
+    expect(page.download).not.toHaveBeenCalled();
+    expect(page.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
   });
 });

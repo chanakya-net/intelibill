@@ -31,13 +31,13 @@
       </div>
     </form>
 
-    @if (error()) {
-      <p class="ib-error-banner" role="alert" data-testid="exception-error">{{ error() }}</p>
+    @if (errorText()) {
+      <p class="ib-error-banner" role="alert" data-testid="exception-error">{{ errorText() }}</p>
     }
     @if (reauthenticate()) {
       <p class="adm-callout adm-callout--warn">
         <a routerLink="/auth/sign-in" [queryParams]="{ returnTo: '/accounts/' + account() + '/coverage-exceptions', exception: selectedId() }"
-          data-testid="exception-sign-in">Sign in again with MFA</a>
+          data-testid="exception-sign-in">{{ 'resolution.coverageExceptions.signInMfa' | transloco }}</a>
       </p>
     }
 
@@ -148,7 +148,7 @@
         @if (p.canApprove && !pending()) {
           <div data-testid="exception-approval-form">
             <div class="adm-field">
-              <label for="exception-review-reason">Licensing Manager review reason (required)</label>
+              <label for="exception-review-reason">{{ 'resolution.coverageExceptions.reviewReasonLabel' | transloco }}</label>
               <textarea id="exception-review-reason" rows="3" maxlength="500" data-testid="exception-reason"
                 [value]="reason()" (input)="editReason($event)"
                 placeholder="Document the verified reason, permit treatment, and courtesy scope"></textarea>
@@ -156,13 +156,12 @@
             <label class="exc-check">
               <input type="checkbox" data-testid="exception-confirm-check" [checked]="confirmed()" (change)="toggleConfirm($event)" />
               <span>
-                I confirm the named shops, remaining paid access allocation, observed and unknown disconnected offline device permissions,
-                and explicit {{ p.courtesyGrantWillBeCreated ? 'separate complimentary courtesy bridge' : 'wait-until-cutover treatment' }}.
+                {{ (p.courtesyGrantWillBeCreated ? 'resolution.coverageExceptions.confirmCourtesy' : 'resolution.coverageExceptions.confirmWait') | transloco }}
               </span>
             </label>
             <div class="adm-actions">
               <button pButton type="button" data-testid="exception-approve" [disabled]="!canSubmit()" (click)="approve()">
-                Approve early replacement
+                {{ 'resolution.coverageExceptions.approveAction' | transloco }}
               </button>
             </div>
           </div>
@@ -173,11 +172,11 @@
     @if (receipt(); as r) {
       <section class="ib-panel" data-testid="exception-receipt" aria-labelledby="exc-receipt-heading">
         <div class="adm-panel-head">
-          <h2 id="exc-receipt-heading" class="ib-panel__title">Recorded approval</h2>
+          <h2 id="exc-receipt-heading" class="ib-panel__title">{{ 'resolution.coverageExceptions.recordedHeading' | transloco }}</h2>
           <span class="adm-pill" [class.adm-pill--success]="r.state === 'Applied'"
             [class.adm-pill--warn]="r.state === 'Preparing' || r.state === 'Consuming'"
             [class.adm-pill--danger]="r.state === 'Refused' || r.state === 'Aborted'"
-            data-testid="exception-receipt-state">{{ r.state }}</span>
+            data-testid="exception-receipt-state">{{ stateLabel(r.state) }}</span>
         </div>
         <dl>
           <dt>Approval ID</dt><dd><code>{{ r.approvalId }}</code></dd>

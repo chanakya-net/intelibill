@@ -26,9 +26,12 @@ export const reloadCodes = new Set([
 export const CLEANUP_FAILED_KEY = 'resolution.documents.errors.cleanupFailed';
 
 const inputErrorKeys: Readonly<Record<string, string>> = {
+  'Select a PDF with a valid file name.': 'resolution.documents.errors.invalidFileName',
   'PDFs must be no larger than 10 MiB.': 'resolution.documents.errors.BillingDocument.TooLarge',
+  'Enter the issuer, issuing reference and issue date.': 'resolution.documents.errors.missingMetadata',
   'Select a valid PDF.': 'resolution.documents.errors.BillingDocument.ContentInvalid',
   'Select a PDF file.': 'resolution.documents.errors.BillingDocument.MediaTypeUnsupported',
+  'Enter a correction reason (1 to 400 characters).': 'resolution.documents.errors.missingReason',
   'The order changed. Load the order and review the invoice again.': 'resolution.documents.errors.orderChanged',
 };
 

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -24,6 +24,7 @@ export class TransferReviewPageComponent {
   private readonly drafts = inject(TransferDrafts);
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly transloco = inject(TranslocoService);
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   protected readonly account = computed(() => this.params().get('accountId') ?? '');
@@ -34,6 +35,10 @@ export class TransferReviewPageComponent {
   protected readonly pending = signal<TransferCommand | null>(null);
   protected readonly receipt = signal<TransferReceipt | null>(null);
   protected readonly error = signal('');
+  protected readonly errorText = computed(() => {
+    this.language();
+    return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
+  });
   protected readonly reason = signal('');
   protected readonly confirmed = signal(false);
   protected readonly language = injectAdminLanguage();
@@ -41,6 +46,13 @@ export class TransferReviewPageComponent {
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected label(value: string | null | undefined) {
     return value?.replace(/([a-z])([A-Z])/g, '$1 $2') ?? '';
+  }
+  protected stateLabel(value: string | null | undefined): string {
+    if (!value) return '';
+    this.language();
+    const key = `resolution.coverageTransfers.states.${value}`;
+    const translated = this.transloco.translate(key);
+    return translated === key ? this.label(value) : translated;
   }
   protected readonly canApprove = computed(() => !!this.review() && !this.review()?.blocker && !this.review()?.approvalState
     && !this.pending() && !this.receipt() && !this.busy() && this.confirmed() && !!normalizeReviewReason(this.reason()));
@@ -81,10 +93,10 @@ export class TransferReviewPageComponent {
       if (gen !== this.generation) return;
       if (rows.status === 'fulfilled') this.items.set(rows.value);
       if (review.status === 'fulfilled') this.review.set(review.value);
-      if (review.status === 'rejected') this.error.set('Transfer review could not be loaded.');
-      else if (rows.status === 'rejected') this.error.set('Transfer requests could not be listed.');
+      if (review.status === 'rejected') this.error.set('resolution.coverageTransfers.errors.loadFailed');
+      else if (rows.status === 'rejected') this.error.set('resolution.coverageTransfers.errors.listFailed');
     } catch {
-      if (gen === this.generation) this.error.set('Transfer review could not be loaded.');
+      if (gen === this.generation) this.error.set('resolution.coverageTransfers.errors.loadFailed');
     } finally {
       if (gen === this.generation) this.busy.set(false);
     }
@@ -125,9 +137,9 @@ export class TransferReviewPageComponent {
     } catch (e) {
       if (!current()) return;
       const code = e instanceof HttpErrorResponse ? problemCode(e.error) : null;
-      this.error.set(code === 'Coverage.ExceptionRecentMfaRequired' ? 'Sign in again with MFA to check this decision.'
-        : code === 'Coverage.TransferChanged' ? 'The transfer terms changed. Check the saved decision before reviewing a new proposal.'
-        : 'Outcome unconfirmed. Check the saved decision or retry the same operation.');
+      this.error.set(code === 'Coverage.ExceptionRecentMfaRequired' ? 'resolution.coverageTransfers.errors.recentMfa'
+        : code === 'Coverage.TransferChanged' ? 'resolution.coverageTransfers.errors.changed'
+        : 'resolution.coverageTransfers.errors.unconfirmed');
     } finally {
       if (current()) this.busy.set(false);
     }
