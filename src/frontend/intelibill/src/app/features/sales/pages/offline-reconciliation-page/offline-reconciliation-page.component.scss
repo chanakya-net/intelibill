@@ -182,6 +182,13 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+
+  input[type='file'] {
+    max-width: 100%;
+    width: 100%;
+  }
 }
 
 .queue-invoice,

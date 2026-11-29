@@ -95,8 +95,7 @@ test.describe('expenses', () => {
       await expect(resultRows).toContainText('Utilities');
       await search.fill('');
       await expect(resultRows).toHaveCount(3);
-      await page.locator('p-select[inputid="expenses-status-filter"]').click();
-      await page.getByRole('option', { name: 'Voided' }).click();
+      await page.locator('select#expenses-status-filter').selectOption({ label: 'Voided' });
       await expect(resultRows).toHaveCount(1);
       await expect(resultRows).toContainText('Utilities');
       await expect(resultRows).not.toContainText('Office Rent');
@@ -143,8 +142,7 @@ test.describe('expenses', () => {
     const mobile = testInfo.project.name === 'chromium-mobile';
     const rows = mobile ? page.locator('.expense-card') : page.locator('.desktop-table tbody tr');
     const chooseStatus = async (name: string) => {
-      await page.locator('p-select[inputid="expenses-status-filter"]').click();
-      await page.getByRole('option').filter({ hasText: name }).click();
+      await page.locator('select#expenses-status-filter').selectOption({ label: name });
     };
     const summary = (label: string) =>
       page
@@ -164,10 +162,8 @@ test.describe('expenses', () => {
     await expect(summary('Matching expenses')).toHaveText('21');
     await expect(rows).toHaveCount(20);
     await page
-      .locator('.pagination-controls p-button')
-      .filter({ has: page.locator('.pi-chevron-right') })
-      .locator('button')
-      .filter({ visible: true })
+      .locator('.ib-pagination__controls button')
+      .last()
       .click({ timeout: 3000 });
     await expect(rows).toHaveCount(1);
     expect(requests.at(-1)?.searchParams.get('page')).toBe('2');
@@ -619,10 +615,8 @@ async function fillExpenseForm(
   overlay: import('@playwright/test').Locator,
   category: string,
 ): Promise<void> {
-  const categoryInput = overlay.locator('p-select input');
-  await categoryInput.fill(category);
-  await page.getByRole('option', { name: category, exact: true }).click();
-  await overlay.locator('p-inputnumber input').fill('1250');
+  await overlay.locator('input[formcontrolname="categoryName"]').fill(category);
+  await overlay.locator('input[formcontrolname="amount"]').fill('1250');
   await overlay.locator('input[formcontrolname="paidTo"]').fill('Travel Partner');
   await overlay.locator('textarea[formcontrolname="description"]').fill('Client visit');
 }

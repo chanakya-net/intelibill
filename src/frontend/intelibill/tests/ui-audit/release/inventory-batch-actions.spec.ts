@@ -61,7 +61,7 @@ for (const width of [1440, 390]) {
           .filter({ visible: true })
           .last()
           .click();
-        const item = page.locator('.p-menu:visible').getByText(label, { exact: true });
+        const item = page.locator('.row-menu:visible').getByText(label, { exact: true });
         await expect(item).toBeVisible();
         // Exercise pointer focus/blur between down and up, like a physical click.
         await item.click({ delay: 80 });

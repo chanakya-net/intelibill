@@ -29,7 +29,7 @@ test.describe('new-sale-pos', () => {
       await expect(page.getByRole('button', { name: 'Open Batch Picker' })).toBeVisible();
 
       await openBatchPicker(page);
-      const dialog = page.locator('.p-dialog:visible');
+      const dialog = page.locator('.ib-modal[role="dialog"]:visible');
       await expect(dialog.locator('.batch-option')).toHaveCount(SELLABLES.length);
       await assertFitsViewport(dialog);
       const duplicateTile = page
@@ -51,7 +51,7 @@ test.describe('new-sale-pos', () => {
       await openPos(page);
 
       await openBatchPicker(page);
-      const dialog = page.locator('.p-dialog:visible');
+      const dialog = page.locator('.ib-modal[role="dialog"]:visible');
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('.batch-option')).toHaveCount(SELLABLES.length);
       await expect(dialog).toContainText(SELLABLES[0].itemName);
@@ -91,14 +91,15 @@ test.describe('new-sale-pos', () => {
       const customerName = page.locator('app-sale-customer-section input').first();
       await customerName.fill('Alexandria');
       await page.getByRole('option', { name: /Alexandria Cassandra Long Customer Name/ }).click();
-      await expect(page.locator('app-sale-payment-section .p-inputnumber-input')).toHaveCount(2);
-      await page.locator('app-sale-payment-section .p-select').click();
-      await page.getByRole('option', { name: 'UPI' }).click();
+      await expect(
+        page.locator('app-sale-payment-section input[type="number"].ib-currency-input__control'),
+      ).toHaveCount(2);
+      await page.locator('app-sale-payment-section select.ib-select').selectOption({ label: 'UPI' });
       const payment = page.locator('app-sale-payment-section');
-      const paymentInputs = payment.locator('.p-inputnumber-input');
+      const paymentInputs = payment.locator('input[type="number"].ib-currency-input__control');
       await paymentInputs.first().fill('100');
       await paymentInputs.first().press('Tab');
-      await expect(payment.locator('.p-select-label')).toHaveText('UPI');
+      await expect(payment.locator('select.ib-select option:checked')).toHaveText('UPI');
       await expect(paymentInputs.first()).toHaveValue('100');
       await expect(paymentInputs.nth(1)).toHaveValue('237.5');
 
@@ -110,7 +111,7 @@ test.describe('new-sale-pos', () => {
       await expect(summary).toContainText('Balance Due₹237.50');
 
       await page.getByRole('button', { name: 'Record Sale' }).click();
-      const confirmation = page.locator('.p-dialog:visible');
+      const confirmation = page.locator('.ib-modal[role="dialog"]:visible');
       await expect(confirmation).toContainText('Sale Recorded');
       await expect(confirmation.getByRole('button', { name: 'Print A4' })).toBeVisible();
       await expect(confirmation.getByRole('button', { name: 'Print Thermal' })).toBeVisible();
@@ -195,10 +196,10 @@ test.describe('new-sale-pos', () => {
       await expect(page.locator('app-sale-customer-section')).toContainText('cached');
       await page.locator('app-batch-search-bar input').fill('offline');
       await page.getByRole('button', { name: 'Search' }).click();
-      await expect(page.locator('.p-dialog:visible .batch-option')).toHaveCount(1);
+      await expect(page.locator('.ib-modal[role="dialog"]:visible .batch-option')).toHaveCount(1);
       await addOfflineBatch(page);
       await page.getByRole('button', { name: 'Record Sale' }).click();
-      const confirmation = page.locator('.p-dialog:visible');
+      const confirmation = page.locator('.ib-modal[role="dialog"]:visible');
       await expect(confirmation).toContainText('Sale Queued for Sync');
       await expect(confirmation.getByRole('button', { name: 'Print A4' })).toBeVisible();
       await expect(confirmation.getByRole('button', { name: 'Print Thermal' })).toBeVisible();

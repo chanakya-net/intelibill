@@ -109,7 +109,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByText('fixture raw description')).toHaveCount(0);
       await expect(page.locator('.row-error-text:visible').filter({ hasText: 'This shop’s trading access has ended.' })).toBeVisible();
       await expect(page.locator('.inventory-interrupted-save')).toBeVisible();
-      await expect(page.locator('.row-count')).toHaveText('Rows: 1');
+      await expect(page.locator('.table-header ib-tag')).toHaveText('Rows: 1');
       await expect(save).toBeDisabled();
       expect(await frozen(page)).toEqual(original);
       expect(committed.get('A')).toEqual(immutableA);
@@ -134,7 +134,7 @@ for (const width of [1440, 390]) {
         await expect(page).toHaveURL(server.origin + '/');
         release?.();
         await page.goto(server.origin + '/inventory/batch');
-        await expect(page.locator('.row-count')).toHaveText('Rows: 0');
+        await expect(page.locator('.table-header ib-tag')).toHaveText('Rows: 0');
         await expect(finish).toHaveCount(0);
         expect(await frozen(page)).toEqual(original);
         await switchOwner(sibling, session());
@@ -146,7 +146,7 @@ for (const width of [1440, 390]) {
       }
 
       phase = 'verified';
-      const notice = page.locator('.inventory-access-notice');
+      const notice = page.locator('.inventory-notice:not(.inventory-interrupted-save)');
       await notice.getByRole('button', { name: 'Check again' }).click();
       await expect(notice).toHaveCount(0);
       expect(authorityReads.at(-1)).toBe(200);
@@ -192,11 +192,11 @@ test('P04-06 blocks fresh intake during an enforced outage and allows an observe
     await page.goto(server.origin);
     await seedRows(page);
     await page.goto(server.origin + '/inventory/batch');
-    const notice = page.locator('.inventory-access-notice');
+    const notice = page.locator('.inventory-notice:not(.inventory-interrupted-save)');
     const save = page.getByRole('button', { name: 'Save', exact: true });
     await expect(notice).toContainText('Trading access could not be verified.');
     await expect(save).toBeDisabled();
-    await expect(page.locator('.row-count')).toHaveText('Rows: 2');
+    await expect(page.locator('.table-header ib-tag')).toHaveText('Rows: 2');
     await page.screenshot({ path: info.outputPath('outage.png'), fullPage: true });
     expect(posts).toBe(0);
     enforced = false;

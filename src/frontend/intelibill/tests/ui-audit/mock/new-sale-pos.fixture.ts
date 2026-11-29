@@ -228,7 +228,7 @@ export async function addBatchAt(page: Page, index: number, quantity = 1): Promi
   if (index > 0) {
     await openBatchPicker(page);
   }
-  const dialog = page.locator('.p-dialog:visible');
+  const dialog = page.locator('.ib-modal[role="dialog"]:visible');
   await expect(dialog).toBeVisible();
   await dialog.locator('.batch-option').nth(index).click();
   if (quantity !== 1) {
@@ -245,7 +245,7 @@ export async function addBatchAt(page: Page, index: number, quantity = 1): Promi
 }
 
 export async function addOfflineBatch(page: Page): Promise<void> {
-  const dialog = page.locator('.p-dialog:visible');
+  const dialog = page.locator('.ib-modal[role="dialog"]:visible');
   await dialog.locator('.batch-option').click();
   await dialog.getByRole('button', { name: 'Add to Cart' }).click();
   await expect(page.locator('.cart-item-name')).toHaveCount(1);

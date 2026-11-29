@@ -94,16 +94,18 @@ async function openReturn(page: Page) {
   const dialog = page.locator('.return-preview-dialog');
   await dialog.getByRole('checkbox').first().click();
   await dialog.locator('.return-preview-stepper input').fill('1');
-  await dialog.locator('.return-preview-control').filter({ hasText: 'Condition' }).getByRole('combobox').click();
-  await page.getByRole('option', { name: 'Restockable' }).click();
+  await dialog
+    .locator('.return-preview-control')
+    .filter({ hasText: 'Condition' })
+    .locator('select.return-preview-select')
+    .selectOption({ label: 'Restockable' });
   await dialog.getByRole('button', { name: 'Preview refund' }).click();
   await expect(dialog.getByText('Calculated effects')).toBeVisible();
   return dialog;
 }
 
 async function selectCash(page: Page) {
-  await page.locator('.return-preview-payout').getByRole('combobox').click();
-  await page.getByRole('option', { name: 'Cash', exact: true }).click();
+  await page.locator('.return-preview-payout select.return-preview-select').selectOption({ label: 'Cash' });
 }
 
 let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;

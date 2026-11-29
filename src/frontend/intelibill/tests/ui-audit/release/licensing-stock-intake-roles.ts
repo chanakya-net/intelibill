@@ -78,7 +78,7 @@ test('R005 a role refusal hides the legacy draft until membership is confirmed a
     });
     // The live membership is ineligible from here on. The cached session still lists Owner.
     const live = await holdLiveRole(page, 'Staff');
-    const recheck = page.locator('.inventory-role-notice').getByRole('button', { name: 'Check again' });
+    const recheck = page.locator('.inventory-notice').getByRole('button', { name: 'Check again' });
     try {
       await finish(page).click();
       await expectWithheld(page);

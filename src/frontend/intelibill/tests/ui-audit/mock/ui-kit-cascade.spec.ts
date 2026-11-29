@@ -27,7 +27,11 @@ async function layerOrder(page: Page): Promise<string[]> {
         }
       }
     };
-    for (const sheet of Array.from(document.styleSheets)) {
+    const sheets = [
+      ...Array.from(document.styleSheets),
+      ...Array.from(document.adoptedStyleSheets ?? []),
+    ];
+    for (const sheet of sheets) {
       try {
         walk(sheet.cssRules);
       } catch {
@@ -38,23 +42,48 @@ async function layerOrder(page: Page): Promise<string[]> {
   });
 }
 
+/** All CSS rules currently delivered to the document (`<style>`, linked, and adopted sheets). */
+async function documentCss(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const chunks: string[] = [];
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of Array.from(rules)) {
+        chunks.push(rule.cssText);
+        if ('cssRules' in rule && rule.cssRules) {
+          walk(rule.cssRules as CSSRuleList);
+        } else if (rule instanceof CSSImportRule && rule.styleSheet) {
+          walk(rule.styleSheet.cssRules);
+        }
+      }
+    };
+    const sheets = [
+      ...Array.from(document.styleSheets),
+      ...Array.from(document.adoptedStyleSheets ?? []),
+    ];
+    for (const sheet of sheets) {
+      try {
+        walk(sheet.cssRules);
+      } catch {
+        // Cross-origin sheets cannot be read; the app has none.
+      }
+    }
+    return chunks.join('\n');
+  });
+}
+
 test.describe('ui kit cascade', () => {
   test('is absent from the login page, which gets only the auth part of the kit', async ({ page }) => {
     await mockExternalRequests(page);
     await page.goto('/login');
     await waitForStablePage(page);
 
-    // The shell's kit (overlays, panels, ...) never reaches the login page.
-    await expect(page.locator('app-ui-kit-styles')).toHaveCount(0);
-    const css = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('style'))
-        .map((style) => style.textContent ?? '')
-        .join('\n'),
-    );
-    expect(css).not.toContain('.ib-overlay');
-    expect(css).not.toContain('.ib-panel');
     // The auth pages render their own host (AuthKitStylesComponent), in the same layer order.
     await expect(page.locator('app-auth-kit-styles')).toHaveCount(1);
+    // The shell's kit (overlays, panels, ...) never reaches the login page.
+    await expect(page.locator('app-ui-kit-styles')).toHaveCount(0);
+    const css = await documentCss(page);
+    expect(css).not.toContain('.ib-overlay');
+    expect(css).not.toContain('.ib-panel');
     expect(css).toContain('.ib-auth-card');
     const order = await layerOrder(page);
     // The element resets are layered on every page, still after Tailwind's utilities.
@@ -83,14 +112,14 @@ test.describe('ui kit cascade', () => {
         const root = document.createElement('div');
         root.id = 'ib-cascade-root';
         root.innerHTML =
-          '<button class="p-button ib-cascade-probe">kit</button>' +
+          '<button class="ib-btn ib-cascade-probe">kit</button>' +
           '<span class="ib-cascade-probe ib-cascade-own">component</span>' +
           '<h2 class="ib-cascade-probe ib-cascade-heading">heading</h2>';
         document.body.append(root);
-        // Appended the way Angular adds component styles. The PrimeNG rule is the most specific,
+        // Appended the way Angular adds component styles. The lower layer rule is the most specific,
         // the component rule the least: only the layer order can decide these.
         for (const css of [
-          '@layer primeng { html body #ib-cascade-root .ib-cascade-probe.p-button, html body #ib-cascade-root .ib-cascade-probe { color: rgb(10, 10, 10); background-color: rgb(11, 11, 11); } }',
+          '@layer primeng { html body #ib-cascade-root .ib-cascade-probe.ib-btn, html body #ib-cascade-root .ib-cascade-probe { color: rgb(10, 10, 10); background-color: rgb(11, 11, 11); } }',
           '@layer ib-kit { #ib-cascade-root .ib-cascade-probe { color: rgb(1, 2, 3); background-color: rgb(4, 5, 6); margin-top: 7px; } }',
           '.ib-cascade-own { color: rgb(7, 8, 9); }',
         ]) {
@@ -104,7 +133,7 @@ test.describe('ui kit cascade', () => {
           return { color: computed.color, background: computed.backgroundColor };
         };
         const result = {
-          kit: read('.p-button'),
+          kit: read('.ib-btn'),
           own: read('.ib-cascade-own'),
           // styles.css sets `margin: 0` on h2 in `ib-base`; the kit's margin must win.
           headingMarginTop: getComputedStyle(root.querySelector('.ib-cascade-heading')!).marginTop,
@@ -122,7 +151,7 @@ test.describe('ui kit cascade', () => {
 
     // The kit stays while routes change inside the shell.
     if (testInfo.project.name.includes('desktop')) {
-      await page.locator('.shell-sidebar a[href="/expenses"]').first().click();
+      await page.locator('.shell-sidebar a.ib-nav-link[href="/expenses"]').first().click();
       await expect(page).toHaveURL(/\/expenses$/);
       await waitForStablePage(page);
       expect(await layerOrder(page)).toContain('ib-kit');

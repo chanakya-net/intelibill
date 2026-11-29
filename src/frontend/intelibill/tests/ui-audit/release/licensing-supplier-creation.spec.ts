@@ -117,7 +117,7 @@ const refresh = (form: Locator) =>
   form.getByRole('button', { name: 'Check again', exact: true });
 const field = (form: Locator, name: string) => form.locator(`input[formControlName="${name}"]`);
 const checkbox = (form: Locator, name: 'isActive' | 'isPreferred') =>
-  form.locator(`p-checkbox[formControlName="${name}"] input`);
+  form.locator(`input[type="checkbox"][formControlName="${name}"]`);
 
 async function openForm(page: Page, viewport: typeof DESKTOP) {
   await page.setViewportSize(viewport);
@@ -185,7 +185,7 @@ test('P04-08c mobile form retains the refused draft and observe-only permits cre
   fixture.state.writeDenial = 'busy';
   await addSupplier(form).click();
   await expect(addSupplier(form)).toBeEnabled();
-  await expect(form.locator('.ib-overlay__error')).toBeVisible();
+  await expect(form.locator('.ib-error-banner')).toBeVisible();
   await expect(field(form, 'name')).toHaveValue(draft.name);
   fixture.state.writeDenial = 'restricted';
   await addSupplier(form).click();

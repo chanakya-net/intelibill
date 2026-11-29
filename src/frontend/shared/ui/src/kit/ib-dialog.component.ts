@@ -1,6 +1,6 @@
 import { A11yModule } from '@angular/cdk/a11y';
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output } from '@angular/core';
 import { LucideX } from '@lucide/angular';
 
 export type IbDialogSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -17,6 +17,7 @@ let nextDialogId = 0;
 export class IbDialogComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly open = input(false);
   readonly title = input.required<string>();
@@ -38,10 +39,24 @@ export class IbDialogComponent {
       if (this.open()) {
         const active = this.document.activeElement;
         this.previouslyFocused = active instanceof HTMLElement ? active : null;
+        setTimeout(() => {
+          const preferred = this.host.nativeElement.querySelector<HTMLElement>('[data-dialog-initial-focus]');
+          preferred?.focus();
+        }, 0);
       } else if (this.previouslyFocused) {
         const target = this.previouslyFocused;
         this.previouslyFocused = null;
-        queueMicrotask(() => target.focus());
+        queueMicrotask(() => {
+          const fallback =
+            this.document.querySelector<HTMLElement>('[data-dialog-focus-fallback]') ??
+            this.document.querySelector<HTMLElement>('main h1') ??
+            this.document.querySelector<HTMLElement>('h1');
+          const next = target.isConnected && !target.matches(':disabled') ? target : fallback;
+          if (next?.matches('h1, h2') && !next.hasAttribute('tabindex')) {
+            next.tabIndex = -1;
+          }
+          next?.focus();
+        });
       }
     });
 

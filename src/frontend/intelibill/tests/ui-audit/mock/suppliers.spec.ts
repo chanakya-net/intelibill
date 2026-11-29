@@ -75,8 +75,7 @@ test.describe('suppliers', () => {
       await searchInput.fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('p-select[inputid="suppliers-status-filter"]').click();
-      await page.getByRole('option', { name: 'suppliers.inactive', exact: true }).click();
+      await page.locator('select#suppliers-status-filter').selectOption('inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Supplier');
       await expect(rows).not.toContainText('Active Audit Supplier');

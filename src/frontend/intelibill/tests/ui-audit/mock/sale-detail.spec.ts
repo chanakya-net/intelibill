@@ -64,7 +64,7 @@ test.describe('sale-detail', () => {
       await installScenario(page, state);
       await visitSales(page);
       await page.locator('.receipt-btn').click();
-      const detail = page.locator('.sale-detail-dialog:visible');
+      const detail = page.locator('.sale-detail-dialog .ib-modal[role="dialog"]:visible');
       await expect(detail.getByRole('status')).toContainText('Loading');
       await expect(detail).toContainText('RET-LONG-0000000001');
       await expect(detail.getByRole('button', { name: 'Return items' })).toBeVisible();
@@ -97,13 +97,12 @@ test.describe('sale-detail', () => {
       await installScenario(page, state);
       const detail = await openDetail(page);
       await detail.getByRole('button', { name: 'Return items' }).click();
-      const preview = page.locator('.return-preview-dialog:visible');
+      const preview = page.locator('.return-preview-dialog .ib-modal[role="dialog"]:visible');
       await expect(preview).toBeVisible();
 
       const firstLine = preview.locator('.return-preview-line').first();
       await firstLine.getByRole('checkbox').click();
-      await firstLine.locator('p-select').click();
-      await page.getByRole('option', { name: 'Restockable' }).click();
+      await firstLine.locator('select.return-preview-select').selectOption({ label: 'Restockable' });
       await preview.getByRole('button', { name: 'Preview refund' }).click();
       await expect(preview.locator('.return-preview-shell')).toHaveAttribute('aria-busy', 'true');
       await expect(preview.getByRole('status')).toContainText('Calculated effects');
@@ -136,20 +135,20 @@ test.describe('sale-detail', () => {
         await page.setViewportSize(viewport);
         const detail = await openDetail(page);
         await assertOverlayFits(detail, viewport);
-        await expect(detail.locator('.p-dialog-content')).toHaveCSS('overflow-y', 'auto');
+        await expect(detail.locator('.ib-modal__body')).toHaveCSS('overflow-y', 'auto');
         await expect(detail.locator('.sale-lines-section').first()).toHaveCSS('overflow-x', 'auto');
         await expect(detail).not.toContainText(/sales\.(detail|invoice|returns)\./);
-        const detailFinalAction = detail.locator('.sale-detail-actions .p-button').last();
+        const detailFinalAction = detail.locator('.sale-detail-actions button').last();
         await detailFinalAction.scrollIntoViewIfNeeded();
         await expect(detailFinalAction).toBeInViewport();
 
-        await detail.locator('.sale-detail-actions .p-button').first().click();
-        const preview = page.locator('.return-preview-dialog:visible');
+        await detail.locator('.sale-detail-actions button').first().click();
+        const preview = page.locator('.return-preview-dialog .ib-modal[role="dialog"]:visible');
         await assertOverlayFits(preview, viewport);
-        await expect(preview.locator('.p-dialog-content')).toHaveCSS('overflow-y', 'auto');
+        await expect(preview.locator('.ib-modal__body')).toHaveCSS('overflow-y', 'auto');
         await expect(preview.locator('.return-preview-lines-card')).toHaveCSS('overflow-x', 'auto');
         await expect(preview).not.toContainText(/sales\.returns\.preview\./);
-        const previewFinalAction = preview.locator('.return-preview-actions .p-button').last();
+        const previewFinalAction = preview.locator('.return-preview-actions button').last();
         await previewFinalAction.scrollIntoViewIfNeeded();
         await expect(previewFinalAction).toBeInViewport();
         await assertNoDocumentOverflow(page, viewport.width);
@@ -176,7 +175,7 @@ async function visitSales(page: Page): Promise<void> {
 async function openDetail(page: Page): Promise<Locator> {
   await visitSales(page);
   await page.locator('.receipt-btn').click();
-  const detail = page.locator('.sale-detail-dialog:visible');
+  const detail = page.locator('.sale-detail-dialog .ib-modal[role="dialog"]:visible');
   await expect(detail.locator('.sale-detail-shell')).toBeVisible();
   return detail;
 }

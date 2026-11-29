@@ -23,7 +23,7 @@ test.describe('bank-accounts', () => {
     const collector = collectBrowserFailures(page);
     try {
       await openBankAccounts(page);
-      await expect(page.locator('p-table')).toBeVisible();
+      await expect(page.locator('table.ib-table')).toBeVisible();
       await expect(page.locator('tbody tr')).toHaveCount(2);
       await expect(page.locator('tbody')).toContainText('HDFC Bank');
       await expect(page.locator('tbody')).toContainText('1234567890123456');
@@ -224,8 +224,7 @@ async function fillAccountForm(
   await overlay
     .locator('input[formControlName="accountHolderName"]')
     .fill(values.accountHolderName);
-  await overlay.locator('p-select').click();
-  await page.getByRole('option', { name: 'Savings' }).click();
+  await overlay.locator('select[formControlName="accountType"]').selectOption({ label: 'Savings' });
 }
 
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {

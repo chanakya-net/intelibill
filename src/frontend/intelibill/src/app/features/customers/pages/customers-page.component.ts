@@ -452,6 +452,14 @@ export class CustomersPageComponent {
       !this.showEditCustomerOverlay() &&
       !this.showAccountOverlay();
 
+    effect(() => {
+      if (this.showAccountOverlay() && !this.accountLoading()) {
+        setTimeout(() => {
+          document.getElementById('account-payment-amount')?.focus();
+        }, 0);
+      }
+    });
+
     this.shortcuts.registerMany(
       [
         {

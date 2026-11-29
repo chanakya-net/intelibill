@@ -25,7 +25,10 @@ async function openShellDialog(page: Page) {
 
 const saveExpiry = async (dialog: Locator) => {
   await dialog.locator('#expiry-reason').fill('Owner review');
-  await dialog.locator('app-expiry-policy-form .save-button').click();
+  await dialog
+    .locator('app-expiry-policy-form')
+    .getByRole('button', { name: 'Save expiry policy', exact: true })
+    .click();
 };
 
 const saveTill = async (dialog: Locator) => {
@@ -296,7 +299,9 @@ test.describe('licence refusals reach what is already on screen', () => {
         const dialog = await openManageShop(page, server.origin);
         const tax = dialog.locator('app-shop-tax-profile-form');
         await expect(tax).toBeVisible();
-        await expect(tax.locator('p-select[formControlName="taxRegime"]')).toContainText('Not registered under GST');
+        await expect(
+          tax.locator('select[formControlName="taxRegime"] option:checked'),
+        ).toHaveText('Not registered under GST');
         const series = tax.locator('input[formControlName="invoiceSeriesCode"]');
         await expect(series).toHaveValue('A');
         await expect(series).toBeDisabled();

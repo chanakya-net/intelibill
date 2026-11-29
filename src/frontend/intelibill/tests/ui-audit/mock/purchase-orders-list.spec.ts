@@ -84,7 +84,7 @@ test.describe('purchase-orders-list', () => {
       await page.getByRole('button', { name: 'Clear' }).click();
       await cleared;
       const paged = waitForListRequest(page, (url) => url.searchParams.get('page') === '2');
-      await page.locator('.p-paginator-next').click();
+      await page.locator('.ib-pagination__controls button').last().click();
       await paged;
 
       await page.locator('.po-table-row').first().click();
@@ -110,8 +110,7 @@ test.describe('purchase-orders-list', () => {
         'status filter',
         (url) => url.searchParams.get('status') === 'Placed',
       );
-      await page.locator('.po-filter-bar__select').click();
-      await page.locator('.p-select-overlay').getByText('Placed', { exact: true }).click();
+      await page.locator('select.po-filter-bar__select').selectOption({ label: 'Placed' });
       await statusRequest;
       await expect(page.locator('.po-table-row')).toHaveCount(1);
       await expect(page.locator('.po-status-pill')).toHaveText('Placed');
@@ -165,7 +164,7 @@ test.describe('purchase-orders-list', () => {
           request.method() === 'POST' && url.pathname === '/api/purchase-orders/po-draft/place'
         );
       });
-      if (mobile) await actionMenu.locator('.p-menu-item').nth(1).click();
+      if (mobile) await actionMenu.locator('.po-row-action-menu__item[role="menuitem"]').nth(1).click();
       else await draftRow.getByRole('button', { name: 'Place Order', exact: true }).click();
       await placed;
       await expect(rowForStatus(page, 'Draft')).toHaveCount(0);
@@ -293,30 +292,7 @@ function waitForListRequest(
 }
 
 async function selectOrderDate(page: Page, index: number): Promise<void> {
-  await page.locator('input.po-filter-bar__date-input').nth(index).click();
-  const panel = page.locator('.p-datepicker-panel:visible');
-  await selectDatePickerYear(panel, 2026);
-  await panel.locator('.p-datepicker-month').nth(5).click();
-  await panel.locator('.p-datepicker-day').getByText('15', { exact: true }).click();
-}
-
-async function selectDatePickerYear(panel: Locator, targetYear: number): Promise<void> {
-  await panel.locator('.p-datepicker-select-year').click();
-  const years = panel.locator('.p-datepicker-year');
-
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const target = years.getByText(String(targetYear), { exact: true });
-    if (await target.count()) {
-      await target.click();
-      return;
-    }
-
-    const firstYear = Number((await years.first().textContent())?.trim());
-    const direction = targetYear < firstYear ? 'prev' : 'next';
-    await panel.locator(`.p-datepicker-${direction}-button`).click();
-  }
-
-  throw new Error(`Could not select date-picker year ${targetYear}.`);
+  await page.locator('input.po-filter-bar__date-input').nth(index).fill('2026-06-15');
 }
 
 async function withPurchaseOrdersPage(
@@ -368,7 +344,9 @@ async function assertResponsivePurchaseOrders(
 
   const metrics = await page.evaluate(() => {
     const surface = document.querySelector<HTMLElement>('.directory-panel__surface');
-    const tableContainer = surface?.querySelector<HTMLElement>('.p-datatable-table-container');
+    const tableContainer = surface?.matches('.ib-table-wrap')
+      ? surface
+      : surface?.querySelector<HTMLElement>('.ib-table-wrap');
     const supplier = Array.from(document.querySelectorAll<HTMLElement>('.po-table-supplier')).at(
       -1,
     );

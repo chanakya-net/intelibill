@@ -124,7 +124,7 @@ test.describe('sales-history', () => {
         .first()
         .click();
       await saleDetailResponse;
-      await expect(page.locator('.p-dialog')).toBeVisible();
+      await expect(page.locator('.ib-modal[role="dialog"]')).toBeVisible();
 
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
@@ -170,7 +170,7 @@ test.describe('sales-history', () => {
     try {
       await installSalesScenario(page, 'loading');
       await page.goto('/sales');
-      await expect(page.locator('p-skeleton').first()).toBeVisible();
+      await expect(page.locator('.ib-skeleton').first()).toBeVisible();
       await expect(page.locator('.clear-filters-btn')).toBeDisabled();
       await expect(page.locator('.search-field input')).toBeDisabled();
       assertNoUnexpectedBrowserFailures(loadingCollector.failures);

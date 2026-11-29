@@ -44,7 +44,7 @@ async function open(page: Page, entry: 'detail' | 'list' = 'detail', id = PO) {
   await expect(dialog(page).getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
 }
 async function fillNumber(row: Locator, name: string, value: string) {
-  const input = row.locator(`p-inputnumber[formcontrolname="${name}"] input`);
+  const input = row.locator(`input[formcontrolname="${name}"]`);
   await input.fill(value);
   await input.press('Tab');
 }
@@ -61,17 +61,16 @@ async function fillLot(page: Page, index: number, batch: string, quantity: numbe
   }))
     await fillNumber(row, name, String(value));
   for (const [name, value] of Object.entries({
-    expiryDate: '31/12/2027',
-    manufacturingDate: '01/11/2026',
+    expiryDate: '2027-12-31',
+    manufacturingDate: '2026-11-01',
   })) {
-    const input = row.locator(`p-datepicker[formcontrolname="${name}"] input`);
-    await input.fill('');
-    await input.pressSequentially(value);
+    const input = row.locator(`input[type="date"][formcontrolname="${name}"]`);
+    await input.fill(value);
     await input.press('Tab');
     await expect(input).toHaveValue(value);
   }
-  await row.locator('p-checkbox[formcontrolname="taxIncluded"] input').uncheck();
-  await row.locator('p-checkbox[formcontrolname="purchaseTaxIncluded"] input').check();
+  await row.locator('input[type="checkbox"][formcontrolname="taxIncluded"]').uncheck();
+  await row.locator('input[type="checkbox"][formcontrolname="purchaseTaxIncluded"]').check();
 }
 async function submit(page: Page) {
   await dialog(page).getByRole('button', { name: 'Receive', exact: true }).click();
@@ -127,21 +126,19 @@ for (const entry of ['detail', 'list'] as const)
       'REPEATED-PRODUCT',
     );
     await expect(
-      row.locator('p-inputnumber[formcontrolname="totalPurchaseCost"] input'),
-    ).toHaveValue('40.00');
-    await expect(row.locator('p-inputnumber[formcontrolname="taxRatePercent"] input')).toHaveValue(
-      '5',
-    );
-    await expect(row.locator('p-datepicker[formcontrolname="expiryDate"] input')).toHaveValue(
-      '31/12/2027',
+      row.locator('input[formcontrolname="totalPurchaseCost"]'),
+    ).toHaveValue('40');
+    await expect(row.locator('input[formcontrolname="taxRatePercent"]')).toHaveValue('5');
+    await expect(row.locator('input[type="date"][formcontrolname="expiryDate"]')).toHaveValue(
+      '2027-12-31',
     );
     await expect(
-      row.locator('p-datepicker[formcontrolname="manufacturingDate"] input'),
-    ).toHaveValue('01/11/2026');
+      row.locator('input[type="date"][formcontrolname="manufacturingDate"]'),
+    ).toHaveValue('2026-11-01');
     await expect(
-      row.locator('p-checkbox[formcontrolname="purchaseTaxIncluded"] input'),
+      row.locator('input[type="checkbox"][formcontrolname="purchaseTaxIncluded"]'),
     ).toBeChecked();
-    await expect(row.locator('p-checkbox[formcontrolname="taxIncluded"] input')).not.toBeChecked();
+    await expect(row.locator('input[type="checkbox"][formcontrolname="taxIncluded"]')).not.toBeChecked();
     server.changeDescription(PO);
     await closeDialog(page);
     await open(page, entry);
@@ -166,9 +163,8 @@ test('4 + 6 lots submit once and render two history rows', async ({ page }) => {
   await dialog(page)
     .getByTestId('receipt-row')
     .nth(1)
-    .locator('p-select[formcontrolname="purchaseOrderLineId"]')
-    .click();
-  await page.getByRole('option', { name: 'Widget', exact: true }).click();
+    .locator('select[formcontrolname="purchaseOrderLineId"]')
+    .selectOption({ label: 'Widget' });
   await fillLot(page, 1, 'B', 6, 90);
   await submit(page);
   await expect(dialog(page)).toBeHidden();
@@ -227,7 +223,7 @@ test('lookup miss and retry 404 stay frozen; subsequent retry sends identical op
   await unknown(page);
   await expect(dialog(page).getByRole('button', { name: 'Retry same receipt' })).toBeEnabled();
   expect(server.posts[1].raw).toBe(original.raw);
-  await dialog(page).locator('.p-dialog-header button').click();
+  await dialog(page).locator('.ib-modal__header button').click();
   await expect(dialog(page)).toBeHidden();
   await open(page);
   await unknown(page);
@@ -290,7 +286,7 @@ for (const failure of ['already known', 'on closing flush'] as const)
     const failuresBeforeClose = await page.evaluate(
       () => (window as unknown as { receivingStorageFailures: number }).receivingStorageFailures,
     );
-    await dialog(page).locator('.p-dialog-header button').click();
+    await dialog(page).locator('.ib-modal__header button').click();
     await expect
       .poll(() =>
         page.evaluate(
@@ -306,23 +302,23 @@ for (const failure of ['already known', 'on closing flush'] as const)
     const notes = failure === 'already known' ? 'manual unsaved notes' : 'manual notes';
     await expect(dialog(page).locator('[formcontrolname="notes"]')).toHaveValue(notes);
     expect(server.posts).toHaveLength(0);
-    await expect(dialog(page).locator('.p-dialog-header button')).toHaveAccessibleName('Close');
+    await expect(dialog(page).locator('.ib-modal__header button')).toHaveAccessibleName('Close');
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toBeVisible();
     await page.evaluate(() =>
       (window as unknown as { restoreReceivingStorage: () => void }).restoreReceivingStorage(),
     );
     if (failure === 'already known') {
-      await dialog(page).locator('.p-dialog-header button').focus();
+      await dialog(page).locator('.ib-modal__header button').focus();
       await page.keyboard.press('Enter');
-    } else await dialog(page).locator('.p-dialog-header button').click();
+    } else await dialog(page).locator('.ib-modal__header button').click();
     await expect(dialog(page)).toBeHidden();
     await open(page);
     await expect(dialog(page).locator('[formcontrolname="batchNumber"]')).toHaveValue('UNSAVED-X');
     await expect(dialog(page).locator('[formcontrolname="notes"]')).toHaveValue(notes);
     await expect(
-      dialog(page).locator('p-inputnumber[formcontrolname="totalPurchaseCost"] input'),
-    ).toHaveValue('40.00');
+      dialog(page).locator('input[formcontrolname="totalPurchaseCost"]'),
+    ).toHaveValue('40');
     expect(server.posts).toHaveLength(0);
   });
 
@@ -370,7 +366,7 @@ test('late unrelated success cannot close or overwrite another active PO draft',
 });
 
 async function switchShop(page: Page, label: string) {
-  await page.locator('.active-shop-trigger-desktop').click();
+  await page.locator('.active-shop-trigger').click();
   // Installing the new session changes the label before pending draft saves finish.
   // The product then deliberately restarts at '/', which redirects these Owners to dashboard.
   // Wait for that new-document navigation before opening a scoped PO route.
@@ -378,7 +374,7 @@ async function switchShop(page: Page, label: string) {
     page.waitForURL((url) => url.pathname === '/dashboard', { waitUntil: 'load' }),
     page.locator('.shop-menu-item').filter({ hasText: label }).click(),
   ]);
-  await expect(page.locator('.active-shop-trigger-desktop')).toContainText(label);
+  await expect(page.locator('.active-shop-trigger')).toContainText(label);
 }
 
 test('scope transition detaches pending work; original owner recovers exact operation on return', async ({

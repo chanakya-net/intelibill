@@ -46,7 +46,7 @@ async function settle(page: Page) {
 async function scan(page: Page, selector: string) {
   // Full-page scans use a fixed viewport origin so sticky shell controls do not
   // partially obscure a target left above the viewport by the preceding journey.
-  if (selector !== '.p-dialog' && selector !== '.account-statement-dialog') {
+  if (selector !== '.ib-modal' && selector !== '.account-statement-dialog') {
     await page.evaluate(() => window.scrollTo(0, 0));
   }
   await settle(page);
@@ -86,7 +86,7 @@ async function layout(page: Page, root: Locator) {
   ).toBeLessThanOrEqual(1);
   for (const region of await root
     .locator(
-      '.statement-table-wrap, .cases-table-wrap, .p-datatable-table-container, .invoice__items-scroll',
+      '.statement-table-wrap, .cases-table-wrap, .ib-table-wrap, .p-datatable-table-container, .invoice__items-scroll',
     )
     .all()) {
     if (await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) {
@@ -123,7 +123,7 @@ async function capture(page: Page, lang: string, mode: string, view: string) {
     await input.press('Escape');
   }
   await page
-    .locator('.p-datatable-table-container')
+    .locator('.ib-table-wrap, .p-datatable-table-container')
     .evaluateAll((nodes) => nodes.forEach((el) => (el.scrollLeft = 0)));
   await page.evaluate(() => window.scrollTo(0, 0));
   await settle(page);
@@ -143,7 +143,7 @@ async function pos(page: Page, lang = 'en-IN') {
   const input = page.locator('app-batch-search-bar input').first();
   await expect(input).toHaveAccessibleName(/.+/);
   await input.fill('NO-MATCH');
-  await expect(page.locator('.p-autocomplete-empty-message')).toHaveText(
+  await expect(page.locator('.batch-combobox__empty')).toHaveText(
     tr(lang, 'common.noResults'),
   );
   await input.press('Escape');
@@ -155,10 +155,10 @@ async function pos(page: Page, lang = 'en-IN') {
   });
   await expect(picker).toBeVisible();
   await expect(picker.locator('.batch-option').first()).toBeFocused();
-  await expect(picker.locator('.p-dialog-header button')).toHaveAccessibleName(
+  await expect(picker.locator('.ib-modal__header button')).toHaveAccessibleName(
     tr(lang, 'common.close'),
   );
-  await scan(page, '.p-dialog');
+  await scan(page, '.ib-modal');
   await picker.locator('.batch-option').first().press('Enter');
   const quantity = picker.locator('app-quantity-field input');
   await quantity.fill('2');
@@ -185,7 +185,7 @@ async function pos(page: Page, lang = 'en-IN') {
       lang,
     ),
   );
-  const customer = page.locator('app-sale-customer-section p-autocomplete input');
+  const customer = page.locator('app-sale-customer-section input[role="combobox"]');
   await customer.fill(LONG_NAME.slice(0, 12));
   await expect(page.getByRole('option').filter({ hasText: LONG_NAME }).first()).toBeVisible();
   const customerPopupId = await customer.getAttribute('aria-controls');
@@ -209,7 +209,7 @@ async function account(page: Page, lang = 'en-IN') {
   await activate(actual);
   const d = page.getByRole('dialog', { name: tr(lang, 'customers.account.title'), exact: true });
   await expect(d).toBeVisible();
-  await expect(d.locator('[formcontrolname="amount"] input')).toBeVisible();
+  await expect(d.locator('input[formcontrolname="amount"]')).toBeVisible();
   return { d, opener: actual };
 }
 async function receiving(page: Page, lang = 'en-IN') {
@@ -245,7 +245,7 @@ for (const lang of SUPPORTED_LANGUAGES)
       await scan(page, '.new-sale-page');
       await layout(page, page.locator('.new-sale-page'));
       await capture(page, lang, mode, 'pos');
-      await activate(page.locator('.new-sale-cart p-button button').first());
+      await activate(page.locator('.new-sale-cart button').first());
       const { d } = await account(page, lang);
       await scan(page, '.account-statement-dialog');
       await layout(page, d);
@@ -253,7 +253,7 @@ for (const lang of SUPPORTED_LANGUAGES)
       await page.keyboard.press('Escape');
       await expect(d).toBeHidden();
       const receipt = await receiving(page, lang);
-      await scan(page, '.p-dialog');
+      await scan(page, '.ib-modal');
       await layout(page, receipt.d);
       await capture(page, lang, mode, 'receiving');
       await page.keyboard.press('Escape');
@@ -303,7 +303,7 @@ test('keyboard_checkout_returns_focus and same-key unknown recovery', async ({ p
   await page.setViewportSize({ width: 1280, height: 900 });
   await pos(page);
   expect(controls.salePosts).toHaveLength(0);
-  const paid = page.locator('app-sale-payment-section p-inputnumber').first().locator('input');
+  const paid = page.locator('app-sale-payment-section input[type="number"]').first();
   await paid.fill('50');
   await paid.press('Tab');
   await expect(page.getByLabel('Due Amount', { exact: true })).toHaveValue('50');
@@ -316,7 +316,7 @@ test('keyboard_checkout_returns_focus and same-key unknown recovery', async ({ p
   const success = page.getByRole('dialog', { name: 'Sale Recorded', exact: true });
   await expect(success).toBeVisible();
   await expect(success.locator('[data-dialog-initial-focus]')).toBeFocused();
-  await scan(page, '.p-dialog');
+  await scan(page, '.ib-modal');
   const popup = page.waitForEvent('popup');
   await activate(success.getByRole('button', { name: /Print A4$/ }));
   const print = await popup;
@@ -339,7 +339,7 @@ test('keyboard_checkout_returns_focus and same-key unknown recovery', async ({ p
 });
 test('account guarded Escape, field association and unknown reopen', async ({ page }) => {
   const { d, opener } = await account(page);
-  const amount = d.locator('[formcontrolname="amount"] input');
+  const amount = d.locator('input[formcontrolname="amount"]');
   await expect(
     d.locator('[data-dialog-initial-focus]'),
     await page.evaluate(() => document.activeElement?.outerHTML),
@@ -353,7 +353,7 @@ test('account guarded Escape, field association and unknown reopen', async ({ pa
   await page.keyboard.press('Escape');
   await expect(d).toBeVisible();
   await controls.held.shift()!();
-  await expect(d.locator('.p-dialog-header button')).toBeEnabled();
+  await expect(d.locator('.ib-modal__header button')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(d).toBeHidden();
   // Successful payment refreshed the directory and detached its original opener.
@@ -392,9 +392,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
   const rows = d.getByTestId('receipt-row');
   const row = rows.first();
   await activate(d.getByRole('button', { name: 'Add another lot', exact: true }));
-  const selects = rows
-    .locator('p-select[formcontrolname="purchaseOrderLineId"]')
-    .getByRole('combobox');
+  const selects = rows.locator('select[formcontrolname="purchaseOrderLineId"]');
   await expect(selects).toHaveCount(2);
   await expect.soft(selects.nth(0)).toHaveAccessibleName('Line');
   await expect.soft(selects.nth(1)).toHaveAccessibleName('Line');
@@ -431,7 +429,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
     mrp: '60',
     salesPrice: '50',
   })) {
-    const input = row.locator(`[formcontrolname="${name}"] input`).first();
+    const input = row.locator(`input[formcontrolname="${name}"]`).first();
     await input.fill(value);
     await input.press('Tab');
   }
@@ -442,9 +440,9 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
   );
   await expect(row.locator('[formcontrolname="batchNumber"]')).toHaveAccessibleDescription(/.+/);
   const nativeFields = [
-    row.locator('p-select[formcontrolname="purchaseOrderLineId"]').getByRole('combobox'),
-    row.locator('p-datepicker[formcontrolname="expiryDate"] input'),
-    row.locator('p-datepicker[formcontrolname="manufacturingDate"] input'),
+    row.locator('select[formcontrolname="purchaseOrderLineId"]'),
+    row.locator('input[type="date"][formcontrolname="expiryDate"]'),
+    row.locator('input[type="date"][formcontrolname="manufacturingDate"]'),
   ];
   for (const field of nativeFields) {
     await expect.soft(field).toHaveAttribute('aria-invalid', 'true');
@@ -453,7 +451,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
       .toHaveAccessibleDescription(tr('en-IN', 'purchaseOrders.receiving.invalidRow'));
   }
   await expect(d).not.toContainText('unsafe field description');
-  await scan(page, '.p-dialog');
+  await scan(page, '.ib-modal');
   await page.context().unroute(receiptUrl, fieldRejection);
   server.setMode('drop');
   await activate(d.getByRole('button', { name: /Receive$/ }));

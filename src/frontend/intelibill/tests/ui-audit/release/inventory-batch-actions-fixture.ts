@@ -159,7 +159,7 @@ export async function enterReceiptCorrection(page: Page, amount: string) {
 }
 
 export async function switchReceiptShop(page: Page, name: string) {
-  await page.locator('.active-shop-trigger-desktop').click();
+  await page.locator('.active-shop-trigger').click();
   await Promise.all([
     page.waitForURL((url) => url.pathname === '/dashboard', { waitUntil: 'load' }),
     page.locator('.shop-menu-item').filter({ hasText: name }).click(),

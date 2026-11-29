@@ -64,8 +64,7 @@ test.describe('customers', () => {
       await page.locator('input[placeholder*="search" i]').fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('p-select[inputid="customers-status-filter"]').click();
-      await page.getByRole('option', { name: 'customers.inactive', exact: true }).click();
+      await page.locator('select#customers-status-filter').selectOption('inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Customer');
       await expect(rows).not.toContainText('Active Audit Customer');

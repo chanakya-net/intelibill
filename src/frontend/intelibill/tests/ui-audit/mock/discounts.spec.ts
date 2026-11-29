@@ -191,13 +191,13 @@ test.describe('discounts', () => {
         await expect(page.locator('body')).not.toContainText(/discounts\.[A-Za-z]/);
         await page.locator('[data-testid="discounts-create-rule"]').click();
         await assertDialogFits(editor(page));
-        await editor(page).locator('.p-dialog-footer button').first().click();
+        await editor(page).locator('.ib-modal__footer button').first().click();
         await page.locator('[data-testid="discounts-edit-rule"]').click();
         await assertDialogFits(editor(page));
-        await editor(page).locator('.p-dialog-header button').click();
+        await editor(page).locator('.ib-modal__header button').click();
         await page.locator('[data-testid="discounts-disable"]').click();
         await assertDialogFits(disableDialog(page));
-        await disableDialog(page).locator('.p-dialog-header button').click();
+        await disableDialog(page).locator('.ib-modal__header button').click();
       }
     }
   });
@@ -337,18 +337,18 @@ async function fillBatch(dialog: Locator, name: string): Promise<void> {
   await dialog.locator('.batch-result').first().click();
 }
 
-async function chooseType(dialog: Locator, page: Page, name: string): Promise<void> {
-  await dialog.locator('p-select[formcontrolname="ruleType"]').click();
-  await page.getByRole('option', { name, exact: true }).click();
+async function chooseType(dialog: Locator, _page: Page, name: string): Promise<void> {
+  await dialog.locator('select[formcontrolname="ruleType"]').selectOption({ label: name });
 }
 
 async function select(page: Page, inputId: string, name: string): Promise<void> {
-  await page.locator(`p-select[inputid="${inputId}"]`).click();
-  await page.getByRole('option', { name, exact: true }).click();
+  await page.locator(`select#${inputId}`).selectOption({ label: name });
 }
 
-const editor = (page: Page): Locator => page.locator('.discount-rule-editor-dialog');
-const disableDialog = (page: Page): Locator => page.locator('.discounts-disable-dialog');
+const editor = (page: Page): Locator =>
+  page.locator('app-discount-rule-editor-dialog .ib-modal[role="dialog"]');
+const disableDialog = (page: Page): Locator =>
+  page.locator('app-discounts-disable-dialog .ib-modal[role="dialog"]');
 
 function auditFailures(page: Page, scenario: ShellScenario, statuses: readonly number[] = []): () => void {
   const collector = collectBrowserFailures(page, {
@@ -382,7 +382,7 @@ async function assertDialogFits(dialog: Locator): Promise<void> {
     const box = element.getBoundingClientRect();
     return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
   })).toBe(true);
-  const scrollState = await dialog.locator('.p-dialog-content').evaluate((element) => {
+  const scrollState = await dialog.locator('.ib-modal__body').evaluate((element) => {
     const maxScroll = element.scrollHeight - element.clientHeight;
     element.scrollTop = element.scrollHeight;
     const lastChild = element.lastElementChild?.getBoundingClientRect();
@@ -402,7 +402,7 @@ async function assertDialogFits(dialog: Locator): Promise<void> {
 }
 
 async function assertTableScrollContained(page: Page): Promise<void> {
-  const state = await page.locator('.table-scroll .p-datatable-table-container').evaluate((element) => {
+  const state = await page.locator('.table-scroll .ib-table-wrap').evaluate((element) => {
     element.scrollLeft = element.scrollWidth;
     return {
       overflowX: getComputedStyle(element).overflowX,

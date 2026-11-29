@@ -91,7 +91,7 @@ test.describe('inventory-list', () => {
         const requestUrl = new URL(request.url());
         return requestUrl.pathname === '/api/items' && requestUrl.searchParams.get('pageNumber') === '2';
       });
-      await page.locator('.desktop-table .p-paginator-next').click();
+      await page.locator('.desktop-table .ib-pagination__controls button').last().click();
       await densePageRequest;
       await expect(page.locator('.desktop-table tbody')).toContainText('Dense inventory product 21');
 
@@ -182,7 +182,7 @@ test.describe('inventory-list', () => {
       await expect(page.locator('.desktop-table tbody')).toContainText('Fresh milk');
 
       await page.locator('.dialog-actions button').first().click();
-      await expect(page.locator('.p-dialog:visible')).toHaveCount(0);
+      await expect(page.locator('.ib-modal[role="dialog"]:visible')).toHaveCount(0);
 
       const closingAddDialog = await openAddDialog(page);
       await fillAddDialog(page);
@@ -249,7 +249,7 @@ test.describe('inventory-list', () => {
       await expect(errorScannerAddDialog).toBeHidden();
 
       await openInventory(page, createInventoryScenario({ role: 'Staff', items: INVENTORY_ITEMS }));
-      await expect(page.locator('.inventory-header .p-button')).toHaveCount(0);
+      await expect(page.locator('.inventory-header__actions button.ib-btn--primary')).toHaveCount(0);
       await expect(page.locator('.desktop-table .action-buttons button')).toHaveCount(0);
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
@@ -324,21 +324,7 @@ async function selectStatus(page: Page, label: string, value: string): Promise<v
     }
     return status === value;
   });
-  await page.locator('app-inventory-filter-bar p-select').getByRole('combobox').click();
-  const overlay = page.locator('.p-select-overlay:visible');
-  await expect(overlay).toBeVisible();
-  const legacyOption = overlay.locator('.p-select-option, .p-select-item');
-  const exactVisibleLegacyOption = legacyOption
-    .filter({
-      visible: true,
-      hasText: new RegExp(`^${escapeForRegexp(label)}$`, 'i'),
-    })
-    .first();
-  if ((await exactVisibleLegacyOption.count()) === 1) {
-    await exactVisibleLegacyOption.click();
-  } else {
-    await legacyOption.filter({ visible: true }).filter({ hasText: label }).first().click();
-  }
+  await page.locator('app-inventory-filter-bar select#inventory-status-filter').selectOption(value);
   await expect(page.locator('[data-status-filter-value]')).toHaveText(value);
   const request = await statusRequest;
   const requestUrl = new URL(request.url());
@@ -351,8 +337,8 @@ async function selectStatus(page: Page, label: string, value: string): Promise<v
 }
 
 async function openAddDialog(page: Page): Promise<Locator> {
-  await page.locator('.inventory-header .p-button').first().click();
-  const dialog = page.locator('app-add-product-overlay .p-dialog:visible');
+  await page.locator('.inventory-header__actions button.ib-btn--primary').click();
+  const dialog = page.locator('app-add-product-overlay .ib-modal[role="dialog"]:visible');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -380,17 +366,17 @@ async function openEditDialog(page: Page): Promise<Locator> {
   if (width < 1024) {
     const firstCard = page.locator('.product-card-item').first();
     await expect(firstCard).toBeVisible();
-    const editAction = firstCard.locator('.p-button:has(.pi-pencil)').first();
+    const editAction = firstCard.locator('.action-buttons button').last();
     await expect(editAction).toBeVisible();
     await editAction.click();
   } else {
     const firstEditAction = page
-      .locator('.desktop-table .action-buttons .p-button:has(.pi-pencil)')
+      .locator('.desktop-table .action-buttons button')
       .first();
     await expect(firstEditAction).toBeVisible();
     await firstEditAction.click();
   }
-  const dialog = page.locator('app-edit-item-overlay .p-dialog:visible');
+  const dialog = page.locator('app-edit-item-overlay .ib-modal[role="dialog"]:visible');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -402,14 +388,8 @@ async function submitDialog(dialog: Locator, name: RegExp): Promise<void> {
   await submitButton.click();
 }
 
-function escapeForRegexp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 async function assertDesktopActionsAndLongValues(page: Page): Promise<void> {
-  const scrollContainer = page.locator(
-    '.desktop-table .p-datatable-table-container, .desktop-table .p-datatable-wrapper',
-  ).first();
+  const scrollContainer = page.locator('.desktop-table .ib-table-wrap').first();
   await expect(scrollContainer).toBeVisible();
   await expect
     .poll(async () => {
@@ -430,7 +410,7 @@ async function assertDesktopActionsAndLongValues(page: Page): Promise<void> {
 
   const longRow = page.locator('.desktop-table tbody tr').filter({ hasText: LONG_INVENTORY_ITEM.name }).first();
   const actionButtons = longRow.locator('.action-buttons');
-  const actionButton = actionButtons.locator('.p-button').first();
+  const actionButton = actionButtons.locator('button').first();
   await expect(actionButton).toBeVisible();
 
   const placements = await actionButton.evaluate((node) => {
@@ -493,11 +473,17 @@ async function withInventoryMatrixPage(
     await expect(page.locator('app-inventory-filter-bar')).toBeVisible();
 
     if (viewport.width >= 1024) {
-      await expect(page.locator('app-inventory-filter-bar p-select')).toBeVisible();
-      await page.locator('.desktop-table .p-paginator-next').click({ trial: true }).catch(() => null);
       await expect(
-        page.locator('.desktop-table .p-paginator-page[aria-current="page"]'),
-      ).toHaveAttribute('aria-label', '1');
+        page.locator('app-inventory-filter-bar select#inventory-status-filter'),
+      ).toBeVisible();
+      await page
+        .locator('.desktop-table .ib-pagination__controls button')
+        .last()
+        .click({ trial: true })
+        .catch(() => null);
+      await expect(page.locator('.desktop-table .ib-pagination__controls .ib-num')).toContainText(
+        '1 /',
+      );
     }
 
     const addDialog = await openAddDialog(page);
@@ -540,7 +526,7 @@ async function assertWithinViewport(locator: Locator, page: Page): Promise<void>
 }
 
 async function assertDialogFits(page: Page): Promise<void> {
-  const dialog = page.locator('.p-dialog:visible').first();
+  const dialog = page.locator('.ib-modal[role="dialog"]:visible').first();
   const box = await dialog.boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();

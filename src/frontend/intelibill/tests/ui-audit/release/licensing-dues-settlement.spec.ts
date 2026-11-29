@@ -163,7 +163,7 @@ async function openCustomer(page: Page) {
 }
 
 async function enterAmount(form: Locator, amount: string) {
-  const input = form.locator('[formcontrolname="amount"] input');
+  const input = form.locator('input[formcontrolname="amount"]');
   await input.fill(amount);
   await input.blur();
 }
@@ -223,7 +223,7 @@ test('both supplier forms show the limit and refresh after a stale refusal', asy
   await submit.click();
   await expect(overlay.getByText(/The remaining due changed/)).toBeVisible();
   await expect(overlay.getByTestId('settlement-limit')).toContainText(/8\.25/);
-  await expect(overlay.locator('[formcontrolname="amount"] input')).toHaveValue('20');
+  await expect(overlay.locator('input[formcontrolname="amount"]')).toHaveValue('20');
   await expect(submit).toBeDisabled();
   await page.screenshot({ path: info.outputPath('supplier-stale-cap.png') });
   await overlay.getByRole('button', { name: 'Close', exact: true }).click();

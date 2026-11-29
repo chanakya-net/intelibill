@@ -37,13 +37,13 @@ test.describe('inventory-adjustments', () => {
 
     scenario.history = 'error';
     await visitAdjustments(page);
-    await expect(page.locator('.p-toast-message:visible')).toContainText('Failed to load adjustment history');
+    await expect(page.locator('.ib-toast:visible')).toContainText('Failed to load adjustment history');
     await expect(page.getByTestId('new-adjustment-action')).toBeEnabled();
 
     scenario.history = 'ready';
     scenario.batches = 'error';
     await visitAdjustments(page);
-    await expect(page.locator('.p-toast-message:visible')).toContainText('Failed to load inventory batches');
+    await expect(page.locator('.ib-toast:visible')).toContainText('Failed to load inventory batches');
     await expect(visibleRows(page)).toHaveCount(scenario.rows.length);
   });
 
@@ -62,27 +62,24 @@ test.describe('inventory-adjustments', () => {
     await openAdjustments(page, createScenario());
     await page.getByTestId('new-adjustment-action').click();
 
-    const dialog = page.locator('.product-form-dialog');
+    const dialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
     await expect(dialog).toBeVisible();
     await assertOverlayFits(dialog);
 
-    await dialog.locator('.p-autocomplete-dropdown').click();
-    const autocomplete = page.locator('.p-autocomplete-overlay:visible');
+    await dialog.locator('#adjustment-batch').click();
+    const autocomplete = dialog.locator('.batch-autocomplete__menu:visible');
     await expect(autocomplete).toBeVisible();
     await assertOverlayFits(autocomplete);
     await autocomplete.getByText('BATCH-EMPTY-LONG', { exact: false }).click();
 
     await expect(dialog.getByTestId('adjustment-validation')).toBeVisible();
     await expect(dialog.getByTestId('submit-adjustment-action')).toBeDisabled();
-    await dialog.locator('p-select').first().click();
-    await assertOverlayFits(page.locator('.p-select-overlay:visible'));
-    await page.keyboard.press('Escape');
-    await dialog.locator('p-select').nth(1).click();
-    await assertOverlayFits(page.locator('.p-select-overlay:visible'));
-    await page.keyboard.press('Escape');
-    await dialog.getByRole('combobox', { name: /performed at/i }).click();
-    await assertOverlayFits(page.locator('.p-datepicker-panel:visible'));
-    await page.keyboard.press('Escape');
+    await expect(dialog.locator('select#adjustment-direction')).toBeVisible();
+    await assertOverlayFits(dialog.locator('select#adjustment-direction'));
+    await expect(dialog.locator('select#adjustment-reason')).toBeVisible();
+    await assertOverlayFits(dialog.locator('select#adjustment-reason'));
+    await expect(dialog.locator('input#adjustment-performed-at')).toBeVisible();
+    await assertOverlayFits(dialog.locator('input#adjustment-performed-at'));
     await assertNoDocumentOverflow(page);
   });
 
@@ -91,7 +88,7 @@ test.describe('inventory-adjustments', () => {
     await openAdjustments(page, scenario);
     await submitAdjustment(page, scenario.inventory[0].itemName);
 
-    const adjustmentDialog = page.locator('.product-form-dialog');
+    const adjustmentDialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
     await expect(adjustmentDialog.getByTestId('submit-adjustment-action')).toBeDisabled();
     await expect(adjustmentDialog.getByTestId('cancel-adjustment-action')).toBeDisabled();
     await completePendingAdjustment(scenario);
@@ -240,11 +237,10 @@ async function fulfillVoid(route: Route, scenario: Scenario, body: Record<string
 
 async function submitAdjustment(page: Page, itemName: string): Promise<void> {
   await page.getByTestId('new-adjustment-action').click();
-  const dialog = page.locator('.product-form-dialog');
-  await dialog.locator('.p-autocomplete-dropdown').click();
-  await page.locator('.p-autocomplete-overlay:visible').getByText(itemName, { exact: true }).click();
-  await dialog.locator('p-select').first().click();
-  await page.getByRole('option', { name: /increase/i }).click();
+  const dialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
+  await dialog.locator('#adjustment-batch').click();
+  await dialog.locator('.batch-autocomplete__menu:visible').getByText(itemName, { exact: true }).click();
+  await dialog.locator('select#adjustment-direction').selectOption('Increase');
   await dialog.getByTestId('submit-adjustment-action').click();
 }
 
@@ -258,7 +254,7 @@ function visibleRows(page: Page) {
 }
 
 function toast(page: Page, text: string) {
-  return page.locator('.p-toast-message:visible').filter({ hasText: text });
+  return page.locator('.ib-toast:visible').filter({ hasText: text });
 }
 
 async function withMatrixPage(
@@ -277,7 +273,7 @@ async function withMatrixPage(
     await openAdjustments(page, scenario, locale);
     await assertResponsiveLedger(page);
     await page.getByTestId('new-adjustment-action').click();
-    await assertOverlayFits(page.locator('.product-form-dialog'));
+    await assertOverlayFits(page.locator('app-adjustment-row-form .ib-modal[role="dialog"]'));
   } finally {
     assertNoUnexpectedBrowserFailures(filterDeclaredFailures(collector.failures, scenario));
     collector.dispose();
@@ -294,7 +290,7 @@ async function assertResponsiveLedger(page: Page): Promise<void> {
     await expect(page.locator('.adjustment-card-item')).toHaveCount(3);
     return;
   }
-  const scroll = page.locator('.desktop-table .p-datatable-table-container');
+  const scroll = page.locator('.desktop-table .ib-table-wrap');
   await expect.poll(() => scroll.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
   await scroll.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
   await expect(page.getByTestId('void-adjustment-action').filter({ visible: true }).first()).toBeVisible();

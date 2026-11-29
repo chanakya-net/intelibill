@@ -3,6 +3,8 @@
     [eyebrow]="'customers.customerDirectory' | transloco"
     [title]="'customers.title' | transloco"
     [subtitle]="'customers.subtitle' | transloco"
+    data-dialog-focus-fallback
+    tabindex="-1"
   >
     <div ibHeaderMeta class="customers-page__meta">
       <ib-tag tone="primary">
@@ -298,6 +300,7 @@
                   </span>
                   <input
                     id="account-payment-amount"
+                    data-dialog-initial-focus
                     type="number"
                     step="0.01"
                     min="0"

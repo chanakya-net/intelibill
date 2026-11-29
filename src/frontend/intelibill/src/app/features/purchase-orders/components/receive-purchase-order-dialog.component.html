@@ -86,6 +86,7 @@
         type="text"
         class="ib-input"
         data-testid="receive-line-search"
+        data-dialog-initial-focus
         [value]="lineSearch()"
         (input)="lineSearch.set($any($event.target).value)"
       />
