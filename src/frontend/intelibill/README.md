@@ -59,13 +59,8 @@ bun run audit:styles:duplicates
 bun run build && bun run audit:ui:release
 ```
 
-## Billing navigation (P07-08)
-
-Every shop role reaches **Shop access status** (`/billing/status`) from the sidebar or the mobile drawer. It shows operational status only, never prices or payment details. Deadlines show the recorded fraction in the selected language and name the billing zone. The mobile drawer closes after navigation and returns focus to its trigger. Details: [architecture](architecture_doc/architecture.md#accessible-billing-navigation-p07-08).
-
 ## Documentation
 
 - [Architecture](architecture_doc/architecture.md): folder structure, routing and auth, state, storage, shop context transitions, protected API cache isolation, offline pack and printing, shared styles, feature notes, tests.
 - [Patterns](architecture_doc/patterns.md): standalone components, feature-first layout, NgRx boundaries, interceptors, guards.
 - Rollout and operations notes that span projects are in the repo-root [`docs/`](../../../docs), for example [`docs/operations/offline-sales.md`](../../../docs/operations/offline-sales.md).
-- Role-correct licence notices (`src/app/features/billing/status/license-notice.component.ts`) show operational contact-owner guidance in the shop shell banner and commercial renewal/suspension guidance on authorized billing account pages across all 9 locales, using server-relative bounded timers that refresh at reminder and expiry boundaries.

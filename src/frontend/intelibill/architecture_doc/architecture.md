@@ -627,16 +627,16 @@ locales. Deploy the new API before/with this client; legacy array routes remain 
 compatibility. See [bounded reads verification](../../../../docs/bounded-reads-verification.md) for limits, local
 measurements, regression evidence and remaining limitations.
 
-## Role-Correct Licence Notices (P07-01)
+## Licence Notices and Billing Navigation
 
-`LicenseNoticeComponent` (`OnPush`) renders current operational shop guidance in `ShellComponent` (`mode="shop"`, using `billing.notices.operationalGuidance.*` so staff and non-billing shop owners see trading deadlines and whom to contact without renewal prompts or financial fields) and current per-source commercial notices on the selected-account status page (`mode="account"`, `SubscriptionStatusPageComponent`, using `billing.notices.guidance.*`, bounded shop samples, and partial-suspension qualifiers) via separate DTOs (`LicenseNoticeService`). Scope, active-shop, account, or session transitions immediately clear displayed notices, cancel pending timers, and discard late epoch replies. Notices revalidate on `window:focus`, `document:visibilitychange`, `window:online`, and bounded 6-hour re-arming timers anchored to the server's `evaluatedAt` (immune to client clock skew across multi-day `nextDueAt` intervals). At trial or no-grace paid expiry the open tab refreshes and removes the ended reminder. Protected `/api` requests continue to bypass service-worker caches, and all nine Indian locales carry complete `billing.notices.*` translations verified by `i18n-coverage.spec.ts`.
-
-
-## Accessible billing navigation (P07-08)
-
-- `ShellMenuService.mainMenuItems` adds **Shop access status** (`shell.shopStatus`, `/billing/status`) for every shop role whenever there is an active shop. It is operational status only; the person-scoped **Billing accounts** profile entry is unchanged. Billing stays lazy (`loadChildren` in `shell.routes.ts`, `loadComponent` in `billing.routes.ts`, pinned by `shell.routes.spec.ts`).
-- `MobileNavComponent` closes its modal drawer after any completed navigation (a PanelMenu header opened with Enter follows its router link without a menu command). When the drawer closes, focus returns to the trigger.
-- `SubscriptionStatusPageComponent` renders paid-through, grace end, next deadline and next period end through the shared `ib-zoned-instant` (`<time datetime>`, `exact` precision) in the active language. It shows seconds and every recorded sub-second digit in the locale's numbering system. A missing value reads *Not recorded* or *None*, and an unparseable one never throws. `formatBillingInstant` delegates to `formatZonedInstant`. The page header states the billing zone (`billing.status.zone`).
-- `CheckoutPaymentComponent` exposes access application updates (`Applying`, `Applied`, `NeedsReview`) and `restorationHeld` in a dedicated persistent `role="status"` live region (`payment-access-status`), separate from the unchanged payment verification status (`payment-confirmed`).
-- `PaymentConfirmationLinksComponent` and `BillingDocumentLinksComponent` both observe `BillingAccountAuthority` (`revision` for pre-denial response fencing and `recoveryRevision` for shared-denial recovery) for the current user and billing account: an account-wide `403 Billing.AccountAccessDenied` originating in either sibling clears cached private rows, references, refund links, invoice metadata, and downloads across both panels and discards late pre-denial reads/downloads; when a fresh authorized read in either panel reconfirms account access (`confirm()`), the inactive sibling clears only its obsolete account-wide denial alert without restoring private rows, starting a refetch, or disturbing independent endpoint errors or in-flight post-denial reads. `PaymentConfirmationLinksComponent` keeps one `role="status"` line (`loading`, `shown`/`shownOne`, `empty`, `downloadStarted`) separate from `listError`, `error` and `denied` alerts; a failed download never announces that it started; download buttons are named with their confirmation reference; `sources.Online|Manual` are localized; and focus returns to the initiating control, the first new receipt after a nonempty More, the last surviving receipt after an empty final More, or the list control after denial without stealing user-moved focus.
-- The browser matrix `tests/ui-audit/release/p07-08-billing-navigation.spec.ts` covers 9 locales × 320/1440px for both the Staff keyboard journey (with external Razorpay/provider request interception and strict shop-only licensing assertions) and the Billing-authorized verified receipt retry/confirmation keyboard journey. See `tests/contracts/licensing/p07-08-browser-scenarios.md`.
+- **Role-correct notices**: `LicenseNoticeComponent` (`OnPush`) renders operational shop guidance in
+  `ShellComponent` (without commercial or financial fields) and commercial account notices on
+  `SubscriptionStatusPageComponent` via separate DTOs (`LicenseNoticeService`). Scope, active-shop, account
+  and session transitions clear notices, cancel bounded server-relative revalidation timers and discard late
+  replies; protected `/api` calls remain uncached by the service worker.
+- **Billing entry and authority coordination**: `ShellMenuService` exposes operational **Shop access status**
+  (`/billing/status`, lazy) to all shop roles while keeping person-scoped **Billing accounts** separate;
+  billing deadlines format exact zoned instants via `@intelibill/ui`'s `ib-zoned-instant`. Sibling account
+  panels (`PaymentConfirmationLinksComponent`, `BillingDocumentLinksComponent`) share
+  `BillingAccountAuthority` so an account-wide `403` clears private rows and fences late responses across
+  both panels.

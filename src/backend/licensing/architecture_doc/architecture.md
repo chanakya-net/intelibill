@@ -177,109 +177,43 @@ merchant API, stores them in `offline_device_observations`, and exposes a provid
 and outstanding permits (`GET /api/admin/accounts/{account}/device-permits`). Coverage replacement and
 transfer logic also reads these observations.
 
-### Provider access and delivery attention (`Reporting`, P07-07)
+### Licence notices and email delivery (`Notifications`)
 
-`GET /api/admin/attention/access` (optional `accountId`, `kind` in `EndingException | PendingCapacity | StaleAcknowledgement | DeliveryDeadLetter | ReviewedRecovery`, optional `itemId` when `kind` is set, optional `endingWithinMinutes` / `ackAgeMinutes` in `0..525600`, `limit` 1–100 default 50, opaque `after`) is answered by `AccessAttentionQuery` inside `InReportingTransactionAsync` (repeatable read). All query strings arrive as raw text and are validated strictly after live provider authorization (`ReportingReadScope.AuthorizeAccessAttentionAsync`), returning 401/403 before 400.
+- **Planning**: `NotificationPlanningWorker` (configured under `Notifications:*`) schedules immutable
+  reminder intents into `notification_jobs` and `notification_channel_additions` (forced RLS) for trial,
+  paid and grace thresholds. Recipient identities and `(shop, account, affiliation)` proofs are fetched
+  outside SQL transactions via signed RS256 requests to merchant's
+  `POST /internal/merchant/v1/licensing/notice-recipients`, then re-checked under the account lock.
+- **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
+  commercial account notices and paged billing contacts (`GET /api/billing/accounts/{accountId}/notices`,
+  `notice-contacts`), and live capability-filtered provider previews
+  (`GET /api/admin/accounts/{accountId}/notifications`, `no-store`, Support redacted).
+- **Email delivery**: the outbox worker (`BillingEmail:*`, local Mailpit capture only in Development/Testing
+  without credentials) claims due jobs with `SKIP LOCKED`, re-verifies recipient authority, scope and
+  threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
+  recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
+  Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
 
-- **Role visibility**: `EndingException` requires `LicensingManager`; `PendingCapacity` requires `Billing | LicensingManager` (`caseId` / `ReviewUnmatchedMoney` emitted only for `Billing`); `StaleAcknowledgement` restriction/release rows require `Support | SecurityAdministrator` while ordinary snapshot rows allow `Support | Billing | LicensingManager | SecurityAdministrator` (with device permit observations emitted only for `Support | LicensingManager | SecurityAdministrator`, never Billing-only); `DeliveryDeadLetter` filters outbox rows (`DeadLetter` / `NeedsReview`) per command family and role; `ReviewedRecovery` requires `PlatformOwner` (`admin.recovery.review`), evaluates openness on `public.refund_credential_now()`, and is excluded when `accountId` is supplied.
-- **Facts**: migration `AccessAttention` adds `public.access_attention_facts(...)` (`SECURITY DEFINER`, `search_path = pg_catalog`), `public.require_access_attention_reader(...)`, `public.access_attention_fact_rows(...)`, lookup indexes and owner-only `access_attention_report` RLS policies on the licensing source tables. Only `access_attention_facts` receives runtime `EXECUTE`. Stale acknowledgements preserve saved-vs-applied revisions separately from `Observed | Unavailable` offline device permit observations without claiming immediate revocation of disconnected permits. A shop affiliated after an account-scoped restriction (no restriction publication of its own) reports its latest snapshot's outbox status, failure and attempts; an ordinary snapshot head stays visible while its own delivery is unresolved even when an older Superseded receipt already reports its revisions. Pending-capacity unmatched cases without a review decision close once their exact payment or manual receipt funded a fulfilment, an applied increase or a `Funded | Applying | Applied` reduction (matching Finance Attention), and a dead-lettered `ReductionManifest` page belongs only to the reduction generation it was written for.
-- **Paging & links**: items seek on `(sourceAt, itemKind, subKind, itemId, shopId, affiliationId)`. `AccessAttentionCursor` (purpose `access-attention`) binds caller, session, live capability mask, normalized filters and an MD5 fence over currently visible rows excluding `evaluatedAt`, returning 409 (`Reporting.Restart`) on live drift or grant change. Typed action references map locally in the admin UI to `/restrictions`, `/accounts`, `/accounts/:accountId/timeline`, `/accounts/:accountId/coverage-exceptions`, `/accounts/:accountId/coverage-transfers`, `/payments/review`, and `/security/recovery`.
+### Provider reporting and attention queues (`Reporting`)
 
-### Provider finance attention (`Reporting`, P07-06)
+All provider reporting endpoints are read-only, `no-store`, run inside repeatable-read transactions
+(`InReportingTransactionAsync`), authorize live identity/session capabilities before validating filters or
+cursors (`ReportingReadScope`), and page with Data-Protection-signed cursors fenced against live drift
+(`409 Reporting.Restart`).
 
-`GET /api/admin/attention/finance` (optional `accountId`, `kind` in `UnknownCapture | UnmatchedMoney | RefundAttention | MissingInvoice`, `limit` 1–100, default 50, opaque `after`) is answered by `FinanceAttentionQuery` inside `InReportingTransactionAsync` (repeatable read). Filters arrive as text and are validated strictly after live Billing authorization (`ReportingReadScope.AuthorizeUntilAsync`), so non-Billing grants fail with 403 (`Reporting.AccessDenied` / `Reporting.FinanceDenied`) before invalid filters (`Reporting.InvalidAttentionFilter`) or cursors (`Reporting.InvalidPage`) are judged.
-
-- **Policy**: `InvoiceIssuanceTarget` parses `Reporting:InvoiceIssuanceTarget` as an explicit, representable, nonnegative invariant `TimeSpan` (`c` format, microsecond precision; zero is immediate). Responses always emit `invoiceIssuancePolicy` (`Configured`, `NotConfigured` or `Invalid`), even when empty. Missing invoices appear immediately; `dueAt` is computed only under usable config and flips `WithinTarget` → `Due` at `evaluatedAt >= firstConfirmationIssuedAt + target`.
-- **Facts**: migration `FinanceAttention` adds `public.finance_attention_facts(...)` (`SECURITY DEFINER`, `search_path = pg_catalog`), reusing `require_billing_money_reader` and toggling `app.billing_money_report` transaction-locally over owner-only `finance_attention_report` policies on the additional P03/P06 source tables. Only `finance_attention_facts` receives runtime `EXECUTE` (never `finance_attention_fact_rows` or `require_billing_money_reader`). Unknown captures re-evaluate the same attempt against verified, failed and restored states; unmatched money clears only on terminal P03 decisions, exact same-payment fulfilment, or confirmed P06 refunds bound to the exact verified payment; refunds follow `refund_work.state` and durable `refund_sends`; missing invoices group `payment_confirmations` by `(account_id, order_id)` and anti-join `billing_document_versions` (`AccountingInvoice`).
-- **Paging & links**: items seek on `(sourceAt, itemKind, itemId)` descending. `FinanceAttentionCursor` (purpose `finance-attention`) binds caller, session, filters, policy and a digest fence of selected current facts excluding the advancing clock, restarting (`Reporting.Restart`, 409) on membership, replacement, policy or due-state changes. Each item returns a typed action reference mapped locally to `/payments`, `/payments/review`, `/payments/refunds/:account/:request/approve` or `/payments/documents`, keeping all mutation, MFA, CSRF and replay checks with the owning endpoints.
-
-### Provider money report (`Reporting`, P07-05)
-
-`GET /api/admin/reports/money` (`from`/`to` offset-qualified, `[from, to)`, normalised to UTC microseconds, at most 366
-days; `currency` `INR`; optional `accountId`; `limit` 1–100, default 50; opaque `after`) is answered by
-`BillingMoneyReportQuery` inside `InReportingTransactionAsync` (repeatable read). Filters arrive as text and are
-validated only after authority, so a non-Billing grant is refused (`Reporting.FinanceDenied` / `Reporting.AccessDenied`,
-403) before a malformed filter (`Reporting.InvalidFilter`) or cursor (`Reporting.InvalidPage`, 400) is judged.
-
-- **Authority**: `ReportingReadScope.AuthorizeUntilAsync` re-reads identity → session under lock on every page; the
-  grant must include Finance (Billing). The session clock decides authority, and the page is returned only before the
-  locked deadline (earliest of token expiry, idle end and absolute end); the keyed status clock fixes `evaluatedAt`.
-- **Facts**: migration `BillingMoneyReporting` adds the single entry point `public.billing_money_facts(...)`,
-  `SECURITY DEFINER` with `search_path = pg_catalog`. It checks a live, MFA-enrolled, non-deactivated Billing identity
-  and a session inside its MFA start, 30-minute idle and 12-hour absolute windows on trusted credential time
-  (`refund_credential_now()`, never the report cutoff) in `require_billing_money_reader`, refuses every request, worker,
-  payment and account context (including an already active report switch), and switches the owner-only
-  `billing_money_report` read policies on for the duration of the call. A SQL refusal answers `Admin.SessionEnded`
-  (401). PUBLIC has no `EXECUTE`; only the entry point is granted to the runtime. Receipts come from
-  `verified_payments` (provider `captured_at` + `capture_time_basis` as provenance) and `manual_payment_receipts`
-  (`received_at`), at `verified_at`. Refund rows book the approved amount at the reservation's first
-  `Confirmed`/`OriginalProviderRead` observation in append order (a later or backdated read cannot move it); otherwise
-  Failed is retained, then the latest read; a durable `refund_sends` marker without a conclusive read is `Unknown`,
-  `Reserved` only before dispatch, `Requested` before approval. Unpaid orders are accepted orders with no receipt from
-  either source, payable until the quote expires or its frozen renewal-grace / capacity window closes. Their attempt
-  history is folded as of the boundary: `CheckoutFailed` is `Failed`; an outstanding `VerificationRequested` (not
-  followed by `ResumeConfirmed`) or a started attempt without a provider session is `VerificationPending`; a closed
-  payment window is `Expired`; otherwise `Open` (forecast). Indexes on observation and order event history keep these
-  folds set-based. Every fact is judged only on evidence before `to` and at or before the frozen cutoff, so a later
-  payment never erases an earlier unpaid position. Settlement is not stored and is always reported unavailable.
-- **Paging**: totals cover the whole selection on every page and are read with the evidence fence in one projection
-  pass; items seek on `(eventAt, factKind, factId)` descending in a second. `BillingMoneyReportCursor` (Data
-  Protection, kind `money`, bound to provider, session, normalised filters and frozen cutoff) carries the fence: a
-  digest of every selected fact (key, time, status, amount, provenance) as of the cutoff. A backdated change to a
-  selected fact restarts the walk (`Reporting.Restart`, 409) even at equal cardinality; a commit outside the window
-  leaves the cursor usable, and facts after the cutoff wait for a fresh first page.
-
-### Provider access reporting (`Reporting`, P07-04)
-
-`GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` (optional
-`shop`, `limit` 1–100, default 50, opaque `after`) are read-only, no-store provider reads over licensing-owned facts.
-They never call the merchant service or read merchant tables.
-
-- **Authority**: `ReportingReadScope` re-reads the identity and session under the identity → session lock inside the
-  response's transaction and derives sections from the live grant: Access (Support, Billing, Licensing Manager),
-  Commercial (Billing, Licensing Manager), Finance (Billing), CoverageReview (Licensing Manager), Restrictions (Support, Security Administrator), Closures (Support, Billing,
-  Licensing Manager), Devices (Support, Licensing Manager, Security Administrator) and Propagation (all four).
-  Platform Owner alone gets 403; an unrelated account or shop gets 404. Authorization runs first: an ended session
-  (401) or missing grant (403) is answered before `limit` or `after` is judged. Ungranted fields are omitted, not
-  null-filled, and hidden timeline families are excluded before ordering, counting and paging. A section's facts are
-  read only for a grant that may see it: closures and agreements are not queried for Security alone.
-- **Snapshot**: `ISubscriptionStatusStore.InReportingTransactionAsync` runs one repeatable-read transaction per
-  response; a serialization conflict discards it and reauthorizes once before returning `Status.Unavailable`.
-- **Cursor**: `ReportingCursor` is versioned JSON protected by `IReportingCursorProtector` (ASP.NET Core Data
-  Protection, purpose `InteliBill.Licensing.ReportingCursor/1` bound to query kind and account). A tampered, forged,
-  foreign or incomplete cursor is `Reporting.InvalidPage`; a valid one still carries no authority.
-- **Overview**: per current affiliation (seek by shop ID, roster fingerprint in the cursor, `Reporting.Restart` when
-  it changes) it reports the agreement basis from `SubscriptionStatusProjection.Choose`, the earliest future instant at
-  which basis, state or term change (`AgreementBasis`), unreleased account and shop restrictions beside the agreement,
-  closure on the exact affiliation, desired versus merchant-acknowledged entitlement heads with licensing and merchant
-  times, and device permit windows aggregated over every bound observation. Grace end is labelled as a computed
-  boundary. The overview evaluates every distinct future candidate in order until it finds an actual change.
-  An agreement revision carries the immutable identity and native revision of each decision that supplies its terms.
-  A suspension or delivery receipt advances its own revision independently.
-  - `nextChange` is about the agreement only; a scheduled restriction appears in the Restrictions section with its
-    `effectiveAt` and `inForce`, never in `nextChange`. Candidates include term, grant, predecessor, `PaidFrom`,
-    handoff, extension, refund and trial-conversion boundaries; any candidate that would change the evaluation, or a
-    conversion's paid start, is confirmed against the facts read at that instant, so a trial converted by a later paid
-    start or a courtesy-to-paid cutover is reported as `PaidCoverageStarts` at the exact microsecond.
-  - `trading` is `Blocked` with only the causes the grant may see (`Agreement` needs Access, `Closure` needs
-    Closures; whether a restriction blocks trading is always safe). Without both Access and Closures an unblocked
-    shop is `Unknown`, never `Allowed`.
-  - `account.closedAt` is the newest account closure still in force on any current affiliation, read independently
-    of the shop page or filter.
-- **Timeline**: `AccountTimelineSources` unions trial starts and extensions, complimentary grants, paid terms,
-  scheduled cancellations and withdrawals, refund access decisions, paid-slot handoffs, coverage transfers out
-  (source: consume receipt, source term) and in (destination: the carried window only, no source term, order or
-  price), applied capacity increases (`consume_event` as non-financial `sourceId`, `verified_payments`/`manual_payment_receipts`
-  funding timestamps, `target_revision`, Billing-only order ID), suspensions, releases, closures and reopenings, each with
-  its own revision namespace and retained shop roster. A term's roster includes its fulfilment shops, assigned
-  affiliations and shops a P06 handoff moved its slot onto. Capacity decisions use the order roster frozen in the
-  verified payment confirmation. Cancellations use their retained target rows, including on withdrawal.
-  Only Billing receives the order, refund request and approval IDs. Amount and currency remain available to Licensing Managers.
-  Each restriction or closure row carries receipt annotations for its affected affiliations. The signed revision and
-  decision cycle determine application. A later closure cycle cannot acknowledge an earlier closure or reopening. Pages are ordered by
-  `(recorded_at, kind:source_id)` descending; the cursor pins the first page's greatest key and the visible count at
-  or below it, so later facts wait for a refresh and a backdated fact forces `Reporting.Restart`.
-- **Contract**: `tests/contracts/licensing/access-reporting-v1.json`.
+- **Access overview and timeline** (`GET /api/admin/accounts/{account}/access-overview`, `timeline`):
+  licensing-only read of current agreement basis, next agreement change, restrictions, closures, propagation
+  receipts, device permits and immutable decision history, filtered by live grant before ordering and paging.
+- **Money report** (`GET /api/admin/reports/money`): Billing-only verified receipts, confirmed/pending
+  refunds, net confirmations, unpaid orders and conditional forecast (`IfOpenOrdersPaidInFull`); bank
+  settlement is always reported unavailable. Reads execute solely through `SECURITY DEFINER`
+  `public.billing_money_facts(...)`.
+- **Finance and access attention queues** (`GET /api/admin/attention/finance`, `access`): role-filtered
+  queues for unresolved finance items (including missing accounting invoices under optional
+  `Reporting:InvoiceIssuanceTarget`) and access/delivery items (ending exceptions, pending capacity, stale
+  acknowledgements, delivery dead letters, reviewed recoveries), returning typed action references mapped to
+  existing workflows. Reads execute solely through `SECURITY DEFINER` `public.finance_attention_facts(...)`
+  and `public.access_attention_facts(...)`; only the entry points receive runtime `EXECUTE`.
 
 ## Payment Provider Resolution
 
@@ -349,9 +283,9 @@ Additional points:
 - Shop affiliation decisions and shop trial consents arrive on their own delivery paths with separate key
   sections (`ShopAffiliationDelivery`, `ShopTrialDelivery`). `LicensingEntitlementTransport` requires the
   entitlement keys to be distinct from the keys of the other purposes.
-- Synchronous outbound checks (for example `MerchantCoverageTransferAuthorityClient`) use a signed request
-  and a signed reply with a short timeout, hold no SQL transaction across the call, and treat any fault as
-  unavailable.
+- Synchronous outbound checks (for example `MerchantCoverageTransferAuthorityClient` and
+  `/internal/merchant/v1/licensing/notice-recipients`) use a signed request and a signed reply with a short
+  timeout, hold no SQL transaction across the call, and treat any fault as unavailable.
 - When no merchant origin or signing key is configured, delivery is disabled rather than attempted.
 
 Merchant-side enforcement of entitlements is described in the
@@ -419,38 +353,3 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 | [licensing-p02-14-synchronization-status](../../../../docs/licensing-p02-14-synchronization-status.md) | Synchronization status |
 | [licensing-p02-15-cancellation](../../../../docs/licensing-p02-15-cancellation.md) | Scheduled cancellation |
 | [licensing-p02-16-cancellation-withdrawal](../../../../docs/licensing-p02-16-cancellation-withdrawal.md) | Cancellation withdrawal |
-
-## Licence notice planning (P07-01)
-
-Trial reminders fall three days and one day before expiry. Paid reminders fall seven days and one day before expiry. Eligible grace periods add start, end-minus-one-day and expiry notices. Shop scheduling and reads use the intersection of the term and the shop’s coverage interval, including mid-term joins and handoffs.
-
-The worker scans eligible term IDs before loading facts or requesting rosters. After signed merchant HTTP observations, it locks the billing account and recipient authorities, serializes notice additions per account, and checks the observed source IDs at the current decision time. A deferred account is counted and retried on a later pass while other accounts advance.
-
-Forced RLS, immutable job rows and recipient identity and destination aliases preserve one notice per recipient and threshold. A later verified channel is appended to `notification_channel_additions`. The security-invoker view `effective_notification_jobs` projects both channels through the underlying table policies. Worker discovery requires the dedicated transaction-local planner scope.
-
-Merchant reads return a current notice per live source. The next refresh includes end-exclusive deadlines, and live restriction guidance changes on release. Provider preview retains the scheduled facts and job identifiers across those boundaries.
-
-### Sending an approved notice
-
-The licensing database holds the protected mailbox on the original job or its immutable channel addition.
-The email ledger references that job or an independently issued contact proof. Both inserts share their source transaction.
-The worker claims due work using a restricted database function with row locking and `SKIP LOCKED`.
-Before submission it verifies the bound mailbox against current role, contact or shop authority.
-A contact on the same account can still receive a contact-safe version after losing a billing role.
-The signed merchant observation and the licensing transaction have separate boundaries.
-
-A reminder worker pins a PostgreSQL connection and acquires the shared billing-account advisory lock after connecting to SMTP.
-Local billing mutations take the exclusive side of the same lock. Inside a short transaction the worker re-reads recipient
-authority, scope, semantic term revision and the threshold window. It renders the eligible audience's current guidance
-and commits either suppression or `Sending` against the lease token. At SMTP handoff it checks the signed observation,
-business window and sending lease again. The shared lock spans the bounded submission and is released before outcome recording.
-External mailbox authority comes from the latest signed merchant observation on each attempt.
-A positive final reply records `SmtpAccepted`. An ambiguous reply or expired sending lease records `Uncertain` and stops automatic retry.
-Pre-submission failures and explicit transient rejections can retry after 30, 60, 120 and 240 seconds.
-The fifth failure exhausts the budget. Append-only events preserve attempts and timestamps.
-The suppression event preserves the decision reason even if the agreement changes again.
-The provider projection joins that event by account, delivery and attempt and exposes only the reason codes in the V1 contract.
-
-Use the same protected licensing key ring across worker replicas and restarts.
-Local capture has no SMTP credentials. A future live rollout requires independently verified sender and support contacts,
-authenticated TLS, external secret custody and explicit authorization.

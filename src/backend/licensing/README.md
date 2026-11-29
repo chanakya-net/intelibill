@@ -16,54 +16,6 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
   [admin web](../../frontend/licensing/architecture_doc/architecture.md),
   [infrastructure](../../../.tofu/architecture_doc/architecture.md).
 
-## Provider access reporting (P07-04)
-
-`GET /api/admin/accounts/{account}/access-overview` and `GET /api/admin/accounts/{account}/timeline` explain current
-access, the next exact change, immutable commercial/restriction/closure decisions and merchant propagation from
-licensing facts only, filtered by the live provider grant, with integrity-protected cursors checked after
-authorization. The overview names the current agreement decisions. Timeline rows identify the affected shop bindings
-and their receipt status. Billing can follow financial references, and Licensing Managers can review coverage transfers
-and replacement exceptions. See the architecture note and
-`tests/contracts/licensing/access-reporting-v1.json`.
-
-## Provider access and delivery attention (P07-07)
-
-`GET /api/admin/attention/access[?accountId=…][&kind=…][&itemId=…][&endingWithinMinutes=…][&ackAgeMinutes=…][&limit=…][&after=…]`
-is a role-filtered, no-store queue of access and delivery work needing review: stale acknowledgements (restrictions,
-releases and ordinary entitlement snapshots, separating saved-vs-applied revisions and observed-vs-unavailable device
-permits without claiming immediate revocation of disconnected offline permits), ending exceptions (latest trial
-extensions, de-duplicated complimentary grants, courtesy bridges and open replacement-exception proposals), pending
-capacity changes (capacity increases and scheduled capacity reductions with owner-action guidance), delivery dead
-letters (`DeadLetter` and `NeedsReview` outbox rows only), and open reviewed administrator MFA recoveries (Platform
-Owner only, opaque metadata without PII or reset secrets). Reads execute solely through the `access_attention_facts`
-`SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after migrating (see
-`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/access-attention-v1.json`.
-
-## Provider finance attention (P07-06)
-
-`GET /api/admin/attention/finance[?accountId=…][&kind=…][&limit=…][&after=…]` is a Billing-only, no-store queue of
-current unresolved P03/P06 finance facts: unknown captures (original attempts without a session, with an outstanding
-verification claim after the last proven resume, or with an unresolved original-routing failure), unmatched money cases
-needing a decision or carrying an outstanding refund referral, unknown or failed refunds (including durable sends before
-first observation), and missing accounting invoices grouped once per order from first payment confirmation issuance.
-`Reporting:InvoiceIssuanceTarget` accepts an explicit, representable, nonnegative invariant `TimeSpan` (`c` format,
-PostgreSQL microsecond precision; zero is immediate); missing or invalid configuration is reported explicitly as
-`NotConfigured` or `Invalid` without inventing an SLA. Reads go only through the `finance_attention_facts`
-`SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after migrating (see
-`scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/finance-attention-v1.json`.
-
-## Provider money report (P07-05)
-
-`GET /api/admin/reports/money?from=…&to=…&currency=INR[&accountId=…][&limit=…][&after=…]` is a Billing-only, no-store
-read of verified gross receipts (simulator/provider captures and manual receipts, each counted once per receipt, never
-per shop), confirmed refunds (booked once at the first independently read `Confirmed` observation), signed net
-confirmations, refunds not yet confirmed, accepted unpaid orders and a conditional forecast labelled
-`IfOpenOrdersPaidInFull`. Bank settlement is always `{status: "Unavailable", amountPaise: null}`: no settlement source
-exists, and gateway capture is not settlement. Trials, complimentary grants and access effects contribute nothing.
-Amounts are exact paise strings (totals keep PostgreSQL's widened sums). Reads go only through the
-`billing_money_facts` `SECURITY DEFINER` entry point; deployments must grant the runtime login `EXECUTE` on it after
-migrating (see `scripts/db/local-licensing-role.sql`). See the architecture note and `tests/contracts/licensing/billing-money-report-v1.json`.
-
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.
@@ -75,11 +27,19 @@ default). Run the API with `dotnet run --project src/backend/licensing/Intelibil
 
 Revoke public connection and temporary-object privileges on the licensing
 database and grant `CONNECT` to its own roles. The runtime login needs schema
-`USAGE` and grants for the data it uses. Keep ownership and DDL privileges
+`USAGE` and grants for the data it uses (including `EXECUTE` on the
+`SECURITY DEFINER` reporting and notice-planner entry points; see
+`scripts/db/local-licensing-role.sql`). Keep ownership and DDL privileges
 with the migrator. Keep merchant access and licensing access in separate
 roles and restrict each role to its own service database. Use explicit data
 grants for the runtime login and reserve PostgreSQL predefined roles for
 administrative connections.
+
+Additional optional runtime sections: `Notifications:*` (licence notice
+planning worker), `BillingEmail:*` (local Mailpit SMTP capture, enabled only
+in Development/Testing without credentials; retain the shared Data Protection
+key ring with the database), and `Reporting:InvoiceIssuanceTarget` (nonnegative
+invariant `TimeSpan` for finance-attention missing-invoice targets).
 
 | Anonymous probe | Response |
 | --- | --- |
@@ -360,28 +320,3 @@ for the PostgreSQL and browser fixtures.
 First purchase and trial conversion start on a new anchor when licensing can publish the paid entitlement. A paid package bought after grace starts a fresh period at restoration readiness. Verified funds held by a restriction can use the same attempt or manual confirmation after an independent release. An accepted on-time renewal keeps its original anchor even when confirmation arrives late.
 
 The payment status distinguishes recorded funds, paid term fulfilment and merchant acknowledgement. A Licensing Manager can link a separately approved complimentary grant to a fulfilled payment order for covered shops. The adjustment preserves the original price and paid dates.
-
-## Role-correct licence notices (P07-01)
-
-`NotificationPlanner` and `NotificationPlanningWorker` (configured under `Notifications:*`) schedule durable semantic notice intents into `notification_jobs` (`PlanLicenseNotices` migration) with forced RLS, append-only history triggers, semantic uniqueness `(account_id, scope_kind, scope_id, recipient_key, purpose, source_kind, source_id, source_revision, threshold)`, and verified email alias uniqueness (`ux_notification_jobs_email_destination`).
-
-- A member and a verified contact sharing an identity or destination have one scheduled job per threshold. An additional authorized channel is recorded in immutable `notification_channel_additions`; provider preview and merchant reads project the effective channels.
-- Discovery uses worker-only `SECURITY DEFINER` routines (`public.due_notification_planning(timestamptz, uuid, integer)` excluding actor/account/shop/admin GUCs and filtering expired/converted/closed/complimentary work, plus `public.account_notification_billing_members`), granted explicitly in `scripts/db/local-licensing-role.sql`.
-- Merchant identity and exact `(shop, account, affiliation)` proof are fetched outside database transactions via signed RS256 requests to `/internal/merchant/v1/licensing/notice-recipients`; licensing acquires a shared account lock, re-checks live term/roster/restriction preconditions and `FOR SHARE`-locks active billing memberships and verified opted-in `billing_notice_contacts` before inserting.
-- Contact approval omits verification proof tokens from all HTTP responses, mutations bind `operation_key` to normalized payloads in `billing_notice_contact_operations` with append-only `OptedOut` history, and masked destination hints never expose plaintext addresses (including one-character local parts).
-- Separate read contracts serve current operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`), current per-source commercial account notices with bounded shop samples (`GET /api/billing/accounts/{accountId}/notices`), paged billing contacts (`GET /api/billing/accounts/{accountId}/notice-contacts?after=`), and full-history live capability-checked provider previews (`GET /api/admin/accounts/{accountId}/notifications`, `Cache-Control: no-store`, Support redacted).
-
-## Localized email delivery
-
-Apply licensing migrations through `RecordNoticeSuppressionReasons` and the runtime grants before starting workers.
-The planner queues one delivery for the first effective Email channel on a notice.
-Standalone contact approval queues an encrypted, single-use proof in the approval transaction.
-The holder types their mailbox and chooses whether to opt in at `/billing-contact/verify`.
-
-The full local Compose stack uses Mailpit, synthetic From and Reply-To addresses and a project-owned licensing key volume.
-`BillingEmail` configures the sender, support mailbox, merchant and verification origins and Mailpit UI origin.
-Enablement requires Development or Testing, local SMTP capture without credentials and loopback browser origins.
-Every reminder attempt checks the current agreement, deadline, suspension, affiliation and verified recipient before SMTP.
-A confirmed renewal, closed scope or lost recipient authority can suppress an already leased reminder.
-Billing and Licensing Manager operators can read the recorded reason in the account notification preview.
-The [isolated acceptance runner](../../../tests/backend/licensing/acceptance/p07-02-email-delivery.md) exercises signed recipient checks and real mail.

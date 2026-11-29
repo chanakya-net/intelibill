@@ -38,7 +38,7 @@ Neither consumer's Domain project references a shared library.
 
 Namespace `Intelibill.Shared.Contracts.V1`. One file per integration area (entitlement snapshots,
 merchant billing delegation, checkout, capacity changes, coverage transfers/replacements, refunds,
-shop trials/closures, billing documents, and so on). Each area typically has:
+shop trials/closures, billing documents, licence notices, and so on). Each area typically has:
 
 - a static `*V1` class with the constants both sides must agree on: internal paths, body limits,
   action names, schema/policy versions, and pure validation helpers
@@ -210,13 +210,3 @@ Infrastructure projects reference `Security`; and the merchant `Dockerfile` and
 `Dockerfile.migrate` copy the `Security` and `Contracts` project files before `dotnet restore`.
 
 How to run them is in the [README](../README.md).
-
-## Licence notice V1 contracts (P07-01)
-
-`Intelibill.Shared.Contracts/V1/LicenseNoticesV1.cs` (pinned by `tests/contracts/licensing/license-notices-v1.json`) separates operational shop notices from commercial account and provider preview payloads, bounds covered shop-name samples (`MaxShopNameSampleCount = 5`, `MaxShopNamePreviewCodeUnits = 64`) and contact pages (`ContactPageSize = 25`), omits verification proof tokens from `BillingContactV1`, requires exactly one recipient lookup purpose (named actors or an affiliation-bound shop roster), and enforces strict scope/cursor/identity/minimized-PII validation on `NoticeRecipientAuthorityResponseV1`.
-
-`ProviderEmailDeliveryV1` is an additive field on a provider notification preview item.
-The licensing service owns its disclosure. Merchant notification and contact contracts carry no transport detail.
-An SMTP acknowledgement records transport acceptance. Uncertain records preserve an unresolved external outcome.
-For a suppressed job, the optional `suppressionReasonCode` identifies a closed scope, superseded source,
-elapsed window, changed restriction or ineligible recipient. Consumers use a neutral label for missing or unknown codes.

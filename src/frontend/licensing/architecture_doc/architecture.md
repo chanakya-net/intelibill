@@ -21,10 +21,12 @@ src/
     ├── console-navigation.ts  # grant-filtered sidebar groups (also used by the overview)
     ├── app.config.ts          # providers and the whole route table
     ├── landing-page.component.*
-    ├── core/auth/
-    │   ├── admin-refresh-coordinator.ts          # cross-tab session coordination
-    │   ├── admin-session.interceptor.ts          # the only HTTP interceptor
-    │   └── admin-browser-coordination.testing.ts # test stubs for localStorage / Web Locks
+    ├── core/
+    │   ├── auth/
+    │   │   ├── admin-refresh-coordinator.ts          # cross-tab session coordination
+    │   │   ├── admin-session.interceptor.ts          # the only HTTP interceptor
+    │   │   └── admin-browser-coordination.testing.ts # test stubs for localStorage / Web Locks
+    │   └── i18n/              # Transloco loader and active language signal (9 locales)
     └── features/
         ├── form-page.css      # shared stylesheet for the auth form pages
         ├── auth/              # session service, guard, sign-in, bootstrap, mfa-enrollment/, recovery/
@@ -32,6 +34,10 @@ src/
         ├── admin-users/       # capabilities, invitations
         ├── audit/             # identity audit log
         ├── accounts/          # status, courtesy grants, trial extensions, device permits
+        ├── notifications/     # scheduled notification and email delivery preview
+        ├── overview/          # account access overview and decision timeline
+        ├── attention/         # finance and access/delivery attention queues
+        ├── reports/           # billing money report
         ├── restrictions/      # suspensions, reopening review
         ├── coverage-exceptions/
         ├── payments/          # manual payments, review/, refunds/ (intake)
@@ -71,8 +77,12 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 | `security/recovery` | `ReviewRecoveryPageComponent` | yes |
 | `audit` | `AuditPageComponent` | yes |
 | `accounts` | `AccountStatusPageComponent` | yes |
+| `accounts/:accountId/timeline` | `AccountTimelinePageComponent` | yes |
 | `accounts/:accountId/coverage-exceptions`, `coverage-exceptions` | `CoverageExceptionPageComponent` | yes |
 | `accounts/:accountId/coverage-transfers` | `TransferReviewPageComponent` | yes |
+| `attention/access` | `AccessAttentionPageComponent` | yes |
+| `attention/finance` | `FinanceAttentionPageComponent` | yes |
+| `reports/money` | `BillingMoneyReportPageComponent` | yes |
 | `restrictions` | `SuspensionPageComponent` | yes |
 | `restrictions/reopening` | `ReopeningReviewComponent` | yes |
 | `payments` | `ManualPaymentPageComponent` | yes |
@@ -96,10 +106,12 @@ The root component (`app.ts`) renders one of two shells:
 - **Auth shell** (brand bar and a centred stage) otherwise.
 
 Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page
-cards are computed from the session's capability list (for example `support`, `billing`,
-`licensing-manager`, `security-administrator`, `admin.access.manage`, `admin.invitations.manage`,
-`admin.recovery.review`, `admin.audit.identity.read`). This only hides navigation; the route guard
-checks for a live session, not for individual capabilities.
+cards are computed by `console-navigation.ts` from the session's capability list (for example `support`,
+`billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`,
+`admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides
+navigation; the route guard checks for a live session, and each page enforces its own capability. Below
+960 px the sidebar becomes a modal drawer (inert when closed, focus-trapped when open), and route-path
+changes move focus to the destination heading.
 
 ## Authentication and session flow
 
@@ -206,13 +218,14 @@ There is no global store. State is held in:
 | `admin-users` | Administrator capabilities, invite, accept invitation | `users`, `invitations`, `auth/invitation` |
 | `audit` | Provider-identity audit history with filters and cursor paging | `audit` |
 | `accounts` | Account status, closures, cancellation detail, complimentary grants, trial extensions, device permits | `accounts/{id}/status`, `closures`, `subscriptions/{term}/cancellation`, `grants/complimentary`, `shops/{shop}/trial-extensions`, `device-permits` |
-| `overview` | Account access timeline: current basis, next change, propagation, device windows, decision history | `accounts/{id}/access-overview`, `accounts/{id}/timeline` |
-| `restrictions` | Suspension preview/apply/release (account/shop preselected from a validated link), reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
+| `notifications` | Read-only scheduled notice and email delivery preview (mounted in account status; Support redacted) | `accounts/{id}/notifications` |
+| `overview` | Account access overview and decision timeline | `accounts/{id}/access-overview`, `accounts/{id}/timeline` |
+| `restrictions` | Suspension preview/apply/release, reopening review | `accounts/{id}/restrictions`, `accounts/{id}/closures/{closure}/shops/{shop}/reopening` |
 | `coverage-exceptions` | Coverage replacement exceptions, transfer review | `accounts/{id}/coverage-replacement-exceptions` |
 | `payments` | Manual payments, confirmations, payment routing, funds review, refund intake | `accounts/{id}/orders/{order}/manual-payments`, `payment-confirmations`, `payment-routing`, `accounts/{id}/payment-reviews`, `refund-requests` |
 | `refunds` | Refund approval | `accounts/{id}/refund-requests/{request}` |
-| `attention` | Billing finance attention queue linking existing payment, review, refund and document workflows | `attention/finance` |
-| `reports` | Billing money report: verified receipts, confirmed refunds, net, unavailable settlement, unpaid orders, forecast | `reports/money` |
+| `attention` | Finance and access/delivery attention queues linking existing workflows | `attention/finance`, `attention/access` |
+| `reports` | Billing money report (verified receipts, confirmed/pending refunds, unpaid orders, forecast; settlement unavailable) | `reports/money` |
 | `documents` | Billing document upload and supersede (SHA-256 digest via `crypto.subtle`) | `accounts/{id}/orders/{order}/billing-documents` |
 | `catalogue` | Plan drafts, trial policy, publication, retirement, history | `plans`, `trial-policy/draft`, `catalogue/*` |
 
@@ -237,7 +250,8 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 
 - `@intelibill/api`: `SESSION_PORT` / `SessionPort` / `SessionState`, `problemCode`,
   `EntitlementSynchronization`, `validRefundOutcome` / `RefundOutcome`.
-- `@intelibill/ui`: `FormSectionStylesComponent` (mounted once in the root template).
+- `@intelibill/ui`: `FormSectionStylesComponent` (mounted once in the root template),
+  `formatZonedInstant` and `ZonedInstantComponent` (`ib-zoned-instant`).
 - `@intelibill/ui/theme`: the PrimeNG preset and CSS layer name.
 - `@intelibill/ui/styles/{fonts,tokens,base}.css`, imported by `src/styles.css`.
 - Font files are copied from `../shared/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
@@ -249,12 +263,9 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
 - Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
-  `src/assets/i18n/`). Some older workflow pages still hold English template copy.
-- `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) reads the single active language from
-  `TranslocoService.langChanges$`. Every page selector, the overview selector, the shell and `<html lang>`
-  follow it, and a change never reissues a read. Exact instants are formatted by the shared
-  `formatZonedInstant` in that language: `formatIstExact(value, locale)`, `formatUtcExact(value, locale)` and
-  `formatIstNoticeInstant(value, locale)` (defaults `en-IN`/`en-GB` keep the English layout).
+  `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
+  page language selectors and exact UTC/IST instant formatting via `formatZonedInstant` without reissuing
+  API reads. Some older workflow pages still hold English template copy.
 
 ## Runtime server and security-relevant behaviour
 
@@ -296,8 +307,8 @@ Browser side:
   with one worker, no retries, locale `en-IN`, time zone `Asia/Kolkata`, traces kept on failure.
   `static-server.ts` serves `dist/ADMIN/browser`, answers `404` for `/api` and `/hubs`, and records
   every requested path; specs stub `/api/admin/**` with `page.route`. Suites: `admin-landing`,
-  `device-permits`, `reopening`, `shop-closure`, `suspensions`, several at both 1440 px and 390 px
-  widths.
+  `billing-money-report`, `device-permits`, `finance-attention`, `p07-08-billing-navigation`, `reopening`,
+  `shop-closure`, `suspensions`, several across narrow (320/390 px) and desktop (1440 px) viewports.
 
 ## Build output
 
@@ -306,93 +317,3 @@ Browser side:
 - Budgets: initial bundle warning at 650 kB and error at 1 MB; any component style warning at 7 kB
   and error at 12 kB.
 - The `development` configuration (used by `ng serve`) disables optimisation and enables source maps.
-
-## Scheduled notification preview (P07-01)
-
-`NotificationPreviewComponent` (`adm-notification-preview`, `OnPush`) renders read-only paged results from `GET /api/admin/accounts/{accountId}/notifications` inside `AccountStatusPageComponent` when the live session holds `support`, `billing`, or `licensing-manager`. Support sees redacted operational rows only; Billing and Licensing Manager see evidenced term prices, bounded shop-name samples, and masked destination hints. A monotonic request sequence across account/capability changes, refresh, focus revalidation, and pagination ensures older commercial responses can never overwrite newer redacted or denied responses, and mid-pagination visibility downgrades clear prior commercial rows before reloading page 1. Exact due and deadline instants preserve microsecond precision identically across UTC and IST, and the panel ships localized assets across all nine Indian locales via `@ngneat/transloco`.
-
-Email detail uses the existing account preview request, pagination and capability lifecycle.
-The view requires a commercial capability and the server-provided detail. Links allow only a loopback Mailpit search
-for one opaque notification Message-ID and open with referrer and opener isolation.
-Suppressed deliveries show a localized, allowlisted reason inside the same keyboard-accessible disclosure.
-The component uses a neutral label for an absent or unrecognized code and hides the capture link for suppressed jobs.
-
-## Access and delivery attention (P07-07)
-
-`AccessAttentionPageComponent` (`/attention/access`, `OnPush`) reads `AccessAttentionApi` (`GET /api/admin/attention/access`)
-with `firstValueFrom` tracked via `PendingTasks`. Category buttons and optional search windows (`endingWithinMinutes`,
-`ackAgeMinutes`, defaulting to no cutoff so no unconfigured SLA is invented) adapt to the live session capabilities,
-while the server re-enforces exact per-family and per-subkind authority. One request generation covers admin ID,
-session ID, session state, grants and active filters: any change clears visible items and action links immediately and
-discards late replies. `accessResolutionLink` maps typed backend action references locally into `RouterLink` targets
-for `/restrictions` (passing `shop` only for shop-scoped restrictions), `/accounts`, `/accounts/:accountId/timeline`,
-`/accounts/:accountId/coverage-exceptions`, `/accounts/:accountId/coverage-transfers`, `/payments/review` and
-`/security/recovery`. `/accounts` links also carry the item `kind`, so `capacity` revalidates `PendingCapacity` or
-`DeliveryDeadLetter` and `grant`/`trial` revalidate `EndingException`; a missing kind defaults to the focus's primary
-family and a focus-incompatible kind is invalid. Lookup-only grants see the linked item as denied, and an ended session
-during revalidation is reported as such. `AccountStatusPageComponent` and `ReviewRecoveryPageComponent` validate linked query parameters,
-re-read the exact item via `AccessAttentionApi.readItem(...)` under live authority (showing resolved/invalid/denied
-states without breaking manual forms or posting mutations), and clear linked state on session/grant change. Strings
-live under `accessAttention` across all nine shipped locales.
-
-## Finance attention (P07-06)
-
-`FinanceAttentionPageComponent` (`/attention/finance`, `OnPush`) reads `FinanceAttentionApi` (`GET /api/admin/attention/finance`)
-with `firstValueFrom` tracked via `PendingTasks`. A single generation counter and authority signal cover admin ID,
-session ID, session state, grants and active filters: any change clears visible items and action links immediately and
-discards late responses. Category and optional account filters query the server from page 1; continuation appends only
-when the generation and `nextCursor` match. `resolutionLink` maps typed backend action references locally into
-`RouterLink` commands/query parameters for `/payments`, `/payments/review`, `/payments/refunds/:account/:request/approve`
-and `/payments/documents` without duplicating mutations. Missing or invalid `invoiceIssuancePolicy` states are rendered
-explicitly while retaining all other attention items. Strings live under `financeAttention` across all nine locales.
-
-## Money report (P07-05)
-
-`BillingMoneyReportPageComponent` (`/reports/money`, `OnPush`) turns inclusive IST days into an offset-qualified
-`[from, to)` window and reads `BillingMoneyReportApi` with `firstValueFrom` held as a `PendingTask`. Amounts stay exact
-paise strings formatted by `formatPaiseText` (the decimal rupee string goes to `Intl.NumberFormat` as an exact numeric
-literal in the active locale); nothing is parsed into a JavaScript number. `formatUtcIn` renders UTC instants in the
-active locale with their sub-second digits. One request generation covers admin, session, session state, grants and
-the applied filter: any change clears every visible finance fact, and a late page from an earlier generation is
-dropped. Only one continuation runs at a time (the button is disabled and `aria-busy`), and a page is accepted only
-for the cursor it continued. A kind filter with no match on the loaded pages shows a partial-results message while a
-cursor remains; the definitive empty message is reserved for a fully loaded selection. The console's Money Report link
-uses the `moneyReport.navLabel` translation. 401, 403, 400 and 409 clear the report and show session, denied,
-invalid or restart states. Settlement is always rendered as unavailable in text, and the forecast is shown in its own
-callout, never summed with verified money.
-
-## Account access timeline (P07-04)
-
-`AccountTimelinePageComponent` (`/accounts/:accountId/timeline`, `OnPush`) loads the overview and the first timeline
-page in parallel with `firstValueFrom` reads held as `PendingTasks`. One request generation covers the admin and
-session IDs from `AdminSessionService`, session state, grants, account and shop. Changing any of them clears both
-sections. A response from an earlier generation is discarded. A 409 or a mismatch between the returned partitions
-clears both cursors, evidence and links and triggers a fresh pair of reads. A repeated conflict shows a retry button.
-An invalid shop parameter leaves the page in its missing state. Each shop name links to its scoped timeline.
-The restriction form preselects a scope only when the supplied account and optional shop are valid.
-
-The overview displays one page of up to 100 shops at a labeled evaluation instant. History paging appends immutable
-decisions with their own revision and receipt evidence. The nine admin dictionaries cover access bases, state changes,
-event descriptions, delivery outcomes and workflow links. Billing can follow a payment order or refund reference.
-Licensing Managers can open the recorded replacement exception or source-account transfer. Restrictions, reopening
-and account status retain their existing destination guards. Focus and visibility changes revalidate the page.
-
-## Console navigation and accessibility (P07-08)
-
-- `app.html` renders the shell. `console-navigation.ts` builds the grant-filtered groups (`console.groups.*`,
-  `console.nav.*` and the queue `navLabel` keys). A link only reveals a page, and each page still checks its own
-  capability.
-- Below 960px (`matchMedia('(max-width: 960px)')`) a closed drawer is `inert`, so its off-screen links leave the
-  Tab order. Opening it focuses the close button, unless focus is already inside. While open, the drawer is
-  `role="dialog"` with `aria-modal`, the page body is `inert`, and Tab and Shift+Tab wrap inside it. Escape, the
-  close button or the backdrop close it and return focus to the toggle. Resizing to desktop closes it.
-- After a change of route path (query changes excluded), focus moves to the destination's `h1`, or to the labelled
-  content region when there is no `h1`.
-- The overview offers the console language. Queues are reached from the sidebar only, so each destination has one
-  link with that accessible name on the page.
-- Finance attention shows the invoice issuance target through `describeInvoiceTarget`
-  (`features/attention/invoice-target-duration.ts`): a nonnegative invariant `TimeSpan` becomes localized
-  `Intl.NumberFormat` units joined by `Intl.ListFormat`. Zero is *immediately*; anything else is *invalid*.
-- Both attention queues announce `resultCount` in a `role="status"` line and keep failures as alerts. `restoreAttentionFocus` and `restoreTriggerFocus` (`features/attention/attention-focus.ts`) preserve keyboard focus ownership across queue pagination/retry and linked destination retries (`linked-attention-retry`, `account-status-retry`, `linked-recovery-retry`), handing focus to the replacement result heading/notice, alert, or retry button without stealing focus moved elsewhere; loaded linked cards carry `aria-live="polite"`. Each action link is `aria-describedby` its row's kind and identifiers.
-- Authorized P07 resolution destinations (`AccountStatusPageComponent`, `ReviewRecoveryPageComponent`, `BillingDocumentPageComponent`, and sibling payment, review, refund, restriction and coverage pages) carry the active console language through `resolution.*` keys across all nine locales. `features/coverage-exceptions/coverage-resolution-codes.ts` owns the typed producer-consumer wire-code contract mirroring the PostgreSQL and licensing/merchant C# producers for coverage-replacement exceptions (9 proposal/approval states including `AwaitingConsents` and `Blocked`, 9 leg activations, 3 consent statuses, 2 overlap dispositions, 34 blocking/state/outcome reasons) and coverage transfers (8 progress/approval states, 3 consent purposes, 4 consent statuses, 29 blocker/outcome reasons), mapping every known wire code to an explicit localized meaning (keeping typed diagnostic codes beside refusal/blocking reasons for support) and unknown future codes to safe localized fallbacks. `admin-i18n.spec.ts` and `coverage-resolution-codes.spec.ts` enforce full key, placeholder, non-English-copy and producer-catalog completeness across all nine dictionaries plus accurate `zoneNote` parity. Critical deadlines on account status, recovery review, coverage exceptions and coverage transfers render via the shared `ib-zoned-instant` (`exact` precision, `Asia/Kolkata` IST / UTC) in the active language.
-- The browser matrix `tests/release/p07-08-billing-navigation.spec.ts` covers 9 locales × 320/1440px (18 cases) including keyboard-driven resolution handoffs through accounting invoice validation and read-only preview attestation, account status retries with focus handoff and `zoneNote` verification, and reviewed recovery retry focus handoff, plus 9 narrow-viewport (320px) cases across all shipped locales exercising pre-receipt blocked coverage-exception previews (`Blocked`, `PaidCutoverElapsed`, `ProposalStale`) and `OutstandingPermit`-blocked coverage-transfer reviews with exact zoned deadlines and zero horizontal overflow. See `tests/contracts/licensing/p07-08-browser-scenarios.md`.
