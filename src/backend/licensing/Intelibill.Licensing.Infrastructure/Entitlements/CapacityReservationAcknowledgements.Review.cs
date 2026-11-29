@@ -23,7 +23,7 @@ internal sealed partial class CapacityReservationAcknowledgements
             FROM public.capacity_increases i LEFT JOIN public.verified_payments v USING (account_id,order_id,attempt_id)
             LEFT JOIN public.payment_attempt_sessions s ON s.account_id=i.account_id AND s.attempt_id=i.attempt_id
             LEFT JOIN public.manual_payment_receipts r ON r.account_id=i.account_id AND r.receipt_id=i.receipt_id
-            WHERE i.account_id={c.AccountId} AND i.order_id={c.OrderId} AND i.state='NeedsReview'
+            WHERE i.account_id={c.AccountId} AND i.order_id={c.OrderId} AND i.state='NeedsReview' AND i.reason={reason}
             """, ct);
         if (cases != 1) throw new InvalidOperationException("Missing capacity review source.");
         await db.Database.ExecuteSqlAsync($"""

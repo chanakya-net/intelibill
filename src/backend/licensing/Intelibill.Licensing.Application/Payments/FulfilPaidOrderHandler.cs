@@ -193,10 +193,13 @@ public static class PaymentFulfilmentPolicy
 {
     public const string Version = "payment-fulfilment/1";
 
-    /// <summary>Exactly the full captured amount, in the expected currency, on the pinned account and order.</summary>
+    /// <summary>
+    /// Exactly the full captured amount, in the expected currency, on the pinned account and on the provider order the
+    /// attempt's recorded session names. An attempt without a session has no provider order a capture could fund.
+    /// </summary>
     public static bool Funds(StoredPaymentAttempt attempt, PaymentObservation payment) =>
         payment.State == ObservedPaymentState.Captured && payment.Pin == attempt.Pin &&
         payment.AmountPaise == attempt.AmountPaise && payment.Currency == attempt.Currency &&
-        payment.ProviderOrderReference == attempt.ProviderOrderReference &&
+        attempt.ProviderOrderReference is not null && payment.ProviderOrderReference == attempt.ProviderOrderReference &&
         payment.ProviderPaymentReference is { Length: > 0 and <= 120 } && (payment.CapturedAt ?? payment.CreatedAt) is not null;
 }

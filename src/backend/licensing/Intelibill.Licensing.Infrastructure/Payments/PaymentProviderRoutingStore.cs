@@ -108,9 +108,25 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         var pin = JsonSerializer.Serialize(bootstrap.Pin);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.payment_provider_selections (revision, profile_id, pin, provenance, reason, selected_at)
-            VALUES (1, {bootstrap.ProfileId}, {pin}::jsonb, 'DeploymentConfiguration', 'Legacy configuration bootstrap', {clock.GetUtcNow()});
-            UPDATE public.payment_provider_routing SET revision = 1, profile_id = {bootstrap.ProfileId}, pin = {pin}::jsonb WHERE id = 1 AND revision = 0
+            VALUES (1, {bootstrap.ProfileId}, {pin}::jsonb, 'DeploymentConfiguration', 'Legacy configuration bootstrap', {clock.GetUtcNow()})
             """, ct);
+        await AdvanceRoutingAsync(0, 1, bootstrap.ProfileId, pin, ct);
+    }
+
+    /// <summary>
+    /// Moves the locked selector exactly one revision forward to the selection audited just before it in this
+    /// transaction. The row was locked and read at <paramref name="from"/>, so any other count is a broken invariant.
+    /// </summary>
+    private async Task AdvanceRoutingAsync(long from, long to, string? profileId, string pin, CancellationToken ct)
+    {
+        if (to != from + 1)
+            throw new InvalidOperationException("A provider selection must advance the routing revision by one.");
+        var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public.payment_provider_routing SET revision = {to}, profile_id = {profileId}, pin = {pin}::jsonb
+            WHERE id = 1 AND revision = {from}
+            """, ct);
+        if (updated != 1)
+            throw new InvalidOperationException("The locked provider selector was not at the expected revision.");
     }
 
     public async Task<StoredProviderSelection?> OperationAsync(Guid key, CancellationToken ct)
@@ -134,10 +150,9 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                 session_id, mfa_verified_at, operation_key, request_hash, reason, selected_at, receipt)
             VALUES ({receipt.Revision}, {receipt.ProfileId}, {pin}::jsonb, {JsonSerializer.Serialize(previous.Pin)}::jsonb,
                 'PlatformOwner', {receipt.AdminId}, nullif(current_setting('app.provider_session_id', true), '')::uuid,
-                {receipt.MfaVerifiedAt}, {receipt.OperationKey}, {hash}, {reason}, {receipt.SelectedAt}, {JsonSerializer.Serialize(receipt)}::jsonb);
-            UPDATE public.payment_provider_routing SET revision = {receipt.Revision}, profile_id = {receipt.ProfileId},
-                pin = {pin}::jsonb WHERE id = 1 AND revision = {previous.Revision}
+                {receipt.MfaVerifiedAt}, {receipt.OperationKey}, {hash}, {reason}, {receipt.SelectedAt}, {JsonSerializer.Serialize(receipt)}::jsonb)
             """, ct);
+        await AdvanceRoutingAsync(previous.Revision, receipt.Revision, receipt.ProfileId, pin, ct);
         return true;
     }
 

@@ -32,6 +32,9 @@ public sealed partial class ReviewUnmatchedPaymentHandler
         if (await orders.FindAsync(account, review.OrderId, false, ct) is not { Quote: var quote })
             return PaymentReviewErrors.Missing;
         var attempt = review.AttemptId is { } id ? await payments.FindAttemptAsync(account, id, false, ct) : null;
+        // The recovered term must be fulfilled from the case's own receipt: its attempt, or else its manual receipt.
+        if (review.AttemptId is not null && attempt is null)
+            return PaymentReviewErrors.RecoveryUnavailable;
         var preview = await PreviewRecoveryAsync(account, review, quote, attempt, ct);
         if (preview.Decision?.Term is not { } term)
             return PaymentReviewErrors.RecoveryUnavailable;
