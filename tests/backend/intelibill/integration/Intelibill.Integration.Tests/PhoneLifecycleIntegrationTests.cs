@@ -245,9 +245,11 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
             established.VerifyEmail(email);
             establishedUserId = established.Id;
             var shop = Shop.Create("Established business", "Address", "City", "State", "560001", null, null, null);
+            var membership = ShopMembership.Create(shop.Id, established.Id, ShopRole.Owner, true);
+            shop.AddMembership(membership);
+            established.AddShopMembership(membership);
             seed.Users.Add(established);
             seed.Shops.Add(shop);
-            seed.ShopMemberships.Add(ShopMembership.Create(shop.Id, established.Id, ShopRole.Owner, true));
             await seed.SaveChangesAsync();
         }
 

@@ -297,7 +297,12 @@ public sealed class EmailOwnershipSecurityTests(PostgreSqlTestFixture fixture) :
         {
             var db = other.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             var shop = Shop.Create("History", "Address", "City", "State", "560001", null, null, null);
-            db.Add(shop); db.Add(ShopMembership.Create(shop.Id, user.Id, ShopRole.Owner, true)); await db.SaveChangesAsync();
+            var member = await db.Users.SingleAsync(x => x.Id == user.Id);
+            var membership = ShopMembership.Create(shop.Id, user.Id, ShopRole.Owner, true);
+            shop.AddMembership(membership);
+            member.AddShopMembership(membership);
+            db.Add(shop);
+            await db.SaveChangesAsync();
             await db.ShopMemberships.Where(x => x.UserId == user.Id).ExecuteDeleteAsync();
         }
         user.UpdateProfile(email, null, "Stale", "Profile", "en-IN"); staleDb.Update(user); await staleDb.SaveChangesAsync();

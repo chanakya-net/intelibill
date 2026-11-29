@@ -112,4 +112,32 @@ public class UserVerifiedPhoneTests
         Assert.Equal("+919000000000", user.PhoneNumber);
         Assert.False(user.IsPhoneVerified);
     }
+
+    [Fact]
+    public void AddShopMembership_RecordsBusinessHistory()
+    {
+        var user = User.CreateWithEmail("owner@test.com", "hash", "Real", "Owner");
+        Assert.False(user.RequiresOperatorRecovery);
+
+        user.AddShopMembership(ShopMembership.Create(Guid.NewGuid(), user.Id, ShopRole.Staff, false));
+
+        Assert.True(user.RequiresOperatorRecovery);
+    }
+
+    [Fact]
+    public void BusinessHistory_IsNeverCleared()
+    {
+        var user = User.CreateWithEmail("owner@test.com", "hash", "Real", "Owner");
+        user.AddShopMembership(ShopMembership.Create(Guid.NewGuid(), user.Id, ShopRole.Owner, true));
+
+        user.UpdateProfile("owner@test.com", null, "Other", "Name", "en-IN");
+        user.UpdatePassword("new-hash");
+        user.ClearVerifiedPhone();
+        user.SetLoginEnabled(false);
+        user.InvalidateSessions();
+
+        Assert.True(user.RequiresOperatorRecovery);
+        var setter = typeof(User).GetProperty(nameof(User.RequiresOperatorRecovery))!.SetMethod!;
+        Assert.True(setter.IsPrivate);
+    }
 }
