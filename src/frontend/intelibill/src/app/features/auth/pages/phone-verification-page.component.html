@@ -1,94 +1,194 @@
-<section class="phone-auth">
-  <article class="phone-auth__card">
-    <h2>{{ 'identity.phoneTitle' | transloco }}</h2>
+<section class="ib-auth-shell">
+  <div class="ib-auth-stage">
+    <main class="ib-auth-main">
+      <article class="ib-auth-card" aria-labelledby="phone-auth-heading">
+        <div class="ib-auth-topbar">
+          <span class="ib-auth-topbar__brand">{{ 'shell.appName' | transloco }}</span>
+          <div class="ib-auth-topbar__controls">
+            <div class="ib-lang-pick">
+              <svg lucideGlobe [size]="15" aria-hidden="true" />
+              <select
+                id="language"
+                [attr.aria-label]="'common.language' | transloco"
+                (change)="onLanguageChanged($event)"
+              >
+                @for (language of supportedLanguages; track language) {
+                  <option [value]="language" [selected]="language === currentLanguage()">
+                    {{ nativeLanguageNames[language] }}
+                  </option>
+                }
+              </select>
+            </div>
+            <ib-theme-toggle
+              mode="cycle"
+              [ariaLabel]="'shell.theme.cycle' | transloco"
+              [lightLabel]="'shell.theme.light' | transloco"
+              [darkLabel]="'shell.theme.dark' | transloco"
+              [systemLabel]="'shell.theme.system' | transloco"
+            />
+          </div>
+        </div>
 
-    @if (available() === false) {
-      <p class="phone-auth__hint">{{ 'identity.phoneUnavailableHere' | transloco }}</p>
-      <a routerLink="/login">{{ 'identity.phoneUseEmailInstead' | transloco }}</a>
-    } @else if (available() === true) {
-      <div class="phone-auth__modes">
-        <p-button
-          [text]="mode() !== 'login'"
-          [label]="'identity.phoneSignIn' | transloco"
-          (onClick)="setMode('login')"
-        ></p-button>
-        <p-button
-          [text]="mode() !== 'enrollment'"
-          [label]="'identity.phoneCreateAccount' | transloco"
-          (onClick)="setMode('enrollment')"
-        ></p-button>
-      </div>
+        <header class="ib-auth-header">
+          <p class="ib-auth-kicker">{{ 'shell.enterpriseSuite' | transloco }}</p>
+          <h1 id="phone-auth-heading">{{ 'identity.phoneTitle' | transloco }}</h1>
+        </header>
 
-      @if (!receipt()) {
-        <form [formGroup]="phoneForm" (ngSubmit)="requestCode()" class="phone-auth__field">
-          <label for="phoneNumber">{{ 'identity.phoneNumberLabel' | transloco }}</label>
-          <input
-            pInputText
-            id="phoneNumber"
-            type="tel"
-            autocomplete="tel"
-            formControlName="phoneNumber"
-            [placeholder]="'identity.phoneNumberPlaceholder' | transloco"
-          />
-          <p class="phone-auth__hint">{{ 'identity.phoneNumberHint' | transloco }}</p>
-          <p-button
-            type="submit"
-            [disabled]="busy()"
-            [label]="'identity.phoneSendCode' | transloco"
-          ></p-button>
-        </form>
-      } @else {
-        <form [formGroup]="codeForm" (ngSubmit)="confirmCode()" class="phone-auth__field">
-          <p class="phone-auth__hint">
-            {{ 'identity.phoneCodeSentTo' | transloco }} {{ receipt()!.maskedDestination }}
-          </p>
+        <div class="ib-auth-body">
+          @if (available() === false) {
+            <p class="ib-auth-hint">{{ 'identity.phoneUnavailableHere' | transloco }}</p>
+            <a routerLink="/login" ibButton variant="primary" class="w-full">
+              {{ 'identity.phoneUseEmailInstead' | transloco }}
+            </a>
+          } @else if (available() === true) {
+            <div class="ib-segmented phone-modes" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                class="ib-segmented__item flex-1"
+                [attr.aria-pressed]="mode() === 'login'"
+                [attr.aria-selected]="mode() === 'login'"
+                (click)="setMode('login')"
+              >
+                {{ 'identity.phoneSignIn' | transloco }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="ib-segmented__item flex-1"
+                [attr.aria-pressed]="mode() === 'enrollment'"
+                [attr.aria-selected]="mode() === 'enrollment'"
+                (click)="setMode('enrollment')"
+              >
+                {{ 'identity.phoneCreateAccount' | transloco }}
+              </button>
+            </div>
 
-          <label for="code">{{ 'identity.phoneCodeLabel' | transloco }}</label>
-          <input
-            pInputText
-            id="code"
-            type="text"
-            inputmode="numeric"
-            autocomplete="one-time-code"
-            formControlName="code"
-          />
+            @if (!receipt()) {
+              <form [formGroup]="phoneForm" (ngSubmit)="requestCode()" class="phone-form">
+                <div class="ib-auth-field">
+                  <label for="phoneNumber">{{ 'identity.phoneNumberLabel' | transloco }}</label>
+                  <input
+                    id="phoneNumber"
+                    type="tel"
+                    class="ib-input"
+                    autocomplete="tel"
+                    formControlName="phoneNumber"
+                    [placeholder]="'identity.phoneNumberPlaceholder' | transloco"
+                  />
+                  <p class="ib-auth-hint">{{ 'identity.phoneNumberHint' | transloco }}</p>
+                </div>
+                <button
+                  ibButton
+                  variant="primary"
+                  size="lg"
+                  type="submit"
+                  class="w-full"
+                  [disabled]="busy()"
+                  [loading]="busy()"
+                >
+                  <svg lucidePhone [size]="16" />
+                  <span>{{ 'identity.phoneSendCode' | transloco }}</span>
+                </button>
+              </form>
+            } @else {
+              <form [formGroup]="codeForm" (ngSubmit)="confirmCode()" class="phone-form">
+                <p class="ib-auth-hint">
+                  {{ 'identity.phoneCodeSentTo' | transloco }} {{ receipt()!.maskedDestination }}
+                </p>
 
-          @if (mode() === 'enrollment') {
-            <label for="firstName">{{ 'common.firstName' | transloco }}</label>
-            <input pInputText id="firstName" type="text" formControlName="firstName" />
-            <label for="lastName">{{ 'common.lastName' | transloco }}</label>
-            <input pInputText id="lastName" type="text" formControlName="lastName" />
+                <div class="ib-auth-field">
+                  <label for="code">{{ 'identity.phoneCodeLabel' | transloco }}</label>
+                  <input
+                    id="code"
+                    type="text"
+                    class="ib-input"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    formControlName="code"
+                  />
+                </div>
+
+                @if (mode() === 'enrollment') {
+                  <div class="phone-names">
+                    <div class="ib-auth-field">
+                      <label for="firstName">{{ 'common.firstName' | transloco }}</label>
+                      <input id="firstName" type="text" class="ib-input" formControlName="firstName" />
+                    </div>
+                    <div class="ib-auth-field">
+                      <label for="lastName">{{ 'common.lastName' | transloco }}</label>
+                      <input id="lastName" type="text" class="ib-input" formControlName="lastName" />
+                    </div>
+                  </div>
+                }
+
+                <p class="ib-auth-hint">
+                  {{ 'identity.phoneCodeExpiresIn' | transloco }} {{ expirySeconds() }}s
+                </p>
+
+                <button
+                  ibButton
+                  variant="primary"
+                  size="lg"
+                  type="submit"
+                  class="w-full"
+                  [disabled]="busy()"
+                  [loading]="busy()"
+                >
+                  {{ 'identity.phoneConfirmCode' | transloco }}
+                </button>
+
+                <button
+                  ibButton
+                  variant="secondary"
+                  type="button"
+                  class="w-full"
+                  [disabled]="!canResend()"
+                  (click)="requestCode()"
+                >
+                  {{
+                    canResend()
+                      ? ('identity.phoneResend' | transloco)
+                      : ('identity.phoneResendIn' | transloco) + ' ' + resendSeconds() + 's'
+                  }}
+                </button>
+
+                <div class="text-center">
+                  <a routerLink="/forgot-password" class="ib-auth-link">
+                    {{ 'identity.phoneRecoverByEmail' | transloco }}
+                  </a>
+                </div>
+              </form>
+            }
+
+            @if (error()) {
+              <p class="ib-auth-alert ib-auth-alert--danger" role="alert">
+                {{ error() | transloco }}
+              </p>
+            }
           }
+        </div>
 
-          <p class="phone-auth__hint">
-            {{ 'identity.phoneCodeExpiresIn' | transloco }} {{ expirySeconds() }}s
-          </p>
+        <footer class="ib-auth-footer">
+          <a routerLink="/login" class="ib-auth-link inline-flex items-center gap-1.5">
+            <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+            <span>{{ 'register.backToLogin' | transloco }}</span>
+          </a>
+        </footer>
+      </article>
+    </main>
 
-          <p-button
-            type="submit"
-            [disabled]="busy()"
-            [label]="'identity.phoneConfirmCode' | transloco"
-          ></p-button>
-
-          <p-button
-            type="button"
-            [text]="true"
-            [disabled]="!canResend()"
-            [label]="
-              canResend()
-                ? ('identity.phoneResend' | transloco)
-                : ('identity.phoneResendIn' | transloco) + ' ' + resendSeconds() + 's'
-            "
-            (onClick)="requestCode()"
-          ></p-button>
-
-          <a routerLink="/forgot-password">{{ 'identity.phoneRecoverByEmail' | transloco }}</a>
-        </form>
-      }
-
-      @if (error()) {
-        <p class="phone-auth__error" role="alert">{{ error() | transloco }}</p>
-      }
-    }
-  </article>
+    <aside class="ib-auth-visual" aria-hidden="true">
+      <div class="ib-auth-brand">
+        <span class="ib-auth-brand__mark">IB</span>
+        <span class="ib-auth-brand__name">{{ 'shell.appName' | transloco }}</span>
+      </div>
+      <div class="ib-auth-visual__copy">
+        <p class="ib-auth-visual__eyebrow">{{ 'shell.enterpriseSuite' | transloco }}</p>
+        <p class="ib-auth-visual__title">{{ 'identity.phoneTitle' | transloco }}</p>
+      </div>
+      <p class="ib-auth-visual__meta">{{ 'shell.appName' | transloco }}</p>
+    </aside>
+  </div>
 </section>
+<app-auth-kit-styles />

@@ -1,16 +1,15 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Store } from '@ngrx/store';
+import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { LucideArrowLeft, LucideGlobe, LucideSend } from '@lucide/angular';
+import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { LocalizationService } from '../../../core/i18n/localization.service';
 import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { LocalizationService } from '../../../core/i18n/localization.service';
 import { RootState } from '../../../core/state/app.state';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 
@@ -20,12 +19,15 @@ import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-s
   imports: [
     AuthKitStylesComponent,
     ReactiveFormsModule,
-    InputTextModule,
-    ButtonModule,
     RouterLink,
-    ProgressSpinnerModule,
     TranslocoPipe,
+    IbButtonDirective,
+    IbThemeToggleComponent,
+    LucideArrowLeft,
+    LucideGlobe,
+    LucideSend,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './forgot-password-page.component.html',
   styleUrl: './forgot-password-page.component.scss',
 })
@@ -34,6 +36,7 @@ export class ForgotPasswordPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
   private readonly localizationService = inject(LocalizationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = this.store.selectSignal((state) => state.httpUi.pendingRequests > 0);
   readonly supportedLanguages = this.localizationService.supportedLanguages;
@@ -47,16 +50,8 @@ export class ForgotPasswordPageComponent implements OnInit {
     email: ['', [Validators.required, Validators.email]],
   });
 
-  readonly emailInputPt = {
-    root: { class: 'forgot-password-email-input' },
-  };
-
-  readonly progressSpinnerPt = {
-    root: { class: 'auth-spinner-root' },
-  };
-
   ngOnInit(): void {
-    this.form.valueChanges.subscribe(() => {
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.successMessage.set(null);
       this.errorMessage.set(null);
     });
@@ -74,27 +69,33 @@ export class ForgotPasswordPageComponent implements OnInit {
     this.successMessage.set(null);
     this.errorMessage.set(null);
 
-    this.authService.requestPasswordReset(email).subscribe({
-      next: () => {
-        this.form.controls.email.setValue('', { emitEvent: false });
-        this.form.markAsPristine();
-        this.form.markAsUntouched();
-        this.successMessage.set('auth.forgotPassword.successMessage');
-      },
-      error: (error: { status?: number }) => {
-        this.successMessage.set(null);
-        if (error.status === 503) {
-          this.errorMessage.set('identity.deliveryUnavailable');
-        } else if (error.status === 429) {
-          this.errorMessage.set('auth.forgotPassword.rateLimitMessage');
-        } else {
-          this.errorMessage.set('auth.forgotPassword.errorMessage');
-        }
-      },
-    });
+    this.authService
+      .requestPasswordReset(email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.form.controls.email.setValue('', { emitEvent: false });
+          this.form.markAsPristine();
+          this.form.markAsUntouched();
+          this.successMessage.set('auth.forgotPassword.successMessage');
+        },
+        error: (error: { status?: number }) => {
+          this.successMessage.set(null);
+          if (error.status === 503) {
+            this.errorMessage.set('identity.deliveryUnavailable');
+          } else if (error.status === 429) {
+            this.errorMessage.set('auth.forgotPassword.rateLimitMessage');
+          } else {
+            this.errorMessage.set('auth.forgotPassword.errorMessage');
+          }
+        },
+      });
   }
 
-  async onLanguageChanged(language: string): Promise<void> {
-    await this.localizationService.setLanguage(language as SupportedLanguage);
+  async onLanguageChanged(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+    }
   }
 }

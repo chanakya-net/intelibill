@@ -1,0 +1,62 @@
+.not-found-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
+}
+
+.not-found-card {
+  width: 100%;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2.25rem 1.75rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-xl);
+  background: var(--ib-surface);
+  box-shadow: var(--ib-shadow-md);
+  text-align: center;
+}
+
+.not-found-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--ib-primary-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.not-found-card__code {
+  margin: 0;
+  font-family: var(--ib-font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ib-primary-ink);
+}
+
+.not-found-card__title {
+  margin: 0;
+  font-family: var(--ib-font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.not-found-card__desc {
+  margin: 0;
+  color: var(--ib-muted);
+  font-size: 0.925rem;
+  line-height: 1.55;
+}
+
+.not-found-card__actions {
+  padding-top: 0.5rem;
+}
