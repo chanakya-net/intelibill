@@ -4,17 +4,17 @@ import { InvoiceInputError } from './billing-document-file';
 
 export type AuthorityLoss = 'capability' | 'session';
 
-export const definiteRefusals = new Map<string, string>([
-  ['BillingDocument.Invalid', 'Check the invoice metadata, correction reason and issue date.'],
-  ['BillingDocument.ContentInvalid', 'Select a valid PDF.'],
-  ['BillingDocument.ContentMismatch', 'The PDF differs from the reviewed file.'],
-  ['BillingDocument.TooLarge', 'PDFs must be no larger than 10 MiB.'],
-  ['BillingDocument.MediaTypeUnsupported', 'Select a PDF file.'],
-  ['BillingDocument.OrderNotFound', 'The accepted order was not found for this account.'],
-  ['BillingDocument.PredecessorNotFound', 'The invoice version to supersede was not found for this order.'],
-  ['BillingDocument.AlreadyAttached', 'An accounting invoice already exists for this order.'],
-  ['BillingDocument.PredecessorStale', 'A newer invoice version already exists. Review the current invoice again.'],
-  ['BillingDocument.PreviewStale', 'Review the order and invoice again before attaching.'],
+export const definiteRefusalCodes = new Set<string>([
+  'BillingDocument.Invalid',
+  'BillingDocument.ContentInvalid',
+  'BillingDocument.ContentMismatch',
+  'BillingDocument.TooLarge',
+  'BillingDocument.MediaTypeUnsupported',
+  'BillingDocument.OrderNotFound',
+  'BillingDocument.PredecessorNotFound',
+  'BillingDocument.AlreadyAttached',
+  'BillingDocument.PredecessorStale',
+  'BillingDocument.PreviewStale',
 ]);
 
 export const reloadCodes = new Set([
@@ -23,7 +23,17 @@ export const reloadCodes = new Set([
   'BillingDocument.PredecessorNotFound',
 ]);
 
-export const CLEANUP_FAILED_MESSAGE = 'Local draft cleanup could not finish. Retry refreshing invoice history.';
+export const CLEANUP_FAILED_KEY = 'resolution.documents.errors.cleanupFailed';
+
+const inputErrorKeys: Readonly<Record<string, string>> = {
+  'Select a PDF with a valid file name.': 'resolution.documents.errors.invalidFileName',
+  'PDFs must be no larger than 10 MiB.': 'resolution.documents.errors.BillingDocument.TooLarge',
+  'Enter the issuer, issuing reference and issue date.': 'resolution.documents.errors.missingMetadata',
+  'Select a valid PDF.': 'resolution.documents.errors.BillingDocument.ContentInvalid',
+  'Select a PDF file.': 'resolution.documents.errors.BillingDocument.MediaTypeUnsupported',
+  'Enter a correction reason (1 to 400 characters).': 'resolution.documents.errors.missingReason',
+  'The order changed. Load the order and review the invoice again.': 'resolution.documents.errors.orderChanged',
+};
 
 export function errorCode(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse)) return null;
@@ -57,27 +67,26 @@ export function classifyAuthorityLoss(error: unknown): AuthorityLoss | null {
   return null;
 }
 
-export function authorityLossMessage(loss: AuthorityLoss): string {
-  return loss === 'session'
-    ? 'Your provider session ended. Sign in with MFA to continue.'
-    : 'Billing capability is required.';
+export function authorityLossKey(loss: AuthorityLoss): string {
+  return loss === 'session' ? 'resolution.documents.errors.session' : 'resolution.documents.errors.denied';
 }
 
-export function formatRefusalMessage(error: unknown, hasPending: boolean, recentMfa: boolean): string {
-  if (recentMfa) return 'Sign in with MFA to continue this upload.';
-  if (hasPending) return 'The upload is unresolved. Check or retry the saved operation.';
-  if (error instanceof InvoiceInputError) return error.message;
-  return definiteRefusals.get(errorCode(error) ?? '') ?? 'The invoice request could not be completed.';
+export function formatRefusalKey(error: unknown, hasPending: boolean, recentMfa: boolean): string {
+  if (recentMfa) return 'resolution.documents.errors.recentMfa';
+  if (hasPending) return 'resolution.documents.errors.unresolved';
+  if (error instanceof InvoiceInputError) return inputErrorKeys[error.message] ?? error.message;
+  const code = errorCode(error);
+  return code && definiteRefusalCodes.has(code)
+    ? `resolution.documents.errors.${code}`
+    : 'resolution.documents.errors.unavailable';
 }
 
-export function formatHistoryRefreshMessage(recentMfa: boolean): string {
-  return recentMfa
-    ? 'Sign in with MFA to refresh invoice history.'
-    : 'Version history could not be refreshed. Retry loading history.';
+export function formatHistoryRefreshKey(recentMfa: boolean): string {
+  return recentMfa ? 'resolution.documents.errors.historyRefreshMfa' : 'resolution.documents.errors.historyRefresh';
 }
 
-export function formatInvoiceMoney(amountPaise: number, currency: string): string {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(amountPaise / 100);
+export function formatInvoiceMoney(amountPaise: number, currency: string, locale = 'en-IN'): string {
+  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amountPaise / 100);
 }
 
 export function assertOrderSnapshotUnchanged(

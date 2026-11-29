@@ -74,7 +74,7 @@ for (const width of [1440, 390]) {
       fixture.policy = sample.invoiceIssuancePolicy;
       fixture.items = [...sample.items];
       await page.getByTestId('attention-refresh').click();
-      await expect(page.getByTestId('attention-policy-configured')).toContainText('1.00:00:00');
+      await expect(page.getByTestId('attention-policy-configured')).toContainText('1 day from first payment confirmation');
       await expect(page.getByTestId('attention-row')).toHaveCount(4);
 
       await openAndVerifyAllFourDestinations(page, server.origin, width);
@@ -336,8 +336,10 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
 async function openAttentionViaKeyboard(page: Page, origin: string, width: number) {
   if (width < 900) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
+    // The open drawer moves focus to its close control; links are reachable only once it is open.
+    await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
   }
-  const link = page.getByRole('link', { name: 'Finance Attention' });
+  const link = page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Finance Attention' });
   await link.focus();
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');

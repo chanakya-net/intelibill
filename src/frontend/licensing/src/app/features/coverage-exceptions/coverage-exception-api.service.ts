@@ -235,3 +235,19 @@ export class CoverageExceptionApi {
     return `/api/admin/accounts/${encodeURIComponent(account)}/coverage-replacement-exceptions/${encodeURIComponent(exceptionId)}`;
   }
 }
+
+const coverageExceptionErrorKeys: Readonly<Record<string, string>> = {
+  'Coverage.ExceptionRecentMfaRequired': 'resolution.coverageExceptions.errors.recentMfa',
+  'Coverage.ExceptionAccessDenied': 'resolution.coverageExceptions.errors.denied',
+  'Coverage.ExceptionChanged': 'resolution.coverageExceptions.errors.changed',
+  'Coverage.ExceptionConsentsRequired': 'resolution.coverageExceptions.errors.consentsRequired',
+  'Coverage.ExceptionPayloadMismatch': 'resolution.coverageExceptions.errors.payloadMismatch',
+};
+
+export function coverageExceptionErrorKey(code: string | null, hasPending: boolean): string {
+  if (code && code in coverageExceptionErrorKeys) return coverageExceptionErrorKeys[code];
+  if (code === 'Coverage.ExceptionNotFound') {
+    return `resolution.coverageExceptions.errors.${hasPending ? 'notFoundPending' : 'notFound'}`;
+  }
+  return `resolution.coverageExceptions.errors.${hasPending ? 'unknownOutcome' : 'unavailable'}`;
+}

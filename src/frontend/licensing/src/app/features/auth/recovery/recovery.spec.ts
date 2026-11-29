@@ -3,8 +3,11 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { TranslocoService } from '@ngneat/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../../../app.config';
+import en from '../../../../assets/i18n/en-IN.json';
+import hi from '../../../../assets/i18n/hi-IN.json';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../../core/auth/admin-browser-coordination.testing';
 
 const context = '/api/admin/auth/sign-in/context';
@@ -127,6 +130,8 @@ describe('administrator recovery', () => {
     }));
     await navigation;
     http.expectOne(context).flush({ requestToken: 'owner-csrf' });
+    await vi.waitFor(() => http.expectOne('/assets/i18n/en-IN.json').flush(en));
+    await harness.fixture.whenStable();
     harness.detectChanges();
     const page: HTMLElement = harness.routeNativeElement!;
     fill(page, '#review-email', 'admin@example.test');
@@ -157,6 +162,38 @@ describe('administrator recovery', () => {
     page.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
     harness.detectChanges();
     expect(page.textContent).not.toContain('k1_fixture-reset-code');
+    http.verify();
+  });
+
+  it('localizes the issued-reset live status message in hi-IN', async () => {
+    const http = configure();
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/security/recovery');
+    await vi.waitFor(() => http.expectOne(session).flush({
+      capabilities: ['admin.recovery.review'], accessExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+    }));
+    await navigation;
+    http.expectOne(context).flush({ requestToken: 'owner-csrf' });
+    await vi.waitFor(() => http.expectOne('/assets/i18n/en-IN.json').flush(en));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    await vi.waitFor(() => http.expectOne('/assets/i18n/hi-IN.json').flush(hi));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const page: HTMLElement = harness.routeNativeElement!;
+    fill(page, '#review-email', 'admin@example.test');
+    fill(page, '#review-evidence', 'SEC-2026-0412');
+    page.querySelector<HTMLInputElement>('input[name="confirmed"]')!.checked = true;
+    submit(page);
+    http.expectOne('/api/admin/recovery/resets').flush({
+      recoveryId: 'fixture-recovery', resetToken: 'k1_fixture-reset-code', expiresAt: '2028-02-29T18:30:59.123456Z',
+    });
+    harness.detectChanges();
+    const status = page.querySelector('[data-testid="reset-issued-status"]')?.textContent?.trim() ?? '';
+    expect(status).toContain(hi.resolution.recovery.issuedLead.replace('{{email}}', 'admin@example.test'));
+    expect(status).toContain('1 मार्च 2028, 00:00:59.123456 IST');
+    expect(status).toContain(hi.resolution.recovery.issuedTail);
+    expect(status).not.toContain('Every session of');
     http.verify();
   });
 });

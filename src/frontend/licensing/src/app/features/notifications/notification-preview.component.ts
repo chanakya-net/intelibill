@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { SESSION_PORT } from '@intelibill/api';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
   NotificationPreviewApi,
   type ProviderNotificationItem,
@@ -40,7 +40,7 @@ export class NotificationPreviewComponent {
   private readonly transloco = inject(TranslocoService);
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
-  protected readonly activeLanguage = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly activeLanguage = injectAdminLanguage();
 
   protected readonly mayRead = computed(
     () =>
@@ -129,16 +129,15 @@ export class NotificationPreviewComponent {
 
   protected onLanguageChange(event: Event): void {
     const lang = (event.target as HTMLSelectElement).value;
-    this.activeLanguage.set(lang);
     this.transloco.setActiveLang(lang);
   }
 
   protected utc(value: string | null): string {
-    return formatUtcExact(value) ?? '';
+    return formatUtcExact(value, this.activeLanguage()) ?? '';
   }
 
   protected ist(value: string | null): string {
-    return formatIstNoticeInstant(value) ?? '';
+    return formatIstNoticeInstant(value, this.activeLanguage()) ?? '';
   }
 
   protected money(paise: number | null, currency: string | null): string {

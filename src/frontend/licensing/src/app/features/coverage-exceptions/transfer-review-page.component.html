@@ -1,62 +1,129 @@
 <main>
   <header class="adm-page-head">
-    <a routerLink="/">Provider Console</a>
-    <h1 class="ib-page-title">Review coverage transfers</h1>
+    <a routerLink="/">{{ 'resolution.common.backToConsole' | transloco }}</a>
+    <h1 class="ib-page-title">{{ 'resolution.coverageTransfers.title' | transloco }}</h1>
   </header>
   @if (!allowed()) {
-    <p role="alert">Licensing Manager access is required.</p>
+    <p role="alert">{{ 'resolution.coverageTransfers.denied' | transloco }}</p>
   } @else {
+    <p class="adm-field__hint" data-testid="transfer-zone-note">{{ 'resolution.account.zoneNote' | transloco }}</p>
     <section class="ib-panel">
-      <h2>Transfer requests</h2>
+      <h2>{{ 'resolution.coverageTransfers.requestsHeading' | transloco }}</h2>
       @for (item of items(); track item.transferId) {
-        <a [routerLink]="['/accounts', account(), 'coverage-transfers']" [queryParams]="{transfer: item.transferId}">
+        <a [routerLink]="['/accounts', account(), 'coverage-transfers']" [queryParams]="{ transfer: item.transferId }">
           {{ item.shopName }} → {{ item.destinationAccountId }}
         </a>
-      } @empty { @if (!busy()) { <p>No transfers for this account.</p> } }
+      } @empty {
+        @if (!busy()) {
+          <p>{{ 'resolution.coverageTransfers.empty' | transloco }}</p>
+        }
+      }
     </section>
     @if (review(); as p) {
       <section class="ib-panel" data-testid="transfer-allocation">
         <h2>{{ p.shopName }}</h2>
-        <p>{{ p.sourceAccountName }} ({{ p.sourceAccountId }}) → {{ p.destinationAccountName ?? p.destinationAccountId }} ({{ p.destinationAccountId }})</p>
-        <h3>Original account periods</h3>
+        <p>{{ p.sourceAccountName }} (<code>{{ p.sourceAccountId }}</code>) → {{ p.destinationAccountName ?? p.destinationAccountId }} (<code>{{ p.destinationAccountId }}</code>)</p>
+        <h3>{{ 'resolution.coverageTransfers.sourcePeriodsHeading' | transloco }}</h3>
         @for (term of p.sourceTerms; track term.termId) {
-          <p>{{ instant(term.startsAt) }} → {{ instant(term.paidThroughAt) }}</p>
+          <p>
+            <ib-zoned-instant [value]="term.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+            →
+            <ib-zoned-instant [value]="term.paidThroughAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.account.notRecorded' | transloco" />
+          </p>
         }
-        <h3>Independent destination periods</h3>
+        <h3>{{ 'resolution.coverageTransfers.destinationPeriodsHeading' | transloco }}</h3>
         @for (term of p.destinationTerms; track term.termId) {
-          <p>{{ instant(term.startsAt) }} → {{ instant(term.paidThroughAt) }}</p>
-        } @empty { <p>No existing period.</p> }
-        <h3>Agreed remaining access</h3>
-        @if (p.treatment === 'ReviewedAllocation') {
-          <p>Carry one funded slot for {{ p.shopName }} from {{ instant(p.cutoverAt) }} until {{ instant(p.sourcePaidThroughAt) }}. Member limit {{ p.memberAllowance }}.</p>
-        } @else {
-          <p>Transfer at {{ instant(p.cutoverAt) }}, when the original paid period ends. The destination receives no remaining paid time.</p>
+          <p>
+            <ib-zoned-instant [value]="term.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+            →
+            <ib-zoned-instant [value]="term.paidThroughAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.account.notRecorded' | transloco" />
+          </p>
+        } @empty {
+          <p>{{ 'resolution.coverageTransfers.noExistingPeriod' | transloco }}</p>
         }
-        <p>Historical bills and payment confirmations stay with {{ p.sourceAccountName }}.</p>
-        <p>Known permits {{ p.observedPermitCount }} @if (p.observedPermitDeadline) { · Latest expiry {{ instant(p.observedPermitDeadline) }} }. Disconnected queues are unknown.</p>
-        <ul>@for (c of p.consents; track c.purpose) { <li>{{ label(c.purpose) }} · {{ label(c.status) }}</li> }</ul>
-        @if (p.approvalState || receipt(); as saved) {
-          <p role="status" data-testid="transfer-outcome">{{ label(receipt()?.state ?? p.approvalState) }} {{ label(receipt()?.outcomeReason) }}</p>
-        } @else if (p.blocker) { <p role="status">Review required · {{ label(p.blocker) }}</p> }
+        <h3>{{ 'resolution.coverageTransfers.agreedAccessHeading' | transloco }}</h3>
+        @if (p.treatment === 'ReviewedAllocation') {
+          <p>
+            {{ 'resolution.coverageTransfers.reviewedAllocationSummary' | transloco: {
+              shop: p.shopName,
+              cutover: instant(p.cutoverAt) ?? '',
+              paidThrough: instant(p.sourcePaidThroughAt) ?? '',
+              allowance: p.memberAllowance ?? ('resolution.account.notRecorded' | transloco)
+            } }}
+          </p>
+        } @else {
+          <p>{{ 'resolution.coverageTransfers.retainUntilPaidThroughSummary' | transloco: { cutover: instant(p.cutoverAt) ?? '' } }}</p>
+        }
+        <dl>
+          <dt>{{ 'resolution.coverageTransfers.cutoverLabel' | transloco }}</dt>
+          <dd data-testid="transfer-cutover">
+            <ib-zoned-instant [value]="p.cutoverAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          <dt>{{ 'resolution.coverageTransfers.paidThroughLabel' | transloco }}</dt>
+          <dd data-testid="transfer-paid-through">
+            <ib-zoned-instant [value]="p.sourcePaidThroughAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          @if (p.expiresAt) {
+            <dt>{{ 'resolution.coverageTransfers.expiresAtLabel' | transloco }}</dt>
+            <dd data-testid="transfer-expires-at">
+              <ib-zoned-instant [value]="p.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+            </dd>
+          }
+          <dt>{{ 'resolution.coverageTransfers.latestPermitExpiry' | transloco }}</dt>
+          <dd data-testid="transfer-permit-deadline">
+            <ib-zoned-instant [value]="p.observedPermitDeadline" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.account.none' | transloco" />
+            · {{ 'resolution.coverageTransfers.knownPermits' | transloco: { count: p.observedPermitCount } }}
+          </dd>
+        </dl>
+        <p>{{ 'resolution.coverageTransfers.historicalBillsNote' | transloco: { sourceAccount: p.sourceAccountName } }}</p>
+        <p class="adm-callout adm-callout--warn">{{ 'resolution.coverageTransfers.disconnectedQueuesUnknown' | transloco }}</p>
+        @if (p.consents.length) {
+          <h3>{{ 'resolution.coverageTransfers.consentsHeading' | transloco }}</h3>
+          <ul>
+            @for (c of p.consents; track c.purpose) {
+              <li>{{ consentPurposeLabel(c.purpose) }} · {{ consentStatusLabel(c.status) }}</li>
+            }
+          </ul>
+        }
+        @if (p.approvalState || receipt()) {
+          <p role="status" data-testid="transfer-outcome">
+            {{ stateLabel(receipt()?.state ?? p.approvalState) }}
+            @if (receipt()?.outcomeReason; as reason) {
+              · {{ reasonLabel(reason) }} (<code>{{ reason }}</code>)
+            }
+          </p>
+        } @else if (p.blocker) {
+          <p class="adm-callout adm-callout--warn" role="status" data-testid="transfer-blocker">
+            <strong>{{ 'resolution.coverageTransfers.reviewRequired' | transloco }}</strong> · {{ reasonLabel(p.blocker) }} (<code>{{ p.blocker }}</code>)
+          </p>
+        }
         @if (!pending() && !p.approvalState && !receipt() && !p.blocker) {
-          <label class="adm-field">Approval reason
+          <label class="adm-field">{{ 'resolution.coverageTransfers.reasonLabel' | transloco }}
             <textarea #input maxlength="500" [value]="reason()" (input)="reason.set(input.value)"></textarea>
           </label>
           <label><input #check type="checkbox" [checked]="confirmed()" (change)="confirmed.set(check.checked)" />
-            I confirm the allocation, permit limits, unknown queues and original-account document ownership.</label>
-          <button pButton type="button" [disabled]="!canApprove()" (click)="submit('approve')">Approve transfer</button>
+            {{ 'resolution.coverageTransfers.confirmAttestation' | transloco }}</label>
+          <button pButton type="button" [disabled]="!canApprove()" (click)="submit('approve')">{{ 'resolution.coverageTransfers.approveAction' | transloco }}</button>
         }
       </section>
     }
     @if (!review() && receipt(); as recovered) {
-      <p role="status" data-testid="transfer-outcome">{{ label(recovered.state) }} {{ label(recovered.outcomeReason) }}</p>
+      <p role="status" data-testid="transfer-outcome">
+        {{ stateLabel(recovered.state) }}
+        @if (recovered.outcomeReason; as reason) {
+          · {{ reasonLabel(reason) }} (<code>{{ reason }}</code>)
+        }
+      </p>
     }
     @if (pending(); as intent) {
-      <section class="ib-panel"><p>Saved approval · {{ intent.operationKey }}</p>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">Check saved decision</button>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">Retry same decision</button>
+      <section class="ib-panel"><p>{{ 'resolution.coverageTransfers.savedApproval' | transloco }} · <code>{{ intent.operationKey }}</code></p>
+        <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">{{ 'resolution.coverageTransfers.checkSaved' | transloco }}</button>
+        <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">{{ 'resolution.coverageTransfers.retryOriginal' | transloco }}</button>
       </section>
     }
-    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (errorText()) { <p role="alert">{{ errorText() }}</p> }
   }
 </main>

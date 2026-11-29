@@ -3,6 +3,7 @@
     <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
     <h1 id="status-heading" class="ib-page-title">{{ 'billing.status.heading' | transloco }}</h1>
     <p class="ib-subtitle">{{ (accountId() ? 'billing.status.accountDescription' : 'billing.status.shopDescription') | transloco }}</p>
+    <p class="hint" data-testid="status-zone">{{ 'billing.status.timeZone' | transloco }}: {{ 'billing.status.zone' | transloco }}</p>
   </header>
   @let current = view();
   @if (accountId() || (current.kind === 'shop' && current.status.observeOnly === true && !current.status.closedAt)) {
@@ -151,14 +152,20 @@
       <dd>{{ term.basis ? ('billing.status.bases.' + term.basis | transloco) : ('billing.status.notRecorded' | transloco) }}</dd>
       <dt>{{ 'billing.status.startsAt' | transloco }}</dt><dd data-testid="starts-at">{{ instant(term.startsAt, exact(term)) }}</dd>
       <dt>{{ endLabel(term) | transloco }}</dt>
-      <dd data-testid="paid-through">{{ instant(term.paidThrough, exact(term)) }}</dd>
+      <dd data-testid="paid-through"><ib-zoned-instant [value]="term.paidThrough" [locale]="language()" [timeZone]="zone"
+        zoneLabel="IST" precision="exact" [fallback]="'billing.status.notRecorded' | transloco" /></dd>
       <dt>{{ 'billing.status.graceEndsAt' | transloco }}</dt>
-      <dd data-testid="grace-ends">{{ instant(term.graceEndsAt) ?? ((term.evidenceState === 'Complete'
-        ? 'billing.status.noGrace' : 'billing.status.notRecorded') | transloco) }}</dd>
+      <dd data-testid="grace-ends"><ib-zoned-instant [value]="term.graceEndsAt" [locale]="language()" [timeZone]="zone"
+        zoneLabel="IST" precision="exact" [fallback]="(term.evidenceState === 'Complete' && !term.graceEndsAt
+          ? 'billing.status.noGrace' : 'billing.status.notRecorded') | transloco" /></dd>
       <dt>{{ 'billing.status.nextDeadline' | transloco }}</dt>
-      <dd data-testid="next-deadline">{{ instant(term.nextDeadline, exact(term)) ?? ('billing.status.none' | transloco) }}</dd>
+      <dd data-testid="next-deadline"><ib-zoned-instant [value]="term.nextDeadline" [locale]="language()" [timeZone]="zone"
+        zoneLabel="IST" precision="exact"
+        [fallback]="(term.nextDeadline ? 'billing.status.notRecorded' : 'billing.status.none') | transloco" /></dd>
       @if (term.nextPeriodEndsAt) {
-        <dt>{{ 'billing.status.nextPeriodEndsAt' | transloco }}</dt><dd>{{ instant(term.nextPeriodEndsAt) }}</dd>
+        <dt>{{ 'billing.status.nextPeriodEndsAt' | transloco }}</dt>
+        <dd><ib-zoned-instant [value]="term.nextPeriodEndsAt" [locale]="language()" [timeZone]="zone" zoneLabel="IST" precision="exact"
+          [fallback]="'billing.status.notRecorded' | transloco" /></dd>
       }
       @if (term.basis === 'Trial') {
         <dt>{{ 'billing.trial.coveredShops' | transloco }}</dt>

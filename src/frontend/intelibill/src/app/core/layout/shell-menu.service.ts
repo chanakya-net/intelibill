@@ -97,6 +97,16 @@ export class ShellMenuService {
       routerLink: ['/tills'],
       command: () => this.router.navigate(['/tills']),
     });
+
+    // Operational access status of the active shop: every shop role, never prices or payment details.
+    if (this.permissions.activeShopId()) {
+      items.push({
+        label: this.localizationService.translate('shell.shopStatus'),
+        icon: 'pi pi-verified',
+        routerLink: ['/billing/status'],
+        command: () => this.router.navigate(['/billing/status']),
+      });
+    }
     return items;
   });
 

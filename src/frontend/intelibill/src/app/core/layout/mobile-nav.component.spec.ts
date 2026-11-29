@@ -1,10 +1,15 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoTestingModule } from '@ngneat/transloco';
 
 import { MobileNavComponent } from './mobile-nav.component';
 import { ShellMenuService } from './shell-menu.service';
+
+@Component({ template: '' })
+class EmptyPage {}
 
 describe('MobileNavComponent', () => {
   const childCommand = vi.fn();
@@ -34,7 +39,10 @@ describe('MobileNavComponent', () => {
 
     TestBed.configureTestingModule({
       imports: [MobileNavComponent, TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true })],
-      providers: [{ provide: ShellMenuService, useValue: { panelMenuPt: {} } }],
+      providers: [
+        { provide: ShellMenuService, useValue: { panelMenuPt: {} } },
+        provideRouter([{ path: 'billing/status', component: EmptyPage }]),
+      ],
     });
   });
 
@@ -91,5 +99,27 @@ describe('MobileNavComponent', () => {
 
     expect(childCommand).toHaveBeenCalledTimes(1);
     expect(component.isDrawerVisible()).toBe(false);
+  });
+
+  it('closes after any navigation, including a keyboard-activated link, and returns focus to the trigger once hidden', async () => {
+    const fixture = TestBed.createComponent(MobileNavComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('menuItems', menuItems);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.mobile-menu-trigger') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    expect(component.isDrawerVisible()).toBe(true);
+
+    await TestBed.inject(Router).navigateByUrl('/billing/status');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.isDrawerVisible()).toBe(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(trigger);
+    fixture.nativeElement.remove();
   });
 });

@@ -63,21 +63,25 @@
         <button pButton type="button" [disabled]="busy()" [label]="'billing.checkout.payment.checkAgain' | transloco"
           (click)="refreshReview()"></button>
       }
-      @switch (status.access) {
-        @case ('Applying') {
-          <p data-testid="payment-applying">
-            {{ 'billing.checkout.payment.applying' | transloco: { applied: status.shopsApplied, total: status.shopsTotal } }}
-          </p>
+      <div role="status" aria-live="polite" aria-atomic="true" data-testid="payment-access-status">
+        @switch (status.access) {
+          @case ('Applying') {
+            <p data-testid="payment-applying">
+              {{ 'billing.checkout.payment.applying' | transloco: { applied: status.shopsApplied, total: status.shopsTotal } }}
+            </p>
+          }
+          @case ('Applied') {
+            <p data-testid="payment-applied">{{ 'billing.checkout.payment.applied' | transloco: { total: status.shopsTotal } }}</p>
+          }
+          @case ('NeedsReview') {
+            <p data-testid="payment-access-review">{{ 'billing.checkout.payment.reviewAccess' | transloco }}</p>
+          }
         }
-        @case ('Applied') {
-          <p data-testid="payment-applied">{{ 'billing.checkout.payment.applied' | transloco: { total: status.shopsTotal } }}</p>
+        @if (status.restorationHeld) {
+          <p data-testid="payment-restoration-hold">{{ 'billing.checkout.payment.restorationHeld' | transloco }}</p>
         }
-        @case ('NeedsReview') {
-          <p data-testid="payment-access-review">{{ 'billing.checkout.payment.reviewAccess' | transloco }}</p>
-        }
-      }
+      </div>
       @if (status.restorationHeld) {
-        <p data-testid="payment-restoration-hold">{{ 'billing.checkout.payment.restorationHeld' | transloco }}</p>
         @if (status.attemptId && status.payment === 'Verified') {
           <button pButton type="button" data-testid="payment-check-restoration" [disabled]="busy()"
             [label]="'billing.checkout.payment.checkRestoration' | transloco" (click)="checkAgain()"></button>

@@ -69,24 +69,24 @@
       <p class="adm-callout adm-callout--info" role="status" data-testid="attention-loading">{{ t('loading') }}</p>
     }
     @case ('denied') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-denied">{{ t('denied') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-denied">{{ t('denied') }}</p>
     }
     @case ('session') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-session">{{ t('session') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-session">{{ t('session') }}</p>
     }
     @case ('invalid') {
-      <p class="ib-error-banner" role="alert" data-testid="attention-invalid">{{ t('invalid') }}</p>
+      <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-invalid">{{ t('invalid') }}</p>
     }
     @case ('restart') {
-      <div class="adm-callout adm-callout--warn" role="alert" data-testid="attention-restart">
+      <div class="adm-callout adm-callout--warn" role="alert" tabindex="-1" data-testid="attention-restart">
         {{ t('restart') }}
-        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+        <button pButton type="button" class="p-button-sm" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
       </div>
     }
     @case ('unavailable') {
-      <div class="ib-error-banner" role="alert" data-testid="attention-unavailable">
+      <div class="ib-error-banner" role="alert" tabindex="-1" data-testid="attention-unavailable">
         {{ t('unavailable') }}
-        <button pButton type="button" class="p-button-sm" (click)="refresh()">{{ t('retry') }}</button>
+        <button pButton type="button" class="p-button-sm" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">{{ t('retry') }}</button>
       </div>
     }
   }
@@ -99,15 +99,20 @@
         {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
       </p>
 
-      @if (page.invoiceIssuancePolicy.status === 'Configured') {
+      @let target = invoiceTarget();
+      @if (target && target.kind !== 'invalid') {
         <p class="adm-callout adm-callout--info" data-testid="attention-policy-configured">
           <strong>{{ t('policyLabel') }}</strong>:
-          {{ t('policyConfigured', { duration: page.invoiceIssuancePolicy.targetDuration }) }}
+          @if (target.kind === 'elapsed') {
+            {{ t('policyConfigured', { duration: target.text }) }}
+          } @else {
+            {{ t('policyImmediate') }}
+          }
         </p>
       } @else {
-        <p class="adm-callout adm-callout--warn" role="status" data-testid="attention-policy-gap">
+        <p class="adm-callout adm-callout--warn" data-testid="attention-policy-gap">
           <strong>{{ t('policyLabel') }}</strong>:
-          {{ t(page.invoiceIssuancePolicy.status === 'Invalid' ? 'policyInvalid' : 'policyNotConfigured') }}
+          {{ t(target?.kind === 'invalid' ? 'policyInvalid' : 'policyNotConfigured') }}
         </p>
       }
 
@@ -138,17 +143,21 @@
     <section class="ib-panel" aria-labelledby="attention-queue-heading" data-testid="attention-queue">
       <h2 id="attention-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
       <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+      <p class="adm-panel-sub" role="status" tabindex="-1" data-testid="attention-result-count">
+        {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
+      </p>
 
       <ul class="attention-rows">
-        @for (item of items(); track item.itemKind + ':' + item.itemId) {
+        @for (item of items(); track item.itemKind + ':' + item.itemId; let index = $index) {
           <li
             class="attention-row"
+            tabindex="-1"
             data-testid="attention-row"
             [attr.data-kind]="item.itemKind"
             [attr.data-status]="item.status"
           >
             <div class="attention-row__top">
-              <span class="attention-row__title">
+              <span class="attention-row__title" [id]="'finance-row-' + index">
                 <strong>{{ t('kind.' + item.itemKind) }}</strong>
                 <span class="attention-badge" data-testid="attention-row-status">
                   {{ statusKey(item.status) | transloco }}
@@ -159,6 +168,7 @@
               <a
                 class="attention-action-link"
                 data-testid="attention-action"
+                [attr.aria-describedby]="'finance-row-' + index + ' finance-row-order-' + index"
                 [routerLink]="link(item.action).commands"
                 [queryParams]="link(item.action).queryParams"
               >
@@ -180,7 +190,10 @@
 
             <div class="attention-row__ids">
               <span>{{ t('accountLabel') }} <code data-testid="attention-row-account">{{ item.accountId }}</code></span>
-              <span>{{ t('orderLabel') }} <code data-testid="attention-row-order">{{ item.orderId }}</code></span>
+              <span>
+                {{ t('orderLabel') }}
+                <code data-testid="attention-row-order" [id]="'finance-row-order-' + index">{{ item.orderId }}</code>
+              </span>
               @if (item.caseId) {
                 <span>{{ t('caseLabel') }} <code data-testid="attention-row-case">{{ item.caseId }}</code></span>
               }
@@ -210,7 +223,7 @@
           data-testid="attention-more"
           [disabled]="loadingMore()"
           [attr.aria-busy]="loadingMore()"
-          (click)="more()"
+          (click)="more($any($event.currentTarget))"
         >
           {{ loadingMore() ? t('loadingMore') : t('more') }}
         </button>

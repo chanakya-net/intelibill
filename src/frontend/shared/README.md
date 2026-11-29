@@ -20,7 +20,7 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 
 | Import | File | Provides |
 |---|---|---|
-| `@intelibill/ui` | `ui/src/index.ts` | `FormSectionStylesComponent` (`ib-form-section-styles`) |
+| `@intelibill/ui` | `ui/src/index.ts` | `FormSectionStylesComponent` (`ib-form-section-styles`); `formatZonedInstant`, `ZonedInstantComponent` (`ib-zoned-instant`) |
 | `@intelibill/ui/theme` | `ui/src/theme.ts` | `INTELIBILL_PRIME_PRESET`, `INTELIBILL_PRIME_CSS_LAYER` |
 | `@intelibill/ui/confirmation-dialog` | `ui/src/confirmation-dialog.component.ts` | `ConfirmationDialogComponent` (`ib-confirmation-dialog`) |
 | `@intelibill/ui/styles/*` | `ui/styles/*` | `fonts.css`, `tokens.css`, `base.css`, `ui-kit-layer-order.css`, `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css` |

@@ -2,7 +2,9 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
   BillingDocumentApi, invoiceScopeId, type InvoiceList, type InvoicePreview,
@@ -10,8 +12,8 @@ import {
 } from './billing-document-api.service';
 import { BillingDocumentDrafts, type CleanupState } from './billing-document-drafts';
 import {
-  CLEANUP_FAILED_MESSAGE, assertOrderSnapshotUnchanged, authorityLossMessage, classifyAuthorityLoss,
-  definiteRefusals, errorCode, formatHistoryRefreshMessage, formatInvoiceMoney, formatRefusalMessage,
+  CLEANUP_FAILED_KEY, assertOrderSnapshotUnchanged, authorityLossKey, classifyAuthorityLoss,
+  definiteRefusalCodes, errorCode, formatHistoryRefreshKey, formatInvoiceMoney, formatRefusalKey,
   isRecentMfaRequired, isReloadRefusal, reloadCodes, type AuthorityLoss,
 } from './billing-document-errors';
 import {
@@ -23,7 +25,7 @@ type Invocation = InvoiceScope & { current: () => boolean };
 
 @Component({
   selector: 'adm-billing-document-page',
-  imports: [ButtonDirective, NgTemplateOutlet, RouterLink],
+  imports: [ButtonDirective, NgTemplateOutlet, RouterLink, TranslocoPipe],
   templateUrl: './billing-document-page.component.html',
   styleUrls: ['../form-page.css', './billing-document-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +36,8 @@ export class BillingDocumentPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
+  protected readonly language = injectAdminLanguage();
   private readonly params = toSignal(this.route.queryParamMap);
   private readonly sessionHasBilling = computed(() => this.session.capabilities().includes('billing'));
 
@@ -60,8 +64,12 @@ export class BillingDocumentPageComponent {
   protected readonly savedMessage = signal('');
   protected readonly reauthenticate = signal(false);
   protected readonly error = signal('');
+  protected readonly errorText = computed(() => {
+    this.language();
+    return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
+  });
   protected readonly isCorrection = isSupersedeIntent;
-  protected readonly money = formatInvoiceMoney;
+  protected readonly money = (amountPaise: number, currency: string) => formatInvoiceMoney(amountPaise, currency, this.language());
   private cleanup: CleanupState | null = null;
   private lastIdentity = '';
   private revision = 0;
@@ -83,7 +91,7 @@ export class BillingDocumentPageComponent {
     event.preventDefault();
     const account = invoiceScopeId(accountInput), order = invoiceScopeId(orderInput);
     if (!account || !order) {
-      this.error.set('Enter a valid billing account ID and accepted order ID.');
+      this.error.set('resolution.documents.errors.idsInvalid');
       return;
     }
     if (this.account() === account && this.order() === order) {
@@ -98,19 +106,16 @@ export class BillingDocumentPageComponent {
     this.correctionPreview.set(null);
     this.confirmed.set(false);
   }
-
   protected startCorrection() {
     if (!this.currentDocument() || this.pending()) return;
     this.clearPreview();
     this.savedMessage.set('');
     this.correcting.set(true);
   }
-
   protected cancelCorrection() {
     this.clearPreview();
     this.correcting.set(false);
   }
-
   protected review(event: Event, file: File | null) {
     event.preventDefault();
     if (!this.attachable()) return;
@@ -124,7 +129,6 @@ export class BillingDocumentPageComponent {
       });
     });
   }
-
   protected reviewCorrection(event: Event, file: File | null) {
     event.preventDefault();
     const target = this.currentDocument();
@@ -139,20 +143,17 @@ export class BillingDocumentPageComponent {
       });
     });
   }
-
   protected attach() {
     const preview = this.preview(), bytes = this.reviewedBytes;
     if (!preview || !bytes || !this.confirmed() || !this.attachable()) return;
     this.claimAndFinish(buildUploadIntent(preview.metadata, preview.previewDigest, bytes));
   }
-
   protected supersede() {
     const preview = this.correctionPreview(), current = this.currentDocument(), bytes = this.reviewedBytes;
     if (!preview || !current || !bytes || !this.confirmed() || this.pending()) return;
     this.claimAndFinish(buildSupersedeIntent(preview.metadata, preview.previewDigest, bytes,
       preview.supersedesVersionId, preview.supersedesVersion, current.issuerReference, preview.reason));
   }
-
   protected loadOlder() {
     const before = this.nextBeforeVersion();
     if (before === null) return;
@@ -162,17 +163,15 @@ export class BillingDocumentPageComponent {
       this.view.update(existing => existing && { ...existing, documents: [...existing.documents, ...page.documents] });
     });
   }
-
   protected recover(lookup: boolean) {
     const intent = this.pending();
     if (intent) void this.run(scope => this.finish(scope, intent, lookup));
   }
-
   protected refreshHistory() {
     if (!this.historyStale()) return;
     void this.run(async scope => {
       if (this.cleanup && !(await this.trySyncCleanup(scope))) {
-        if (scope.current()) this.error.set(CLEANUP_FAILED_MESSAGE);
+        if (scope.current()) this.error.set(CLEANUP_FAILED_KEY);
         return;
       }
       if (scope.current()) await this.refreshCanonicalHistory(scope);
@@ -276,7 +275,7 @@ export class BillingDocumentPageComponent {
     if (!scope.current()) return;
     this.recordConfirmedWrite(saved, intent);
     if (!(await this.trySyncCleanup(scope))) {
-      if (scope.current()) this.error.set(CLEANUP_FAILED_MESSAGE);
+      if (scope.current()) this.error.set(CLEANUP_FAILED_KEY);
       return;
     }
     if (scope.current()) await this.refreshCanonicalHistory(scope);
@@ -284,7 +283,7 @@ export class BillingDocumentPageComponent {
 
   private async handleFinishFailure(scope: Invocation, intent: InvoiceIntent, lookup: boolean, error: unknown) {
     const code = errorCode(error);
-    if (!scope.current() || lookup || !code || !definiteRefusals.has(code)) return false;
+    if (!scope.current() || lookup || !code || !definiteRefusalCodes.has(code)) return false;
     if (reloadCodes.has(code)) this.invalidateView();
     this.pending.set(null);
     this.cleanup = { operationKey: intent.operationKey, settled: false };
@@ -304,8 +303,8 @@ export class BillingDocumentPageComponent {
     this.cleanup = { operationKey: intent.operationKey, settled: false };
     this.cleanupKey.set(intent.operationKey);
     this.savedMessage.set(isSupersedeIntent(intent)
-      ? 'Corrective invoice version attached.'
-      : 'Accounting invoice attached.');
+      ? 'resolution.documents.savedCorrection'
+      : 'resolution.documents.savedAttached');
   }
 
   private invalidateView() {
@@ -352,7 +351,7 @@ export class BillingDocumentPageComponent {
     if (this.applyAuthorityLoss(error)) return;
     const recentMfa = isRecentMfaRequired(error);
     this.reauthenticate.set(recentMfa);
-    this.error.set(formatHistoryRefreshMessage(recentMfa));
+    this.error.set(formatHistoryRefreshKey(recentMfa));
   }
 
   private applyAuthorityLoss(error: unknown) {
@@ -363,7 +362,7 @@ export class BillingDocumentPageComponent {
     this.busy.set(false);
     this.authorityLost.set(loss);
     this.reauthenticate.set(loss === 'session');
-    this.error.set(authorityLossMessage(loss));
+    this.error.set(authorityLossKey(loss));
     if (loss === 'session' && typeof this.session.settle === 'function') this.session.settle('ended');
     return true;
   }
@@ -390,6 +389,6 @@ export class BillingDocumentPageComponent {
     if (this.applyAuthorityLoss(error)) return;
     const recentMfa = isRecentMfaRequired(error);
     this.reauthenticate.set(recentMfa);
-    this.error.set(formatRefusalMessage(error, Boolean(this.pending()), recentMfa));
+    this.error.set(formatRefusalKey(error, Boolean(this.pending()), recentMfa));
   }
 }

@@ -6,6 +6,7 @@ import { ActivatedRoute, ROUTES, convertToParamMap, provideRouter, type Route } 
 import { BehaviorSubject } from 'rxjs';
 import { expect, vi } from 'vitest';
 import { appConfig } from '../../app.config';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
 
 export const account = '11111111-aaaa-4111-8111-1111111111bb';
@@ -103,7 +104,7 @@ export async function open(options: { pending?: unknown; status?: string; unavai
   const params = new BehaviorSubject(convertToParamMap({ account, request }));
   const adminId = signal(admin);
   const sessionId = signal('session-1');
-  TestBed.configureTestingModule({ providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
     { provide: ActivatedRoute, useValue: { paramMap: params } },
     { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities: signal(['billing']) } },

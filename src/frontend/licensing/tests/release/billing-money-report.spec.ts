@@ -224,8 +224,10 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
 async function openReport(page: Page, origin: string, width: number) {
   if (width < 900) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
+    // The open drawer moves focus to its close control; links are reachable only once it is open.
+    await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
   }
-  await page.getByRole('link', { name: 'Money Report' }).click();
+  await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Money Report' }).click();
   await expect(page).toHaveURL(origin + '/reports/money');
   await expect(page.getByRole('heading', { level: 1, name: 'Money report' })).toBeVisible();
 }
