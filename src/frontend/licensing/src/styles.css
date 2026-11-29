@@ -10,51 +10,45 @@
  * accessible form controls, semantic status pills, and refined typography.
  */
 :root {
-  /* Complete warm sand & espresso steps referenced across admin feature styles */
-  --app-sand-100: #fdf7ef;
-  --app-sand-200: #f6eadb;
-  --app-sand-400: #d8c2aa;
-  --app-brown-800: #432c1e;
+  /* Provider Console semantic palette aliased directly to Bazaar Ledger A5 tokens (Light + Dark) */
+  --adm-bg: var(--ib-bg);
+  --adm-bg-accent: var(--ib-surface-2);
+  --adm-surface: var(--ib-surface);
+  --adm-surface-subtle: var(--ib-surface-2);
+  --adm-surface-warm: var(--ib-primary-soft);
+  --adm-border: var(--ib-border);
+  --adm-border-strong: var(--ib-border-strong);
+  --adm-ink: var(--ib-ink);
+  --adm-ink-secondary: var(--ib-ink-2);
+  --adm-ink-muted: var(--ib-muted);
 
-  /* Provider Console semantic palette */
-  --adm-bg: #f8f4ee;
-  --adm-bg-accent: #f3eadf;
-  --adm-surface: #ffffff;
-  --adm-surface-subtle: #fcf9f5;
-  --adm-surface-warm: #fff8f0;
-  --adm-border: #e9dccb;
-  --adm-border-strong: #d5c1aa;
-  --adm-ink: #241811;
-  --adm-ink-secondary: #5c493b;
-  --adm-ink-muted: #7c6756;
+  --adm-accent: var(--ib-primary);
+  --adm-accent-hover: var(--ib-primary-hover);
+  --adm-accent-soft: var(--ib-primary-soft);
+  --adm-accent-border: var(--ib-primary-border);
+  --adm-ring: var(--ib-ring);
 
-  --adm-accent: #c2410c;
-  --adm-accent-hover: #9a3412;
-  --adm-accent-soft: #fff1e4;
-  --adm-accent-border: #f5c396;
-  --adm-ring: rgba(234, 88, 12, 0.18);
+  --adm-success-bg: var(--ib-success-bg);
+  --adm-success-border: var(--ib-success-border);
+  --adm-success-fg: var(--ib-success-fg);
 
-  --adm-success-bg: #eef9f2;
-  --adm-success-border: #b8e3c7;
-  --adm-success-fg: #166534;
+  --adm-warn-bg: var(--ib-warn-bg);
+  --adm-warn-border: var(--ib-warn-border);
+  --adm-warn-fg: var(--ib-warn-fg);
 
-  --adm-warn-bg: #fff9eb;
-  --adm-warn-border: #f6d58e;
-  --adm-warn-fg: #92400e;
+  --adm-danger-bg: var(--ib-danger-bg);
+  --adm-danger-border: var(--ib-danger-border);
+  --adm-danger-fg: var(--ib-danger-fg);
 
-  --adm-danger-bg: #fef2f2;
-  --adm-danger-border: #fecaca;
-  --adm-danger-fg: #b91c1c;
+  --adm-info-bg: var(--ib-info-bg);
+  --adm-info-border: var(--ib-info-border);
+  --adm-info-fg: var(--ib-info-fg);
 
-  --adm-info-bg: #f3f6fc;
-  --adm-info-border: #cddbf3;
-  --adm-info-fg: #1e40af;
+  --adm-shadow-xs: var(--ib-shadow-xs);
+  --adm-shadow-sm: var(--ib-shadow-sm);
+  --adm-shadow-md: var(--ib-shadow-md);
 
-  --adm-shadow-xs: 0 1px 2px rgba(36, 24, 17, 0.04);
-  --adm-shadow-sm: 0 2px 6px rgba(36, 24, 17, 0.04), 0 8px 20px rgba(87, 54, 20, 0.05);
-  --adm-shadow-md: 0 4px 12px rgba(36, 24, 17, 0.06), 0 18px 40px rgba(87, 54, 20, 0.09);
-
-  --adm-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  --adm-font-mono: var(--ib-font-mono);
 }
 
 html,

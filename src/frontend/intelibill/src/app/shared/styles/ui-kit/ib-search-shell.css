@@ -1,15 +1,19 @@
 /*
- * Search shell: the tinted, bordered box around the search input in the customers, discounts,
- * expenses and users filter bars. The input inside it and the bar's own grid stay with each bar.
+ * Search shell using Bazaar Ledger A5 tokens (Light + Dark mode).
  */
 @layer ib-kit {
   .ib-search-shell {
     display: flex;
     align-items: center;
-    padding: 0.4rem 0.65rem;
-    border: 1px solid var(--app-sand-300);
-    border-radius: 0.75rem;
-    background: linear-gradient(180deg, #fffaf4, #fff2e4);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    min-height: var(--ib-touch-min);
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+  }
+
+  .ib-search-shell:focus-within {
+    border-color: var(--ib-primary);
+    box-shadow: 0 0 0 3px var(--ib-ring);
   }
 }

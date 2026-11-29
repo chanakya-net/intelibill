@@ -1,0 +1,54 @@
+@if (open()) {
+  <div class="ib-modal-backdrop" (click)="onBackdropClick($event)">
+    <div
+      class="ib-modal"
+      [class.ib-modal--sm]="size() === 'sm'"
+      [class.ib-modal--lg]="size() === 'lg'"
+      [class.ib-modal--xl]="size() === 'xl'"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="titleId"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+    >
+      <header class="ib-modal__header">
+        <div>
+          @if (eyebrow()) {
+            <p class="ib-eyebrow">{{ eyebrow() }}</p>
+          }
+          <h2 [id]="titleId" class="ib-modal__title">{{ title() }}</h2>
+          @if (subtitle()) {
+            <p class="ib-modal__subtitle">{{ subtitle() }}</p>
+          }
+        </div>
+        @if (dismissible()) {
+          <button
+            type="button"
+            class="ib-btn ib-btn--ghost ib-btn--icon"
+            [disabled]="busy()"
+            [attr.aria-label]="closeLabel()"
+            (click)="requestClose()"
+          >
+            <svg lucideX [size]="18" />
+          </button>
+        }
+      </header>
+
+      <div class="ib-modal__body">
+        <ng-content />
+      </div>
+
+      @if (showFooter()) {
+        <footer class="ib-modal__footer">
+          <ng-content select="[ibDialogFooter]" />
+        </footer>
+      }
+
+      @if (busy()) {
+        <div class="ib-modal__busy" aria-live="polite">
+          <span class="ib-spinner" role="status"></span>
+        </div>
+      }
+    </div>
+  </div>
+}

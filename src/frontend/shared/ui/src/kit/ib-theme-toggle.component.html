@@ -1,0 +1,24 @@
+@if (mode() === 'segmented') {
+  <ib-segmented-control
+    [options]="options()"
+    [value]="theme.preference()"
+    [ariaLabel]="ariaLabel()"
+    (valueChange)="theme.setPreference($event)"
+  />
+} @else {
+  <button
+    type="button"
+    class="ib-btn ib-btn--ghost ib-btn--icon"
+    [attr.aria-label]="cycleAriaLabel()"
+    [attr.title]="cycleAriaLabel()"
+    (click)="theme.cyclePreference()"
+  >
+    @if (theme.preference() === 'system') {
+      <svg lucideMonitor [size]="18" />
+    } @else if (theme.preference() === 'dark') {
+      <svg lucideMoon [size]="18" />
+    } @else {
+      <svg lucideSun [size]="18" />
+    }
+  </button>
+}

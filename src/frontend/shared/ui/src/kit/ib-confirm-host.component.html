@@ -1,0 +1,26 @@
+@if (confirmService.active(); as req) {
+  <ib-dialog
+    [open]="true"
+    [title]="req.title"
+    size="sm"
+    [closeLabel]="req.closeLabel ?? req.cancelLabel"
+    (closed)="confirmService.respond(false)"
+  >
+    <p style="color: var(--ib-ink-2); font-size: 0.92rem; line-height: 1.55">
+      {{ req.message }}
+    </p>
+    <ng-container ibDialogFooter>
+      <button type="button" ibButton variant="secondary" (click)="confirmService.respond(false)">
+        {{ req.cancelLabel }}
+      </button>
+      <button
+        type="button"
+        ibButton
+        [variant]="req.tone === 'danger' ? 'danger' : 'primary'"
+        (click)="confirmService.respond(true)"
+      >
+        {{ req.confirmLabel }}
+      </button>
+    </ng-container>
+  </ib-dialog>
+}

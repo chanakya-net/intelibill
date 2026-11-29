@@ -1,0 +1,54 @@
+@if (registry.cheatsheetOpen()) {
+  <div class="ib-modal-backdrop" (click)="onBackdropClick($event)">
+    <div
+      class="ib-modal ib-modal--lg"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ib-shortcuts-title"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+    >
+      <div class="ib-modal__header">
+        <div>
+          <h2 id="ib-shortcuts-title" class="ib-modal__title flex items-center gap-2">
+            <svg lucideKeyboard [size]="18" />
+            <span>{{ title() }}</span>
+          </h2>
+          @if (subtitle()) {
+            <p class="ib-modal__subtitle">{{ subtitle() }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          class="ib-btn ib-btn--ghost ib-btn--icon"
+          [attr.aria-label]="closeLabel()"
+          (click)="registry.closeCheatsheet()"
+        >
+          <svg lucideX [size]="18" />
+        </button>
+      </div>
+
+      <div class="ib-modal__body">
+        @if (registry.groupedShortcuts().length === 0) {
+          <div class="ib-empty">
+            <p class="ib-empty__desc">{{ emptyLabel() }}</p>
+          </div>
+        } @else {
+          <div class="ib-shortcuts-grid">
+            @for (section of registry.groupedShortcuts(); track section.group) {
+              <section class="ib-shortcuts-section">
+                <h3 class="ib-section-label">{{ section.group }}</h3>
+                @for (item of section.items; track item.id) {
+                  <div class="ib-shortcuts-row">
+                    <span>{{ item.label }}</span>
+                    <ib-kbd [keys]="item.displayKeys" />
+                  </div>
+                }
+              </section>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}

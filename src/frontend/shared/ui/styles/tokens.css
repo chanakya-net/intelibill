@@ -1,82 +1,237 @@
 /*
- * Design tokens. Component styles use these instead of literals; each value is the exact literal it
- * replaced, so introducing a token never changes a pixel.
- * Defined on :root so body-mounted PrimeNG overlays and print pages see them too.
+ * InteliBill Design System Tokens — Direction A: Bazaar Ledger (Palette A5: Slate & Terracotta)
+ * Light mode is the root baseline; Dark mode activates via [data-theme="dark"] set synchronously
+ * before first paint from localStorage ("intelibill.theme.v1") or OS prefers-color-scheme.
+ * Legacy --app-* tokens alias the A5 palette so unmigrated screens inherit the new surface/ink system
+ * until each feature area is redesigned.
  */
 :root {
   color-scheme: light;
 
-  /* Orange (Tailwind v3 hex values) */
-  --app-orange-50: #fff7ed;
-  --app-orange-100: #ffedd5;
-  --app-orange-200: #fed7aa;
-  --app-orange-300: #fdba74;
-  --app-orange-400: #fb923c;
-  --app-orange-500: #f97316;
-  --app-orange-600: #ea580c;
-  --app-orange-700: #c2410c;
-  --app-orange-800: #9a3412;
-  --app-orange-900: #7c2d12;
-  --app-orange-950: #431407;
-  --app-button-primary-text: #fff7ed;
+  /* Core Bazaar Ledger A5 semantic tokens (Light) */
+  --ib-bg: #f7f7f5;
+  --ib-surface: #ffffff;
+  --ib-surface-2: #f0efea;
+  --ib-surface-3: #e7e5de;
+  --ib-rail: #ffffff;
+  --ib-border: #e4e2dc;
+  --ib-border-strong: #cdc9bf;
 
-  /* Warm brand neutrals: card surface, card border, body/heading browns, eyebrow bronze */
-  --app-sand-50: #fffaf4;
-  --app-sand-300: #ead7c1;
-  --app-brown-500: #8b6e57;
-  --app-brown-600: #7a6250;
-  --app-brown-700: #6f5a48;
-  --app-brown-900: #2a1b12;
-  --app-bronze-600: #9b5d20;
+  --ib-ink: #18181b;
+  --ib-ink-2: #3f3f46;
+  --ib-muted: #5c5c66;
 
-  /* Stone, slate, red, amber (Tailwind v3 hex values, only the steps in use) */
-  --app-stone-50: #fafaf9;
-  --app-stone-200: #e7e5e4;
-  --app-stone-300: #d6d3d1;
-  --app-stone-500: #78716c;
-  --app-stone-600: #57534e;
-  --app-stone-700: #44403c;
-  --app-stone-800: #292524;
-  --app-stone-900: #1c1917;
-  --app-slate-50: #f8fafc;
-  --app-slate-100: #f1f5f9;
-  --app-slate-200: #e2e8f0;
-  --app-slate-300: #cbd5e1;
-  --app-slate-400: #94a3b8;
-  --app-slate-500: #64748b;
-  --app-slate-600: #475569;
-  --app-slate-700: #334155;
-  --app-slate-800: #1e293b;
-  --app-slate-900: #0f172a;
-  --app-red-50: #fef2f2;
-  --app-red-100: #fee2e2;
-  --app-red-200: #fecaca;
-  --app-red-500: #ef4444;
-  --app-red-600: #dc2626;
-  --app-red-700: #b91c1c;
-  --app-red-800: #991b1b;
-  --app-amber-50: #fffbeb;
-  --app-amber-100: #fef3c7;
-  --app-amber-200: #fde68a;
-  --app-amber-300: #fcd34d;
-  --app-amber-500: #f59e0b;
-  --app-amber-600: #d97706;
-  --app-amber-700: #b45309;
-  --app-amber-800: #92400e;
-  --app-amber-900: #78350f;
+  --ib-primary: #c2410c;
+  --ib-primary-hover: #9a3412;
+  --ib-primary-active: #7c2d12;
+  --ib-primary-soft: #fff1e8;
+  --ib-primary-border: #f3bfa3;
+  --ib-primary-ink: #9a3412;
+  --ib-primary-fg: #ffffff;
+  --ib-ring: rgba(194, 65, 12, 0.28);
+
+  /* Semantic status tones (WCAG 2.2 AA verified) */
+  --ib-success: #047857;
+  --ib-success-bg: #ecfdf5;
+  --ib-success-border: #a7f3d0;
+  --ib-success-fg: #065f46;
+
+  --ib-warn: #b45309;
+  --ib-warn-bg: #fffbeb;
+  --ib-warn-border: #fde68a;
+  --ib-warn-fg: #92400e;
+
+  --ib-danger: #be123c;
+  --ib-danger-bg: #fff1f2;
+  --ib-danger-border: #fecdd3;
+  --ib-danger-fg: #9f1239;
+
+  --ib-info: #1d4ed8;
+  --ib-info-bg: #eff6ff;
+  --ib-info-border: #bfdbfe;
+  --ib-info-fg: #1e40af;
+
+  /* Typography */
+  --ib-font-display: 'Plus Jakarta Sans', 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --ib-font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --ib-font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 
   /* Radii */
-  --app-radius-md: 0.75rem;
-  --app-radius-lg: 1rem;
-  --app-radius-pill: 999px;
+  --ib-radius-xs: 0.375rem;
+  --ib-radius-sm: 0.5rem;
+  --ib-radius-md: 0.625rem;
+  --ib-radius-lg: 0.875rem;
+  --ib-radius-xl: 1.125rem;
+  --ib-radius-pill: 9999px;
 
-  /* Shadows */
-  --app-shadow-card: 0 12px 32px rgba(87, 54, 20, 0.07);
-  --app-shadow-panel: 0 18px 42px rgba(87, 54, 20, 0.12);
-  --app-shadow-overlay: 0 24px 50px rgba(24, 24, 27, 0.2);
+  /* Elevation */
+  --ib-shadow-xs: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --ib-shadow-sm: 0 1px 3px rgba(24, 24, 27, 0.07), 0 4px 12px rgba(24, 24, 27, 0.04);
+  --ib-shadow-md: 0 4px 12px rgba(24, 24, 27, 0.08), 0 12px 28px rgba(24, 24, 27, 0.06);
+  --ib-shadow-overlay: 0 20px 48px rgba(24, 24, 27, 0.22);
+  --ib-backdrop: rgba(15, 17, 21, 0.48);
 
-  /* Type: families (font sizes are not tokens yet; see the baseline document) */
-  --app-font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
-  --app-font-display: 'Manrope', 'Segoe UI', sans-serif;
-  --app-font-heading: Georgia, 'Times New Roman', serif;
+  /* Layout & touch invariants */
+  --ib-touch-min: 2.75rem;
+  --ib-sidebar-w: 14rem;
+  --ib-sidebar-collapsed-w: 4.25rem;
+  --ib-topbar-h: 3.375rem;
+
+  /* Backward-compatible --app-* tokens (mapped to A5 Light) */
+  --app-orange-50: #fff1e8;
+  --app-orange-100: #ffe4d1;
+  --app-orange-200: #f3bfa3;
+  --app-orange-300: #ee9270;
+  --app-orange-400: #e57a54;
+  --app-orange-500: #d95626;
+  --app-orange-600: #c2410c;
+  --app-orange-700: #9a3412;
+  --app-orange-800: #7c2d12;
+  --app-orange-900: #5c1f0a;
+  --app-orange-950: #431407;
+  --app-button-primary-text: var(--ib-primary-fg);
+
+  --app-sand-50: var(--ib-surface);
+  --app-sand-100: var(--ib-bg);
+  --app-sand-200: var(--ib-surface-2);
+  --app-sand-300: var(--ib-border);
+  --app-sand-400: var(--ib-border-strong);
+  --app-brown-500: var(--ib-muted);
+  --app-brown-600: var(--ib-muted);
+  --app-brown-700: var(--ib-ink-2);
+  --app-brown-800: var(--ib-ink);
+  --app-brown-900: var(--ib-ink);
+  --app-bronze-600: var(--ib-primary-ink);
+
+  --app-stone-50: var(--ib-bg);
+  --app-stone-200: var(--ib-border);
+  --app-stone-300: var(--ib-border-strong);
+  --app-stone-500: var(--ib-muted);
+  --app-stone-600: var(--ib-ink-2);
+  --app-stone-700: var(--ib-ink-2);
+  --app-stone-800: var(--ib-ink);
+  --app-stone-900: var(--ib-ink);
+
+  --app-slate-50: var(--ib-bg);
+  --app-slate-100: var(--ib-surface-2);
+  --app-slate-200: var(--ib-border);
+  --app-slate-300: var(--ib-border-strong);
+  --app-slate-400: var(--ib-muted);
+  --app-slate-500: var(--ib-muted);
+  --app-slate-600: var(--ib-ink-2);
+  --app-slate-700: var(--ib-ink-2);
+  --app-slate-800: var(--ib-ink);
+  --app-slate-900: var(--ib-ink);
+
+  --app-red-50: var(--ib-danger-bg);
+  --app-red-100: var(--ib-danger-bg);
+  --app-red-200: var(--ib-danger-border);
+  --app-red-500: var(--ib-danger);
+  --app-red-600: var(--ib-danger);
+  --app-red-700: var(--ib-danger-fg);
+  --app-red-800: var(--ib-danger-fg);
+
+  --app-amber-50: var(--ib-warn-bg);
+  --app-amber-100: var(--ib-warn-bg);
+  --app-amber-200: var(--ib-warn-border);
+  --app-amber-300: var(--ib-warn-border);
+  --app-amber-500: var(--ib-warn);
+  --app-amber-600: var(--ib-warn);
+  --app-amber-700: var(--ib-warn-fg);
+  --app-amber-800: var(--ib-warn-fg);
+  --app-amber-900: var(--ib-warn-fg);
+
+  --app-radius-md: var(--ib-radius-md);
+  --app-radius-lg: var(--ib-radius-lg);
+  --app-radius-pill: var(--ib-radius-pill);
+
+  --app-shadow-card: var(--ib-shadow-sm);
+  --app-shadow-panel: var(--ib-shadow-md);
+  --app-shadow-overlay: var(--ib-shadow-overlay);
+
+  --app-font-body: var(--ib-font-body);
+  --app-font-display: var(--ib-font-display);
+  --app-font-heading: var(--ib-font-display);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ib-bg: #0f1115;
+  --ib-surface: #16191f;
+  --ib-surface-2: #1e232b;
+  --ib-surface-3: #262c36;
+  --ib-rail: #12151a;
+  --ib-border: #262c36;
+  --ib-border-strong: #37404f;
+
+  --ib-ink: #f3f4f6;
+  --ib-ink-2: #d1d5db;
+  --ib-muted: #9ca3af;
+
+  --ib-primary: #e57a54;
+  --ib-primary-hover: #ee9270;
+  --ib-primary-active: #f4a282;
+  --ib-primary-soft: rgba(229, 122, 84, 0.14);
+  --ib-primary-border: rgba(229, 122, 84, 0.36);
+  --ib-primary-ink: #f4a282;
+  --ib-primary-fg: #180e0a;
+  --ib-ring: rgba(229, 122, 84, 0.35);
+
+  --ib-success: #10b981;
+  --ib-success-bg: rgba(16, 185, 129, 0.14);
+  --ib-success-border: rgba(16, 185, 129, 0.32);
+  --ib-success-fg: #6ee7b7;
+
+  --ib-warn: #f59e0b;
+  --ib-warn-bg: rgba(245, 158, 11, 0.14);
+  --ib-warn-border: rgba(245, 158, 11, 0.32);
+  --ib-warn-fg: #fcd34d;
+
+  --ib-danger: #f43f5e;
+  --ib-danger-bg: rgba(244, 63, 94, 0.14);
+  --ib-danger-border: rgba(244, 63, 94, 0.32);
+  --ib-danger-fg: #fda4af;
+
+  --ib-info: #60a5fa;
+  --ib-info-bg: rgba(59, 130, 246, 0.14);
+  --ib-info-border: rgba(96, 165, 250, 0.32);
+  --ib-info-fg: #93c5fd;
+
+  --ib-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ib-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --ib-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.44);
+  --ib-shadow-overlay: 0 24px 56px rgba(0, 0, 0, 0.65);
+  --ib-backdrop: rgba(4, 6, 10, 0.72);
+
+  --app-orange-50: rgba(229, 122, 84, 0.14);
+  --app-orange-100: rgba(229, 122, 84, 0.22);
+  --app-orange-200: rgba(229, 122, 84, 0.36);
+  --app-orange-600: #e57a54;
+  --app-orange-700: #ee9270;
+  --app-orange-800: #f4a282;
+}
+
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --ib-bg: #ffffff;
+    --ib-surface: #ffffff;
+    --ib-surface-2: #f4f4f5;
+    --ib-surface-3: #e4e4e7;
+    --ib-rail: #ffffff;
+    --ib-border: #d4d4d8;
+    --ib-border-strong: #a1a1aa;
+    --ib-ink: #18181b;
+    --ib-ink-2: #27272a;
+    --ib-muted: #52525b;
+    --ib-primary: #c2410c;
+    --ib-primary-ink: #9a3412;
+    --ib-primary-fg: #ffffff;
+    --ib-shadow-xs: none;
+    --ib-shadow-sm: none;
+    --ib-shadow-md: none;
+    --ib-shadow-overlay: none;
+  }
 }

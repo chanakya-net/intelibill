@@ -9,7 +9,11 @@ import {
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
-import { INTELIBILL_PRIME_CSS_LAYER, INTELIBILL_PRIME_PRESET } from '@intelibill/ui/theme';
+import {
+  INTELIBILL_PRIME_CSS_LAYER,
+  INTELIBILL_PRIME_DARK_MODE_SELECTOR,
+  INTELIBILL_PRIME_PRESET,
+} from '@intelibill/ui/theme';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
 import { providePrimeNG } from 'primeng/config';
@@ -45,7 +49,7 @@ export const appConfig: ApplicationConfig = {
       theme: {
         preset: INTELIBILL_PRIME_PRESET,
         options: {
-          darkModeSelector: false,
+          darkModeSelector: INTELIBILL_PRIME_DARK_MODE_SELECTOR,
           cssLayer: INTELIBILL_PRIME_CSS_LAYER,
         },
       },
