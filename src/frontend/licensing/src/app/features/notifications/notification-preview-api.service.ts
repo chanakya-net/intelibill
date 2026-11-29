@@ -1,3 +1,4 @@
+import { formatZonedInstant } from '@intelibill/ui';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
@@ -85,41 +86,11 @@ export class NotificationPreviewApi {
   }
 }
 
-function formatZoneExact(
-  value: string | null,
-  timeZone: 'UTC' | 'Asia/Kolkata',
-  zoneLabel: 'UTC' | 'IST',
-): string | null {
-  if (!value) {
-    return null;
-  }
-
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
-
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(parsed);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
-  // Preserve sub-second microsecond precision from the server ISO string (neither UTC nor IST has DST).
-  const fraction = /T\d{2}:\d{2}:\d{2}\.(\d+)/.exec(value)?.[1]?.replace(/0+$/, '') ?? '';
-  const suffix = fraction ? `.${fraction}` : '';
-  return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')}:${part('second')}${suffix} ${zoneLabel}`;
+/** Exact instant with every recorded sub-second digit, in the console's active language (default en-GB layout). */
+export function formatUtcExact(value: string | null, locale = 'en-GB'): string | null {
+  return formatZonedInstant(value, { locale, timeZone: 'UTC', zoneLabel: 'UTC', precision: 'exact', trimFraction: true });
 }
 
-export function formatUtcExact(value: string | null): string | null {
-  return formatZoneExact(value, 'UTC', 'UTC');
-}
-
-export function formatIstNoticeInstant(value: string | null): string | null {
-  return formatZoneExact(value, 'Asia/Kolkata', 'IST');
+export function formatIstNoticeInstant(value: string | null, locale = 'en-GB'): string | null {
+  return formatZonedInstant(value, { locale, timeZone: 'Asia/Kolkata', zoneLabel: 'IST', precision: 'exact', trimFraction: true });
 }

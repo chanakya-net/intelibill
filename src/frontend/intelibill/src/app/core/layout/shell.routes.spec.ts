@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { billingRoutes } from '../../features/billing/billing.routes';
 import { shellRoutes } from './shell.routes';
 
 describe('shell routes', () => {
@@ -52,5 +53,18 @@ describe('shell routes', () => {
     expect(detailIndex).toBeGreaterThanOrEqual(0);
     expect(listIndex).toBeGreaterThanOrEqual(0);
     expect(detailIndex).toBeLessThan(listIndex);
+  });
+
+  it('keeps billing and its status and checkout pages lazily loaded', () => {
+    const childRoutes = shellRoutes.find((route) => route.path === '')?.children ?? [];
+    const billing = childRoutes.find((route) => route.path === 'billing');
+
+    expect(billing?.loadChildren).toBeDefined();
+    expect(billing?.component).toBeUndefined();
+    for (const path of ['status', 'accounts/:accountId/status', 'accounts/:accountId/checkout']) {
+      const route = billingRoutes.find((candidate) => candidate.path === path);
+      expect(route?.loadComponent).toBeDefined();
+      expect(route?.component).toBeUndefined();
+    }
   });
 });

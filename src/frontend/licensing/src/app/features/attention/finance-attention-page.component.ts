@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PendingTasks,
   computed,
   effect,
@@ -14,9 +16,11 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatPaiseText, formatUtcIn } from '../reports/billing-money-report-api.service';
+import { restoreAttentionFocus } from './attention-focus';
+import { describeInvoiceTarget } from './invoice-target-duration';
 import {
   FinanceAttentionApi,
   type FinanceAttentionAction,
@@ -50,10 +54,12 @@ export class FinanceAttentionPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly tasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly kindOptions: readonly KindOption[] = ['All', ...financeAttentionKinds];
-  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
   protected readonly selectedKind = signal<KindOption>('All');
   protected readonly activeFilter = signal<FinanceAttentionFilter | null>(null);
@@ -87,7 +93,6 @@ export class FinanceAttentionPageComponent {
 
   protected onLanguageChange(event: Event) {
     const code = (event.target as HTMLSelectElement).value;
-    this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 
@@ -113,7 +118,11 @@ export class FinanceAttentionPageComponent {
     this.load(this.activeFilter() ?? this.draftFilter());
   }
 
-  protected more() {
+  protected retry(trigger?: HTMLElement) {
+    this.load(this.activeFilter() ?? this.draftFilter(), trigger);
+  }
+
+  protected more(trigger?: HTMLElement) {
     const filter = this.activeFilter();
     const after = this.response()?.nextCursor ?? null;
     const generation = this.generation;
@@ -122,12 +131,18 @@ export class FinanceAttentionPageComponent {
     }
 
     this.loadingMore.set(true);
-    void this.read(generation, filter, after);
+    void this.read(generation, filter, after, trigger);
   }
 
   protected link(action: FinanceAttentionAction) {
     return resolutionLink(action);
   }
+
+  protected readonly invoiceTarget = computed(() => {
+    const policy = this.response()?.invoiceIssuancePolicy;
+    if (!policy || policy.status === 'NotConfigured') return null;
+    return policy.status === 'Configured' ? describeInvoiceTarget(policy.targetDuration, this.language()) : { kind: 'invalid' as const };
+  });
 
   protected paise(value: string) {
     return formatPaiseText(value, this.language());
@@ -158,7 +173,7 @@ export class FinanceAttentionPageComponent {
     };
   }
 
-  private load(filter: FinanceAttentionFilter | null) {
+  private load(filter: FinanceAttentionFilter | null, trigger?: HTMLElement) {
     const generation = ++this.generation;
     this.clear();
     this.activeFilter.set(filter);
@@ -177,10 +192,10 @@ export class FinanceAttentionPageComponent {
       return;
     }
 
-    void this.read(generation, filter, null);
+    void this.read(generation, filter, null, trigger);
   }
 
-  private async read(generation: number, filter: FinanceAttentionFilter, after: string | null) {
+  private async read(generation: number, filter: FinanceAttentionFilter, after: string | null, trigger?: HTMLElement) {
     if (!after) {
       this.outcome.set('loading');
     }
@@ -192,12 +207,16 @@ export class FinanceAttentionPageComponent {
         return;
       }
 
+      const shown = after ? this.items().length : 0;
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
+      if (after) this.manageFocus(trigger, { kind: 'row', index: shown });
+      else if (trigger) this.manageFocus(trigger, { kind: 'results' });
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+        if (after || trigger) this.manageFocus(trigger, { kind: 'retry' });
       }
     } finally {
       if (after && generation === this.generation) {
@@ -206,6 +225,17 @@ export class FinanceAttentionPageComponent {
 
       done();
     }
+  }
+
+  private manageFocus(
+    trigger: HTMLElement | undefined,
+    target: { readonly kind: 'row'; readonly index: number } | { readonly kind: 'retry' } | { readonly kind: 'results' },
+  ) {
+    restoreAttentionFocus(this.host.nativeElement, this.injector, trigger, {
+      row: '[data-testid="attention-row"]',
+      retry: '[data-testid="attention-retry"]',
+      resultCount: '[data-testid="attention-result-count"]',
+    }, target);
   }
 
   private refuse(status: number) {

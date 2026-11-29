@@ -1,33 +1,33 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider console
+      <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
     <p class="ib-eyebrow">Finance Reconciliation</p>
-    <h1 class="ib-page-title">Review payment funds</h1>
-    <p class="ib-subtitle">Inspect gateway and manual receipt discrepancies and record auditable finance dispositions.</p>
+    <h1 class="ib-page-title">{{ 'resolution.paymentReview.title' | transloco }}</h1>
+    <p class="ib-subtitle">{{ 'resolution.paymentReview.subtitle' | transloco }}</p>
   </header>
 
   @if (!allowed()) {
     <section class="ib-panel">
-      <p class="ib-error-banner">Billing access is required to review payment evidence.</p>
+      <p class="ib-error-banner" role="alert">{{ 'resolution.paymentReview.denied' | transloco }}</p>
     </section>
   } @else {
     <form class="ib-panel" (submit)="search($event, accountInput.value)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="review-account">Billing account ID</label>
+          <label for="review-account">{{ 'resolution.common.accountId' | transloco }}</label>
           <input id="review-account" #accountInput [value]="account()" placeholder="00000000-0000-0000-0000-000000000000" required />
         </div>
-        <button pButton type="submit">Find payment cases</button>
+        <button pButton type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
       </div>
     </form>
 
-    @if (error()) { <p role="alert" class="ib-error-banner">{{ error() }}</p> }
+    @if (errorText()) { <p role="alert" class="ib-error-banner">{{ errorText() }}</p> }
     @if (reauthenticate()) {
       <div class="adm-subcard">
         <a routerLink="/auth/sign-in" [queryParams]="{ reviewAccount: account(), reviewCase: id() || null }">
-          Sign in with MFA
+          {{ 'resolution.common.signInMfa' | transloco }}
         </a>
       </div>
     }
@@ -53,13 +53,13 @@
               </a>
               <p class="adm-panel-sub">
                 <span class="adm-pill" [class.adm-pill--warn]="!item.disposition" [class.adm-pill--success]="!!item.disposition">
-                  {{ item.disposition ? label(item.disposition) : 'Awaiting decision' }}
+                  {{ item.disposition ? label(item.disposition) : ('resolution.paymentReview.awaitingDecision' | transloco) }}
                 </span>
                 · {{ instant(item.observedAt) }}
               </p>
             </article>
           } @empty {
-            @if (!busy() && !error()) { <p class="adm-callout">No payment cases found.</p> }
+            @if (!busy() && !error()) { <p class="adm-callout">{{ 'resolution.paymentReview.empty' | transloco }}</p> }
           }
         </div>
         @if (nextCase()) {
@@ -123,7 +123,7 @@
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="decision-heading">Finance decision</h2>
           </div>
-          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="restore()">Refresh case</button>
+          <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="restore()">{{ 'resolution.paymentReview.refreshCase' | transloco }}</button>
         </div>
 
         @if (view.decision; as decision) {
@@ -131,48 +131,48 @@
           <dl>
             <dt>Operator</dt><dd>{{ decision.adminId }}</dd>
             <dt>Recorded at</dt><dd>{{ instant(decision.decidedAt) }}</dd>
-            <dt>Reason</dt><dd>{{ decision.reason }}</dd>
+            <dt>{{ 'resolution.paymentReview.reasonLabel' | transloco }}</dt><dd>{{ decision.reason }}</dd>
             <dt>Decision evidence</dt><dd>{{ decision.evidence }}</dd>
             @if (decision.termId; as term) { <dt>Fulfilled term</dt><dd>{{ term }}</dd> }
           </dl>
         }
         @if (pending(); as original) {
           <div class="adm-subcard">
-            <p class="adm-callout adm-callout--warn" data-testid="review-operation">Operation <code>{{ original.operationKey }}</code></p>
+            <p class="adm-callout adm-callout--warn" data-testid="review-operation">{{ 'resolution.documents.operation' | transloco }} <code>{{ original.operationKey }}</code></p>
             <div class="adm-actions">
-              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="retry(true)">Check original decision</button>
-              <button pButton type="button" [disabled]="busy()" (click)="retry(false)">Retry original decision</button>
+              <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="retry(true)">{{ 'resolution.paymentReview.checkOriginal' | transloco }}</button>
+              <button pButton type="button" [disabled]="busy()" (click)="retry(false)">{{ 'resolution.paymentReview.retryOriginal' | transloco }}</button>
             </div>
           </div>
         } @else if (!view.decision) {
           @if (view.recoveryBlocker) {
-            <p class="adm-callout adm-callout--warn" data-testid="review-blocker">Recovery pending · {{ label(view.recoveryBlocker) }}</p>
+            <p class="adm-callout adm-callout--warn" data-testid="review-blocker">{{ 'resolution.paymentReview.recoveryPending' | transloco: { blocker: label(view.recoveryBlocker) } }}</p>
           }
           @if (view.recoveryStartsAt && view.recoveryEndsAt) {
             <p class="adm-callout adm-callout--info" data-testid="review-term-preview">Original payment covers {{ instant(view.recoveryStartsAt) }} to {{ instant(view.recoveryEndsAt) }}.</p>
           }
           <form class="ib-form-section" #decisionForm (submit)="submit($event, decisionForm)">
             <div class="adm-field">
-              <label for="review-action">Decision</label>
+              <label for="review-action">{{ 'resolution.paymentReview.decisionLabel' | transloco }}</label>
               <select id="review-action" name="action" required>
-                <option value="" selected disabled>Choose a decision</option>
-                <option value="RecordNoAccessDecision">Record no-access decision</option>
-                <option value="ReferForRefundReview">Refer for refund review</option>
+                <option value="" selected disabled>{{ 'resolution.paymentReview.chooseDecision' | transloco }}</option>
+                <option value="RecordNoAccessDecision">{{ 'resolution.paymentReview.actions.RecordNoAccessDecision' | transloco }}</option>
+                <option value="ReferForRefundReview">{{ 'resolution.paymentReview.actions.ReferForRefundReview' | transloco }}</option>
                 @if (view.recoverySourceHash && !view.shops.nextCursor) {
-                  <option value="RecoverAcceptedTerms">Recover original accepted terms</option>
+                  <option value="RecoverAcceptedTerms">{{ 'resolution.paymentReview.actions.RecoverAcceptedTerms' | transloco }}</option>
                 }
               </select>
             </div>
             <div class="adm-field">
-              <label for="review-reason">Reason</label>
+              <label for="review-reason">{{ 'resolution.paymentReview.reasonLabel' | transloco }}</label>
               <textarea id="review-reason" name="reason" maxlength="400" required></textarea>
             </div>
             <div class="adm-field">
-              <label for="review-evidence">Evidence reference</label>
+              <label for="review-evidence">{{ 'resolution.paymentReview.evidenceLabel' | transloco }}</label>
               <input id="review-evidence" name="evidence" maxlength="400" required />
             </div>
             <div class="adm-actions">
-              <button pButton type="submit" [disabled]="busy() || !ready()">Record finance decision</button>
+              <button pButton type="submit" [disabled]="busy() || !ready()">{{ 'resolution.paymentReview.recordDecision' | transloco }}</button>
             </div>
           </form>
         }

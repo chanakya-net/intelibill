@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PendingTasks,
   computed,
   effect,
@@ -14,10 +16,11 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
+import { restoreAttentionFocus } from './attention-focus';
 import {
   AccessAttentionApi,
   type AccessAttentionAction,
@@ -54,9 +57,11 @@ export class AccessAttentionPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly tasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
-  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
   protected readonly selectedKind = signal<KindOption>('All');
   protected readonly endingWindowInput = signal('');
@@ -105,7 +110,6 @@ export class AccessAttentionPageComponent {
 
   protected onLanguageChange(event: Event) {
     const code = (event.target as HTMLSelectElement).value;
-    this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 
@@ -149,6 +153,10 @@ export class AccessAttentionPageComponent {
     this.load(this.activeFilter() ?? this.draftFilter());
   }
 
+  protected retry(trigger?: HTMLElement) {
+    this.load(this.activeFilter() ?? this.draftFilter(), trigger);
+  }
+
   protected revalidate() {
     if (document.visibilityState !== 'visible' || this.inFlight || !this.mayRead()) {
       return;
@@ -159,7 +167,7 @@ export class AccessAttentionPageComponent {
     }
   }
 
-  protected more() {
+  protected more(trigger?: HTMLElement) {
     const filter = this.activeFilter();
     const after = this.response()?.nextCursor ?? null;
     const generation = this.generation;
@@ -168,7 +176,7 @@ export class AccessAttentionPageComponent {
     }
 
     this.loadingMore.set(true);
-    void this.read(generation, filter, after);
+    void this.read(generation, filter, after, trigger);
   }
 
   protected link(item: AccessAttentionItem) {
@@ -176,11 +184,11 @@ export class AccessAttentionPageComponent {
   }
 
   protected utc(value: string | null) {
-    return formatUtcExact(value);
+    return formatUtcExact(value, this.language());
   }
 
   protected ist(value: string | null) {
-    return formatIstExact(value);
+    return formatIstExact(value, this.language());
   }
 
   protected trackItem(item: AccessAttentionItem) {
@@ -216,7 +224,7 @@ export class AccessAttentionPageComponent {
     };
   }
 
-  private load(filter: AccessAttentionFilter | null) {
+  private load(filter: AccessAttentionFilter | null, trigger?: HTMLElement) {
     const generation = ++this.generation;
     this.clear();
     this.activeFilter.set(filter);
@@ -235,10 +243,10 @@ export class AccessAttentionPageComponent {
       return;
     }
 
-    void this.read(generation, filter, null);
+    void this.read(generation, filter, null, trigger);
   }
 
-  private async read(generation: number, filter: AccessAttentionFilter, after: string | null) {
+  private async read(generation: number, filter: AccessAttentionFilter, after: string | null, trigger?: HTMLElement) {
     if (!after) {
       this.outcome.set('loading');
     }
@@ -251,12 +259,16 @@ export class AccessAttentionPageComponent {
         return;
       }
 
+      const shown = after ? this.items().length : 0;
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
+      if (after) this.manageFocus(trigger, { kind: 'row', index: shown });
+      else if (trigger) this.manageFocus(trigger, { kind: 'results' });
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+        if (after || trigger) this.manageFocus(trigger, { kind: 'retry' });
       }
     } finally {
       if (generation === this.generation) {
@@ -268,6 +280,17 @@ export class AccessAttentionPageComponent {
 
       done();
     }
+  }
+
+  private manageFocus(
+    trigger: HTMLElement | undefined,
+    target: { readonly kind: 'row'; readonly index: number } | { readonly kind: 'retry' } | { readonly kind: 'results' },
+  ) {
+    restoreAttentionFocus(this.host.nativeElement, this.injector, trigger, {
+      row: '[data-testid="access-attention-row"]',
+      retry: '[data-testid="access-attention-retry"]',
+      resultCount: '[data-testid="access-attention-result-count"]',
+    }, target);
   }
 
   private refuse(status: number) {

@@ -3,9 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoTestingModule } from '@ngneat/transloco';
 import { createHash } from 'node:crypto';
 import { BehaviorSubject } from 'rxjs';
 import { expect, vi } from 'vitest';
+import en from '../../../assets/i18n/en-IN.json';
+import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { BillingDocumentPageComponent } from './billing-document-page.component';
 
@@ -131,6 +134,13 @@ export async function open(
     ? { adminId, sessionId, capabilities: grants, settle: settleSpy }
     : { adminId, sessionId, capabilities: grants };
   TestBed.configureTestingModule({
+    imports: [
+      TranslocoTestingModule.forRoot({
+        langs: { 'en-IN': en, 'hi-IN': hi },
+        translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
+        preloadLangs: true,
+      }),
+    ],
     providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },

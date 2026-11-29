@@ -173,7 +173,8 @@
       "reload": "Reload",
       "offlineNeedsUpdate": "Offline billing is on, but this tab still runs an earlier version. Select “Update now” before you go offline."
     },
-    "billingAccounts": "Billing accounts"
+    "billingAccounts": "Billing accounts",
+    "shopStatus": "Shop access status"
   },
   "dashboard": {
     "header": {
@@ -3550,7 +3551,18 @@
           "view": "View payment confirmations",
           "download": "Download payment confirmation",
           "disclaimer": "Verified receipt confirmation; not a tax invoice or merchant sale receipt. Access status is shown separately.",
-          "error": "Could not download the confirmation. Try again."
+          "error": "Could not download the confirmation. Try again.",
+          "loading": "Loading payment confirmations…",
+          "shown": "{{count}} verified payment confirmations shown.",
+          "shownOne": "1 verified payment confirmation shown.",
+          "empty": "No verified payment confirmation is available yet.",
+          "listError": "Could not load payment confirmations. Try again.",
+          "downloadReference": "Download payment confirmation {{reference}}",
+          "downloadStarted": "Download of payment confirmation {{reference}} started.",
+          "sources": {
+            "Online": "Online payment",
+            "Manual": "Manual payment"
+          }
         },
         "title": "Payment",
         "notStarted": "Pay the full amount in one payment to start this package.",

@@ -3,14 +3,20 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { ZonedInstantComponent } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
-import { formatIstExact } from '../accounts/account-status-api.service';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
-  CoverageExceptionApi, normalizeReviewReason, type ApproveCoverageExceptionCommand,
+  CoverageExceptionApi, coverageExceptionErrorKey, normalizeReviewReason, type ApproveCoverageExceptionCommand,
   type CoverageExceptionApproval, type CoverageExceptionPreview, type CoverageExceptionSummary,
 } from './coverage-exception-api.service';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
+import {
+  collectExceptionBlockingCodes, translateExceptionActivation, translateExceptionConsent,
+  translateExceptionDisposition, translateExceptionReason, translateExceptionState,
+} from './coverage-resolution-codes';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RELEASING_CODES = new Set([
@@ -27,15 +33,16 @@ interface RunScope {
 
 @Component({
   selector: 'adm-coverage-exception-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './coverage-exception-page.component.html',
   styleUrl: '../form-page.css',
   styles: `
-    section, dd { overflow-wrap: anywhere; }
+    section, dd, li, p { overflow-wrap: anywhere; }
     textarea { inline-size: 100%; border: 1px solid var(--app-sand-400); border-radius: 0.5rem; padding: 0.5rem; }
     .exc-list { display: grid; gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
     .exc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
     .exc-check { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+    .exc-reasons { margin: 0.4rem 0 0; padding-inline-start: 1.25rem; display: grid; gap: 0.35rem; }
     @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +52,7 @@ export class CoverageExceptionPageComponent {
   private readonly drafts = inject(CoverageExceptionDrafts);
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
+  private readonly transloco = inject(TranslocoService);
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
 
@@ -59,9 +67,13 @@ export class CoverageExceptionPageComponent {
   protected readonly reason = signal('');
   protected readonly confirmed = signal(false);
   protected readonly busy = signal(false);
+  protected readonly language = injectAdminLanguage();
   protected readonly error = signal('');
+  protected readonly errorText = computed(() => {
+    this.language();
+    return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
+  });
   protected readonly reauthenticate = signal(false);
-  protected readonly instant = formatIstExact;
 
   protected readonly canSubmit = computed(() => {
     const p = this.preview();
@@ -88,7 +100,7 @@ export class CoverageExceptionPageComponent {
     event.preventDefault();
     const clean = this.accountInput().trim().toLowerCase();
     if (!UUID_RE.test(clean)) {
-      this.error.set('Enter a valid billing account UUID.');
+      this.error.set('resolution.coverageExceptions.errors.accountInvalid');
       return;
     }
     this.account.set(clean);
@@ -156,16 +168,16 @@ export class CoverageExceptionPageComponent {
     void this.run(acc, id, scope => this.dispatch(scope, command, lookupOnly));
   }
 
-  protected activationLabel(value: string): string {
-    switch (value) {
-      case 'Acknowledged': return 'Acknowledged by merchant service';
-      case 'Applying': return 'Applying (awaiting signed merchant acknowledgement)';
-      case 'Waiting': return 'Waiting for cutover boundary';
-      case 'TermEnded': return 'Window ended';
-      case 'NotApplicable': return 'Not applicable';
-      case 'NeedsReview': return 'Needs review';
-      default: return value;
-    }
+  protected readonly activationLabel = (value: string) => this.localized(translateExceptionActivation, value);
+  protected readonly stateLabel = (value: string) => this.localized(translateExceptionState, value);
+  protected readonly consentLabel = (value: string) => this.localized(translateExceptionConsent, value);
+  protected readonly dispositionLabel = (value: string) => this.localized(translateExceptionDisposition, value);
+  protected readonly reasonLabel = (value: string) => this.localized(translateExceptionReason, value);
+  protected readonly blockingCodes = (preview: CoverageExceptionPreview) => collectExceptionBlockingCodes(preview);
+
+  private localized(translator: (transloco: TranslocoService, value: string) => string, value: string): string {
+    this.language();
+    return translator(this.transloco, value);
   }
 
   private init(rawAccount: string, rawException: string) {
@@ -274,30 +286,7 @@ export class CoverageExceptionPageComponent {
     }
     if (!scope.current()) return;
     this.reauthenticate.set(code === 'Coverage.ExceptionRecentMfaRequired');
-    this.error.set(this.messageFor(code, !!this.pending()));
-  }
-
-  private messageFor(code: string | null, hasPending: boolean): string {
-    switch (code) {
-      case 'Coverage.ExceptionRecentMfaRequired':
-        return 'Recent MFA verification is required before approving or checking this exception. Your original operation key is preserved.';
-      case 'Coverage.ExceptionAccessDenied':
-        return 'Only a Licensing Manager can review or approve early coverage-replacement exceptions.';
-      case 'Coverage.ExceptionChanged':
-        return 'The exception, consents, or account state changed since preview. Refresh and review again.';
-      case 'Coverage.ExceptionConsentsRequired':
-        return 'This exception is no longer ready for approval. Review the current consent and permit status.';
-      case 'Coverage.ExceptionPayloadMismatch':
-        return 'This operation key was already used with different approval details.';
-      case 'Coverage.ExceptionNotFound':
-        return hasPending
-          ? 'No saved approval was found for this key yet. Your original key is kept so you can retry safely.'
-          : 'No matching coverage-replacement exception was found for this account.';
-      default:
-        return hasPending
-          ? 'The approval outcome is unknown. Check the saved approval or retry using the preserved original key.'
-          : 'Coverage-replacement review is temporarily unavailable. Try again.';
-    }
+    this.error.set(coverageExceptionErrorKey(code, !!this.pending()));
   }
 
   private draftScope(scope: RunScope) {
