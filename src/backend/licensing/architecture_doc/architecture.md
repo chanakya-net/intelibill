@@ -107,7 +107,9 @@ persisted administrator, grant and (where required) recent MFA inside the transa
   `/api/admin/sessions` lists and revokes device sessions; `/api/admin/auth/sign-out` ends the current one.
 - **Recovery**: anonymous `/api/admin/auth/recovery/{code,reset,continue}` plus a reviewed reset at
   `/api/admin/recovery/resets` behind the `ProviderRecoveryReview` policy
-  ([licensing-admin-recovery](../../../../docs/licensing-admin-recovery.md)).
+  ([licensing-admin-recovery](../../../../docs/licensing-admin-recovery.md)). Once an administrator has a
+  recovery record, only recovery issues their enrollment credential: bootstrap resume refuses them under
+  the administrator row lock (`BootstrapStore.LockPendingOwnerAsync`).
 - **Capabilities**: `AdminCapability` flags `Support`, `Billing`, `LicensingManager`,
   `SecurityAdministrator`, `PlatformOwner`, managed through `/api/admin/users`. `PlatformOwner` additionally
   yields the `admin.access.manage`, `admin.invitations.manage`, `admin.audit.identity.read` and
@@ -129,6 +131,13 @@ Billing accounts with `Owner` and `Manager` members, manager invitations, manage
 transfer. Shops are affiliated to an account after the shop owner's decision arrives from the merchant
 API. Coverage operations assign unused slots, schedule replacements, request and review replacement
 exceptions, and transfer coverage between accounts (customer request, shop consents, provider approval).
+
+Membership rules run in C# under the billing-account lock (`BillingAccountLock`): an account is created
+with its only owner in one transaction (`BillingAccount.Create`, `BillingAccountStore`), removal refuses
+the owner, and ownership transfer commits only when the owner change succeeds; the unique index
+`ux_billing_account_members_active_owner` keeps at most one active owner. Invitation acceptance moves the
+invitation from revision 1 to 2 and writes the manager row it names from the same values. Every entitlement
+head writer advances `revision = revision + 1` in one statement.
 
 ### Catalogue (`Catalogue`)
 
@@ -184,7 +193,9 @@ consent, and reviewed reopening.
   `manual_receipt_term_fulfilled`).
 - **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway.
 - **Billing documents**: PDF upload, validation (`Application/Documents/Pdf*.cs`), supersession and
-  download.
+  download. A superseding version names a predecessor of the same account, order, document and kind, one
+  version lower (foreign key `billing_document_predecessor_fkey` over the generated
+  `supersedes_version_number`).
 
 ### Offline device observations (`Entitlements`, `Coverage/DevicePermitStatus.cs`)
 
