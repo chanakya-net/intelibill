@@ -49,7 +49,8 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
             if (await store.HasConflictingPaidCoverageAsync(account, source.OrderShopIds(quote.Replacement),
                     request.TermId, quote.PreviewStartsAt, quote.PreviewEndsAt, token))
                 return CheckoutOrderErrors.Invalid;
-            await store.SaveAsync(quote, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            if (!await store.SaveAsync(quote, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+                return CheckoutOrderErrors.Changed;
             return new CheckoutQuoteCreation(quote, true);
         }, ct);
 

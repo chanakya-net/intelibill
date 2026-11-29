@@ -229,7 +229,7 @@ public sealed partial class P0612Tests
             throw new NotSupportedException();
         public Task<CheckoutSource?> SourceAsync(Guid account, Guid? term, Guid[] requested, CancellationToken ct) =>
             throw new NotSupportedException();
-        public Task SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash,
+        public Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash,
             Guid replay, CancellationToken ct) => throw new NotSupportedException();
         public Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct) =>
             throw new NotSupportedException();
