@@ -1,11 +1,10 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="close()"
-  [modal]="true"
-  [style]="{ width: '92vw', maxWidth: '520px' }"
-  [draggable]="false"
-  [resizable]="false"
-  [header]="'sales.returns.void.title' | transloco"
+<ib-dialog
+  [open]="visible"
+  [title]="'sales.returns.void.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="sm"
+  [busy]="isSubmitting()"
+  (closed)="close()"
 >
   @if (saleReturn) {
     <div [attr.inert]="tillLocked() ? '' : null" class="void-dialog-body">
@@ -43,7 +42,7 @@
     </div>
   }
 
-  <ng-template pTemplate="footer">
+  <ng-container ibDialogFooter>
     <div class="void-dialog-footer">
       <button
         type="button"
@@ -60,7 +59,7 @@
         {{ 'common.cancel' | transloco }}
       </button>
     </div>
-  </ng-template>
+  </ng-container>
 
   <app-till-pending-actions
     (lockedChange)="tillLocked.set($event)"
@@ -68,4 +67,4 @@
     [target]="saleReturnInput()?.saleReturnId ?? ''"
   />
   <app-till-posting-fields [disabled]="tillLocked()" [evidence]="true" direction="MoneyReceived" />
-</p-dialog>
+</ib-dialog>

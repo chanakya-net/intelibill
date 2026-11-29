@@ -54,15 +54,6 @@
   pointer-events: none;
 }
 
-:host ::ng-deep .suppliers-status-select {
-  width: 100%;
-  min-height: var(--ib-touch-min);
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface);
-  color: var(--ib-ink);
-}
-
 @media (max-width: 768px) {
   :host {
     width: 100%;

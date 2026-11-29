@@ -14,6 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   IbButtonDirective,
+  IbConfirmService,
   IbKbdComponent,
   IbShortcutRegistryService,
   IbTagComponent,
@@ -31,9 +32,6 @@ import {
   LucideTrash,
   LucideX,
 } from '@lucide/angular';
-import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
 
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
@@ -72,14 +70,11 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     LucideSend,
     LucideTrash,
     LucideX,
-    TableModule,
-    ConfirmDialogModule,
     DefinitionAccessNoticeComponent,
     ReceivePurchaseOrderDialogComponent,
     PurchaseOrderReceiptHistoryComponent,
     PurchaseOrderBuilderPageComponent,
   ],
-  providers: [ConfirmationService],
   templateUrl: './purchase-order-detail-page.component.html',
   styleUrl: './purchase-order-detail-page.component.scss',
 })
@@ -91,7 +86,7 @@ export class PurchaseOrderDetailPageComponent implements OnInit, OnDestroy {
   protected readonly receivingAccess = new PurchaseReceivingAccess();
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly confirmationService = inject(ConfirmationService);
+  private readonly confirmService = inject(IbConfirmService);
   private readonly translocoService = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
@@ -215,15 +210,20 @@ export class PurchaseOrderDetailPageComponent implements OnInit, OnDestroy {
   }
 
   protected deleteDraft(purchaseOrderId: string): void {
-    this.confirmationService.confirm({
-      message: this.translocoService.translate('purchaseOrders.dialog.deleteDraftBody'),
-      header: this.translocoService.translate('purchaseOrders.dialog.deleteDraftTitle'),
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-secondary p-button-text',
-      accept: () => {
-        this.facade.deleteDraft(purchaseOrderId);
-      },
-    });
+    void this.confirmService
+      .confirm({
+        title: this.translocoService.translate('purchaseOrders.dialog.deleteDraftTitle'),
+        message: this.translocoService.translate('purchaseOrders.dialog.deleteDraftBody'),
+        confirmLabel: this.translocoService.translate('purchaseOrders.actions.confirmDelete'),
+        cancelLabel: this.translocoService.translate('common.cancel'),
+        closeLabel: this.translocoService.translate('common.close'),
+        tone: 'danger',
+      })
+      .then((confirmed) => {
+        if (confirmed) {
+          this.facade.deleteDraft(purchaseOrderId);
+        }
+      });
   }
 
   protected cancelOrder(purchaseOrderId: string): void {

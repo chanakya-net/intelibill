@@ -25,6 +25,7 @@ import {
   IbButtonDirective,
   IbKbdComponent,
   IbPageHeaderComponent,
+  IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
   type IbTagTone,
@@ -42,10 +43,6 @@ import {
   LucideWifiOff,
   LucideX,
 } from '@lucide/angular';
-import { PaginatorModule, PaginatorState } from 'primeng/paginator';
-import { SelectModule } from 'primeng/select';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { SkeletonModule } from 'primeng/skeleton';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
@@ -150,6 +147,7 @@ interface ConsoleMessage {
     IbButtonDirective,
     IbKbdComponent,
     IbPageHeaderComponent,
+    IbPaginationComponent,
     IbTagComponent,
     LucideAlertTriangle,
     LucideArrowRight,
@@ -161,10 +159,6 @@ interface ConsoleMessage {
     LucideUpload,
     LucideWifiOff,
     LucideX,
-    PaginatorModule,
-    SelectModule,
-    SelectButtonModule,
-    SkeletonModule,
     TranslocoPipe,
   ],
   templateUrl: './offline-reconciliation-page.component.html',
@@ -453,9 +447,9 @@ export class OfflineReconciliationPageComponent {
     this.loadCases();
   }
 
-  onPageChange(event: PaginatorState): void {
+  onPageChange(nextPage: number): void {
     if (this.isOffline()) return;
-    this.page.set((event.page ?? 0) + 1);
+    this.page.set(Math.max(1, nextPage));
     this.loadCases();
   }
 

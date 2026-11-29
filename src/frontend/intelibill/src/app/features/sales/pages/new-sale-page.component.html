@@ -228,13 +228,16 @@
             }})
           </h2>
 
-          <p-button
-            [label]="'common.clear' | transloco"
-            severity="secondary"
-            [text]="true"
+          <button
+            type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
             [disabled]="vm.cart().length === 0 && vm.serviceCart().length === 0"
             (click)="onClearCart()"
-          />
+          >
+            {{ 'common.clear' | transloco }}
+          </button>
         </div>
 
         @if (vm.productLookupError(); as lookupError) {
@@ -313,9 +316,6 @@
           [dueAmount]="vm.paymentForm.controls.dueAmount.value"
           [isOfflineMode]="vm.isOfflineMode()"
           [totalAmount]="vm.totalAmount()"
-          [currencyInputPt]="vm.currencyInputPt"
-          [currencyGroupPt]="vm.currencyGroupPt"
-          [currencyAddonPt]="vm.currencyAddonPt"
           [canUseCredit]="vm.canUseCredit()"
           [showDueAmount]="vm.canUseCredit()"
           [dueAmountDisabled]="!vm.isOfflineMode() && !vm.canUseCredit()"

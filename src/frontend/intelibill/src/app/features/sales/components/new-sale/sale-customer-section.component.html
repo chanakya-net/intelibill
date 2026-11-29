@@ -6,18 +6,43 @@
       </label>
       <ib-kbd keys="F4" />
     </div>
-    <p-autocomplete
-      [inputId]="controlPrefix + '-name'"
-      [formControl]="customerNameControl"
-      [suggestions]="customerNameSuggestions"
-      (completeMethod)="onCustomerNameSearch($event)"
-      (onSelect)="onCustomerSelect($event.value)"
-      [placeholder]="'sales.newSale.walkIn' | transloco"
-      [delay]="0"
-      [maxlength]="200"
-      appendTo="body"
-      [fluid]="true"
-    />
+    <div class="customer-combobox">
+      <input
+        type="text"
+        class="ib-input"
+        [id]="controlPrefix + '-name'"
+        [formControl]="customerNameControl"
+        [placeholder]="'sales.newSale.walkIn' | transloco"
+        [maxlength]="200"
+        autocomplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="isPanelVisible ? 'true' : 'false'"
+        [attr.aria-controls]="listboxId"
+        [attr.aria-activedescendant]="activeOptionId()"
+        (input)="onCustomerInput($event)"
+        (keydown)="onCustomerKeydown($event)"
+        (blur)="onCustomerBlur()"
+      />
+      @if (isPanelVisible) {
+        <div [id]="listboxId" role="listbox" class="customer-combobox__panel">
+          @for (suggestion of customerNameSuggestions; track suggestion; let i = $index) {
+            <button
+              type="button"
+              role="option"
+              [id]="optionId(i)"
+              class="customer-combobox__option"
+              [class.customer-combobox__option--active]="activeIndex() === i"
+              [attr.aria-selected]="activeIndex() === i ? 'true' : 'false'"
+              (mousedown)="$event.preventDefault()"
+              (click)="onCustomerSelect(suggestion)"
+            >
+              {{ suggestion }}
+            </button>
+          }
+        </div>
+      }
+    </div>
   </div>
 
   <div class="ib-field customer-field">

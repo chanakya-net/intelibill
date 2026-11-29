@@ -13,8 +13,6 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideTag } from '@lucide/angular';
-import { DatePickerModule } from 'primeng/datepicker';
-import { SelectModule } from 'primeng/select';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { DiscountRuleType } from '../../services/discount.service';
@@ -55,7 +53,7 @@ const createDefaultConditions = (): DiscountConditions => ({
 @Component({
   selector: 'app-discount-conditions-form',
   standalone: true,
-  imports: [ReactiveFormsModule, TranslocoPipe, DatePickerModule, SelectModule, LucideTag],
+  imports: [ReactiveFormsModule, TranslocoPipe, LucideTag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discount-conditions-form.component.html',
   styleUrl: './discount-conditions-form.component.scss',
@@ -144,6 +142,16 @@ export class DiscountConditionsFormComponent {
   isControlInvalid(control: keyof typeof this.form.controls): boolean {
     const field = this.form.controls[control];
     return field.touched && field.invalid;
+  }
+
+  dateTimeInputValue(control: 'startsAt' | 'endsAt'): string {
+    return this.formatDateTimeInput(this.form.controls[control].value);
+  }
+
+  onDateTimeInput(control: 'startsAt' | 'endsAt', event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.form.controls[control].setValue(this.parseDateTimeInput(raw));
+    this.form.controls[control].markAsDirty();
   }
 
   private applyInitialConditions(next: DiscountConditions): void {

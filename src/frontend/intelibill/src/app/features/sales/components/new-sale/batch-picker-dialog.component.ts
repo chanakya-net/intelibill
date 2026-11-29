@@ -7,12 +7,10 @@ import {
   Output,
   viewChild,
 } from '@angular/core';
-import { IbButtonDirective, IbTagComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideShoppingCart } from '@lucide/angular';
-import { DialogModule } from 'primeng/dialog';
 
-import { DialogFocusDirective } from '../../../../shared/accessibility/dialog-focus';
 import { LocaleBusinessDatePipe } from '../../../../shared/pipes/locale-business-date.pipe';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
@@ -22,6 +20,7 @@ import type {
   SellableGoodsDto,
   SellableServiceDto,
 } from '../../../sales/services/sale.models';
+import { SalesDialogFocusDirective } from '../../utils/sales-dialog-focus.directive';
 
 let batchPickerSequence = 0;
 
@@ -31,14 +30,14 @@ let batchPickerSequence = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DialogFocusDirective,
-    DialogModule,
     IbButtonDirective,
+    IbDialogComponent,
     IbTagComponent,
     LocaleBusinessDatePipe,
     LocaleMoneyPipe,
     LucideShoppingCart,
     QuantityFieldComponent,
+    SalesDialogFocusDirective,
     TranslocoPipe,
   ],
   templateUrl: './batch-picker-dialog.component.html',

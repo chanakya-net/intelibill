@@ -225,7 +225,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(reconciliation.listCases).toHaveBeenCalledWith('resolved', 1, 20);
     expect(el().querySelector('.case-row')?.textContent).toContain('INV-009');
 
-    component.onPageChange({ page: 1, first: 20, rows: 20 });
+    component.onPageChange(2);
     await settle();
     expect(reconciliation.listCases).toHaveBeenLastCalledWith('resolved', 2, 20);
 

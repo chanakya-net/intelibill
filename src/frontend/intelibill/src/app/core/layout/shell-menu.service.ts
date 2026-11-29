@@ -28,7 +28,14 @@ import {
   LucideWrench,
   type LucideIconData,
 } from '@lucide/angular';
-import type { MenuItem } from 'primeng/api';
+export interface ShellMenuItem {
+  label?: string;
+  icon?: string;
+  routerLink?: string[];
+  disabled?: boolean;
+  items?: ShellMenuItem[];
+  command?: (event?: unknown) => void;
+}
 
 import {
   NATIVE_LANGUAGE_NAMES,
@@ -130,9 +137,9 @@ export class ShellMenuService {
     return groups;
   });
 
-  readonly mainMenuItems = computed<MenuItem[]>(() => {
+  readonly mainMenuItems = computed<ShellMenuItem[]>(() => {
     this.currentLanguage();
-    const items: MenuItem[] = [
+    const items: ShellMenuItem[] = [
       this.menuLink('shell.dashboard', 'pi pi-home', '/dashboard'),
     ];
     const inventoryItems = this.inventoryMenuItems();
@@ -159,12 +166,12 @@ export class ShellMenuService {
     return items;
   });
 
-  readonly inventoryMenuItems = computed<MenuItem[]>(() => {
+  readonly inventoryMenuItems = computed<ShellMenuItem[]>(() => {
     this.currentLanguage();
     if (!this.permissions.canViewInventory()) {
       return [];
     }
-    const items: MenuItem[] = [];
+    const items: ShellMenuItem[] = [];
     if (this.permissions.isOwnerOrManagerOfActiveShop()) {
       items.push(
         this.menuLink('shell.addNewProduct', 'pi pi-plus-circle', '/inventory'),
@@ -269,9 +276,9 @@ export class ShellMenuService {
     return list;
   }
 
-  profileMenuItems(actions: ShellProfileCallbacks): MenuItem[] {
+  profileMenuItems(actions: ShellProfileCallbacks): ShellMenuItem[] {
     const currentLanguage = this.localizationService.currentLanguage();
-    const mapped: MenuItem[] = this.profileActions(actions)
+    const mapped: ShellMenuItem[] = this.profileActions(actions)
       .filter((item) => item.id !== 'logout')
       .map((item) => ({ label: item.label, command: () => item.run() }));
 
@@ -468,8 +475,8 @@ export class ShellMenuService {
     return items;
   }
 
-  private supplierMenuItems(): MenuItem[] {
-    const items: MenuItem[] = [];
+  private supplierMenuItems(): ShellMenuItem[] {
+    const items: ShellMenuItem[] = [];
     if (this.permissions.canManageSuppliers()) {
       items.push(this.menuLink('suppliers.supplierDirectory', 'pi pi-truck', '/suppliers'));
     }
@@ -479,11 +486,11 @@ export class ShellMenuService {
     return items;
   }
 
-  private salesMenuItems(): MenuItem[] {
+  private salesMenuItems(): ShellMenuItem[] {
     if (!this.permissions.canManageSales()) {
       return [];
     }
-    const items: MenuItem[] = [
+    const items: ShellMenuItem[] = [
       this.menuLink('shell.newSale', 'pi pi-plus-circle', '/sales/new'),
       this.menuLink('shell.salesHistory', 'pi pi-list', '/sales'),
       this.menuLink('shell.creditNotes', 'pi pi-file-edit', '/sales/credit-notes'),
@@ -495,7 +502,7 @@ export class ShellMenuService {
     return items;
   }
 
-  private menuLink(labelKey: string, icon: string, route: string): MenuItem {
+  private menuLink(labelKey: string, icon: string, route: string): ShellMenuItem {
     return {
       label: this.t(labelKey),
       icon,

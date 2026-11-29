@@ -29,19 +29,44 @@
 
     <form class="po-builder__form" [formGroup]="form">
       <div class="ib-field">
-        <label class="ib-label">{{ 'purchaseOrders.builder.supplier' | transloco }}</label>
-        <p-autocomplete
-          formControlName="supplierName"
-          [invalid]="!!fieldError('supplierName')"
-          [pt]="fieldInputPt('supplierName')"
-          [suggestions]="supplierNameSuggestions()"
-          (completeMethod)="onSupplierSearch($event)"
-          (onSelect)="onSupplierSelected($event.value)"
-          [delay]="0"
-          [maxlength]="200"
-          appendTo="body"
-          [fluid]="true"
-        ></p-autocomplete>
+        <label class="ib-label" for="po-builder-supplier">{{ 'purchaseOrders.builder.supplier' | transloco }}</label>
+        <div class="po-builder__combobox">
+          <input
+            id="po-builder-supplier"
+            type="text"
+            class="ib-input"
+            formControlName="supplierName"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="supplierSuggestionsOpen() && supplierNameSuggestions().length > 0"
+            aria-controls="po-builder-supplier-listbox"
+            maxlength="200"
+            [attr.aria-invalid]="fieldError('supplierName') ? 'true' : null"
+            [attr.aria-describedby]="fieldError('supplierName') ? 'po-builder-supplierName-error' : null"
+            (input)="onSupplierInput($event)"
+            (focus)="onSupplierFocus()"
+            (blur)="onSupplierBlur()"
+            (keydown)="onSupplierKeydown($event)"
+          />
+          @if (supplierSuggestionsOpen() && supplierNameSuggestions().length > 0) {
+            <ul id="po-builder-supplier-listbox" class="po-builder__suggestions" role="listbox">
+              @for (suggestion of supplierNameSuggestions(); track suggestion) {
+                <li role="option" [attr.aria-selected]="activeSupplierIndex() === $index">
+                  <button
+                    type="button"
+                    class="po-builder__suggestion"
+                    [class.po-builder__suggestion--active]="activeSupplierIndex() === $index"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onSupplierSelected(suggestion)"
+                  >
+                    {{ suggestion }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
         <p class="ib-field__hint">{{ 'partyDirectory.searchHint' | transloco }}</p>
         @if (supplierSearchLoading()) {
           <p class="ib-field__hint" role="status">{{ 'common.loading' | transloco }}</p>
@@ -52,36 +77,37 @@
       </div>
 
       <div class="ib-field">
-        <label class="ib-label">{{ 'purchaseOrders.builder.orderDate' | transloco }}</label>
-        <p-datepicker
-          ngSkipHydration
-          formControlName="orderDate"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          appendTo="body"
-          [fluid]="true"
-        ></p-datepicker>
-      </div>
-
-      <div class="ib-field">
-        <label class="ib-label">{{ 'purchaseOrders.builder.expectedDeliveryDate' | transloco }}</label>
-        <p-datepicker
-          ngSkipHydration
-          formControlName="expectedDeliveryDate"
-          [invalid]="!!fieldError('expectedDeliveryDate')"
-          [pt]="fieldInputPt('expectedDeliveryDate')"
-          dateFormat="dd/mm/yy"
-          [showIcon]="true"
-          [showButtonBar]="true"
-          appendTo="body"
-          [fluid]="true"
-        ></p-datepicker>
-      </div>
-
-      <div class="ib-field">
-        <label class="ib-label">{{ 'purchaseOrders.builder.supplierReferenceNumber' | transloco }}</label>
+        <label class="ib-label" for="po-builder-order-date">{{ 'purchaseOrders.builder.orderDate' | transloco }}</label>
         <input
+          id="po-builder-order-date"
+          type="date"
+          class="ib-input"
+          formControlName="orderDate"
+        />
+      </div>
+
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-expected-date">
+          {{ 'purchaseOrders.builder.expectedDeliveryDate' | transloco }}
+        </label>
+        <input
+          id="po-builder-expected-date"
+          type="date"
+          class="ib-input"
+          formControlName="expectedDeliveryDate"
+          [attr.aria-invalid]="fieldError('expectedDeliveryDate') ? 'true' : null"
+          [attr.aria-describedby]="
+            fieldError('expectedDeliveryDate') ? 'po-builder-expectedDeliveryDate-error' : null
+          "
+        />
+      </div>
+
+      <div class="ib-field">
+        <label class="ib-label" for="po-builder-supplier-ref">
+          {{ 'purchaseOrders.builder.supplierReferenceNumber' | transloco }}
+        </label>
+        <input
+          id="po-builder-supplier-ref"
           type="text"
           class="ib-input"
           formControlName="supplierReferenceNumber"
@@ -93,8 +119,8 @@
       </div>
 
       <div class="ib-field po-builder__notes">
-        <label class="ib-label">{{ 'purchaseOrders.builder.notes' | transloco }}</label>
-        <textarea pTextarea class="ib-textarea" rows="3" formControlName="notes"></textarea>
+        <label class="ib-label" for="po-builder-notes">{{ 'purchaseOrders.builder.notes' | transloco }}</label>
+        <textarea id="po-builder-notes" class="ib-textarea" rows="3" formControlName="notes"></textarea>
       </div>
 
       @for (error of localizedError()?.fieldErrors ?? []; track error.field) {

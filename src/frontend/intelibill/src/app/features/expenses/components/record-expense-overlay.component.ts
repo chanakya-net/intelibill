@@ -14,21 +14,11 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck } from '@lucide/angular';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { SelectModule } from 'primeng/select';
 import { filter, take } from 'rxjs/operators';
 
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
-import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
+import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../../tills/components/till-posting-fields.component';
@@ -36,24 +26,15 @@ import { ExpenseCategoryDto } from '../services/expense-category.service';
 import { EXPENSE_TREATMENT_CHOICES, type ExpenseTreatment } from '../services/expense.service';
 import { ExpensesFacade } from '../state/expenses.facade';
 
-type PassThroughInput = Record<string, unknown> & {
-  pcInputText?: { root?: Record<string, unknown> };
-};
-
 @Component({
   selector: 'app-record-expense-overlay',
   standalone: true,
   imports: [
-    DatePickerModule,
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
     LucideCheck,
     ReactiveFormsModule,
-    SelectModule,
     TillPendingActionsComponent,
     TillPostingFieldsComponent,
     TranslocoPipe,
@@ -70,10 +51,6 @@ export class RecordExpenseOverlayComponent implements OnInit {
   private readonly intentId = crypto.randomUUID();
   readonly treatment = signal<ExpenseTreatment>('Unclassified');
   readonly treatmentChoices = EXPENSE_TREATMENT_CHOICES;
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
 
   readonly categories = toSignal(this.expensesFacade.categories$, {
     initialValue: [] as readonly ExpenseCategoryDto[],
@@ -154,22 +131,20 @@ export class RecordExpenseOverlayComponent implements OnInit {
     );
   }
 
-  controlInputPt(
-    field: string,
-    localId?: string,
-    base: PassThroughInput = {},
-  ): Record<string, unknown> {
-    return {
-      ...base,
-      pcInputText: {
-        ...base.pcInputText,
-        root: {
-          ...base.pcInputText?.root,
-          'aria-invalid': this.controlInvalid(field) ? 'true' : undefined,
-          'aria-describedby': this.controlDescriptions(field, localId),
-        },
-      },
-    };
+  expenseDateInputValue(): string {
+    const value = this.form.controls.expenseDate.value as Date | string | null;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return formatLocalIsoDate(value);
+    }
+    return typeof value === 'string' ? value : '';
+  }
+
+  onExpenseDateInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement).value;
+    this.form.controls.expenseDate.setValue(
+      raw ? parseDateOnlyAsLocalDate(raw) : (null as unknown as Date),
+    );
+    this.form.controls.expenseDate.markAsDirty();
   }
 
   onTillLocked(locked: boolean): void {

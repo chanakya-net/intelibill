@@ -16,67 +16,60 @@
   margin: 0;
 }
 
-.po-line-form .p-autocomplete,
-.po-line-form .p-inputnumber {
-  width: 100%;
-  max-width: 100%;
+.po-line-form__combobox {
+  position: relative;
   min-width: 0;
-  box-sizing: border-box;
 }
 
-.po-line-form .p-autocomplete-input,
-.po-line-form .p-inputnumber-input {
-  width: 100%;
-  min-height: var(--ib-touch-min);
+.po-line-form__suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 40;
+  max-height: 13rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
   border: 1px solid var(--ib-border-strong);
   border-radius: var(--ib-radius-md);
   background: var(--ib-surface);
-  color: var(--ib-ink);
-  padding: 0.5rem 0.75rem;
-  font-variant-numeric: tabular-nums;
+  box-shadow: var(--ib-shadow-md);
 }
 
-.po-line-form .p-autocomplete-input:enabled:focus,
-.po-line-form .p-inputnumber-input:enabled:focus {
-  border-color: var(--ib-primary);
-  box-shadow: 0 0 0 3px var(--ib-ring);
-  outline: 0;
-}
-
-.po-line-form .po-line-form__qty-input.p-inputnumber {
-  display: flex;
+.po-line-form__suggestion {
+  display: block;
   width: 100%;
-  max-width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-ink);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
 }
 
-.po-line-form .po-line-form__qty-input .p-inputnumber-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 1%;
-  border-radius: 0;
+.po-line-form__suggestion:hover,
+.po-line-form__suggestion--active {
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.po-line-form__qty-input {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.po-line-form__qty-field {
   text-align: center;
   padding-inline: 0.35rem;
 }
 
-.po-line-form .po-line-form__qty-input .p-inputnumber-button {
-  flex: 0 0 2.5rem;
-  width: 2.5rem;
-  min-height: var(--ib-touch-min);
-  border-color: var(--ib-border-strong);
-  background: var(--ib-surface-2);
-  color: var(--ib-ink);
-}
-
-.po-line-form .po-line-form__qty-input .p-inputnumber-decrement-button {
-  border-start-start-radius: var(--ib-radius-md);
-  border-end-start-radius: var(--ib-radius-md);
-  border-inline-end: 0;
-}
-
-.po-line-form .po-line-form__qty-input .p-inputnumber-increment-button {
-  border-start-end-radius: var(--ib-radius-md);
-  border-end-end-radius: var(--ib-radius-md);
-  border-inline-start: 0;
+.po-line-form__qty-btn {
+  flex-shrink: 0;
 }
 
 @media (max-width: 760px) {

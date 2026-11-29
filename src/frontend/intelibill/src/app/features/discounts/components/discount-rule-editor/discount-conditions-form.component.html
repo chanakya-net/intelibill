@@ -5,25 +5,16 @@
     <div class="ib-form-grid">
       <div class="ib-field">
         <label for="discount-rule-type">{{ 'discounts.editor.fields.ruleType' | transloco }}</label>
-        <p-select
-          inputId="discount-rule-type"
-          [options]="ruleTypeOptions()"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body"
+        <select
+          id="discount-rule-type"
+          class="ib-select"
           formControlName="ruleType"
-          [ariaLabel]="'discounts.editor.fields.ruleType' | transloco"
-          styleClass="editor-control"
+          [attr.aria-label]="'discounts.editor.fields.ruleType' | transloco"
         >
-          <ng-template pTemplate="selectedItem" let-option>
-            @if (option) {
-              {{ option.label }}
-            }
-          </ng-template>
-          <ng-template pTemplate="item" let-option>
-            {{ option.label }}
-          </ng-template>
-        </p-select>
+          @for (option of ruleTypeOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
       <div class="ib-field">
@@ -107,37 +98,29 @@
 
       <div class="ib-field">
         <label for="discount-rule-starts-at">{{ 'discounts.editor.fields.startsAt' | transloco }}</label>
-        <p-datepicker
-          ngSkipHydration
-          inputId="discount-rule-starts-at"
-          formControlName="startsAt"
-          dateFormat="dd/mm/yy"
-          [showTime]="true"
-          hourFormat="24"
-          [showIcon]="true"
-          iconDisplay="input"
-          appendTo="body"
-          [fluid]="true"
-          styleClass="editor-control"
-          [maxDate]="form.controls.endsAt.value ?? undefined"
+        <input
+          id="discount-rule-starts-at"
+          type="datetime-local"
+          class="ib-input ib-num"
+          [value]="dateTimeInputValue('startsAt')"
+          [attr.max]="dateTimeInputValue('endsAt') || null"
+          [disabled]="form.controls.startsAt.disabled"
+          (input)="onDateTimeInput('startsAt', $event)"
+          (blur)="form.controls.startsAt.markAsTouched()"
         />
       </div>
 
       <div class="ib-field">
         <label for="discount-rule-ends-at">{{ 'discounts.editor.fields.endsAt' | transloco }}</label>
-        <p-datepicker
-          ngSkipHydration
-          inputId="discount-rule-ends-at"
-          formControlName="endsAt"
-          dateFormat="dd/mm/yy"
-          [showTime]="true"
-          hourFormat="24"
-          [showIcon]="true"
-          iconDisplay="input"
-          appendTo="body"
-          [fluid]="true"
-          styleClass="editor-control"
-          [minDate]="form.controls.startsAt.value ?? undefined"
+        <input
+          id="discount-rule-ends-at"
+          type="datetime-local"
+          class="ib-input ib-num"
+          [value]="dateTimeInputValue('endsAt')"
+          [attr.min]="dateTimeInputValue('startsAt') || null"
+          [disabled]="form.controls.endsAt.disabled"
+          (input)="onDateTimeInput('endsAt', $event)"
+          (blur)="form.controls.endsAt.markAsTouched()"
         />
       </div>
     </div>

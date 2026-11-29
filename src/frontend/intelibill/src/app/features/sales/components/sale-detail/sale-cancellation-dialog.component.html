@@ -1,11 +1,11 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="close()"
-  [modal]="true"
-  [style]="{ width: 'min(94vw, 760px)' }"
-  [header]="'sales.cancellation.title' | transloco"
-  [draggable]="false"
-  [resizable]="false"
+<ib-dialog
+  [open]="visible"
+  [title]="'sales.cancellation.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  [showFooter]="false"
+  [busy]="busy()"
+  (closed)="close()"
 >
   <div class="cancel-dialog" data-testid="sale-cancellation-dialog">
     @if (error() && (error() !== 'sales.cancellation.unknown' || !record()?.pending)) {
@@ -181,4 +181,4 @@
   @if (!securityBlocked() && canManage()) {
     <app-till-posting-fields [sale]="true" [disabled]="busy() || !!record()?.pending" />
   }
-</p-dialog>
+</ib-dialog>

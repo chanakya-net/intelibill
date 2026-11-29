@@ -130,12 +130,12 @@
           <label class="control-label" for="profit-loss-from">
             {{ 'sales.profitLoss.controls.from' | transloco }}
           </label>
-          <p-datepicker
-            ngSkipHydration
-            inputId="profit-loss-from"
-            [ngModel]="fromDate()"
-            (ngModelChange)="fromDate.set($event)"
-            dateFormat="dd/mm/yy"
+          <input
+            id="profit-loss-from"
+            type="date"
+            class="ib-input"
+            [ngModel]="fromDateValue()"
+            (ngModelChange)="onFromDateChange($event)"
             [disabled]="isLoading()"
           />
         </div>
@@ -144,12 +144,12 @@
           <label class="control-label" for="profit-loss-to">
             {{ 'sales.profitLoss.controls.to' | transloco }}
           </label>
-          <p-datepicker
-            ngSkipHydration
-            inputId="profit-loss-to"
-            [ngModel]="toDate()"
-            (ngModelChange)="toDate.set($event)"
-            dateFormat="dd/mm/yy"
+          <input
+            id="profit-loss-to"
+            type="date"
+            class="ib-input"
+            [ngModel]="toDateValue()"
+            (ngModelChange)="onToDateChange($event)"
             [disabled]="isLoading()"
           />
         </div>
@@ -158,23 +158,17 @@
           <label class="control-label" for="profit-loss-type">
             {{ 'sales.profitLoss.controls.type' | transloco }}
           </label>
-          <p-select
-            inputId="profit-loss-type"
+          <select
+            id="profit-loss-type"
+            class="ib-select profit-loss-type"
             [ngModel]="typeFilter()"
             (ngModelChange)="typeFilter.set($event)"
-            [options]="typeFilterOptions"
-            optionLabel="label"
-            optionValue="value"
-            styleClass="profit-loss-type"
             [disabled]="isLoading()"
           >
-            <ng-template pTemplate="selectedItem" let-option>
-              {{ option.label | transloco }}
-            </ng-template>
-            <ng-template pTemplate="item" let-option>
-              {{ option.label | transloco }}
-            </ng-template>
-          </p-select>
+            @for (option of typeFilterOptions; track option.value) {
+              <option [ngValue]="option.value">{{ option.label | transloco }}</option>
+            }
+          </select>
         </div>
 
         <div class="search-actions">
@@ -224,9 +218,9 @@
         <div class="loading-cards">
           @for (_ of loadingRows; track $index) {
             <article class="mobile-report-card">
-              <p-skeleton width="100%" height="1.6rem" />
-              <p-skeleton width="72%" height="0.95rem" />
-              <p-skeleton width="88%" height="0.95rem" />
+              <span class="ib-skeleton pl-sk pl-sk--title"></span>
+              <span class="ib-skeleton pl-sk pl-sk--mid"></span>
+              <span class="ib-skeleton pl-sk pl-sk--wide"></span>
             </article>
           }
         </div>
@@ -453,18 +447,20 @@
           </div>
 
           <div class="page-controls">
-            <span class="page-size-label">
+            <label class="page-size-label" for="profit-loss-page-size">
               {{ 'sales.profitLoss.pagination.pageSize' | transloco }}
-            </span>
-            <p-select
+            </label>
+            <select
+              id="profit-loss-page-size"
+              class="ib-select w-20"
               [ngModel]="pageSize()"
               (ngModelChange)="onPageSizeChange($event)"
-              [options]="pageSizeOptions"
-              optionLabel="label"
-              optionValue="value"
-              styleClass="w-20"
               [disabled]="isLoading()"
-            />
+            >
+              @for (option of pageSizeOptions; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
 
             <nav
               class="pager"

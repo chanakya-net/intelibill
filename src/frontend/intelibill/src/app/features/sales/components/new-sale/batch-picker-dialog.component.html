@@ -1,15 +1,11 @@
-<p-dialog
-  [appDialogFocus]="visible"
-  [focusOnShow]="false"
-  [closeAriaLabel]="'common.close' | transloco"
-  [header]="'sales.newSale.selectBatch' | transloco"
-  [visible]="visible"
-  [modal]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: 'min(42rem, calc(100vw - 1.5rem))' }"
-  (onHide)="onClose()"
+<ib-dialog
+  [appSalesDialogFocus]="visible"
+  [open]="visible"
+  [title]="'sales.newSale.selectBatch' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
   @if (loading) {
     <div class="batch-picker-loading" role="status" aria-live="polite">
@@ -103,4 +99,4 @@
       }
     </div>
   }
-</p-dialog>
+</ib-dialog>

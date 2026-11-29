@@ -33,7 +33,6 @@ import {
   LucideSearch,
   LucideUndo2,
 } from '@lucide/angular';
-import { SelectModule } from 'primeng/select';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -74,7 +73,6 @@ type CreditNoteStatusOption = {
     LucideRefreshCw,
     LucideSearch,
     LucideUndo2,
-    SelectModule,
     TranslocoPipe,
   ],
   templateUrl: './credit-notes-page.component.html',

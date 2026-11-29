@@ -44,8 +44,8 @@ describe('CartCheckoutSummaryComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const controls = [
-      root.querySelector<HTMLElement>('[role="combobox"]'),
-      root.querySelector<HTMLInputElement>('input.p-inputnumber-input'),
+      root.querySelector<HTMLElement>('select'),
+      root.querySelector<HTMLInputElement>('input[type="number"]'),
     ];
     for (const control of controls) {
       expect(control?.id).toBeTruthy();

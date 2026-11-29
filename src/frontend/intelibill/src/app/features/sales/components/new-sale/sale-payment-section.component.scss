@@ -68,6 +68,24 @@
   min-width: 0;
 }
 
+.ib-currency-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ib-currency-input__symbol {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.ib-currency-input__control {
+  padding-left: 1.75rem;
+}
+
 .payment-warn-note {
   margin: 0.35rem 0 0;
   font-size: 0.75rem;

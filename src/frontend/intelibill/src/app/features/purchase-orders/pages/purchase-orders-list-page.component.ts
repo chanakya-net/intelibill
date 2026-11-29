@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,18 +6,18 @@ import {
   ElementRef,
   OnInit,
   ViewChild,
-  computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   IbButtonDirective,
+  IbConfirmService,
   IbKbdComponent,
+  IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
   type IbTagTone,
@@ -33,20 +33,12 @@ import {
   LucideSend,
   LucideTrash,
 } from '@lucide/angular';
-import { ConfirmationService, MenuItem } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { DatePickerModule } from 'primeng/datepicker';
-import { Menu, MenuModule } from 'primeng/menu';
-import { PaginatorModule } from 'primeng/paginator';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { startWith } from 'rxjs';
 
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
+import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { ReceivePurchaseOrderDialogComponent } from '../components/receive-purchase-order-dialog.component';
 import {
@@ -73,6 +65,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     LocaleInstantPipe,
     IbButtonDirective,
     IbKbdComponent,
+    IbPaginationComponent,
     IbTagComponent,
     LucideEllipsisVertical,
     LucideInbox,
@@ -82,17 +75,10 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     LucideSearch,
     LucideSend,
     LucideTrash,
-    ConfirmDialogModule,
-    DatePickerModule,
-    MenuModule,
-    PaginatorModule,
-    SelectModule,
-    TableModule,
     DefinitionAccessNoticeComponent,
     ReceivePurchaseOrderDialogComponent,
     PurchaseOrderBuilderPageComponent,
   ],
-  providers: [ConfirmationService],
   templateUrl: './purchase-orders-list-page.component.html',
   styleUrl: './purchase-orders-list-page.component.scss',
 })
@@ -102,15 +88,12 @@ export class PurchaseOrdersListPageComponent implements OnInit {
     this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
   protected readonly permissions = inject(ShopPermissionsService);
   protected readonly receivingAccess = new PurchaseReceivingAccess();
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
-  private readonly confirmationService = inject(ConfirmationService);
+  private readonly confirmService = inject(IbConfirmService);
   private readonly translocoService = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly activeLang = toSignal(
-    this.translocoService.langChanges$.pipe(startWith(this.translocoService.getActiveLang())),
-    { initialValue: this.translocoService.getActiveLang() },
-  );
 
   @ViewChild('poSearchInput') private readonly poSearchInput?: ElementRef<HTMLInputElement>;
 
@@ -119,8 +102,10 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   protected readonly showReceiveDialog = signal(false);
   protected readonly receivingPoId = signal<string | null>(null);
   protected readonly actionOrder = signal<PurchaseOrderListItem | null>(null);
-  protected readonly orderDateFromValue = signal<Date | null>(null);
-  protected readonly orderDateToValue = signal<Date | null>(null);
+  protected readonly actionMenuPosition = signal<{ readonly top: number; readonly right: number } | null>(null);
+  protected readonly orderDateFromValue = signal('');
+  protected readonly orderDateToValue = signal('');
+  protected readonly pageSizeOptions = [20, 50, 100] as const;
 
   protected readonly statusOptions: { labelKey: string; value: PurchaseOrderStatus | '' }[] = [
     { labelKey: 'common.all', value: '' },
@@ -132,46 +117,12 @@ export class PurchaseOrdersListPageComponent implements OnInit {
     { labelKey: 'purchaseOrders.status.Cancelled', value: 'Cancelled' },
   ];
 
-  protected readonly actionMenuItems = computed<MenuItem[]>(() => {
-    this.activeLang();
-    const order = this.actionOrder();
-    if (!order || !this.permissions.canManagePurchaseOrders()) {
-      return [];
-    }
-    if (order.status === 'Draft') {
-      return [
-        this.actionItem('purchaseOrders.editPo', () => this.openEditOrder(order.purchaseOrderId)),
-        {
-          ...this.actionItem('purchaseOrders.actions.placeOrder', () =>
-            this.placeOrder(order.purchaseOrderId),
-          ),
-          disabled: !!this.receivingAccess.hint.blockingMessage(),
-        },
-        this.actionItem('purchaseOrders.actions.deleteDraft', () =>
-          this.deleteDraft(order.purchaseOrderId),
-        ),
-      ];
-    }
-    if (this.isReceivableStatus(order.status)) {
-      return [
-        this.actionItem(this.receivingAccess.label(order.status), () =>
-          this.openReceiveOrder(order.purchaseOrderId),
-        ),
-      ];
-    }
-    return [];
-  });
-
   protected get filters(): PurchaseOrderListFilters {
     return this.facade.filters();
   }
 
   protected get pagination(): { totalCount: number; pageNumber: number; pageSize: number } {
     return this.facade.pagination();
-  }
-
-  protected get first(): number {
-    return Math.max(0, (this.pagination.pageNumber - 1) * this.pagination.pageSize);
   }
 
   protected get receivingOrder(): PurchaseOrderDetail | null {
@@ -191,10 +142,12 @@ export class PurchaseOrdersListPageComponent implements OnInit {
         this.showReceiveDialog.set(false);
         this.receivingPoId.set(null);
         this.showBuilderOverlay.set(false);
+        this.closeActionMenu();
       } else {
         untracked(() => this.facade.loadOrders(this.facade.filters()));
       }
     });
+    this.registerMenuDismissHandlers();
     this.registerScreenShortcuts();
   }
 
@@ -245,36 +198,57 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   }
 
   protected onOrderDateFromChange(orderDateFrom: Date | string | null): void {
-    this.orderDateFromValue.set(this.toDatePickerValue(orderDateFrom));
-    this.facade.loadOrders({ orderDateFrom: this.toFilterDateValue(orderDateFrom), page: 1 });
+    const value = this.toFilterDateValue(orderDateFrom);
+    this.orderDateFromValue.set(value);
+    this.facade.loadOrders({ orderDateFrom: value, page: 1 });
   }
 
   protected onOrderDateToChange(orderDateTo: Date | string | null): void {
-    this.orderDateToValue.set(this.toDatePickerValue(orderDateTo));
-    this.facade.loadOrders({ orderDateTo: this.toFilterDateValue(orderDateTo), page: 1 });
+    const value = this.toFilterDateValue(orderDateTo);
+    this.orderDateToValue.set(value);
+    this.facade.loadOrders({ orderDateTo: value, page: 1 });
   }
 
   protected clearFilters(): void {
-    this.orderDateFromValue.set(null);
-    this.orderDateToValue.set(null);
+    this.orderDateFromValue.set('');
+    this.orderDateToValue.set('');
     this.facade.resetListFilters();
     this.facade.loadOrders(DEFAULT_PURCHASE_ORDER_LIST_FILTERS);
   }
 
-  protected onPageChange(event: { page?: number; rows?: number }): void {
-    const pageSize = event.rows ?? this.pagination.pageSize;
-    const page = pageSize !== this.pagination.pageSize ? 1 : (event.page ?? 0) + 1;
-    this.facade.loadOrders({ page, pageSize });
+  protected onIbPageChange(page: number): void {
+    this.facade.loadOrders({ page, pageSize: this.pagination.pageSize });
+  }
+
+  protected onPageSizeChange(pageSize: number): void {
+    this.facade.loadOrders({ page: 1, pageSize: Number(pageSize) });
   }
 
   protected openOrder(purchaseOrderId: string): void {
+    this.closeActionMenu();
     void this.router.navigate(['/inventory/purchase-orders', purchaseOrderId]);
   }
 
-  protected openActionMenu(order: PurchaseOrderListItem, event: Event, menu: Menu): void {
+  protected toggleActionMenu(order: PurchaseOrderListItem, event: Event): void {
     event.stopPropagation();
+    if (this.actionOrder()?.purchaseOrderId === order.purchaseOrderId) {
+      this.closeActionMenu();
+      return;
+    }
+    const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const rect = trigger?.getBoundingClientRect();
+    const viewportWidth = this.document.defaultView?.innerWidth ?? 1024;
+    this.actionMenuPosition.set(
+      rect
+        ? { top: rect.bottom + 4, right: Math.max(8, viewportWidth - rect.right) }
+        : { top: 64, right: 16 },
+    );
     this.actionOrder.set(order);
-    queueMicrotask(() => menu.toggle(event));
+  }
+
+  protected closeActionMenu(): void {
+    this.actionOrder.set(null);
+    this.actionMenuPosition.set(null);
   }
 
   protected canOpenActionMenu(order: PurchaseOrderListItem): boolean {
@@ -283,23 +257,33 @@ export class PurchaseOrdersListPageComponent implements OnInit {
 
   protected openEditOrder(purchaseOrderId: string, event?: Event): void {
     event?.stopPropagation();
+    this.closeActionMenu();
     this.editingPoId.set(purchaseOrderId);
     this.showBuilderOverlay.set(true);
   }
 
   protected deleteDraft(purchaseOrderId: string, event?: Event): void {
     event?.stopPropagation();
-    this.confirmationService.confirm({
-      message: this.translocoService.translate('purchaseOrders.dialog.deleteDraftBody'),
-      header: this.translocoService.translate('purchaseOrders.dialog.deleteDraftTitle'),
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-secondary p-button-text',
-      accept: () => this.confirmDeleteDraft(purchaseOrderId),
-    });
+    this.closeActionMenu();
+    void this.confirmService
+      .confirm({
+        title: this.translocoService.translate('purchaseOrders.dialog.deleteDraftTitle'),
+        message: this.translocoService.translate('purchaseOrders.dialog.deleteDraftBody'),
+        confirmLabel: this.translocoService.translate('purchaseOrders.actions.confirmDelete'),
+        cancelLabel: this.translocoService.translate('common.cancel'),
+        closeLabel: this.translocoService.translate('common.close'),
+        tone: 'danger',
+      })
+      .then((confirmed) => {
+        if (confirmed) {
+          this.confirmDeleteDraft(purchaseOrderId);
+        }
+      });
   }
 
   protected placeOrder(purchaseOrderId: string, event?: Event): void {
     event?.stopPropagation();
+    this.closeActionMenu();
     if (!this.receivingAccess.hint.blockingMessage()) {
       this.facade.placeOrder(purchaseOrderId);
     }
@@ -307,6 +291,7 @@ export class PurchaseOrdersListPageComponent implements OnInit {
 
   protected openReceiveOrder(purchaseOrderId: string, event?: Event): void {
     event?.stopPropagation();
+    this.closeActionMenu();
     if (this.receivingAccess.securityHidden()) {
       return;
     }
@@ -419,19 +404,27 @@ export class PurchaseOrdersListPageComponent implements OnInit {
     );
   }
 
-  private actionItem(labelKey: string, command: () => void): MenuItem {
-    return { label: this.translocoService.translate(labelKey), command };
+  private registerMenuDismissHandlers(): void {
+    const onClick = () => {
+      if (this.actionOrder()) {
+        this.closeActionMenu();
+      }
+    };
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && this.actionOrder()) {
+        this.closeActionMenu();
+      }
+    };
+    this.document.addEventListener('click', onClick);
+    this.document.addEventListener('keydown', onKeydown);
+    this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener('click', onClick);
+      this.document.removeEventListener('keydown', onKeydown);
+    });
   }
 
-  private isReceivableStatus(status: PurchaseOrderStatus): boolean {
+  protected isReceivableStatus(status: PurchaseOrderStatus): boolean {
     return status === 'Placed' || status === 'PartiallyReceived' || status === 'Received' || status === 'Closed';
-  }
-
-  private toDatePickerValue(value: Date | string | null): Date | null {
-    if (value instanceof Date) {
-      return value;
-    }
-    return value ? parseDateOnlyAsLocalDate(value) : null;
   }
 
   private toFilterDateValue(value: Date | string | null): string {

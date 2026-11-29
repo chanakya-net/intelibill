@@ -85,11 +85,6 @@
   align-self: flex-end;
 }
 
-:host ::ng-deep .control-group .p-datepicker,
-:host ::ng-deep .control-group .p-select {
-  width: 100%;
-}
-
 .filters-row {
   display: flex;
   flex-wrap: wrap;
@@ -101,34 +96,29 @@
   background: var(--ib-surface-2);
 }
 
-:host ::ng-deep .status-filter {
-  &.p-selectbutton {
-    display: inline-flex;
-    gap: 0.15rem;
-    padding: 0.2rem;
-    border: 1px solid var(--ib-border);
-    border-radius: var(--ib-radius-md);
-    background: var(--ib-surface);
-  }
+.status-filter {
+  flex-wrap: wrap;
+}
 
-  .p-togglebutton {
-    min-height: 2.1rem;
-    border: 0;
-    border-radius: var(--ib-radius-sm);
-    background: transparent;
-    color: var(--ib-muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 0.35rem 0.7rem;
-    white-space: nowrap;
-    box-shadow: none;
-  }
+.sales-sk {
+  height: 1rem;
+}
 
-  .p-togglebutton-checked,
-  .p-togglebutton.p-highlight {
-    background: var(--ib-primary-soft);
-    color: var(--ib-primary-ink);
-  }
+.sales-sk--sm {
+  width: 9rem;
+}
+
+.sales-sk--md {
+  width: 10rem;
+}
+
+.sales-sk--lg {
+  width: 12rem;
+}
+
+.sales-sk--pill {
+  width: 6rem;
+  height: 1.4rem;
 }
 
 .search-actions {
@@ -428,9 +418,8 @@
     width: 100%;
   }
 
-  :host ::ng-deep .status-filter.p-selectbutton {
+  .status-filter {
     width: 100%;
-    flex-wrap: wrap;
   }
 
   .ledger-table .col-customer,

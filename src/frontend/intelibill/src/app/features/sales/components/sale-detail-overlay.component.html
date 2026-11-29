@@ -1,13 +1,11 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="onClose()"
-  [modal]="true"
-  [style]="{ width: '98vw', maxWidth: '1480px' }"
-  styleClass="sale-detail-dialog"
-  [draggable]="false"
-  [resizable]="false"
-  [closeOnEscape]="true"
-  [showHeader]="false"
+<ib-dialog
+  class="sale-detail-dialog"
+  [open]="visible"
+  [title]="'sales.detail.title' | transloco"
+  [closeLabel]="'sales.invoice.close' | transloco"
+  size="xl"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
   @if (cancellationSecurityRefused()) {
     <div class="sale-detail-error" role="alert">
@@ -33,19 +31,10 @@
       <header class="sale-detail-header">
         <div class="sale-detail-title-row">
           <div class="sale-detail-title-wrap">
-            <h2>{{ 'sales.detail.title' | transloco }}</h2>
             <span class="sale-detail-payment-pill">
               {{ 'sales.detail.paymentWithMethod' | transloco: { method: paymentMethodLabel() } }}
             </span>
           </div>
-          <button
-            type="button"
-            class="sale-detail-close"
-            [attr.aria-label]="'sales.invoice.close' | transloco"
-            (click)="onClose()"
-          >
-            <svg lucideX [size]="20" aria-hidden="true" />
-          </button>
         </div>
 
         <div class="sale-detail-invoice-strip">{{ currentSale.invoiceNumber }}</div>
@@ -168,7 +157,6 @@
               type="button"
               ibButton
               variant="danger-soft"
-              class="p-button"
               (click)="showCancellation.set(true)"
             >
               <svg lucideBan [size]="15" aria-hidden="true" />
@@ -180,14 +168,13 @@
               type="button"
               ibButton
               variant="danger-soft"
-              class="p-button"
               (click)="openReturnPreview()"
             >
               <svg lucideUndo2 [size]="15" aria-hidden="true" />
               <span>{{ 'sales.invoice.returnItems' | transloco }}</span>
             </button>
           }
-          <button type="button" ibButton variant="outline" class="p-button" (click)="printA4()">
+          <button type="button" ibButton variant="outline" (click)="printA4()">
             <svg lucidePrinter [size]="15" aria-hidden="true" />
             <span>{{ 'sales.invoice.printA4' | transloco }}</span>
           </button>
@@ -195,20 +182,19 @@
             type="button"
             ibButton
             variant="outline"
-            class="p-button"
             (click)="printThermal()"
           >
             <svg lucidePrinter [size]="15" aria-hidden="true" />
             <span>{{ 'sales.invoice.printThermal' | transloco }}</span>
           </button>
-          <button type="button" ibButton variant="secondary" class="p-button" (click)="onClose()">
+          <button type="button" ibButton variant="secondary" (click)="onClose()">
             {{ 'sales.invoice.close' | transloco }}
           </button>
         </div>
       </footer>
     </article>
   }
-</p-dialog>
+</ib-dialog>
 
 <app-sale-void-return-dialog
   [visible]="showVoidReturn()"

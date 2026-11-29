@@ -719,7 +719,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     expect(text).toContain('CN-2026-0007');
 
     const printButton = fixture.nativeElement.querySelector(
-      '.return-preview-success-actions .p-button',
+      '.return-preview-success-actions .ib-btn',
     );
     expect(printButton).not.toBeNull();
 

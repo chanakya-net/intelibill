@@ -261,17 +261,23 @@
         </button>
       </div>
 
-      <p-selectbutton
-        class="case-status-filter"
-        [ngModel]="statusFilter()"
-        (ngModelChange)="onStatusFilterChange($event)"
-        [options]="statusFilterOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [allowEmpty]="false"
-        [disabled]="isOffline()"
+      <div
+        class="ib-segmented case-status-filter"
+        role="group"
         [attr.aria-label]="'sales.offlineReconciliation.cases.filterLabel' | transloco"
-      />
+      >
+        @for (option of statusFilterOptions(); track option.value) {
+          <button
+            type="button"
+            class="ib-segmented__item"
+            [attr.aria-pressed]="statusFilter() === option.value"
+            [disabled]="isOffline()"
+            (click)="onStatusFilterChange(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
 
       @if (casesState() === 'error') {
         <p class="ib-error-banner panel-error cases-error" role="alert">
@@ -295,10 +301,10 @@
             <tbody>
               @for (row of skeletonRows; track row) {
                 <tr>
-                  <td><p-skeleton width="8rem" /></td>
-                  <td><p-skeleton width="12rem" /></td>
-                  <td><p-skeleton width="5rem" height="1.4rem" /></td>
-                  <td><p-skeleton width="8rem" /></td>
+                  <td><span class="ib-skeleton rec-sk rec-sk--md"></span></td>
+                  <td><span class="ib-skeleton rec-sk rec-sk--lg"></span></td>
+                  <td><span class="ib-skeleton rec-sk rec-sk--pill"></span></td>
+                  <td><span class="ib-skeleton rec-sk rec-sk--md"></span></td>
                 </tr>
               }
             </tbody>
@@ -365,12 +371,15 @@
       </div>
 
       @if (totalCases() > pageSize) {
-        <p-paginator
+        <ib-pagination
           class="cases-paginator"
-          [first]="(page() - 1) * pageSize"
-          [rows]="pageSize"
-          [totalRecords]="totalCases()"
-          (onPageChange)="onPageChange($event)"
+          [page]="page()"
+          [pageSize]="pageSize"
+          [total]="totalCases()"
+          [loading]="casesState() === 'loading'"
+          [prevLabel]="'sales.history.pagination.prev' | transloco"
+          [nextLabel]="'sales.history.pagination.next' | transloco"
+          (pageChange)="onPageChange($event)"
         />
       }
     </section>
@@ -397,9 +406,9 @@
 
         @if (detailState() === 'loading' && !selectedCase()) {
           <div class="detail-loading">
-            <p-skeleton width="60%" />
-            <p-skeleton width="80%" />
-            <p-skeleton width="40%" />
+            <span class="ib-skeleton rec-sk rec-sk--60"></span>
+            <span class="ib-skeleton rec-sk rec-sk--80"></span>
+            <span class="ib-skeleton rec-sk rec-sk--40"></span>
           </div>
         } @else if (detailState() === 'error') {
           <p class="ib-error-banner panel-error" role="alert">
@@ -1151,21 +1160,21 @@
                   <label class="field-label" for="resolve-action">
                     {{ 'sales.offlineReconciliation.resolve.action' | transloco }}
                   </label>
-                  <p-select
-                    inputId="resolve-action"
+                  <select
+                    id="resolve-action"
                     name="resolveAction"
-                    styleClass="resolve-action-select"
-                    [options]="actionOptions()"
-                    optionLabel="label"
-                    optionValue="value"
+                    class="ib-select resolve-action-select"
                     [ngModel]="resolveAction()"
                     (ngModelChange)="resolveAction.set($event)"
-                    [placeholder]="
-                      'sales.offlineReconciliation.resolve.actionPlaceholder' | transloco
-                    "
                     [disabled]="!canResolve()"
-                    appendTo="body"
-                  />
+                  >
+                    <option [ngValue]="null">
+                      {{ 'sales.offlineReconciliation.resolve.actionPlaceholder' | transloco }}
+                    </option>
+                    @for (option of actionOptions(); track option.value) {
+                      <option [ngValue]="option.value">{{ option.label }}</option>
+                    }
+                  </select>
                   @if (resolveAttempted() && actionErrorKey(); as errorKey) {
                     <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
                   }
@@ -1182,21 +1191,21 @@
                       }}
                     </label>
                     @if (linkOptions().length > 0) {
-                      <p-select
-                        inputId="resolve-linked"
+                      <select
+                        id="resolve-linked"
                         name="resolveLinked"
-                        styleClass="linked-operation-select"
-                        [options]="linkOptions()"
-                        optionLabel="label"
-                        optionValue="value"
+                        class="ib-select linked-operation-select"
                         [ngModel]="resolveLinkedOperationId() || null"
                         (ngModelChange)="resolveLinkedOperationId.set($event ?? '')"
-                        [placeholder]="
-                          'sales.offlineReconciliation.resolve.candidatePlaceholder' | transloco
-                        "
                         [disabled]="!canResolve()"
-                        appendTo="body"
-                      />
+                      >
+                        <option [ngValue]="null">
+                          {{ 'sales.offlineReconciliation.resolve.candidatePlaceholder' | transloco }}
+                        </option>
+                        @for (option of linkOptions(); track option.value) {
+                          <option [ngValue]="option.value">{{ option.label }}</option>
+                        }
+                      </select>
                       @if (resolveAttempted() && linkedErrorKey(); as errorKey) {
                         <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
                       }

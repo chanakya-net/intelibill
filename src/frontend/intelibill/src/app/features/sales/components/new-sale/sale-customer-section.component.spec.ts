@@ -45,9 +45,46 @@ describe('SaleCustomerSectionComponent', () => {
 
     component.searchCustomers.subscribe(searchSpy);
 
-    component.onCustomerNameSearch({ query: 'ali' } as never);
+    component.onCustomerNameSearch({ query: 'ali' });
 
     expect(searchSpy).toHaveBeenCalledWith('ali');
+  });
+
+  it('supports keyboard ArrowDown and Enter selection with ARIA combobox attributes', () => {
+    TestBed.configureTestingModule({
+      imports: [SaleCustomerSectionComponent, TranslocoTestingModule.forRoot({ langs: { en: {} }, preloadLangs: true })],
+    });
+
+    const fixture = TestBed.createComponent(SaleCustomerSectionComponent);
+    const component = fixture.componentInstance;
+    const selectionSpy = vi.fn();
+    component.customerSelected.subscribe(selectionSpy);
+    component.customerNameControl = new FormControl('', { nonNullable: true });
+    component.customerPhoneControl = new FormControl('', { nonNullable: true });
+    component.customers = [customer];
+    component.customerNameSuggestions = ['Alice · +911234567890 · cust-1'];
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('input[role="combobox"]') as HTMLInputElement;
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    const popupId = input.getAttribute('aria-controls');
+    expect(popupId).toBeTruthy();
+
+    input.value = 'Ali';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelector(`[id="${popupId}"] [role="option"]`)).toBeTruthy();
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(selectionSpy).toHaveBeenCalledWith(customer);
+    expect(input.value).toBe('Alice');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(fixture.nativeElement.querySelector(`[id="${popupId}"]`)).toBeNull();
   });
 
   it('emits null when suggestion does not resolve', () => {
@@ -105,7 +142,7 @@ describe('SaleCustomerSectionComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('sales.newSale.invalidPhone');
     const root = fixture.nativeElement as HTMLElement;
     const phone = root.querySelector<HTMLInputElement>('input[type="tel"]')!;
-    const name = root.querySelector<HTMLInputElement>('p-autocomplete input')!;
+    const name = root.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     expect(root.querySelector(`label[for="${name.id}"]`)).toBeTruthy();
     expect(root.querySelector(`label[for="${phone.id}"]`)).toBeTruthy();
     expect(phone.getAttribute('aria-invalid')).toBe('true');

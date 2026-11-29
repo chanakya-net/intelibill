@@ -1,41 +1,89 @@
 <app-definition-access-notice />
 <form class="po-line-form" [formGroup]="form" (ngSubmit)="submitLine()">
-  <label class="po-line-form__field">
-    <span class="ib-label">{{ 'purchaseOrders.builder.item' | transloco }}</span>
-    <p-autocomplete
-      formControlName="description"
-      [suggestions]="itemSuggestions()"
-      (completeMethod)="onItemSearch($event)"
-      appendTo="body"
-      [fluid]="true"
-    ></p-autocomplete>
-  </label>
+  <div class="po-line-form__field">
+    <label class="ib-label" for="po-line-item-input">{{ 'purchaseOrders.builder.item' | transloco }}</label>
+    <div class="po-line-form__combobox">
+      <input
+        id="po-line-item-input"
+        type="text"
+        class="ib-input"
+        formControlName="description"
+        role="combobox"
+        autocomplete="off"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="itemSuggestionsOpen() && itemSuggestions().length > 0"
+        aria-controls="po-line-item-listbox"
+        (input)="onDescriptionInput($event)"
+        (focus)="onDescriptionFocus()"
+        (blur)="onDescriptionBlur()"
+        (keydown)="onDescriptionKeydown($event)"
+      />
+      @if (itemSuggestionsOpen() && itemSuggestions().length > 0) {
+        <ul id="po-line-item-listbox" class="po-line-form__suggestions" role="listbox">
+          @for (suggestion of itemSuggestions(); track suggestion) {
+            <li role="option" [attr.aria-selected]="activeSuggestionIndex() === $index">
+              <button
+                type="button"
+                class="po-line-form__suggestion"
+                [class.po-line-form__suggestion--active]="activeSuggestionIndex() === $index"
+                (mousedown)="$event.preventDefault()"
+                (click)="selectSuggestion(suggestion)"
+              >
+                {{ suggestion }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
 
-  <label class="po-line-form__field">
-    <span class="ib-label">{{ 'purchaseOrders.builder.qty' | transloco }}</span>
-    <p-inputNumber
-      styleClass="po-line-form__qty-input"
-      formControlName="expectedQuantity"
-      [min]="1"
-      [maxFractionDigits]="0"
-      [showButtons]="true"
-      buttonLayout="horizontal"
-      decrementButtonIcon="pi pi-minus"
-      incrementButtonIcon="pi pi-plus"
-      [fluid]="true"
-    ></p-inputNumber>
-  </label>
+  <div class="po-line-form__field">
+    <label class="ib-label" for="po-line-qty-input">{{ 'purchaseOrders.builder.qty' | transloco }}</label>
+    <div class="po-line-form__qty-input">
+      <button
+        ibButton
+        variant="outline"
+        size="icon"
+        type="button"
+        class="po-line-form__qty-btn"
+        [disabled]="form.controls.expectedQuantity.value <= 1"
+        [attr.aria-label]="'common.remove' | transloco"
+        (click)="stepQuantity(-1)"
+      >
+        <svg lucideMinus [size]="15" aria-hidden="true" />
+      </button>
+      <input
+        id="po-line-qty-input"
+        type="number"
+        class="ib-input ib-num po-line-form__qty-field"
+        formControlName="expectedQuantity"
+        min="1"
+        step="1"
+      />
+      <button
+        ibButton
+        variant="outline"
+        size="icon"
+        type="button"
+        class="po-line-form__qty-btn"
+        [attr.aria-label]="'purchaseOrders.builder.addLine' | transloco"
+        (click)="stepQuantity(1)"
+      >
+        <svg lucidePlus [size]="15" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
 
   <label class="po-line-form__field">
     <span class="ib-label">{{ 'purchaseOrders.builder.unitCost' | transloco }}</span>
-    <p-inputNumber
+    <input
+      type="number"
+      class="ib-input ib-num"
       formControlName="unitCost"
-      mode="decimal"
-      [min]="0"
-      [minFractionDigits]="0"
-      [maxFractionDigits]="2"
-      [fluid]="true"
-    ></p-inputNumber>
+      min="0"
+      step="0.01"
+    />
   </label>
 
   <button ibButton variant="primary" type="submit" [disabled]="form.invalid">

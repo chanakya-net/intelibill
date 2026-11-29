@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideTrash } from '@lucide/angular';
-import { TableModule } from 'primeng/table';
 
 import type { CreatePurchaseOrderLineRequest } from '../services/purchase-order.service';
 
@@ -11,15 +10,11 @@ import type { CreatePurchaseOrderLineRequest } from '../services/purchase-order.
   selector: 'app-purchase-order-lines-table',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, TranslocoPipe, IbButtonDirective, LucideTrash, TableModule],
+  imports: [CommonModule, TranslocoPipe, IbButtonDirective, LucideTrash],
   templateUrl: './purchase-order-lines-table.component.html',
   styleUrl: './purchase-order-lines-table.component.scss',
 })
 export class PurchaseOrderLinesTableComponent {
   @Input({ required: true }) lines: readonly CreatePurchaseOrderLineRequest[] = [];
   @Output() readonly removeLine = new EventEmitter<string>();
-
-  protected get mutableLines(): CreatePurchaseOrderLineRequest[] {
-    return [...this.lines];
-  }
 }

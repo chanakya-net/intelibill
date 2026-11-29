@@ -1,15 +1,11 @@
-<p-dialog
-  [appDialogFocus]="visible"
-  [focusOnShow]="false"
-  [header]="titleKey | transloco"
-  [visible]="visible"
-  [modal]="true"
-  [closable]="false"
-  [closeOnEscape]="false"
+<ib-dialog
+  [appSalesDialogFocus]="visible"
+  [open]="visible"
+  [title]="titleKey | transloco"
+  size="sm"
+  [dismissible]="false"
+  [showFooter]="false"
   (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); onClose()"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: 'min(28rem, calc(100vw - 1.5rem))' }"
 >
   <div class="sale-confirmation">
     <i
@@ -126,4 +122,4 @@
       <span>{{ doneButtonLabel | transloco }}</span>
     </button>
   </div>
-</p-dialog>
+</ib-dialog>

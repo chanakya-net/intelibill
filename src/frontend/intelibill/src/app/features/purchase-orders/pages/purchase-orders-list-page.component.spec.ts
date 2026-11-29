@@ -2,6 +2,7 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { IbConfirmService } from '@intelibill/ui';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -250,17 +251,17 @@ describe('PurchaseOrdersListPageComponent', () => {
 
     expect(facade.loadOrders).toHaveBeenNthCalledWith(2, { orderDateFrom: '2026-06-01', page: 1 });
     expect(facade.loadOrders).toHaveBeenNthCalledWith(3, { orderDateTo: '2026-06-30', page: 1 });
-    expect(fixture.componentInstance['orderDateFromValue']()).toBe(fromDate);
-    expect(fixture.componentInstance['orderDateToValue']()).toBe(toDate);
+    expect(fixture.componentInstance['orderDateFromValue']()).toBe('2026-06-01');
+    expect(fixture.componentInstance['orderDateToValue']()).toBe('2026-06-30');
   });
 
-  it('uses PrimeNG date pickers for date filters', () => {
+  it('uses native date inputs for date filters', () => {
     const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('p-datepicker').length).toBe(2);
-    expect(host.querySelector('input[type="date"]')).toBeNull();
+    expect(host.querySelectorAll('input[type="date"]').length).toBe(2);
+    expect(host.querySelector('p-datepicker')).toBeNull();
   });
 
   it('clears filters back to defaults', () => {
@@ -274,23 +275,23 @@ describe('PurchaseOrdersListPageComponent', () => {
     });
     const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
     fixture.detectChanges();
-    fixture.componentInstance['onOrderDateFromChange'](new Date(2026, 5, 1));
-    fixture.componentInstance['onOrderDateToChange'](new Date(2026, 5, 30));
+    fixture.componentInstance['onOrderDateFromChange']('2026-06-01');
+    fixture.componentInstance['onOrderDateToChange']('2026-06-30');
 
     fixture.componentInstance['clearFilters']();
 
     expect(facade.resetListFilters).toHaveBeenCalledTimes(1);
     expect(facade.loadOrders).toHaveBeenLastCalledWith(DEFAULT_PURCHASE_ORDER_LIST_FILTERS);
-    expect(fixture.componentInstance['orderDateFromValue']()).toBeNull();
-    expect(fixture.componentInstance['orderDateToValue']()).toBeNull();
+    expect(fixture.componentInstance['orderDateFromValue']()).toBe('');
+    expect(fixture.componentInstance['orderDateToValue']()).toBe('');
   });
 
-  it('reloads requested page and page size from paginator events', () => {
+  it('reloads requested page and page size from pagination controls', () => {
     const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance['onPageChange']({ page: 2, rows: 20 });
-    fixture.componentInstance['onPageChange']({ page: 0, rows: 50 });
+    fixture.componentInstance['onIbPageChange'](3);
+    fixture.componentInstance['onPageSizeChange'](50);
 
     expect(facade.loadOrders).toHaveBeenNthCalledWith(2, { page: 3, pageSize: 20 });
     expect(facade.loadOrders).toHaveBeenNthCalledWith(3, { page: 1, pageSize: 50 });
@@ -318,7 +319,7 @@ describe('PurchaseOrdersListPageComponent', () => {
     );
 
     expect(newPoButton).toBeTruthy();
-    expect(newPoButton?.classList.contains('p-button')).toBe(true);
+    expect(newPoButton?.classList.contains('ib-btn')).toBe(true);
   });
 
   it('hides new-PO button for Staff', () => {
@@ -392,7 +393,7 @@ describe('PurchaseOrdersListPageComponent', () => {
     expect(host.querySelector('app-purchase-order-builder-page')).toBeTruthy();
   });
 
-  it('shows delete action for Draft order and confirms before deleting', () => {
+  it('shows delete action for Draft order and confirms before deleting', async () => {
     canManagePurchaseOrdersSignal.set(true);
     purchaseOrderSignal.set([
       {
@@ -409,6 +410,14 @@ describe('PurchaseOrdersListPageComponent', () => {
       },
     ]);
     const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
+    const confirmService = TestBed.inject(IbConfirmService);
+    let resolveConfirm!: (value: boolean) => void;
+    const confirmSpy = vi.spyOn(confirmService, 'confirm').mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -419,8 +428,10 @@ describe('PurchaseOrdersListPageComponent', () => {
     expect(deleteButton).toBeTruthy();
     deleteButton.click();
 
+    expect(confirmSpy).toHaveBeenCalledOnce();
     expect(facade.deleteDraft).not.toHaveBeenCalled();
-    fixture.componentInstance['confirmDeleteDraft']('po-1');
+    resolveConfirm(true);
+    await Promise.resolve();
     expect(facade.deleteDraft).toHaveBeenCalledWith('po-1');
   });
 

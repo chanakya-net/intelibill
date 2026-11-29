@@ -1,32 +1,53 @@
 <section class="sales-export-toolbar">
-  <button
-    type="button"
-    ibButton
-    variant="secondary"
-    class="export-trigger"
-    data-export-trigger
-    [loading]="isExporting()"
-    [disabled]="isExporting()"
-    [attr.aria-label]="'sales.export.action' | transloco"
-    aria-haspopup="menu"
-    (click)="exportMenu.toggle($event)"
-  >
-    @if (isExporting()) {
-      <span class="ib-spinner" aria-hidden="true"></span>
-    } @else {
-      <svg lucideDownload [size]="15" aria-hidden="true" />
-    }
-    <span>{{ 'sales.export.action' | transloco }}</span>
-    <svg lucideChevronDown [size]="14" aria-hidden="true" />
-  </button>
+  <div class="export-menu-anchor">
+    <button
+      #exportTrigger
+      type="button"
+      ibButton
+      variant="secondary"
+      class="export-trigger"
+      data-export-trigger
+      [loading]="isExporting()"
+      [disabled]="isExporting()"
+      [attr.aria-label]="'sales.export.action' | transloco"
+      aria-haspopup="menu"
+      [attr.aria-expanded]="menuOpen() ? 'true' : 'false'"
+      [attr.aria-controls]="menuId"
+      (click)="toggleMenu()"
+      (keydown.escape)="menuOpen.set(false)"
+    >
+      @if (isExporting()) {
+        <span class="ib-spinner" aria-hidden="true"></span>
+      } @else {
+        <svg lucideDownload [size]="15" aria-hidden="true" />
+      }
+      <span>{{ 'sales.export.action' | transloco }}</span>
+      <svg lucideChevronDown [size]="14" aria-hidden="true" />
+    </button>
 
-  <p-menu
-    #exportMenu
-    [model]="exportMenuItems()"
-    [popup]="true"
-    appendTo="body"
-    styleClass="sales-export-menu"
-  />
+    @if (menuOpen()) {
+      <div
+        [id]="menuId"
+        role="menu"
+        class="sales-export-menu"
+        [attr.aria-label]="'sales.export.action' | transloco"
+        (keydown)="onMenuKeydown($event)"
+      >
+        @for (item of exportMenuItems(); track item.id) {
+          <button
+            type="button"
+            role="menuitem"
+            class="sales-export-menu__item"
+            [attr.data-export-format]="item.automationId"
+            [disabled]="item.disabled"
+            (click)="selectMenuItem(item)"
+          >
+            {{ item.label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
 
   @if (isExporting()) {
     <p class="export-status">{{ 'sales.export.loading' | transloco }}</p>

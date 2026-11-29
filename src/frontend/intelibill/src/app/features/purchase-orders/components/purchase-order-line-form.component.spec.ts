@@ -77,11 +77,19 @@ describe('PurchaseOrderLineFormComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const qty = host.querySelector('.po-line-form__qty-input');
-    const inputs = host.querySelectorAll('p-inputnumber');
+    const stepButtons = qty?.querySelectorAll<HTMLButtonElement>('button.po-line-form__qty-btn');
+    const inputs = host.querySelectorAll('input[type="number"]');
 
     expect(qty).toBeTruthy();
-    expect(qty?.classList.contains('p-inputnumber-horizontal')).toBe(true);
+    expect(stepButtons?.length).toBe(2);
     expect(inputs.length).toBe(2);
+
+    stepButtons?.[1].click();
+    fixture.detectChanges();
+    expect(component.form.controls.expectedQuantity.value).toBe(2);
+    stepButtons?.[0].click();
+    fixture.detectChanges();
+    expect(component.form.controls.expectedQuantity.value).toBe(1);
   });
 
   it('updates item autocomplete suggestions from the query', () => {

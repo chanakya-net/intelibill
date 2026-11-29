@@ -244,8 +244,11 @@ describe('DiscountsPageComponent', () => {
     fixture.detectChanges();
 
     const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar .p-select-label'),
-      (element) => (element as HTMLElement).textContent?.trim() ?? '',
+      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+      (element) => {
+        const select = element as HTMLSelectElement;
+        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+      },
     );
 
     expect(selectedLabels).toEqual(
@@ -266,8 +269,11 @@ describe('DiscountsPageComponent', () => {
     fixture.detectChanges();
 
     const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar .p-select-label'),
-      (element) => (element as HTMLElement).textContent?.trim() ?? '',
+      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+      (element) => {
+        const select = element as HTMLSelectElement;
+        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+      },
     );
 
     expect(selectedLabels).toEqual(

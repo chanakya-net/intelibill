@@ -3,10 +3,8 @@ import type { LocalizedError } from '../../../core/i18n/api-error-message.servic
 import { disabledTillProviders } from '../../../../tests/tills/disabled-till.providers';
 import { of, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { Select } from 'primeng/select';
 
 import { ExpensesFacade } from '../state/expenses.facade';
 import { CorrectExpenseOverlayComponent } from './correct-expense-overlay.component';
@@ -95,7 +93,7 @@ describe('CorrectExpenseOverlayComponent', () => {
     if (mode !== 'server') { form.controls.paidTo.markAsTouched(); form.controls.amount.markAsTouched(); }
     if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
     fixture.detectChanges();
-    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','correct-paid-to-error'],['amount','p-inputnumber[formcontrolname="amount"] input','correct-amount-error']]) {
+    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','correct-paid-to-error'],['amount','input[formcontrolname="amount"]','correct-amount-error']]) {
       const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
@@ -111,7 +109,7 @@ describe('CorrectExpenseOverlayComponent', () => {
     fixture.componentInstance.originalExpense = originalExpense; fixture.componentInstance.expenseId = 'exp-1';
     localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('p-datepicker[formcontrolname="expenseDate"] input') as HTMLInputElement;
+    const input = fixture.nativeElement.querySelector('input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('correct-expense-overlay-expenseDate-error');
     expect(fixture.nativeElement.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
@@ -277,10 +275,17 @@ describe('CorrectExpenseOverlayComponent', () => {
     component.originalExpense = originalExpense;
     fixture.detectChanges();
 
-    const categorySelect = fixture.debugElement.query(By.directive(Select))
-      .componentInstance as Select;
+    const categoryInput = fixture.nativeElement.querySelector(
+      'input[formcontrolname="categoryName"]',
+    ) as HTMLInputElement | null;
+    const datalist = fixture.nativeElement.querySelector(
+      `datalist#${categoryInput?.getAttribute('list')}`,
+    ) as HTMLDataListElement | null;
 
-    expect(categorySelect.editable).toBe(true);
+    expect(categoryInput).not.toBeNull();
+    expect(categoryInput?.readOnly).toBe(false);
+    expect(datalist).not.toBeNull();
+    expect(Array.from(datalist!.querySelectorAll('option')).map((o) => o.value)).toEqual(['Rent']);
   });
 
   it('emits closeRequested on onClose when not submitting', () => {

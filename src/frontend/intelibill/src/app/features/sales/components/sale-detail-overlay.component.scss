@@ -1,17 +1,9 @@
-:host ::ng-deep .sale-detail-dialog {
+:host ::ng-deep .sale-detail-dialog .ib-modal {
+  width: min(98vw, 1480px);
   max-height: calc(100dvh - 1rem);
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-xl);
-  overflow: hidden;
-  background: var(--ib-surface);
-  box-shadow: var(--ib-shadow-overlay);
 
-  .p-dialog-content {
-    max-height: calc(100dvh - 1rem);
-    overflow-y: auto;
+  .ib-modal__body {
     padding: 0;
-    background: var(--ib-surface);
-    color: var(--ib-ink);
   }
 }
 
@@ -296,7 +288,7 @@
   .sale-detail-actions {
     justify-content: stretch;
 
-    .p-button {
+    .ib-btn {
       width: 100%;
     }
   }

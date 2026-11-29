@@ -25,31 +25,6 @@
   font-size: 0.85rem;
 }
 
-:host ::ng-deep {
-  .p-inputgroup,
-  .p-datepicker,
-  .p-inputnumber,
-  .p-inputnumber-input {
-    width: 100%;
-  }
-
-  .p-inputnumber-input,
-  .p-datepicker-input {
-    min-height: var(--ib-touch-min);
-    border: 1px solid var(--ib-border-strong);
-    border-radius: var(--ib-radius-md);
-    background: var(--ib-surface);
-    color: var(--ib-ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .p-inputnumber-input:enabled:focus,
-  .p-datepicker-input:enabled:focus {
-    border-color: var(--ib-primary);
-    box-shadow: 0 0 0 3px var(--ib-ring);
-  }
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;

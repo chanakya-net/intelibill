@@ -12,10 +12,9 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideBan } from '@lucide/angular';
-import { DialogModule } from 'primeng/dialog';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
@@ -30,9 +29,9 @@ import { SalesFacade } from '../../state/sales.facade';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DialogModule,
     FormsModule,
     IbButtonDirective,
+    IbDialogComponent,
     LucideBan,
     TillPendingActionsComponent,
     TillPostingFieldsComponent,

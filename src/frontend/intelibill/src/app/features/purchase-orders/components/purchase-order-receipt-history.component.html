@@ -37,9 +37,9 @@
             <span class="receipt-meta">{{ receipt.receivedByDisplayName }}</span>
           }
         </div>
-        <div class="directory-panel__surface ib-panel__surface">
-          <p-table [value]="[...receipt.lines]" dataKey="receiptLineId">
-            <ng-template pTemplate="header">
+        <div class="directory-panel__surface ib-table-wrap">
+          <table class="ib-table">
+            <thead>
               <tr>
                 <th>{{ 'purchaseOrders.receipts.batch' | transloco }}</th>
                 <th class="ib-table__num">{{ 'purchaseOrders.receipts.quantity' | transloco }}</th>
@@ -49,49 +49,51 @@
                 <th class="ib-table__num">{{ 'purchaseOrders.receipts.tax' | transloco }}</th>
                 <th>{{ 'purchaseOrders.receipts.stockTransaction' | transloco }}</th>
               </tr>
-            </ng-template>
-            <ng-template pTemplate="body" let-line>
-              <tr>
-                <td>
-                  <div class="receipt-batch-cell">
-                    <a
-                      class="receipt-link"
-                      [routerLink]="['/inventory/batches']"
-                      [queryParams]="{ batchId: line.inventoryBatchId }"
-                    >
-                      {{ line.batchNumber || line.inventoryBatchId }}
-                    </a>
-                    @if (line.batchVoided) {
-                      <ib-tag tone="danger" [dot]="true">
-                        {{ 'purchaseOrders.receipts.voided' | transloco }}
-                      </ib-tag>
-                    }
-                  </div>
-                </td>
-                <td class="ib-table__num">
-                  <span class="historical-quantity">{{ line.quantity }}</span>
-                  <div class="receipt-meta">
-                    {{ 'supplierReturns.netRetained' | transloco }}:
-                    {{ line.netRetainedQuantity ?? line.quantity }}
-                  </div>
-                  @if (line.receiptValueId) {
-                    <div>
-                      <a class="receipt-link" [routerLink]="['/purchase-receipts', line.receiptValueId]">
-                        {{ 'supplierReturns.receiptLot' | transloco }}
+            </thead>
+            <tbody>
+              @for (line of receipt.lines; track line.receiptLineId) {
+                <tr [attr.data-receipt-line-id]="line.receiptLineId">
+                  <td>
+                    <div class="receipt-batch-cell">
+                      <a
+                        class="receipt-link"
+                        [routerLink]="['/inventory/batches']"
+                        [queryParams]="{ batchId: line.inventoryBatchId }"
+                      >
+                        {{ line.batchNumber || line.inventoryBatchId }}
                       </a>
+                      @if (line.batchVoided) {
+                        <ib-tag tone="danger" [dot]="true">
+                          {{ 'purchaseOrders.receipts.voided' | transloco }}
+                        </ib-tag>
+                      }
                     </div>
-                  }
-                </td>
-                <td class="money ib-table__num">{{ line.unitCost | localeMoney }}</td>
-                <td class="money ib-table__num">{{ line.totalPurchaseCost | localeMoney }}</td>
-                <td class="ib-table__num">
-                  {{ line.salesPrice | localeMoney }} / {{ line.mrp | localeMoney }}
-                </td>
-                <td class="ib-table__num">{{ line.taxRatePercent | number: '1.0-2' }}%</td>
-                <td class="receipt-transaction ib-num">{{ line.stockTransactionId }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+                  </td>
+                  <td class="ib-table__num">
+                    <span class="historical-quantity">{{ line.quantity }}</span>
+                    <div class="receipt-meta">
+                      {{ 'supplierReturns.netRetained' | transloco }}:
+                      {{ line.netRetainedQuantity ?? line.quantity }}
+                    </div>
+                    @if (line.receiptValueId) {
+                      <div>
+                        <a class="receipt-link" [routerLink]="['/purchase-receipts', line.receiptValueId]">
+                          {{ 'supplierReturns.receiptLot' | transloco }}
+                        </a>
+                      </div>
+                    }
+                  </td>
+                  <td class="money ib-table__num">{{ line.unitCost | localeMoney }}</td>
+                  <td class="money ib-table__num">{{ line.totalPurchaseCost | localeMoney }}</td>
+                  <td class="ib-table__num">
+                    {{ line.salesPrice | localeMoney }} / {{ line.mrp | localeMoney }}
+                  </td>
+                  <td class="ib-table__num">{{ line.taxRatePercent | number: '1.0-2' }}%</td>
+                  <td class="receipt-transaction ib-num">{{ line.stockTransactionId }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         </div>
       </article>
     }

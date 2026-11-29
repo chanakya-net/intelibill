@@ -64,7 +64,7 @@ describe('SalePaymentSectionComponent', () => {
     };
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector(
-      'input.p-inputnumber-input',
+      'input[type="number"]',
     ) as HTMLInputElement;
     const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
     expect(ids).toHaveLength(2);
@@ -121,8 +121,8 @@ describe('SalePaymentSectionComponent', () => {
     second.detectChanges();
     const controls = [first, second].map((fixture) => {
       const root = fixture.nativeElement as HTMLElement;
-      const inputs = [...root.querySelectorAll<HTMLInputElement>('input.p-inputnumber-input')];
-      const method = root.querySelector<HTMLElement>('[role="combobox"]');
+      const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+      const method = root.querySelector<HTMLElement>('select');
       expect(method).toBeTruthy();
       expect(method?.id).toBeTruthy();
       expect(method?.getAttribute('aria-labelledby')).toBeTruthy();
@@ -147,7 +147,7 @@ describe('SalePaymentSectionComponent', () => {
     second.componentRef.setInput('isSubmitting', true);
     second.detectChanges();
     expect(
-      (second.nativeElement.querySelector('input.p-inputnumber-input') as HTMLInputElement)
+      (second.nativeElement.querySelector('input[type="number"]') as HTMLInputElement)
         .disabled,
     ).toBe(true);
   });
@@ -261,7 +261,7 @@ describe('SalePaymentSectionComponent', () => {
     component.paymentMethods = methods;
     fixture.detectChanges();
 
-    const inputGroups = fixture.nativeElement.querySelectorAll('.p-inputgroup');
+    const inputGroups = fixture.nativeElement.querySelectorAll('.ib-currency-input');
 
     expect(inputGroups.length).toBe(1);
     expect(fixture.nativeElement.textContent as string).not.toContain('sales.newSale.dueAmount');
@@ -284,8 +284,8 @@ describe('SalePaymentSectionComponent', () => {
     component.paymentMethods = methods;
     fixture.detectChanges();
 
-    const inputGroups = fixture.nativeElement.querySelectorAll('.p-inputgroup');
-    const dueInput = inputGroups[1].querySelector('input.p-inputnumber-input') as HTMLInputElement;
+    const inputGroups = fixture.nativeElement.querySelectorAll('.ib-currency-input');
+    const dueInput = inputGroups[1].querySelector('input[type="number"]') as HTMLInputElement;
 
     expect(inputGroups.length).toBe(2);
     expect(dueInput.disabled).toBe(true);

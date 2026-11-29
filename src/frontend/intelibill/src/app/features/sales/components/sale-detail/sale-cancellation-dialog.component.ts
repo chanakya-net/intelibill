@@ -16,9 +16,8 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { DialogModule } from 'primeng/dialog';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
@@ -39,8 +38,8 @@ import type {
     CommonModule,
     FormsModule,
     IbButtonDirective,
+    IbDialogComponent,
     TranslocoPipe,
-    DialogModule,
   ],
   templateUrl: './sale-cancellation-dialog.component.html',
   styleUrl: './sale-cancellation-dialog.component.scss',

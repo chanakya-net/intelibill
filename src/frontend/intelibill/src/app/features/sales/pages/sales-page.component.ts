@@ -30,10 +30,6 @@ import {
   LucideRefreshCw,
   LucideSearch,
 } from '@lucide/angular';
-import { DatePickerModule } from 'primeng/datepicker';
-import { SelectModule } from 'primeng/select';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { SkeletonModule } from 'primeng/skeleton';
 
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
@@ -57,7 +53,6 @@ import { offlineReviewReasonKey } from '../utils/offline-sale-sync.mapper';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DatePickerModule,
     FormsModule,
     IbButtonDirective,
     IbKbdComponent,
@@ -75,9 +70,6 @@ import { offlineReviewReasonKey } from '../utils/offline-sale-sync.mapper';
     RouterLink,
     SaleDetailOverlayComponent,
     SalesExportToolbarComponent,
-    SelectButtonModule,
-    SelectModule,
-    SkeletonModule,
     TranslocoPipe,
   ],
   templateUrl: './sales-page.component.html',
@@ -111,6 +103,8 @@ export class SalesPageComponent {
 
   readonly fromDate = signal<Date>(this.getDefaultFromDate());
   readonly toDate = signal<Date>(this.getDefaultToDate());
+  readonly fromDateValue = computed(() => formatLocalIsoDate(this.fromDate()));
+  readonly toDateValue = computed(() => formatLocalIsoDate(this.toDate()));
   readonly statusFilter = signal<SaleHistoryStatus | 'all'>('all');
   readonly searchValue = signal('');
   readonly reportLevel = signal<'summary' | 'lineItems'>('summary');
@@ -216,6 +210,20 @@ export class SalesPageComponent {
   statusTone(status: SaleHistoryStatus): IbTagTone {
     const sev = this.statusSeverity(status);
     return sev === 'secondary' ? 'neutral' : sev;
+  }
+
+  onFromDateChange(value: string): void {
+    const parsed = this.parseLocalDate(value, false);
+    if (parsed) {
+      this.fromDate.set(parsed);
+    }
+  }
+
+  onToDateChange(value: string): void {
+    const parsed = this.parseLocalDate(value, true);
+    if (parsed) {
+      this.toDate.set(parsed);
+    }
   }
 
   onPageChange(nextPage: number): void {
@@ -365,6 +373,19 @@ export class SalesPageComponent {
       this.debouncedSearch(),
       this.pageSize(),
     ].join('|');
+  }
+
+  private parseLocalDate(value: string, endOfDay: boolean): Date | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value?.trim() ?? '');
+    if (!match) {
+      return null;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    return endOfDay
+      ? new Date(year, month, day, 23, 59, 59, 999)
+      : new Date(year, month, day, 0, 0, 0, 0);
   }
 
   private getDefaultFromDate(): Date {

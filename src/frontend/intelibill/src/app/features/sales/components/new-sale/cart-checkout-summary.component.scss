@@ -137,6 +137,24 @@
   align-items: center;
 }
 
+.discount-value-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .ib-input {
+    padding-right: 1.75rem;
+  }
+}
+
+.discount-value-suffix {
+  position: absolute;
+  right: 0.7rem;
+  color: var(--ib-muted);
+  font-weight: 600;
+  pointer-events: none;
+}
+
 .error-hint {
   margin: 0;
   font-size: 0.75rem;

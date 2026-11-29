@@ -30,9 +30,6 @@ import {
   LucideUpload,
   LucideX,
 } from '@lucide/angular';
-import { DatePickerModule } from 'primeng/datepicker';
-import { SelectModule } from 'primeng/select';
-import { SkeletonModule } from 'primeng/skeleton';
 
 import { formatLocalIsoDate } from '../../../../shared/utils/date-time.util';
 import type {
@@ -50,7 +47,6 @@ import { SalesFacade } from '../../state/sales.facade';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DatePickerModule,
     FormsModule,
     IbButtonDirective,
     IbKbdComponent,
@@ -63,8 +59,6 @@ import { SalesFacade } from '../../state/sales.facade';
     LucideTrendingUp,
     LucideUpload,
     LucideX,
-    SelectModule,
-    SkeletonModule,
     TranslocoPipe,
   ],
   templateUrl: './profit-loss-page.component.html',
@@ -85,6 +79,8 @@ export class ProfitLossPageComponent {
   readonly searchValue = signal('');
   readonly fromDate = signal<Date>(this.getDefaultFromDate());
   readonly toDate = signal<Date>(this.getDefaultToDate());
+  readonly fromDateValue = computed(() => formatLocalIsoDate(this.fromDate()));
+  readonly toDateValue = computed(() => formatLocalIsoDate(this.toDate()));
   readonly typeFilter = signal<ProfitLossReportTypeFilter>('all');
   readonly pageNumber = signal(this.pagination().pageNumber || 1);
   readonly pageSize = signal(this.getDefaultPageSize(this.pagination().pageSize));
@@ -210,6 +206,20 @@ export class ProfitLossPageComponent {
     return item.rowType === 'InventoryAdjustment'
       ? 'sales.profitLoss.adjustmentParty'
       : 'sales.history.walkIn';
+  }
+
+  onFromDateChange(value: string): void {
+    const parsed = this.parseLocalDate(value, false);
+    if (parsed) {
+      this.fromDate.set(parsed);
+    }
+  }
+
+  onToDateChange(value: string): void {
+    const parsed = this.parseLocalDate(value, true);
+    if (parsed) {
+      this.toDate.set(parsed);
+    }
   }
 
   refreshReport(): void {
@@ -362,6 +372,19 @@ export class ProfitLossPageComponent {
       this.debouncedSearch(),
       this.pageSize(),
     ].join('|');
+  }
+
+  private parseLocalDate(value: string, endOfDay: boolean): Date | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value?.trim() ?? '');
+    if (!match) {
+      return null;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    return endOfDay
+      ? new Date(year, month, day, 23, 59, 59, 999)
+      : new Date(year, month, day, 0, 0, 0, 0);
   }
 
   private getDefaultFromDate(): Date {

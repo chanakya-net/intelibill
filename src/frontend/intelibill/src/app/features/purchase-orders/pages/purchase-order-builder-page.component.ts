@@ -9,7 +9,6 @@ import {
   OnDestroy,
   OnInit,
   Output,
-  ViewEncapsulation,
   effect,
   inject,
   signal,
@@ -21,9 +20,6 @@ import { Router } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideSave, LucideSend, LucideTrash, LucideX } from '@lucide/angular';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { DatePickerModule } from 'primeng/datepicker';
-import { TextareaModule } from 'primeng/textarea';
 import type { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -33,7 +29,7 @@ import { ShopPermissionsService } from '../../../core/layout/shop-permissions.se
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
-import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
+import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { Supplier, SupplierService } from '../../suppliers/services/supplier.service';
@@ -47,7 +43,6 @@ import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
   selector: 'app-purchase-order-builder-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  encapsulation: ViewEncapsulation.None,
   imports: [
     CommonModule,
     ReactiveFormsModule,
@@ -57,9 +52,6 @@ import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
     LucideSend,
     LucideTrash,
     LucideX,
-    AutoCompleteModule,
-    DatePickerModule,
-    TextareaModule,
     DefinitionAccessNoticeComponent,
     PurchaseOrderLineFormComponent,
     PurchaseOrderLinesTableComponent,
@@ -102,6 +94,8 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
   protected readonly supplierSearchError = this.supplierSearch.error;
   protected readonly supplierSuggestions = this.supplierSearch.items;
   protected readonly supplierNameSuggestions = signal<string[]>([]);
+  protected readonly supplierSuggestionsOpen = signal(false);
+  protected readonly activeSupplierIndex = signal(-1);
   readonly localizedError =
     this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
 
@@ -110,8 +104,8 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
 
   readonly form = this.fb.group({
     supplierName: [''],
-    orderDate: [null as Date | null],
-    expectedDeliveryDate: [null as Date | null],
+    orderDate: [null as Date | string | null],
+    expectedDeliveryDate: [null as Date | string | null],
     supplierReferenceNumber: ['', InputValidators.optionalText(100)],
     notes: ['', InputValidators.optionalText(1000)],
   });
@@ -162,17 +156,6 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     return this.localizedError()?.fieldErrors.find((error) => error.field === field);
   }
 
-  fieldInputPt(field: string) {
-    return {
-      pcInputText: {
-        root: {
-          'aria-invalid': this.fieldError(field) ? 'true' : undefined,
-          'aria-describedby': this.fieldError(field) ? 'po-builder-' + field + '-error' : undefined,
-        },
-      },
-    };
-  }
-
   addLine(line: CreatePurchaseOrderLineRequest): void {
     void this.draftState.addOrMergeLine(this.activeShopId(), line);
   }
@@ -181,12 +164,51 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     void this.draftState.removeLine(this.activeShopId(), itemId);
   }
 
-  protected onSupplierSearch(event: AutoCompleteCompleteEvent): void {
-    this.supplierSearch.search(event.query);
+  protected onSupplierSearch(event: { readonly query: string } | string): void {
+    const query = typeof event === 'string' ? event : event.query;
+    this.activeSupplierIndex.set(-1);
+    this.supplierSearch.search(query);
+  }
+
+  protected onSupplierInput(event: Event): void {
+    this.onSupplierSearch((event.target as HTMLInputElement).value);
+    this.supplierSuggestionsOpen.set(true);
+  }
+
+  protected onSupplierFocus(): void {
+    this.onSupplierSearch(this.form.controls.supplierName.value ?? '');
+    this.supplierSuggestionsOpen.set(true);
+  }
+
+  protected onSupplierBlur(): void {
+    this.supplierSuggestionsOpen.set(false);
+    this.activeSupplierIndex.set(-1);
+  }
+
+  protected onSupplierKeydown(event: KeyboardEvent): void {
+    const suggestions = this.supplierNameSuggestions();
+    if (!this.supplierSuggestionsOpen() || suggestions.length === 0) {
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.activeSupplierIndex.update((index) => (index + 1) % suggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeSupplierIndex.update((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
+    } else if (event.key === 'Enter' && this.activeSupplierIndex() >= 0) {
+      event.preventDefault();
+      this.onSupplierSelected(suggestions[this.activeSupplierIndex()]);
+    } else if (event.key === 'Escape') {
+      this.supplierSuggestionsOpen.set(false);
+      this.activeSupplierIndex.set(-1);
+    }
   }
 
   protected onSupplierSelected(label: string): void {
     const supplier = this.resolveSupplier(label);
+    this.supplierSuggestionsOpen.set(false);
+    this.activeSupplierIndex.set(-1);
     if (supplier) {
       this.restoreSubscription?.unsubscribe();
       this.restoredSupplierId = supplier.id;
@@ -320,10 +342,8 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     this.form.patchValue(
       {
         supplierName,
-        orderDate: header.orderDate ? parseDateOnlyAsLocalDate(header.orderDate) : null,
-        expectedDeliveryDate: header.expectedDeliveryDate
-          ? parseDateOnlyAsLocalDate(header.expectedDeliveryDate)
-          : null,
+        orderDate: header.orderDate ?? '',
+        expectedDeliveryDate: header.expectedDeliveryDate ?? '',
         supplierReferenceNumber: header.supplierReferenceNumber ?? '',
         notes: header.notes ?? '',
       },
@@ -335,7 +355,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     if (!value) {
       return null;
     }
-    return typeof value === 'string' ? value : formatLocalIsoDate(value);
+    return typeof value === 'string' ? value.trim() || null : formatLocalIsoDate(value);
   }
 
   private resolveSupplier(name: string): { readonly id: string; readonly name: string } | null {

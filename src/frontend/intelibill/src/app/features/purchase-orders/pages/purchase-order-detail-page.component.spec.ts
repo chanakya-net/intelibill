@@ -2,8 +2,8 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
+import { IbConfirmService } from '@intelibill/ui';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { ConfirmationService } from 'primeng/api';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -541,13 +541,19 @@ describe('PurchaseOrderDetailPageComponent', () => {
     expect(facade.placeOrder).toHaveBeenCalledWith('po-1');
   });
 
-  it('confirms before dispatching deleteDraft when delete button clicked', () => {
+  it('confirms before dispatching deleteDraft when delete button clicked', async () => {
     canManagePurchaseOrdersSignal.set(true);
     purchaseOrderSignal.set({ ...selectedOrder, status: 'Draft' });
 
     const fixture = TestBed.createComponent(PurchaseOrderDetailPageComponent);
-    const confirmationService = fixture.debugElement.injector.get(ConfirmationService);
-    const confirmSpy = vi.spyOn(confirmationService, 'confirm');
+    const confirmService = TestBed.inject(IbConfirmService);
+    let resolveConfirm!: (value: boolean) => void;
+    const confirmSpy = vi.spyOn(confirmService, 'confirm').mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
     fixture.detectChanges();
 
     const deleteButton = Array.from(
@@ -557,12 +563,13 @@ describe('PurchaseOrderDetailPageComponent', () => {
 
     expect(confirmSpy).toHaveBeenCalled();
     const call = confirmSpy.mock.calls[0][0];
-    expect(call.header).toBe('Delete Draft');
+    expect(call.title).toBe('Delete Draft');
     expect(call.message).toBe('Are you sure you want to delete this draft purchase order?');
-    expect(typeof call.accept).toBe('function');
+    expect(call.tone).toBe('danger');
     expect(facade.deleteDraft).not.toHaveBeenCalled();
 
-    call.accept?.();
+    resolveConfirm(true);
+    await Promise.resolve();
     expect(facade.deleteDraft).toHaveBeenCalledWith('po-1');
   });
 

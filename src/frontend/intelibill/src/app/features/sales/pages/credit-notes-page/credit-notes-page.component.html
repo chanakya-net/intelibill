@@ -72,33 +72,35 @@
 
     <div class="filters-row">
       <div class="command-group">
-        <label class="control-label">{{ 'sales.creditNotes.controls.status' | transloco }}</label>
-        <p-select
-          class="credit-note-status-filter"
+        <label class="control-label" for="credit-notes-status">
+          {{ 'sales.creditNotes.controls.status' | transloco }}
+        </label>
+        <select
+          id="credit-notes-status"
+          class="ib-select credit-note-status-filter"
           [ngModel]="statusFilter()"
           (ngModelChange)="onStatusChange($event)"
-          [options]="statusOptions"
-          optionLabel="label"
-          optionValue="value"
         >
-          <ng-template pTemplate="selectedItem" let-option>
-            {{ option.label | transloco }}
-          </ng-template>
-          <ng-template pTemplate="item" let-option>
-            {{ option.label | transloco }}
-          </ng-template>
-        </p-select>
+          @for (option of statusOptions; track option.value) {
+            <option [ngValue]="option.value">{{ option.label | transloco }}</option>
+          }
+        </select>
       </div>
 
       <div class="command-group">
-        <label class="control-label">{{ 'sales.creditNotes.controls.pageSize' | transloco }}</label>
-        <p-select
+        <label class="control-label" for="credit-notes-page-size">
+          {{ 'sales.creditNotes.controls.pageSize' | transloco }}
+        </label>
+        <select
+          id="credit-notes-page-size"
+          class="ib-select"
           [ngModel]="pageSize()"
           (ngModelChange)="onPageSizeChange($event)"
-          [options]="pageSizeOptions"
-          optionLabel="label"
-          optionValue="value"
-        />
+        >
+          @for (option of pageSizeOptions; track option.value) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
       <button

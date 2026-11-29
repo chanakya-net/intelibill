@@ -1,14 +1,56 @@
 <section class="po-page">
   <app-definition-access-notice />
   @if (!receivingAccess.securityHidden()) {
-    <p-confirmDialog />
-    <p-menu
-      #actionMenu
-      [model]="actionMenuItems()"
-      [popup]="true"
-      appendTo="body"
-      styleClass="po-row-action-menu"
-    />
+    @if (actionOrder(); as menuOrder) {
+      <div
+        class="po-row-action-menu"
+        role="menu"
+        [style.top.px]="actionMenuPosition()?.top"
+        [style.right.px]="actionMenuPosition()?.right"
+        (click)="$event.stopPropagation()"
+      >
+        @if (menuOrder.status === 'Draft') {
+          <button
+            type="button"
+            role="menuitem"
+            class="po-row-action-menu__item"
+            (click)="openEditOrder(menuOrder.purchaseOrderId, $event)"
+          >
+            <svg lucidePencil [size]="14" />
+            <span>{{ 'purchaseOrders.editPo' | transloco }}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="po-row-action-menu__item"
+            [disabled]="!!receivingAccess.hint.blockingMessage()"
+            (click)="placeOrder(menuOrder.purchaseOrderId, $event)"
+          >
+            <svg lucideSend [size]="14" />
+            <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="po-row-action-menu__item po-row-action-menu__item--danger"
+            (click)="deleteDraft(menuOrder.purchaseOrderId, $event)"
+          >
+            <svg lucideTrash [size]="14" />
+            <span>{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
+          </button>
+        } @else if (isReceivableStatus(menuOrder.status)) {
+          <button
+            type="button"
+            role="menuitem"
+            class="po-row-action-menu__item"
+            (click)="openReceiveOrder(menuOrder.purchaseOrderId, $event)"
+          >
+            <svg lucideInbox [size]="14" />
+            <span>{{ receivingAccess.label(menuOrder.status) | transloco }}</span>
+          </button>
+        }
+      </div>
+    }
 
     <header class="po-hero ib-page-header">
       <div class="po-hero__copy ib-page-header__copy">
@@ -50,7 +92,7 @@
             ibButton
             variant="primary"
             type="button"
-            class="po-list-header__new-button p-button"
+            class="po-list-header__new-button"
             [disabled]="!!receivingAccess.hint.blockingMessage()"
             (click)="openNewOrder()"
           >
@@ -131,47 +173,31 @@
             <ib-kbd keys="/" class="po-search-field__kbd" />
           </div>
 
-          <p-select
-            styleClass="po-filter-bar__select"
-            [options]="statusOptions"
-            optionLabel="labelKey"
-            optionValue="value"
+          <select
+            class="ib-select po-filter-bar__select"
+            [attr.aria-label]="'purchaseOrders.statusLabel' | transloco"
             [ngModel]="filters.status"
             (ngModelChange)="onStatusChange($event)"
-            appendTo="body"
           >
-            <ng-template pTemplate="selectedItem" let-option>
-              {{ option?.labelKey | transloco }}
-            </ng-template>
-            <ng-template pTemplate="item" let-option>
-              {{ option.labelKey | transloco }}
-            </ng-template>
-          </p-select>
+            @for (option of statusOptions; track option.value) {
+              <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+            }
+          </select>
 
-          <p-datepicker
-            ngSkipHydration
-            styleClass="po-filter-bar__date"
-            inputStyleClass="po-filter-bar__date-input"
+          <input
+            type="date"
+            class="ib-input po-filter-bar__date po-filter-bar__date-input"
+            [attr.aria-label]="'purchaseOrders.detail.orderDate' | transloco"
             [ngModel]="orderDateFromValue()"
             (ngModelChange)="onOrderDateFromChange($event)"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            iconDisplay="input"
-            appendTo="body"
-            [placeholder]="'dd/mm/yyyy'"
           />
 
-          <p-datepicker
-            ngSkipHydration
-            styleClass="po-filter-bar__date"
-            inputStyleClass="po-filter-bar__date-input"
+          <input
+            type="date"
+            class="ib-input po-filter-bar__date po-filter-bar__date-input"
+            [attr.aria-label]="'purchaseOrders.detail.expectedDeliveryDate' | transloco"
             [ngModel]="orderDateToValue()"
             (ngModelChange)="onOrderDateToChange($event)"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            iconDisplay="input"
-            appendTo="body"
-            [placeholder]="'dd/mm/yyyy'"
           />
 
           <button ibButton variant="ghost" size="sm" type="button" (click)="clearFilters()">
@@ -192,13 +218,13 @@
 
         @if (!facade.errorMessage() || facade.orders().length > 0) {
           <div
-            class="directory-panel__surface ib-panel__surface"
+            class="directory-panel__surface ib-table-wrap"
             role="region"
             tabindex="0"
             [attr.aria-label]="'purchaseOrders.list.metrics' | transloco"
           >
-            <p-table [value]="[...facade.orders()]" dataKey="purchaseOrderId">
-              <ng-template pTemplate="header">
+            <table class="ib-table po-list-table">
+              <thead>
                 <tr>
                   <th>{{ 'purchaseOrders.poNumber' | transloco }}</th>
                   <th>{{ 'purchaseOrders.list.supplier' | transloco }}</th>
@@ -210,115 +236,133 @@
                   <th>{{ 'purchaseOrders.createdAt' | transloco }}</th>
                   <th class="po-actions-col">{{ 'purchaseOrders.actionsLabel' | transloco }}</th>
                 </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-order>
-                <tr class="po-table-row" (click)="openOrder(order.purchaseOrderId)">
-                  <td class="po-number ib-num">{{ order.purchaseOrderNumber }}</td>
-                  <td class="po-table-cell po-table-supplier" [attr.title]="order.supplierName || null">
-                    {{ order.supplierName || '—' }}
-                  </td>
-                  <td class="po-table-cell po-table-reference" [attr.title]="order.supplierReference || null">
-                    {{ order.supplierReference || '—' }}
-                  </td>
-                  <td>
-                    <ib-tag class="po-status-pill" [tone]="statusTagTone(order.status)" [dot]="true">
-                      {{ 'purchaseOrders.status.' + order.status | transloco }}
-                    </ib-tag>
-                  </td>
-                  <td class="ib-table__num">{{ receivedProgress(order.receivedQuantity, order.expectedQuantity) }}</td>
-                  <td class="ib-table__num">{{ order.lineCount }}</td>
-                  <td class="money ib-table__num">{{ order.expectedTotal | localeMoney }}</td>
-                  <td class="ib-num">{{ order.createdAt | localeInstant }}</td>
-                  <td>
-                    <div class="po-row-action-group">
-                      @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
-                        <div class="po-row-actions">
+              </thead>
+              <tbody>
+                @for (order of facade.orders(); track order.purchaseOrderId) {
+                  <tr class="po-table-row" (click)="openOrder(order.purchaseOrderId)">
+                    <td class="po-number ib-num">{{ order.purchaseOrderNumber }}</td>
+                    <td class="po-table-cell po-table-supplier" [attr.title]="order.supplierName || null">
+                      {{ order.supplierName || '—' }}
+                    </td>
+                    <td class="po-table-cell po-table-reference" [attr.title]="order.supplierReference || null">
+                      {{ order.supplierReference || '—' }}
+                    </td>
+                    <td>
+                      <ib-tag class="po-status-pill" [tone]="statusTagTone(order.status)" [dot]="true">
+                        {{ 'purchaseOrders.status.' + order.status | transloco }}
+                      </ib-tag>
+                    </td>
+                    <td class="ib-table__num">{{ receivedProgress(order.receivedQuantity, order.expectedQuantity) }}</td>
+                    <td class="ib-table__num">{{ order.lineCount }}</td>
+                    <td class="money ib-table__num">{{ order.expectedTotal | localeMoney }}</td>
+                    <td class="ib-num">{{ order.createdAt | localeInstant }}</td>
+                    <td>
+                      <div class="po-row-action-group">
+                        @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
+                          <div class="po-row-actions">
+                            <button
+                              ibButton
+                              variant="secondary"
+                              size="sm"
+                              type="button"
+                              (click)="openEditOrder(order.purchaseOrderId, $event)"
+                            >
+                              <svg lucidePencil [size]="14" />
+                              <span>{{ 'purchaseOrders.editPo' | transloco }}</span>
+                            </button>
+                            <button
+                              ibButton
+                              variant="primary"
+                              size="sm"
+                              type="button"
+                              [disabled]="!!receivingAccess.hint.blockingMessage()"
+                              (click)="placeOrder(order.purchaseOrderId, $event)"
+                            >
+                              <svg lucideSend [size]="14" />
+                              <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
+                            </button>
+                            <button
+                              ibButton
+                              variant="danger-soft"
+                              size="sm"
+                              type="button"
+                              (click)="deleteDraft(order.purchaseOrderId, $event)"
+                            >
+                              <svg lucideTrash [size]="14" />
+                              <span>{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
+                            </button>
+                          </div>
+                        } @else if (
+                          permissions.canManagePurchaseOrders() &&
+                          isReceivableStatus(order.status)
+                        ) {
+                          <div class="po-row-actions">
+                            <button
+                              ibButton
+                              variant="primary"
+                              size="sm"
+                              type="button"
+                              (click)="openReceiveOrder(order.purchaseOrderId, $event)"
+                            >
+                              <svg lucideInbox [size]="14" />
+                              <span>{{ receivingAccess.label(order.status) | transloco }}</span>
+                            </button>
+                          </div>
+                        }
+                        @if (canOpenActionMenu(order)) {
                           <button
                             ibButton
                             variant="secondary"
                             size="sm"
                             type="button"
-                            (click)="openEditOrder(order.purchaseOrderId, $event)"
+                            class="po-row-action-menu-trigger"
+                            aria-haspopup="menu"
+                            [attr.aria-expanded]="actionOrder()?.purchaseOrderId === order.purchaseOrderId"
+                            (click)="toggleActionMenu(order, $event)"
                           >
-                            <svg lucidePencil [size]="14" />
-                            <span>{{ 'purchaseOrders.editPo' | transloco }}</span>
+                            <svg lucideEllipsisVertical [size]="14" />
+                            <span>{{ 'purchaseOrders.actionsLabel' | transloco }}</span>
                           </button>
-                          <button
-                            ibButton
-                            variant="primary"
-                            size="sm"
-                            type="button"
-                            [disabled]="!!receivingAccess.hint.blockingMessage()"
-                            (click)="placeOrder(order.purchaseOrderId, $event)"
-                          >
-                            <svg lucideSend [size]="14" />
-                            <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
-                          </button>
-                          <button
-                            ibButton
-                            variant="danger-soft"
-                            size="sm"
-                            type="button"
-                            (click)="deleteDraft(order.purchaseOrderId, $event)"
-                          >
-                            <svg lucideTrash [size]="14" />
-                            <span>{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
-                          </button>
-                        </div>
-                      } @else if (
-                        permissions.canManagePurchaseOrders() &&
-                        (order.status === 'Placed' ||
-                          order.status === 'PartiallyReceived' ||
-                          order.status === 'Received' ||
-                          order.status === 'Closed')
-                      ) {
-                        <div class="po-row-actions">
-                          <button
-                            ibButton
-                            variant="primary"
-                            size="sm"
-                            type="button"
-                            (click)="openReceiveOrder(order.purchaseOrderId, $event)"
-                          >
-                            <svg lucideInbox [size]="14" />
-                            <span>{{ receivingAccess.label(order.status) | transloco }}</span>
-                          </button>
-                        </div>
-                      }
-                      @if (canOpenActionMenu(order)) {
-                        <button
-                          ibButton
-                          variant="secondary"
-                          size="sm"
-                          type="button"
-                          class="po-row-action-menu-trigger"
-                          (click)="openActionMenu(order, $event, actionMenu)"
-                        >
-                          <svg lucideEllipsisVertical [size]="14" />
-                          <span>{{ 'purchaseOrders.actionsLabel' | transloco }}</span>
-                        </button>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="9" class="empty-state">
-                    {{ 'purchaseOrders.noResults' | transloco }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="9" class="empty-state">
+                      {{ 'purchaseOrders.noResults' | transloco }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
 
-          <p-paginator
-            [first]="first"
-            [rows]="pagination.pageSize"
-            [totalRecords]="pagination.totalCount"
-            [rowsPerPageOptions]="[20, 50, 100]"
-            (onPageChange)="onPageChange($event)"
-          />
+          <div class="po-pagination-bar">
+            <select
+              class="ib-select po-page-size__select"
+              [attr.aria-label]="'purchaseOrders.title' | transloco"
+              [ngModel]="pagination.pageSize"
+              (ngModelChange)="onPageSizeChange($event)"
+            >
+              @for (size of pageSizeOptions; track size) {
+                <option [ngValue]="size">{{ size }}</option>
+              }
+            </select>
+            <ib-pagination
+              [page]="pagination.pageNumber"
+              [pageSize]="pagination.pageSize"
+              [total]="pagination.totalCount"
+              [summaryText]="
+                'purchaseOrders.showingCount'
+                  | transloco: { visible: facade.orders().length, total: pagination.totalCount }
+              "
+              [prevLabel]="'tills.previous' | transloco"
+              [nextLabel]="'tills.next' | transloco"
+              [loading]="facade.isLoadingList()"
+              (pageChange)="onIbPageChange($event)"
+            />
+          </div>
         }
       </section>
     }

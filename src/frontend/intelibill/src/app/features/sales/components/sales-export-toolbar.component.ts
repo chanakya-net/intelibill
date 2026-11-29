@@ -1,21 +1,21 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideChevronDown, LucideDownload } from '@lucide/angular';
-import { MenuItem } from 'primeng/api';
-import { MenuModule } from 'primeng/menu';
-import { startWith } from 'rxjs';
+import { fromEvent, startWith } from 'rxjs';
 
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import {
@@ -24,18 +24,21 @@ import {
   SalesExportService,
 } from '../services/sales-export.service';
 
+export interface SalesExportMenuItem {
+  readonly id: string;
+  readonly label: string;
+  readonly disabled: boolean;
+  readonly automationId: string;
+  readonly command: () => void;
+}
+
+let exportMenuSequence = 0;
+
 @Component({
   selector: 'app-sales-export-toolbar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    CommonModule,
-    IbButtonDirective,
-    LucideChevronDown,
-    LucideDownload,
-    MenuModule,
-    TranslocoPipe,
-  ],
+  imports: [CommonModule, IbButtonDirective, LucideChevronDown, LucideDownload, TranslocoPipe],
   templateUrl: './sales-export-toolbar.component.html',
   styleUrl: './sales-export-toolbar.component.scss',
 })
@@ -43,18 +46,24 @@ export class SalesExportToolbarComponent {
   private readonly exportService = inject(SalesExportService);
   private readonly translocoService = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly activeLang = toSignal(
     this.translocoService.langChanges$.pipe(startWith(this.translocoService.getActiveLang())),
     { initialValue: this.translocoService.getActiveLang() },
   );
 
+  private readonly exportTrigger = viewChild<ElementRef<HTMLButtonElement>>('exportTrigger');
+
+  readonly menuId = `sales-export-menu-${++exportMenuSequence}`;
   readonly startDate = input<Date>(this.getDefaultStartDate());
   readonly endDate = input<Date>(this.getDefaultEndDate());
   readonly level = input<SalesExportParams['level']>('summary');
   readonly isExporting = signal(false);
   readonly exportError = signal('');
+  readonly menuOpen = signal(false);
 
-  readonly exportMenuItems = computed<MenuItem[]>(() => {
+  readonly exportMenuItems = computed<readonly SalesExportMenuItem[]>(() => {
     this.activeLang();
     const exporting = this.isExporting();
 
@@ -83,6 +92,61 @@ export class SalesExportToolbarComponent {
     ];
   });
 
+  constructor() {
+    fromEvent<MouseEvent>(this.document, 'click')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.menuOpen()) {
+          return;
+        }
+        const target = event.target;
+        if (!(target instanceof Node) || !this.host.nativeElement.contains(target)) {
+          this.menuOpen.set(false);
+        }
+      });
+  }
+
+  toggleMenu(): void {
+    if (this.isExporting()) {
+      return;
+    }
+    this.menuOpen.update((open) => !open);
+  }
+
+  selectMenuItem(item: SalesExportMenuItem): void {
+    if (item.disabled) {
+      return;
+    }
+    this.menuOpen.set(false);
+    item.command();
+  }
+
+  onMenuKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.menuOpen.set(false);
+      this.exportTrigger()?.nativeElement.focus();
+      return;
+    }
+
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
+    }
+
+    const items = [
+      ...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+    ];
+    if (items.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const currentIndex = items.indexOf(this.document.activeElement as HTMLButtonElement);
+    const delta = event.key === 'ArrowDown' ? 1 : -1;
+    const nextIndex =
+      currentIndex < 0 ? 0 : (currentIndex + delta + items.length) % items.length;
+    items[nextIndex]?.focus();
+  }
+
   exportToExcel(): void {
     this.export('xlsx');
   }
@@ -100,6 +164,7 @@ export class SalesExportToolbarComponent {
       return;
     }
 
+    this.menuOpen.set(false);
     this.exportError.set('');
     this.isExporting.set(true);
 

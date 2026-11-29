@@ -14,10 +14,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IbButtonDirective, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
 
 import {
   PaymentSettlementPreviewService,
@@ -25,11 +21,6 @@ import {
   shopPaymentDate,
 } from '../../../../core/services/payment-settlement-preview.service';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../../shared/primeng-pt.config';
 import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared/utils/date-time.util';
 import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
 import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
@@ -45,10 +36,6 @@ import type { MakePaymentRequest } from '../../services/supplier-ledger.service'
     LocaleMoneyPipe,
     IbButtonDirective,
     IbErrorBannerComponent,
-    DatePickerModule,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
     TillPendingActionsComponent,
     TillPostingFieldsComponent,
   ],
@@ -56,10 +43,6 @@ import type { MakePaymentRequest } from '../../services/supplier-ledger.service'
   styleUrl: './supplier-payment-form.component.scss',
 })
 export class SupplierPaymentFormComponent {
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
-
   readonly targetId = input('');
   readonly submitting = input(false);
   readonly serverError = input<string | null>(null);
@@ -112,6 +95,28 @@ export class SupplierPaymentFormComponent {
   readonly paymentAllowed = computed(() =>
     canSubmitPayment(this.settlementPreview(), this.amount() ?? 0),
   );
+
+  paymentDateInputValue(): string {
+    const value = this.form.controls.paymentDate.value as Date | string | null;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return formatLocalIsoDate(value);
+    }
+    return typeof value === 'string' ? value : '';
+  }
+
+  maxDateInputValue(): string | null {
+    return this.maxDate instanceof Date && !Number.isNaN(this.maxDate.getTime())
+      ? formatLocalIsoDate(this.maxDate)
+      : null;
+  }
+
+  onPaymentDateInput(event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.form.controls.paymentDate.setValue(
+      raw ? parseDateOnlyAsLocalDate(raw) : (null as unknown as Date),
+    );
+    this.form.controls.paymentDate.markAsDirty();
+  }
 
   onTillLocked(locked: boolean): void {
     this.tillLocked.set(locked);

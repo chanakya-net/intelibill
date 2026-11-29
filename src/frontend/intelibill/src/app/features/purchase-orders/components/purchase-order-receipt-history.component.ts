@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { TableModule } from 'primeng/table';
 
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
@@ -20,7 +19,6 @@ import { PurchaseOrderReceipt } from '../services/purchase-order.service';
     LocaleMoneyPipe,
     LocaleInstantPipe,
     IbTagComponent,
-    TableModule,
   ],
   templateUrl: './purchase-order-receipt-history.component.html',
   styleUrl: './purchase-order-receipt-history.component.scss',

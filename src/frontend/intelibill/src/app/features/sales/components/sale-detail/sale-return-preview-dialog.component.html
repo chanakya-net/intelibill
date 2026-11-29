@@ -1,12 +1,12 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="close()"
-  [modal]="true"
-  [style]="{ width: '98vw', maxWidth: '1480px' }"
-  styleClass="return-preview-dialog"
-  [draggable]="false"
-  [resizable]="false"
-  [showHeader]="false"
+<ib-dialog
+  class="return-preview-dialog"
+  [open]="visible"
+  [eyebrow]="'sales.invoice.returns' | transloco"
+  [title]="'sales.returns.preview.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="xl"
+  [showFooter]="false"
+  (closed)="close()"
 >
   @if (sale) {
     <article
@@ -16,28 +16,16 @@
     >
       <header class="return-preview-header">
         <div class="rp-between">
-          <div>
-            <p class="ib-eyebrow">{{ 'sales.invoice.returns' | transloco }}</p>
-            <div class="rp-title-wrap">
-              <h2>{{ 'sales.returns.preview.title' | transloco }}</h2>
-              <span class="rp-status">
-                {{
-                  (hasFinancialAccess()
-                    ? 'sales.returns.preview.financialPreview'
-                    : 'sales.returns.preview.operationalPreview'
-                  ) | transloco
-                }}
-              </span>
-            </div>
+          <div class="rp-title-wrap">
+            <span class="rp-status">
+              {{
+                (hasFinancialAccess()
+                  ? 'sales.returns.preview.financialPreview'
+                  : 'sales.returns.preview.operationalPreview'
+                ) | transloco
+              }}
+            </span>
           </div>
-          <button
-            type="button"
-            class="rp-close"
-            [attr.aria-label]="'common.close' | transloco"
-            (click)="close()"
-          >
-            <svg lucideX [size]="20" aria-hidden="true" />
-          </button>
         </div>
 
         <div class="rp-meta-grid">
@@ -75,7 +63,6 @@
                 type="button"
                 ibButton
                 variant="primary"
-                class="p-button"
                 (click)="printRecordedCreditNote()"
               >
                 <svg lucidePrinter [size]="15" aria-hidden="true" />
@@ -85,7 +72,6 @@
                 type="button"
                 ibButton
                 variant="secondary"
-                class="p-button"
                 (click)="close()"
               >
                 {{ 'common.close' | transloco }}
@@ -114,8 +100,9 @@
                 @for (item of sale.items; track item.saleItemId) {
                   <div class="return-preview-line" [class.is-disabled]="isFullyReturned(item)">
                     <div>
-                      <p-checkbox
-                        [binary]="true"
+                      <input
+                        type="checkbox"
+                        class="ib-checkbox"
                         [disabled]="isFullyReturned(item)"
                         [ngModel]="getDraft(item.saleItemId)?.selected ?? false"
                         (ngModelChange)="toggleReturnLine(item, $event)"
@@ -177,26 +164,19 @@
                       <span class="rp-lbl">
                         {{ 'sales.returns.preview.col.condition' | transloco }}
                       </span>
-                      <p-select
-                        [options]="returnConditionOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        appendTo="body"
-                        styleClass="return-preview-select"
+                      <select
+                        class="ib-select return-preview-select"
                         [disabled]="
                           !(getDraft(item.saleItemId)?.selected ?? false) || isServiceLine(item)
                         "
-                        [ngModel]="getDraft(item.saleItemId)?.condition"
+                        [ngModel]="getDraft(item.saleItemId)?.condition ?? null"
                         (ngModelChange)="updateReturnCondition(item, $event)"
-                        [placeholder]="getLineConditionPlaceholder(item)"
                       >
-                        <ng-template pTemplate="selectedItem" let-option>
-                          {{ option?.labelKey | transloco }}
-                        </ng-template>
-                        <ng-template pTemplate="item" let-option>
-                          {{ option.labelKey | transloco }}
-                        </ng-template>
-                      </p-select>
+                        <option [ngValue]="null">{{ getLineConditionPlaceholder(item) }}</option>
+                        @for (option of returnConditionOptions; track option.value) {
+                          <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                        }
+                      </select>
                     </label>
 
                     @if (hasFinancialAccess()) {
@@ -386,23 +366,16 @@
                 <span class="rp-lbl">
                   {{ 'sales.returns.preview.payoutDestination' | transloco }}
                 </span>
-                <p-select
-                  [options]="payoutDestinationOptions"
-                  optionLabel="label"
-                  optionValue="value"
-                  appendTo="body"
-                  styleClass="return-preview-select"
+                <select
+                  class="ib-select return-preview-select"
                   [ngModel]="payoutDestination()"
                   (ngModelChange)="updatePayoutDestination($event)"
-                  [placeholder]="'sales.returns.preview.required' | transloco"
                 >
-                  <ng-template pTemplate="selectedItem" let-option>
-                    {{ option?.labelKey | transloco }}
-                  </ng-template>
-                  <ng-template pTemplate="item" let-option>
-                    {{ option.labelKey | transloco }}
-                  </ng-template>
-                </p-select>
+                  <option [ngValue]="null">{{ 'sales.returns.preview.required' | transloco }}</option>
+                  @for (option of payoutDestinationOptions; track option.value) {
+                    <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                  }
+                </select>
               </label>
             }
 
@@ -412,21 +385,15 @@
                   <span class="rp-lbl">
                     {{ 'sales.returns.preview.creditNoteExpiry' | transloco }}
                   </span>
-                  <p-select
-                    [options]="creditNoteExpiryOptions"
-                    optionValue="value"
-                    appendTo="body"
-                    styleClass="return-preview-select"
+                  <select
+                    class="ib-select return-preview-select"
                     [ngModel]="creditNoteExpiryMode()"
                     (ngModelChange)="updateCreditNoteExpiryMode($event)"
                   >
-                    <ng-template let-option pTemplate="item">
-                      {{ option.labelKey | transloco }}
-                    </ng-template>
-                    <ng-template let-option pTemplate="selectedItem">
-                      {{ option.labelKey | transloco }}
-                    </ng-template>
-                  </p-select>
+                    @for (option of creditNoteExpiryOptions; track option.value) {
+                      <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                    }
+                  </select>
                 </label>
 
                 @if (creditNoteExpiryMode() === 'Custom') {
@@ -447,9 +414,10 @@
 
             @if (dueReductionOverrideAmount() !== null) {
               <div class="rp-confirm">
-                <p-checkbox
-                  inputId="due-override-confirm"
-                  [binary]="true"
+                <input
+                  id="due-override-confirm"
+                  type="checkbox"
+                  class="ib-checkbox"
                   [ngModel]="dueOverrideConfirmed()"
                   (ngModelChange)="updateDueOverrideConfirmed($event)"
                 />
@@ -477,7 +445,6 @@
               type="button"
               ibButton
               variant="outline"
-              class="p-button"
               [loading]="isPreviewLoading()"
               [disabled]="!canPreviewReturns() || sourceNeedsRefresh()"
               (click)="previewReturn()"
@@ -489,7 +456,6 @@
                 type="button"
                 ibButton
                 variant="outline"
-                class="p-button"
                 (click)="refreshSource()"
               >
                 <svg lucideRefreshCw [size]="15" aria-hidden="true" />
@@ -501,7 +467,6 @@
                 type="button"
                 ibButton
                 variant="primary"
-                class="p-button"
                 [disabled]="!canRecordPreview()"
                 [loading]="isSubmitting()"
                 (click)="submitReturn()"
@@ -514,7 +479,6 @@
               type="button"
               ibButton
               variant="secondary"
-              class="p-button"
               (click)="close()"
             >
               {{ 'common.close' | transloco }}
@@ -530,4 +494,4 @@
     [target]="saleInput()?.saleId ?? ''"
   />
   <app-till-posting-fields [disabled]="tillLocked()" [refund]="true" />
-</p-dialog>
+</ib-dialog>

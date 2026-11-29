@@ -4,9 +4,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./styles/*": "./styles/*",
-    "./theme": "./src/theme.ts",
-    "./confirmation-dialog": "./src/confirmation-dialog.component.ts"
+    "./styles/*": "./styles/*"
   },
   "peerDependencies": {
     "@angular/cdk": "^21.2.0",

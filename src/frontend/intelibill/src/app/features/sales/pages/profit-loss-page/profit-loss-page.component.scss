@@ -125,9 +125,21 @@
   letter-spacing: 0.06em;
 }
 
-:host ::ng-deep .control-group .p-datepicker,
-:host ::ng-deep .control-group .p-select {
+.pl-sk {
+  height: 0.95rem;
+}
+
+.pl-sk--title {
   width: 100%;
+  height: 1.6rem;
+}
+
+.pl-sk--mid {
+  width: 72%;
+}
+
+.pl-sk--wide {
+  width: 88%;
 }
 
 .search-actions {

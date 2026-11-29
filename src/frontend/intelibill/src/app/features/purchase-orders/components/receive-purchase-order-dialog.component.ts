@@ -1,7 +1,6 @@
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { DialogFocusDirective } from '../../../shared/accessibility/dialog-focus';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 import { CommonModule } from '@angular/common';
 import {
@@ -18,20 +17,12 @@ import {
   signal,
 } from '@angular/core';
 import { FormArray, FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucidePlus, LucideRefreshCw, LucideSearch, LucideTrash, LucideX } from '@lucide/angular';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { SelectModule } from 'primeng/select';
+import { LucidePlus, LucideRefreshCw, LucideSearch, LucideTrash } from '@lucide/angular';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import { parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
 import type {
   ReceivingCommand,
@@ -57,24 +48,16 @@ let receivingInstance = 0;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DialogFocusDirective,
     DefinitionAccessNoticeComponent,
     CommonModule,
     ReactiveFormsModule,
     TranslocoPipe,
     IbButtonDirective,
+    IbDialogComponent,
     LucidePlus,
     LucideRefreshCw,
     LucideSearch,
     LucideTrash,
-    LucideX,
-    CheckboxModule,
-    DatePickerModule,
-    DialogModule,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
-    SelectModule,
     InventoryBarcodeFieldComponent,
   ],
   templateUrl: './receive-purchase-order-dialog.component.html',
@@ -327,10 +310,8 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
           mrp: line.mrp as number,
           salesPrice: line.salesPrice as number,
           taxRatePercent: line.taxRatePercent as number,
-          expiryDate: line.expiryDate ? parseDateOnlyAsLocalDate(line.expiryDate) : null,
-          manufacturingDate: line.manufacturingDate
-            ? parseDateOnlyAsLocalDate(line.manufacturingDate)
-            : null,
+          expiryDate: line.expiryDate ?? null,
+          manufacturingDate: line.manufacturingDate ?? null,
         },
         { emitEvent: false },
       );
@@ -345,12 +326,16 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
       receivedAt: this.record?.draft.receivedAt ?? null,
       lines: value.lines.map((line) => ({
         ...line,
-        expiryDate: line.expiryDate ? formatLocalIsoDate(line.expiryDate) : null,
-        manufacturingDate: line.manufacturingDate
-          ? formatLocalIsoDate(line.manufacturingDate)
-          : null,
+        expiryDate: this.toIsoDateOrNull(line.expiryDate),
+        manufacturingDate: this.toIsoDateOrNull(line.manufacturingDate),
       })),
     };
+  }
+  private toIsoDateOrNull(value: Date | string | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+    return typeof value === 'string' ? value.trim() || null : formatLocalIsoDate(value);
   }
   private queueSave(): void {
     if (!this.owner || this.recoveryOnly() || this.status() !== 'editing' || this.loading()) return;
@@ -655,8 +640,8 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
         taxRatePercent: [0, InputValidators.percentage()],
         taxIncluded: [false],
         purchaseTaxIncluded: [false],
-        expiryDate: [null as Date | null],
-        manufacturingDate: [null as Date | null],
+        expiryDate: [null as Date | string | null],
+        manufacturingDate: [null as Date | string | null],
       },
       {
         validators: InputValidators.fieldLessThanOrEqual(

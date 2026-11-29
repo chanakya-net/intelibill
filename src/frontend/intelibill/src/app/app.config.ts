@@ -9,14 +9,8 @@ import {
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter } from '@angular/router';
-import {
-  INTELIBILL_PRIME_CSS_LAYER,
-  INTELIBILL_PRIME_DARK_MODE_SELECTOR,
-  INTELIBILL_PRIME_PRESET,
-} from '@intelibill/ui/theme';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
-import { providePrimeNG } from 'primeng/config';
 
 import { routes } from './app.routes';
 import { metaReducers, rootReducers } from './core/state';
@@ -41,19 +35,6 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     provideRouter(routes),
     provideHttpClient(withFetch(), withInterceptors([httpLoadingInterceptor, authInterceptor])),
-    providePrimeNG({
-      ripple: true,
-      // Shop setup/management overlays use z-index 1200. Body-mounted dropdowns and
-      // their tooltips must sit above those forms to remain visible and clickable.
-      zIndex: { modal: 1100, overlay: 1300, menu: 1000, tooltip: 1400 },
-      theme: {
-        preset: INTELIBILL_PRIME_PRESET,
-        options: {
-          darkModeSelector: INTELIBILL_PRIME_DARK_MODE_SELECTOR,
-          cssLayer: INTELIBILL_PRIME_CSS_LAYER,
-        },
-      },
-    }),
     provideStore(rootReducers, { metaReducers }),
     provideStoreDevtools({
       maxAge: 25,

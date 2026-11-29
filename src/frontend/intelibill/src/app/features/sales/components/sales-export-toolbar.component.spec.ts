@@ -73,13 +73,19 @@ describe('SalesExportToolbarComponent', () => {
     expect(fixture.componentInstance.level()).toBe('lineItems');
   });
 
-  it('renders a PrimeNG export menu trigger with format actions', () => {
+  it('renders an accessible export menu trigger with format actions', () => {
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
     const trigger = fixture.nativeElement.querySelector('[data-export-trigger]') as HTMLButtonElement;
     expect(trigger).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('p-menu')).toBeTruthy();
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.click();
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]').length).toBe(3);
     expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf', 'tallyXml']);
   });
 

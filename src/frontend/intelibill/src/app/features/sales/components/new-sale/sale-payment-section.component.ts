@@ -9,10 +9,6 @@ import {
   LucideSmartphone,
   LucideWallet,
 } from '@lucide/angular';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { SelectModule } from 'primeng/select';
 
 import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
 import {
@@ -29,8 +25,6 @@ export interface PaymentMethodOption {
   readonly label: PaymentMethod;
 }
 
-type PrimePassThrough = Record<string, unknown> | undefined;
-
 let paymentSectionSequence = 0;
 
 @Component({
@@ -42,16 +36,12 @@ let paymentSectionSequence = 0;
     FormsModule,
     IbButtonDirective,
     IbKbdComponent,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
     LocaleInstantPipe,
     LocaleMoneyPipe,
     LucideBanknote,
     LucideCreditCard,
     LucideSmartphone,
     LucideWallet,
-    SelectModule,
     TillPostingFieldsComponent,
     TranslocoPipe,
   ],
@@ -66,9 +56,6 @@ export class SalePaymentSectionComponent {
   @Input() dueAmount = 0;
   @Input() isOfflineMode = false;
   @Input() totalAmount = 0;
-  @Input() currencyInputPt: PrimePassThrough;
-  @Input() currencyGroupPt: PrimePassThrough;
-  @Input() currencyAddonPt: PrimePassThrough;
   @Input() canUseCredit = true;
   @Input() showDueAmount = false;
   @Input() dueAmountDisabled = false;
@@ -119,22 +106,6 @@ export class SalePaymentSectionComponent {
     );
   }
 
-  amountInputPt(field: string): Record<string, unknown> {
-    const base = this.currencyInputPt ?? {};
-    const pcInputText = (base['pcInputText'] as Record<string, unknown> | undefined) ?? {};
-    const pcRoot = (pcInputText['root'] as Record<string, unknown> | undefined) ?? {};
-    return {
-      ...base,
-      pcInputText: {
-        ...pcInputText,
-        root: {
-          ...pcRoot,
-          'aria-invalid': this.paymentSplitError || this.fieldError(field) ? 'true' : undefined,
-        },
-      },
-    };
-  }
-
   onMethodChange(value: PaymentMethod): void {
     this.methodChanged.emit(value);
   }
@@ -143,12 +114,26 @@ export class SalePaymentSectionComponent {
     return `sales.newSale.paymentMethods.${method.toLowerCase()}`;
   }
 
-  onPaidAmountChange(value: number | null): void {
-    this.paidAmountChanged.emit(value);
+  onPaidAmountInput(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      this.onPaidAmountChange(target.value);
+    }
   }
 
-  onDueAmountChange(value: number | null): void {
-    this.dueAmountChanged.emit(value);
+  onPaidAmountChange(value: number | string | null): void {
+    this.paidAmountChanged.emit(this.normalizeAmount(value));
+  }
+
+  onDueAmountInput(event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      this.onDueAmountChange(target.value);
+    }
+  }
+
+  onDueAmountChange(value: number | string | null): void {
+    this.dueAmountChanged.emit(this.normalizeAmount(value));
   }
 
   onCreditNoteCodeInput(event: Event): void {
@@ -170,8 +155,26 @@ export class SalePaymentSectionComponent {
     this.creditNoteApplyRequested.emit();
   }
 
-  onAppliedCreditNoteAmountChange(creditNoteId: string, amount: number | null): void {
-    this.appliedCreditNoteAmountChanged.emit({ creditNoteId, amount });
+  onAppliedCreditNoteAmountInput(creditNoteId: string, event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      this.onAppliedCreditNoteAmountChange(creditNoteId, target.value);
+    }
+  }
+
+  onAppliedCreditNoteAmountChange(creditNoteId: string, amount: number | string | null): void {
+    this.appliedCreditNoteAmountChanged.emit({
+      creditNoteId,
+      amount: this.normalizeAmount(amount),
+    });
+  }
+
+  private normalizeAmount(value: number | string | null): number | null {
+    if (value === null || value === '') {
+      return null;
+    }
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
   }
 
   getMaxAmountForAppliedCreditNote(note: AppliedCreditNote): number {

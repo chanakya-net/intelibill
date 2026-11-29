@@ -42,27 +42,3 @@
     accent-color: var(--ib-primary);
   }
 }
-
-:host ::ng-deep {
-  .p-select,
-  .p-datepicker {
-    width: 100%;
-  }
-
-  .p-select,
-  .p-datepicker-input {
-    min-height: var(--ib-touch-min);
-    border: 1px solid var(--ib-border-strong);
-    border-radius: var(--ib-radius-md);
-    background: var(--ib-surface);
-    color: var(--ib-ink);
-  }
-
-  .p-select-label {
-    color: var(--ib-ink);
-  }
-
-  .p-select-dropdown {
-    color: var(--ib-muted);
-  }
-}

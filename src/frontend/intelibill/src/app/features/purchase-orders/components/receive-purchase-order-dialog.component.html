@@ -1,36 +1,14 @@
-<p-dialog
-  [appDialogFocus]="visible"
-  [focusOnShow]="false"
-  [header]="'purchaseOrders.receiveDialog.title' | transloco"
-  [visible]="visible"
-  [closable]="false"
-  [closeOnEscape]="false"
+<ib-dialog
+  [open]="visible"
+  [title]="'purchaseOrders.receiveDialog.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  [dismissible]="true"
+  [busy]="!canClose()"
+  [showFooter]="false"
   (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); hide()"
-  [dismissableMask]="false"
-  [modal]="true"
-  [style]="{ width: 'min(760px, 96vw)' }"
-  styleClass="ib-receive-dialog"
+  (closed)="hide()"
 >
-  <ng-template #header let-titleId="ariaLabelledBy">
-    <div class="receive-dialog-header">
-      <span [id]="titleId" class="p-dialog-title" tabindex="-1" data-dialog-initial-focus>
-        {{ 'purchaseOrders.receiveDialog.title' | transloco }}
-      </span>
-      <!-- Native close hides before onHide; only hide() can await/refuse a failed flush. -->
-      <button
-        ibButton
-        variant="ghost"
-        size="icon"
-        type="button"
-        [attr.aria-label]="'common.close' | transloco"
-        [disabled]="!canClose()"
-        (click)="hide()"
-      >
-        <svg lucideX [size]="18" />
-      </button>
-    </div>
-  </ng-template>
-
   @if (visible) {
     <app-definition-access-notice />
   }
@@ -134,35 +112,26 @@
             >
               {{ 'purchaseOrders.receiveDialog.line' | transloco }}
             </span>
-            <p-select
+            <select
+              class="ib-select"
               formControlName="purchaseOrderLineId"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')"
-              [ariaLabelledBy]="
+              [id]="fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId')"
+              [attr.aria-labelledby]="
                 fieldId(row.controls.clientLineId.value, 'purchaseOrderLineId') + '-label'
               "
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId')"
-              [pt]="{
-                label: {
-                  'aria-invalid': fieldDescription(
-                    row.controls.clientLineId.value,
-                    'purchaseOrderLineId'
-                  )
-                    ? 'true'
-                    : undefined,
-                  'aria-describedby': fieldDescription(
-                    row.controls.clientLineId.value,
-                    'purchaseOrderLineId'
-                  ),
-                },
-              }"
-              [options]="receivableLines"
-              optionLabel="description"
-              optionValue="lineId"
-              [filter]="true"
-              filterBy="description"
-              [placeholder]="'purchaseOrders.receiveDialog.selectLine' | transloco"
-              (onChange)="onLineSelectionChange(index)"
-            />
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId') ? 'true' : null
+              "
+              [attr.aria-describedby]="
+                fieldDescription(row.controls.clientLineId.value, 'purchaseOrderLineId')
+              "
+              (change)="onLineSelectionChange(index)"
+            >
+              <option value="" disabled>{{ 'purchaseOrders.receiveDialog.selectLine' | transloco }}</option>
+              @for (line of receivableLines; track line.lineId) {
+                <option [value]="line.lineId">{{ line.description }}</option>
+              }
+            </select>
           </label>
 
           <app-inventory-barcode-field
@@ -181,33 +150,31 @@
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'batchNumber')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.batchNumber' | transloco }}</span>
-            <p-inputgroup>
+            <div class="receive-input-group">
               <input
                 type="text"
                 class="ib-input"
                 formControlName="batchNumber"
                 [id]="fieldId(row.controls.clientLineId.value, 'batchNumber')"
                 [attr.aria-invalid]="
-                  fieldDescription(row.controls.clientLineId.value, 'batchNumber') ? true : null
+                  fieldDescription(row.controls.clientLineId.value, 'batchNumber') ? 'true' : null
                 "
                 [attr.aria-describedby]="
                   fieldDescription(row.controls.clientLineId.value, 'batchNumber')
                 "
               />
-              <p-inputgroup-addon>
-                <button
-                  ibButton
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  [disabled]="frozen()"
-                  (click)="generateBatchNumber(index)"
-                  [attr.aria-label]="'purchaseOrders.receiveDialog.generateBatchNumber' | transloco"
-                >
-                  <svg lucideRefreshCw [size]="15" />
-                </button>
-              </p-inputgroup-addon>
-            </p-inputgroup>
+              <button
+                ibButton
+                variant="outline"
+                size="icon"
+                type="button"
+                [disabled]="frozen()"
+                (click)="generateBatchNumber(index)"
+                [attr.aria-label]="'purchaseOrders.receiveDialog.generateBatchNumber' | transloco"
+              >
+                <svg lucideRefreshCw [size]="15" />
+              </button>
+            </div>
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'quantity')">
@@ -216,200 +183,139 @@
               {{ 'purchaseOrders.receiving.remaining' | transloco }}:
               {{ remainingFor(row.controls.purchaseOrderLineId.value) }}
             </span>
-            <p-inputNumber
+            <input
+              type="number"
+              class="ib-input ib-num"
               formControlName="quantity"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'quantity')"
-              [ariaDescribedBy]="fieldDescription(row.controls.clientLineId.value, 'quantity')"
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-invalid': fieldDescription(row.controls.clientLineId.value, 'quantity')
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'quantity')"
-              [min]="1"
+              [id]="fieldId(row.controls.clientLineId.value, 'quantity')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'quantity')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'quantity') ? 'true' : null
+              "
+              min="1"
+              step="1"
             />
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.totalPurchaseCost' | transloco }}</span>
-            <p-inputNumber
+            <input
+              type="number"
+              class="ib-input ib-num"
               formControlName="totalPurchaseCost"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')"
-              [ariaDescribedBy]="
+              [id]="fieldId(row.controls.clientLineId.value, 'totalPurchaseCost')"
+              [attr.aria-describedby]="
                 fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost')
               "
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-invalid': fieldDescription(
-                      row.controls.clientLineId.value,
-                      'totalPurchaseCost'
-                    )
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost')"
-              mode="decimal"
-              [min]="0"
-              [minFractionDigits]="2"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'totalPurchaseCost') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
             />
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'mrp')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.mrp' | transloco }}</span>
-            <p-inputNumber
+            <input
+              type="number"
+              class="ib-input ib-num"
               formControlName="mrp"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'mrp')"
-              [ariaDescribedBy]="fieldDescription(row.controls.clientLineId.value, 'mrp')"
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-invalid': fieldDescription(row.controls.clientLineId.value, 'mrp')
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'mrp')"
-              mode="decimal"
-              [min]="0"
-              [minFractionDigits]="2"
+              [id]="fieldId(row.controls.clientLineId.value, 'mrp')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'mrp')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'mrp') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
             />
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'salesPrice')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.salesPrice' | transloco }}</span>
-            <p-inputNumber
+            <input
+              type="number"
+              class="ib-input ib-num"
               formControlName="salesPrice"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'salesPrice')"
-              [ariaDescribedBy]="fieldDescription(row.controls.clientLineId.value, 'salesPrice')"
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-invalid': fieldDescription(row.controls.clientLineId.value, 'salesPrice')
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'salesPrice')"
-              mode="decimal"
-              [min]="0"
-              [minFractionDigits]="2"
+              [id]="fieldId(row.controls.clientLineId.value, 'salesPrice')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'salesPrice')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'salesPrice') ? 'true' : null
+              "
+              min="0"
+              step="0.01"
             />
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.taxRate' | transloco }}</span>
-            <p-inputgroup>
-              <p-inputNumber
+            <div class="receive-input-group">
+              <input
+                type="number"
+                class="ib-input ib-num"
                 formControlName="taxRatePercent"
-                [inputId]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
-                [ariaDescribedBy]="
+                [id]="fieldId(row.controls.clientLineId.value, 'taxRatePercent')"
+                [attr.aria-describedby]="
                   fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')
                 "
-                [pt]="{
-                  pcInputText: {
-                    root: {
-                      'aria-invalid': fieldDescription(
-                        row.controls.clientLineId.value,
-                        'taxRatePercent'
-                      )
-                        ? 'true'
-                        : undefined,
-                    },
-                  },
-                }"
-                [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'taxRatePercent')"
-                mode="decimal"
-                [min]="0"
-                [max]="100"
+                [attr.aria-invalid]="
+                  fieldDescription(row.controls.clientLineId.value, 'taxRatePercent') ? 'true' : null
+                "
+                min="0"
+                max="100"
+                step="0.01"
               />
-              <p-inputgroup-addon>
-                <button
-                  ibButton
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  [loading]="isTaxLookupLoading(index)"
-                  [disabled]="frozen()"
-                  (click)="lookupTaxForLine(index)"
-                  [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
-                >
-                  <svg lucideSearch [size]="15" />
-                </button>
-              </p-inputgroup-addon>
-            </p-inputgroup>
+              <button
+                ibButton
+                variant="outline"
+                size="icon"
+                type="button"
+                [loading]="isTaxLookupLoading(index)"
+                [disabled]="frozen()"
+                (click)="lookupTaxForLine(index)"
+                [attr.aria-label]="'purchaseOrders.receiveDialog.lookupTaxRate' | transloco"
+              >
+                <svg lucideSearch [size]="15" />
+              </button>
+            </div>
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'expiryDate')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.expiryDate' | transloco }}</span>
-            <p-datepicker
-              ngSkipHydration
+            <input
+              type="date"
+              class="ib-input"
               formControlName="expiryDate"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'expiryDate')"
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-describedby': fieldDescription(
-                      row.controls.clientLineId.value,
-                      'expiryDate'
-                    ),
-                    'aria-invalid': fieldDescription(row.controls.clientLineId.value, 'expiryDate')
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'expiryDate')"
-              dateFormat="dd/mm/yy"
-              [showIcon]="true"
-              [showButtonBar]="true"
-              appendTo="body"
+              [id]="fieldId(row.controls.clientLineId.value, 'expiryDate')"
+              [attr.aria-describedby]="fieldDescription(row.controls.clientLineId.value, 'expiryDate')"
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'expiryDate') ? 'true' : null
+              "
             />
           </label>
 
           <label class="ib-field" [for]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')">
             <span class="ib-label">{{ 'purchaseOrders.receiveDialog.manufacturingDate' | transloco }}</span>
-            <p-datepicker
-              ngSkipHydration
+            <input
+              type="date"
+              class="ib-input"
               formControlName="manufacturingDate"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')"
-              [pt]="{
-                pcInputText: {
-                  root: {
-                    'aria-describedby': fieldDescription(
-                      row.controls.clientLineId.value,
-                      'manufacturingDate'
-                    ),
-                    'aria-invalid': fieldDescription(
-                      row.controls.clientLineId.value,
-                      'manufacturingDate'
-                    )
-                      ? 'true'
-                      : undefined,
-                  },
-                },
-              }"
-              [invalid]="!!fieldDescription(row.controls.clientLineId.value, 'manufacturingDate')"
-              dateFormat="dd/mm/yy"
-              [showIcon]="true"
-              [showButtonBar]="true"
-              appendTo="body"
+              [id]="fieldId(row.controls.clientLineId.value, 'manufacturingDate')"
+              [attr.aria-describedby]="
+                fieldDescription(row.controls.clientLineId.value, 'manufacturingDate')
+              "
+              [attr.aria-invalid]="
+                fieldDescription(row.controls.clientLineId.value, 'manufacturingDate') ? 'true' : null
+              "
             />
           </label>
 
           <label class="checkbox-row" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
-            <p-checkbox
+            <input
+              type="checkbox"
+              class="receive-checkbox"
               formControlName="taxIncluded"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
-              [binary]="true"
+              [id]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
             />
             <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
           </label>
@@ -418,10 +324,11 @@
             class="checkbox-row"
             [for]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
           >
-            <p-checkbox
+            <input
+              type="checkbox"
+              class="receive-checkbox"
               formControlName="purchaseTaxIncluded"
-              [inputId]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
-              [binary]="true"
+              [id]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
             />
             <span>{{ 'purchaseOrders.receiveDialog.purchaseTaxIncluded' | transloco }}</span>
           </label>
@@ -494,4 +401,4 @@
       </button>
     </div>
   </form>
-</p-dialog>
+</ib-dialog>

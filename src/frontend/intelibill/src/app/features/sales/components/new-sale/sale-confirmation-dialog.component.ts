@@ -7,7 +7,7 @@ import {
   Output,
   signal,
 } from '@angular/core';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import {
   LucideCheck,
@@ -16,10 +16,9 @@ import {
   LucideFileText,
   LucidePrinter,
 } from '@lucide/angular';
-import { DialogModule } from 'primeng/dialog';
 
-import { DialogFocusDirective } from '../../../../shared/accessibility/dialog-focus';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
+import { SalesDialogFocusDirective } from '../../utils/sales-dialog-focus.directive';
 
 export interface CreateSaleResponse {
   readonly expiryDecisions?:
@@ -43,15 +42,15 @@ export interface CreateSaleResponse {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DialogFocusDirective,
-    DialogModule,
     IbButtonDirective,
+    IbDialogComponent,
     LocaleMoneyPipe,
     LucideCheck,
     LucideCircleCheck,
     LucideClock,
     LucideFileText,
     LucidePrinter,
+    SalesDialogFocusDirective,
     TranslocoPipe,
   ],
   templateUrl: './sale-confirmation-dialog.component.html',

@@ -7,7 +7,7 @@
       class="ib-input suppliers-search-field__input"
       maxlength="200"
       [value]="searchValue"
-      (input)="onSearchChange($any($event.target).value)"
+      (input)="onSearchInput($event)"
       [placeholder]="'suppliers.searchPlaceholder' | transloco"
     />
     @if (searchValue) {
@@ -26,24 +26,17 @@
 
   <label for="suppliers-status-filter" class="sr-only">{{ 'common.status' | transloco }}</label>
   <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <p-select
-    inputId="suppliers-status-filter"
-    [options]="statusOptions"
-    optionLabel="label"
-    optionValue="value"
-    [(ngModel)]="statusFilter"
-    (ngModelChange)="onStatusChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    styleClass="suppliers-status-select"
-    appendTo="body"
+  <select
+    id="suppliers-status-filter"
+    class="ib-select suppliers-status-select"
+    [value]="statusFilter"
+    [attr.aria-label]="'common.status' | transloco"
+    (change)="onStatusSelect($event)"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
+    @for (option of statusOptions; track option.value) {
+      <option [value]="option.value" [selected]="option.value === statusFilter">
         {{ option.label | transloco }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label | transloco }}
-    </ng-template>
-  </p-select>
+      </option>
+    }
+  </select>
 </div>

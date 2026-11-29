@@ -1,21 +1,13 @@
-:host ::ng-deep .return-preview-dialog {
+:host ::ng-deep .return-preview-dialog .ib-modal {
+  width: min(98vw, 1480px);
   max-height: calc(100dvh - 1rem);
-  overflow: hidden;
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-xl);
-  background: var(--ib-surface);
-  box-shadow: var(--ib-shadow-overlay);
 
-  .p-dialog-content {
-    max-height: calc(100dvh - 1rem);
-    overflow-y: auto;
+  .ib-modal__body {
     padding: 0;
-    background: var(--ib-surface);
-    color: var(--ib-ink);
   }
 }
 
-:host ::ng-deep .return-preview-select {
+.return-preview-select {
   width: 100%;
   min-height: var(--ib-touch-min);
 }
@@ -440,7 +432,7 @@
   }
 
   .return-preview-actions,
-  .return-preview-actions .p-button {
+  .return-preview-actions .ib-btn {
     width: 100%;
   }
 }

@@ -54,30 +54,3 @@
   color: var(--ib-muted);
   overflow-wrap: anywhere;
 }
-
-.directory-panel__surface {
-  overflow-x: auto;
-}
-
-:host ::ng-deep .directory-panel__surface .p-datatable-table {
-  border-collapse: collapse;
-}
-
-:host ::ng-deep .directory-panel__surface .p-datatable-thead > tr > th {
-  border-color: var(--ib-border);
-  background: var(--ib-surface-2);
-  color: var(--ib-muted);
-  font-family: var(--ib-font-display);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.65rem 0.85rem;
-}
-
-:host ::ng-deep .directory-panel__surface .p-datatable-tbody > tr > td {
-  border-color: var(--ib-border);
-  background: var(--ib-surface);
-  color: var(--ib-ink);
-  padding: 0.65rem 0.85rem;
-}

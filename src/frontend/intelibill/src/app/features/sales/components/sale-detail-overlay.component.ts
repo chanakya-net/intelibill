@@ -10,10 +10,14 @@ import {
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { IbButtonDirective, IbTagComponent, type IbTagTone } from '@intelibill/ui';
+import {
+  IbButtonDirective,
+  IbDialogComponent,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideBan, LucidePrinter, LucideUndo2, LucideX } from '@lucide/angular';
-import { DialogModule } from 'primeng/dialog';
+import { LucideBan, LucidePrinter, LucideUndo2 } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { getPaymentMethodLabel, type SaleReturnDto } from '../services/sale.models';
@@ -31,13 +35,12 @@ import { SaleVoidReturnDialogComponent } from './sale-detail/sale-void-return-di
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
-    DialogModule,
     IbButtonDirective,
+    IbDialogComponent,
     IbTagComponent,
     LucideBan,
     LucidePrinter,
     LucideUndo2,
-    LucideX,
     SaleCancellationDialogComponent,
     SaleCancellationRecordComponent,
     SaleLineItemsTableComponent,

@@ -6,19 +6,49 @@
       </label>
       <ib-kbd keys="/" />
     </div>
-    <p-autocomplete
-      [inputId]="searchInputId"
-      [emptyMessage]="'common.noResults' | transloco"
-      [ngModel]="searchTerm"
-      (ngModelChange)="onSearchTermChanged($event)"
-      [suggestions]="pickerOpen ? [] : searchSuggestions"
-      (completeMethod)="onComplete($event)"
-      (onSelect)="onSuggestionSelected($event.value, $event.originalEvent)"
-      [placeholder]="'inventory.searchPlaceholder' | transloco"
-      appendTo="body"
-      [fluid]="true"
-      (keydown.enter)="onEnterKey($event)"
-    />
+    <div class="batch-combobox">
+      <input
+        #searchInput
+        type="text"
+        class="ib-input"
+        [id]="searchInputId"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="isPanelVisible ? 'true' : 'false'"
+        [attr.aria-controls]="listboxId"
+        [attr.aria-activedescendant]="activeOptionId()"
+        autocomplete="off"
+        [ngModel]="searchTerm"
+        (ngModelChange)="onSearchTermChanged($event)"
+        [placeholder]="'inventory.searchPlaceholder' | transloco"
+        (keydown)="onInputKeydown($event)"
+        (blur)="onInputBlur()"
+      />
+      @if (isPanelVisible) {
+        <div [id]="listboxId" role="listbox" class="batch-combobox__panel">
+          @if (visibleSuggestions.length > 0) {
+            @for (suggestion of visibleSuggestions; track suggestion; let i = $index) {
+              <button
+                type="button"
+                role="option"
+                [id]="optionId(i)"
+                class="batch-combobox__option"
+                [class.batch-combobox__option--active]="activeIndex() === i"
+                [attr.aria-selected]="activeIndex() === i ? 'true' : 'false'"
+                (mousedown)="$event.preventDefault()"
+                (click)="onSuggestionSelected(suggestion)"
+              >
+                {{ suggestion }}
+              </button>
+            }
+          } @else {
+            <div class="batch-combobox__empty" role="status">
+              {{ 'common.noResults' | transloco }}
+            </div>
+          }
+        </div>
+      }
+    </div>
   </div>
 
   <div class="batch-search-actions">

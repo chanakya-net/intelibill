@@ -24,7 +24,6 @@ import {
   LucideInfo,
   LucideRefreshCw,
 } from '@lucide/angular';
-import { ButtonModule } from 'primeng/button';
 
 import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
@@ -63,7 +62,6 @@ import { NewSalePageCoordinatorService } from './new-sale-page.coordinator.servi
     BarcodeScannerDialogComponent,
     BatchPickerDialogComponent,
     BatchSearchBarComponent,
-    ButtonModule,
     CartCheckoutSummaryComponent,
     CartTableComponent,
     CommonModule,

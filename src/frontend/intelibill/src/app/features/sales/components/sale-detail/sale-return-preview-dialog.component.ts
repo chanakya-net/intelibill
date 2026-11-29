@@ -15,17 +15,9 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import {
-  LucideCheck,
-  LucidePrinter,
-  LucideRefreshCw,
-  LucideX,
-} from '@lucide/angular';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { SelectModule } from 'primeng/select';
+import { LucideCheck, LucidePrinter, LucideRefreshCw } from '@lucide/angular';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   RETURN_PAYOUT_DESTINATION_OPTIONS,
@@ -69,13 +61,10 @@ interface ReturnLineDraft {
     CommonModule,
     FormsModule,
     IbButtonDirective,
+    IbDialogComponent,
     LucideCheck,
     LucidePrinter,
     LucideRefreshCw,
-    LucideX,
-    CheckboxModule,
-    DialogModule,
-    SelectModule,
     TranslocoPipe,
   ],
   templateUrl: './sale-return-preview-dialog.component.html',

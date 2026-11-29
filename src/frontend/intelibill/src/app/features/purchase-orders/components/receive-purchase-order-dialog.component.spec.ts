@@ -288,9 +288,10 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     fixture.detectChanges();
 
     expect(component.lines.length).toBe(2);
-    expect(host.querySelectorAll('[data-testid="receipt-row"]').length).toBe(1);
-    expect(host.textContent).toContain('Rapha 11');
-    expect(host.textContent).not.toContain('Widget');
+    const visibleRows = host.querySelectorAll('[data-testid="receipt-row"]');
+    expect(visibleRows.length).toBe(1);
+    const select = visibleRows[0].querySelector('select') as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Rapha 11');
   });
 
   it('looks up the PO line tax using inventory batch defaults', async () => {
@@ -481,11 +482,11 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     ]);
   });
 
-  it('uses PrimeNG date pickers for receipt dates', () => {
+  it('uses native date inputs for receipt dates', () => {
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelectorAll('p-datepicker').length).toBe(2);
-    expect(host.querySelector('input[type="date"]')).toBeNull();
+    expect(host.querySelectorAll('input[type="date"]').length).toBe(2);
+    expect(host.querySelector('p-datepicker')).toBeNull();
   });
   it('accepts grouped lots 4 + 6, rejects 6 + 6, and preserves each row ID on removal', async () => {
     const c = fixture.componentInstance;

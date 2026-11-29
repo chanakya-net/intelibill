@@ -14,19 +14,3 @@
   font-size: 0.85rem;
   line-height: 1.45;
 }
-
-:host ::ng-deep .correct-overlay__form {
-  .p-select,
-  .p-inputnumber,
-  .p-datepicker {
-    width: 100%;
-  }
-
-  .p-inputnumber-input,
-  .p-datepicker-input {
-    min-height: var(--ib-touch-min);
-    border-color: var(--ib-border-strong);
-    background: var(--ib-surface);
-    color: var(--ib-ink);
-  }
-}

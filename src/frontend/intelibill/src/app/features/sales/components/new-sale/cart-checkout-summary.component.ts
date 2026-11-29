@@ -17,8 +17,6 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideInfo, LucidePencil } from '@lucide/angular';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { SelectModule } from 'primeng/select';
 
 import { SalePreviewDto } from '../../../../features/sales/services/sale.models';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
@@ -35,12 +33,10 @@ let checkoutSummarySequence = 0;
     IbButtonDirective,
     IbKbdComponent,
     IbTagComponent,
-    InputNumberModule,
     LocaleMoneyPipe,
     LucideCheck,
     LucideInfo,
     LucidePencil,
-    SelectModule,
     TranslocoPipe,
   ],
   templateUrl: './cart-checkout-summary.component.html',

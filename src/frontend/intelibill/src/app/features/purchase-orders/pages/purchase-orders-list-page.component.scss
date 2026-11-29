@@ -120,55 +120,69 @@
   padding: 2rem;
 }
 
-:host ::ng-deep .po-filter-bar__select,
-:host ::ng-deep .po-filter-bar__date .p-datepicker-input,
-:host ::ng-deep .po-filter-bar__date-input {
-  width: 100%;
-  min-height: var(--ib-touch-min);
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface);
-  color: var(--ib-ink);
-}
-
-:host ::ng-deep .directory-panel__surface .p-datatable-table {
-  border-collapse: collapse;
+.po-list-table {
   min-width: 72rem;
 }
 
-:host ::ng-deep .directory-panel__surface .p-datatable-thead > tr > th {
-  border-color: var(--ib-border);
-  background: var(--ib-surface-2);
-  color: var(--ib-muted);
-  font-family: var(--ib-font-display);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 0.65rem 0.85rem;
+.po-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
-:host ::ng-deep .directory-panel__surface .p-datatable-tbody > tr > td {
-  border-color: var(--ib-border);
+.po-page-size__select {
+  width: auto;
+  min-width: 4.75rem;
+}
+
+.po-pagination-bar ib-pagination {
+  flex: 1 1 auto;
+}
+
+.po-row-action-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 12.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.35rem;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
   background: var(--ib-surface);
-  color: var(--ib-ink);
-  padding: 0.65rem 0.85rem;
+  box-shadow: var(--ib-shadow-overlay);
 }
 
-:host ::ng-deep .directory-panel__surface .p-datatable-tbody > tr:hover > td {
+.po-row-action-menu__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-ink);
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.po-row-action-menu__item:hover:not(:disabled) {
   background: var(--ib-surface-2);
 }
 
-:host ::ng-deep .p-paginator {
-  border: 0;
-  background: transparent;
-  padding: 0.35rem 0 0;
-  min-height: 2.5rem;
-  color: var(--ib-muted);
+.po-row-action-menu__item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-:host ::ng-deep .po-row-action-menu {
-  min-width: 12rem;
+.po-row-action-menu__item--danger {
+  color: var(--ib-danger-fg);
 }
 
 @media (max-width: 1100px) {

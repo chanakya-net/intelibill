@@ -4,16 +4,13 @@ import {
   Component,
   EventEmitter,
   Output,
-  ViewEncapsulation,
   inject,
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucidePlus, LucideZap } from '@lucide/angular';
-import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
-import { InputNumberModule } from 'primeng/inputnumber';
+import { LucideMinus, LucidePlus, LucideZap } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
@@ -28,16 +25,14 @@ import type { CreatePurchaseOrderLineRequest } from '../services/purchase-order.
   selector: 'app-purchase-order-line-form',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  encapsulation: ViewEncapsulation.None,
   imports: [
     CommonModule,
     ReactiveFormsModule,
     TranslocoPipe,
     IbButtonDirective,
+    LucideMinus,
     LucidePlus,
     LucideZap,
-    AutoCompleteModule,
-    InputNumberModule,
     DefinitionAccessNoticeComponent,
   ],
   templateUrl: './purchase-order-line-form.component.html',
@@ -53,6 +48,8 @@ export class PurchaseOrderLineFormComponent {
   readonly quickCreating = signal(false);
   readonly quickCreateError = signal('');
   readonly itemSuggestions = signal<string[]>([]);
+  readonly itemSuggestionsOpen = signal(false);
+  readonly activeSuggestionIndex = signal(-1);
 
   readonly form = this.fb.nonNullable.group({
     description: ['', InputValidators.requiredText(500)],
@@ -60,8 +57,60 @@ export class PurchaseOrderLineFormComponent {
     unitCost: [0, [Validators.required, Validators.min(0)]],
   });
 
-  onItemSearch(event: AutoCompleteCompleteEvent): void {
-    this.itemSuggestions.set(this.filterItemNames(event.query));
+  onItemSearch(event: { readonly query: string } | string): void {
+    const query = typeof event === 'string' ? event : event.query;
+    this.itemSuggestions.set(this.filterItemNames(query));
+    this.activeSuggestionIndex.set(-1);
+  }
+
+  protected onDescriptionInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.onItemSearch(value);
+    this.itemSuggestionsOpen.set(true);
+  }
+
+  protected onDescriptionFocus(): void {
+    this.onItemSearch(this.form.controls.description.value);
+    this.itemSuggestionsOpen.set(true);
+  }
+
+  protected onDescriptionBlur(): void {
+    this.itemSuggestionsOpen.set(false);
+    this.activeSuggestionIndex.set(-1);
+  }
+
+  protected onDescriptionKeydown(event: KeyboardEvent): void {
+    const suggestions = this.itemSuggestions();
+    if (!this.itemSuggestionsOpen() || suggestions.length === 0) {
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.activeSuggestionIndex.update((index) => (index + 1) % suggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeSuggestionIndex.update((index) =>
+        index <= 0 ? suggestions.length - 1 : index - 1,
+      );
+    } else if (event.key === 'Enter' && this.activeSuggestionIndex() >= 0) {
+      event.preventDefault();
+      this.selectSuggestion(suggestions[this.activeSuggestionIndex()]);
+    } else if (event.key === 'Escape') {
+      this.itemSuggestionsOpen.set(false);
+      this.activeSuggestionIndex.set(-1);
+    }
+  }
+
+  protected selectSuggestion(name: string): void {
+    this.form.controls.description.setValue(name);
+    this.itemSuggestionsOpen.set(false);
+    this.activeSuggestionIndex.set(-1);
+  }
+
+  protected stepQuantity(delta: number): void {
+    const current = Number(this.form.controls.expectedQuantity.value);
+    const base = Number.isFinite(current) ? Math.floor(current) : 1;
+    this.form.controls.expectedQuantity.setValue(Math.max(1, base + delta));
   }
 
   submitLine(): void {

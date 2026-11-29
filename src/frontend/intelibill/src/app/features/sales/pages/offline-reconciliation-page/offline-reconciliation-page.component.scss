@@ -362,9 +362,38 @@
   overflow-wrap: anywhere;
 }
 
-:host ::ng-deep .resolve-action-select,
-:host ::ng-deep .linked-operation-select {
+.resolve-action-select,
+.linked-operation-select {
   width: 100%;
+}
+
+.rec-sk {
+  height: 1rem;
+}
+
+.rec-sk--md {
+  width: 8rem;
+}
+
+.rec-sk--lg {
+  width: 12rem;
+}
+
+.rec-sk--pill {
+  width: 5rem;
+  height: 1.4rem;
+}
+
+.rec-sk--40 {
+  width: 40%;
+}
+
+.rec-sk--60 {
+  width: 60%;
+}
+
+.rec-sk--80 {
+  width: 80%;
 }
 
 .reason-count {

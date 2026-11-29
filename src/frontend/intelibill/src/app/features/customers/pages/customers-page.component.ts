@@ -26,9 +26,6 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideCheck, LucidePlus, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
@@ -57,11 +54,6 @@ import {
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { TillPendingActionsComponent } from '../../tills/components/till-pending-actions.component';
@@ -135,9 +127,6 @@ const LEDGER_LABEL_KEYS: Record<string, string> = {
     IbKpiStripComponent,
     IbPageHeaderComponent,
     IbTagComponent,
-    InputGroupAddonModule,
-    InputGroupModule,
-    InputNumberModule,
     LocaleBusinessDatePipe,
     LocaleInstantPipe,
     LocaleMoneyPipe,
@@ -193,10 +182,6 @@ export class CustomersPageComponent {
         )
       : null;
   });
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
 
   readonly customers = this.customersFacade.allCustomers;
   readonly searchValue = signal(this.customersFacade.query?.()?.search ?? '');
@@ -559,19 +544,6 @@ export class CustomersPageComponent {
   onCloseEditCustomer(): void {
     this.showEditCustomerOverlay.set(false);
     this.editingCustomer.set(null);
-  }
-
-  accountAmountInputPt() {
-    return {
-      ...this.currencyInputPt,
-      pcInputText: {
-        ...this.currencyInputPt.pcInputText,
-        root: {
-          ...this.currencyInputPt.pcInputText?.root,
-          'aria-invalid': this.accountFieldError('amount') ? 'true' : undefined,
-        },
-      },
-    };
   }
 
   onOpenCustomerAccount(customer: Customer): void {

@@ -42,46 +42,44 @@
     <label [id]="controlPrefix + '-method-label'" [for]="controlPrefix + '-method'">
       {{ 'sales.newSale.paymentMethod' | transloco }}
     </label>
-    <p-select
-      [inputId]="controlPrefix + '-method'"
-      [ariaLabelledBy]="controlPrefix + '-method-label'"
+    <select
+      class="ib-select"
+      [id]="controlPrefix + '-method'"
+      [attr.aria-labelledby]="controlPrefix + '-method-label'"
       [disabled]="isSubmitting"
       [ngModel]="selectedMethod"
-      [options]="paymentMethods"
-      optionLabel="label"
-      optionValue="label"
       (ngModelChange)="onMethodChange($event)"
-      [placeholder]="'sales.newSale.selectPayment' | transloco"
     >
-      <ng-template pTemplate="selectedItem" let-option>
-        {{ paymentMethodLabelKey(option.label) | transloco }}
-      </ng-template>
-      <ng-template pTemplate="item" let-option>
-        {{ paymentMethodLabelKey(option.label) | transloco }}
-      </ng-template>
-    </p-select>
+      @for (option of paymentMethods; track option.value) {
+        <option [ngValue]="option.label">
+          {{ paymentMethodLabelKey(option.label) | transloco }}
+        </option>
+      }
+    </select>
   </div>
 
   <div class="ib-field payment-field">
     <label [for]="controlPrefix + '-paid'">
       {{ 'sales.newSale.paidAmount' | transloco }}
     </label>
-    <p-inputgroup [pt]="currencyGroupPt">
-      <p-inputgroup-addon [pt]="currencyAddonPt">
+    <div class="ib-currency-input">
+      <span class="ib-currency-input__symbol" aria-hidden="true">
         {{ 'common.currencySymbol' | transloco }}
-      </p-inputgroup-addon>
-      <p-inputNumber
-        [inputId]="controlPrefix + '-paid'"
-        [ariaDescribedBy]="paymentDescriptions('paidAmount')"
+      </span>
+      <input
+        type="number"
+        class="ib-input ib-num ib-currency-input__control"
+        [id]="controlPrefix + '-paid'"
+        [attr.aria-describedby]="paymentDescriptions('paidAmount') ?? null"
+        [attr.aria-invalid]="paymentSplitError || fieldError('paidAmount') ? 'true' : null"
         [disabled]="isSubmitting"
-        [invalid]="!!paymentSplitError || !!fieldError('paidAmount')"
-        [ngModel]="paidAmount"
-        (ngModelChange)="onPaidAmountChange($event)"
-        [min]="0"
+        [value]="paidAmount"
+        (input)="onPaidAmountInput($event)"
+        min="0"
         [max]="totalAmount"
-        [pt]="amountInputPt('paidAmount')"
+        step="0.01"
       />
-    </p-inputgroup>
+    </div>
   </div>
 
   @if (showDueAmount) {
@@ -89,22 +87,24 @@
       <label [for]="controlPrefix + '-due'">
         {{ 'sales.newSale.dueAmount' | transloco }}
       </label>
-      <p-inputgroup [pt]="currencyGroupPt">
-        <p-inputgroup-addon [pt]="currencyAddonPt">
+      <div class="ib-currency-input">
+        <span class="ib-currency-input__symbol" aria-hidden="true">
           {{ 'common.currencySymbol' | transloco }}
-        </p-inputgroup-addon>
-        <p-inputNumber
-          [inputId]="controlPrefix + '-due'"
-          [ariaDescribedBy]="paymentDescriptions('dueAmount')"
-          [invalid]="!!paymentSplitError || !!fieldError('dueAmount')"
-          [ngModel]="dueAmount"
-          (ngModelChange)="onDueAmountChange($event)"
-          [min]="0"
+        </span>
+        <input
+          type="number"
+          class="ib-input ib-num ib-currency-input__control"
+          [id]="controlPrefix + '-due'"
+          [attr.aria-describedby]="paymentDescriptions('dueAmount') ?? null"
+          [attr.aria-invalid]="paymentSplitError || fieldError('dueAmount') ? 'true' : null"
+          [value]="dueAmount"
+          (input)="onDueAmountInput($event)"
+          min="0"
           [max]="totalAmount"
+          step="0.01"
           [disabled]="dueAmountDisabled || isSubmitting"
-          [pt]="amountInputPt('dueAmount')"
         />
-      </p-inputgroup>
+      </div>
     </div>
   }
 </div>
@@ -259,20 +259,22 @@
             <label class="ib-label" [for]="controlPrefix + '-note-' + note.creditNoteId">
               {{ 'sales.newSale.creditNote.amountLabel' | transloco: { code: note.code } }}
             </label>
-            <p-inputgroup [pt]="currencyGroupPt">
-              <p-inputgroup-addon [pt]="currencyAddonPt">
+            <div class="ib-currency-input">
+              <span class="ib-currency-input__symbol" aria-hidden="true">
                 {{ 'common.currencySymbol' | transloco }}
-              </p-inputgroup-addon>
-              <p-inputNumber
-                [inputId]="controlPrefix + '-note-' + note.creditNoteId"
+              </span>
+              <input
+                type="number"
+                class="ib-input ib-num ib-currency-input__control"
+                [id]="controlPrefix + '-note-' + note.creditNoteId"
                 [disabled]="isSubmitting"
-                [ngModel]="note.amount"
-                (ngModelChange)="onAppliedCreditNoteAmountChange(note.creditNoteId, $event)"
-                [min]="0"
+                [value]="note.amount"
+                (input)="onAppliedCreditNoteAmountInput(note.creditNoteId, $event)"
+                min="0"
                 [max]="getMaxAmountForAppliedCreditNote(note)"
-                [pt]="currencyInputPt"
+                step="0.01"
               />
-            </p-inputgroup>
+            </div>
           </div>
         }
       </div>
