@@ -2,7 +2,6 @@
 # that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
 # or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
 # evidence-only trigger, and say why in the PR.
-public.guard_billing_document_supersession
 public.guard_capacity_increase
 public.guard_capacity_quote
 public.guard_capacity_quote_shop
