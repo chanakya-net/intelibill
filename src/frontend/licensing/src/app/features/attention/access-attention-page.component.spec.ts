@@ -141,6 +141,31 @@ describe('AccessAttentionPageComponent', () => {
     });
   });
 
+  it('announces the access result count and moves focus to the first new row after the final page', async () => {
+    const read = vi.fn((_: AccessAttentionFilter, after: string | null) =>
+      after === null
+        ? of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' })
+        : of({ ...sample, items: sample.items.slice(3), nextCursor: null }),
+    );
+    const { fixture, el } = setupQueue(read);
+    document.body.appendChild(el);
+    await settle(fixture);
+    expect(text(el, 'access-attention-result-count')).toBe('Showing 3 of 5 items.');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!.click();
+    await settle(fixture);
+    await settle(fixture);
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="access-attention-row"]'));
+    expect(el.querySelector('[data-testid="access-attention-more"]')).toBeNull();
+    expect(document.activeElement).toBe(rows[3]);
+    expect(text(el, 'access-attention-result-count')).toBe('Showing 5 of 5 items.');
+    const action = rows[0].querySelector('[data-testid="access-attention-action"]')!;
+    const described = action.getAttribute('aria-describedby')!.split(' ')
+      .map(id => document.getElementById(id)?.textContent ?? '').join(' ');
+    expect(described).toContain(sample.items[0].accountId);
+    el.remove();
+  });
+
   it('shows unavailable permit observation and unconfirmed applied state without inventing values', async () => {
     const unavailableItem = {
       ...sample.items[0],

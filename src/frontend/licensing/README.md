@@ -38,7 +38,8 @@ src/frontend/licensing/
 ├── src/
 │   ├── index.html, main.ts, styles.css
 │   └── app/
-│       ├── app.ts, app.config.ts, app.css   # shell, providers, routes
+│       ├── app.ts, app.html, app.config.ts, app.css   # shell, providers, routes
+│       ├── console-navigation.ts            # grant-filtered sidebar groups
 │       ├── landing-page.component.*         # capability-driven overview
 │       ├── core/auth/                       # session interceptor, cross-tab refresh coordinator
 │       └── features/                        # accounts, admin-users, audit, auth, catalogue,
@@ -140,6 +141,10 @@ currency and optional account. Each row shows its fact reference, booking time a
 capture-time fallback, manual receipt time, requested or approved refund amount, frozen order price). Strings, the
 navigation label and the date and INR formats follow the selected shipped locale; strings live under `moneyReport` in
 all nine locale files.
+
+## Console navigation and language (P07-08)
+
+The shell, the overview and the attention queues are translated into all nine locales. One active language from Transloco drives `<html lang>`, every language selector and the exact UTC/IST times. Below 960px, the drawer is a keyboard-modal dialog: it is inert while closed, traps Tab while open, and Escape returns focus to the toggle. A route change focuses the new page's heading. The finance target is shown in localized elapsed units. The browser matrix is `tests/release/p07-08-billing-navigation.spec.ts`. Details: [architecture](architecture_doc/architecture.md#console-navigation-and-accessibility-p07-08).
 
 ## Documentation
 

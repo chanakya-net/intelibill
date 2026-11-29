@@ -3,7 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   PendingTasks,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -14,7 +17,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
@@ -54,9 +57,11 @@ export class AccessAttentionPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly tasks = inject(PendingTasks);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
-  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
   protected readonly selectedKind = signal<KindOption>('All');
   protected readonly endingWindowInput = signal('');
@@ -105,7 +110,6 @@ export class AccessAttentionPageComponent {
 
   protected onLanguageChange(event: Event) {
     const code = (event.target as HTMLSelectElement).value;
-    this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 
@@ -176,11 +180,11 @@ export class AccessAttentionPageComponent {
   }
 
   protected utc(value: string | null) {
-    return formatUtcExact(value);
+    return formatUtcExact(value, this.language());
   }
 
   protected ist(value: string | null) {
-    return formatIstExact(value);
+    return formatIstExact(value, this.language());
   }
 
   protected trackItem(item: AccessAttentionItem) {
@@ -251,9 +255,11 @@ export class AccessAttentionPageComponent {
         return;
       }
 
+      const shown = after ? this.items().length : 0;
       this.response.set(page);
       this.items.set(after ? [...this.items(), ...page.items] : page.items);
       this.outcome.set('idle');
+      if (after && page.items.length) this.focusRow(shown);
     } catch (error: unknown) {
       if (generation === this.generation) {
         this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
@@ -268,6 +274,13 @@ export class AccessAttentionPageComponent {
 
       done();
     }
+  }
+
+  /** After More, focus moves to the first new row, so it stays predictable when the button disappears. */
+  private focusRow(index: number) {
+    afterNextRender(() => {
+      this.host.nativeElement.querySelectorAll<HTMLElement>('[data-testid="access-attention-row"]')[index]?.focus();
+    }, { injector: this.injector });
   }
 
   private refuse(status: number) {

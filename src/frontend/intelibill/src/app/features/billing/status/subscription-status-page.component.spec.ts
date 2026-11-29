@@ -5,7 +5,9 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { TranslocoTestingModule } from '@ngneat/transloco';
 import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import bn from '../../../../../public/assets/i18n/bn-IN.json';
 import en from '../../../../../public/assets/i18n/en-IN.json';
+import hi from '../../../../../public/assets/i18n/hi-IN.json';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { billingRoutes } from '../billing.routes';
@@ -40,17 +42,18 @@ function authority(shopId: string, overrides: Partial<ShopTradingAuthority> = {}
 const authorityDeadline = '[data-testid="trading-authority-deadline"]';
 const authorityOutage = '[data-testid="trading-authority-unavailable"]';
 
-function render(api: Partial<SubscriptionStatusService>, params: Record<string, string> = {}) {
+function render(api: Partial<SubscriptionStatusService>, params: Record<string, string> = {}, language = 'en-IN') {
   const session = signal<{ user: { id: string }; activeShopId: string | null } | null>({ user: { id: 'u1' }, activeShopId: shopA });
   TestBed.configureTestingModule({
     imports: [TranslocoTestingModule.forRoot({
-      langs: { 'en-IN': en }, translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' }, preloadLangs: true,
+      langs: { 'en-IN': en, 'hi-IN': hi, 'bn-IN': bn },
+      translocoConfig: { availableLangs: ['en-IN', 'hi-IN', 'bn-IN'], defaultLang: language }, preloadLangs: true,
     })],
     providers: [
       provideRouter([]),
       provideHttpClient(),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(params) }, paramMap: of(convertToParamMap(params)) } },
-      { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
+      { provide: LocalizationService, useValue: { currentLanguage: signal(language) } },
       { provide: AuthService, useValue: { session } },
       { provide: SubscriptionStatusService, useValue: { tradingAuthority: () => EMPTY, ...api } },
       { provide: LicenseNoticeService, useValue: { shop: () => EMPTY, account: () => EMPTY } },
@@ -254,6 +257,36 @@ describe('subscription status', () => {
     expect(page.querySelector('[data-testid="courtesy-note"]')!.textContent).toContain('no payment is recorded');
   });
 
+  it.each([
+    ['hi-IN', '1 मार्च 2028, 00:00:00.123456 IST', '8 मार्च 2028, 00:00:00.500 IST'],
+    [
+      'bn-IN',
+      '১ মার্চ ২০২৮, ০০:০০:০০.১২৩৪৫৬ IST',
+      '৮ মার্চ ২০২৮, ০০:০০:০০.৫০০ IST',
+    ],
+  ])('renders the paid or grace deadline through the recorded fraction in the selected locale (%s)', (language, paid, grace) => {
+    const leap: SubscriptionTermStatus = {
+      ...term, paidThrough: '2028-02-29T18:30:00.123456Z', nextDeadline: '2028-02-29T18:30:00.123456Z',
+      graceEndsAt: '2028-03-07T18:30:00.500Z', accessEndsAt: '2028-03-07T18:30:00.500Z',
+    };
+    const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: leap }))) }, {}, language);
+    for (const selector of ['paid-through', 'next-deadline']) {
+      const cell = page.querySelector(`[data-testid="${selector}"]`)!;
+      expect(cell.textContent).toBe(paid);
+      expect(cell.querySelector('time')?.getAttribute('datetime')).toBe('2028-02-29T18:30:00.123456Z');
+    }
+    expect(page.querySelector('[data-testid="grace-ends"]')!.textContent).toBe(grace);
+    expect(page.querySelector('[data-testid="status-zone"]')!.textContent).toContain('UTC+05:30');
+  });
+
+  it('says a deadline was not recorded rather than inventing one from an unparseable value', () => {
+    const broken: SubscriptionTermStatus = { ...term, paidThrough: 'soon', nextDeadline: null };
+    const { page } = render({ shop: vi.fn(() => of(status(shopA, { term: broken }))) });
+    expect(page.querySelector('[data-testid="paid-through"]')!.textContent).toBe('Not recorded');
+    expect(page.querySelector('[data-testid="paid-through"] time')).toBeNull();
+    expect(page.querySelector('[data-testid="next-deadline"]')!.textContent).toBe('None');
+  });
+
   it('formats absolute IST deadlines whatever the browser zone is', () => {
     expect(formatBillingInstant('2027-02-28T04:30:00Z', 'en-IN')).toBe('28 Feb 2027, 10:00 IST');
     expect(formatBillingInstant('2027-03-30T20:30:00Z', 'en-IN')).toBe('31 Mar 2027, 02:00 IST');
@@ -288,8 +321,8 @@ describe('subscription status', () => {
     expect(page.querySelector('[data-testid="status-state"]')?.textContent).toContain('Expired');
 
     const facts = page.querySelector('[data-testid="status-term"]')!.textContent!;
-    expect(facts).toContain('28 Feb 2027, 10:00 IST');
-    expect(facts).toContain('7 Mar 2027, 10:00 IST');
+    expect(facts).toContain('28 Feb 2027, 10:00:00 IST');
+    expect(facts).toContain('7 Mar 2027, 10:00:00 IST');
     expect(facts).toContain('3');
     expect(facts).toContain('5');
     expect(page.querySelector('[data-testid="observe-only"]')?.textContent).toContain('Observe-only subscription dates and commercial terms');

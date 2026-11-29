@@ -17,7 +17,8 @@ src/
 ├── main.ts                    # bootstrapApplication(App, appConfig)
 ├── styles.css                 # global styles and admin design tokens
 └── app/
-    ├── app.ts / app.css       # root shell (console shell or auth shell)
+    ├── app.ts / app.html / app.css  # root shell (console shell or auth shell)
+    ├── console-navigation.ts  # grant-filtered sidebar groups (also used by the overview)
     ├── app.config.ts          # providers and the whole route table
     ├── landing-page.component.*
     ├── core/auth/
@@ -247,9 +248,13 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   defines admin tokens (`--adm-*`) and utility classes (`.adm-page`, `.adm-pill`, `.adm-callout`, ...)
   in the `ib-base` and `ib-kit` cascade layers, including element-level form styling under `main`.
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
-- No translation library is used. Copy is English in templates and TypeScript. Dates are formatted
-  with `Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata' })` helpers in
-  `accounts/account-status-api.service.ts`.
+- Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
+  `src/assets/i18n/`). Some older workflow pages still hold English template copy.
+- `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) reads the single active language from
+  `TranslocoService.langChanges$`. Every page selector, the overview selector, the shell and `<html lang>`
+  follow it, and a change never reissues a read. Exact instants are formatted by the shared
+  `formatZonedInstant` in that language: `formatIstExact(value, locale)`, `formatUtcExact(value, locale)` and
+  `formatIstNoticeInstant(value, locale)` (defaults `en-IN`/`en-GB` keep the English layout).
 
 ## Runtime server and security-relevant behaviour
 
@@ -371,3 +376,24 @@ decisions with their own revision and receipt evidence. The nine admin dictionar
 event descriptions, delivery outcomes and workflow links. Billing can follow a payment order or refund reference.
 Licensing Managers can open the recorded replacement exception or source-account transfer. Restrictions, reopening
 and account status retain their existing destination guards. Focus and visibility changes revalidate the page.
+
+## Console navigation and accessibility (P07-08)
+
+- `app.html` renders the shell. `console-navigation.ts` builds the grant-filtered groups (`console.groups.*`,
+  `console.nav.*` and the queue `navLabel` keys). A link only reveals a page, and each page still checks its own
+  capability.
+- Below 960px (`matchMedia('(max-width: 960px)')`) a closed drawer is `inert`, so its off-screen links leave the
+  Tab order. Opening it focuses the close button, unless focus is already inside. While open, the drawer is
+  `role="dialog"` with `aria-modal`, the page body is `inert`, and Tab and Shift+Tab wrap inside it. Escape, the
+  close button or the backdrop close it and return focus to the toggle. Resizing to desktop closes it.
+- After a change of route path (query changes excluded), focus moves to the destination's `h1`, or to the labelled
+  content region when there is no `h1`.
+- The overview offers the console language and the finance, access and money-report links allowed by the grants.
+- Finance attention shows the invoice issuance target through `describeInvoiceTarget`
+  (`features/attention/invoice-target-duration.ts`): a nonnegative invariant `TimeSpan` becomes localized
+  `Intl.NumberFormat` units joined by `Intl.ListFormat`. Zero is *immediately*; anything else is *invalid*.
+- Both attention queues announce `resultCount` in a `role="status"` line and keep failures as alerts. After More,
+  focus moves to the first new row. Each action link is `aria-describedby` its row's kind and identifiers.
+- The browser matrix `tests/release/p07-08-billing-navigation.spec.ts` covers 9 locales × 320/1440px. See
+  `tests/contracts/licensing/p07-08-browser-scenarios.md`.
+

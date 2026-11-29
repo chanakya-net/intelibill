@@ -415,7 +415,9 @@
       "ReviewUnmatchedMoney": "નાણાં સમીક્ષા ખોલો",
       "ReconcileRefund": "રિફંડ વર્કફ્લો ખોલો",
       "UploadAccountingInvoice": "દસ્તાવેજ વર્કફ્લો ખોલો"
-    }
+    },
+    "policyImmediate": "નિર્ધારિત લક્ષ્ય: પ્રથમ ચુકવણી પુષ્ટિ પર તરત.",
+    "resultCount": "{{total}} માંથી {{shown}} વસ્તુઓ બતાવી રહ્યાં છીએ."
   },
   "accessAttention": {
     "navLabel": "એક્સેસ ધ્યાન",
@@ -538,6 +540,85 @@
       "InspectRestriction": "પ્રતિબંધ વર્કફ્લો ખોલો",
       "InspectShopTimeline": "એક્સેસ ટાઇમલાઇન ખોલો",
       "ReviewAdminRecovery": "પુનઃપ્રાપ્તિ સમીક્ષા ખોલો"
+    },
+    "resultCount": "{{total}} માંથી {{shown}} વસ્તુઓ બતાવી રહ્યાં છીએ."
+  },
+  "console": {
+    "shell": {
+      "eyebrow": "પ્રદાતા કન્સોલ",
+      "sidebar": "કન્સોલ સાઇડબાર",
+      "sections": "કન્સોલ વિભાગો",
+      "openNavigation": "નેવિગેશન ખોલો",
+      "closeNavigation": "નેવિગેશન બંધ કરો",
+      "context": "પ્રદાતા કામગીરી",
+      "signOut": "સાઇન આઉટ કરો",
+      "sessionActive": "સત્ર સક્રિય",
+      "noGrants": "કોઈ મંજૂરી નથી",
+      "oneGrant": "1 મંજૂરી",
+      "grantCount": "{{count}} મંજૂરીઓ",
+      "mainContent": "કન્સોલ પૃષ્ઠ"
+    },
+    "groups": {
+      "workspace": "કાર્યક્ષેત્ર",
+      "operations": "કામગીરી",
+      "commercial": "બિલિંગ અને પ્લાન",
+      "governance": "શાસન"
+    },
+    "nav": {
+      "overview": "ઝાંખી",
+      "sessions": "સત્રો",
+      "accounts": "ખાતાં",
+      "devicePermissions": "ઉપકરણ મંજૂરીઓ",
+      "restrictions": "પ્રતિબંધો",
+      "reopening": "ફરી ખોલવું",
+      "payments": "ચુકવણીઓ",
+      "fundsReview": "ભંડોળ સમીક્ષા",
+      "catalogue": "કેટલોગ",
+      "adminAccess": "એડમિન ઍક્સેસ",
+      "invitations": "આમંત્રણો",
+      "recovery": "પુનઃપ્રાપ્તિ",
+      "auditLog": "ઑડિટ લૉગ"
+    },
+    "language": "કન્સોલ ભાષા",
+    "landing": {
+      "eyebrow": "InteliBill કામગીરી",
+      "subtitle": "તમારા વર્તમાન સત્રને આપેલાં પ્રદાતા સાધનો અને વહીવટી કાર્યપ્રવાહ ખોલો.",
+      "authenticated": "પ્રમાણિત સત્ર",
+      "workspacesTitle": "કામગીરી કાર્યક્ષેત્રો",
+      "workspacesSub": "તમારા વર્તમાન સત્ર અને ભૂમિકા મંજૂરીઓ હેઠળ ઉપલબ્ધ સાધનો.",
+      "attentionTitle": "ધ્યાન અને અહેવાલ",
+      "attentionSub": "તમારી મંજૂરીઓ પ્રમાણેની કતારો અને અહેવાલો ખોલો; દરેક પૃષ્ઠ તમારો ઍક્સેસ ફરી ચકાસે છે.",
+      "deviceSessions": "ઉપકરણ સત્રો",
+      "deviceSessionsDesc": "સક્રિય સાઇન-ઇન તપાસો અને અજાણ્યાં એડમિન ઉપકરણો રદ કરો.",
+      "accountStatus": "ખાતા ઍક્સેસ સ્થિતિ",
+      "accountStatusDesc": "સબ્સ્ક્રિપ્શન તારીખો, હક સિંક, બંધ અને સૌજન્ય અનુદાન તપાસો.",
+      "devicePermitsDesc": "ઉપકરણનો છેલ્લો સંપર્ક અને જાણીતા ઑફલાઇન મંજૂરી સમયગાળા તપાસો.",
+      "restrictions": "કામગીરી પ્રતિબંધો",
+      "restrictionsDesc": "અસર જુઓ, વેપાર અથવા સુરક્ષા સ્થગન લાગુ કરો અને મુક્તિ સંભાળો.",
+      "earlyReplacement": "વહેલી બદલી સમીક્ષા",
+      "earlyReplacementDesc": "વહેલી દુકાન બદલી માટે માલિકની સંમતિ, ઑફલાઇન મંજૂરી અને સૌજન્ય સેતુ તપાસો.",
+      "reopening": "દુકાન ફરી ખોલવાની સમીક્ષા",
+      "reopeningDesc": "બંધ દુકાનો ફરી ખોલતાં પહેલાં કવરેજ અને માલિકની સંમતિ ચકાસો.",
+      "capabilitiesTitle": "આપેલી ક્ષમતાઓ",
+      "capabilitiesSub": "તમારા એડમિન ખાતા માટે અધિકૃત વિશેષાધિકાર કાર્યપ્રવાહ.",
+      "noCapabilities": "આ ખાતાને કોઈ પ્રદાતા ક્ષમતા સોંપાઈ નથી.",
+      "manageInvitations": "એડમિન આમંત્રણો સંભાળો",
+      "auditHistory": "ઑડિટ ઇતિહાસ",
+      "reviewRecovery": "એડમિન પુનઃપ્રાપ્તિ તપાસો",
+      "manageAccess": "એડમિન ઍક્સેસ સંભાળો",
+      "manualPayments": "મેન્યુઅલ ચુકવણીઓ",
+      "reviewFunds": "ચુકવણી ભંડોળ તપાસો",
+      "accountingInvoices": "હિસાબી ઇન્વૉઇસ",
+      "refundRequests": "રિફંડ વિનંતીઓ",
+      "catalogueDrafts": "પ્લાન કેટલોગ ડ્રાફ્ટ",
+      "sessionStatus": "સત્ર સ્થિતિ",
+      "sessionPaused": "સત્ર થોભાવ્યું",
+      "accessPaused": "તમારો પ્રદાતા ઍક્સેસ થોભાવ્યો છે.",
+      "continueSession": "સત્ર ચાલુ રાખો",
+      "uncertain": "અમે તમારા પ્રદાતા સત્રની પુષ્ટિ કરી શક્યા નહીં. તમારું જોડાણ તપાસો અને ફરી પ્રયાસ કરો.",
+      "tryAgain": "ફરી પ્રયાસ કરો",
+      "ended": "તમારું પ્રદાતા સત્ર સમાપ્ત થયું.",
+      "signInAgain": "ફરી સાઇન ઇન કરો"
     }
   }
 }

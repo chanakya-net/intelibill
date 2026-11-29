@@ -7,7 +7,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { type Observable, firstValueFrom, map } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatInr } from '../catalogue/catalogue-money';
@@ -42,7 +42,7 @@ export class AccountTimelinePageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly tasks = inject(PendingTasks);
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
-  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly language = injectAdminLanguage();
   private readonly params = toSignal(this.route.paramMap.pipe(map(value => value.get('accountId') ?? '')), { initialValue: '' });
   private readonly queries = toSignal(this.route.queryParamMap.pipe(map(value => value.get('shop'))), { initialValue: null });
   protected readonly account = computed(() => uuid.test(this.params())
@@ -58,8 +58,8 @@ export class AccountTimelinePageComponent {
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly timelineOutcome = signal<Outcome>('idle');
   protected readonly links = computed(() => workflowLinks(this.overview(), this.session.capabilities(), this.account(), this.shop()));
-  protected readonly utc = formatUtcExact;
-  protected readonly ist = formatIstExact;
+  protected readonly utc = (value: string | null) => formatUtcExact(value, this.language());
+  protected readonly ist = (value: string | null) => formatIstExact(value, this.language());
   protected readonly inr = formatInr;
   private generation = 0;
   private authority: string | null = null;
@@ -77,7 +77,6 @@ export class AccountTimelinePageComponent {
 
   protected onLanguageChange(event: Event) {
     const code = (event.target as HTMLSelectElement).value;
-    this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 

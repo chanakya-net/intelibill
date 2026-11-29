@@ -8,7 +8,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import { PaymentConfirmationLinksComponent } from './payment-confirmation-links.component';
 import { PaymentConfirmationService } from './payment-confirmation.service';
-import { confirmations } from './payment-confirmation.models';
+import { confirmations, type PaymentConfirmation } from './payment-confirmation.models';
 
 const account = '00000000-0000-4000-8000-000000000001';
 const order = '00000000-0000-4000-8000-000000000002';
@@ -17,7 +17,8 @@ const row = { confirmationId: id, accountId: account, orderId: order, source: 'O
   amountPaise: 12000, currency: 'INR' as const, verifiedAt: '2027-02-10T00:00:01Z', issuedAt: '2027-02-10T00:00:01Z', issuanceBasis: 'Verification' as const };
 afterEach(() => TestBed.resetTestingModule());
 
-function setup(document: () => Promise<Blob>, list = async (_scope?: unknown, _order?: string, _after?: string) => [row]) {
+function setup(document: () => Promise<Blob>,
+  list = async (_scope?: unknown, _order?: string, _after?: string): Promise<PaymentConfirmation[]> => [row]) {
   const scope = signal<{ userId: string; shopId: string } | null>({ userId: 'payer', shopId: 'shop' });
   const download = vi.fn();
   TestBed.configureTestingModule({
@@ -98,6 +99,66 @@ describe('immutable confirmation downloads', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(page.download).not.toHaveBeenCalled();
+  });
+
+  it('announces load outcomes and distinguishes receipts by their reference', async () => {
+    const manual = { ...row, confirmationId: '00000000-0000-4000-8000-000000000004', source: 'Manual' as const };
+    const page = setup(async () => new Blob(['receipt']), async () => [row, manual]);
+    const el = page.fixture.nativeElement as HTMLElement;
+    page.click('confirmation-list');
+    await page.settle();
+    const status = el.querySelector('[data-testid="confirmation-status"]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent?.trim()).toBe('2 verified payment confirmations shown.');
+    const names = Array.from(el.querySelectorAll('[data-testid="confirmation-download"]')).map(b => b.getAttribute('aria-label'));
+    expect(names).toEqual([`Download payment confirmation ${id}`, `Download payment confirmation ${manual.confirmationId}`]);
+    expect(el.textContent).toContain('Online payment');
+    expect(el.textContent).toContain('Manual payment');
+
+    page.click('confirmation-download');
+    await page.settle();
+    expect(status.textContent?.trim()).toBe(`Download of payment confirmation ${id} started.`);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says an empty list and a failed list or download apart, never announcing a failed download as started', async () => {
+    const empty = setup(async () => new Blob(['x']), async () => []);
+    empty.click('confirmation-list');
+    await empty.settle();
+    const emptyEl = empty.fixture.nativeElement as HTMLElement;
+    expect(emptyEl.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim())
+      .toBe('No verified payment confirmation is available yet.');
+    TestBed.resetTestingModule();
+
+    const failing = setup(async () => { throw new Error('offline'); }, async () => { throw new Error('offline'); });
+    const el = failing.fixture.nativeElement as HTMLElement;
+    failing.click('confirmation-list');
+    await failing.settle();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe('Could not load payment confirmations. Try again.');
+    TestBed.resetTestingModule();
+
+    const broken = setup(async () => { throw new Error('offline'); });
+    const brokenEl = broken.fixture.nativeElement as HTMLElement;
+    broken.click('confirmation-list');
+    await broken.settle();
+    broken.click('confirmation-download');
+    await broken.settle();
+    expect(brokenEl.querySelector('[role="alert"]')?.textContent?.trim()).toBe('Could not download the confirmation. Try again.');
+    expect(brokenEl.querySelector('[data-testid="confirmation-status"]')?.textContent).not.toContain('started');
+    expect(broken.download).not.toHaveBeenCalled();
+  });
+
+  it('returns focus to the control that started the action once it finishes', async () => {
+    const page = setup(async () => new Blob(['receipt']));
+    const el = page.fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    const list = el.querySelector<HTMLButtonElement>('[data-testid="confirmation-list"] button, button[data-testid="confirmation-list"]')!;
+    list.focus();
+    list.click();
+    await page.settle();
+    await page.settle();
+    expect(document.activeElement).toBe(list);
+    el.remove();
   });
 
   it('rejects cross-account, malformed and non-full-amount list records', () => {

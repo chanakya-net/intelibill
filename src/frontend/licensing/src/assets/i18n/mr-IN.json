@@ -415,7 +415,9 @@
       "ReviewUnmatchedMoney": "निधी पुनरावलोकन उघडा",
       "ReconcileRefund": "परतावा कार्यप्रवाह उघडा",
       "UploadAccountingInvoice": "दस्तऐवज कार्यप्रवाह उघडा"
-    }
+    },
+    "policyImmediate": "निश्चित लक्ष्य: पहिल्या देयक पुष्टीवर लगेच.",
+    "resultCount": "{{total}} पैकी {{shown}} बाबी दाखवत आहे."
   },
   "accessAttention": {
     "navLabel": "प्रवेश लक्ष",
@@ -538,6 +540,85 @@
       "InspectRestriction": "निर्बंध कार्यप्रवाह उघडा",
       "InspectShopTimeline": "प्रवेश टाइमलाइन उघडा",
       "ReviewAdminRecovery": "पुनर्प्राप्ती पुनरावलोकन उघडा"
+    },
+    "resultCount": "{{total}} पैकी {{shown}} बाबी दाखवत आहे."
+  },
+  "console": {
+    "shell": {
+      "eyebrow": "प्रदाता कन्सोल",
+      "sidebar": "कन्सोल साइडबार",
+      "sections": "कन्सोल विभाग",
+      "openNavigation": "नेव्हिगेशन उघडा",
+      "closeNavigation": "नेव्हिगेशन बंद करा",
+      "context": "प्रदाता कामकाज",
+      "signOut": "साइन आउट करा",
+      "sessionActive": "सत्र सक्रिय",
+      "noGrants": "कोणतीही परवानगी नाही",
+      "oneGrant": "1 परवानगी",
+      "grantCount": "{{count}} परवानग्या",
+      "mainContent": "कन्सोल पृष्ठ"
+    },
+    "groups": {
+      "workspace": "कार्यक्षेत्र",
+      "operations": "कामकाज",
+      "commercial": "बिलिंग आणि योजना",
+      "governance": "प्रशासन"
+    },
+    "nav": {
+      "overview": "आढावा",
+      "sessions": "सत्रे",
+      "accounts": "खाती",
+      "devicePermissions": "डिव्हाइस परवानग्या",
+      "restrictions": "निर्बंध",
+      "reopening": "पुन्हा उघडणे",
+      "payments": "देयके",
+      "fundsReview": "निधी पुनरावलोकन",
+      "catalogue": "कॅटलॉग",
+      "adminAccess": "प्रशासक प्रवेश",
+      "invitations": "आमंत्रणे",
+      "recovery": "पुनर्प्राप्ती",
+      "auditLog": "ऑडिट लॉग"
+    },
+    "language": "कन्सोल भाषा",
+    "landing": {
+      "eyebrow": "InteliBill कामकाज",
+      "subtitle": "तुमच्या सध्याच्या सत्राला दिलेली प्रदाता साधने आणि प्रशासकीय कार्यप्रवाह उघडा.",
+      "authenticated": "प्रमाणित सत्र",
+      "workspacesTitle": "कामकाजाची कार्यक्षेत्रे",
+      "workspacesSub": "तुमच्या सध्याच्या सत्र आणि भूमिका परवानग्यांअंतर्गत उपलब्ध साधने.",
+      "attentionTitle": "लक्ष आणि अहवाल",
+      "attentionSub": "तुमच्या परवानग्यांनुसार रांगा आणि अहवाल उघडा; प्रत्येक पृष्ठ तुमचा प्रवेश पुन्हा तपासते.",
+      "deviceSessions": "डिव्हाइस सत्रे",
+      "deviceSessionsDesc": "सक्रिय साइन-इन तपासा आणि ओळख नसलेली प्रशासक डिव्हाइस रद्द करा.",
+      "accountStatus": "खाते प्रवेश स्थिती",
+      "accountStatusDesc": "सदस्यता तारखा, पात्रता सिंक, बंद आणि सौजन्य अनुदान तपासा.",
+      "devicePermitsDesc": "डिव्हाइसचा शेवटचा संपर्क आणि ज्ञात ऑफलाइन परवानगी कालावधी तपासा.",
+      "restrictions": "कामकाजावरील निर्बंध",
+      "restrictionsDesc": "परिणाम पाहा, व्यापार किंवा सुरक्षा निलंबन लागू करा आणि मुक्तता व्यवस्थापित करा.",
+      "earlyReplacement": "लवकर बदल पुनरावलोकन",
+      "earlyReplacementDesc": "लवकर दुकान बदलासाठी मालकाची संमती, ऑफलाइन परवानगी आणि सौजन्य कालावधी तपासा.",
+      "reopening": "दुकान पुन्हा उघडण्याचे पुनरावलोकन",
+      "reopeningDesc": "बंद दुकाने पुन्हा उघडण्यापूर्वी व्याप्ती आणि मालकाची संमती तपासा.",
+      "capabilitiesTitle": "दिलेल्या क्षमता",
+      "capabilitiesSub": "तुमच्या प्रशासक खात्यासाठी अधिकृत विशेषाधिकार कार्यप्रवाह.",
+      "noCapabilities": "या खात्याला कोणतीही प्रदाता क्षमता दिलेली नाही.",
+      "manageInvitations": "प्रशासक आमंत्रणे व्यवस्थापित करा",
+      "auditHistory": "ऑडिट इतिहास",
+      "reviewRecovery": "प्रशासक पुनर्प्राप्ती तपासा",
+      "manageAccess": "प्रशासक प्रवेश व्यवस्थापित करा",
+      "manualPayments": "मॅन्युअल देयके",
+      "reviewFunds": "देयक निधी तपासा",
+      "accountingInvoices": "लेखा बीजके",
+      "refundRequests": "परतावा विनंत्या",
+      "catalogueDrafts": "योजना कॅटलॉग मसुदे",
+      "sessionStatus": "सत्र स्थिती",
+      "sessionPaused": "सत्र थांबले आहे",
+      "accessPaused": "तुमचा प्रदाता प्रवेश थांबला आहे.",
+      "continueSession": "सत्र सुरू ठेवा",
+      "uncertain": "आम्ही तुमच्या प्रदाता सत्राची पुष्टी करू शकलो नाही. तुमचे कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
+      "tryAgain": "पुन्हा प्रयत्न करा",
+      "ended": "तुमचे प्रदाता सत्र संपले.",
+      "signInAgain": "पुन्हा साइन इन करा"
     }
   }
 }

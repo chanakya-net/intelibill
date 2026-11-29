@@ -415,7 +415,9 @@
       "ReviewUnmatchedMoney": "धन समीक्षा खोलें",
       "ReconcileRefund": "रिफ़ंड कार्यप्रवाह खोलें",
       "UploadAccountingInvoice": "दस्तावेज़ कार्यप्रवाह खोलें"
-    }
+    },
+    "policyImmediate": "निर्धारित लक्ष्य: पहली भुगतान पुष्टि पर तुरंत।",
+    "resultCount": "{{total}} में से {{shown}} आइटम दिखाए जा रहे हैं।"
   },
   "accessAttention": {
     "navLabel": "एक्सेस ध्यान",
@@ -538,6 +540,85 @@
       "InspectRestriction": "प्रतिबंध वर्कफ़्लो खोलें",
       "InspectShopTimeline": "एक्सेस टाइमलाइन खोलें",
       "ReviewAdminRecovery": "रिकवरी समीक्षा खोलें"
+    },
+    "resultCount": "{{total}} में से {{shown}} आइटम दिखाए जा रहे हैं।"
+  },
+  "console": {
+    "shell": {
+      "eyebrow": "प्रदाता कंसोल",
+      "sidebar": "कंसोल साइडबार",
+      "sections": "कंसोल अनुभाग",
+      "openNavigation": "नेविगेशन खोलें",
+      "closeNavigation": "नेविगेशन बंद करें",
+      "context": "प्रदाता संचालन",
+      "signOut": "साइन आउट करें",
+      "sessionActive": "सत्र सक्रिय",
+      "noGrants": "कोई अनुमति नहीं",
+      "oneGrant": "1 अनुमति",
+      "grantCount": "{{count}} अनुमतियाँ",
+      "mainContent": "कंसोल पृष्ठ"
+    },
+    "groups": {
+      "workspace": "कार्यक्षेत्र",
+      "operations": "संचालन",
+      "commercial": "बिलिंग और प्लान",
+      "governance": "शासन"
+    },
+    "nav": {
+      "overview": "अवलोकन",
+      "sessions": "सत्र",
+      "accounts": "खाते",
+      "devicePermissions": "डिवाइस अनुमतियाँ",
+      "restrictions": "प्रतिबंध",
+      "reopening": "पुनः खोलना",
+      "payments": "भुगतान",
+      "fundsReview": "धन समीक्षा",
+      "catalogue": "कैटलॉग",
+      "adminAccess": "व्यवस्थापक पहुँच",
+      "invitations": "आमंत्रण",
+      "recovery": "पुनर्प्राप्ति",
+      "auditLog": "ऑडिट लॉग"
+    },
+    "language": "कंसोल भाषा",
+    "landing": {
+      "eyebrow": "InteliBill संचालन",
+      "subtitle": "अपने वर्तमान सत्र को दिए गए प्रदाता टूल और प्रशासनिक कार्यप्रवाह खोलें।",
+      "authenticated": "प्रमाणित सत्र",
+      "workspacesTitle": "परिचालन कार्यक्षेत्र",
+      "workspacesSub": "आपके वर्तमान सत्र और भूमिका अनुमतियों के तहत उपलब्ध टूल।",
+      "attentionTitle": "ध्यान और रिपोर्टिंग",
+      "attentionSub": "अपनी अनुमतियों वाली कतारें और रिपोर्ट खोलें; हर पृष्ठ आपकी पहुँच फिर से जाँचता है।",
+      "deviceSessions": "डिवाइस सत्र",
+      "deviceSessionsDesc": "सक्रिय साइन-इन देखें और अपरिचित व्यवस्थापक डिवाइस रद्द करें।",
+      "accountStatus": "खाता पहुँच स्थिति",
+      "accountStatusDesc": "सदस्यता तिथियाँ, पात्रता सिंक, बंदी और सौजन्य अनुदान देखें।",
+      "devicePermitsDesc": "डिवाइस का अंतिम संपर्क और ज्ञात ऑफ़लाइन अनुमति अवधि देखें।",
+      "restrictions": "परिचालन प्रतिबंध",
+      "restrictionsDesc": "प्रभाव देखें, व्यापार या सुरक्षा निलंबन लागू करें और रिहाई प्रबंधित करें।",
+      "earlyReplacement": "शीघ्र प्रतिस्थापन समीक्षा",
+      "earlyReplacementDesc": "शीघ्र दुकान प्रतिस्थापन के लिए स्वामी सहमति, ऑफ़लाइन अनुमति और सौजन्य अंतराल की समीक्षा करें।",
+      "reopening": "दुकान पुनः खोलने की समीक्षा",
+      "reopeningDesc": "बंद दुकानों को फिर खोलने से पहले कवरेज और स्वामी सहमति सत्यापित करें।",
+      "capabilitiesTitle": "दी गई क्षमताएँ",
+      "capabilitiesSub": "आपके व्यवस्थापक खाते के लिए अधिकृत विशेषाधिकार कार्यप्रवाह।",
+      "noCapabilities": "इस खाते को कोई प्रदाता क्षमता नहीं दी गई है।",
+      "manageInvitations": "व्यवस्थापक आमंत्रण प्रबंधित करें",
+      "auditHistory": "ऑडिट इतिहास",
+      "reviewRecovery": "व्यवस्थापक पुनर्प्राप्ति की समीक्षा करें",
+      "manageAccess": "व्यवस्थापक पहुँच प्रबंधित करें",
+      "manualPayments": "मैन्युअल भुगतान",
+      "reviewFunds": "भुगतान धन की समीक्षा करें",
+      "accountingInvoices": "लेखा चालान",
+      "refundRequests": "धनवापसी अनुरोध",
+      "catalogueDrafts": "प्लान कैटलॉग ड्राफ़्ट",
+      "sessionStatus": "सत्र स्थिति",
+      "sessionPaused": "सत्र रुका हुआ है",
+      "accessPaused": "आपकी प्रदाता पहुँच रुक गई है।",
+      "continueSession": "सत्र जारी रखें",
+      "uncertain": "हम आपके प्रदाता सत्र की पुष्टि नहीं कर सके। अपना कनेक्शन जाँचें और फिर से प्रयास करें।",
+      "tryAgain": "फिर से प्रयास करें",
+      "ended": "आपका प्रदाता सत्र समाप्त हो गया।",
+      "signInAgain": "फिर से साइन इन करें"
     }
   }
 }

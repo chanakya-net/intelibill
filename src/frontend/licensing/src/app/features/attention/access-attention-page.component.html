@@ -167,10 +167,14 @@
     <section class="ib-panel" aria-labelledby="access-queue-heading" data-testid="access-attention-queue">
       <h2 id="access-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
       <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+      <p class="adm-panel-sub" role="status" data-testid="access-attention-result-count">
+        {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
+      </p>
 
       <ul class="attention-rows">
-        @for (item of items(); track trackItem(item)) {
+        @for (item of items(); track trackItem(item); let index = $index) {
           <li
+            tabindex="-1"
             class="attention-row"
             data-testid="access-attention-row"
             [attr.data-kind]="item.itemKind"
@@ -179,7 +183,7 @@
             [attr.data-status]="item.status"
           >
             <div class="attention-row__top">
-              <span class="attention-row__title">
+              <span class="attention-row__title" [id]="'access-row-' + index">
                 <strong>{{ t('kind.' + item.itemKind) }}</strong>
                 <span class="attention-badge" data-testid="access-row-subkind">
                   {{ t('subKind.' + item.subKind) }}
@@ -192,6 +196,7 @@
               <a
                 class="attention-action-link"
                 data-testid="access-attention-action"
+                [attr.aria-describedby]="'access-row-' + index + ' access-row-ids-' + index"
                 [routerLink]="link(item).commands"
                 [queryParams]="link(item).queryParams"
               >
@@ -285,7 +290,7 @@
               </div>
             }
 
-            <div class="attention-row__ids">
+            <div class="attention-row__ids" [id]="'access-row-ids-' + index">
               @if (item.accountId) {
                 <span>{{ t('accountLabel') }} <code data-testid="access-row-account">{{ item.accountId }}</code></span>
               }

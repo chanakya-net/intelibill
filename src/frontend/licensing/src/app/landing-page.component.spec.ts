@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import { of } from 'rxjs';
+import en from '../assets/i18n/en-IN.json';
+import ta from '../assets/i18n/ta-IN.json';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminSessionService, type SessionNotice } from './features/auth/admin-session.service';
 import { LandingPageComponent } from './landing-page.component';
@@ -12,6 +15,11 @@ function render(notice: SessionNotice = 'none', grants: string[] = ['admin.invit
   const reason = signal<SessionNotice>(notice);
   const check = vi.fn(() => of('active' as const));
   TestBed.configureTestingModule({
+    imports: [TranslocoTestingModule.forRoot({
+      langs: { 'en-IN': en, 'ta-IN': ta },
+      translocoConfig: { availableLangs: ['en-IN', 'ta-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
+      preloadLangs: true,
+    })],
     providers: [
       provideRouter([]),
       { provide: SESSION_PORT, useValue: { state, capabilities: signal(grants) } },
@@ -84,5 +92,25 @@ describe('provider console landing', () => {
     TestBed.resetTestingModule();
     const support = render('none', ['support']);
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
+  });
+
+  it('offers the console language and the granted attention queues from the overview', () => {
+    const { view, page } = render('none', ['billing', 'support']);
+    const links = Array.from(page.querySelectorAll('[data-testid="landing-attention"] a')).map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/attention/access', '/attention/finance', '/reports/money']);
+
+    const select = page.querySelector<HTMLSelectElement>('[data-testid="console-language"]')!;
+    select.value = 'ta-IN';
+    select.dispatchEvent(new Event('change'));
+    view.detectChanges();
+    expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('ta-IN');
+    expect(page.querySelector('h1')?.textContent).toBe(ta.console.shell.eyebrow);
+    expect(page.textContent).toContain(ta.financeAttention.navLabel);
+    expect(page.textContent).toContain(ta.console.shell.grantCount.replace('{{count}}', '2'));
+  });
+
+  it('shows no attention queue without a reading grant', () => {
+    const { page } = render('none', ['admin.audit.identity.read']);
+    expect(page.querySelector('[data-testid="landing-attention"]')).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../assets/i18n/en-IN.json';
@@ -80,7 +80,8 @@ describe('FinanceAttentionPageComponent', () => {
     await settle(fixture);
 
     expect(text(el, 'attention-count-total')).toContain('4');
-    expect(text(el, 'attention-policy-configured')).toContain('1.00:00:00');
+    expect(text(el, 'attention-policy-configured')).toContain('Configured target: 1 day from first payment confirmation.');
+    expect(text(el, 'attention-policy-configured')).not.toContain('1.00:00:00');
     expect(el.querySelectorAll('[data-testid="attention-row"]')).toHaveLength(2);
 
     const more = el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!;
@@ -104,6 +105,81 @@ describe('FinanceAttentionPageComponent', () => {
       sample.items[2].refundRequestId,
       'approve',
     ]);
+  });
+
+  it.each([
+    ['en-IN', '1.02:03:04.5000000', '1 day, 2 hours, 3 minutes, 4.5 seconds'],
+    ['hi-IN', '1.00:00:00', '1 दिन'],
+    ['hi-IN', '00:00:00.0000010', '0.000001 सेकंड'],
+    ['en-IN', '2.00:30:00', '2 days, 30 minutes'],
+  ])('configured invoice target uses localized elapsed units (%s %s)', async (language, duration, expected) => {
+    const page = { ...sample, invoiceIssuancePolicy: { status: 'Configured' as const, targetDuration: duration } };
+    const { fixture, el } = setup(vi.fn(() => of(page)));
+    TestBed.inject(TranslocoService).setActiveLang(language);
+    await settle(fixture);
+    fixture.detectChanges();
+
+    expect(text(el, 'attention-policy-configured')).toContain(expected);
+    expect(text(el, 'attention-policy-configured')).not.toContain(duration);
+  });
+
+  it('treats a zero target as immediate and a malformed one as invalid', async () => {
+    const zero = { ...sample, invoiceIssuancePolicy: { status: 'Configured' as const, targetDuration: '00:00:00' } };
+    const first = setup(vi.fn(() => of(zero)));
+    await settle(first.fixture);
+    expect(text(first.el, 'attention-policy-configured')).toContain(en.financeAttention.policyImmediate);
+    TestBed.resetTestingModule();
+
+    for (const bad of ['1 day', '-1.00:00:00', '25:00:00', null]) {
+      const broken = { ...sample, invoiceIssuancePolicy: { status: 'Configured' as const, targetDuration: bad } };
+      const view = setup(vi.fn(() => of(broken)));
+      await settle(view.fixture);
+      expect(view.el.querySelector('[data-testid="attention-policy-configured"]')).toBeNull();
+      expect(text(view.el, 'attention-policy-gap')).toContain('invalid');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('announces the result count, labels actions by row and focuses the first new row when More disappears', async () => {
+    const read = vi.fn((_: FinanceAttentionFilter, after: string | null) =>
+      after === null
+        ? of({ ...sample, items: sample.items.slice(0, 2), nextCursor: 'cursor-1' })
+        : of({ ...sample, items: sample.items.slice(2), nextCursor: null }),
+    );
+    const { fixture, el } = setup(read);
+    document.body.appendChild(el);
+    await settle(fixture);
+    expect(el.querySelector('[data-testid="attention-result-count"]')?.getAttribute('role')).toBe('status');
+    expect(text(el, 'attention-result-count')).toBe('Showing 2 of 4 items.');
+
+    el.querySelector<HTMLButtonElement>('[data-testid="attention-more"]')!.click();
+    await settle(fixture);
+    await settle(fixture);
+    const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="attention-row"]'));
+    expect(el.querySelector('[data-testid="attention-more"]')).toBeNull();
+    expect(document.activeElement).toBe(rows[2]);
+    expect(text(el, 'attention-result-count')).toBe('Showing 4 of 4 items.');
+
+    const action = rows[3].querySelector('[data-testid="attention-action"]')!;
+    const described = action.getAttribute('aria-describedby')!.split(' ')
+      .map(id => document.getElementById(id)?.textContent?.replace(/\s+/g, ' ').trim()).join(' ');
+    expect(described).toContain('Missing accounting invoice');
+    expect(described).toContain(sample.items[3].orderId);
+    el.remove();
+  });
+
+  it('announces an empty queue distinctly from a failed read', async () => {
+    const empty = setup(vi.fn(() => of({ ...sample, items: [], nextCursor: null, counts: { ...sample.counts, total: 0 } })));
+    await settle(empty.fixture);
+    expect(text(empty.el, 'attention-result-count')).toBe('Showing 0 of 0 items.');
+    expect(empty.el.querySelector('[data-testid="attention-empty"]')).not.toBeNull();
+    expect(empty.el.querySelector('[role="alert"]')).toBeNull();
+    TestBed.resetTestingModule();
+
+    const failed = setup(vi.fn(() => throwError(() => new HttpErrorResponse({ status: 503 }))));
+    await settle(failed.fixture);
+    expect(failed.el.querySelector('[role="alert"]')?.getAttribute('data-testid')).toBe('attention-unavailable');
+    expect(failed.el.querySelector('[data-testid="attention-result-count"]')).toBeNull();
   });
 
   it('shows explicit missing or invalid invoice issuance policy without inventing an SLA', async () => {

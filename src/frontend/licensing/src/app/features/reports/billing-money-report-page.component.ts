@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, PendingTasks, computed,
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES } from '../../core/i18n/admin-languages';
+import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
   type BillingMoneyReport, BillingMoneyReportApi, type MoneyFact, type MoneyFactKind, type MoneyReportFilter, formatPaiseText,
@@ -50,7 +50,7 @@ export class BillingMoneyReportPageComponent {
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly currencies = moneyReportCurrencies;
   protected readonly views: readonly View[] = ['All', 'Receipt', 'Refund', 'Order'];
-  protected readonly language = signal(this.transloco.getActiveLang() || 'en-IN');
+  protected readonly language = injectAdminLanguage();
   protected readonly fromDay = signal(istDay(new Date()).slice(0, 8) + '01');
   protected readonly toDay = signal(istDay(new Date()));
   protected readonly currency = signal<string>('INR');
@@ -82,7 +82,6 @@ export class BillingMoneyReportPageComponent {
 
   protected onLanguageChange(event: Event) {
     const code = (event.target as HTMLSelectElement).value;
-    this.language.set(code);
     this.transloco.setActiveLang(code);
   }
 

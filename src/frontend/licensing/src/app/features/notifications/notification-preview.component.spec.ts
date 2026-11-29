@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SESSION_PORT, type SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../assets/i18n/en-IN.json';
@@ -188,6 +188,25 @@ describe('NotificationPreviewComponent', () => {
       node.textContent?.trim(),
     );
     expect(badges).toEqual(['Due', 'Scheduled (future)']);
+  });
+
+  it('follows an external language change for exact UTC and IST instants without another read', async () => {
+    const read = vi.fn(() => of(makePage(accountA, true, { dueAt: '2028-02-29T18:30:00.123456Z' })));
+    const { fixture, el } = setup(read, ['billing']);
+    await fixture.whenStable();
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-testid="provider-notification-due-utc"]')?.textContent).toContain(
+      '29 फ़र॰ 2028, 18:30:00.123456 UTC',
+    );
+    expect(el.querySelector('[data-testid="provider-notification-due-ist"]')?.textContent).toContain(
+      '1 मार्च 2028, 00:00:00.123456 IST',
+    );
+    expect((el.querySelector('select') as HTMLSelectElement | null)?.value).toBe('hi-IN');
   });
 
   it('redacts commercial details for Support and never leaks prices or destination hints', async () => {

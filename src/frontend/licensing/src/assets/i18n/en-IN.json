@@ -415,7 +415,9 @@
       "ReviewUnmatchedMoney": "Open funds review",
       "ReconcileRefund": "Open refund workflow",
       "UploadAccountingInvoice": "Open documents workflow"
-    }
+    },
+    "policyImmediate": "Configured target: immediately at first payment confirmation.",
+    "resultCount": "Showing {{shown}} of {{total}} items."
   },
   "accessAttention": {
     "navLabel": "Access Attention",
@@ -538,6 +540,85 @@
       "InspectRestriction": "Open restrictions workflow",
       "InspectShopTimeline": "Open access timeline",
       "ReviewAdminRecovery": "Open recovery review"
+    },
+    "resultCount": "Showing {{shown}} of {{total}} items."
+  },
+  "console": {
+    "shell": {
+      "eyebrow": "Provider Console",
+      "sidebar": "Console sidebar",
+      "sections": "Console sections",
+      "openNavigation": "Open navigation",
+      "closeNavigation": "Close navigation",
+      "context": "Provider Operations",
+      "signOut": "Sign out",
+      "sessionActive": "Session active",
+      "noGrants": "No grants",
+      "oneGrant": "1 grant",
+      "grantCount": "{{count}} grants",
+      "mainContent": "Console page"
+    },
+    "groups": {
+      "workspace": "Workspace",
+      "operations": "Operations",
+      "commercial": "Billing & Plans",
+      "governance": "Governance"
+    },
+    "nav": {
+      "overview": "Overview",
+      "sessions": "Sessions",
+      "accounts": "Accounts",
+      "devicePermissions": "Device permissions",
+      "restrictions": "Restrictions",
+      "reopening": "Reopening",
+      "payments": "Payments",
+      "fundsReview": "Funds Review",
+      "catalogue": "Catalogue",
+      "adminAccess": "Admin Access",
+      "invitations": "Invitations",
+      "recovery": "Recovery",
+      "auditLog": "Audit Log"
+    },
+    "language": "Console language",
+    "landing": {
+      "eyebrow": "InteliBill Operations",
+      "subtitle": "Access the provider tools and administrative workflows granted to your current session.",
+      "authenticated": "Authenticated session",
+      "workspacesTitle": "Operational workspaces",
+      "workspacesSub": "Direct tools available under your current session and role grants.",
+      "attentionTitle": "Attention and reporting",
+      "attentionSub": "Open the queues and reports your grants allow; each page checks your access again.",
+      "deviceSessions": "Device sessions",
+      "deviceSessionsDesc": "Inspect active sign-ins and revoke unrecognized administrator devices.",
+      "accountStatus": "Account access status",
+      "accountStatusDesc": "Inspect subscription dates, entitlement sync, closures, and courtesy grants.",
+      "devicePermitsDesc": "Inspect observed device last contact and known offline permission windows.",
+      "restrictions": "Operational restrictions",
+      "restrictionsDesc": "Preview impact, apply trading or security suspensions, and manage releases.",
+      "earlyReplacement": "Early replacement review",
+      "earlyReplacementDesc": "Review owner consents, offline permits, and courtesy bridges for early shop replacements.",
+      "reopening": "Shop reopening review",
+      "reopeningDesc": "Verify coverage and owner consent before reopening closed shops.",
+      "capabilitiesTitle": "Granted capabilities",
+      "capabilitiesSub": "Privileged workflows authorized for your administrator account.",
+      "noCapabilities": "No provider capabilities are assigned to this account.",
+      "manageInvitations": "Manage administrator invitations",
+      "auditHistory": "Audit history",
+      "reviewRecovery": "Review administrator recovery",
+      "manageAccess": "Manage administrator access",
+      "manualPayments": "Manual payments",
+      "reviewFunds": "Review payment funds",
+      "accountingInvoices": "Accounting invoices",
+      "refundRequests": "Refund requests",
+      "catalogueDrafts": "Plan catalogue drafts",
+      "sessionStatus": "Session status",
+      "sessionPaused": "Session paused",
+      "accessPaused": "Your provider access paused.",
+      "continueSession": "Continue session",
+      "uncertain": "We could not confirm your provider session. Check your connection and try again.",
+      "tryAgain": "Try again",
+      "ended": "Your provider session ended.",
+      "signInAgain": "Sign in again"
     }
   }
 }
