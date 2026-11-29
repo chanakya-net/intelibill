@@ -65,6 +65,33 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 
+    public async Task LockShopsAsync(IEnumerable<Guid> shops, CancellationToken ct)
+    {
+        foreach (var shop in shops.Distinct().Order())
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
+    }
+
+    public async Task<IReadOnlyList<GrantShopCoverage>> ReadShopCoverageAsync(Guid account, IReadOnlyList<GrantShopSource> shops,
+        DateTimeOffset startsAt, DateTimeOffset endsAt, Guid? applyingException, CancellationToken ct)
+    {
+        Guid[] ids = [.. shops.Select(shop => shop.ShopId)];
+        Guid[] requests = [.. shops.Select(shop => shop.AffiliationRequestId)];
+        return await db.Database.SqlQuery<GrantShopCoverage>($"""
+            SELECT s.shop_id,
+                EXISTS (SELECT FROM public.current_shop_affiliations a WHERE a.account_id = {account}
+                    AND a.shop_id = s.shop_id AND a.request_id = s.request_id) AS affiliated,
+                EXISTS (SELECT FROM public.complimentary_grant_shops l WHERE l.account_id = {account}
+                    AND l.shop_id = s.shop_id AND l.starts_at < {endsAt} AND {startsAt} < l.ends_at) AS grant_overlaps,
+                EXISTS (SELECT FROM public.coverage_replacement_exceptions e WHERE e.account_id = {account}
+                    AND e.incoming_shop_id = s.shop_id AND e.overlap_disposition = 'CourtesyBridge'
+                    AND e.state IN ('Preparing', 'Consuming', 'Aborting')
+                    AND e.exception_id IS DISTINCT FROM {applyingException}::uuid
+                    AND e.requested_early_start_at < {endsAt} AND {startsAt} < e.paid_cutover_at) AS courtesy_bridge_in_flight
+            FROM unnest({ids}::uuid[], {requests}::uuid[]) AS s(shop_id, request_id)
+            ORDER BY s.shop_id
+            """).ToListAsync(ct);
+    }
+
     public async Task<long> ReadRevisionAsync(Guid account, CancellationToken ct) =>
         await db.Database.SqlQuery<long?>($"""
             SELECT revision AS "Value" FROM public.complimentary_grant_scopes WHERE account_id = {account}
