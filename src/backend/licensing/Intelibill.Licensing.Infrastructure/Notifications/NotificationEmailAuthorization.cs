@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Intelibill.Licensing.Application.Notifications;
+using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -29,7 +30,7 @@ internal sealed class NotificationEmailAuthorization(
     internal async Task<ReminderEmail?> ReadAsync(EmailLease lease, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await store.EnterAsync(lease.AccountId, leaseClock.GetUtcNow(), ct);
+        await store.EnterAsync(lease.AccountId, ct);
         var rows = await db.Database.SqlQuery<ReminderEmail>($"""
             SELECT j.account_id, j.id AS job_id, j.scope_id, j.recipient_user_id, j.recipient_key, d.affiliation_request_id,
                 j.protected_destination, j.destination_hash, j.locale, j.purpose, j.threshold,
@@ -88,7 +89,7 @@ internal sealed class NotificationEmailAuthorization(
         if (!observation.Available)
             return new("RetryPending");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await store.EnterAsync(job.AccountId, leaseClock.GetUtcNow(), ct);
+        await store.EnterAsync(job.AccountId, ct);
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
         var member = await LockBillingRoleAsync(job, ct);
         var contact = await LockContactAsync(job, observation, ct);
@@ -115,7 +116,7 @@ internal sealed class NotificationEmailAuthorization(
             return new("LeaseLost");
         }
         await tx.CommitAsync(ct);
-        return new("Sending", message, relevance.ValidUntil, leaseStart.AddSeconds(60));
+        return new("Sending", message, relevance.ValidUntil, leaseStart + NotificationEmailDeliveryPolicy.LeaseDuration);
     }
 
     internal bool ReadyToSubmit(EmailDecision decision, RecipientObservation observation, DateTimeOffset due)
