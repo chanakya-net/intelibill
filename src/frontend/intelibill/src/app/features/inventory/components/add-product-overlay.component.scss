@@ -7,45 +7,6 @@
   gap: 0.9rem;
 }
 
-.name-autocomplete {
-  position: relative;
-}
-
-.autocomplete-list {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  left: 0;
-  right: 0;
-  z-index: 40;
-  max-height: 13rem;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0.25rem;
-  list-style: none;
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface);
-  box-shadow: var(--ib-shadow-md);
-}
-
-.autocomplete-list__item {
-  display: block;
-  width: 100%;
-  padding: 0.5rem 0.65rem;
-  border: 0;
-  border-radius: var(--ib-radius-sm);
-  background: transparent;
-  color: var(--ib-ink);
-  font-size: 0.875rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.autocomplete-list__item:hover {
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
-}
-
 .suggestion-list {
   display: flex;
   flex-wrap: wrap;

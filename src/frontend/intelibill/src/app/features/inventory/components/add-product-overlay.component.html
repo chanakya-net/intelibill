@@ -23,35 +23,26 @@
       <div class="ib-form-grid">
         <div class="ib-field ib-form-grid__wide name-autocomplete">
           <label for="add-product-name">{{ 'inventory.name' | transloco }}</label>
-          <input
-            id="add-product-name"
-            type="text"
-            class="ib-input"
-            autocomplete="off"
-            formControlName="name"
-            (input)="onNameInput($event)"
-            (focus)="onNameFocus()"
-            (blur)="onNameFieldBlur()"
-          />
-          @if (nameSuggestionsOpen() && nameSuggestions().length > 0) {
-            <ul
-              class="autocomplete-list"
-              role="listbox"
-              [attr.aria-label]="'inventory.name' | transloco"
-            >
-              @for (suggestion of nameSuggestions(); track suggestion) {
-                <li>
-                  <button
-                    type="button"
-                    class="autocomplete-list__item"
-                    (mousedown)="onNameSuggestionPick(suggestion)"
-                  >
-                    {{ suggestion }}
-                  </button>
-                </li>
-              }
-            </ul>
-          }
+          <ib-autocomplete
+            listId="add-product-name-suggestions"
+            [options]="nameSuggestions()"
+            [value]="form.controls.name.value"
+            [filterLocally]="false"
+            [showToggle]="false"
+            [ariaLabel]="'inventory.name' | transloco"
+            (selected)="onNameSuggestionPick($event)"
+          >
+            <input
+              id="add-product-name"
+              type="text"
+              class="ib-input"
+              autocomplete="off"
+              formControlName="name"
+              (input)="onNameInput($event)"
+              (focus)="onNameFocus()"
+              (blur)="onNameFieldBlur()"
+            />
+          </ib-autocomplete>
           @if (form.controls.name.invalid && form.controls.name.touched) {
             <small class="ib-field__error">{{ 'errors.items.nameRequired' | transloco }}</small>
           }

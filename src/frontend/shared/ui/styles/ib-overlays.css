@@ -55,7 +55,7 @@
     width: 100%;
   }
 
-  .ib-autocomplete > .ib-input {
+  .ib-autocomplete--with-toggle > .ib-input {
     padding-inline-end: 2.35rem;
   }
 
@@ -114,15 +114,20 @@
     cursor: pointer;
   }
 
-  .ib-autocomplete__item:hover,
-  .ib-autocomplete__item[data-highlighted] {
-    background: var(--ib-surface-2);
-    color: var(--ib-ink);
+  .ib-autocomplete__item--mono {
+    font-family: var(--ib-font-mono);
+    font-size: 0.85rem;
   }
 
-  .ib-autocomplete__item[aria-selected='true'] {
+  .ib-autocomplete__item:hover,
+  .ib-autocomplete__item[data-highlighted] {
     background: var(--ib-primary-soft);
     color: var(--ib-primary-ink);
+  }
+
+  .ib-autocomplete__item[aria-selected='true']:not([data-highlighted]) {
+    background: var(--ib-surface-2);
+    color: var(--ib-ink);
     font-weight: 600;
   }
 

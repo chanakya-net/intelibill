@@ -37,42 +37,6 @@
   pointer-events: none;
 }
 
-.barcode-suggestions {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  left: 0;
-  right: 0;
-  z-index: 40;
-  max-height: 13rem;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0.25rem;
-  list-style: none;
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface);
-  box-shadow: var(--ib-shadow-md);
-}
-
-.barcode-suggestions__item {
-  display: block;
-  width: 100%;
-  padding: 0.5rem 0.65rem;
-  border: 0;
-  border-radius: var(--ib-radius-sm);
-  background: transparent;
-  color: var(--ib-ink);
-  font-family: var(--ib-font-mono);
-  font-size: 0.85rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.barcode-suggestions__item:hover {
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
-}
-
 .camera-button,
 .generate-barcode-button {
   flex-shrink: 0;

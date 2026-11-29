@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   IB_THEME_STORAGE_KEY,
+  IbAutocompleteComponent,
   IbCommandPaletteComponent,
   IbConfirmHostComponent,
   IbConfirmService,
@@ -38,6 +39,33 @@ class TableHostComponent {
     { id: 'name', header: 'Name', sortable: true, cell: (row) => row.name },
     { id: 'amount', header: 'Amount', align: 'right', sortable: true, cell: (row) => row.amount },
   ];
+}
+
+@Component({
+  standalone: true,
+  imports: [IbAutocompleteComponent],
+  template: `
+    <ib-autocomplete
+      listId="test-ac-list"
+      [options]="options()"
+      [value]="value()"
+      [filterLocally]="false"
+      [showToggle]="false"
+      (selected)="onSelected($event)"
+    >
+      <input type="text" class="ib-input" [value]="value()" />
+    </ib-autocomplete>
+  `,
+})
+class AutocompleteHostComponent {
+  readonly options = signal<string[]>(['Cold-Pressed Oil', 'Filter Coffee', 'Jaggery Powder']);
+  readonly value = signal('');
+  readonly picked = vi.fn();
+
+  onSelected(option: string): void {
+    this.value.set(option);
+    this.picked(option);
+  }
 }
 
 describe('@intelibill/ui foundation', () => {
@@ -266,6 +294,54 @@ describe('@intelibill/ui foundation', () => {
       expect(registry.paletteOpen()).toBe(false);
 
       unregister();
+      fixture.destroy();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+    }
+  });
+
+  it('navigates IbAutocompleteComponent options with ArrowDown/ArrowUp, scrolls, and selects with Enter', async () => {
+    const scrollSpy = vi.fn();
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      const fixture = TestBed.createComponent(AutocompleteHostComponent);
+      fixture.detectChanges();
+
+      const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+      input.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const list = document.getElementById('test-ac-list') as HTMLElement;
+      expect(list).toBeTruthy();
+      const options = Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
+      expect(options.map((el) => el.textContent?.trim())).toEqual([
+        'Cold-Pressed Oil',
+        'Filter Coffee',
+        'Jaggery Powder',
+      ]);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      await Promise.resolve();
+      expect(options[0].hasAttribute('data-highlighted')).toBe(true);
+      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(options[1].hasAttribute('data-highlighted')).toBe(true);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(options[0].hasAttribute('data-highlighted')).toBe(true);
+
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.picked).toHaveBeenCalledWith('Filter Coffee');
+      expect(fixture.componentInstance.value()).toBe('Filter Coffee');
       fixture.destroy();
     } finally {
       HTMLElement.prototype.scrollIntoView = origScrollIntoView;

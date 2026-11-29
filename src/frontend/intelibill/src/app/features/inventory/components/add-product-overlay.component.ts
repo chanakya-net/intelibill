@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { IbAutocompleteComponent, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { LucidePlus } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
@@ -43,6 +43,7 @@ import {
   imports: [
     DefinitionAccessNoticeComponent,
     ReactiveFormsModule,
+    IbAutocompleteComponent,
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
@@ -69,7 +70,6 @@ export class AddProductOverlayComponent implements OnInit {
   readonly isSubmitting = this.store.selectSignal(selectInventorySubmitting);
   readonly serverError = this.store.selectSignal(selectInventoryErrorMessage);
   readonly nameSuggestions = signal<string[]>([]);
-  readonly nameSuggestionsOpen = signal(false);
   readonly barcodeSuggestions = signal<string[]>([]);
   readonly suggestedHsnCodes = signal<string[]>([]);
   readonly suggestedTaxSlabs = signal<string[]>([]);
@@ -110,23 +110,19 @@ export class AddProductOverlayComponent implements OnInit {
 
   onNameInput(event: Event): void {
     const query = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.nameSuggestionsOpen.set(true);
     this.onFilterName({ query });
   }
 
   onNameFocus(): void {
-    this.nameSuggestionsOpen.set(true);
     this.onFilterName({ query: this.form.controls.name.value });
   }
 
   onNameFieldBlur(): void {
-    this.nameSuggestionsOpen.set(false);
     this.onNameBlur();
   }
 
   onNameSuggestionPick(name: string): void {
     this.form.controls.name.setValue(name);
-    this.nameSuggestionsOpen.set(false);
     this.onNameSelected(name);
   }
 

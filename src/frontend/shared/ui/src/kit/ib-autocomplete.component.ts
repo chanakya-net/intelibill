@@ -1,8 +1,10 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -21,10 +23,14 @@ let nextAutocompleteId = 0;
   templateUrl: './ib-autocomplete.component.html',
 })
 export class IbAutocompleteComponent {
+  private readonly document = inject(DOCUMENT);
+
   readonly options = input<readonly string[]>([]);
   readonly value = input<string | null | undefined>('');
   readonly filterLocally = input(true);
   readonly disabled = input(false);
+  readonly showToggle = input(true);
+  readonly mono = input(false);
   readonly listId = input(`ib-autocomplete-list-${++nextAutocompleteId}`);
   readonly ariaLabel = input('');
 
@@ -58,9 +64,7 @@ export class IbAutocompleteComponent {
       return;
     }
     this.measureAnchor();
-    if (this.filteredOptions().length > 0) {
-      this.isOpen.set(true);
-    }
+    this.isOpen.set(true);
   }
 
   toggleMenu(): void {
@@ -73,15 +77,22 @@ export class IbAutocompleteComponent {
     }
     this.typedQuery.set('');
     this.measureAnchor();
-    if (this.filteredOptions().length > 0) {
-      this.isOpen.set(true);
-    }
+    this.isOpen.set(true);
   }
 
   closeMenu(): void {
     this.isOpen.set(false);
     this.activeIndex.set(-1);
     this.typedQuery.set(null);
+  }
+
+  onFocusOut(event: FocusEvent): void {
+    const host = this.anchorRef()?.nativeElement;
+    const next = event.relatedTarget;
+    if (host && next instanceof Node && host.contains(next)) {
+      return;
+    }
+    this.closeMenu();
   }
 
   onInput(event: Event): void {
@@ -92,7 +103,7 @@ export class IbAutocompleteComponent {
     this.typedQuery.set(target.value);
     this.activeIndex.set(-1);
     this.measureAnchor();
-    this.isOpen.set(this.filteredOptions().length > 0);
+    this.isOpen.set(true);
   }
 
   onKeydown(event: KeyboardEvent): void {
@@ -105,10 +116,10 @@ export class IbAutocompleteComponent {
       if (!this.isOpen()) {
         this.measureAnchor();
         this.isOpen.set(true);
-        this.activeIndex.set(0);
+        this.setActive(0);
         return;
       }
-      this.activeIndex.set((this.activeIndex() + 1) % items.length);
+      this.setActive((this.activeIndex() + 1) % items.length);
       return;
     }
     if (event.key === 'ArrowUp') {
@@ -119,17 +130,28 @@ export class IbAutocompleteComponent {
       if (!this.isOpen()) {
         this.measureAnchor();
         this.isOpen.set(true);
-        this.activeIndex.set(items.length - 1);
+        this.setActive(items.length - 1);
         return;
       }
       const next = this.activeIndex() <= 0 ? items.length - 1 : this.activeIndex() - 1;
-      this.activeIndex.set(next);
+      this.setActive(next);
+      return;
+    }
+    if (event.key === 'Home' && this.isOpen() && items.length > 0) {
+      event.preventDefault();
+      this.setActive(0);
+      return;
+    }
+    if (event.key === 'End' && this.isOpen() && items.length > 0) {
+      event.preventDefault();
+      this.setActive(items.length - 1);
       return;
     }
     if (event.key === 'Enter' && this.isOpen() && this.activeIndex() >= 0) {
       const choice = items[this.activeIndex()];
       if (choice !== undefined) {
         event.preventDefault();
+        event.stopPropagation();
         this.choose(choice);
       }
       return;
@@ -154,6 +176,17 @@ export class IbAutocompleteComponent {
     if (this.isOpen()) {
       this.closeMenu();
     }
+  }
+
+  private setActive(index: number): void {
+    this.activeIndex.set(index);
+    queueMicrotask(() => {
+      const list = this.document.getElementById(this.listId());
+      const option = list?.querySelector<HTMLElement>(`[data-option-index="${index}"]`);
+      if (option && typeof option.scrollIntoView === 'function') {
+        option.scrollIntoView({ block: 'nearest' });
+      }
+    });
   }
 
   private measureAnchor(): void {

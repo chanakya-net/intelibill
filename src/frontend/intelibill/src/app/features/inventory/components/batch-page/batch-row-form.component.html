@@ -10,7 +10,16 @@
           </div>
         }
       </div>
-      <div class="autocomplete-wrap">
+      <ib-autocomplete
+        class="item-name-autocomplete"
+        listId="batch-item-name-suggestions"
+        [options]="state.nameSuggestions()"
+        [value]="form.controls.itemName.value"
+        [filterLocally]="false"
+        [showToggle]="false"
+        [ariaLabel]="'inventory.name' | transloco"
+        (selected)="onNameSuggestionPick($event)"
+      >
         <input
           id="batch-item-name"
           type="text"
@@ -21,22 +30,7 @@
           (focus)="onNameFocus()"
           (blur)="onNameBlur()"
         />
-        @if (nameSuggestionsOpen() && state.nameSuggestions().length > 0) {
-          <ul class="autocomplete-list" role="listbox">
-            @for (suggestion of state.nameSuggestions(); track suggestion) {
-              <li>
-                <button
-                  type="button"
-                  class="autocomplete-list__item"
-                  (mousedown)="onNameSuggestionPick(suggestion)"
-                >
-                  {{ suggestion }}
-                </button>
-              </li>
-            }
-          </ul>
-        }
-      </div>
+      </ib-autocomplete>
     </div>
 
     <app-inventory-barcode-field
@@ -128,7 +122,15 @@
 
         <div class="ib-field supplier-field">
           <label for="batch-supplier">{{ 'inventory.supplierIdOptional' | transloco }}</label>
-          <div class="autocomplete-wrap">
+          <ib-autocomplete
+            listId="batch-supplier-suggestions"
+            [options]="state.supplierSuggestions()"
+            [value]="form.controls.supplierName.value"
+            [filterLocally]="false"
+            [showToggle]="false"
+            [ariaLabel]="'inventory.supplierIdOptional' | transloco"
+            (selected)="onSupplierSuggestionPick($event)"
+          >
             <input
               id="batch-supplier"
               type="text"
@@ -138,24 +140,8 @@
               formControlName="supplierName"
               (input)="onSupplierInput($event)"
               (focus)="onSupplierFocus()"
-              (blur)="onSupplierBlur()"
             />
-            @if (supplierSuggestionsOpen() && state.supplierSuggestions().length > 0) {
-              <ul class="autocomplete-list" role="listbox">
-                @for (supplier of state.supplierSuggestions(); track supplier) {
-                  <li>
-                    <button
-                      type="button"
-                      class="autocomplete-list__item"
-                      (mousedown)="onSupplierSuggestionPick(supplier)"
-                    >
-                      {{ supplier }}
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </div>
+          </ib-autocomplete>
           <p class="ib-field__hint">{{ 'partyDirectory.searchHint' | transloco }}</p>
           @if (state.supplierSearchLoading()) {
             <p class="ib-field__hint" role="status">{{ 'common.loading' | transloco }}</p>

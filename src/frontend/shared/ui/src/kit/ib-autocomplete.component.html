@@ -1,22 +1,26 @@
 <div
   #anchor
   class="ib-autocomplete"
+  [class.ib-autocomplete--with-toggle]="showToggle()"
   (focusin)="openMenu()"
+  (focusout)="onFocusOut($event)"
   (input)="onInput($event)"
   (keydown)="onKeydown($event)"
 >
   <ng-content />
-  <button
-    type="button"
-    class="ib-autocomplete__toggle"
-    tabindex="-1"
-    aria-hidden="true"
-    [disabled]="disabled()"
-    (mousedown)="$event.preventDefault()"
-    (click)="toggleMenu()"
-  >
-    <svg lucideChevronDown [size]="15" />
-  </button>
+  @if (showToggle()) {
+    <button
+      type="button"
+      class="ib-autocomplete__toggle"
+      tabindex="-1"
+      aria-hidden="true"
+      [disabled]="disabled()"
+      (mousedown)="$event.preventDefault()"
+      (click)="toggleMenu()"
+    >
+      <svg lucideChevronDown [size]="15" />
+    </button>
+  }
 
   <brn-popover
     align="start"
@@ -41,8 +45,10 @@
             type="button"
             role="option"
             class="ib-autocomplete__item"
+            [class.ib-autocomplete__item--mono]="mono()"
+            [attr.data-option-index]="idx"
             [attr.data-value]="option"
-            [attr.aria-selected]="option === value()"
+            [attr.aria-selected]="idx === activeIndex() || option === value()"
             [attr.data-highlighted]="idx === activeIndex() ? '' : null"
             (mousedown)="$event.preventDefault()"
             (mouseenter)="activeIndex.set(idx)"

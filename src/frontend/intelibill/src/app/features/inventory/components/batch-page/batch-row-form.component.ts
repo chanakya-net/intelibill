@@ -12,7 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbAutocompleteComponent, IbButtonDirective } from '@intelibill/ui';
 import { LucideMinus, LucidePlus } from '@lucide/angular';
 import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 
@@ -30,6 +30,7 @@ import { BatchRowFormStateService } from '../../services/batch-row-form-state.se
     BrnCollapsibleTrigger,
     FormsModule,
     ReactiveFormsModule,
+    IbAutocompleteComponent,
     IbButtonDirective,
     LucideMinus,
     LucidePlus,
@@ -50,8 +51,6 @@ export class BatchRowFormComponent {
   readonly optionalDetailsExpanded = signal(false);
   readonly pricingGuardVisible = signal(false);
   readonly barcodeReplaceConfirmVisible = signal(false);
-  readonly nameSuggestionsOpen = signal(false);
-  readonly supplierSuggestionsOpen = signal(false);
   private pendingGeneratedBarcode: string | null = null;
 
   @Input() canSubmit: () => boolean = () => true;
@@ -168,44 +167,33 @@ export class BatchRowFormComponent {
 
   onNameInput(event: Event): void {
     const query = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.nameSuggestionsOpen.set(true);
     this.onNameFilter({ query });
   }
 
   onNameFocus(): void {
-    this.nameSuggestionsOpen.set(true);
     this.onNameFilter({ query: this.form.controls.itemName.value });
   }
 
   onNameBlur(): void {
-    this.nameSuggestionsOpen.set(false);
     this.state.onItemNameBlur();
   }
 
   onNameSuggestionPick(name: string): void {
     this.form.controls.itemName.setValue(name);
-    this.nameSuggestionsOpen.set(false);
     this.state.onNameSelected(name);
   }
 
   onSupplierInput(event: Event): void {
     const query = (event.target as HTMLInputElement | null)?.value ?? '';
-    this.supplierSuggestionsOpen.set(true);
     this.onSupplierFilter({ query });
   }
 
   onSupplierFocus(): void {
-    this.supplierSuggestionsOpen.set(true);
     this.onSupplierFilter({ query: this.form.controls.supplierName.value });
-  }
-
-  onSupplierBlur(): void {
-    this.supplierSuggestionsOpen.set(false);
   }
 
   onSupplierSuggestionPick(supplier: string): void {
     this.form.controls.supplierName.setValue(supplier);
-    this.supplierSuggestionsOpen.set(false);
     this.state.onSupplierSelected(supplier);
   }
 
