@@ -25,7 +25,7 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 
 `@intelibill/ui/theme` and `@intelibill/ui/confirmation-dialog` were removed when PrimeNG, `@primeuix/themes`, and PrimeIcons were removed from the web stack.
 
-`ui/fonts/` (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2 files, legacy `Manrope` files, plus `LICENSE`) is not a package export; each app copies it as a build asset.
+`ui/fonts/` (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2 files, plus `LICENSE`) is not a package export; each app copies it as a build asset.
 
 ## How the apps resolve them
 

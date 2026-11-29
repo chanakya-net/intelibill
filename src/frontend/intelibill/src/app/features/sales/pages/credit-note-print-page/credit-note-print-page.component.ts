@@ -12,11 +12,19 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopDetails, ShopService } from '../../../shops/services/shop.service';
 import type { CreditNotePrintDto } from '../../services/sale.models';
 import { SaleService } from '../../services/sale.service';
+import { UiKitStylesComponent } from '../../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({
   selector: 'app-credit-note-print-page',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe, IbButtonDirective, LucidePrinter, LucideX],
+  imports: [
+    CommonModule,
+    TranslocoPipe,
+    IbButtonDirective,
+    LucidePrinter,
+    LucideX,
+    UiKitStylesComponent,
+  ],
   templateUrl: './credit-note-print-page.component.html',
   styleUrl: './credit-note-print-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

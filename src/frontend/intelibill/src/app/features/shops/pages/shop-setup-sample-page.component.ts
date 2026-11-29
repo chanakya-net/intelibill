@@ -16,6 +16,7 @@ import { setupReasonKey } from '../services/shop-setup-reason';
 import { ShopSetupSecurityEvents } from '../services/shop-setup-security-events';
 import type { ShopSetupPreferences, ShopSetupSample } from '../services/shop-setup.models';
 import { ShopSetupService } from '../services/shop-setup.service';
+import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({
   selector: 'app-shop-setup-sample-page',
@@ -31,6 +32,7 @@ import { ShopSetupService } from '../services/shop-setup.service';
     SaleInvoiceA4Component,
     SaleInvoiceThermalComponent,
     TranslocoPipe,
+    UiKitStylesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-setup-sample-page.component.html',

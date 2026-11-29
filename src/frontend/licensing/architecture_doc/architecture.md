@@ -255,7 +255,7 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
   `IbConfirmHostComponent`, `IbSegmentedControlComponent`, `IbPaginationComponent`,
   `IbDataTableComponent`, `IbToastService` / `IbToastHostComponent`).
 - `@intelibill/ui/styles/{fonts,tokens,base}.css`, imported by `src/styles.css`.
-- Font files (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2, plus legacy `Manrope`) are copied from `node_modules/@intelibill/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
+- Font files (`Plus Jakarta Sans` 500–800 and `IBM Plex Sans` 400–700 WOFF2) are copied from `node_modules/@intelibill/ui/fonts` to `/fonts` by the `assets` entry in `angular.json`.
 
 ## Styling, theme and i18n
 

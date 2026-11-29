@@ -40,7 +40,7 @@ All TypeScript exports are served from the single `@intelibill/ui` entry point (
 
 | File | Contents |
 |---|---|
-| `fonts.css` | `@font-face` rules for `Plus Jakarta Sans` (500–800) and `IBM Plex Sans` (400–700) (plus legacy `Manrope` fallback weights), each `src: url('/fonts/<file>.woff2')`. |
+| `fonts.css` | `@font-face` rules for `Plus Jakarta Sans` (500–800) and `IBM Plex Sans` (400–700), each `src: url('/fonts/<file>.woff2')`. |
 | `tokens.css` | Direction A — Bazaar Ledger · Palette A5 (Slate & Terracotta). Semantic `--ib-*` custom properties on `:root` (Light default, `color-scheme: light`) and `:root[data-theme='dark']` (Dark theme, `color-scheme: dark`), `@media print` rules forcing light paper ink, and backward-compatible `--app-*` aliases. |
 | `base.css` | `box-sizing`, `html`/`body` defaults, and `h1`-`h6`/`p` resets inside `@layer ib-base`. |
 | `ui-kit-layer-order.css` | The single statement `@layer primeng, ib-base, ib-kit;` (retains the `primeng` placeholder so `ib-base, ib-kit` sit after Tailwind's `utilities` layer). |
@@ -58,7 +58,7 @@ Cascade contract (documented in `ui-kit-layer-order.css`): `theme, base, primeng
 
 ### Fonts
 
-`ui/fonts/` holds self-hosted WOFF2 files for `Plus Jakarta Sans` (500–800) and `IBM Plex Sans` (400–700) — along with legacy `Manrope` files — and a `LICENSE` (SIL OFL 1.1). The folder is not exported by the package. Each app's `angular.json` copies `node_modules/@intelibill/ui/fonts` to the `fonts/` output folder, which makes the root-absolute `/fonts/…` URLs in `fonts.css` resolve. Both apps set `optimization.fonts` to `false`. Adding or renaming a font file means updating `fonts.css` and `LICENSE` together.
+`ui/fonts/` holds self-hosted WOFF2 files for `Plus Jakarta Sans` (500–800) and `IBM Plex Sans` (400–700), plus a `LICENSE` (SIL OFL 1.1). The folder is not exported by the package. Each app's `angular.json` copies `node_modules/@intelibill/ui/fonts` to the `fonts/` output folder, which makes the root-absolute `/fonts/…` URLs in `fonts.css` resolve. Both apps set `optimization.fonts` to `false`. Adding or renaming a font file means updating `fonts.css` and `LICENSE` together.
 
 ## Resolution
 

@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
  *
  * It renders nothing. With `ViewEncapsulation.None`, Angular adds its styles to the document,
  * unscoped, when the first instance is created, and builds them into the chunk of whoever renders
- * it: `ShellComponent` (and, later, the print pages outside the shell). The login page therefore
+ * it: `ShellComponent` and the standalone/print pages outside the shell. The login page therefore
  * never downloads the kit, and the offline pack picks it up as one more hashed chunk.
  *
  * Every family file puts its rules in `@layer ib-kit`, which `ui-kit-layer-order.css` places

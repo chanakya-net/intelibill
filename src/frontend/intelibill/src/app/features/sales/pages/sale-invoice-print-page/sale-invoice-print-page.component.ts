@@ -33,6 +33,7 @@ import {
 } from '../../services/offline-invoice-access.service';
 import type { OfflineSaleQueueStatus } from '../../services/offline-sale-core.types';
 import { mapOfflineQueuedSaleToSaleDto } from '../../services/offline-sale-invoice.mapper';
+import { UiKitStylesComponent } from '../../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 type InvoiceTemplate = 'a4' | 'thermal';
 
@@ -66,6 +67,7 @@ const DELIVERY_STATUS_KEYS: Readonly<Record<OfflineSaleQueueStatus, string>> = {
     LucideX,
     SaleInvoiceA4Component,
     SaleInvoiceThermalComponent,
+    UiKitStylesComponent,
   ],
   templateUrl: './sale-invoice-print-page.component.html',
   styleUrl: './sale-invoice-print-page.component.scss',

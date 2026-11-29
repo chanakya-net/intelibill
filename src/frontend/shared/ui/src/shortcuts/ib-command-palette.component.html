@@ -30,7 +30,7 @@
         </button>
       </div>
 
-      <div class="ib-cmdk__list" role="listbox">
+      <div class="ib-cmdk__list" role="listbox" [attr.aria-label]="ariaLabel()">
         @if (filteredItems().length === 0) {
           <div class="ib-empty">
             <p class="ib-empty__desc">{{ emptyLabel() }}</p>

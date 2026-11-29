@@ -2,7 +2,9 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
@@ -17,6 +19,7 @@ import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { ShopDetails, ShopService } from '../../shops/services/shop.service';
 import { PurchaseOrderDetail, PurchaseOrderService } from '../services/purchase-order.service';
+import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({
   selector: 'app-purchase-order-print-view',
@@ -27,7 +30,11 @@ import { PurchaseOrderDetail, PurchaseOrderService } from '../services/purchase-
     LocaleMoneyPipe,
     LocaleInstantPipe,
     CommonModule,
+    IbButtonDirective,
+    LucidePrinter,
+    LucideX,
     TranslocoPipe,
+    UiKitStylesComponent,
   ],
   templateUrl: './purchase-order-print-view.component.html',
   styleUrl: './purchase-order-print-view.component.scss',

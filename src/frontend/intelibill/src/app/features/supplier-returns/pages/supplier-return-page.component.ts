@@ -64,6 +64,7 @@ import {
   requireCompletionResult,
 } from '../services/supplier-return-outcome';
 import { SupplierReturnPrintViewComponent } from '../components/supplier-return-print-view.component';
+import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 interface SourceView {
   id: string;
   group: string | null;
@@ -117,6 +118,7 @@ export function validCreditAmount(amount: unknown): boolean {
     LucideSend,
     LucideUndo2,
     SupplierReturnPrintViewComponent,
+    UiKitStylesComponent,
   ],
   templateUrl: './supplier-return-page.component.html',
   styleUrl: './supplier-return-page.component.scss',

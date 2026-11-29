@@ -19,7 +19,8 @@ test('merchant login retains its appearance and loads only the auth style kit', 
     await expect(page.locator('app-ui-kit-styles')).toHaveCount(0);
     await expect(page.locator('.ib-auth-card')).toHaveCSS('max-width', '416px');
     await expect(page.locator('body')).toHaveCSS('font-family', /IBM Plex Sans/);
-    await expect(page.locator('html')).toHaveCSS('--app-orange-500', '#f97316');
+    await expect(page.locator('html')).toHaveCSS('--ib-primary', '#c2410c');
+    await expect(page.locator('html')).toHaveCSS('--app-orange-500', '#d95626');
 
     const css = await page.locator('head style').allTextContents();
     expect(css.join('\n')).toContain('.ib-auth-card');

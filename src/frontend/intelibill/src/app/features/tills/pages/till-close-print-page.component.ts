@@ -10,6 +10,7 @@ import { injectScopedPrint } from '../../../core/context/scoped-print';
 import { tillEvidenceLabel, tillPurposeLabel } from '../services/till-labels';
 import { TillSession } from '../services/till.models';
 import { TillService } from '../services/till.service';
+import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({
   selector: 'app-till-close-print-page',
@@ -24,6 +25,7 @@ import { TillService } from '../services/till.service';
     LucidePrinter,
     RouterLink,
     TranslocoPipe,
+    UiKitStylesComponent,
   ],
   templateUrl: './till-close-print-page.component.html',
   styleUrl: './till-close-print-page.component.scss',
