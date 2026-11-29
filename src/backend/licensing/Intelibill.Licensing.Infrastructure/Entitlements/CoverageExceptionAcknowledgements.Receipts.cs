@@ -171,11 +171,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
         }
 
         // Lock order: the billing account (held by the caller), then both shops' coverage locks in shop order.
-        foreach (var shop in new[] { row.OutgoingShopId, row.IncomingShopId }.Order())
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('g' || {shop}::text, 0))", ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.coverage_exception_applying_id', {row.ExceptionId.ToString("D")}, true)
-            """, ct);
+        await grants.LockShopsAsync([row.OutgoingShopId, row.IncomingShopId], ct);
 
         var effectiveCourtesyStart = row.RequestedEarlyStartAt > now ? row.RequestedEarlyStartAt : now;
         Guid? courtesyGrantId = null;
@@ -184,7 +180,9 @@ internal sealed partial class CoverageExceptionAcknowledgements
         if (row.Disposition == CoverageReplacementExceptionsV1.CourtesyBridgeDisposition
             && effectiveCourtesyStart < row.PaidCutoverAt)
         {
-            (courtesyGrantId, courtesyTermId) = await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct);
+            if (await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct) is not { } courtesy)
+                return false;
+            (courtesyGrantId, courtesyTermId) = courtesy;
             courtesyStartsAt = effectiveCourtesyStart;
         }
 
@@ -254,9 +252,15 @@ internal sealed partial class CoverageExceptionAcknowledgements
             """, ct);
     }
 
-    private async Task<(Guid GrantId, Guid TermId)> CreateLinkedCourtesyGrantAsync(ApprovalContext row,
+    /// <summary>Null when the incoming shop no longer admits the courtesy window; the caller then commits nothing.</summary>
+    private async Task<(Guid GrantId, Guid TermId)?> CreateLinkedCourtesyGrantAsync(ApprovalContext row,
         DateTimeOffset startsAt, DateTimeOffset now, CancellationToken ct)
     {
+        GrantShopSource incoming = new(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId);
+        var coverage = await grants.ReadShopCoverageAsync(row.AccountId, [incoming], startsAt, row.PaidCutoverAt,
+            row.ExceptionId, ct);
+        if (ComplimentaryGrantShopPolicy.Check(coverage, 1) is not null)
+            return null;
         await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.grant_admin_id', {row.AdminId.ToString("D")}, true)
             """, ct);
@@ -270,8 +274,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
         var facts = new ComplimentaryGrantFacts([row.IncomingShopId], startsAt, row.PaidCutoverAt,
             row.MemberAllowance, reasonText);
         var stored = new StoredComplimentaryGrant(grantId, termId, row.AccountId, row.ApprovalId, row.AdminId,
-            row.SessionId, facts, currentVersion, row.ExpectedSourceHash, row.PayloadDigest, now,
-            [new GrantShopSource(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId)]);
+            row.SessionId, facts, currentVersion, row.ExpectedSourceHash, row.PayloadDigest, now, [incoming]);
         await grants.SaveCoreAsync(stored, ct);
         return (grantId, termId);
     }

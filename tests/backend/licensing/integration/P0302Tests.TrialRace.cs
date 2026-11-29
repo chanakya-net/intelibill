@@ -74,49 +74,6 @@ public sealed partial class P0302Tests
         Assert.Equal(1L, await fixture.CountAsync("payment_events", $"kind = '{PaymentEventKinds.PaidNeedsReview}'"));
     }
 
-    [Fact]
-    public async Task TrialHistoryCannotBeWrittenForAPaidShop()
-    {
-        await using var fixture = await P0302Fixture.StartAsync(database, new P0201Clock { Now = P0210Fixture.Start });
-        var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
-        var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
-        await CaptureAsync(payer.Client, quote, attempt);
-        AssertStatus(await VerifyAsync(payer.Client, quote, attempt), "Verified", "Fulfilled", "Applying");
-
-        // A stale writer that skipped the eligibility re-read: every trial fact is valid except the shop is paid.
-        await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, DirectTrial(Guid.NewGuid(), account));
-        var refused = await Assert.ThrowsAsync<PostgresException>(() =>
-            LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, DirectTrial(payer.ShopId, account)));
-        Assert.Equal("23514", refused.SqlState);
-        Assert.Equal("Trial coverage conflicts with paid coverage", refused.MessageText);
-        Assert.Equal(0L, await fixture.CountAsync("trial_history", $"shop_id = '{payer.ShopId:D}'"));
-    }
-
-    private static string DirectTrial(Guid shop, Guid account)
-    {
-        var (term, evt, replay, digest) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new string('a', 64));
-        return $"""
-            BEGIN;
-            INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
-            VALUES ('{term:D}', '{account:D}', 'Independent', 1, '2027-02-10Z', '2027-02-24Z');
-            INSERT INTO public.shop_trial_delivery_uses (replay_id, event_id, shop_id, digest, expires_at)
-            VALUES ('{replay:D}', '{evt:D}', '{shop:D}', '{digest}', '2027-02-11Z');
-            INSERT INTO public.shop_trial_inbox (event_id, shop_id, actor_id, operation_key, account_id, term_id,
-                replay_id, digest, status)
-            VALUES ('{evt:D}', '{shop:D}', gen_random_uuid(), gen_random_uuid(), '{account:D}', '{term:D}',
-                '{replay:D}', '{digest}', 'Applied');
-            INSERT INTO public.trial_history (shop_id, account_id, term_id, event_id, operation_key, actor_id,
-                membership_id, authority_version, policy_id, policy_revision, terms_version, member_cap,
-                account_trial_cap, active_members, starts_at, ends_at, applied_at, consent_digest,
-                development_fixture, computation_version)
-            SELECT '{shop:D}', '{account:D}', '{term:D}', '{evt:D}', gen_random_uuid(), gen_random_uuid(),
-                gen_random_uuid(), 0, id, revision, trial_terms_version, active_member_cap, max_concurrent_trial_shops, 1,
-                '2027-02-10Z', '2027-02-24Z', '2027-02-10Z', '{digest}', source = 1, 'shop-trial/1'
-            FROM public.trial_policy_versions WHERE status = 2 ORDER BY revision DESC LIMIT 1;
-            COMMIT;
-            """;
-    }
-
     private static ShopTrialConsentV1 TrialConsent(P0302Fixture fixture, Merchant owner) =>
         new(Guid.NewGuid(), owner.ShopId, owner.UserId, Guid.NewGuid(), 0, 1, fixture.Hosts.StatusClock.Now,
             fixture.Trial.Accept());

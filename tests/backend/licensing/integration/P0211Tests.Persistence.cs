@@ -29,10 +29,10 @@ public sealed partial class P0211Tests
             await RefusedAsync(fixture.LicensingOwner, $"DELETE FROM {table}", "55000");
             await RefusedAsync(fixture.LicensingOwner, $"TRUNCATE {table} CASCADE", "55000");
         }
-        await RefusedAsync(fixture.LicensingOwner, InsertExtension(3, "ends_at", "ends_at + interval '1 day'"), "23514");
         await RefusedAsync(fixture.LicensingOwner, InsertExtension(2, "ends_at", "ends_at - interval '1 day'"), "23514");
+        // Every extension has its provider receipt by commit (deferrable foreign key trial_extension_receipted).
         await RefusedAsync(fixture.LicensingOwner,
-            InsertExtension(2, "ends_at", "ends_at + interval '1 day'") + "; SET CONSTRAINTS ALL IMMEDIATE;", "23514");
+            InsertExtension(2, "ends_at", "ends_at + interval '1 day'") + "; SET CONSTRAINTS ALL IMMEDIATE;", "23503");
         Assert.Equal(1L, await fixture.CountAsync("trial_extensions"));
     }
 

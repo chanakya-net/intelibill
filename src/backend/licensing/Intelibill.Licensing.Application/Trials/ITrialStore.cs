@@ -16,6 +16,8 @@ public interface ITrialStore
     Task<TrialAffiliation?> UseShopAsync(Guid shop, CancellationToken ct);
     Task UseAccountAsync(Guid account, CancellationToken ct);
     Task<bool> HasHistoryAsync(Guid shop, CancellationToken ct);
+    /// <summary>Whether the shop has appeared in any paid fulfilment, in any account.</summary>
+    Task<bool> HasPaidCoverageAsync(Guid shop, CancellationToken ct);
     Task<TrialReceipt?> ReadReceiptAsync(ShopTrialConsentV1 consent, CancellationToken ct);
     Task<IReadOnlyList<TrialInterval>> ReadOverlapsAsync(Guid account, TrialInterval interval, CancellationToken ct);
     Task SaveAsync(ShopTrialConsentV1 consent, TrialDeliveryProof proof, ShopTrialDeliveryResultV1 result,

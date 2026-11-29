@@ -157,6 +157,16 @@ deleting plans, draft changes, preparations, publications, offers, retirements a
 - Shop trials start from the merchant side (owner consent delivery); provider trial extensions go through
   `/api/admin/accounts/{account}/…` with preview and operation-key recovery.
 - Complimentary grants are provider-issued access (preview, create, recover by operation key).
+- Trial and grant rules live in the handlers, not in triggers, after the billing-account lock
+  (`'b' || account_id`). `StartTrialHandler` refuses a shop that appears in any paid fulfilment
+  (`CoverageExists`). `ExtendTrialHandler` also takes the shop's trial lock (`'t' || shop_id`, shared with trial
+  delivery) and extends only the account's own unconverted trial of a shop affiliated outside a paid term, from
+  its current end at the next version (`TrialExtension.NotEligible` once a fulfilment converted it). Both grant
+  writers (`GrantComplimentaryAccessHandler` and the courtesy-bridge consume receipt) take each named shop's
+  coverage lock (`'g' || shop_id`, shop order) and apply `ComplimentaryGrantShopPolicy`: still affiliated through
+  the frozen request, no overlapping complimentary window, no other in-flight courtesy bridge (`Grant.Overlap`).
+  Deferrable foreign keys require each extension's and grant's receipt, and a receipt naming a payment order its
+  service restoration adjustment, by commit.
 - Status: `SubscriptionAccessPolicy` projects `SubscriptionAccessFacts` (basis `Paid`, `Trial`,
   `Complimentary`, `Temporary`, `Transition`) to a `SubscriptionAccessState` (`PendingActivation`,
   `Scheduled`, `Active`, `Grace`, `Expired`, `Suspended`, `EvidenceIncomplete`, `NeedsReview`). Status

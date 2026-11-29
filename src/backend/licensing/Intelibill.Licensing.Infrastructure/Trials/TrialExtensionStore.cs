@@ -32,7 +32,7 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         {
             return TrialExtensionErrors.Busy;
         }
-        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.CheckViolation)
+        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             return TrialExtensionErrors.VersionConflict;
         }
@@ -59,6 +59,23 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         """, ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
+
+    public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+        SELECT pg_advisory_xact_lock(hashtextextended({'t' + shop.ToString("D")}, 0))
+        """, ct);
+
+    public Task<TrialExtensionBase?> ReadBaseAsync(Guid account, Guid shop, CancellationToken ct) =>
+        db.Database.SqlQuery<TrialExtensionBase>($"""
+            SELECT h.term_id, coalesce(e.ends_at, h.ends_at) AS current_ends_at,
+                EXISTS (SELECT FROM public.payment_trial_conversions x
+                    WHERE x.account_id = h.account_id AND x.shop_id = h.shop_id) AS converted,
+                EXISTS (SELECT FROM public.shop_affiliations a
+                    WHERE a.account_id = h.account_id AND a.shop_id = h.shop_id AND a.term_id IS NULL) AS unpaid
+            FROM public.trial_history h
+            LEFT JOIN LATERAL (SELECT ends_at FROM public.trial_extensions
+                WHERE shop_id = h.shop_id AND account_id = h.account_id ORDER BY revision DESC LIMIT 1) e ON true
+            WHERE h.account_id = {account} AND h.shop_id = {shop}
+            """).SingleOrDefaultAsync(ct);
 
     public async Task<long> ReadVersionAsync(Guid account, Guid shop, CancellationToken ct) =>
         await db.Database.SqlQuery<long?>($"""

@@ -88,6 +88,11 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
         SELECT EXISTS (SELECT FROM public.trial_history WHERE shop_id = {shop}) AS "Value"
         """).SingleAsync(ct);
 
+    // The status-shop scope set by UseShopAsync lets this see the shop's paid links in every account.
+    public Task<bool> HasPaidCoverageAsync(Guid shop, CancellationToken ct) => db.Database.SqlQuery<bool>($"""
+        SELECT EXISTS (SELECT FROM public.payment_fulfilment_shops WHERE shop_id = {shop}) AS "Value"
+        """).SingleAsync(ct);
+
     public Task<TrialReceipt?> ReadReceiptAsync(ShopTrialConsentV1 consent, CancellationToken ct) =>
         db.Database.SqlQuery<TrialReceipt>($"""
             SELECT event_id, digest, status, reason FROM public.shop_trial_inbox

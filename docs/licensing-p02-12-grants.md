@@ -47,7 +47,10 @@ receipt is disclosed, after the account fence wait and before commit. Errors: `G
 `Grant.OperationNotFound` (404), `Grant.Overlap`, `Grant.VersionConflict`, `Grant.PayloadMismatch`, `Grant.Busy`
 (409), `Grant.Unavailable` (503).
 
-Lock order: provider identity → session → billing account fence (shared with trial activation) → per-shop guard.
+Lock order: provider identity → session → billing account fence (shared with trial activation) → each named shop's
+coverage lock (`'g' || shop_id`, shop order). Under those locks the handler refuses a shop that is no longer
+affiliated through its frozen request, already has an overlapping complimentary window, or is the incoming shop of an
+in-flight courtesy-bridge exception (Preparing, Consuming, Aborting) inside the window (`Grant.Overlap`).
 A committed replay is answered before any current-time or version check, so recovery works after expiry.
 
 ## Persistence
@@ -57,8 +60,9 @@ Migration `20261116180000_AddComplimentaryAccessGrants` (SQL-owned, no EF model 
 `complimentary_grant_receipts` (provider-only: administrator, session, operation key, reason, digests) and
 `complimentary_grant_shops` (named shops frozen to their affiliation). All are forced-RLS: writes need the
 transaction-local provider grant context; account-scoped reads see operational rows only; a named shop sees only its
-own grant. Grant, receipt and link rows refuse update/delete/truncate; a deferred check requires the receipt, every
-named link and the revision at commit; a grant's coverage term is reserved from affiliation assignment.
+own grant. Grant, receipt and link rows refuse update/delete/truncate. The store writes the revision, grant, receipt
+and every named link in one transaction; a deferrable foreign key requires the receipt, and a receipt naming a payment
+order its service restoration adjustment, by commit; a grant's coverage term is reserved from affiliation assignment.
 
 Apply the migration through the migration job before deploying API or web. Down refuses once any grant or revision
 exists (`55000`); a rollback keeps schema and facts.
