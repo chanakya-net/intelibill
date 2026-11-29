@@ -44,6 +44,28 @@ public sealed partial class P0602Tests
         Assert.Equal(1L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM shop_memberships WHERE user_id='{package.Payer.UserId}'"));
     }
 
+    /// <summary>A complimentary term covers only the shops its grant names; the payer cannot select it for another.</summary>
+    [Fact]
+    public async Task ComplimentaryTermBelongsToItsNamedShops()
+    {
+        var now = P0202Fixture.WholeSecondNow().AddSeconds(1);
+        await using var fixture = await StartAsync(database, now);
+        fixture.At(now);
+        fixture.Hosts.Fixture.Clock.Now = now;
+        var package = await fixture.PackageAsync(2);
+        var grant = await P0212Fixture.GrantAsync(fixture.Checkout.Trial.CatalogueManager!, package.Account,
+            P0212Fixture.Draft([package.Shops[0].ShopId], now, now.AddDays(10)));
+        var term = grant.GetProperty("termId").GetGuid();
+
+        using var refused = await package.Payer.Client.PostAsJsonAsync($"/api/billing/accounts/{package.Account}/affiliations", new
+        {
+            operationKey = Guid.NewGuid(), shopId = package.Shops[1].ShopId, withoutCoverage = false, termId = term,
+        });
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("Billing.AffiliationConflict", await P0206Fixture.CodeAsync(refused));
+        Assert.Equal(0L, await fixture.CountAsync("shop_affiliation_requests", $"term_id='{term}'"));
+    }
+
     private static async Task<bool> SlotAvailableAsync(P0308Fixture fixture, Package package, Guid term) =>
         (bool)(await fixture.ScalarAsync($"SELECT public.capacity_slot_available('{package.Account}','{term}',3)"))!;
 }
