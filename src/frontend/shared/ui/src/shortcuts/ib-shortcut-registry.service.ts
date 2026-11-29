@@ -73,7 +73,7 @@ export function formatShortcutToken(token: string, isMac: boolean): string {
     return '↵';
   }
   if (lower === 'alt' || lower === 'option') {
-    return isMac ? 'Opt' : 'Alt';
+    return isMac ? '⌥' : 'Alt';
   }
   if (lower === 'shift') {
     return isMac ? '⇧' : 'Shift';
