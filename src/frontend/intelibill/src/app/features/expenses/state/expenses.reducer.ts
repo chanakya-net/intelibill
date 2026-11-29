@@ -14,7 +14,7 @@ import { ExpenseMutationType, ExpensesActions } from './expenses.actions';
 export const expensesFeatureKey = 'expenses';
 
 export const expensesAdapter = createEntityAdapter<ExpenseListItemDto>({
-  selectId: (expense) => expense.id,
+  selectId: (expense: ExpenseListItemDto) => expense.id,
   sortComparer: false,
 });
 

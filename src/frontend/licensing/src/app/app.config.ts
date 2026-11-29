@@ -1,7 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { type ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { provideTransloco, translocoConfig } from '@jsverse/transloco';
 import { adminSessionInterceptor } from './core/auth/admin-session.interceptor';
@@ -188,6 +188,6 @@ export const appConfig: ApplicationConfig = {
           .then((m) => m.MfaEnrollmentPageComponent),
       },
       { path: '**', redirectTo: '' },
-    ]),
+    ], withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })),
   ],
 };

@@ -23,7 +23,7 @@ test('both web apps and their shared packages resolve one installed Angular core
     realpathSync(createRequire(manifest(member)).resolve('@angular/core/package.json')),
   );
   expect(new Set(packages).size).toBe(1);
-  expect(JSON.parse(readFileSync(packages[0], 'utf8')).version).toBe('21.2.8');
+  expect(JSON.parse(readFileSync(packages[0], 'utf8')).version).toBe('22.3.0');
 });
 
 test('admin and shared code have no dependencies on merchant applications or POS libraries', async () => {

@@ -6,8 +6,8 @@ import { BankAccountsActions } from './bank-accounts.actions';
 export const bankAccountsFeatureKey = 'bankAccounts';
 
 export const bankAccountsAdapter = createEntityAdapter<BankAccount>({
-  selectId: (bankAccount) => bankAccount.id,
-  sortComparer: (left, right) => left.bankName.localeCompare(right.bankName),
+  selectId: (bankAccount: BankAccount) => bankAccount.id,
+  sortComparer: (left: BankAccount, right: BankAccount) => left.bankName.localeCompare(right.bankName),
 });
 
 export interface BankAccountsState extends EntityState<BankAccount> {

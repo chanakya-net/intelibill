@@ -32,7 +32,7 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "../shared/ui/fonts",
+                "input": "node_modules/@intelibill/ui/fonts",
                 "output": "fonts"
               },
               {
