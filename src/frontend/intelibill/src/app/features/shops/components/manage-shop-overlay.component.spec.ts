@@ -7,7 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 import { UserShop } from '../../../core/auth/auth.models';
 import { NetworkStatusService } from '../../../core/services/network-status.service';

@@ -5,7 +5,7 @@ import '@angular/compiler';
 import { Injectable, signal } from '@angular/core';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { ReactiveFormsModule } from '@angular/forms';
 import { EMPTY, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';

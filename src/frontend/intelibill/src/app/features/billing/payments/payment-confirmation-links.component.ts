@@ -5,7 +5,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';

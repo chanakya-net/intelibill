@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { convertToParamMap } from '@angular/router';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { MAX_PDF_BYTES, type InvoiceIntent } from './billing-document-file';

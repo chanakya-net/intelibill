@@ -2,7 +2,7 @@ import { OperatingAccessHintService } from '../../billing/status/operating-acces
 import { readFileSync } from 'node:fs';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddCustomerOverlayComponent } from './add-customer-overlay.component';

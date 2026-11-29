@@ -1,7 +1,7 @@
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.providers';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppliedCreditNote } from '../../services/sale.models';

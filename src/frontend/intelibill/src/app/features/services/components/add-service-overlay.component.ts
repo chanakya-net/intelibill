@@ -2,7 +2,7 @@ import { DefinitionAccessNoticeComponent } from '../../billing/status/definition
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { Component, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 
 import { ButtonModule } from 'primeng/button';

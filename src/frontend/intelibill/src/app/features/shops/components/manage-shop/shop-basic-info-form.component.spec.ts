@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { ShopDetailsDto } from '../../services/shop.service';
 import { ShopBasicInfoFormComponent } from './shop-basic-info-form.component';

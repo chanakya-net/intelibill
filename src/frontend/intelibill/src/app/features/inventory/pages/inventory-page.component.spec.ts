@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpResponse } from '@angular/common/http';
 import { Action } from '@ngrx/store';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 import { of } from 'rxjs';
 import { ConfirmationService } from 'primeng/api';

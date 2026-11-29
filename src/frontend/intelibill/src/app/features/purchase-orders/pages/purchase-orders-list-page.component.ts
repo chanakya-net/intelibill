@@ -9,8 +9,8 @@ import { Component, OnInit, computed, effect, inject, signal, untracked } from '
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';

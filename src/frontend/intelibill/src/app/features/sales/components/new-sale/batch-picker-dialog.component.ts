@@ -8,7 +8,7 @@ import { Component, EventEmitter, Input, Output, viewChild } from '@angular/core
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type {
   SellableDto,
   SellableGoodsDto,

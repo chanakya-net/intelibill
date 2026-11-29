@@ -7,7 +7,7 @@ import {
   SimpleChanges,
   inject,
 } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { MenuItem, MenuItemCommandEvent } from 'primeng/api';
 import { PanelMenuModule } from 'primeng/panelmenu';
 

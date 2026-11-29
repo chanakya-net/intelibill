@@ -21,7 +21,7 @@ import {
   quantityStep,
 } from '../../../shared/quantity/quantity-input';
 import { QuantityMessage, tooPreciseMessage } from '../../../shared/quantity/quantity-messages';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
 

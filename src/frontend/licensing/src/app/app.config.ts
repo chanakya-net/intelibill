@@ -4,7 +4,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideRouter } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { INTELIBILL_PRIME_CSS_LAYER, INTELIBILL_PRIME_PRESET } from '@intelibill/ui/theme';
-import { provideTransloco, translocoConfig } from '@ngneat/transloco';
+import { provideTransloco, translocoConfig } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
 import { adminSessionInterceptor } from './core/auth/admin-session.interceptor';
 import { ADMIN_DEFAULT_LANGUAGE, ADMIN_SUPPORTED_LANGUAGE_CODES } from './core/i18n/admin-languages';

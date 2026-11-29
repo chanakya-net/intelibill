@@ -4,7 +4,7 @@ import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { CommonModule } from '@angular/common';
 import { Component, Input, inject } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { SALE_RETURN_CONDITIONS } from '../services/sale.models';
 import type {
   InvoiceDeclaration,

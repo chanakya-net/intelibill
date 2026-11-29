@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { BarcodeLabelPrintRequest } from '../services/inventory.models';
 
 export interface BarcodeLabelPrintCandidate {

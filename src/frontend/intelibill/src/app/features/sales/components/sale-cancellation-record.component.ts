@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input, LOCALE_ID, inject } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { SaleCancellationDto } from '../services/sale-cancellation.models';
 /** A separate commercial reference; the original issued document is never rewritten. */
 @Component({

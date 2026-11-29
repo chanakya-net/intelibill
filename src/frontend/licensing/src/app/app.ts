@@ -5,7 +5,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormSectionStylesComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { filter, map, startWith } from 'rxjs';
 import { injectAdminLanguage } from './core/i18n/admin-languages';

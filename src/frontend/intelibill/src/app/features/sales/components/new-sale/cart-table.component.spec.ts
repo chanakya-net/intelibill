@@ -1,6 +1,6 @@
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CartQuantityChangedEvent, CartTableComponent } from './cart-table.component';

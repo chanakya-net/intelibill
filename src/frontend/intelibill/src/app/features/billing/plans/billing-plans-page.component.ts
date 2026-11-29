@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { catchError, distinctUntilChanged, finalize, map, of, startWith, switchMap } from 'rxjs';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { BillingPlansService, type PublishedPlan, type PublishedPlanVersion } from './billing-plans.service';

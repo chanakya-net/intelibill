@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { MobileNavComponent } from './mobile-nav.component';
 import { ShellMenuService } from './shell-menu.service';

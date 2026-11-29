@@ -3,7 +3,7 @@ import { tillEvidenceLabel, tillPurposeLabel } from '../services/till-labels';
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { TillService } from '../services/till.service';
 import { TillSession } from '../services/till.models';
 @Component({

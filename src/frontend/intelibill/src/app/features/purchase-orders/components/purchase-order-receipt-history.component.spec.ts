@@ -2,7 +2,7 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { Table } from 'primeng/table';
 import { describe, expect, it, afterEach } from 'vitest';
 import type { PurchaseOrderReceipt } from '../services/purchase-order.service';

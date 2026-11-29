@@ -14,7 +14,7 @@ import { CustomerService } from '../../customers/services/customer.service';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
 import { Customer } from '../../customers/services/customer.service';
 import { CustomersFacade } from '../../customers/state/customers.facade';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { OfflineSaleStateService } from '../services/offline-sale-state.service';
 import { SaleCartStateService } from '../services/sale-cart-state.service';

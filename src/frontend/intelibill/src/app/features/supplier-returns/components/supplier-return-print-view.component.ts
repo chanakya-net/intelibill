@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { SupplierReturnDetail } from '../services/supplier-return.models';
 @Component({
   selector: 'app-supplier-return-print-view',

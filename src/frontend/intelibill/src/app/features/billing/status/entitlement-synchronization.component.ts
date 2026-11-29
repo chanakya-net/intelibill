@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import type { EntitlementSynchronization } from '@intelibill/api';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatBillingInstant } from './subscription-status.models';
 

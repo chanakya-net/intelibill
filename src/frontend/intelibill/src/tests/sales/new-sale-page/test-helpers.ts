@@ -2,7 +2,7 @@ import { disabledTillProviders } from '../../tills/disabled-till.providers';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 

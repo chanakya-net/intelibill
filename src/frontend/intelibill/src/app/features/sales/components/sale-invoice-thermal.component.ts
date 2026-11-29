@@ -12,7 +12,7 @@ import {
   Renderer2,
   inject,
 } from '@angular/core';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import type {
   InvoiceDeclaration,
   InvoiceDocument,

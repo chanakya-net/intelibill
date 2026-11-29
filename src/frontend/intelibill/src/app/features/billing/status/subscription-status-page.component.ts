@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { map, Subscription } from 'rxjs';
 import { CapacityChangePreviewComponent } from '../changes/capacity-change-preview.component';
 import { CapacityReductionPreviewComponent } from '../changes/capacity-reduction-preview.component';

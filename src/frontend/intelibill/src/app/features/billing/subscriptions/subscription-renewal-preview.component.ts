@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import type { Quote } from '../checkout/checkout.models';
 import { formatBillingInstant } from '../status/subscription-status.models';

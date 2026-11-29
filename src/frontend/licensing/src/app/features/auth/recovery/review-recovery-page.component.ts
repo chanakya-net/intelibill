@@ -16,7 +16,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
 import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { finalize, firstValueFrom } from 'rxjs';
 import { injectAdminLanguage } from '../../../core/i18n/admin-languages';

@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 
 import { firstValueFrom } from 'rxjs';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 
 import { AuthStorage } from '../auth/auth.storage';
 import { AppShellActions } from '../state/app-shell.actions';

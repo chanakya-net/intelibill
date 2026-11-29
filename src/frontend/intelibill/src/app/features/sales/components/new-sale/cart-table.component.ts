@@ -9,7 +9,7 @@ import { ButtonModule } from 'primeng/button';
 import { FormsModule } from '@angular/forms';
 import { TagModule } from 'primeng/tag';
 import { InputTextModule } from 'primeng/inputtext';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
 import { normalizeQuantity } from '../../../../shared/quantity/quantity-input';
 import { QUANTITY_SCALE_MAX } from '../../../../shared/quantity/quantity-units';

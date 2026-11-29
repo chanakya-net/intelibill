@@ -17,7 +17,7 @@ administrator access, device sessions and the identity audit log. The browser ti
 | UI | PrimeNG 21 (`@primeuix/themes`), PrimeIcons, Tailwind CSS 4 via `@tailwindcss/postcss` |
 | Shared code | `@intelibill/ui`, `@intelibill/api` (workspace packages, resolved through `tsconfig.json` paths) |
 | HTTP / async | Angular `HttpClient` with one functional interceptor, RxJS 7.8 |
-| i18n | `@ngneat/transloco` (9 locale files in `src/assets/i18n/`) |
+| i18n | `@jsverse/transloco` (9 locale files in `src/assets/i18n/`) |
 | Build | `@angular/build:application` (browser build only) |
 | Unit tests | `@angular/build:unit-test` with Vitest 4 and jsdom |
 | Release tests | Playwright 1.62 (Chromium) |
