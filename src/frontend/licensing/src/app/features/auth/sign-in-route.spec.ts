@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../core/auth/admin-browser-coordination.testing';
+import en from '../../../assets/i18n/en-IN.json';
 import { appConfig } from '../../app.config';
 
 const context = '/api/admin/auth/sign-in/context';
@@ -46,6 +47,8 @@ describe('provider sign-in', () => {
       capabilities: ['admin.invitations.manage'],
       accessExpiresAt: new Date(Date.now() + 60_000).toISOString(),
     }));
+    // The overview is localized: the real loader fetches the active dictionary once.
+    await vi.waitFor(() => http.expectOne('/assets/i18n/en-IN.json').flush(en));
     await harness.fixture.whenStable();
     harness.detectChanges();
 
