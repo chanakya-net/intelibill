@@ -32,6 +32,9 @@ public sealed partial class ReviewUnmatchedPaymentHandler
         if (await orders.FindAsync(account, review.OrderId, false, ct) is not { Quote: var quote })
             return PaymentReviewErrors.Missing;
         var attempt = review.AttemptId is { } id ? await payments.FindAttemptAsync(account, id, false, ct) : null;
+        // The recovered term must be fulfilled from the case's own receipt: its attempt, or else its manual receipt.
+        if (review.AttemptId is not null && attempt is null)
+            return PaymentReviewErrors.RecoveryUnavailable;
         var preview = await PreviewRecoveryAsync(account, review, quote, attempt, ct);
         if (preview.Decision?.Term is not { } term)
             return PaymentReviewErrors.RecoveryUnavailable;
@@ -40,7 +43,9 @@ public sealed partial class ReviewUnmatchedPaymentHandler
         var recovered = decision with { TermId = term.TermId, Disposition = "AcceptedTermsRecovered" };
         await reviews.SaveDecisionAsync(account, caller, recovered, command, quote.SourceHash, PaymentReviewRecoveryPolicy.Version, ct);
         await reviews.UseReviewFundingAsync(review, ct);
-        await fulfilment.FulfilAsync(quote, preview.Decision, attempt, review.ManualReceiptId, ct);
+        var fulfilled = await fulfilment.FulfilAsync(quote, preview.Decision, attempt, review.ManualReceiptId, ct);
+        if (fulfilled.IsError)
+            return fulfilled.Errors;
         return new PaymentReviewOutcome(recovered, true);
     }
 

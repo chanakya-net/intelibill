@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
@@ -37,8 +38,8 @@ internal sealed partial class CoverageExceptionAcknowledgements
             await HandlePrepareReceiptAsync(row, command, ack, now, ct);
         else if (ack.Phase == CoverageReplacementExceptionsV1.AbortKind)
             await HandleAbortReceiptAsync(row, ack, ct);
-        else if (ack.Phase == CoverageReplacementExceptionsV1.ConsumeKind)
-            await HandleConsumeReceiptAsync(row, ack, now, ct);
+        else if (ack.Phase == CoverageReplacementExceptionsV1.ConsumeKind && !await HandleConsumeReceiptAsync(row, ack, now, ct))
+            return false;
 
         return await db.Database.ExecuteSqlAsync($"""
             UPDATE public.entitlement_outbox
@@ -158,19 +159,19 @@ internal sealed partial class CoverageExceptionAcknowledgements
             """, ct);
     }
 
-    private async Task HandleConsumeReceiptAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack,
+    /// <summary>False when the handoff no longer fits the paid slot; the caller then commits nothing.</summary>
+    private async Task<bool> HandleConsumeReceiptAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack,
         DateTimeOffset now, CancellationToken ct)
     {
-        if (row.ApprovalState != "Consuming") return;
+        if (row.ApprovalState != "Consuming") return true;
         if (ack.Outcome == "Refused")
         {
             await MarkApprovalAndExceptionRefusedAsync(row, ack, "Refused", "Blocked", ack.Reason ?? "ConsumeRefused", ct);
-            return;
+            return true;
         }
 
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.coverage_exception_applying_id', {row.ExceptionId.ToString("D")}, true)
-            """, ct);
+        // Lock order: the billing account (held by the caller), then both shops' coverage locks in shop order.
+        await grants.LockShopsAsync([row.OutgoingShopId, row.IncomingShopId], ct);
 
         var effectiveCourtesyStart = row.RequestedEarlyStartAt > now ? row.RequestedEarlyStartAt : now;
         Guid? courtesyGrantId = null;
@@ -179,16 +180,38 @@ internal sealed partial class CoverageExceptionAcknowledgements
         if (row.Disposition == CoverageReplacementExceptionsV1.CourtesyBridgeDisposition
             && effectiveCourtesyStart < row.PaidCutoverAt)
         {
-            (courtesyGrantId, courtesyTermId) = await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct);
+            if (await CreateLinkedCourtesyGrantAsync(row, effectiveCourtesyStart, now, ct) is not { } courtesy)
+                return false;
+            (courtesyGrantId, courtesyTermId) = courtesy;
             courtesyStartsAt = effectiveCourtesyStart;
         }
 
         await MarkAppliedAsync(row, ack, courtesyGrantId, courtesyTermId, now, ct);
-        await RecordSlotHandoffAsync(row, ack, courtesyGrantId, courtesyTermId, courtesyStartsAt, now, ct);
+        // Judged after the approval and its courtesy grant are written, so a refusal rolls them back with the receipt.
+        var slot = await ReadSlotHandoffAsync(row, ct);
+        if (!PaidSlotHandoffPolicy.Admits(slot, row.NormalRenewalAt))
+            return false;
+        await RecordSlotHandoffAsync(row, ack, slot, courtesyGrantId, courtesyTermId, courtesyStartsAt, now, ct);
         await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
         foreach (var shopId in new[] { row.OutgoingShopId, row.IncomingShopId }.Order())
             await publisher.PublishAsync(row.AccountId, shopId, ct);
+        return true;
     }
+
+    private Task<PaidSlotHandoffFacts> ReadSlotHandoffAsync(ApprovalContext row, CancellationToken ct) =>
+        db.Database.SqlQuery<PaidSlotHandoffFacts>($"""
+            SELECT i.slot_origin_shop_id, i.interval_starts_at AS previous_starts_at,
+                (SELECT count(*)::int + 1 FROM public.paid_slot_handoffs h
+                 WHERE h.account_id = {row.AccountId} AND h.term_id = {row.TermId}
+                     AND h.slot_origin_shop_id = i.slot_origin_shop_id) AS slot_generation,
+                public.term_effective_paid_through({row.AccountId}, {row.TermId}) AS effective_paid_through,
+                public.shop_has_conflicting_paid_coverage({row.AccountId}, {row.IncomingShopId}, NULL, {row.PaidCutoverAt},
+                    public.term_effective_access_end({row.AccountId}, {row.TermId})) AS incoming_has_paid_coverage
+            FROM (SELECT 1) one
+            LEFT JOIN public.term_paid_slot_intervals({row.AccountId}, {row.TermId}) i
+                ON i.shop_id = {row.OutgoingShopId} AND i.affiliation_request_id = {row.OutgoingAffiliationId}
+                    AND i.is_final_holder
+            """).SingleAsync(ct);
 
     private async Task MarkAppliedAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack,
         Guid? courtesyGrantId, Guid? courtesyTermId, DateTimeOffset now, CancellationToken ct)
@@ -210,19 +233,9 @@ internal sealed partial class CoverageExceptionAcknowledgements
             """, ct);
     }
 
-    private async Task RecordSlotHandoffAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack,
+    private async Task RecordSlotHandoffAsync(ApprovalContext row, CoverageExceptionReceiptV1 ack, PaidSlotHandoffFacts slot,
         Guid? courtesyGrantId, Guid? courtesyTermId, DateTimeOffset? courtesyStartsAt, DateTimeOffset now, CancellationToken ct)
     {
-        var slot = await db.Database.SqlQuery<SlotLineage>($"""
-            SELECT i.slot_origin_shop_id, i.interval_starts_at AS previous_starts_at,
-                (SELECT count(*)::int + 1 FROM public.paid_slot_handoffs h
-                 WHERE h.account_id = {row.AccountId} AND h.term_id = {row.TermId}
-                     AND h.slot_origin_shop_id = i.slot_origin_shop_id) AS slot_generation
-            FROM public.term_paid_slot_intervals({row.AccountId}, {row.TermId}) i
-            WHERE i.shop_id = {row.OutgoingShopId} AND i.affiliation_request_id = {row.OutgoingAffiliationId}
-                AND i.is_final_holder
-            """).SingleAsync(ct);
-
         var handoffId = Guid.NewGuid();
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.paid_slot_handoffs (
@@ -239,9 +252,15 @@ internal sealed partial class CoverageExceptionAcknowledgements
             """, ct);
     }
 
-    private async Task<(Guid GrantId, Guid TermId)> CreateLinkedCourtesyGrantAsync(ApprovalContext row,
+    /// <summary>Null when the incoming shop no longer admits the courtesy window; the caller then commits nothing.</summary>
+    private async Task<(Guid GrantId, Guid TermId)?> CreateLinkedCourtesyGrantAsync(ApprovalContext row,
         DateTimeOffset startsAt, DateTimeOffset now, CancellationToken ct)
     {
+        GrantShopSource incoming = new(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId);
+        var coverage = await grants.ReadShopCoverageAsync(row.AccountId, [incoming], startsAt, row.PaidCutoverAt,
+            row.ExceptionId, ct);
+        if (ComplimentaryGrantShopPolicy.Check(coverage, 1) is not null)
+            return null;
         await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.grant_admin_id', {row.AdminId.ToString("D")}, true)
             """, ct);
@@ -255,8 +274,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
         var facts = new ComplimentaryGrantFacts([row.IncomingShopId], startsAt, row.PaidCutoverAt,
             row.MemberAllowance, reasonText);
         var stored = new StoredComplimentaryGrant(grantId, termId, row.AccountId, row.ApprovalId, row.AdminId,
-            row.SessionId, facts, currentVersion, row.ExpectedSourceHash, row.PayloadDigest, now,
-            [new GrantShopSource(row.IncomingShopId, row.IncomingShopName, row.IncomingAffiliationId)]);
+            row.SessionId, facts, currentVersion, row.ExpectedSourceHash, row.PayloadDigest, now, [incoming]);
         await grants.SaveCoreAsync(stored, ct);
         return (grantId, termId);
     }
@@ -276,6 +294,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
             UPDATE public.coverage_replacement_exceptions
             SET state = {exceptionState}, reason = {reason}
             WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId} AND state = {row.ExceptionState}
+                AND state IN ('Preparing', 'Consuming')
             """, ct);
     }
 
@@ -292,6 +311,4 @@ internal sealed partial class CoverageExceptionAcknowledgements
 
     private sealed record LivePrepCheck(bool OwnerCurrent, long GrantVersion, DateTimeOffset? LivePermitEnd,
         bool IncomingAffiliated, bool AnyClosed, bool AnySuspended, bool GrantOverlap);
-
-    private sealed record SlotLineage(Guid SlotOriginShopId, DateTimeOffset PreviousStartsAt, int SlotGeneration);
 }

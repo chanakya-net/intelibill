@@ -70,6 +70,22 @@ Backend patterns referred to below are in `src/backend/intelibill/architecture_d
   days around midnight.
 - Decide once, under the lock. Do not evaluate a condition before taking a lock and again after it unless
   the second evaluation is the one that is used and the first is only a cheap early refusal.
+- **No business logic in the database.** Business rules, state transitions, retry and lease policy, the
+  decision about who may act, locks and writes live in Domain or Application, return `Errors` members, and
+  run in the handler's transaction under its locks. Migrations may add tables, CHECK, UNIQUE, foreign key
+  and exclusion constraints, indexes, RLS policies and grants; prefer a constraint whenever one can express
+  the rule.
+  - A **trigger** may only refuse UPDATE, DELETE or TRUNCATE of evidence that was already recorded. It may
+    not validate a new row against other rows or tables, enforce a state machine or decide who may act,
+    write to its own row or to another table, take row or advisory locks, or read session settings, the
+    clock or `current_user`.
+  - A **new SQL function** may only read: a `SECURITY DEFINER` entry point that checks its caller and then
+    opens a forced-RLS read, or a helper that an RLS policy calls. It may not insert, update, delete, lock
+    rows, or `set_config` anything except the read scope it switches on for its own call.
+  - `SqlLogicPolicyTests` (one per backend integration suite) lists every trigger function and every SQL
+    function in `SchemaPolicy/*.txt`. A new one fails the build until its name is added there. Add a name
+    only for a function that follows these rules, and say why in the PR description. Some existing triggers
+    and functions break the rule and are being removed: do not copy them as a pattern.
 
 ## 5. Web (Angular)
 
@@ -116,6 +132,7 @@ Backend patterns referred to below are in `src/backend/intelibill/architecture_d
 3. Any new inline error literal, or an error code that already exists with other text?
 4. Any `.Value` without an `IsError` check before it?
 5. Any EF Core or Npgsql type named in Application?
+   Any new trigger or SQL function, or a rule, write, lock or state transition put in SQL instead of C#?
 6. Any lock, fence, save or transaction moved out of a handler's top-level method?
 7. Any unused `using`, dead code, template file or generated file added?
 8. Did a refactor commit change behaviour or a test assertion?

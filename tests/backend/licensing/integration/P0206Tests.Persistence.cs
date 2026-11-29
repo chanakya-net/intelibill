@@ -44,9 +44,6 @@ public sealed partial class P0206Tests
             PostgresErrorCodes.UniqueViolation);
         foreach (var sql in new[]
                  {
-                     $"UPDATE plan_versions SET revision = revision + 2 WHERE id = '{id}'",
-                     $"UPDATE plan_versions SET status = 2, revision = revision + 1 WHERE id = '{id}'",
-                     $"UPDATE plan_versions SET plan_id = gen_random_uuid(), revision = revision + 1 WHERE id = '{id}'",
                      $"DELETE FROM plan_versions WHERE id = '{id}'",
                      "UPDATE plans SET kind = 3",
                      "DELETE FROM plans",

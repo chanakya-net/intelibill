@@ -151,6 +151,7 @@ public class ApplicationDbContext(
     private async Task<int> SaveAndPublishAsync(bool commitTransaction, CancellationToken cancellationToken)
     {
         UpdateAuditFields();
+        KeepBusinessHistory();
 
         // These events are published only after DB commit succeeds.
         // Use them for secondary work like sending receipts, welcome emails, or notifications.
@@ -178,6 +179,21 @@ public class ApplicationDbContext(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// <see cref="User.RequiresOperatorRecovery"/> only ever becomes true. A whole-entity <c>Update</c> of a user
+    /// read before another request committed a membership carries the stale false; it is not written, so the
+    /// marker that request recorded survives.
+    /// </summary>
+    private void KeepBusinessHistory()
+    {
+        foreach (var entry in ChangeTracker.Entries<User>())
+        {
+            var marker = entry.Property(u => u.RequiresOperatorRecovery);
+            if (entry.State == EntityState.Modified && !marker.CurrentValue)
+                marker.IsModified = false;
+        }
     }
 
     private void UpdateAuditFields()

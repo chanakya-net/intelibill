@@ -30,6 +30,14 @@ public sealed partial class P0609Tests
         Assert.Equal(6000L, receipt.GetProperty("requestedAmountPaise").GetInt64());
         Assert.Equal(6000L, receipt.GetProperty("remainingAfterPaise").GetInt64());
         Assert.Equal(1L, await fixture.CountAsync("refund_approvals", "manual_receipt_id IS NOT NULL AND attempt_id IS NULL"));
+        // A manual payment has nothing to send: its decision is applied in the approval's own transaction.
+        Assert.Equal(1L, await fixture.CountAsync("refund_applications"));
+        Assert.Equal(1L, await fixture.CountAsync("refund_applications x", $"""
+            x.disposition = 'Applied' AND x.decision_id = '{receipt.GetProperty("accessDecisionId").GetGuid():D}'
+                AND x.observed_at = (SELECT d.decided_at FROM public.refund_access_decisions d
+                    WHERE d.account_id = x.account_id AND d.decision_id = x.decision_id)
+            """));
+        Assert.Equal(0L, await fixture.CountAsync("refund_work"));
         await P0610Tests.PumpRefundsAsync(fixture);
         Assert.Equal(1L, await fixture.CountAsync("refund_applications", "disposition='Applied'"));
         Assert.Equal(0L, await fixture.CountAsync("refund_attempts"));
@@ -154,33 +162,41 @@ public sealed partial class P0609Tests
         return [.. sessions];
     }
 
-    internal static async Task<ReceiptHold> HoldReceiptAsync(P0308Fixture fixture, Guid confirmation)
+    internal static Task<ReceiptHold> HoldReceiptAsync(P0308Fixture fixture, Guid confirmation) =>
+        HoldAsync(fixture, "SELECT public.lock_refund_receipt($1)", confirmation);
+
+    /// <summary>Holds the billing account fence that an approval takes before the receipt lock.</summary>
+    internal static Task<ReceiptHold> HoldAccountAsync(P0308Fixture fixture, Guid account) =>
+        HoldAsync(fixture, "SELECT pg_advisory_xact_lock(hashtextextended('b' || $1::text, 0))", account);
+
+    private static async Task<ReceiptHold> HoldAsync(P0308Fixture fixture, string lockSql, Guid key)
     {
         var connection = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
-        await using var take = new NpgsqlCommand("SELECT public.lock_refund_receipt($1), pg_backend_pid()", connection, transaction);
-        take.Parameters.AddWithValue(confirmation);
+        await using var take = new NpgsqlCommand($"{lockSql}, pg_backend_pid()", connection, transaction);
+        take.Parameters.AddWithValue(key);
         await using var reader = await take.ExecuteReaderAsync();
         Assert.True(await reader.ReadAsync());
         return new(fixture, connection, transaction, reader.GetInt32(1));
     }
 
-    /// <summary>An open transaction holding the original payment's receipt lock until disposed.</summary>
+    /// <summary>An open transaction holding one refund advisory lock until disposed.</summary>
     internal sealed class ReceiptHold(P0308Fixture fixture, NpgsqlConnection connection, NpgsqlTransaction transaction, int pid)
         : IAsyncDisposable
     {
-        /// <summary>Waits until at least one other backend is blocked by this holder, as PostgreSQL reports it.</summary>
-        internal async Task<long> WaitForBlockedAsync()
+        /// <summary>Waits until at least <paramref name="expected"/> other backends are blocked by this holder.</summary>
+        internal async Task<long> WaitForBlockedAsync(long expected = 1)
         {
+            var blocked = 0L;
             for (var attempt = 0; attempt < 100; attempt++)
             {
-                var blocked = (long)(await fixture.ScalarAsync(
+                blocked = (long)(await fixture.ScalarAsync(
                     $"SELECT count(*) FROM pg_stat_activity WHERE {pid} = ANY(pg_blocking_pids(pid))"))!;
-                if (blocked > 0) return blocked;
+                if (blocked >= expected) return blocked;
                 await Task.Delay(20);
             }
-            return 0;
+            return blocked;
         }
 
         public async ValueTask DisposeAsync()

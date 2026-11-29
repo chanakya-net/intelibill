@@ -11,6 +11,9 @@ public sealed record StoredScheduledReduction(ScheduledCapacityReductionV1 Sched
 public sealed record StoredReductionShop(Guid ShopId, string Name, Guid AffiliationRequestId, bool Retained,
     int ActiveMembers, string SeatHash);
 public sealed record StoredReductionResolution(Guid ScheduleId, Guid ActorId, string RequestHash, long Generation);
+/// <summary>How a schedule write ended: saved, refused by another active schedule, or a shop no longer affiliated.</summary>
+public enum ReductionScheduleWrite { Saved, AlreadyScheduled, SourceChanged }
+
 public sealed record ReductionFunding(Guid AccountId, Guid ScheduleId, Guid OrderId, DateTimeOffset EffectiveAt, int GraceDaysIncluded);
 
 public interface IMerchantReductionObserver
@@ -25,7 +28,11 @@ public interface IScheduledCapacityReductionStore
     Task<CapacityReductionPreviewV1?> FindPreviewAsync(Guid account, Guid term, Guid previewId, CancellationToken ct);
     Task<IReadOnlyDictionary<Guid, ReductionObservedShopV1>> PreviewShopsMapAsync(Guid account, Guid previewId, CancellationToken ct);
     Task<CapacityReductionShopPageV1?> PreviewShopsPageAsync(Guid account, Guid term, Guid previewId, Guid? after, CancellationToken ct);
-    Task SavePreviewAsync(CapacityReductionPreviewV1 preview, CapacityChangeSource source,
+    /// <summary>
+    /// Writes the preview's shops and then its header in the caller's transaction. False when a shop is no longer
+    /// affiliated under the request and name the source read; the caller must then commit nothing.
+    /// </summary>
+    Task<bool> SavePreviewAsync(CapacityReductionPreviewV1 preview, CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
 
     Task<StoredScheduledReduction?> FindScheduleByOperationAsync(Guid account, Guid operationKey, CancellationToken ct);
@@ -34,7 +41,11 @@ public interface IScheduledCapacityReductionStore
     Task<StoredScheduledReduction?> FindScheduleByOrderAsync(Guid account, Guid orderId, CancellationToken ct);
     Task<StoredReductionShop[]> ScheduleShopsAsync(Guid account, Guid scheduleId, CancellationToken ct);
     Task<CapacityReductionShopPageV1?> ScheduleShopsPageAsync(Guid account, Guid term, Guid scheduleId, Guid? after, CancellationToken ct);
-    Task<bool> SaveScheduleAsync(ScheduledCapacityReductionV1 schedule, CapacityChangeSource source,
+    /// <summary>
+    /// Writes the schedule's shops and then its header in the caller's transaction; anything but
+    /// <see cref="ReductionScheduleWrite.Saved"/> means the caller must commit nothing.
+    /// </summary>
+    Task<ReductionScheduleWrite> SaveScheduleAsync(ScheduledCapacityReductionV1 schedule, CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, HashSet<Guid> retained,
         long expectedSourceRevision, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
 

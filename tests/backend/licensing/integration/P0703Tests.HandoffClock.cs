@@ -60,17 +60,19 @@ public sealed partial class P0703Tests
         Assert.Empty(await mailpit.ReadAsync(package.Payer.Email));
     }
 
+    /// <summary>Moves the clock once, right after the delivery row is written as <c>Sending</c> and before commit.</summary>
     private sealed class OnBeginSend : DbCommandInterceptor
     {
         internal Action? Advance { get; set; }
 
-        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+        public override ValueTask<int> NonQueryExecutedAsync(
             DbCommand command,
             CommandExecutedEventData eventData,
-            DbDataReader result,
+            int result,
             CancellationToken cancellationToken = default)
         {
-            if (Advance is { } advance && command.CommandText.Contains("public.advance_notice_email", StringComparison.Ordinal)
+            if (Advance is { } advance && result == 1
+                && command.CommandText.Contains("UPDATE public.notification_email_deliveries", StringComparison.Ordinal)
                 && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is "Sending"))
             {
                 Advance = null;

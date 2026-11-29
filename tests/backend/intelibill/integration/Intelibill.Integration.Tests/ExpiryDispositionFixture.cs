@@ -20,7 +20,18 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
     protected string RuntimeConnectionString { get; } = fixture.RuntimeConnectionString;
     protected virtual ApiWebApplicationFactory Factory { get; } = new(fixture);
     public Task InitializeAsync() => Factory.InitializeAsync();
-    public Task DisposeAsync() { Factory.Dispose(); return Task.CompletedTask; }
+    // Every disposition test ends by proving the quarantine ledger still reconciles (plan decision D1).
+    public async Task DisposeAsync()
+    {
+        try
+        {
+            await QuarantineReconciliation.AssertReconciledAsync(Factory.MigratorConnectionString);
+        }
+        finally
+        {
+            Factory.Dispose();
+        }
+    }
     public void Dispose() { Factory.Dispose(); GC.SuppressFinalize(this); }
     protected static DateOnly Today => BusinessDates.Today;
     protected sealed record Shop(HttpClient Client, string Token) : IDisposable { public void Dispose() => Client.Dispose(); }

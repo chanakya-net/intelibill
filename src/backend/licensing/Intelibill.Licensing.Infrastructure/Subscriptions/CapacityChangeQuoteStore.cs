@@ -104,16 +104,15 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
                 WHERE c.account_id = {account} AND c.shop_id = ANY({shops})) AS "Value"
             """).SingleAsync(ct);
 
-    public async Task SaveAsync(CapacityChangeQuoteV1 q, CapacityChangeSource source, PaymentProviderPin? pin,
+    public async Task<bool> SaveAsync(CapacityChangeQuoteV1 q, CapacityChangeSource source, PaymentProviderPin? pin,
         long? routingRevision, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct)
     {
-        // The deferred FK lets the named shops precede their header; once the header exists the set is sealed.
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
-            SELECT {q.AccountId}, {q.QuoteId}, shop_id, shop_name, request_id, {replay}
-            FROM unnest({source.Shops.Select(s => s.ShopId).ToArray()}, {source.Shops.Select(s => s.Name).ToArray()},
-                {source.Shops.Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
-            """, ct);
+        if (!CapacityChangeQuoteEvidence.IsComplete(q, source))
+            return false;
+        // Children first, header last: the deferred key on (account_id, quote_id, replay_id) ties every shop row to the
+        // header written with the same delegation use, which only this transaction consumed.
+        if (await SaveShopsAsync(q, source.Shops, replay, ct) != source.Shops.Length)
+            return false;
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.capacity_change_quotes (account_id, quote_id, term_id, actor_id, operation_key, request_hash,
                 replay_id, outcome, reason, source_plan_version_id, target_plan_version_id, prior_capacity, target_capacity,
@@ -129,7 +128,20 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
                 {pin?.ProviderAccountId}, {pin?.Environment}, {pin?.ConfigurationVersion}, {routingRevision},
                 {q.CreatedAt}, {q.ExpiresAt}, {q.SnapshotHash}, {JsonSerializer.Serialize(q, Json)}::jsonb)
             """, ct);
+        return true;
     }
+
+    // A shop is written only while it is still affiliated under the request and name the source read.
+    private Task<int> SaveShopsAsync(CapacityChangeQuoteV1 q, CapacityChangeSourceShop[] shops, Guid replay,
+        CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.capacity_change_quote_shops (account_id, quote_id, shop_id, shop_name, affiliation_request_id, replay_id)
+            SELECT a.account_id, {q.QuoteId}, a.shop_id, a.shop_name, a.request_id, {replay}
+            FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.Name).ToArray()},
+                {shops.Select(s => s.RequestId).ToArray()}) AS s(shop_id, shop_name, request_id)
+            JOIN public.current_shop_affiliations a ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id
+                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
+            """, ct);
 
     public async Task<CapacityChangeShopPageV1?> PageAsync(Guid account, Guid term, Guid quote, Guid? after, CancellationToken ct)
     {

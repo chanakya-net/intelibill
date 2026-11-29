@@ -41,6 +41,9 @@ public sealed partial class P0402LicensingTests
         var dueAt = await owner.Database.SqlQuery<DateTimeOffset>(
             $"SELECT next_check_at AS \"Value\" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}").SingleAsync(Ct);
         Assert.InRange(dueAt, now.AddSeconds(50), now.AddSeconds(55));
+        Assert.Equal(now, await owner.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT last_queued_at AS "Value" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}
+            """).SingleAsync(Ct));
 
         _clock.Now = dueAt.AddMicroseconds(-1);
         await MarkRequestsDeliveredAsync(owner);
@@ -50,46 +53,6 @@ public sealed partial class P0402LicensingTests
         await Task.WhenAll(ScanAsync(host), ScanAsync(host));
         Assert.Equal(2, await RequestCountAsync(owner, warm.ShopId));
         Assert.Equal(VerifiedAt, (await ReadProofAsync(warm)).ShopAt);
-    }
-
-    [Fact]
-    public async Task Schedule_trigger_clamps_a_legacy_hour_and_preserves_the_delivered_request()
-    {
-        await fixture.ResetDatabaseAsync();
-        var binding = await SeedAsync();
-        await using var owner = CreateDb(owner: true);
-        await GrantDeliveryWorkerAsync();
-        var queuedAt = _clock.Now;
-        var eventId = await SeedLegacyRequestAsync(owner, binding, queuedAt);
-
-        await using var runtime = CreateDb();
-        _clock.Now = queuedAt.AddSeconds(55).AddMicroseconds(-1);
-        Assert.Equal(0, await DueCountAsync(runtime));
-        _clock.Now = queuedAt.AddSeconds(55);
-        Assert.Equal(1, await DueCountAsync(runtime));
-        Assert.Equal(eventId, await owner.Database.SqlQuery<Guid>($"""
-            SELECT event_id AS "Value" FROM public.entitlement_reconciliation_requests WHERE shop_id = {binding.ShopId}
-            """).SingleAsync(Ct));
-        Assert.Equal("Delivered", await owner.Database.SqlQuery<string>($"""
-            SELECT status AS "Value" FROM public.entitlement_outbox WHERE event_id = {eventId}
-            """).SingleAsync(Ct));
-    }
-
-    private static async Task<Guid> SeedLegacyRequestAsync(ApplicationDbContext db, Binding binding, DateTimeOffset queuedAt)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync(Ct);
-        var request = new EntitlementReconciliationV1(1, Guid.NewGuid(), binding.AccountId, binding.ShopId,
-            binding.RequestId, null, null);
-        var body = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(request, EntitlementSnapshotsV1.Json);
-        await new LeasedHttpOutbox(db).AppendAsync(request.EventId, binding.AccountId, binding.ShopId, "Reconciliation",
-            body, SignedServiceAssertion.Digest(body), queuedAt, Ct);
-        await MarkRequestsDeliveredAsync(db);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.entitlement_reconciliation_requests (shop_id, event_id, next_check_at)
-            VALUES ({binding.ShopId}, {request.EventId}, {queuedAt.AddHours(1)})
-            """, Ct);
-        await tx.CommitAsync(Ct);
-        return request.EventId;
     }
 
     [Fact]

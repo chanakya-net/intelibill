@@ -130,17 +130,25 @@ transfer. Shops are affiliated to an account after the shop owner's decision arr
 API. Coverage operations assign unused slots, schedule replacements, request and review replacement
 exceptions, and transfer coverage between accounts (customer request, shop consents, provider approval).
 
+Membership, coverage, slot and affiliation rules run in the application writers under the billing-account
+lock, plus the shop's coverage lock when a shop is involved. The database backs them only with keys and
+constraints (for example at most one active owner per account).
+
 ### Catalogue (`Catalogue`)
 
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.
 Operations are keyed by an operation key and can be re-read (`/api/admin/catalogue/operations/{key}`,
 `/catalogue/history`). The merchant side reads the published catalogue through the delegated surface.
+`PlanVersion` and `TrialPolicyVersion` own the version lifecycle (Draft, Published, Retired). The publish and
+retire handlers write the evidence under catalogue fences; the database only refuses loss of catalogue evidence.
 
 ### Trials, grants and status (`Trials`, `Grants`, `Status`)
 
 - Shop trials start from the merchant side (owner consent delivery); provider trial extensions go through
   `/api/admin/accounts/{account}/…` with preview and operation-key recovery.
 - Complimentary grants are provider-issued access (preview, create, recover by operation key).
+- Trial, extension and grant eligibility is checked in the handlers under the billing-account lock, with the
+  shop's trial or coverage lock where a shop is named.
 - Status: `SubscriptionAccessPolicy` projects `SubscriptionAccessFacts` (basis `Paid`, `Trial`,
   `Complimentary`, `Temporary`, `Transition`) to a `SubscriptionAccessState` (`PendingActivation`,
   `Scheduled`, `Active`, `Grace`, `Expired`, `Suspended`, `EvidenceIncomplete`, `NeedsReview`). Status
@@ -152,10 +160,16 @@ Capacity change quotes and paid capacity increases, scheduled capacity reduction
 and its withdrawal, provider suspensions and releases, shop and account closure proposals with owner
 consent, and reviewed reopening.
 
+Suspension, release, reopening, capacity change and cancellation rules run in their handlers and stores under
+the billing-account lock. `ScheduledReductionLifecycle` owns the scheduled reduction states, and
+`CapacityChangeQuoteEvidence`, `CapacityReductionEvidence` and `SubscriptionCancellationEvidence` check each
+change against the source it was quoted from. Unique keys and deferrable foreign keys back the sequencing.
+
 ### Payments, refunds and documents (`Payments`, `Refunds`, `Documents`)
 
 - **Checkout**: quote-based orders (`CheckoutQuotePolicy`, 15-minute quote lifetime), acceptance, then a
-  payment attempt pinned to one provider configuration.
+  payment attempt pinned to one provider configuration. `CheckoutOrderStore` writes an order from one quote
+  and its source, checked by `CheckoutOrderEvidence`, under the billing-account lock.
 - **Gateways**: `IPaymentGateway` is the provider-neutral port. Adapters: `RazorpayGateway`
   (`Payments/Razorpay`) and `DevelopmentPaymentGateway` (`Payments/Development`, Development/Testing
   only). No SQL transaction is held across a gateway call.
@@ -166,9 +180,15 @@ consent, and reviewed reopening.
   Development/Testing.
 - **Manual payments**: provider-confirmed receipts with protected evidence; unmatched payments go to a
   review queue; immutable payment confirmations are readable by both sides.
+- **Evidence and fulfilment**: handlers and stores build attempts, captures, confirmations and fulfilment from
+  their source rows under the billing-account lock. `PaymentFulfilmentPolicy`, `PaymentFulfilmentCompletenessPolicy`
+  and `PaidShopCoveragePolicy` decide what a payment funds and which shops it covers; a new attempt is queued for
+  `PendingPaymentAttemptWorker` in the transaction that creates it.
 - **Refunds**: customer refund requests and provider approval, sent once through the pinned gateway.
+  `ApproveRefundHandler` approves under the billing-account and receipt locks, and `RefundApprovalStore` writes
+  the approval and its settlement work in one transaction.
 - **Billing documents**: PDF upload, validation (`Application/Documents/Pdf*.cs`), supersession and
-  download.
+  download. A superseding version names its immediate predecessor.
 
 ### Offline device observations (`Entitlements`, `Coverage/DevicePermitStatus.cs`)
 
@@ -193,6 +213,10 @@ transfer logic also reads these observations.
   threshold under the shared account advisory lock before SMTP handoff, suppresses obsolete reminders with
   recorded reason codes, and records `SmtpAccepted` or `Uncertain` (no automatic retry on `Uncertain`).
   Queued mailbox proofs are Data-Protection-encrypted and require a shared licensing key ring across replicas.
+- **Delivery leases**: `NotificationEmailDeliveryPolicy` (Domain) owns the lease and delivery state machine
+  (60-second leases, bounded retries with backoff). `NotificationEmailDeliveryStore` claims due deliveries one
+  account at a time with `FOR UPDATE SKIP LOCKED` and records each change with its history event in one
+  transaction.
 
 ### Provider reporting and attention queues (`Reporting`)
 
@@ -247,9 +271,9 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
 - **Mappings**: `IEntityTypeConfiguration<T>` classes in `Data/Configurations` and beside their stores
   (`*Mapping(s).cs`). The EF model covers identity, audit, billing accounts and catalogue tables. Most
   other stores use interpolated SQL through `db.Database` against tables and SQL functions that exist only
-  in the baseline script.
-- **Migrations**: one migration, `20261127074702_Baseline`, runs the embedded `pg_dump` script
-  `Migrations/20261127074702_Baseline.sql` (tables, functions, triggers, row-level security policies,
+  in the migration SQL.
+- **Migrations**: one migration, `20261129150002_Baseline`, runs the embedded `pg_dump` script
+  `Migrations/20261129150002_Baseline.sql` (tables, functions, triggers, row-level security policies,
   privileges, seed rows). Never edit the script; add new migrations after it. `Down` throws: recreate the
   database instead of reverting.
 - **The API never migrates.** `LicensingDbContextFactory` (design time, bundle and the `bootstrap-admin`
@@ -263,6 +287,13 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
 - **Row-level security**: policies read transaction-local settings such as `app.billing_account_id`,
   `app.billing_actor_id` and `app.entitlement_account_id`, set by the stores with `set_config(…, true)` so
   commit or rollback clears them before the pooled connection is reused.
+- **Database logic**: business rules, state transitions, locks and writes belong in Domain and
+  Application, not in SQL (`.agents/rules/maintainability.md` §4). A trigger may only refuse UPDATE,
+  DELETE or TRUNCATE of recorded evidence; a new SQL function may only read (a `SECURITY DEFINER`
+  report or planner entry point that checks its caller, or an RLS helper). `SqlLogicPolicyTests`
+  compares every trigger function and SQL function in a migrated database with
+  `tests/backend/licensing/integration/SchemaPolicy/*.txt`, so a new one fails the build until it is
+  listed deliberately.
 - **Lock timeouts**: `AddDatabaseLockTimeouts` from `Shared.Web` (section `DatabaseLocks`).
 - **Outbox**: outbound merchant deliveries use the shared leased HTTP outbox (`LeasedHttpOutbox`,
   `LeasedHttpDeliveryWorker`) on the licensing database.

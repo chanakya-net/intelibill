@@ -55,10 +55,14 @@ public sealed class WithdrawCancellationHandler(IBillingDelegationAccess access,
             || saved.ChangeId != request.ChangeId || saved.EffectiveAt != request.AcceptedEffectiveAt)
             return ScheduleCancellationHandler.Conflict;
         if (at >= saved.EffectiveAt) return Effective;
+        if (!SubscriptionCancellationEvidence.FitsPaidBoundary(row, await store.HasSuccessorAsync(account, term, ct),
+                saved.EffectiveAt, at, saved.ShopCount))
+            return ScheduleCancellationHandler.Conflict;
 
         var withdrawal = new CancellationWithdrawal(account, term, Guid.NewGuid(), saved.Version + 1, saved,
             request.OperationKey, digest, Hash(new { saved.ChangeId, saved.Version, saved.EffectiveAt, saved.ShopHash }), at);
-        await store.AppendWithdrawalAsync(proof, withdrawal, ct);
+        if (!await store.AppendWithdrawalAsync(proof, withdrawal, ct))
+            return ScheduleCancellationHandler.Conflict;
         foreach (var shop in await store.ReadAssignedShopsAsync(account, term, ct))
             await publisher.PublishAsync(account, shop.ShopId, ct);
         return new SubscriptionCancellationWithdrawalOutcomeV1(1, account, term, request.OperationKey, saved.ChangeId,

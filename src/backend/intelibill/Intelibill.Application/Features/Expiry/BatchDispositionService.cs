@@ -39,13 +39,15 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
     private static ExpiryBatchFacts Facts(InventoryBatch batch) => new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate,
         batch.Quantity, batch.QuarantinedQuantity, batch.IsVoided, batch.Item?.IsActive ?? true, batch.Version);
 
-    public Task<ErrorOr<Guid?>> StageRestorationAsync(Guid shopId, Guid actor, InventoryBatch batch, string sourceKind,
-        Guid sourceId, Guid sourceLineId, Guid stockMovementId, RestorationDisposition disposition, DateOnly businessDate, CancellationToken ct) =>
-        StageRestorationAsync(shopId, actor, batch, sourceKind, sourceId, sourceLineId, stockMovementId, disposition, businessDate, null, ct);
-
-    public async Task<ErrorOr<Guid?>> StageRestorationAsync(Guid shopId, Guid actor, InventoryBatch batch, string sourceKind,
-        Guid sourceId, Guid sourceLineId, Guid stockMovementId, RestorationDisposition disposition, DateOnly businessDate, DateTimeOffset? recordedAt, CancellationToken ct)
+    /// <summary>
+    /// Restores a recovered source line's goods to its original batch. Held goods take the batch lock, record the line's
+    /// own quarantine root and freeze the line on it; a clean restoration freezes the line with no root.
+    /// </summary>
+    public async Task<ErrorOr<Success>> StageRestorationAsync(Guid actor, InventoryBatch batch, IQuarantineSource source,
+        StockTransaction movement, RestorationDisposition disposition, DateOnly businessDate, DateTimeOffset recordedAt,
+        CancellationToken ct)
     {
+        var shopId = source.ShopId;
         // A clean restoration retains the source writer's existing optimistic xmin boundary.
         // Only a quarantine mutation needs the root/batch serialization lock.
         var locked = disposition.QuarantinedQuantity > 0 ? await journal.LockBatchAsync(shopId, batch.Id, ct) : batch;
@@ -55,34 +57,69 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
         // Recompute after the batch lock; preview facts never authorize a different disposition.
         var actual = EvaluateRestoration(Facts(locked), effective.Policy, businessDate, disposition.PhysicalQuantity);
         if (actual != disposition) return Refused("DispositionChanged", "Reload the restoration disposition.");
+        if (actual.QuarantinedQuantity > 0 && !Records(movement, locked, actual.QuarantinedQuantity))
+            return Errors.Expiry.DispositionMovementMismatch;
         var changed = actual.QuarantinedQuantity > 0
             ? locked.RestoreQuarantine(actual.PhysicalQuantity, actor) : locked.AddQuantity(actual.PhysicalQuantity, actor);
         if (changed.IsError) return changed.Errors;
         batches.Update(locked);
-        if (actual.QuarantinedQuantity == 0) return (Guid?)null;
-        var root = BatchDispositionChange.Quarantine(locked, sourceKind, sourceId, sourceLineId, stockMovementId,
-            actual.QuarantinedQuantity, actual.ReasonCode!, effective.Policy, businessDate, actor, recordedAt ?? clock.UtcNow);
-        await journal.AddAsync(root, ct);
-        return (Guid?)root.Id;
-    }
-    public Task<ErrorOr<Success>> StageReversalAsync(Guid shopId, Guid actor, InventoryBatch batch, Guid rootChangeId,
-        decimal quantity, Guid reversalMovementId, DateOnly businessDate, CancellationToken ct) =>
-        StageReversalAsync(shopId, actor, batch, rootChangeId, quantity, reversalMovementId, businessDate, null, null, null, ct);
+        if (actual.QuarantinedQuantity == 0)
+        {
+            source.FreezeDisposition(null);
+            return Result.Success;
+        }
 
-    public async Task<ErrorOr<Success>> StageReversalAsync(Guid shopId, Guid actor, InventoryBatch batch, Guid rootChangeId,
-        decimal quantity, Guid reversalMovementId, DateOnly businessDate, Guid? sourceId, Guid? sourceLineId, DateTimeOffset? recordedAt, CancellationToken ct)
+        var root = BatchDispositionChange.Quarantine(locked, source.DispositionSourceKind, source.DispositionSourceId, source.Id,
+            movement.Id, actual.QuarantinedQuantity, actual.ReasonCode!, effective.Policy, businessDate, actor, recordedAt);
+        source.FreezeDisposition(root);
+        await journal.AddAsync(root, ct);
+        return await CheckHoldReconciledAsync(locked, ct);
+    }
+
+    /// <summary>Reverses a voided return line's untouched original quarantine root under the batch lock.</summary>
+    public async Task<ErrorOr<Success>> StageReversalAsync(Guid actor, InventoryBatch batch, SaleReturnItem source,
+        StockTransaction reversal, DateOnly businessDate, DateTimeOffset recordedAt, CancellationToken ct)
     {
+        var shopId = source.ShopId;
+        var quantity = source.QuarantinedQuantity;
         var locked = await journal.LockBatchAsync(shopId, batch.Id, ct);
-        var root = await journal.GetRootAsync(shopId, batch.Id, rootChangeId, ct);
-        if (locked is null || root is null || root.SourceKind != "SaleReturn" || root.Quantity != quantity ||
-            (sourceId.HasValue && root.SourceId != sourceId) || (sourceLineId.HasValue && root.SourceLineId != sourceLineId))
+        var root = source.QuarantineChangeId is { } rootId ? await journal.GetRootAsync(shopId, batch.Id, rootId, ct) : null;
+        if (locked is null || root is null || !NamesSource(root, source) || root.Quantity != quantity)
             return Refused("RootMismatch", "The original return quarantine source is unavailable.");
-        var balance = await journal.GetRemainingAsync(shopId, rootChangeId, ct);
+        if (!Records(reversal, locked, -quantity))
+            return Errors.Expiry.DispositionMovementMismatch;
+        var balance = await journal.GetRemainingAsync(shopId, root.Id, ct);
         if (balance != root.Quantity) return Refused("SourceDispositionConsumed", "The original quarantine was released or disposed; its return cannot be voided.");
-        var changed = locked.DisposeQuarantine(quantity, actor); if (changed.IsError) return changed.Errors;
+        var changed = locked.DisposeQuarantine(quantity, actor);
+        if (changed.IsError)
+            return changed.Errors;
         batches.Update(locked);
-        await journal.AddAsync(BatchDispositionChange.Consume(root, "Reverse", quantity, "Original return void", reversalMovementId, null,
-            businessDate, actor, recordedAt ?? clock.UtcNow), ct);
+        await journal.AddAsync(BatchDispositionChange.Consume(root, "Reverse", quantity, "Original return void", reversal.Id, null,
+            businessDate, actor, recordedAt), ct);
+        return await CheckHoldReconciledAsync(locked, ct);
+    }
+
+    private static bool NamesSource(BatchDispositionChange root, SaleReturnItem source) =>
+        root.SourceKind == source.DispositionSourceKind
+        && root.SourceId == source.DispositionSourceId
+        && root.SourceLineId == source.Id;
+
+    /// <summary>True when the movement is the held goods' own physical effect on the batch.</summary>
+    private static bool Records(StockTransaction movement, InventoryBatch batch, decimal quantity) =>
+        movement.ShopId == batch.ShopId
+        && movement.InventoryBatchId == batch.Id
+        && movement.Quantity == quantity;
+
+    /// <summary>
+    /// Requires the batch's quarantined quantity to equal its open holds after a staged change. Every writer of the
+    /// journal and of the quarantined quantity holds this batch's lock until commit, so the holds read here cannot
+    /// change before the save.
+    /// </summary>
+    private async Task<ErrorOr<Success>> CheckHoldReconciledAsync(InventoryBatch locked, CancellationToken ct)
+    {
+        var held = await journal.GetHeldAsync(locked.ShopId, locked.Id, ct);
+        if (held != locked.QuarantinedQuantity)
+            return Errors.Expiry.QuarantineUnreconciled;
         return Result.Success;
     }
     public async Task<ErrorOr<IReadOnlyList<BatchDispositionChange>>> HistoryAsync(Guid shopId, Guid actor, Guid batchId, CancellationToken ct)
@@ -197,6 +234,9 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             await disposals.AddLinkedAdjustmentAsync(adjustment, change.Id, ct);
         await journal.AddAsync(change, ct);
         batches.Update(batch);
+        var reconciled = await CheckHoldReconciledAsync(batch, ct);
+        if (reconciled.IsError)
+            return reconciled.Errors;
 
         if (await CheckWriteAuthorityAsync(posting, lease, ct) is { } writeDenial) return writeDenial;
         if (CheckSource(lease, root, now) is { } preSaveDenial) return preSaveDenial;

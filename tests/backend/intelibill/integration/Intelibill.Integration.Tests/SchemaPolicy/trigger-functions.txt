@@ -1,0 +1,13 @@
+# Functions executed by a user trigger. A trigger may only refuse UPDATE, DELETE or TRUNCATE of evidence
+# that was already recorded (.agents/rules/maintainability.md §4). Every entry below does only that. Delete a
+# line when its function is dropped. Add a line only for an evidence-only trigger, and say why in the PR.
+public.expiry_protect_disposal_adjustment
+public.expiry_protect_source_disposition
+public.expiry_reject_revision_mutation
+public.expiry_reject_sale_evidence_mutation
+public.protect_return_settlement_evidence
+public.protect_source_settlement_evidence
+public.retain_entitlement_evidence
+public.retain_shop_affiliation_evidence
+public.till_guard_closed_session
+public.till_reject_fact_mutation

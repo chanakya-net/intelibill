@@ -8,7 +8,7 @@
 - Build: `dotnet build src/backend/intelibill/Intelibill.slnx`
 - Run: `dotnet run --project src/backend/intelibill/Intelibill.Api`
 - Unit tests: `dotnet test tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests` (also `Application.Unit.Tests`, `Api.Unit.Tests`)
-- Integration tests (requires Docker): `scripts/dev/test-integration.sh [--filter "..."]` (pre-generates Wolverine handlers, runs against Testcontainers PostgreSQL, then cleans generated files)
+- Integration tests (requires Docker): `scripts/dev/test-integration.sh [--filter "..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
 
 **Licensing Service** (`src/backend/licensing/Intelibill.Licensing.slnx`):
 - Build: `dotnet build src/backend/licensing/Intelibill.Licensing.slnx`
@@ -50,20 +50,21 @@ Each context starts from one `Baseline` migration that runs an embedded, verifie
 
 **Hard conventions**:
 - ErrorOr result pattern (no exception-driven control flow) and FluentValidation for requests.
-- Repository abstractions + `IUnitOfWork` for writes; no data annotations on entities; `IEntityTypeConfiguration<T>` for EF mappings.
-- C# warnings are errors (`Directory.Build.props`) — all builds must be analyzer-clean.
-- Central Package Management (`Directory.Packages.props` only; `.csproj` `<PackageReference>` entries must be versionless).
+- Repository abstractions + `IUnitOfWork` for writes; no entity data annotations; `IEntityTypeConfiguration<T>` for EF mappings.
+- C# warnings are errors (`Directory.Build.props`): builds must be analyzer-clean.
+- Central Package Management: versions only in `Directory.Packages.props`; `<PackageReference>` is versionless.
 - Angular 21 standalone components, NgRx root/feature stores, PrimeNG + shared `@intelibill/ui` and `@intelibill/api` workspace packages, Transloco i18n (`src/frontend/intelibill/public/assets/i18n`).
 - Mobile: feature-first clean architecture (domain-independent), Riverpod codegen, GoRouter, Dio, Freezed/Json Serializable, Very Good Analysis.
 
 ## Maintainability Rules (All Code)
 
-Read `.agents/rules/maintainability.md` (full rules and checklist) before writing or reviewing code. Hard limits:
+Read `.agents/rules/maintainability.md` (rules and checklist) before writing or reviewing code. Hard limits:
 - One statement per line; lines ≤ 140 chars; wrapped argument lists one per line.
 - Methods ≤ 60 lines (never > 100), split into named steps; source files ≤ 400 lines.
 - ≤ 10 injected dependencies per class (never > 12): move cohesive work into a collaborator (`patterns.md` §17), no pass-through wrappers. Locks, fences, transactions and saves stay in the handler's top-level method, in lock order.
 - One definition and one message per error code, in `Errors`; no inline `Error.X("Code", …)` outside Domain. Check `IsError` before `.Value`.
 - Application never names EF Core or Npgsql types: use `IUnitOfWork.IsConcurrencyConflict` / `IsWriteFailure`.
+- No business logic in SQL: triggers only guard recorded evidence; new SQL functions only read (`SqlLogicPolicyTests`).
 - Web: `OnPush`, no bare `.subscribe(`, no `any`, components ≤ 300 lines. Mobile: Freezed state, controllers ≤ 400 lines.
 - Refactors change no behaviour and no test assertion; behaviour changes get their own commit. No dead, template, cache or generated files.
 
@@ -87,11 +88,11 @@ Read `.agents/rules/maintainability.md` (full rules and checklist) before writin
 
 ## CodeGraph
 
-`.codegraph/` holds the code knowledge graph. Use `codegraph_context` first for broad tasks, `codegraph_search` / `codegraph_node` for symbols, `codegraph_callers` / `codegraph_callees` to trace execution, `codegraph_impact` before changing shared symbols; `rg` and file reads for config and docs. If `.codegraph/` is missing, ask before running `codegraph init -i`.
+`.codegraph/` holds the code knowledge graph. Use `codegraph_context` for broad tasks, `codegraph_search` / `codegraph_node` for symbols, `codegraph_callers` / `codegraph_callees` to trace calls, `codegraph_impact` before changing shared symbols; `rg` for config and docs. If `.codegraph/` is missing, ask before running `codegraph init -i`.
 
 ## Documentation Index (Read Before Editing a Project)
 
-Docs are per project. Read **only the row for the project you are working in**; open another project's docs only when your change crosses into it.
+Read **only the row for the project you are working in**; open another project's docs only when your change crosses into it.
 
 | Working in | Read |
 |---|---|

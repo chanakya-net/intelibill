@@ -22,6 +22,11 @@ public sealed class User : BaseEntity
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
     public string Language { get; private set; } = DefaultLanguage;
+    /// <summary>
+    /// Business history: true once the account has held any shop membership, and never false again,
+    /// even after every membership is removed. Only <see cref="AddShopMembership"/> sets it. Such an
+    /// account cannot be recovered by proving a recycled phone number or a re-registered address.
+    /// </summary>
     public bool RequiresOperatorRecovery { get; private set; }
     public long SecurityVersion { get; private set; }
     public bool IsEmailVerified { get; private set; }
@@ -105,6 +110,7 @@ public sealed class User : BaseEntity
 
     public void InvalidateSessions() => SecurityVersion++;
 
+    /// <summary>Every new membership is added through here, so it also records business history.</summary>
     public void AddShopMembership(ShopMembership membership)
     {
         RequiresOperatorRecovery = true;

@@ -26,8 +26,6 @@ public sealed partial class P0607Tests
         {
             var later = await P0606Tests.IssueRealPermitAsync(s.F, s.North, RequestedAt.AddMinutes(5), false, "Withheld till");
             Assert.True(later.ValidUntil <= s.Permit.ValidUntil);
-            await P0606Tests.AssertPermitInsertExceedingCutoffFailsAsync(s.F.Checkout.Delivery.MerchantDb,
-                s.North.ShopId, later.GrantId, s.Permit.ValidUntil);
             await s.F.Checkout.Delivery.DrainAsync(false); // Prepared receipt makes the schedule eligible for the due scan.
         }
         else

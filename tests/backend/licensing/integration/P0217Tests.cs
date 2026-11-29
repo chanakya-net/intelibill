@@ -62,7 +62,7 @@ public sealed class P0217Tests(LicensingPostgreSqlFixture database) : IClassFixt
         await LinkAsync(fixture, owner);
         var older = await fixture.LatestSnapshotAsync(owner.ShopId);
         // The pump orders jobs by due time and then event ID. Put the older event first.
-        fixture.Hosts.Fixture.Clock.Now += TimeSpan.FromSeconds(1);
+        await P0202Fixture.AdvanceSignInClockAsync(fixture.Hosts.Fixture.Clock, TimeSpan.FromSeconds(1));
         var trial = await StartTrialAsync(owner, fixture.Trial.Accept());
         var facts = await TrialFactsAsync(fixture, owner.ShopId);
         var active = await fixture.LatestSnapshotAsync(owner.ShopId);

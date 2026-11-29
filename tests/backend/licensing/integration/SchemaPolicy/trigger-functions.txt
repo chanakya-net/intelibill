@@ -1,0 +1,14 @@
+# Functions executed by a user trigger. A trigger may only refuse UPDATE, DELETE or TRUNCATE of evidence
+# that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
+# or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
+# evidence-only trigger, and say why in the PR.
+public.guard_complimentary_grant_scope
+public.preserve_admin_invitation
+public.preserve_initial_admin_bootstrap
+public.protect_admin_recovery_evidence
+public.refuse_billing_account_evidence_loss
+public.refuse_billing_delegation_use_mutation
+public.refuse_catalogue_evidence_loss
+public.refuse_notification_evidence_mutation
+public.refuse_provider_audit_mutation
+public.retain_entitlement_evidence

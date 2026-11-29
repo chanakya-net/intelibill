@@ -54,11 +54,30 @@ public sealed partial class P0301Tests
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.LicensingOwner, sql));
             Assert.Equal("55000", failure.SqlState);
         }
-        var lateShop = await Assert.ThrowsAsync<PostgresException>(() =>
+        await CheckoutOrderEvidenceAssertions.AssertWrittenFromQuoteAsync(fixture.LicensingOwner, quote);
+        await AssertShopsNameTheirHeaderReplayAsync(fixture, quote);
+    }
+
+    // A shop row belongs to the header written with the same delegation use; another replay id is refused at commit.
+    private static async Task AssertShopsNameTheirHeaderReplayAsync(P0210Fixture fixture, CheckoutQuoteV1 quote)
+    {
+        var foreign = await Assert.ThrowsAsync<PostgresException>(() =>
             LicensingPostgreSqlFixture.ExecuteAsync(fixture.LicensingOwner, $"""
+                WITH header AS (
+                    INSERT INTO checkout_orders (account_id, order_id, actor_id, operation_key, request_hash, replay_id,
+                        term_id, quote_revision, amount_paise, shop_count, shop_hash, snapshot_hash, created_at, expires_at,
+                        snapshot)
+                    SELECT account_id, gen_random_uuid(), actor_id, gen_random_uuid(), request_hash, gen_random_uuid(),
+                        term_id, quote_revision, amount_paise, shop_count, shop_hash, snapshot_hash, created_at, expires_at,
+                        snapshot
+                    FROM checkout_orders WHERE account_id = '{quote.AccountId:D}' AND order_id = '{quote.OrderId:D}'
+                    RETURNING account_id, order_id)
                 INSERT INTO checkout_order_shops (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id)
-                VALUES ('{quote.AccountId:D}', '{quote.OrderId:D}', gen_random_uuid(), 'Late shop', gen_random_uuid(), gen_random_uuid())
+                SELECT s.account_id, h.order_id, s.shop_id, s.shop_name, s.affiliation_request_id, gen_random_uuid()
+                FROM checkout_order_shops s CROSS JOIN header h
+                WHERE s.account_id = '{quote.AccountId:D}' AND s.order_id = '{quote.OrderId:D}'
                 """));
-        Assert.Equal("23514", lateShop.SqlState);
+        Assert.Equal("23503", foreign.SqlState);
+        Assert.Equal("checkout_order_shops_order_replay_fkey", foreign.ConstraintName);
     }
 }

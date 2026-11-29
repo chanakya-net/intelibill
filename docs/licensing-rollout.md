@@ -455,8 +455,9 @@ Apply licensing migration `20261116120000_AddBillingOwnershipTransfers` before
 deploying the licensing API, merchant API and merchant web. All licensing
 writers must use the account fence before taking membership locks. Coordinate
 the writer cutover before serving transfer requests. The migration validates
-existing accounts and enforces one active owner at commit. Its downgrade refuses
-while transfer evidence exists. An application rollback retains that evidence.
+existing accounts; the licensing API keeps one active owner per account under
+the account fence. Its downgrade refuses while transfer evidence exists. An
+application rollback retains that evidence.
 
 The owner confirms a request for a verified existing merchant identity. The
 named recipient has seven days to review the responsibility disclosure and
@@ -635,10 +636,10 @@ Keep both services offline during schema downgrades. EF Core commits each migrat
 
 Run [the isolated P07-02 demonstration](../tests/backend/licensing/acceptance/p07-02-email-delivery.md) for source-built
 merchant and licensing services, local signing roots, browser sessions and Mailpit.
-Apply migration `20261128100620_DeliverBillingNoticeEmails` and its explicit runtime grants before enabling workers.
+Grant the runtime its notice delivery privileges before enabling workers: `EXECUTE` on
+`public.notification_planner_context(uuid)` and `public.due_notice_email_candidates(timestamptz,timestamptz,integer)`.
 Retain the licensing Data Protection volume with the database. The database stores ciphertext for queued mailbox proofs.
 Review `Uncertain` outcomes as unresolved. A process can stop after remote acceptance and before the local receipt commits.
-Apply `20261128132823_RecordNoticeSuppressionReasons` before starting updated workers. It replaces the event trigger
-function in place and uses the existing runtime grants. In a local fixture, queue a paid reminder, renew through
+In a local fixture, queue a paid reminder, renew through
 the simulator and drain the worker. Billing can refresh the account preview to see the recorded agreement-change reason.
 Mailpit should contain the unaffected control reminder and zero messages for the superseded delivery.

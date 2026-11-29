@@ -1,3 +1,6 @@
+using ErrorOr;
+using Intelibill.Domain.Common;
+
 namespace Intelibill.Domain.Entities;
 
 public sealed class ShopLicenseState
@@ -23,6 +26,18 @@ public sealed class ShopLicenseState
     public long? ReopenedRevision { get; private set; }
     public long? ClosureRevision { get; private set; }
     public Guid EvidenceId { get; private set; }
+
+    /// <summary>
+    /// Starts enforcing this shop's licence. A projection starts observe-only; once enforcement begins its
+    /// activation time is kept for good and is never cleared or moved.
+    /// </summary>
+    public ErrorOr<Success> ActivateEnforcement(DateTimeOffset activatedAt)
+    {
+        if (EnforcementActivatedAt is not null)
+            return Errors.LicenceEnforcement.AlreadyActivated;
+        EnforcementActivatedAt = activatedAt;
+        return Result.Success;
+    }
 
     public void Apply(long revision, DateTimeOffset verifiedAt, string state, Guid? termId, string? basis,
         DateTimeOffset? startsAt, DateTimeOffset? endsAt, DateTimeOffset? nextBoundary, int? capacity, int? members, Guid evidence,

@@ -1,0 +1,20 @@
+# Every other SQL function. A new SQL function may only read: a SECURITY DEFINER entry point that checks its
+# caller and opens a forced-RLS read, or a helper an RLS policy calls (.agents/rules/maintainability.md §4).
+# Some entries below still change state; they are being moved to C#. Delete a line when its function is
+# dropped. Add a line only for a read-only function, and say why in the PR.
+public.capacity_fence_shops
+public.claim_entitlement_delivery
+public.coverage_transfer_shop_inspect
+public.due_merchant_entitlement_reconciliation
+public.exception_fence_inspect
+public.exception_outgoing_released
+public.finish_entitlement_delivery
+public.merchant_licence_proof_issuance
+public.original_licence_proof_issuance
+public.pending_shop_affiliation_decisions
+public.pending_shop_trial_consents
+public.reduction_fence_shops
+public.reduction_observe_shops
+public.replacement_outgoing_released
+public.take_merchant_licence_fence
+public.transfer_source_cutoff

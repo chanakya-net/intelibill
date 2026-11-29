@@ -97,15 +97,26 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
                             WHERE f.account_id = h.account_id AND f.order_id = h.order_id)) AS "Value"
             """).SingleAsync(ct);
 
-    public Task InsertAttemptAsync(NewPaymentAttempt a, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
-        INSERT INTO public.payment_attempts (attempt_id, account_id, order_id, operation_key, actor_id, request_hash,
-            replay_id, provider_id, provider_account_id, environment, configuration_version, amount_paise, currency,
-            snapshot_hash, created_at, selection_revision)
-        SELECT {a.AttemptId}, {a.AccountId}, {a.OrderId}, {a.OperationKey},
-            nullif(current_setting('app.billing_actor_id', true), '')::uuid, {a.RequestHash}, {a.ReplayId},
-            {a.Pin.ProviderId}, {a.Pin.ProviderAccountId}, {a.Pin.Environment}, {a.Pin.ConfigurationVersion},
-            {a.AmountPaise}, {a.Currency}, {a.SnapshotHash}, {a.CreatedAt}, {a.SelectionRevision}
-        """, ct);
+    /// <summary>
+    /// The attempt and its pending reconciliation row are written together: an attempt without the row would never be
+    /// read from the provider by the background worker.
+    /// </summary>
+    public async Task InsertAttemptAsync(NewPaymentAttempt a, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.payment_attempts (attempt_id, account_id, order_id, operation_key, actor_id, request_hash,
+                replay_id, provider_id, provider_account_id, environment, configuration_version, amount_paise, currency,
+                snapshot_hash, created_at, selection_revision)
+            SELECT {a.AttemptId}, {a.AccountId}, {a.OrderId}, {a.OperationKey},
+                nullif(current_setting('app.billing_actor_id', true), '')::uuid, {a.RequestHash}, {a.ReplayId},
+                {a.Pin.ProviderId}, {a.Pin.ProviderAccountId}, {a.Pin.Environment}, {a.Pin.ConfigurationVersion},
+                {a.AmountPaise}, {a.Currency}, {a.SnapshotHash}, {a.CreatedAt}, {a.SelectionRevision}
+            """, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.pending_payment_attempts (attempt_id, account_id, next_attempt_at)
+            VALUES ({a.AttemptId}, {a.AccountId}, {a.FirstCheckAt})
+            """, ct);
+    }
 
     public async Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct) =>
         await db.Database.ExecuteSqlInterpolatedAsync($"""

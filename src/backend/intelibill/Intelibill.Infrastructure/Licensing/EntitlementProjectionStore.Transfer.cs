@@ -47,4 +47,13 @@ public sealed partial class EntitlementProjectionStore
         // Once licensing commits on that receipt, later local owner changes must not veto successor activation.
         return true;
     }
+
+    // An earlier stamp corrects a signing-time error of the saved head. Only an original binding may correct it:
+    // the shop keeps its account, and that account's acceptance by this shop is on record. Without the prior
+    // proofs the review treats the earlier stamp as a conflict.
+    private async Task<bool> MayCorrectStampAsync(EntitlementSnapshotV1 s, ShopLicenseState? shop, CancellationToken ct) =>
+        (shop is null || shop.AccountId == s.AccountId) && await db.Database.SqlQuery<bool>($"""
+            SELECT EXISTS (SELECT FROM public.shop_affiliation_consent_events WHERE shop_id={s.ShopId}
+                AND account_id={s.AccountId} AND kind='Accepted') AS "Value"
+            """).SingleAsync(ct);
 }

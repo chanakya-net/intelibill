@@ -125,10 +125,9 @@ public sealed class SaleReturnStockPoster(
         {
             var returnedLine = saleReturn.Items.Single(x => x.SaleItemId == restoration.Line.SaleItem.Id);
             var disposition = restoration.Line.Disposition!;
-            var staged = await dispositions.StageRestorationAsync(command.ShopId, command.ActorUserId, restoration.Batch, "SaleReturn",
-                saleReturn.Id, returnedLine.Id, restoration.Movement.Id, disposition, businessDay.Date, processedAt, cancellationToken);
+            var staged = await dispositions.StageRestorationAsync(command.ActorUserId, restoration.Batch, returnedLine,
+                restoration.Movement, disposition, businessDay.Date, processedAt, cancellationToken);
             if (staged.IsError) return staged.Errors;
-            returnedLine.FreezeDisposition(staged.Value, disposition.QuarantinedQuantity, disposition.ReasonCode);
             inventoryBatchRepository.Update(restoration.Batch);
         }
 
@@ -217,8 +216,8 @@ public sealed class SaleReturnStockPoster(
 
         ErrorOr<Success> batchResult;
         if (returnItem.QuarantineChangeId.HasValue)
-            batchResult = await dispositions.StageReversalAsync(command.ShopId, command.ActorUserId, batch, returnItem.QuarantineChangeId.Value,
-                returnItem.QuarantinedQuantity, stockTransaction.Value.Id, voidDate, saleReturn.Id, returnItem.Id, processedAt, cancellationToken);
+            batchResult = await dispositions.StageReversalAsync(command.ActorUserId, batch, returnItem, stockTransaction.Value,
+                voidDate, processedAt, cancellationToken);
         else
             batchResult = batch.SubtractQuantity(returnItem.Quantity, command.ActorUserId);
         if (batchResult.IsError) return batchResult.Errors;

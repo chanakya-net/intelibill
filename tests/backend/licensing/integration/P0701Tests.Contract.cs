@@ -33,7 +33,7 @@ public sealed partial class P0701Tests
     }
 
     [Fact]
-    public async Task FreshSchemaMigrationEnforcesRlsProductionGrantsDiscoveryIsolationAndRollbackReplay()
+    public async Task FreshSchemaMigrationEnforcesRlsProductionGrantsAndDiscoveryIsolation()
     {
         var dbName = "p0701_fresh_" + Guid.NewGuid().ToString("N");
         await database.CreateEmptyLicensingDatabaseAsync(dbName);
@@ -47,7 +47,6 @@ public sealed partial class P0701Tests
         await AssertRuntimeRlsAndImmutabilityAsync(runtime, accountId, ownerId);
         await AssertDiscoveryIsolationAcrossScopesAsync(database.Bootstrap(dbName), runtime, accountId);
         await AssertPlannerMemberContextAsync(runtime, accountId, ownerId);
-        await AssertRollbackAndReplayAsync(migrator);
     }
 
     private static void AssertActionsAndVocabularies(JsonElement root)
@@ -188,14 +187,17 @@ public sealed partial class P0701Tests
             Assert.False(context.Database.HasPendingModelChanges());
         }
 
-        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, """
+        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants);
+    }
+
+    private const string ProductionGrants = """
             REVOKE ALL ON SCHEMA public FROM PUBLIC;
             REVOKE ALL ON SCHEMA public FROM licensing_runtime;
             GRANT USAGE ON SCHEMA public TO licensing_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO licensing_runtime;
             GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.next_notice_email(timestamptz,timestamptz) TO licensing_runtime;
-            GRANT EXECUTE ON FUNCTION public.advance_notice_email(uuid,uuid,uuid,text,text,timestamptz) TO licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz, timestamptz, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz, uuid, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid, uuid, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid, uuid, uuid, text, timestamptz, timestamptz, timestamptz)
@@ -204,8 +206,7 @@ public sealed partial class P0701Tests
                 TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.access_attention_facts(uuid, uuid, uuid, text, uuid, timestamptz, integer, integer)
                 TO licensing_runtime;
-            """);
-    }
+            """;
 
     private static async Task AssertForcedRlsAndUniqueIndexesAsync(NpgsqlConnectionStringBuilder migrator)
     {
@@ -273,23 +274,6 @@ public sealed partial class P0701Tests
             });
             await tx.RollbackAsync();
         }
-    }
-
-    private static async Task AssertRollbackAndReplayAsync(NpgsqlConnectionStringBuilder migrator)
-    {
-        var options = new DbContextOptionsBuilder<LicensingDbContext>()
-            .UseNpgsql(migrator.ConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
-        await using var context = new LicensingDbContext(options);
-        var migratorService = context.Database.GetService<IMigrator>();
-        await migratorService.MigrateAsync("20261127074702_Baseline");
-        Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
-        Assert.Equal(DBNull.Value, await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
-
-        await migratorService.MigrateAsync();
-        Assert.Equal("notification_jobs", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.notification_jobs')::text"));
-        Assert.Equal("billing_notice_contact_operations", await LicensingPostgreSqlFixture.ReadScalarAsync(migrator, "SELECT to_regclass('public.billing_notice_contact_operations')::text"));
     }
 
     private static async Task<int> InsertRawJobAsync(

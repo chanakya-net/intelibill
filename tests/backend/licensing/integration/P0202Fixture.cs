@@ -31,6 +31,18 @@ internal static class P0202Fixture
     internal static DateTimeOffset WholeSecondNow() =>
         DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
+    /// <summary>
+    /// Moves the merchant sign-in clock forward without letting it run ahead of system time. The issuer stamps
+    /// <c>nbf</c> from this clock while the bearer validator reads system time with no skew, so a token minted
+    /// ahead of system time is refused with 401 until system time catches up.
+    /// </summary>
+    internal static async Task AdvanceSignInClockAsync(P0201Clock clock, TimeSpan by)
+    {
+        clock.Now += by;
+        while (DateTimeOffset.UtcNow < clock.Now)
+            await Task.Delay(clock.Now - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(1));
+    }
+
     internal static string UniqueEmail() => $"billing-{Guid.NewGuid():N}@example.test";
 
     internal sealed record OwnerRow(Guid AccountId, Guid MerchantUserId, int Role, int Status);

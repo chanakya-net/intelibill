@@ -20,7 +20,8 @@ public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader poli
             await store.UseAccountAsync(bound.AccountId, ct);
         var at = SubscriptionStatusProjection.EvaluationInstant(clock);
         var interval = Interval(at);
-        var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(shop, ct), policy);
+        var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(shop, ct),
+            await store.HasPaidCoverageAsync(shop, ct), policy);
         if (reason is null)
             reason = await CapacityReasonAsync(affiliation!, policy!, interval, ct);
         return new ShopTrialPreviewV1(shop, policy, reason is null, reason, at, interval.EndsAt);
@@ -43,7 +44,8 @@ public sealed class StartTrialHandler(ITrialStore store, ITrialPolicyReader poli
         var policy = await policies.ReadAsync(null, ct);
         var now = SubscriptionStatusProjection.EvaluationInstant(clock);
         var interval = Interval(consent.AcceptedAt);
-        var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(consent.ShopId, ct), policy);
+        var reason = TrialEligibilityPolicy.Check(affiliation, await store.HasHistoryAsync(consent.ShopId, ct),
+            await store.HasPaidCoverageAsync(consent.ShopId, ct), policy);
         if (reason is null)
         {
             reason = affiliation!.AppliedAt > consent.AcceptedAt ? "AffiliationRequired" :

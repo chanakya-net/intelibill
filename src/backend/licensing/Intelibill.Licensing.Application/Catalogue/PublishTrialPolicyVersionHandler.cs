@@ -31,10 +31,9 @@ public sealed class PublishTrialPolicyVersionHandler(ICatalogueDraftStore drafts
         var snapshot = Snapshot(draft, prepared);
         if (snapshot.IsError || snapshot.Value != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
         var now = clock.GetUtcNow();
-        previous?.Retire(caller.AdminId, now);
-        drafts.Add(new CataloguePublication(prepared.VersionId, caller.AdminId, prepared.OperationKey, now));
+        previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);
-        draft!.Publish(caller.AdminId, now);
+        drafts.Add(draft!.Publish(prepared, now));
         return now;
     }
 

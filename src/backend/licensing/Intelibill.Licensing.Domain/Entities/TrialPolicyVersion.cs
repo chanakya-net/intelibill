@@ -36,10 +36,30 @@ public sealed class TrialPolicyVersion
 
     public TrialPolicyFacts Facts => new(ActiveMemberCap, MaxConcurrentTrialShops, TrialTermsVersion);
 
-    public static TrialPolicyVersion Draft(Guid id, int versionNumber, TrialPolicyFacts facts, Guid adminId,
-        DateTimeOffset now, CatalogueSource source = CatalogueSource.Unknown, Guid? sourceVersionId = null, int? sourceExpectedVersion = null)
+    /// <summary>The first trial policy version.</summary>
+    public static TrialPolicyVersion Draft(Guid id, TrialPolicyFacts facts, Guid adminId, DateTimeOffset now,
+        CatalogueSource source)
     {
-        var version = new TrialPolicyVersion(id, versionNumber, now, adminId) { Source = source, SourceVersionId = sourceVersionId, SourceExpectedVersion = sourceExpectedVersion };
+        var version = new TrialPolicyVersion(id, 1, now, adminId) { Source = source };
+        version.Revise(facts, adminId, now);
+        return version;
+    }
+
+    /// <summary>
+    /// A draft that succeeds this published or retired version: same source, a higher number, and the source
+    /// revision it was opened from.
+    /// </summary>
+    public TrialPolicyVersion Successor(Guid id, int versionNumber, TrialPolicyFacts facts, Guid adminId,
+        DateTimeOffset now)
+    {
+        if (Status == CatalogueVersionStatus.Draft || versionNumber <= VersionNumber)
+            throw new InvalidOperationException("A successor retains its published source.");
+        var version = new TrialPolicyVersion(id, versionNumber, now, adminId)
+        {
+            Source = Source,
+            SourceVersionId = Id,
+            SourceExpectedVersion = Revision,
+        };
         version.Revise(facts, adminId, now);
         return version;
     }
@@ -51,21 +71,40 @@ public sealed class TrialPolicyVersion
         ActiveMemberCap = facts.ActiveMemberCap;
         MaxConcurrentTrialShops = facts.MaxConcurrentTrialShops;
         TrialTermsVersion = facts.TrialTermsVersion;
-        Revision++;
-        UpdatedAt = now;
-        UpdatedByAdminId = adminId;
+        Touch(adminId, now);
     }
 
-    public void Publish(Guid adminId, DateTimeOffset now) =>
-        Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, adminId, now);
+    /// <summary>
+    /// Publish the draft confirmed by <paramref name="prepared"/> and return the confirmation evidence
+    /// (same administrator, same instant) to store with it.
+    /// </summary>
+    public CataloguePublication Publish(CataloguePreparation prepared, DateTimeOffset now)
+    {
+        if (Source == CatalogueSource.Unknown || prepared.VersionId != Id || prepared.PlanId is not null
+            || prepared.ExpectedVersion != Revision)
+            throw new InvalidOperationException("Publication requires matching confirmation evidence.");
+        Transition(CatalogueVersionStatus.Draft, CatalogueVersionStatus.Published, prepared.AdminId, now);
+        return new CataloguePublication(Id, prepared.AdminId, prepared.OperationKey, now);
+    }
 
-    public void Retire(Guid adminId, DateTimeOffset now) =>
+    /// <summary>Retire this published version because <paramref name="successor"/> is published in its place.</summary>
+    public void RetireFor(TrialPolicyVersion successor, Guid adminId, DateTimeOffset now)
+    {
+        if (successor.VersionNumber <= VersionNumber || successor.Status != CatalogueVersionStatus.Draft)
+            throw new InvalidOperationException("A trial policy is retired only by a published successor.");
         Transition(CatalogueVersionStatus.Published, CatalogueVersionStatus.Retired, adminId, now);
+    }
 
     private void Transition(CatalogueVersionStatus from, CatalogueVersionStatus to, Guid adminId, DateTimeOffset now)
     {
         if (Status != from) throw new InvalidOperationException("Invalid catalogue lifecycle transition.");
         Status = to;
+        Touch(adminId, now);
+    }
+
+    private void Touch(Guid adminId, DateTimeOffset now)
+    {
+        if (now < UpdatedAt) throw new InvalidOperationException("A catalogue version is never updated in the past.");
         Revision++;
         UpdatedAt = now;
         UpdatedByAdminId = adminId;

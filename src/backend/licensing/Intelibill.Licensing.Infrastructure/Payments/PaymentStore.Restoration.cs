@@ -13,7 +13,7 @@ internal sealed partial class PaymentStore
                 r.effective_at, r.customer_explanation
             FROM public.entitlement_account_heads h
             LEFT JOIN public.active_operational_restrictions r ON r.account_id = h.account_id AND r.shop_id IS NULL
-                AND r.mode = h.restriction
+                AND r.mode = h.restriction AND r.recorded_at <= {at}
             WHERE h.account_id = {account} FOR UPDATE OF h
             """).ToListAsync(ct);
         var head = rows.SingleOrDefault();
@@ -90,12 +90,30 @@ internal sealed partial class PaymentStore
             """, ct);
     }
 
-    private Task<int> RecordTrialConversionsAsync(PaymentFulfilment fulfilment, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+    /// <summary>Converts the order's accepted trials; false when one of them changed since the order was accepted.</summary>
+    private async Task<bool> RecordTrialConversionsAsync(PaymentFulfilment fulfilment, CancellationToken ct)
+    {
+        var trials = await db.Database.SqlQuery<TrialConversionFacts>($"""
+            SELECT s.shop_id, s.revision AS source_revision, s.ends_at AS source_ends_at,
+                h.starts_at AS trial_starts_at, h.ends_at AS trial_ends_at,
+                e.revision AS extension_revision, e.ends_at AS extension_ends_at,
+                EXISTS (SELECT FROM public.payment_fulfilment_shops p WHERE p.account_id = s.account_id
+                    AND p.order_id = s.order_id AND p.shop_id = s.shop_id) AS already_linked
+            FROM public.checkout_trial_sources s
+            LEFT JOIN public.trial_history h ON h.account_id = s.account_id AND h.shop_id = s.shop_id
+            LEFT JOIN LATERAL (SELECT x.revision, x.ends_at FROM public.trial_extensions x
+                WHERE x.account_id = h.account_id AND x.shop_id = h.shop_id ORDER BY x.revision DESC LIMIT 1) e ON true
+            WHERE s.account_id = {fulfilment.AccountId} AND s.order_id = {fulfilment.OrderId}
+            """).ToListAsync(ct);
+        if (!trials.TrueForAll(trial => PaymentTrialConversionPolicy.Converts(trial, fulfilment.Term.StartsAt)))
+            return false;
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_trial_conversions (account_id, order_id, shop_id, trial_term_id, paid_starts_at)
             SELECT account_id, order_id, shop_id, trial_term_id, {fulfilment.Term.StartsAt}
             FROM public.checkout_trial_sources WHERE account_id = {fulfilment.AccountId} AND order_id = {fulfilment.OrderId}
             """, ct);
+        return true;
+    }
 
     private Task<int> RefreshRestorationHeadAsync(PaymentFulfilment fulfilment, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""

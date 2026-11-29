@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Notifications/Templates/*.json" WithCulture="false" />
-    <EmbeddedResource Include="Migrations/20261127074702_Baseline.sql" LogicalName="Intelibill.Licensing.Infrastructure.Migrations.Baseline.sql" />
+    <EmbeddedResource Include="Migrations/20261129150002_Baseline.sql" LogicalName="Intelibill.Licensing.Infrastructure.Migrations.Baseline.sql" />
   </ItemGroup>
 
   <ItemGroup>

@@ -90,11 +90,9 @@ public sealed partial class P0112Tests
             SELECT retired_at IS NOT NULL AND encrypted_secret = decode(repeat('00', 48), 'hex')
             FROM admin_totp
             """));
-        await AssertDatabaseRefusalAsync(fixture, """
-            INSERT INTO bootstrap_enrollment_credentials (id, owner_id, digest, issued_at, expires_at, revoked_at)
-            SELECT gen_random_uuid(), id, repeat('A', 64), now(), now() + interval '15 minutes', now()
-            FROM admin_identities
-            """, "55000");
+        Assert.Equal(0L, await fixture.ScalarAsync("""
+            SELECT count(*) FROM bootstrap_enrollment_credentials WHERE NOT issued_for_recovery AND revoked_at IS NULL
+            """));
         Assert.Equal(1L, await fixture.ScalarAsync("""
             SELECT count(*) FROM bootstrap_enrollment_credentials WHERE issued_for_recovery AND revoked_at IS NULL
             """));

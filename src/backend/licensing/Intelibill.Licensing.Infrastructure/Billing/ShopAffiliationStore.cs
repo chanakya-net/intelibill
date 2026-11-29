@@ -85,6 +85,8 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
 
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());
 
+    // A term that a payment, a trial or a complimentary grant created belongs to the shops it names; only a
+    // current term with a free slot is selectable. Delivery calls this under the billing-account lock.
     private Task<bool> CanAssignAsync(Guid account, Guid term, DateTimeOffset now, CancellationToken ct, Guid? request = null) =>
         db.Database.SqlQuery<bool>($"""
             SELECT EXISTS (
@@ -96,6 +98,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
                   AND t.account_id = {account} AND t.term_id = {term}
                   AND NOT EXISTS (SELECT FROM public.payment_fulfilments f WHERE f.account_id=t.account_id AND f.term_id=t.term_id)
                   AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
+                  AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
                 AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
                     WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
                         AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes w WHERE w.withdraws_change_id = c.change_id))

@@ -63,6 +63,17 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         entries.AddRange(db.BatchDispositionChanges.Local.Where(x => db.Entry(x).State == EntityState.Added && x.ShopId == shopId && (x.Id == rootId || x.RootChangeId == rootId)));
         return entries.Sum(x => x.RootChangeId == null ? x.Quantity : -x.Quantity);
     }
+    public async Task<decimal> GetHeldAsync(Guid shopId, Guid batchId, CancellationToken ct)
+    {
+        var saved = await db.BatchDispositionChanges
+            .AsNoTracking()
+            .Where(x => x.ShopId == shopId && x.InventoryBatchId == batchId)
+            .SumAsync(x => x.RootChangeId == null ? x.Quantity : -x.Quantity, ct);
+        var staged = db.BatchDispositionChanges.Local
+            .Where(x => db.Entry(x).State == EntityState.Added && x.ShopId == shopId && x.InventoryBatchId == batchId)
+            .Sum(x => x.RootChangeId == null ? x.Quantity : -x.Quantity);
+        return saved + staged;
+    }
     public Task<bool> HasDateCorrectionAsync(Guid shopId, Guid batchId, DateOnly expiryDate, DateTimeOffset after, CancellationToken ct) =>
         db.BatchExpiryRevisions.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.EffectiveAt >= after && x.NewExpiryDate == expiryDate && x.PreviousExpiryDate != x.NewExpiryDate, ct);
     public Task<bool> HasHistoryAsync(Guid shopId, Guid batchId, CancellationToken ct) => db.BatchDispositionChanges.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId, ct);

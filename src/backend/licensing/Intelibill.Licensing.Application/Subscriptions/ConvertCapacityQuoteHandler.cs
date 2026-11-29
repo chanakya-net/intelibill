@@ -39,7 +39,8 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
                     q.TargetPlanVersionId, filter, true, token) is not { AvailableForNewPurchase: true, Terms: { } offer })
                 return CheckoutOrderErrors.Changed;
             var order = Build(q, source, offer, pin, revision);
-            await orders.SaveAsync(order, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            if (!await orders.SaveAsync(order, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+                return CheckoutOrderErrors.Changed;
             return order;
         }, ct);
 

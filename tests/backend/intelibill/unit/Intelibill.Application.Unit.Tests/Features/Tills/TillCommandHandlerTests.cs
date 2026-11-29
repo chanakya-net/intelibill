@@ -97,6 +97,35 @@ public sealed class TillCommandHandlerTests
         Assert.Equal(0, _session.SourceCount);
     }
 
+    [Fact]
+    public async Task Append_InTheLockingTransaction_StagesSourceAndMovement()
+    {
+        _tills.CurrentTransactionId.Returns(Guid.NewGuid());
+        await _service.AcquireAsync(_shop.Id, _actor, new(_session.Id), _session.BusinessDate);
+
+        var result = await _service.AppendAsync(_session, Source([Cash(10m)]), _actor);
+
+        Assert.False(result.IsError);
+        await _tills.Received(1).AddSourceAsync(Arg.Any<TillSourceRecord>(), Arg.Any<CancellationToken>());
+        await _tills.Received(1).AddMovementAsync(Arg.Any<TillMovement>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Append_AfterTheLockingTransactionEnded_CannotStageSource()
+    {
+        _tills.CurrentTransactionId.Returns(Guid.NewGuid());
+        await _service.AcquireAsync(_shop.Id, _actor, new(_session.Id), _session.BusinessDate);
+        _tills.CurrentTransactionId.Returns(Guid.NewGuid());
+
+        var result = await _service.AppendAsync(_session, Source([Cash(10m)]), _actor);
+
+        Assert.Equal("Till.Forbidden", result.FirstError.Code);
+        Assert.Equal(0, _session.SourceCount);
+        await _tills.DidNotReceive().AddSourceAsync(Arg.Any<TillSourceRecord>(), Arg.Any<CancellationToken>());
+    }
+
+    private static TenderLine Cash(decimal amount) => new(ReceiptTenderMethod.Cash, amount, null, null, null, null);
+
     private TillSourcePosting Source(IReadOnlyList<TenderLine> lines) =>
         new(TillMovementSource.OnlineSale, Guid.NewGuid(), "sale", lines, 1m, _now, "op", null);
 }

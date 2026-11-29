@@ -23,6 +23,8 @@ public interface ITillRepository
     Task<RowLockOutcome> LockCatalogAsync(Guid shopId, CancellationToken ct = default);
     Task<RowLockOutcome> LockTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default);
     Task<RowLockOutcome> LockSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
+    /// <summary>Identity of the open transaction, or null; a session lock lasts only as long as it.</summary>
+    Guid? CurrentTransactionId { get; }
     Task<TillSession?> ReloadSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<TillTotals> GetTotalsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(Guid shopId, Guid sessionId, int page, int pageSize, CancellationToken ct = default);

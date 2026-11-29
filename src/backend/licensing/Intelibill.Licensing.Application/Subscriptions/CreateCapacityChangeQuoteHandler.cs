@@ -51,7 +51,9 @@ public sealed class CreateCapacityChangeQuoteHandler(IBillingDelegationAccess ac
             if (built.IsError)
                 return built.Errors;
             var (quote, pin, revision) = built.Value;
-            await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            if (!await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId,
+                    token))
+                return CapacityChangeQuoteErrors.Changed;
             return new CapacityChangeQuoteCreation(quote, true);
         }, ct);
 

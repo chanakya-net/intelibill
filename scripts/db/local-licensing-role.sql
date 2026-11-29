@@ -210,9 +210,12 @@ DO $$ BEGIN
   IF to_regprocedure('public.complete_pending_payment()') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.complete_pending_payment() TO intelibill_licensing_app;
   END IF;
-  IF to_regprocedure('public.next_notice_email(timestamptz,timestamptz)') IS NOT NULL THEN
-    GRANT EXECUTE ON FUNCTION public.next_notice_email(timestamptz,timestamptz) TO intelibill_licensing_app;
-    GRANT EXECUTE ON FUNCTION public.advance_notice_email(uuid,uuid,uuid,text,text,timestamptz) TO intelibill_licensing_app;
+  -- The notice email worker's delivery and history policies call this helper as the runtime role.
+  IF to_regprocedure('public.notification_planner_context(uuid)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.due_notice_email_candidates(timestamptz,timestamptz,integer)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz,timestamptz,integer) TO intelibill_licensing_app;
   END IF;
   IF to_regprocedure('public.due_notification_planning(timestamptz,uuid,integer)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz,uuid,integer) TO intelibill_licensing_app;

@@ -40,8 +40,9 @@ public sealed class SaveTrialPolicyDraftHandler(ICatalogueDraftStore store, Time
                 if (number > 1 && (source is null || source.Revision != request.SourceExpectedVersion)
                     || number == 1 && request.SourceVersionId is not null)
                     return CatalogueErrors.VersionConflict;
-                draft = TrialPolicyVersion.Draft(Guid.CreateVersion7(now), number, facts, caller.AdminId, now,
-                    source?.Source ?? approval.DraftSource, source?.Id, source?.Revision);
+                draft = source is null
+                    ? TrialPolicyVersion.Draft(Guid.CreateVersion7(now), facts, caller.AdminId, now, approval.DraftSource)
+                    : source.Successor(Guid.CreateVersion7(now), number, facts, caller.AdminId, now);
                 store.Add(draft);
             }
             else

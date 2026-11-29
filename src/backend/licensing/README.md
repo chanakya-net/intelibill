@@ -28,7 +28,9 @@ default). Run the API with `dotnet run --project src/backend/licensing/Intelibil
 Revoke public connection and temporary-object privileges on the licensing
 database and grant `CONNECT` to its own roles. The runtime login needs schema
 `USAGE` and grants for the data it uses (including `EXECUTE` on the
-`SECURITY DEFINER` reporting and notice-planner entry points; see
+`SECURITY DEFINER` reporting, notice-planner and notice email discovery
+entry points, and on the `notification_planner_context` helper that the notice
+email delivery policies call; see
 `scripts/db/local-licensing-role.sql`). Keep ownership and DDL privileges
 with the migrator. Keep merchant access and licensing access in separate
 roles and restrict each role to its own service database. Use explicit data
@@ -71,8 +73,8 @@ The API never migrates. The `licensing-migrate` image
 as the identity that owns the licensing database. Provision the database and
 roles before it runs and grant the runtime login afterwards.
 
-The schema starts from a single migration, `20261127074702_Baseline`, which
-runs the embedded `Migrations/20261127074702_Baseline.sql` script. Never edit
+The schema starts from a single migration, `20261129150002_Baseline`, which
+runs the embedded `Migrations/20261129150002_Baseline.sql` script. Never edit
 that script; add new migrations after it. Its `Down` is unsupported: drop and
 recreate the database instead. With the `LicensingMigrationDatabase__*`
 environment variables set, run the explicit migration from the repository root
@@ -299,8 +301,9 @@ The local Compose role preparation script grants the
 runtime execute permission on the payment scheduler's private routines. Refresh
 those grants after manually migrating a local database.
 
-The original payment attempt is queued in the same transaction that saves its
-operation key and provider pin. The local simulator worker claims due attempts
+The payment store queues the original payment attempt, due 30 seconds after it
+was created, in the same transaction that saves its operation key and provider
+pin. The local simulator worker claims due attempts
 with 30-second leases, performs provider reads outside SQL transactions, and
 validates the live claim when it records the result. Twelve observations with
 bounded backoff leave unresolved attempts available for an owner to check

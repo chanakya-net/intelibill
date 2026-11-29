@@ -25,7 +25,9 @@ public sealed class ApplyCapacityIncreaseHandler(ICapacityIncreaseStore store, I
             return null;
         var (q, revision) = sealedChange;
         var source = await quotes.SourceAsync(order.AccountId, term, now, ct);
-        if (order.Increase?.SourceRevision != revision || source is not { CompleteEvidence: true, Superseded: false, Closed: false } ||
+        // The order charges exactly the payable quote it was converted from, on the revision that quote read.
+        if (order.Increase?.SourceRevision != revision || q.AmountPaise != order.AmountPaise ||
+            source is not { CompleteEvidence: true, Superseded: false, Closed: false } ||
             source.Hash() != q.SourceHash || source.Suspended != q.SuspensionDisclosed || q.SnapshotHash != order.Increase?.QuoteHash)
             return null;
         var bindings = string.Join(',', source.Shops.OrderBy(s => s.ShopId).Select(s => $"{s.ShopId:D}/{s.RequestId:D}"));

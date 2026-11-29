@@ -57,18 +57,23 @@ public sealed partial class P0402LicensingTests(PostgreSqlTestFixture fixture)
         DateTimeOffset end, long shopRevision = 1, string restriction = "Unrestricted", long accountRevision = 1, DateTimeOffset? boundary = null,
         string state = "Active")
     {
-        var now = _clock.GetUtcNow();
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.AccountId, binding.ShopId, binding.RequestId, new(accountRevision, accountVerified, restriction, null),
             new(shopRevision, shopVerified, state, binding.TermId, "Trial", VerifiedAt.AddDays(-1), end, boundary ?? end, 2, 3));
+        var receipt = await ApplySnapshotAsync(db, snapshot);
+        Assert.Equal("Applied", receipt.Outcome);
+    }
+
+    private async Task<EntitlementAcknowledgementV1> ApplySnapshotAsync(ApplicationDbContext db, EntitlementSnapshotV1 snapshot)
+    {
+        var now = _clock.GetUtcNow();
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var proof = new VerifiedServiceAssertion(Guid.NewGuid(), "test-key", "test-public-key", now, now.AddMinutes(1),
             SignedServiceAssertion.Digest(body), "fixture-verified-assertion");
         var fence = new ShopLicenceFence(db, new LicenceActionPolicy(), _clock);
         var result = await new EntitlementProjectionStore(db, _clock, fence).ApplyAsync(snapshot, body, proof, Ct);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
-        var receipt = JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json);
-        Assert.Equal("Applied", receipt?.Outcome);
+        return JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)!;
     }
 
     private async Task<Binding> SeedAsync(Guid? account = null)

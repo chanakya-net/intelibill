@@ -10,6 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
+/// <summary>
+/// Owns the exception and approval workflows. Every update names the state it leaves, so an exception moves only
+/// AwaitingConsents -> ReadyForReview -> Preparing -> Consuming -> Applied (Preparing -> Aborting; any open state ->
+/// Refused or Blocked) and an approval only Preparing -> Consuming -> Applied (Preparing -> Aborting -> Aborted;
+/// Refused); consent, revoke, consume and abort events are written once, while still null.
+/// </summary>
 internal sealed partial class CoverageExceptionAcknowledgements(
     LicensingDbContext db,
     ICapacityChangeQuoteStore terms,
@@ -102,11 +108,13 @@ internal sealed partial class CoverageExceptionAcknowledgements(
                 UPDATE public.coverage_replacement_exceptions
                 SET outgoing_revoke_event = {c.EventId}, state = 'Aborting', reason = 'ConsentRevoked'
                 WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId} AND state = 'Preparing'
+                    AND outgoing_revoke_event IS NULL
                 """, ct)
             : await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.coverage_replacement_exceptions
                 SET incoming_revoke_event = {c.EventId}, state = 'Aborting', reason = 'ConsentRevoked'
                 WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId} AND state = 'Preparing'
+                    AND incoming_revoke_event IS NULL
                 """, ct);
         return updated == 1 && now <= row.NormalRenewalAt;
     }
@@ -143,7 +151,7 @@ internal sealed partial class CoverageExceptionAcknowledgements(
                     outgoing_seat_hash = {c.SeatHash}, outgoing_consented_at = {c.RecordedAt},
                     state = {nextState}, reason = {blockReason}::text
                 WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId}
-                    AND outgoing_consent_event IS NULL AND state IN ('AwaitingConsents', 'ReadyForReview')
+                    AND outgoing_consent_event IS NULL AND state = 'AwaitingConsents'
                 """, ct)
             : await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.coverage_replacement_exceptions
@@ -152,7 +160,7 @@ internal sealed partial class CoverageExceptionAcknowledgements(
                     incoming_seat_hash = {c.SeatHash}, incoming_consented_at = {c.RecordedAt},
                     state = {nextState}, reason = {blockReason}::text
                 WHERE account_id = {row.AccountId} AND exception_id = {row.ExceptionId}
-                    AND incoming_consent_event IS NULL AND state IN ('AwaitingConsents', 'ReadyForReview')
+                    AND incoming_consent_event IS NULL AND state = 'AwaitingConsents'
                 """, ct);
         return updated == 1;
     }

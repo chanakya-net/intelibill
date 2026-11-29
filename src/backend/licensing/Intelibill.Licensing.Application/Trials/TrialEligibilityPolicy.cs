@@ -4,9 +4,14 @@ namespace Intelibill.Licensing.Application.Trials;
 
 public static class TrialEligibilityPolicy
 {
-    public static string? Check(TrialAffiliation? affiliation, bool hasHistory, ShopTrialPolicyV1? policy) =>
+    /// <summary>
+    /// A shop trials once, only while affiliated, and never after it has appeared in any paid fulfilment (in any
+    /// account). Delivery judges this after taking the billing-account fence, so a paid fulfilment that committed while
+    /// the delivery waited is seen.
+    /// </summary>
+    public static string? Check(TrialAffiliation? affiliation, bool hasHistory, bool everPaid, ShopTrialPolicyV1? policy) =>
         hasHistory ? "AlreadyUsed" : affiliation is null ? "AffiliationRequired" :
-        affiliation.TermId is not null ? "CoverageExists" : policy is null ? "PolicyUnavailable" : null;
+        affiliation.TermId is not null || everPaid ? "CoverageExists" : policy is null ? "PolicyUnavailable" : null;
 
     public static string? CheckConsent(ShopTrialConsentV1 consent, ShopTrialPolicyV1 policy, TrialInterval term, DateTimeOffset at)
     {

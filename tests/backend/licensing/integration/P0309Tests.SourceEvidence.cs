@@ -20,6 +20,7 @@ public sealed partial class P0309Tests
         fixture.At(March31.AddDays(3));
         var quote = await AcceptAsync(package, await FirstQuoteAsync(package, "Year"));
         Assert.Equal(1, quote.FreshStart?.TrialShopCount);
+        await CheckoutOrderEvidenceAssertions.AssertWrittenFromQuoteAsync(fixture.Hosts.LicensingOwner, quote);
         var attempt = await StartPaymentAsync(package, quote);
         await P0302Fixture.CaptureAsync(package.Payer.Client, quote, attempt);
 
