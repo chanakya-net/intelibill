@@ -42,3 +42,35 @@ These tests use the real production bundles and the real nine dictionaries, with
 ## Integration boundary
 
 The forced licensing PostgreSQL facts (P0209, P0701, P0704, P0706, P0707, P0311) and the opt-in browser facts (P0701 merchant notices, P0707 operator access attention) run unchanged on committed HEAD. They supply the real-database proof of authority, privacy, exact boundaries and receipt-cursor scope that the routed fixtures above do not claim.
+
+## Reproduce and retain browser evidence
+
+Run from the repository root on the commit under review with Bun 1.3.11, workspace dependencies and Playwright Chromium installed. Both release audits exercise the production bundles with routed HTTP fixtures for P07-08.
+
+```sh
+(cd src/frontend/intelibill && bun run build && bun run audit:ui:release)
+(cd src/frontend/licensing && bun run audit:release)
+```
+
+Copy the P07-08 screenshots from `src/frontend/intelibill/.ui-audit/release-test-results/` and `src/frontend/licensing/test-results/release/` before another run replaces them. For R001, retain both `p07-08-blocked-*-hi-IN-320.png` images and the corresponding Playwright result. To isolate that case after the admin build, or check the producer-code dictionary mapping separately, run:
+
+```sh
+(cd src/frontend/licensing && bun x playwright test --config tests/release/playwright.release.config.ts \
+  p07-08-billing-navigation.spec.ts --grep 'blocked coverage exception and transfer review localization in hi-IN at 320px')
+(cd src/frontend/licensing && bun run test --watch=false \
+  --include src/app/core/i18n/admin-i18n.spec.ts \
+  --include src/app/features/coverage-exceptions/coverage-resolution-codes.spec.ts)
+```
+
+For live local API and PostgreSQL observations, keep both production builds, start Docker and use the repository .NET SDK. The operator browser fact uses the shared `P0306_RUN_BROWSER` switch. Leave integration parallelism at its default.
+
+```sh
+evidence_dir=$(mktemp -d)
+mkdir -p "$evidence_dir/merchant-notices" "$evidence_dir/operator-attention"
+P0701_RUN_BROWSER=1 P0306_RUN_BROWSER=1 \
+  P0701_EVIDENCE_DIR="$evidence_dir/merchant-notices" P0707_EVIDENCE_DIR="$evidence_dir/operator-attention" \
+  scripts/dev/test-integration.sh --licensing --filter \
+  'FullyQualifiedName~P0701BrowserTests.MerchantNoticesFollowLiveShopAndBillingAuthority|FullyQualifiedName~P0707BrowserTests.OperatorOpensAuthorizedAccessAttention'
+```
+
+For the PR, retain the commit SHA, command output, exit status and passed/failed/skipped counts. From the two evidence directories retain the Playwright logs, screenshots, merchant and admin assertion JSON, and `p0707-browser.json`. Credit each real-stack fact only after its assertions and harness complete with zero skips. Record any failing fact and its first error even when its sibling passes or screenshots were already written. Payment and delivery evidence here covers the local simulator and test hosts only.
