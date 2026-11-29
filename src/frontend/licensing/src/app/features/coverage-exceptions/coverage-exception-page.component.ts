@@ -3,16 +3,20 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
-import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
   CoverageExceptionApi, coverageExceptionErrorKey, normalizeReviewReason, type ApproveCoverageExceptionCommand,
   type CoverageExceptionApproval, type CoverageExceptionPreview, type CoverageExceptionSummary,
 } from './coverage-exception-api.service';
 import { CoverageExceptionDrafts } from './coverage-exception-drafts';
+import {
+  collectExceptionBlockingCodes, translateExceptionActivation, translateExceptionConsent,
+  translateExceptionDisposition, translateExceptionReason, translateExceptionState,
+} from './coverage-resolution-codes';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RELEASING_CODES = new Set([
@@ -29,15 +33,16 @@ interface RunScope {
 
 @Component({
   selector: 'adm-coverage-exception-page',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './coverage-exception-page.component.html',
   styleUrl: '../form-page.css',
   styles: `
-    section, dd { overflow-wrap: anywhere; }
+    section, dd, li, p { overflow-wrap: anywhere; }
     textarea { inline-size: 100%; border: 1px solid var(--app-sand-400); border-radius: 0.5rem; padding: 0.5rem; }
     .exc-list { display: grid; gap: 0.75rem; list-style: none; padding: 0; margin: 0; }
     .exc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
     .exc-check { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+    .exc-reasons { margin: 0.4rem 0 0; padding-inline-start: 1.25rem; display: grid; gap: 0.35rem; }
     @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,7 +74,6 @@ export class CoverageExceptionPageComponent {
     return this.error().startsWith('resolution.') ? this.transloco.translate(this.error()) : this.error();
   });
   protected readonly reauthenticate = signal(false);
-  protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
 
   protected readonly canSubmit = computed(() => {
     const p = this.preview();
@@ -164,15 +168,16 @@ export class CoverageExceptionPageComponent {
     void this.run(acc, id, scope => this.dispatch(scope, command, lookupOnly));
   }
 
-  protected readonly activationLabel = (value: string) =>
-    this.translateKey(`resolution.coverageExceptions.activation.${value}`, value);
-  protected readonly stateLabel = (value: string) =>
-    this.translateKey(`resolution.coverageExceptions.states.${value}`, value);
+  protected readonly activationLabel = (value: string) => this.localized(translateExceptionActivation, value);
+  protected readonly stateLabel = (value: string) => this.localized(translateExceptionState, value);
+  protected readonly consentLabel = (value: string) => this.localized(translateExceptionConsent, value);
+  protected readonly dispositionLabel = (value: string) => this.localized(translateExceptionDisposition, value);
+  protected readonly reasonLabel = (value: string) => this.localized(translateExceptionReason, value);
+  protected readonly blockingCodes = (preview: CoverageExceptionPreview) => collectExceptionBlockingCodes(preview);
 
-  private translateKey(key: string, fallback: string): string {
+  private localized(translator: (transloco: TranslocoService, value: string) => string, value: string): string {
     this.language();
-    const translated = this.transloco.translate(key);
-    return translated === key ? fallback : translated;
+    return translator(this.transloco, value);
   }
 
   private init(rawAccount: string, rawException: string) {

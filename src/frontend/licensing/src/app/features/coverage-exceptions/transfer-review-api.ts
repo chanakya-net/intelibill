@@ -22,6 +22,7 @@ export interface TransferReview extends TransferSummary {
   destinationTerms: Period[];
   cutoverAt: string;
   sourcePaidThroughAt: string;
+  expiresAt?: string;
   memberAllowance: number | null;
   observedPermitCount: number;
   observedPermitDeadline: string | null;

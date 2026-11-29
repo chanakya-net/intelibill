@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COVERAGE_RESOLUTION_REQUIRED_KEYS } from '../../features/coverage-exceptions/coverage-resolution-codes';
 import { ADMIN_DEFAULT_LANGUAGE, ADMIN_SUPPORTED_LANGUAGE_CODES } from './admin-languages';
 
 type Node = Record<string, unknown>;
@@ -19,16 +20,6 @@ function placeholders(text: string): string[] {
   return [...text.matchAll(/\{\{\s*([^}\s]+)\s*\}\}/g)].map((match) => match[1]).sort();
 }
 
-const REQUIRED_TRANSFER_STATES = [
-  'Preparing', 'Scheduled', 'Consuming', 'PendingActivation', 'Applied', 'NeedsReview', 'Refused', 'Aborted',
-] as const;
-const REQUIRED_EXCEPTION_STATES = [
-  'ReadyForReview', 'Preparing', 'Consuming', 'Applied', 'Refused', 'Aborting', 'Aborted',
-] as const;
-const REQUIRED_EXCEPTION_ACTIVATIONS = [
-  'Pending', 'Applying', 'Waiting', 'Acknowledged', 'TermEnded', 'Closed', 'Suspended', 'NotApplicable', 'NeedsReview',
-] as const;
-
 describe('admin i18n dictionary parity', () => {
   it('keeps all keys and placeholders aligned across all nine shipped locales with non-empty translations', () => {
     const read = (code: string) =>
@@ -36,12 +27,7 @@ describe('admin i18n dictionary parity', () => {
     const base = read(ADMIN_DEFAULT_LANGUAGE);
     const baseKeys = Object.keys(base).sort();
     expect(baseKeys.some((key) => key.startsWith('resolution.'))).toBe(true);
-    const requiredProducerKeys = [
-      ...REQUIRED_TRANSFER_STATES.map((state) => `resolution.coverageTransfers.states.${state}`),
-      ...REQUIRED_EXCEPTION_STATES.map((state) => `resolution.coverageExceptions.states.${state}`),
-      ...REQUIRED_EXCEPTION_ACTIVATIONS.map((state) => `resolution.coverageExceptions.activation.${state}`),
-    ];
-    for (const key of requiredProducerKeys) {
+    for (const key of COVERAGE_RESOLUTION_REQUIRED_KEYS) {
       expect(base[key], `${ADMIN_DEFAULT_LANGUAGE} missing producer key ${key}`).toBeTruthy();
     }
 
@@ -53,7 +39,7 @@ describe('admin i18n dictionary parity', () => {
         expect(placeholders(current[key]), `${code}:${key} placeholders`).toEqual(placeholders(base[key]));
       }
       if (code !== ADMIN_DEFAULT_LANGUAGE) {
-        for (const key of requiredProducerKeys) {
+        for (const key of COVERAGE_RESOLUTION_REQUIRED_KEYS) {
           expect(current[key], `${code}:${key} copied English`).not.toBe(base[key]);
         }
       }

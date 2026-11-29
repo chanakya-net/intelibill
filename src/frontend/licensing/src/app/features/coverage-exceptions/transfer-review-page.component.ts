@@ -3,20 +3,28 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
+import { ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
 import { ButtonDirective } from 'primeng/button';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { normalizeReviewReason } from './coverage-exception-api.service';
+import {
+  translateTransferConsentPurpose, translateTransferConsentStatus, translateTransferReason, translateTransferState,
+} from './coverage-resolution-codes';
 import { TransferDrafts, TransferReviewApi, type TransferCommand, type TransferReceipt, type TransferReview,
   type TransferSummary } from './transfer-review-api';
 
 @Component({
   selector: 'adm-transfer-review',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe],
+  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './transfer-review-page.component.html',
   styleUrl: '../form-page.css',
+  styles: `
+    section, p, li, a, dd { overflow-wrap: anywhere; }
+    @media (min-width: 40rem) { dl { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 0.5rem 1rem; } }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TransferReviewPageComponent {
@@ -44,15 +52,21 @@ export class TransferReviewPageComponent {
   protected readonly language = injectAdminLanguage();
   protected readonly busy = signal(false);
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
-  protected label(value: string | null | undefined) {
-    return value?.replace(/([a-z])([A-Z])/g, '$1 $2') ?? '';
-  }
   protected stateLabel(value: string | null | undefined): string {
-    if (!value) return '';
     this.language();
-    const key = `resolution.coverageTransfers.states.${value}`;
-    const translated = this.transloco.translate(key);
-    return translated === key ? this.label(value) : translated;
+    return translateTransferState(this.transloco, value);
+  }
+  protected reasonLabel(value: string | null | undefined): string {
+    this.language();
+    return translateTransferReason(this.transloco, value);
+  }
+  protected consentPurposeLabel(value: string | null | undefined): string {
+    this.language();
+    return translateTransferConsentPurpose(this.transloco, value);
+  }
+  protected consentStatusLabel(value: string | null | undefined): string {
+    this.language();
+    return translateTransferConsentStatus(this.transloco, value);
   }
   protected readonly canApprove = computed(() => !!this.review() && !this.review()?.blocker && !this.review()?.approvalState
     && !this.pending() && !this.receipt() && !this.busy() && this.confirmed() && !!normalizeReviewReason(this.reason()));

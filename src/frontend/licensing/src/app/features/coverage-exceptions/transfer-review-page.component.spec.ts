@@ -151,4 +151,109 @@ describe('coverage transfer review', () => {
     });
     expect(ui.drafts.settle).not.toHaveBeenCalled();
   });
+
+  it('localizes an OutstandingPermit blocked transfer preview, consents and permit deadline in hi-IN', async () => {
+    const ui = mount();
+    const ct = hi.resolution.coverageTransfers as Record<string, unknown>;
+    const reasons = (ct['reasons'] ?? {}) as Record<string, string>;
+    const purposes = (ct['consentPurposes'] ?? {}) as Record<string, string>;
+    const statuses = (ct['consentStatuses'] ?? {}) as Record<string, string>;
+    const baseReview = await ui.api.preview();
+    ui.api.preview.mockResolvedValue({
+      ...baseReview,
+      observedPermitCount: 2,
+      observedPermitDeadline: '2028-02-17T10:00:00.123456Z',
+      consents: [
+        { purpose: 'SourceBillingOwner', status: 'Accepted' },
+        { purpose: 'DestinationBillingOwner', status: 'AwaitingConsent' },
+        { purpose: 'ShopOwner', status: 'Stale' },
+      ],
+      blocker: 'OutstandingPermit',
+      approvalState: null,
+    });
+
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    const fixture = ui.create();
+    const el = await render(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const blockerText = el.querySelector('[data-testid="transfer-blocker"]')?.textContent ?? '';
+      expect(reasons['OutstandingPermit']).toBeTruthy();
+      expect(blockerText).toContain(hi.resolution.coverageTransfers.reviewRequired);
+      expect(blockerText).toContain(reasons['OutstandingPermit']);
+      expect(blockerText).toContain('OutstandingPermit');
+      expect(blockerText).not.toContain('Outstanding Permit');
+    });
+
+    const body = el.querySelector('[data-testid="transfer-allocation"]')?.textContent ?? '';
+    expect(body).toContain(purposes['SourceBillingOwner']);
+    expect(body).toContain(statuses['AwaitingConsent']);
+    expect(body).toContain(statuses['Stale']);
+    expect(body).not.toContain('Source Billing Owner');
+    expect(body).not.toContain('Awaiting Consent');
+    expect(el.querySelector('[data-testid="transfer-permit-deadline"] time')?.getAttribute('datetime'))
+      .toBe('2028-02-17T10:00:00.123456Z');
+    expect(el.querySelector('[data-testid="transfer-zone-note"]')?.textContent).toContain('Asia/Kolkata (IST, UTC+05:30)');
+  });
+
+  it('uses explicit localized outcome reasons and safe localized fallback for unknown transfer codes in hi-IN', async () => {
+    const ui = mount();
+    const ct = hi.resolution.coverageTransfers as Record<string, unknown>;
+    const reasons = (ct['reasons'] ?? {}) as Record<string, string>;
+    const baseReview = await ui.api.preview();
+    ui.api.preview.mockResolvedValue({
+      ...baseReview,
+      blocker: 'FutureTransferHold',
+      approvalState: null,
+    });
+
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
+    const fixture = ui.create();
+    const el = await render(fixture);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const blockerText = el.querySelector('[data-testid="transfer-blocker"]')?.textContent ?? '';
+      expect(ct['unknownReason']).toBeTruthy();
+      expect(blockerText).toContain(String(ct['unknownReason']));
+      expect(blockerText).toContain('FutureTransferHold');
+      expect(blockerText).not.toContain('Future Transfer Hold');
+    });
+
+    const savedCmd: TransferCommand = {
+      operationKey: '33333333-3333-4333-8333-333333333333',
+      reason: 'Owners confirmed transfer',
+      expectedReviewDigest: 'a'.repeat(64),
+      treatment: 'ReviewedAllocation',
+      cutoverAt: '2028-02-16T10:00:00Z',
+      paidThroughAt: '2028-02-29T04:30:00Z',
+      acknowledgedAllocation: true,
+      acknowledgedPermitsAndUnknownQueues: true,
+      acknowledgedHistoricalBillsStay: true,
+    };
+    ui.drafts.read.mockResolvedValue({ revision: 1, pending: savedCmd });
+    ui.api.preview.mockResolvedValue({ ...baseReview, blocker: null, approvalState: 'NeedsReview' });
+    ui.api.decide.mockResolvedValueOnce({
+      transferId: transfer, operationKey: savedCmd.operationKey, state: 'NeedsReview', outcomeReason: 'PermitCrossesCutover',
+    });
+
+    const fixture2 = ui.create();
+    const el2 = await render(fixture2);
+    const checkBtn = await vi.waitFor(() => {
+      fixture2.detectChanges();
+      const btn = Array.from(el2.querySelectorAll<HTMLButtonElement>('button'))
+        .find(b => b.textContent?.includes(hi.resolution.coverageTransfers.checkSaved));
+      expect(btn).toBeTruthy();
+      expect(btn!.disabled).toBe(false);
+      return btn!;
+    });
+    checkBtn.click();
+    await vi.waitFor(() => {
+      fixture2.detectChanges();
+      const outcome = el2.querySelector('[data-testid="transfer-outcome"]')?.textContent ?? '';
+      expect(outcome).toContain(hi.resolution.coverageTransfers.states.NeedsReview);
+      expect(outcome).toContain(reasons['PermitCrossesCutover']);
+      expect(outcome).toContain('PermitCrossesCutover');
+      expect(outcome).not.toContain('Permit Crosses Cutover');
+    });
+  });
 });

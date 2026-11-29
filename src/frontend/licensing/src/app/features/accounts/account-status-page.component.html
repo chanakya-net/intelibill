@@ -307,10 +307,10 @@
     @if (mayGrant() && selected(); as account) {
       <section class="ib-panel">
         <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'coverage-exceptions']" data-testid="provider-coverage-exceptions-link">
-          Review early coverage-replacement exceptions
+          {{ 'resolution.coverageExceptions.title' | transloco }}
         </a>
-        <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'coverage-transfers']">
-          Review inter-account coverage transfers
+        <a class="adm-action-card__link" [routerLink]="['/accounts', account, 'coverage-transfers']" data-testid="provider-coverage-transfers-link">
+          {{ 'resolution.coverageTransfers.title' | transloco }}
         </a>
       </section>
       <div [attr.data-testid]="focusedSection() === 'grant' ? 'focused-grant-panel' : null">

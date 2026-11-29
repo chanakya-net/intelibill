@@ -3,11 +3,9 @@
     <a class="adm-back-link" routerLink="/">
       <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}
     </a>
-    <p class="ib-eyebrow">Merchant Licensing</p>
+    <p class="ib-eyebrow">{{ 'resolution.coverageExceptions.eyebrow' | transloco }}</p>
     <h1 class="ib-page-title">{{ 'resolution.coverageExceptions.title' | transloco }}</h1>
-    <p class="ib-subtitle">
-      Inspect owner consents, remaining paid access allocation, known offline permits, and unknown disconnected device queues before approving an early shop replacement.
-    </p>
+    <p class="ib-subtitle">{{ 'resolution.coverageExceptions.subtitle' | transloco }}</p>
   </header>
 
   @if (!allowed()) {
@@ -15,6 +13,8 @@
       {{ 'resolution.coverageExceptions.denied' | transloco }}
     </p>
   } @else {
+    <p class="adm-field__hint" data-testid="exception-zone-note">{{ 'resolution.account.zoneNote' | transloco }}</p>
+
     <form class="ib-panel" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
@@ -44,7 +44,7 @@
     @if (account()) {
       <section class="ib-panel" aria-labelledby="exc-list-heading">
         <div class="adm-panel-head">
-          <h2 id="exc-list-heading" class="ib-panel__title">Exception requests</h2>
+          <h2 id="exc-list-heading" class="ib-panel__title">{{ 'resolution.coverageExceptions.requestsHeading' | transloco }}</h2>
         </div>
         <ul class="exc-list">
           @for (item of items(); track item.exceptionId) {
@@ -52,16 +52,20 @@
               <div>
                 <strong>{{ item.outgoingShopName }} → {{ item.incomingShopName }}</strong>
                 <p class="adm-panel-sub">
-                  State: <span data-testid="exception-row-state">{{ item.state }}</span> ·
-                  Disposition: {{ item.overlapDisposition === 'CourtesyBridge' ? 'Separate courtesy bridge' : 'Wait until cutover' }} ·
-                  Paid cutover: {{ instant(item.paidCutoverAt) }}
+                  {{ 'resolution.coverageExceptions.stateLabel' | transloco }}:
+                  <span data-testid="exception-row-state">{{ stateLabel(item.state) }}</span> ·
+                  {{ 'resolution.coverageExceptions.dispositionLabel' | transloco }}:
+                  {{ dispositionLabel(item.overlapDisposition) }} ·
+                  {{ 'resolution.coverageExceptions.paidCutoverShort' | transloco }}:
+                  <ib-zoned-instant [value]="item.paidCutoverAt" [locale]="language()" timeZone="Asia/Kolkata"
+                    zoneLabel="IST" precision="exact" [trimFraction]="true" />
                 </p>
               </div>
               <button pButton type="button" data-testid="exception-select" [disabled]="busy()"
-                (click)="select(item.exceptionId)">Review exception</button>
+                (click)="select(item.exceptionId)">{{ 'resolution.coverageExceptions.reviewAction' | transloco }}</button>
             </li>
           } @empty {
-            <li class="adm-callout">No early coverage-replacement exceptions exist for this account.</li>
+            <li class="adm-callout">{{ 'resolution.coverageExceptions.empty' | transloco }}</li>
           }
         </ul>
       </section>
@@ -71,7 +75,9 @@
       <section class="ib-panel" data-testid="exception-pending" aria-labelledby="exc-pending-heading">
         <h2 id="exc-pending-heading" class="ib-panel__title">{{ 'resolution.coverageExceptions.pendingHeading' | transloco }}</h2>
         <p class="adm-callout adm-callout--warn">
-          Operation key <code>{{ frozen.operationKey }}</code> was frozen before dispatch. Check whether it already committed or retry with the same key.
+          {{ 'resolution.coverageExceptions.pendingNoticeLead' | transloco }}
+          <code>{{ frozen.operationKey }}</code>
+          {{ 'resolution.coverageExceptions.pendingNoticeTail' | transloco }}
         </p>
         <div class="adm-actions">
           <button pButton type="button" data-testid="exception-check" [disabled]="busy()" (click)="resolvePending(true)">
@@ -89,60 +95,106 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 id="exc-preview-heading" class="ib-panel__title">{{ p.outgoingShopName }} → {{ p.incomingShopName }}</h2>
-            <p class="adm-panel-sub">Proposal revision {{ p.proposalRevision }} · State: {{ p.state }}</p>
+            <p class="adm-panel-sub">
+              {{ 'resolution.coverageExceptions.proposalRevision' | transloco: { revision: p.proposalRevision } }} ·
+              {{ 'resolution.coverageExceptions.stateLabel' | transloco }}:
+              <span data-testid="exception-preview-state">{{ stateLabel(p.state) }}</span>
+            </p>
           </div>
-          <span class="adm-pill" [class.adm-pill--success]="p.canApprove" [class.adm-pill--warn]="!p.canApprove">
-            {{ p.canApprove ? 'Ready for approval' : p.state }}
+          <span class="adm-pill"
+            [class.adm-pill--success]="p.canApprove"
+            [class.adm-pill--danger]="!p.canApprove && (p.state === 'Blocked' || p.state === 'Refused' || p.state === 'Aborted')"
+            [class.adm-pill--warn]="!p.canApprove && p.state !== 'Blocked' && p.state !== 'Refused' && p.state !== 'Aborted'"
+            data-testid="exception-preview-pill">
+            {{ p.canApprove ? ('resolution.coverageExceptions.readyForApproval' | transloco) : stateLabel(p.state) }}
           </span>
         </div>
 
-        <p class="adm-callout adm-callout--warn" data-testid="exception-unknown-queues">
-          {{ p.disconnectedQueuesNotice }}
-        </p>
+        @if (p.disconnectedQueuesUnknown) {
+          <p class="adm-callout adm-callout--warn" data-testid="exception-unknown-queues">
+            {{ 'resolution.coverageExceptions.disconnectedQueuesNotice' | transloco }}
+          </p>
+        } @else if (p.disconnectedQueuesNotice) {
+          <p class="adm-callout adm-callout--warn" data-testid="exception-unknown-queues">
+            {{ p.disconnectedQueuesNotice }}
+          </p>
+        }
 
         <dl>
-          <dt>Outgoing shop (paid ends at cutover)</dt><dd>{{ p.outgoingShopName }}</dd>
-          <dt>Incoming shop (paid starts at cutover)</dt><dd>{{ p.incomingShopName }}</dd>
-          <dt>Normal renewal date</dt><dd data-testid="exception-normal-renewal">{{ instant(p.normalRenewalAt) }}</dd>
-          <dt>Requested early start</dt><dd>{{ instant(p.requestedEarlyStartAt) }}</dd>
-          <dt>Paid slot cutover</dt><dd data-testid="exception-paid-cutover">{{ instant(p.paidCutoverAt) }}</dd>
-          <dt>Overlap treatment</dt>
+          <dt>{{ 'resolution.coverageExceptions.fields.outgoingShop' | transloco }}</dt><dd>{{ p.outgoingShopName }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.incomingShop' | transloco }}</dt><dd>{{ p.incomingShopName }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.normalRenewal' | transloco }}</dt>
+          <dd data-testid="exception-normal-renewal">
+            <ib-zoned-instant [value]="p.normalRenewalAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.requestedEarlyStart' | transloco }}</dt>
+          <dd>
+            <ib-zoned-instant [value]="p.requestedEarlyStartAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.paidCutover' | transloco }}</dt>
+          <dd data-testid="exception-paid-cutover">
+            <ib-zoned-instant [value]="p.paidCutoverAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.overlapTreatment' | transloco }}</dt>
           <dd data-testid="exception-disposition">
             @if (p.courtesyGrantWillBeCreated) {
-              <strong>Separate auditable courtesy grant</strong> ({{ instant(p.courtesyStartsAt) }} to {{ instant(p.courtesyEndsAt) }}, no paid duplication; no grace)
+              <strong>{{ 'resolution.coverageExceptions.fields.courtesyGrantLead' | transloco }}</strong>
+              (<ib-zoned-instant [value]="p.courtesyStartsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+              {{ 'resolution.coverageExceptions.fields.toConnector' | transloco }}
+              <ib-zoned-instant [value]="p.courtesyEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />,
+              {{ 'resolution.coverageExceptions.fields.courtesyGrantMeta' | transloco }})
             } @else {
-              Wait until paid cutover (no courtesy overlap)
+              {{ 'resolution.coverageExceptions.fields.waitUntilCutoverDetail' | transloco }}
             }
           </dd>
-          <dt>Purchased capacity / members</dt><dd>{{ p.capacity }} shops · {{ p.memberAllowance }} members per shop</dd>
-          <dt>Observed outgoing permit deadline</dt>
+          <dt>{{ 'resolution.coverageExceptions.fields.purchasedCapacity' | transloco }}</dt>
+          <dd>{{ 'resolution.coverageExceptions.fields.capacitySummary' | transloco: { capacity: p.capacity, members: p.memberAllowance } }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.observedPermitDeadline' | transloco }}</dt>
           <dd data-testid="exception-permit-deadline">
-            {{ p.observedPermitDeadline ? instant(p.observedPermitDeadline) : 'None observed on server (disconnected queues unknown)' }}
-            ({{ p.observedPermitCount }} active observed)
+            <ib-zoned-instant [value]="p.observedPermitDeadline" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.coverageExceptions.fields.noPermitObserved' | transloco" />
+            ({{ 'resolution.coverageExceptions.fields.activePermitsObserved' | transloco: { count: p.observedPermitCount } }})
           </dd>
-          <dt>Last device contact / sync</dt>
-          <dd>Contact: {{ instant(p.lastContactAt) ?? 'None' }} · Sync: {{ instant(p.lastSynchronizedAt) ?? 'None' }}</dd>
-          <dt>Billing owner acknowledgement</dt>
+          <dt>{{ 'resolution.coverageExceptions.fields.lastDeviceContact' | transloco }}</dt>
+          <dd>
+            {{ 'resolution.coverageExceptions.fields.contactLabel' | transloco }}:
+            <ib-zoned-instant [value]="p.lastContactAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.account.none' | transloco" /> ·
+            {{ 'resolution.coverageExceptions.fields.syncLabel' | transloco }}:
+            <ib-zoned-instant [value]="p.lastSynchronizedAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
+              [fallback]="'resolution.account.none' | transloco" />
+          </dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.billingOwnerAck' | transloco }}</dt>
           <dd data-testid="exception-billing-owner">
-            {{ p.billingOwnerCurrent ? 'Current Billing Owner' : 'Billing Owner changed' }} ·
-            Merchant acknowledgements recorded: {{ p.billingOwnerAcknowledged ? 'Yes' : 'No' }}
+            {{ (p.billingOwnerCurrent ? 'resolution.coverageExceptions.fields.billingOwnerCurrent' : 'resolution.coverageExceptions.fields.billingOwnerChanged') | transloco }} ·
+            {{ 'resolution.coverageExceptions.fields.merchantAckRecorded' | transloco }}:
+            {{ (p.billingOwnerAcknowledged ? 'resolution.coverageExceptions.fields.yes' : 'resolution.coverageExceptions.fields.no') | transloco }}
           </dd>
-          <dt>Outgoing owner consent ({{ p.outgoingConsent.shopName }})</dt>
-          <dd data-testid="exception-outgoing-consent">{{ p.outgoingConsent.status }}</dd>
-          <dt>Incoming owner consent ({{ p.incomingConsent.shopName }})</dt>
+          <dt>{{ 'resolution.coverageExceptions.fields.outgoingConsent' | transloco: { shop: p.outgoingConsent.shopName } }}</dt>
+          <dd data-testid="exception-outgoing-consent">{{ consentLabel(p.outgoingConsent.status) }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.incomingConsent' | transloco: { shop: p.incomingConsent.shopName } }}</dt>
           <dd data-testid="exception-incoming-consent">
-            {{ p.incomingConsent.status }}
+            {{ consentLabel(p.incomingConsent.status) }}
             @if (p.incomingConsent.activeMembers !== null) {
-              ({{ p.incomingConsent.activeMembers }} active members / {{ p.memberAllowance }} allowed)
+              ({{ 'resolution.coverageExceptions.fields.activeMembersSummary' | transloco: { active: p.incomingConsent.activeMembers, allowed: p.memberAllowance } }})
             }
           </dd>
-          <dt>Merchant request reason</dt><dd>{{ p.requestReason }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.fields.requestReason' | transloco }}</dt><dd>{{ p.requestReason }}</dd>
         </dl>
 
-        @if (p.blockingReasons.length) {
-          <div class="adm-callout adm-callout--warn" data-testid="exception-blocking">
-            <strong>Blocking conditions:</strong> {{ p.blockingReasons.join(', ') }}
-          </div>
+        @if (blockingCodes(p); as reasons) {
+          @if (reasons.length) {
+            <div class="adm-callout adm-callout--warn" role="status" data-testid="exception-blocking">
+              <strong>{{ 'resolution.coverageExceptions.blockingHeading' | transloco }}:</strong>
+              <ul class="exc-reasons">
+                @for (code of reasons; track code) {
+                  <li data-testid="exception-blocking-item">
+                    {{ reasonLabel(code) }} (<code>{{ code }}</code>)
+                  </li>
+                }
+              </ul>
+            </div>
+          }
         }
 
         @if (p.canApprove && !pending()) {
@@ -151,7 +203,7 @@
               <label for="exception-review-reason">{{ 'resolution.coverageExceptions.reviewReasonLabel' | transloco }}</label>
               <textarea id="exception-review-reason" rows="3" maxlength="500" data-testid="exception-reason"
                 [value]="reason()" (input)="editReason($event)"
-                placeholder="Document the verified reason, permit treatment, and courtesy scope"></textarea>
+                [placeholder]="'resolution.coverageExceptions.reasonPlaceholder' | transloco"></textarea>
             </div>
             <label class="exc-check">
               <input type="checkbox" data-testid="exception-confirm-check" [checked]="confirmed()" (change)="toggleConfirm($event)" />
@@ -179,21 +231,36 @@
             data-testid="exception-receipt-state">{{ stateLabel(r.state) }}</span>
         </div>
         <dl>
-          <dt>Approval ID</dt><dd><code>{{ r.approvalId }}</code></dd>
-          <dt>Operation key</dt><dd><code>{{ r.operationKey }}</code></dd>
-          <dt>Disposition</dt><dd>{{ r.disposition }}</dd>
-          <dt>Review reason</dt><dd>{{ r.reason }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.approvalId' | transloco }}</dt><dd><code>{{ r.approvalId }}</code></dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.operationKey' | transloco }}</dt><dd><code>{{ r.operationKey }}</code></dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.disposition' | transloco }}</dt><dd>{{ dispositionLabel(r.disposition) }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.reviewReason' | transloco }}</dt><dd>{{ r.reason }}</dd>
           @if (r.outcomeReason) {
-            <dt>Outcome detail</dt><dd data-testid="exception-outcome-reason">{{ r.outcomeReason }}</dd>
+            <dt>{{ 'resolution.coverageExceptions.receiptFields.outcomeDetail' | transloco }}</dt>
+            <dd data-testid="exception-outcome-reason">{{ reasonLabel(r.outcomeReason) }} (<code>{{ r.outcomeReason }}</code>)</dd>
           }
           @if (r.courtesyGrantId) {
-            <dt>Separate courtesy grant ID</dt><dd data-testid="exception-courtesy-grant"><code>{{ r.courtesyGrantId }}</code></dd>
-            <dt>Courtesy window (non-paid)</dt><dd>{{ instant(r.courtesyStartsAt) }} → {{ instant(r.courtesyEndsAt) }}</dd>
+            <dt>{{ 'resolution.coverageExceptions.receiptFields.courtesyGrantId' | transloco }}</dt>
+            <dd data-testid="exception-courtesy-grant"><code>{{ r.courtesyGrantId }}</code></dd>
+            <dt>{{ 'resolution.coverageExceptions.receiptFields.courtesyWindow' | transloco }}</dt>
+            <dd>
+              <ib-zoned-instant [value]="r.courtesyStartsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+              →
+              <ib-zoned-instant [value]="r.courtesyEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+            </dd>
           }
-          <dt>Paid slot handoff window</dt><dd>{{ instant(r.paidCutoverAt) }} → {{ instant(r.normalRenewalAt) }}</dd>
-          <dt>Outgoing leg projection</dt><dd data-testid="exception-leg-outgoing">{{ activationLabel(r.outgoingActivation) }}</dd>
-          <dt>Courtesy bridge projection</dt><dd data-testid="exception-leg-courtesy">{{ activationLabel(r.courtesyActivation) }}</dd>
-          <dt>Incoming paid leg projection</dt><dd data-testid="exception-leg-incoming">{{ activationLabel(r.incomingActivation) }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.paidHandoffWindow' | transloco }}</dt>
+          <dd>
+            <ib-zoned-instant [value]="r.paidCutoverAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+            →
+            <ib-zoned-instant [value]="r.normalRenewalAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
+          </dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.outgoingLeg' | transloco }}</dt>
+          <dd data-testid="exception-leg-outgoing">{{ activationLabel(r.outgoingActivation) }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.courtesyLeg' | transloco }}</dt>
+          <dd data-testid="exception-leg-courtesy">{{ activationLabel(r.courtesyActivation) }}</dd>
+          <dt>{{ 'resolution.coverageExceptions.receiptFields.incomingLeg' | transloco }}</dt>
+          <dd data-testid="exception-leg-incoming">{{ activationLabel(r.incomingActivation) }}</dd>
         </dl>
       </section>
     }

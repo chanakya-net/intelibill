@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import type { AccessAttentionResponse } from '../../src/app/features/attention/access-attention-api.service';
 import type { FinanceAttentionResponse } from '../../src/app/features/attention/finance-attention-api.service';
+import { verifyBlockedCoveragePagesAt320px } from './p07-08-coverage-blocked';
 import { startStaticServer } from './static-server';
 
 // P07-08 provider console matrix: the real production bundle and the real nine dictionaries, with contract-shaped
@@ -357,5 +358,18 @@ test.describe('P07-08 provider console navigation matrix', () => {
         expect(ledger.problems).toEqual([]);
       });
     }
+  }
+
+  for (const locale of locales) {
+    test(`blocked coverage exception and transfer review localization in ${locale} at 320px`, async ({ page }, info) => {
+      const dict = dictionary(locale);
+      await verifyBlockedCoveragePagesAt320px(
+        page,
+        dict,
+        locale,
+        server.origin,
+        locale === 'hi-IN' ? (name) => info.outputPath(name) : undefined,
+      );
+    });
   }
 });
