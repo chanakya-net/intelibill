@@ -277,9 +277,10 @@ describe('SaleCancellationDialogComponent', () => {
     c.reason = 'Duplicate sale';
     c.goodsConfirmed = c.cashConfirmed = true;
     expect(c.valid()).toBe(false);
-    expect(f.nativeElement.textContent).toContain('sales.cancellation.sourceCompletionOnly');
-    expect(f.nativeElement.textContent).toContain('ExternalRefundWorkflowRequired');
-    expect(f.nativeElement.textContent).toContain('CreditRestorationRequired');
+    const dialogText = document.querySelector('[role="dialog"]')?.textContent ?? '';
+    expect(dialogText).toContain('sales.cancellation.sourceCompletionOnly');
+    expect(dialogText).toContain('ExternalRefundWorkflowRequired');
+    expect(dialogText).toContain('CreditRestorationRequired');
     role.set('Staff');
     expect(c.canManage()).toBe(false);
   });

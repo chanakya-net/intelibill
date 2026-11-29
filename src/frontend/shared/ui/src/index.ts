@@ -11,6 +11,7 @@ export { IbShortcutRegistryService } from './shortcuts/ib-shortcut-registry.serv
 export { IbShortcutsDialogComponent } from './shortcuts/ib-shortcuts-dialog.component';
 export type { IbCommandItem, IbShortcutEntry, IbShortcutGroupView } from './shortcuts/ib-shortcut.models';
 
+export { IbAutocompleteComponent } from './kit/ib-autocomplete.component';
 export { IbButtonDirective } from './kit/ib-button.directive';
 export type { IbButtonSize, IbButtonVariant } from './kit/ib-button.directive';
 export { IbCardComponent } from './kit/ib-card.component';

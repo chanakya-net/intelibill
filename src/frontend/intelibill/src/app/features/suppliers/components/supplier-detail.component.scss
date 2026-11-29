@@ -31,24 +31,24 @@
   font-weight: 700;
 }
 
-:host ::ng-deep .supplier-detail-dialog .payment-form {
+.ledger-content ::ng-deep .payment-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem;
 }
 
-:host ::ng-deep .supplier-detail-dialog .payment-form > .payment-field--wide,
-:host ::ng-deep .supplier-detail-dialog .payment-form > .actions,
-:host ::ng-deep .supplier-detail-dialog .payment-form > .error-message,
-:host ::ng-deep .supplier-detail-dialog .payment-form > app-till-pending-actions,
-:host ::ng-deep .supplier-detail-dialog .payment-form > app-till-posting-fields,
-:host ::ng-deep .supplier-detail-dialog .payment-form > [role='alert'],
-:host ::ng-deep .supplier-detail-dialog .payment-form > [role='status'] {
+.ledger-content ::ng-deep .payment-form > .payment-field--wide,
+.ledger-content ::ng-deep .payment-form > .actions,
+.ledger-content ::ng-deep .payment-form > .error-message,
+.ledger-content ::ng-deep .payment-form > app-till-pending-actions,
+.ledger-content ::ng-deep .payment-form > app-till-posting-fields,
+.ledger-content ::ng-deep .payment-form > [role='alert'],
+.ledger-content ::ng-deep .payment-form > [role='status'] {
   grid-column: 1 / -1;
 }
 
 @media (max-width: 640px) {
-  :host ::ng-deep .supplier-detail-dialog .payment-form {
+  .ledger-content ::ng-deep .payment-form {
     grid-template-columns: 1fr;
   }
 }

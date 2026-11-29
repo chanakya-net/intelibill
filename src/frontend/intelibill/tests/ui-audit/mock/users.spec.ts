@@ -400,7 +400,7 @@ async function assertDialogFits(
   viewport: { readonly width: number; readonly height: number },
 ): Promise<void> {
   // The invite and membership overlays use the kit frame; the default store overlay keeps its own.
-  const fits = await dialog.locator('.ib-overlay__card, .overlay-card').evaluate((card) => {
+  const fits = await dialog.locator('.ib-modal, .ib-overlay__card, .overlay-card').evaluate((card) => {
     const box = card.getBoundingClientRect();
     return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
   });

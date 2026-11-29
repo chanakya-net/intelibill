@@ -11,8 +11,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideX } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
@@ -30,7 +30,7 @@ import { SupplierPaymentFormComponent } from './supplier-detail/supplier-payment
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslocoPipe,
-    LucideX,
+    IbDialogComponent,
     PendingFinancialOperationComponent,
     SupplierPaymentFormComponent,
   ],

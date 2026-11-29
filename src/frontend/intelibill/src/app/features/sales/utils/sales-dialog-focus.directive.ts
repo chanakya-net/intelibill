@@ -41,7 +41,7 @@ export class SalesDialogFocusDirective {
   @Input() set appSalesDialogFocus(visible: boolean) {
     if (visible && !this.isOpen) {
       const active = captureActiveElement(this.document);
-      if (active && !this.host.nativeElement.contains(active)) {
+      if (active && !this.containsActiveElement(active)) {
         this.opener = active;
       }
       this.isOpen = true;
@@ -85,7 +85,7 @@ export class SalesDialogFocusDirective {
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
         const active = captureActiveElement(this.document);
-        if (!this.isOpen && active && !this.host.nativeElement.contains(active)) {
+        if (!this.isOpen && active && !this.containsActiveElement(active)) {
           this.opener = active;
         }
       });
@@ -114,7 +114,23 @@ export class SalesDialogFocusDirective {
   }
 
   private dialogContainer(): HTMLElement | null {
-    return this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]');
+    const dialogs = this.document.querySelectorAll<HTMLElement>(
+      '.cdk-overlay-container [role="dialog"]',
+    );
+    if (dialogs.length > 0) {
+      return dialogs[dialogs.length - 1];
+    }
+    return (
+      this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]') ??
+      this.document.querySelector<HTMLElement>('[role="dialog"]')
+    );
+  }
+
+  private containsActiveElement(active: HTMLElement): boolean {
+    return (
+      this.host.nativeElement.contains(active) ||
+      !!this.dialogContainer()?.contains(active)
+    );
   }
 
   private focusInitialElement(): void {

@@ -1,49 +1,32 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'suppliers.paymentForm' | transloco"
+<ib-dialog
+  [open]="true"
+  size="md"
+  panelClass="make-payment-dialog"
+  [eyebrow]="'suppliers.title' | transloco"
+  [title]="'suppliers.makePayment' | transloco"
+  [subtitle]="'suppliers.makePaymentDescription' | transloco: { name: supplier.name }"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  [dismissible]="!isSubmitting()"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
-
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'suppliers.title' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ 'suppliers.makePayment' | transloco }}</h2>
-        <p class="ib-overlay__description">
-          {{ 'suppliers.makePaymentDescription' | transloco: { name: supplier.name } }}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
-        (click)="onClose()"
-      >
-        <svg lucideX [size]="18" />
-      </button>
-    </header>
-
-    @if (pendingPayment(); as pending) {
-      <app-pending-financial-operation
-        class="ib-overlay__form"
-        [intent]="pending"
-        [busy]="isSubmitting() || isCheckingPayment()"
-        [notice]="pendingNotice() ?? (serverError() || null)"
-        (checkStatus)="onCheckPendingPayment()"
-        (retry)="onRetryPendingPayment()"
-      />
-    }
-
-    <app-supplier-payment-form
-      [hidden]="!!pendingPayment()"
-      [targetId]="supplier.supplierId"
-      class="ib-overlay__form"
-      [submitting]="isSubmitting()"
-      [serverError]="serverError()"
-      (paymentSubmitted)="onPaymentSubmitted($event)"
-      (cancelled)="onClose()"
+  @if (pendingPayment(); as pending) {
+    <app-pending-financial-operation
+      [intent]="pending"
+      [busy]="isSubmitting() || isCheckingPayment()"
+      [notice]="pendingNotice() ?? (serverError() || null)"
+      (checkStatus)="onCheckPendingPayment()"
+      (retry)="onRetryPendingPayment()"
     />
-  </div>
-</section>
+  }
+
+  <app-supplier-payment-form
+    [hidden]="!!pendingPayment()"
+    [targetId]="supplier.supplierId"
+    [submitting]="isSubmitting()"
+    [serverError]="serverError()"
+    (paymentSubmitted)="onPaymentSubmitted($event)"
+    (cancelled)="onClose()"
+  />
+</ib-dialog>

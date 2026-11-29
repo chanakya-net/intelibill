@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { LucideDynamicIcon, type LucideIconData } from '@lucide/angular';
+import { BrnToggleGroup, BrnToggleGroupItem, type ToggleValue } from '@spartan-ng/brain/toggle-group';
 
 export interface IbSegmentedOption<T extends string = string> {
   value: T;
@@ -10,7 +11,7 @@ export interface IbSegmentedOption<T extends string = string> {
 @Component({
   selector: 'ib-segmented-control',
   standalone: true,
-  imports: [LucideDynamicIcon],
+  imports: [BrnToggleGroup, BrnToggleGroupItem, LucideDynamicIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ib-segmented-control.component.html',
 })
@@ -20,9 +21,9 @@ export class IbSegmentedControlComponent<T extends string = string> {
   readonly ariaLabel = input('');
   readonly valueChange = output<T>();
 
-  select(next: T): void {
-    if (next !== this.value()) {
-      this.valueChange.emit(next);
+  onValueChange(next: ToggleValue<T>): void {
+    if (typeof next === 'string' && next !== this.value()) {
+      this.valueChange.emit(next as T);
     }
   }
 }

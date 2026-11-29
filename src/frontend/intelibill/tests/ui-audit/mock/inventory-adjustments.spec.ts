@@ -62,7 +62,7 @@ test.describe('inventory-adjustments', () => {
     await openAdjustments(page, createScenario());
     await page.getByTestId('new-adjustment-action').click();
 
-    const dialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
+    const dialog = page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]');
     await expect(dialog).toBeVisible();
     await assertOverlayFits(dialog);
 
@@ -88,7 +88,7 @@ test.describe('inventory-adjustments', () => {
     await openAdjustments(page, scenario);
     await submitAdjustment(page, scenario.inventory[0].itemName);
 
-    const adjustmentDialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
+    const adjustmentDialog = page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]');
     await expect(adjustmentDialog.getByTestId('submit-adjustment-action')).toBeDisabled();
     await expect(adjustmentDialog.getByTestId('cancel-adjustment-action')).toBeDisabled();
     await completePendingAdjustment(scenario);
@@ -106,7 +106,7 @@ test.describe('inventory-adjustments', () => {
     scenario.void = 'pending';
     await openVoidDialog(page);
     const voidDialog = page.getByTestId('void-adjustment-dialog');
-    await assertOverlayFits(page.locator('.void-adjustment-dialog'));
+    await assertOverlayFits(page.locator('.cdk-overlay-pane.void-adjustment-dialog .ib-modal'));
     await assertNoDocumentOverflow(page);
     await voidDialog.locator('textarea').fill('   ');
     await voidDialog.locator('textarea').blur();
@@ -237,7 +237,7 @@ async function fulfillVoid(route: Route, scenario: Scenario, body: Record<string
 
 async function submitAdjustment(page: Page, itemName: string): Promise<void> {
   await page.getByTestId('new-adjustment-action').click();
-  const dialog = page.locator('app-adjustment-row-form .ib-modal[role="dialog"]');
+  const dialog = page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]');
   await dialog.locator('#adjustment-batch').click();
   await dialog.locator('.batch-autocomplete__menu:visible').getByText(itemName, { exact: true }).click();
   await dialog.locator('select#adjustment-direction').selectOption('Increase');
@@ -273,7 +273,7 @@ async function withMatrixPage(
     await openAdjustments(page, scenario, locale);
     await assertResponsiveLedger(page);
     await page.getByTestId('new-adjustment-action').click();
-    await assertOverlayFits(page.locator('app-adjustment-row-form .ib-modal[role="dialog"]'));
+    await assertOverlayFits(page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]'));
   } finally {
     assertNoUnexpectedBrowserFailures(filterDeclaredFailures(collector.failures, scenario));
     collector.dispose();

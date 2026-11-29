@@ -125,7 +125,7 @@ test.describe('live local API smoke', () => {
     await expect(row).toBeVisible();
     await row.locator('.p-button:has(.pi-pencil)').click();
 
-    const editDialog = page.locator('app-edit-item-overlay .p-dialog:visible');
+    const editDialog = page.locator('.cdk-overlay-pane.edit-item-dialog .ib-modal:visible');
     await expect(editDialog).toBeVisible();
     await editDialog.locator('#edit-product-name').fill(editedName);
     const updateResponse = page.waitForResponse(
@@ -190,7 +190,7 @@ async function openAddDialog(
   page: import('@playwright/test').Page,
 ): Promise<import('@playwright/test').Locator> {
   await page.locator('.inventory-header .p-button').first().click();
-  const dialog = page.locator('app-add-product-overlay .p-dialog:visible');
+  const dialog = page.locator('.cdk-overlay-pane.add-product-dialog .ib-modal:visible');
   await expect(dialog).toBeVisible();
   return dialog;
 }

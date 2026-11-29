@@ -18,9 +18,9 @@ const ROLE_PROFILES = [
   { role: 'Staff', offlineEnabled: false, profileLabels: [], absentLabels: ['Add Shop', 'Manage Shop', 'Discounts', 'Bank Accounts'] },
 ] as const;
 const OVERLAYS = [
-  { actionIndex: 4, root: 'app-create-shop-overlay .ib-modal[role="dialog"]' },
-  { actionIndex: 5, root: 'app-manage-shop-overlay .ib-modal[role="dialog"]' },
-  { actionIndex: 3, root: 'app-change-password-overlay .ib-modal[role="dialog"]' },
+  { actionIndex: 4, root: '.cdk-overlay-pane.create-shop-dialog .ib-modal' },
+  { actionIndex: 5, root: '.cdk-overlay-pane.manage-shop-dialog .ib-modal' },
+  { actionIndex: 3, root: '.cdk-overlay-pane.change-password-dialog .ib-modal' },
 ] as const;
 type OverlayForm = 'none' | 'create' | 'password';
 
@@ -134,15 +134,15 @@ test.describe('shell', () => {
       createShellScenario({ role: 'Owner', apiStates: { shopDetails: 'loading' } }),
       async (page) => {
         const drawerZIndex = await openMobileOverlay(page, 5);
-        await assertOverlayFit(page, 'app-manage-shop-overlay .ib-modal[role="dialog"]', drawerZIndex);
-        await expect(page.locator('app-manage-shop-overlay .ib-modal__busy')).toBeVisible();
+        await assertOverlayFit(page, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', drawerZIndex);
+        await expect(page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal__busy')).toBeVisible();
       },
     );
 
     for (const errorCase of [
-      overlayError(5, 'app-manage-shop-overlay .ib-modal[role="dialog"]', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
-      overlayError(4, 'app-create-shop-overlay .ib-modal[role="dialog"]', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
-      overlayError(3, 'app-change-password-overlay .ib-modal[role="dialog"]', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
+      overlayError(5, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
+      overlayError(4, '.cdk-overlay-pane.create-shop-dialog .ib-modal', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
+      overlayError(3, '.cdk-overlay-pane.change-password-dialog .ib-modal', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
     ]) {
       await withShellPage(
         chromium,
@@ -325,7 +325,7 @@ async function assertOverlayFit(page: Page, rootSelector: string, coveredZIndex:
       top: box.top,
       bottom: box.bottom,
       rootZIndex: Number.parseInt(
-        getComputedStyle(element.closest<HTMLElement>('.ib-modal-backdrop') ?? element).zIndex,
+        getComputedStyle(element.closest<HTMLElement>('.cdk-overlay-container, .ib-modal-backdrop') ?? element).zIndex,
         10,
       ),
       scrollOverflow: scrollBody ? getComputedStyle(scrollBody).overflowY : '',
@@ -370,13 +370,13 @@ async function submitOverlayForm(page: Page, form: OverlayForm): Promise<void> {
     await page.locator('#shop-city').fill('Bengaluru');
     await page.locator('#shop-state').fill('Karnataka');
     await page.locator('#shop-pincode').fill('560001');
-    await page.locator('app-create-shop-overlay button[type="submit"]').click();
+    await page.locator('.cdk-overlay-pane.create-shop-dialog button[type="submit"]').click();
     return;
   }
   await page.locator('#current-password').fill('CurrentPassword1!');
   await page.locator('#new-password').fill('NewPassword1!');
   await page.locator('#confirm-new-password').fill('NewPassword1!');
-  await page.locator('app-change-password-overlay button[type="submit"]').click();
+  await page.locator('.cdk-overlay-pane.change-password-dialog button[type="submit"]').click();
 }
 
 function overlayError(actionIndex: number, root: string, method: string, path: string, status: number, title: string, form: OverlayForm) {

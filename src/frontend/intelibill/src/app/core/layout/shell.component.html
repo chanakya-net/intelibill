@@ -101,53 +101,63 @@
             </button>
           }
 
-          <div class="shell-shop" #shopMenuRoot>
+          <div class="shell-shop">
             @if (activeShopLabel(); as activeShopCaption) {
-              <button
-                type="button"
-                class="active-shop-trigger"
-                [attr.aria-expanded]="isShopMenuOpen()"
-                aria-haspopup="menu"
-                [attr.aria-label]="'shell.switchActiveShop' | transloco"
-                (click)="onToggleShopMenu()"
+              <brn-popover
+                align="end"
+                [sideOffset]="6"
+                [role]="null"
+                [attachTo]="shopTrigger"
+                [state]="isShopMenuOpen() ? 'open' : 'closed'"
+                (stateChanged)="onShopMenuStateChanged($event)"
+                (closed)="onShopMenuClosed()"
               >
-                <svg lucideStore [size]="16" class="shrink-0" />
-                <span class="active-shop-caption">{{ activeShopCaption }}</span>
-                <svg lucideChevronDown [size]="15" class="shrink-0" />
-              </button>
-            }
-
-            @if (isShopMenuOpen()) {
-              <div
-                class="shop-menu"
-                role="menu"
-                [attr.aria-label]="'shell.availableShops' | transloco"
-              >
-                @for (shop of shops(); track shop.shopId) {
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="shop-menu-item"
-                    [class.is-current]="shop.shopId === activeShopId()"
-                    (click)="onSelectShop(shop.shopId)"
-                  >
-                    <span class="shop-menu-item-label">
-                      {{ shop.shopName }}{{
-                        !isShopDataRestricted() && shopDetailsById()[shop.shopId]?.pincode?.trim()
-                          ? ' - ' + shopDetailsById()[shop.shopId]?.pincode?.trim()
-                          : ''
-                      }}
-                    </span>
-                    @if (shop.shopId === activeShopId()) {
-                      <span class="shop-menu-item-status">{{ 'shell.active' | transloco }}</span>
-                    }
-                  </button>
-                }
-                <div class="shop-menu-divider"></div>
-                <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenShopSetup()">
-                  {{ 'shopSetup.title' | transloco }}
+                <button
+                  #shopTrigger
+                  brnPopoverTrigger
+                  type="button"
+                  class="active-shop-trigger"
+                  aria-haspopup="menu"
+                  [attr.aria-label]="'shell.switchActiveShop' | transloco"
+                >
+                  <svg lucideStore [size]="16" class="shrink-0" />
+                  <span class="active-shop-caption">{{ activeShopCaption }}</span>
+                  <svg lucideChevronDown [size]="15" class="shrink-0" />
                 </button>
-              </div>
+
+                <ng-template brnPopoverContent class="ib-popover-pane">
+                  <div
+                    class="shop-menu"
+                    role="menu"
+                    [attr.aria-label]="'shell.availableShops' | transloco"
+                  >
+                    @for (shop of shops(); track shop.shopId) {
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="shop-menu-item"
+                        [class.is-current]="shop.shopId === activeShopId()"
+                        (click)="onSelectShop(shop.shopId)"
+                      >
+                        <span class="shop-menu-item-label">
+                          {{ shop.shopName }}{{
+                            !isShopDataRestricted() && shopDetailsById()[shop.shopId]?.pincode?.trim()
+                              ? ' - ' + shopDetailsById()[shop.shopId]?.pincode?.trim()
+                              : ''
+                          }}
+                        </span>
+                        @if (shop.shopId === activeShopId()) {
+                          <span class="shop-menu-item-status">{{ 'shell.active' | transloco }}</span>
+                        }
+                      </button>
+                    }
+                    <div class="shop-menu-divider"></div>
+                    <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenShopSetup()">
+                      {{ 'shopSetup.title' | transloco }}
+                    </button>
+                  </div>
+                </ng-template>
+              </brn-popover>
             }
           </div>
 

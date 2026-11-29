@@ -1,24 +1,23 @@
-@if (open()) {
-  <div class="ib-modal-backdrop" (click)="onBackdropClick($event)">
-    <div
-      class="ib-modal"
-      [class.ib-modal--sm]="size() === 'sm'"
-      [class.ib-modal--lg]="size() === 'lg'"
-      [class.ib-modal--xl]="size() === 'xl'"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-labelledby]="titleId"
-      cdkTrapFocus
-      [cdkTrapFocusAutoCapture]="true"
-    >
+<brn-dialog
+  [state]="open() ? 'open' : 'closed'"
+  [role]="role()"
+  [disableClose]="!dismissible() || busy()"
+  [closeOnOutsidePointerEvents]="dismissible() && !busy()"
+  [restoreFocus]="true"
+  autoFocus="first-tabbable"
+  (closed)="onDialogClosed()"
+>
+  <brn-dialog-overlay [class]="overlayBackdropClass()" />
+  <ng-template brnDialogContent [class]="overlayPaneClass()">
+    <div [class]="modalClass()">
       <header class="ib-modal__header">
         <div>
           @if (eyebrow()) {
             <p class="ib-eyebrow">{{ eyebrow() }}</p>
           }
-          <h2 [id]="titleId" class="ib-modal__title">{{ title() }}</h2>
+          <h2 brnDialogTitle class="ib-modal__title">{{ title() }}</h2>
           @if (subtitle()) {
-            <p class="ib-modal__subtitle">{{ subtitle() }}</p>
+            <p brnDialogDescription class="ib-modal__subtitle">{{ subtitle() }}</p>
           }
         </div>
         @if (dismissible()) {
@@ -50,5 +49,5 @@
         </div>
       }
     </div>
-  </div>
-}
+  </ng-template>
+</brn-dialog>

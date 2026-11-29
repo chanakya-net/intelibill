@@ -31,7 +31,7 @@ describe('DiscountsDisableDialogComponent', () => {
     component.errorKey = 'discounts.errors.disableFailed';
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull();
   });
 
   it('forwards hide attempts when dismissal is unlocked', () => {

@@ -30,37 +30,45 @@
         <p class="ib-eyebrow hsn-picker-label">{{ 'hsn.suggestion' | transloco }}</p>
 
         <div class="hsn-picker-input">
-          <input
-            type="text"
-            class="ib-input"
-            list="batch-hsn-options"
-            [(ngModel)]="state.pickerHsnCode"
-            [ngModelOptions]="{ standalone: true }"
-            [placeholder]="'hsn.hsnCode' | transloco"
-            (input)="onHsnInput($event)"
-          />
-          <datalist id="batch-hsn-options">
-            @for (option of state.pickerHsnOptions(); track option) {
-              <option [value]="option"></option>
-            }
-          </datalist>
+          <ib-autocomplete
+            listId="batch-hsn-options"
+            [options]="state.pickerHsnOptions()"
+            [value]="state.pickerHsnCode"
+            [filterLocally]="false"
+            [ariaLabel]="'hsn.hsnCode' | transloco"
+            (selected)="state.pickerHsnCode = $event"
+          >
+            <input
+              type="text"
+              class="ib-input"
+              autocomplete="off"
+              [(ngModel)]="state.pickerHsnCode"
+              [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'hsn.hsnCode' | transloco"
+              (input)="onHsnInput($event)"
+            />
+          </ib-autocomplete>
         </div>
 
         <div class="hsn-picker-input">
-          <input
-            type="text"
-            class="ib-input"
-            list="batch-tax-options"
-            [(ngModel)]="state.pickerTaxRate"
-            [ngModelOptions]="{ standalone: true }"
-            [placeholder]="'inventory.taxRatePercent' | transloco"
-            (input)="onTaxInput($event)"
-          />
-          <datalist id="batch-tax-options">
-            @for (option of state.pickerTaxOptions(); track option) {
-              <option [value]="option"></option>
-            }
-          </datalist>
+          <ib-autocomplete
+            listId="batch-tax-options"
+            [options]="state.pickerTaxOptions()"
+            [value]="state.pickerTaxRate"
+            [filterLocally]="false"
+            [ariaLabel]="'inventory.taxRatePercent' | transloco"
+            (selected)="state.pickerTaxRate = $event"
+          >
+            <input
+              type="text"
+              class="ib-input"
+              autocomplete="off"
+              [(ngModel)]="state.pickerTaxRate"
+              [ngModelOptions]="{ standalone: true }"
+              [placeholder]="'inventory.taxRatePercent' | transloco"
+              (input)="onTaxInput($event)"
+            />
+          </ib-autocomplete>
         </div>
 
         <button

@@ -14,6 +14,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbButtonDirective } from '@intelibill/ui';
 import { LucideMinus, LucidePlus } from '@lucide/angular';
+import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 
 import { InventoryInboundDraftRow } from '../../../../core/storage/inventory-draft-indexeddb.service';
 import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from '../barcode-field.component';
@@ -24,6 +25,9 @@ import { BatchRowFormStateService } from '../../services/batch-row-form-state.se
   selector: 'app-batch-row-form',
   standalone: true,
   imports: [
+    BrnCollapsible,
+    BrnCollapsibleContent,
+    BrnCollapsibleTrigger,
     FormsModule,
     ReactiveFormsModule,
     IbButtonDirective,
@@ -61,6 +65,10 @@ export class BatchRowFormComponent {
     this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.cdr.markForCheck();
     });
+  }
+
+  onOptionalDetailsExpandedChange(expanded: boolean): void {
+    this.optionalDetailsExpanded.set(expanded);
   }
 
   toggleOptionalDetails(): void {

@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",
-    "@angular/aria": "^22.3.0",
     "@angular/cdk": "^22.3.0",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
@@ -47,6 +46,7 @@
     "@ngrx/entity": "^22.0.1",
     "@ngrx/store": "^22.0.1",
     "@ngrx/store-devtools": "^22.0.1",
+    "@spartan-ng/brain": "^1.11.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",

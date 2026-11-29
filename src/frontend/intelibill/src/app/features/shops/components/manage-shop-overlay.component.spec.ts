@@ -306,11 +306,11 @@ describe('ManageShopOverlayComponent', () => {
       ...baseDetails(),
       taxProfile: { legalName: null, stateCode: null, taxRegime: 'NotDeclared', invoiceSeriesCode: 'A', eInvoiceStatus: 'NotAttested', eInvoiceAttestedAt: null },
     });
-    const { fixture } = setup();
+    setup();
 
-    expect(fixture.nativeElement.querySelector('app-shop-tax-profile-form .tax-profile-warning')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] app-shop-tax-profile-form .tax-profile-warning')).not.toBeNull();
     // The GSTIN is edited with the tax profile, where it is checked against the state.
-    expect(fixture.nativeElement.querySelector('app-shop-basic-info-form #shop-gst')).toBeNull();
+    expect(document.querySelector('[role="dialog"] app-shop-basic-info-form #shop-gst')).toBeNull();
   });
 
   function restrictedAccess(shopId: string, overrides: Partial<NonNullable<ShopDetailsDto['setupAccess']>>) {
@@ -336,7 +336,7 @@ describe('ManageShopOverlayComponent', () => {
     selectManagedShop(component, 'shop-2');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('app-shop-tax-profile-form')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] app-shop-tax-profile-form')).not.toBeNull();
     expect(component.canEditTax()).toBe(false);
     dispatch.mockClear();
     component.onSaveTaxProfile({ stateCode: '29', taxRegime: 'Regular', eInvoiceStatus: 'NotAttested' } as never);
@@ -347,9 +347,9 @@ describe('ManageShopOverlayComponent', () => {
     selectedDetailsSignal.set({ ...baseDetails(), setupAccess: restrictedAccess('shop-1', {
       status: 'TradingRestricted', enforced: true, writableProfileFields: ['name', 'contactPerson', 'mobileNumber'],
       canPrepareTax: false, canSavePreferences: false, canEditOperatingSettings: false, hasOperatingAccess: false }) });
-    const { fixture } = setup();
+    setup();
 
-    expect(fixture.nativeElement.querySelector('app-shop-tax-profile-form')).toBeNull();
+    expect(document.querySelector('[role="dialog"] app-shop-tax-profile-form')).toBeNull();
   });
 
   it.each(['app-expiry-policy-form', 'app-shop-till-settings'])('reports a licence refusal from %s for its shop', (selector) => {
@@ -404,13 +404,13 @@ describe('ManageShopOverlayComponent', () => {
     component.onShopSelectionChange();
     component.activeStep.set(3);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#offline-device-label')).toBeNull();
+    expect(document.querySelector('[role="dialog"] #offline-device-label')).toBeNull();
     component.form.controls.shopId.setValue('shop-2');
     component.onShopSelectionChange();
     component.activeStep.set(3);
     canReachApiSignal.set(false);
     fixture.detectChanges();
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button.save-button')) as HTMLButtonElement[];
+    const buttons = Array.from(document.querySelectorAll('[role="dialog"] button.save-button')) as HTMLButtonElement[];
     const enableButton = buttons.find((button) => (button.textContent ?? '').toLowerCase().includes('enable'));
     expect(enableButton?.disabled).toBe(true);
   });
@@ -439,7 +439,7 @@ describe('ManageShopOverlayComponent', () => {
       lastOfflinePermit: null,
     });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.offline-permit-row')).toBeNull();
+    expect(document.querySelector('[role="dialog"] .offline-permit-row')).toBeNull();
 
     // Anchored lease without a permit: shows not-received hint.
     component.offlineDeviceSettings.set({
@@ -455,7 +455,7 @@ describe('ManageShopOverlayComponent', () => {
       lastOfflinePermit: null,
     });
     fixture.detectChanges();
-    const hintRow = fixture.nativeElement.querySelector('.offline-permit-row') as HTMLElement | null;
+    const hintRow = document.querySelector('[role="dialog"] .offline-permit-row') as HTMLElement | null;
     expect(hintRow?.textContent).toContain('offlineSalesDevice.permit.notReceived');
 
     // Anchored lease with matching permit: shows exact IST deadline (and never the limiting reason).
@@ -481,7 +481,7 @@ describe('ManageShopOverlayComponent', () => {
       },
     });
     fixture.detectChanges();
-    const deadlineRow = fixture.nativeElement.querySelector('.offline-permit-row') as HTMLElement | null;
+    const deadlineRow = document.querySelector('[role="dialog"] .offline-permit-row') as HTMLElement | null;
     expect(deadlineRow?.textContent).toContain('IST');
     expect(deadlineRow?.textContent).not.toContain('AuthorityFreshness');
 
@@ -489,8 +489,8 @@ describe('ManageShopOverlayComponent', () => {
       component.offlineDeviceSettings.update(current => ({ ...current!, permitRefreshNotice: notice,
         permitAuthorityVerifiedAt: '2026-11-22T11:58:20.000000Z' }));
       fixture.detectChanges();
-      expect(fixture.nativeElement.textContent).toContain('offlineSalesDevice.permit.' + notice);
-      expect(fixture.nativeElement.querySelector('.offline-authority-row')?.textContent).toContain('IST');
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('offlineSalesDevice.permit.' + notice);
+      expect(document.querySelector('[role="dialog"] .offline-authority-row')?.textContent).toContain('IST');
     }
     const context = TestBed.inject(ShopContextService);
     vi.spyOn(context, 'scope').mockReturnValue({ shopId: 'shop-1', userId: 'user-1', epoch: 1 });

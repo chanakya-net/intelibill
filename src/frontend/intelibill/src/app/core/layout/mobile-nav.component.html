@@ -45,30 +45,30 @@
   </button>
 </nav>
 
-@if (isDrawerVisible()) {
-  <div class="ib-mobile-backdrop" (click)="onBackdropClick($event)">
-    <div
-      class="mobile-nav-drawer"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="'shell.mainNavigation' | transloco"
-      cdkTrapFocus
-      [cdkTrapFocusAutoCapture]="true"
-      (keydown.escape)="onDrawerVisibleChange(false)"
-    >
+<brn-sheet
+  side="left"
+  [state]="isDrawerVisible() ? 'open' : 'closed'"
+  [aria-label]="'shell.mainNavigation' | transloco"
+  [restoreFocus]="false"
+  autoFocus="first-tabbable"
+  (closed)="onSheetClosed()"
+>
+  <brn-sheet-overlay class="ib-modal-backdrop" />
+  <ng-template brnSheetContent class="ib-sheet-pane">
+    <div class="mobile-nav-drawer">
       <header class="mobile-nav-drawer__header">
         <div class="mobile-nav-drawer__user">
           <span class="mobile-nav-drawer__avatar" aria-hidden="true">{{ profileInitials() }}</span>
           <div class="min-w-0">
-            <strong class="block truncate text-sm">{{ profileDisplayName() }}</strong>
-            <span class="block text-xs" style="color: var(--ib-muted)">{{ 'shell.appName' | transloco }}</span>
+            <strong brnSheetTitle class="block truncate text-sm">{{ profileDisplayName() }}</strong>
+            <span class="block text-xs mobile-nav-drawer__brand">{{ 'shell.appName' | transloco }}</span>
           </div>
         </div>
         <button
+          brnSheetClose
           type="button"
           class="ib-btn ib-btn--ghost ib-btn--icon"
           [attr.aria-label]="'shell.close' | transloco"
-          (click)="onDrawerVisibleChange(false)"
         >
           <svg lucideX [size]="20" />
         </button>
@@ -132,5 +132,5 @@
         }
       </div>
     </div>
-  </div>
-}
+  </ng-template>
+</brn-sheet>

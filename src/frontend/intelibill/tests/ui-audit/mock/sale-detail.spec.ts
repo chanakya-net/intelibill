@@ -64,7 +64,7 @@ test.describe('sale-detail', () => {
       await installScenario(page, state);
       await visitSales(page);
       await page.locator('.receipt-btn').click();
-      const detail = page.locator('.sale-detail-dialog .ib-modal[role="dialog"]:visible');
+      const detail = page.locator('.cdk-overlay-pane.sale-detail-dialog .ib-modal:visible');
       await expect(detail.getByRole('status')).toContainText('Loading');
       await expect(detail).toContainText('RET-LONG-0000000001');
       await expect(detail.getByRole('button', { name: 'Return items' })).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('sale-detail', () => {
       await installScenario(page, state);
       const detail = await openDetail(page);
       await detail.getByRole('button', { name: 'Return items' }).click();
-      const preview = page.locator('.return-preview-dialog .ib-modal[role="dialog"]:visible');
+      const preview = page.locator('.cdk-overlay-pane.return-preview-dialog .ib-modal:visible');
       await expect(preview).toBeVisible();
 
       const firstLine = preview.locator('.return-preview-line').first();
@@ -143,7 +143,7 @@ test.describe('sale-detail', () => {
         await expect(detailFinalAction).toBeInViewport();
 
         await detail.locator('.sale-detail-actions button').first().click();
-        const preview = page.locator('.return-preview-dialog .ib-modal[role="dialog"]:visible');
+        const preview = page.locator('.cdk-overlay-pane.return-preview-dialog .ib-modal:visible');
         await assertOverlayFits(preview, viewport);
         await expect(preview.locator('.ib-modal__body')).toHaveCSS('overflow-y', 'auto');
         await expect(preview.locator('.return-preview-lines-card')).toHaveCSS('overflow-x', 'auto');
@@ -175,7 +175,7 @@ async function visitSales(page: Page): Promise<void> {
 async function openDetail(page: Page): Promise<Locator> {
   await visitSales(page);
   await page.locator('.receipt-btn').click();
-  const detail = page.locator('.sale-detail-dialog .ib-modal[role="dialog"]:visible');
+  const detail = page.locator('.cdk-overlay-pane.sale-detail-dialog .ib-modal:visible');
   await expect(detail.locator('.sale-detail-shell')).toBeVisible();
   return detail;
 }

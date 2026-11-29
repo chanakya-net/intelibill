@@ -1,9 +1,10 @@
 <ib-dialog
-  class="sale-detail-dialog"
   [open]="visible"
   [title]="'sales.detail.title' | transloco"
   [closeLabel]="'sales.invoice.close' | transloco"
-  size="xl"
+  size="full"
+  [flushBody]="true"
+  panelClass="sale-detail-dialog"
   [showFooter]="false"
   (closed)="onClose()"
 >

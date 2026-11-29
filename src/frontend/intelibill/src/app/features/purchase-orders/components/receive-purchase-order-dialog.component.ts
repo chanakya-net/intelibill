@@ -2,7 +2,7 @@ import { DefinitionAccessNoticeComponent } from '../../billing/status/definition
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -71,6 +71,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private readonly drafts = inject(ReceivingDraftService);
   private readonly context = inject(ShopContextService);
   private readonly facade = inject(PurchaseOrdersFacade);
+  private readonly document = inject(DOCUMENT);
   protected readonly access = inject(OperatingAccessHintService);
   protected readonly status = signal<'editing' | 'sending' | 'unknown' | 'confirmed'>('editing');
   protected readonly localizedError = signal<LocalizedError | undefined>(undefined);
@@ -98,7 +99,18 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private readonly revisions = new Map<string, number>();
   private handlingResult = '';
 
+  private readonly onDocumentEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !this.visible) return;
+    const panes = this.document.querySelectorAll('.cdk-overlay-pane.ib-modal-pane');
+    const topPane = panes[panes.length - 1];
+    if (topPane && !topPane.classList.contains('receive-purchase-order-dialog')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void this.hide();
+  };
+
   constructor() {
+    this.document.addEventListener('keydown', this.onDocumentEscape, true);
     effect(() => {
       const correlation = this.correlation;
       if (!correlation) return;
@@ -164,6 +176,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   }
 
   ngOnDestroy(): void {
+    this.document.removeEventListener('keydown', this.onDocumentEscape, true);
     void this.flush();
     this.generation++;
     this.valueChanges?.unsubscribe();

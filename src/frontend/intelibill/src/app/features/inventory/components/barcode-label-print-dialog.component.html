@@ -5,6 +5,7 @@
   [subtitle]="'inventory.barcodeLabels.subtitle' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="lg"
+  panelClass="barcode-label-print-dialog"
   (closed)="onVisibleChange(false)"
 >
   @if (rows().length === 0) {

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { IbAutocompleteComponent, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck } from '@lucide/angular';
 import { filter, take } from 'rxjs/operators';
@@ -35,6 +35,7 @@ import { ExpensesFacade } from '../state/expenses.facade';
   selector: 'app-correct-expense-overlay',
   standalone: true,
   imports: [
+    IbAutocompleteComponent,
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
@@ -70,6 +71,9 @@ export class CorrectExpenseOverlayComponent implements OnInit {
     this.categories().filter(
       (category) => category.name.trim().toLowerCase() !== 'supplier payments',
     ),
+  );
+  readonly selectableCategoryNames = computed(() =>
+    this.selectableCategories().map((category) => category.name),
   );
   readonly isSubmitting = toSignal(this.expensesFacade.submitting$, {
     initialValue: false,

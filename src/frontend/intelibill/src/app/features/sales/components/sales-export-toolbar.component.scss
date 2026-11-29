@@ -14,15 +14,12 @@
 }
 
 .sales-export-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.3rem);
-  z-index: 40;
   min-width: 12rem;
   padding: 0.25rem;
   border: 1px solid var(--ib-border-strong);
   border-radius: var(--ib-radius-md);
   background: var(--ib-surface);
+  color: var(--ib-ink);
   box-shadow: var(--ib-shadow-overlay);
 }
 

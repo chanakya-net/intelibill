@@ -5,6 +5,7 @@
   [subtitle]="canSeeDetails() ? batch.itemName + ' · ' + batch.batchNumber : ''"
   [closeLabel]="'common.close' | transloco"
   size="lg"
+  panelClass="batch-disposition-dialog"
   (closed)="closed.emit()"
 >
   <div class="disposition-content">

@@ -94,13 +94,13 @@ describe('CorrectExpenseOverlayComponent', () => {
     if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
     fixture.detectChanges();
     for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','correct-paid-to-error'],['amount','input[formcontrolname="amount"]','correct-amount-error']]) {
-      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      const input = document.querySelector(`[role="dialog"] ${selector}`) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
       expect(ids).toHaveLength(mode === 'both' ? 2 : 1);
       if (mode !== 'server') expect(ids).toContain(localId);
       if (mode !== 'local') expect(ids).toContain('correct-expense-overlay-' + field + '-error');
-      expect(ids.every(id => fixture.nativeElement.querySelector('#' + id))).toBe(true);
+      expect(ids.every(id => document.querySelector('#' + id))).toBe(true);
     }
   });
 
@@ -109,10 +109,10 @@ describe('CorrectExpenseOverlayComponent', () => {
     fixture.componentInstance.originalExpense = originalExpense; fixture.componentInstance.expenseId = 'exp-1';
     localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input[data-testid="expense-date"]') as HTMLInputElement;
+    const input = document.querySelector('[role="dialog"] input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('correct-expense-overlay-expenseDate-error');
-    expect(fixture.nativeElement.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
+    expect(document.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
   });
 
   it('preserves supplier settlement provenance as read-only', () => {
@@ -125,9 +125,9 @@ describe('CorrectExpenseOverlayComponent', () => {
       supplierLedgerEntryId: 'ledger-1',
     };
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-testid="expense-treatment"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"] [data-testid="expense-treatment"]')).toBeNull();
     expect(
-      fixture.nativeElement.querySelector('[data-testid="settlement-provenance"]'),
+      document.querySelector('[role="dialog"] [data-testid="settlement-provenance"]'),
     ).not.toBeNull();
     fixture.detectChanges();
     component.onSubmit();
@@ -268,24 +268,31 @@ describe('CorrectExpenseOverlayComponent', () => {
     expect(names).toEqual(['Rent']);
   });
 
-  it('allows entering a new category from the category select', () => {
+  it('allows entering a new category from the category select', async () => {
     const fixture = TestBed.createComponent(CorrectExpenseOverlayComponent);
     const component = fixture.componentInstance;
     component.expenseId = 'exp-1';
     component.originalExpense = originalExpense;
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    const categoryInput = fixture.nativeElement.querySelector(
-      'input[formcontrolname="categoryName"]',
+    const categoryInput = document.querySelector(
+      '[role="dialog"] input[formcontrolname="categoryName"]',
     ) as HTMLInputElement | null;
-    const datalist = fixture.nativeElement.querySelector(
-      `datalist#${categoryInput?.getAttribute('list')}`,
-    ) as HTMLDataListElement | null;
 
     expect(categoryInput).not.toBeNull();
     expect(categoryInput?.readOnly).toBe(false);
-    expect(datalist).not.toBeNull();
-    expect(Array.from(datalist!.querySelectorAll('option')).map((o) => o.value)).toEqual(['Rent']);
+
+    categoryInput!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const listbox = document.querySelector('#correct-expense-category-options') as HTMLElement | null;
+    expect(listbox).not.toBeNull();
+    expect(
+      Array.from(listbox!.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
+    ).toEqual(['Rent']);
+    fixture.destroy();
   });
 
   it('emits closeRequested on onClose when not submitting', () => {

@@ -52,7 +52,7 @@ describe('MobileNavComponent', () => {
     });
   });
 
-  it('opens the drawer from the menu trigger', () => {
+  it('opens the drawer from the menu trigger', async () => {
     const fixture = TestBed.createComponent(MobileNavComponent);
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('navGroups', navGroups);
@@ -63,12 +63,14 @@ describe('MobileNavComponent', () => {
     const trigger = fixture.nativeElement.querySelector('.mobile-menu-trigger') as HTMLButtonElement;
     trigger.click();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(component.isDrawerVisible()).toBe(true);
-    expect(fixture.nativeElement.querySelector('.mobile-nav-drawer')).toBeTruthy();
+    expect(document.querySelector('.mobile-nav-drawer')).toBeTruthy();
+    fixture.destroy();
   });
 
-  it('runs profile actions and closes the drawer', () => {
+  it('runs profile actions and closes the drawer', async () => {
     const fixture = TestBed.createComponent(MobileNavComponent);
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('navGroups', navGroups);
@@ -77,13 +79,15 @@ describe('MobileNavComponent', () => {
 
     component.onDrawerVisibleChange(true);
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    const actionButton = fixture.nativeElement.querySelector('button.mobile-nav-drawer__link') as HTMLButtonElement;
+    const actionButton = document.querySelector('button.mobile-nav-drawer__link') as HTMLButtonElement;
     actionButton.click();
     fixture.detectChanges();
 
     expect(signOutSpy).toHaveBeenCalledTimes(1);
     expect(component.isDrawerVisible()).toBe(false);
+    fixture.destroy();
   });
 
   it('closes after any navigation and returns focus to the trigger once hidden', async () => {

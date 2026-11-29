@@ -5,7 +5,7 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 | Package | Path | Contents |
 |---|---|---|
 | `@intelibill/api` | `api/` | API contract types and small pure helpers shared by both apps |
-| `@intelibill/ui` | `ui/` | Bazaar Ledger (Palette A5) design tokens, Light/Dark theme and shortcut services, standalone UI kit primitives, global stylesheets, self-hosted fonts |
+| `@intelibill/ui` | `ui/` | Bazaar Ledger Helm (Palette A5) UI kit over Spartan/UI (`@spartan-ng/brain` 1.11) + `@angular/cdk` 22.3 + Tailwind CSS 4.3, design tokens, Light/Dark themes, keyboard shortcuts, global stylesheets, self-hosted fonts |
 
 ## Exports
 
@@ -20,7 +20,7 @@ Two private Bun workspace packages consumed by both Angular apps: the merchant w
 
 | Import | File | Provides |
 |---|---|---|
-| `@intelibill/ui` | `ui/src/index.ts` | **Core**: `FormSectionStylesComponent`, `formatZonedInstant`, `ZonedInstantComponent`. **Theme**: `IB_THEME_STORAGE_KEY`, `IbThemeService`, `IbThemeToggleComponent`. **Shortcuts**: `IbShortcutRegistryService`, `IbKbdComponent`, `IbCommandPaletteComponent`, `IbShortcutsDialogComponent`. **UI kit**: `IbButtonDirective`, `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`, `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbDialogComponent`, `IbConfirmService`, `IbConfirmHostComponent`, `IbSegmentedControlComponent`, `IbPaginationComponent`, `IbDataTableComponent`, `IbToastService`, `IbToastHostComponent`. |
+| `@intelibill/ui` | `ui/src/index.ts` | **Core**: `FormSectionStylesComponent`, `formatZonedInstant`, `ZonedInstantComponent`. **Theme**: `IB_THEME_STORAGE_KEY`, `IbThemeService`, `IbThemeToggleComponent`. **Shortcuts**: `IbShortcutRegistryService`, `IbKbdComponent`, `IbCommandPaletteComponent` (`BrnDialog` + `BrnCommand`), `IbShortcutsDialogComponent` (`BrnDialog`). **Bazaar Ledger Helm UI kit**: `IbButtonDirective` (`BrnButton`), `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`, `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbDialogComponent` (`BrnDialog`), `IbConfirmService`, `IbConfirmHostComponent` (`BrnAlertDialog`), `IbSegmentedControlComponent` (`BrnToggleGroup`), `IbPaginationComponent`, `IbDataTableComponent`, `IbToastService`, `IbToastHostComponent`. **Spartan Brain re-exports**: `BrnAccordionImports`, `BrnAlertDialogImports`, `BrnButtonImports`, `BrnCollapsibleImports`, `BrnCommandImports`, `BrnDialogImports`, `BrnPopoverImports`, `BrnSeparatorImports`, `BrnSheetImports`, `BrnTabsImports`, `BrnToggleGroupImports`. |
 | `@intelibill/ui/styles/*` | `ui/styles/*` | `fonts.css`, `tokens.css`, `base.css`, `ui-kit-layer-order.css`, `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css`, `ib-controls.css`, `ib-table.css`, `ib-overlays.css` |
 
 `@intelibill/ui/theme` and `@intelibill/ui/confirmation-dialog` were removed when PrimeNG, `@primeuix/themes`, and PrimeIcons were removed from the web stack.

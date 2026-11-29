@@ -41,27 +41,23 @@
               {{ 'identity.phoneUseEmailInstead' | transloco }}
             </a>
           } @else if (available() === true) {
-            <div class="ib-segmented phone-modes" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                class="ib-segmented__item flex-1"
-                [attr.aria-pressed]="mode() === 'login'"
-                [attr.aria-selected]="mode() === 'login'"
-                (click)="setMode('login')"
-              >
-                {{ 'identity.phoneSignIn' | transloco }}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                class="ib-segmented__item flex-1"
-                [attr.aria-pressed]="mode() === 'enrollment'"
-                [attr.aria-selected]="mode() === 'enrollment'"
-                (click)="setMode('enrollment')"
-              >
-                {{ 'identity.phoneCreateAccount' | transloco }}
-              </button>
+            <div [brnTabs]="mode()" (tabActivated)="onModeTabActivated($event)">
+              <div brnTabsList class="ib-segmented phone-modes">
+                <button
+                  brnTabsTrigger="login"
+                  type="button"
+                  class="ib-segmented__item flex-1"
+                >
+                  {{ 'identity.phoneSignIn' | transloco }}
+                </button>
+                <button
+                  brnTabsTrigger="enrollment"
+                  type="button"
+                  class="ib-segmented__item flex-1"
+                >
+                  {{ 'identity.phoneCreateAccount' | transloco }}
+                </button>
+              </div>
             </div>
 
             @if (!receipt()) {

@@ -380,7 +380,7 @@ describe('CreditNotesPageComponent', () => {
     fixture.detectChanges();
 
     expect(saleService.voidCreditNote).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Void reason is required.');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Void reason is required.');
   });
 
   it('voids the selected credit note and refreshes the list', async () => {
@@ -436,7 +436,7 @@ describe('CreditNotesPageComponent', () => {
 
     expect(saleService.voidCreditNote).toHaveBeenCalledWith('CN-001', { reason: 'Issued in error' });
     expect(component.voidDialogVisible()).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Unable to void credit note.');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Unable to void credit note.');
   });
 
   it('renders required fields from exact verify response when search index is incomplete', async () => {

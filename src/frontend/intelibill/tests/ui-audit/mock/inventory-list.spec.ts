@@ -155,7 +155,7 @@ test.describe('inventory-list', () => {
       await assertDialogFits(page);
       await page.keyboard.press('Escape');
       await expect(page.locator('app-inventory-barcode-field input')).toHaveValue('SCANNED-AUDIT-001');
-      await expect(page.locator('app-barcode-scanner-dialog .scanner-preview-shell')).toHaveCount(0);
+      await expect(page.locator('.cdk-overlay-pane.barcode-scanner-dialog .scanner-preview-shell')).toHaveCount(0);
 
       await fillAddDialog(page);
       await page.locator('app-inventory-barcode-field input').fill('EXISTING-BARCODE');
@@ -182,13 +182,13 @@ test.describe('inventory-list', () => {
       await expect(page.locator('.desktop-table tbody')).toContainText('Fresh milk');
 
       await page.locator('.dialog-actions button').first().click();
-      await expect(page.locator('.ib-modal[role="dialog"]:visible')).toHaveCount(0);
+      await expect(page.locator('[role="dialog"] .ib-modal:visible')).toHaveCount(0);
 
       const closingAddDialog = await openAddDialog(page);
       await fillAddDialog(page);
       await submitDialog(closingAddDialog, /Add New Product/i);
       await page.keyboard.press('Escape');
-      await expect(page.locator('app-barcode-scanner-dialog .scanner-preview-shell')).toHaveCount(0);
+      await expect(page.locator('.cdk-overlay-pane.barcode-scanner-dialog .scanner-preview-shell')).toHaveCount(0);
       await expect(page.locator('.inventory-page .error')).toHaveCount(0);
 
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -338,7 +338,7 @@ async function selectStatus(page: Page, label: string, value: string): Promise<v
 
 async function openAddDialog(page: Page): Promise<Locator> {
   await page.locator('.inventory-header__actions button.ib-btn--primary').click();
-  const dialog = page.locator('app-add-product-overlay .ib-modal[role="dialog"]:visible');
+  const dialog = page.locator('.cdk-overlay-pane.add-product-dialog .ib-modal:visible');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -376,7 +376,7 @@ async function openEditDialog(page: Page): Promise<Locator> {
     await expect(firstEditAction).toBeVisible();
     await firstEditAction.click();
   }
-  const dialog = page.locator('app-edit-item-overlay .ib-modal[role="dialog"]:visible');
+  const dialog = page.locator('.cdk-overlay-pane.edit-item-dialog .ib-modal:visible');
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -526,7 +526,7 @@ async function assertWithinViewport(locator: Locator, page: Page): Promise<void>
 }
 
 async function assertDialogFits(page: Page): Promise<void> {
-  const dialog = page.locator('.ib-modal[role="dialog"]:visible').first();
+  const dialog = page.locator('[role="dialog"] .ib-modal:visible').first();
   const box = await dialog.boundingBox();
   const viewport = page.viewportSize();
   expect(box).not.toBeNull();

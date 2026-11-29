@@ -83,8 +83,11 @@ function key(target: Element, name: string, shiftKey = false) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
 }
 
-const sidebar = (el: HTMLElement) => el.querySelector('aside.adm-sidebar') as HTMLElement;
+const sidebar = () => document.querySelector('aside.adm-sidebar') as HTMLElement | null;
+const sheetDialog = () => document.querySelector('cdk-dialog-container[role="dialog"]') as HTMLElement | null;
 const toggle = (el: HTMLElement) => el.querySelector('button.adm-menu-toggle') as HTMLButtonElement;
+const langTrigger = (el: HTMLElement) => el.querySelector('button.adm-lang-trigger') as HTMLButtonElement;
+const langPopover = () => document.querySelector('.adm-lang-popover') as HTMLElement | null;
 
 beforeEach(() => stubViewport(true));
 
@@ -95,65 +98,120 @@ afterEach(() => {
 });
 
 describe('provider console navigation', () => {
-  it('keyboard dismissal restores the opener and navigation focuses the new route', async () => {
+  it('opens a Spartan BrnSheet drawer, restores focus on Escape, and focuses destination on navigation', async () => {
     const { fixture, el } = await render();
-    expect(sidebar(el).hasAttribute('inert')).toBe(true);
+    expect(sidebar()).toBeNull();
+    expect(toggle(el).getAttribute('aria-expanded')).toBe('false');
 
     toggle(el).focus();
     toggle(el).click();
     await settle(fixture);
-    expect(sidebar(el).hasAttribute('inert')).toBe(false);
-    expect(sidebar(el).getAttribute('aria-modal')).toBe('true');
-    expect(sidebar(el).contains(document.activeElement)).toBe(true);
+    expect(sheetDialog()?.getAttribute('aria-modal')).toBe('true');
+    expect(sidebar()).toBeTruthy();
+    expect(sidebar()!.contains(document.activeElement)).toBe(true);
+    expect(toggle(el).getAttribute('aria-expanded')).toBe('true');
 
     key(document.activeElement!, 'Escape');
     await settle(fixture);
-    expect(sidebar(el).hasAttribute('inert')).toBe(true);
+    await settle(fixture);
+    expect(sidebar()).toBeNull();
     expect(document.activeElement).toBe(toggle(el));
     expect(toggle(el).getAttribute('aria-expanded')).toBe('false');
 
     toggle(el).click();
     await settle(fixture);
-    const finance = sidebar(el).querySelector('a[href="/attention/finance"]') as HTMLAnchorElement;
+    const finance = sidebar()!.querySelector('a[href="/attention/finance"]') as HTMLAnchorElement;
     expect(finance.textContent).toContain('Finance Attention');
     finance.click();
     await settle(fixture);
     await settle(fixture);
-    expect(sidebar(el).hasAttribute('inert')).toBe(true);
+    expect(sidebar()).toBeNull();
     expect(document.activeElement?.textContent).toBe('Finance queue');
   });
 
-  it('keeps Tab and Shift+Tab inside the open drawer', async () => {
+  it('traps focus with CDK focus-trap anchors inside the open BrnSheet and closes via BrnSheetClose', async () => {
     const { fixture, el } = await render();
+    toggle(el).focus();
     toggle(el).click();
     await settle(fixture);
-    const focusable = Array.from(sidebar(el).querySelectorAll<HTMLElement>('a[href], button'));
-    const [first, last] = [focusable[0], focusable[focusable.length - 1]];
 
-    last.focus();
-    key(last, 'Tab');
-    expect(document.activeElement).toBe(first);
-    key(first, 'Tab', true);
-    expect(document.activeElement).toBe(last);
+    const dialog = sheetDialog();
+    expect(dialog).toBeTruthy();
+    const pane = dialog!.closest('.cdk-overlay-pane') as HTMLElement;
+    expect(pane.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(2);
+
+    const closeBtn = sidebar()!.querySelector('button[brnSheetClose]') as HTMLButtonElement;
+    expect(closeBtn).toBeTruthy();
+    expect(document.activeElement).toBe(closeBtn);
+
+    closeBtn.click();
+    await settle(fixture);
+    await settle(fixture);
+    expect(sidebar()).toBeNull();
+    expect(document.activeElement).toBe(toggle(el));
   });
 
-  it('restores desktop navigation after a resize and closes the drawer', async () => {
+  it('restores desktop navigation after a resize and closes the sheet', async () => {
     const { fixture, el } = await render();
     toggle(el).click();
     await settle(fixture);
+    expect(sheetDialog()).toBeTruthy();
 
     resize(false);
     await settle(fixture);
-    expect(sidebar(el).hasAttribute('inert')).toBe(false);
-    expect(sidebar(el).hasAttribute('aria-modal')).toBe(false);
+    await settle(fixture);
+    expect(sheetDialog()).toBeNull();
+    expect(el.querySelector('aside.adm-sidebar--desktop')).toBeTruthy();
     expect(toggle(el).getAttribute('aria-expanded')).toBe('false');
 
     resize(true);
     await settle(fixture);
-    expect(sidebar(el).hasAttribute('inert')).toBe(true);
+    expect(sidebar()).toBeNull();
+  });
+
+  it('switches language via Spartan BrnPopover with Escape and outside-click dismissal', async () => {
+    const { fixture, el } = await render(['billing', 'support']);
+    const trigger = langTrigger(el);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(langPopover()).toBeNull();
+
+    trigger.focus();
+    trigger.click();
+    await settle(fixture);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(langPopover()).toBeTruthy();
+
+    key(document.body, 'Escape');
+    await settle(fixture);
+    await settle(fixture);
+    expect(langPopover()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    trigger.click();
+    await settle(fixture);
+    expect(langPopover()).toBeTruthy();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await settle(fixture);
+    await settle(fixture);
+    expect(langPopover()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    trigger.click();
+    await settle(fixture);
+    const hindiOption = Array.from(langPopover()!.querySelectorAll<HTMLButtonElement>('button.adm-lang-option'))
+      .find((btn) => btn.textContent?.includes('हिंदी'));
+    expect(hindiOption).toBeTruthy();
+    hindiOption!.click();
+    await settle(fixture);
+    await settle(fixture);
+    expect(langPopover()).toBeNull();
+    expect(document.documentElement.lang).toBe('hi-IN');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('translates the shell and mirrors the active language to the document', async () => {
+    stubViewport(false);
     const { fixture, el } = await render(['billing', 'support']);
     expect(document.documentElement.lang).toBe('en-IN');
     expect(toggle(el).getAttribute('aria-label')).toBe('Open navigation');
@@ -168,6 +226,7 @@ describe('provider console navigation', () => {
   });
 
   it('removes queue links when the grant is withdrawn', async () => {
+    stubViewport(false);
     const { fixture, el, capabilities } = await render(['billing']);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeTruthy();
 

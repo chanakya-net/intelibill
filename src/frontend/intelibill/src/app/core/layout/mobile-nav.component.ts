@@ -1,9 +1,9 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   Injector,
+  ViewEncapsulation,
   afterNextRender,
   effect,
   inject,
@@ -25,6 +25,13 @@ import {
   LucidePlus,
   LucideX,
 } from '@lucide/angular';
+import {
+  BrnSheet,
+  BrnSheetClose,
+  BrnSheetContent,
+  BrnSheetOverlay,
+  BrnSheetTitle,
+} from '@spartan-ng/brain/sheet';
 import { filter } from 'rxjs';
 
 import {
@@ -38,7 +45,11 @@ import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
   selector: 'app-mobile-nav',
   standalone: true,
   imports: [
-    A11yModule,
+    BrnSheet,
+    BrnSheetClose,
+    BrnSheetContent,
+    BrnSheetOverlay,
+    BrnSheetTitle,
     IbThemeToggleComponent,
     LucideDynamicIcon,
     LucideEllipsis,
@@ -53,6 +64,7 @@ import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
   ],
   templateUrl: './mobile-nav.component.html',
   styleUrl: './mobile-nav.component.scss',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MobileNavComponent {
@@ -109,10 +121,11 @@ export class MobileNavComponent {
     this.languageSelected.emit(select.value as SupportedLanguage);
   }
 
-  onBackdropClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
+  onSheetClosed(): void {
+    if (this.isDrawerVisible()) {
       this.isDrawerVisible.set(false);
     }
+    this.returnFocusToTrigger();
   }
 
   private returnFocusToTrigger(): void {

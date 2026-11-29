@@ -98,7 +98,7 @@ describe('ChangePasswordOverlayComponent', () => {
     fixture.detectChanges();
 
     expect(component.form.errors).toEqual({ sameAsCurrent: true });
-    expect(fixture.nativeElement.textContent).toContain('profile.validation.newPasswordMustDiffer');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('profile.validation.newPasswordMustDiffer');
   });
 
   it('dispatches change password action and emits closeRequested on success', () => {

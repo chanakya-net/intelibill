@@ -165,21 +165,19 @@ describe('ManageBankAccountOverlayComponent', () => {
 
   it('disables submit button while submitting', () => {
     const fixture = TestBed.createComponent(ManageBankAccountOverlayComponent);
-    const component = fixture.componentInstance;
     submittingSignal.set(true);
     fixture.detectChanges();
 
-    const submitBtn = fixture.nativeElement.querySelector('button[type="submit"]');
-    expect(submitBtn.disabled).toBe(true);
+    const submitBtn = document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
   });
 
   it('displays server error message', () => {
     const fixture = TestBed.createComponent(ManageBankAccountOverlayComponent);
-    const component = fixture.componentInstance;
     errorSignal.set('Error saving account');
     fixture.detectChanges();
 
-    const errorMsg = fixture.nativeElement.querySelector('.ib-overlay__error');
+    const errorMsg = document.querySelector('[role="dialog"] .ib-overlay__error');
     expect(errorMsg).toBeTruthy();
   });
 });

@@ -68,20 +68,21 @@ describe('AddCustomerOverlayComponent', () => {
 
   it('links recognized server fields and displays a support reference', async () => {
     const { fixture } = setup();
-    const input = fixture.nativeElement.querySelector(
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    const input = dialog.querySelector(
       'input[formcontrolname="gstin"]',
     ) as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
     const description = input.getAttribute('aria-describedby');
     expect(description).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('#' + description)).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('form-ref:123');
-    const english = fixture.nativeElement.textContent;
+    expect(dialog.querySelector('#' + description)).toBeTruthy();
+    expect(dialog.textContent).toContain('form-ref:123');
+    const english = dialog.textContent;
     TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toBe(english);
-    expect(fixture.nativeElement.textContent).toContain('form-ref:123');
+    expect(dialog.textContent).not.toBe(english);
+    expect(dialog.textContent).toContain('form-ref:123');
   });
 
   it('blocks submission and preserves the typed form after a refusal', () => {
@@ -90,7 +91,7 @@ describe('AddCustomerOverlayComponent', () => {
     component.form.patchValue(draft);
     fixture.detectChanges();
 
-    const submit = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const submit = document.querySelector('[role="dialog"] button[type="submit"]') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     component.onSubmit();
     expect(facade.addCustomer).not.toHaveBeenCalled();

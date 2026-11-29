@@ -111,7 +111,7 @@ describe('AddProductOverlayComponent', () => {
 
   it('explains expiry inheritance inside the product form without exposing shop administration', () => {
     setup();
-    const dialog = document.querySelector('.product-form-dialog')!;
+    const dialog = document.querySelector('.cdk-overlay-pane.add-product-dialog')!;
     expect(dialog).toBeTruthy();
     expect(dialog.querySelector('.product-form')?.textContent).toContain('expiry.newItemInherits');
     expect(dialog.querySelector('app-expiry-policy-form')).toBeNull();

@@ -19,7 +19,7 @@ async function openManageShop(page: Page, origin: string) {
 async function openShellDialog(page: Page) {
   const menu = page.locator('app-sidebar-profile-menu');
   await menu.getByText(/Receiving/).click();
-  await menu.getByText('Manage Shop', { exact: true }).click();
+  await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
   return page.getByRole('dialog');
 }
 
@@ -101,7 +101,7 @@ test('manage and create use the selected target and authenticated source respect
     await page.goto(server.origin + '/shops/setup');
     const menu = page.locator('app-sidebar-profile-menu');
     await menu.getByText(/Receiving/).click();
-    await menu.getByText('Manage Shop', { exact: true }).click();
+    await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(pendingStatus)).toBeVisible();
     await dialog.locator('#manage-shop-id').selectOption(SHOP_B);
@@ -113,7 +113,7 @@ test('manage and create use the selected target and authenticated source respect
     await expect(dialog.locator('app-shop-till-settings')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Close' }).click();
 
-    const addShop = menu.getByText('Add Shop', { exact: true });
+    const addShop = page.getByRole('menu').getByText('Add Shop', { exact: true });
     if (!await addShop.isVisible()) await menu.getByText(/Receiving/).click();
     await addShop.click({ timeout: 5_000 });
     await expect(dialog.getByText(pendingStatus)).toBeVisible();

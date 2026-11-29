@@ -1,6 +1,7 @@
 <ib-dialog
   [open]="true"
   size="lg"
+  panelClass="correct-expense-dialog"
   [eyebrow]="'expenses.title' | transloco"
   [title]="'expenses.correctExpense' | transloco"
   [subtitle]="'expenses.correctExpenseDescription' | transloco"
@@ -39,22 +40,26 @@
         "
       >
         <span class="ib-label">{{ 'expenses.category' | transloco }}</span>
-        <input
-          type="text"
-          class="ib-input"
-          formControlName="categoryName"
-          list="correct-expense-category-options"
-          [placeholder]="'expenses.category' | transloco"
-          [attr.aria-invalid]="controlInvalid('categoryName') ? 'true' : null"
-          [attr.aria-describedby]="
-            controlDescriptions('categoryName', 'correct-category-error') ?? null
-          "
-        />
-        <datalist id="correct-expense-category-options">
-          @for (category of selectableCategories(); track category.id) {
-            <option [value]="category.name"></option>
-          }
-        </datalist>
+        <ib-autocomplete
+          listId="correct-expense-category-options"
+          [options]="selectableCategoryNames()"
+          [value]="form.controls.categoryName.value"
+          [disabled]="form.controls.categoryName.disabled"
+          [ariaLabel]="'expenses.category' | transloco"
+          (selected)="form.controls.categoryName.setValue($event)"
+        >
+          <input
+            type="text"
+            class="ib-input"
+            formControlName="categoryName"
+            autocomplete="off"
+            [placeholder]="'expenses.category' | transloco"
+            [attr.aria-invalid]="controlInvalid('categoryName') ? 'true' : null"
+            [attr.aria-describedby]="
+              controlDescriptions('categoryName', 'correct-category-error') ?? null
+            "
+          />
+        </ib-autocomplete>
         @if (form.controls.categoryName.touched && form.controls.categoryName.invalid) {
           <p id="correct-category-error" class="ib-field__error">
             {{ 'common.required' | transloco }}

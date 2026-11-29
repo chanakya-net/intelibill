@@ -95,6 +95,11 @@
   gap: 0.125rem;
 }
 
+.ib-nav-list[data-state='closed'],
+.ib-nav-list[hidden] {
+  display: none;
+}
+
 .ib-nav-link {
   position: relative;
   display: flex;

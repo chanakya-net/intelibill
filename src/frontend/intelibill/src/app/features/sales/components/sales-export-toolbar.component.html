@@ -1,52 +1,59 @@
 <section class="sales-export-toolbar">
   <div class="export-menu-anchor">
-    <button
-      #exportTrigger
-      type="button"
-      ibButton
-      variant="secondary"
-      class="export-trigger"
-      data-export-trigger
-      [loading]="isExporting()"
-      [disabled]="isExporting()"
-      [attr.aria-label]="'sales.export.action' | transloco"
-      aria-haspopup="menu"
-      [attr.aria-expanded]="menuOpen() ? 'true' : 'false'"
-      [attr.aria-controls]="menuId"
-      (click)="toggleMenu()"
-      (keydown.escape)="menuOpen.set(false)"
+    <brn-popover
+      align="end"
+      [sideOffset]="6"
+      [id]="menuId"
+      [role]="null"
+      [attachTo]="exportTrigger"
+      [state]="menuOpen() ? 'open' : 'closed'"
+      (stateChanged)="onMenuStateChanged($event)"
+      (closed)="onMenuClosed()"
     >
-      @if (isExporting()) {
-        <span class="ib-spinner" aria-hidden="true"></span>
-      } @else {
-        <svg lucideDownload [size]="15" aria-hidden="true" />
-      }
-      <span>{{ 'sales.export.action' | transloco }}</span>
-      <svg lucideChevronDown [size]="14" aria-hidden="true" />
-    </button>
-
-    @if (menuOpen()) {
-      <div
-        [id]="menuId"
-        role="menu"
-        class="sales-export-menu"
+      <button
+        #exportTrigger
+        brnPopoverTrigger
+        type="button"
+        ibButton
+        variant="secondary"
+        class="export-trigger"
+        data-export-trigger
+        [loading]="isExporting()"
+        [disabled]="isExporting()"
         [attr.aria-label]="'sales.export.action' | transloco"
-        (keydown)="onMenuKeydown($event)"
+        aria-haspopup="menu"
       >
-        @for (item of exportMenuItems(); track item.id) {
-          <button
-            type="button"
-            role="menuitem"
-            class="sales-export-menu__item"
-            [attr.data-export-format]="item.automationId"
-            [disabled]="item.disabled"
-            (click)="selectMenuItem(item)"
-          >
-            {{ item.label }}
-          </button>
+        @if (isExporting()) {
+          <span class="ib-spinner" aria-hidden="true"></span>
+        } @else {
+          <svg lucideDownload [size]="15" aria-hidden="true" />
         }
-      </div>
-    }
+        <span>{{ 'sales.export.action' | transloco }}</span>
+        <svg lucideChevronDown [size]="14" aria-hidden="true" />
+      </button>
+
+      <ng-template brnPopoverContent class="ib-popover-pane">
+        <div
+          role="menu"
+          class="sales-export-menu"
+          [attr.aria-label]="'sales.export.action' | transloco"
+          (keydown)="onMenuKeydown($event)"
+        >
+          @for (item of exportMenuItems(); track item.id) {
+            <button
+              type="button"
+              role="menuitem"
+              class="sales-export-menu__item"
+              [attr.data-export-format]="item.automationId"
+              [disabled]="item.disabled"
+              (click)="selectMenuItem(item)"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+      </ng-template>
+    </brn-popover>
   </div>
 
   @if (isExporting()) {

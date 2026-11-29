@@ -2,6 +2,12 @@
   width: 100%;
 }
 
+.phone-modes .ib-segmented__item[data-state='active'] {
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  box-shadow: var(--ib-shadow-xs);
+}
+
 .phone-form {
   display: grid;
   gap: 0.9rem;

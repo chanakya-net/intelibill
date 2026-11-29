@@ -16,8 +16,8 @@ test.describe('shop dropdowns', () => {
       await openShopOverlay(page, label);
       const root = page.locator(
         label === 'Add Shop'
-          ? 'app-create-shop-overlay .ib-modal[role="dialog"]'
-          : 'app-manage-shop-overlay .ib-modal[role="dialog"]',
+          ? '.cdk-overlay-pane.create-shop-dialog .ib-modal'
+          : '.cdk-overlay-pane.manage-shop-dialog .ib-modal',
       );
       const card = root;
       const action =
@@ -76,7 +76,7 @@ test.describe('shop dropdowns', () => {
 
   test('selects GST state, registration and e-invoicing in Add Shop', async ({ page }) => {
     await openShopOverlay(page, 'Add Shop');
-    const form = page.locator('app-create-shop-overlay .ib-modal[role="dialog"]');
+    const form = page.locator('.cdk-overlay-pane.create-shop-dialog .ib-modal');
     const stateSelect = form.locator('select[formcontrolname="stateCode"]');
     await stateSelect.selectOption({ label: 'Karnataka (29)' });
     await expect(stateSelect.locator('option:checked')).toHaveText('Karnataka (29)');
@@ -133,7 +133,7 @@ test.describe('shop dropdowns', () => {
 
   test('selects a bank account type in the shop setup overlay', async ({ page }) => {
     await openShopOverlay(page, 'Add Shop');
-    const form = page.locator('app-create-shop-overlay .ib-modal[role="dialog"]');
+    const form = page.locator('.cdk-overlay-pane.create-shop-dialog .ib-modal');
     await form.locator('select[formcontrolname="stateCode"]').selectOption({
       label: 'Karnataka (29)',
     });
@@ -168,7 +168,7 @@ test.describe('shop dropdowns', () => {
 
   test('starts each Manage Shop step at the top after next and previous', async ({ page }) => {
     await openShopOverlay(page, 'Manage Shop');
-    const form = page.locator('app-manage-shop-overlay .ib-modal[role="dialog"]');
+    const form = page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal');
     await form.locator('button[form="manage-shop-details-form"]').click();
     await expect(form.locator('#manage-bank-name')).toBeInViewport({ ratio: 1 });
     await form.getByRole('button', { name: /Previous/ }).click();

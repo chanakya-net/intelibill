@@ -8,6 +8,7 @@
   [dismissible]="!isSubmitting()"
   [busy]="isSubmitting()"
   size="lg"
+  panelClass="add-product-dialog"
   (closed)="onClose()"
 >
   <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">

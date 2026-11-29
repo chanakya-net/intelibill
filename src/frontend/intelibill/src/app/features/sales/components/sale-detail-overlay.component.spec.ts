@@ -177,14 +177,15 @@ describe('SaleDetailOverlayComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    const text = dialog.textContent as string;
     expect(text).toContain('Return history');
     expect(text).toContain('RET-1');
     expect(text).toContain('RET-2');
     expect(text).toContain('Voided');
     expect(text).toContain('Reason: Duplicate return');
-    expect(fixture.nativeElement.querySelector('[aria-label="Void RET-1"]')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-label="Void RET-2"]')).toBeNull();
+    expect(dialog.querySelector('[aria-label="Void RET-1"]')).not.toBeNull();
+    expect(dialog.querySelector('[aria-label="Void RET-2"]')).toBeNull();
   });
 
   it('renders an accessible busy state while detail loads', async () => {
@@ -193,7 +194,7 @@ describe('SaleDetailOverlayComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const loading = fixture.nativeElement.querySelector('.sale-detail-loading');
+    const loading = document.querySelector('[role="dialog"] .sale-detail-loading');
     expect(loading?.getAttribute('role')).toBe('status');
     expect(loading?.getAttribute('aria-live')).toBe('polite');
     expect(loading?.textContent).toContain('Loading...');
@@ -205,7 +206,7 @@ describe('SaleDetailOverlayComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const error = fixture.nativeElement.querySelector('.sale-detail-error');
+    const error = document.querySelector('[role="dialog"] .sale-detail-error');
     expect(error?.getAttribute('role')).toBe('alert');
     expect(error?.textContent).toContain('Unable to load sale details.');
     expect(error?.textContent).toContain('Close');

@@ -126,11 +126,10 @@ describe('MakePaymentOverlayComponent', () => {
     const retryPayment = vi.fn();
     Object.assign(suppliersFacade, { retryPayment });
 
-    const { component, fixture } = setup();
-    const element = fixture.nativeElement as HTMLElement;
+    const { component } = setup();
 
-    expect(element.querySelector('app-pending-financial-operation')).not.toBeNull();
-    expect(element.querySelector('app-supplier-payment-form')?.hasAttribute('hidden')).toBe(true);
+    expect(document.querySelector('app-pending-financial-operation')).not.toBeNull();
+    expect(document.querySelector('app-supplier-payment-form')?.hasAttribute('hidden')).toBe(true);
 
     component.onRetryPendingPayment();
     expect(retryPayment).toHaveBeenCalledWith('s1');

@@ -141,7 +141,9 @@ test.describe('inventory-batch-entry', () => {
     await expect(page.getByText('HSN Suggestion')).toBeVisible();
     const hsnInput = page.locator('.hsn-picker-input input').first();
     await expect(hsnInput).toBeVisible();
-    await expect(page.locator('#batch-hsn-options option[value="0401"]')).toHaveCount(1);
+    await hsnInput.focus();
+    await expect(page.locator('#batch-hsn-options [role="option"][data-value="0401"]')).toHaveCount(1);
+    await hsnInput.press('Escape');
     await assertOverlayFitsViewport(page.locator('.hsn-picker-card'));
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('HSN Suggestion')).toHaveCount(0);

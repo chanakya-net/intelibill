@@ -151,9 +151,9 @@
   }
 
   <ib-dialog
-    class="account-statement-dialog"
     [open]="showAccountOverlay()"
-    size="xl"
+    size="wide"
+    panelClass="account-statement-dialog"
     [title]="'customers.account.title' | transloco"
     [closeLabel]="'common.close' | transloco"
     [dismissible]="!accountDialogBusy()"

@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronDown, LucideDynamicIcon } from '@lucide/angular';
+import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 import { filter } from 'rxjs';
 
 import type { ShellNavGroup } from './shell-menu.service';
@@ -14,7 +15,17 @@ const OPEN_GROUPS_STORAGE_KEY = 'intelibill.sidebar.openGroups.v1';
 @Component({
   selector: 'app-sidebar-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, IbKbdComponent, LucideChevronDown, LucideDynamicIcon, TranslocoPipe],
+  imports: [
+    BrnCollapsible,
+    BrnCollapsibleContent,
+    BrnCollapsibleTrigger,
+    RouterLink,
+    RouterLinkActive,
+    IbKbdComponent,
+    LucideChevronDown,
+    LucideDynamicIcon,
+    TranslocoPipe,
+  ],
   templateUrl: './sidebar-nav.component.html',
   styleUrl: './sidebar-nav.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,18 +77,26 @@ export class SidebarNavComponent {
     return this.openGroups().has(groupId);
   }
 
-  toggleGroup(groupId: string): void {
-    if (!COLLAPSIBLE_GROUP_IDS.has(groupId)) {
+  setGroupExpanded(groupId: string, expanded: boolean): void {
+    if (!COLLAPSIBLE_GROUP_IDS.has(groupId) || this.collapsed()) {
       return;
     }
-    const next = new Set(this.openGroups());
-    if (next.has(groupId)) {
-      next.delete(groupId);
-    } else {
+    const current = this.openGroups();
+    if (current.has(groupId) === expanded) {
+      return;
+    }
+    const next = new Set(current);
+    if (expanded) {
       next.add(groupId);
+    } else {
+      next.delete(groupId);
     }
     this.openGroups.set(next);
     this.persistGroups(next);
+  }
+
+  toggleGroup(groupId: string): void {
+    this.setGroupExpanded(groupId, !this.openGroups().has(groupId));
   }
 
   private readSavedGroups(): ReadonlySet<string> {

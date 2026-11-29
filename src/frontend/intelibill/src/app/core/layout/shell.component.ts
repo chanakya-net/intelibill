@@ -1,9 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
-  HostListener,
-  ViewChild,
   computed,
   effect,
   inject,
@@ -34,6 +31,7 @@ import {
   LucideStore,
 } from '@lucide/angular';
 import { Store } from '@ngrx/store';
+import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 import { filter, map } from 'rxjs';
 
 import { LicenseNoticeComponent } from '../../features/billing/status/license-notice.component';
@@ -81,6 +79,9 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
   standalone: true,
   providers: [ShellShortcutsService],
   imports: [
+    BrnPopover,
+    BrnPopoverContent,
+    BrnPopoverTrigger,
     RouterLink,
     RouterOutlet,
     CreateShopOverlayComponent,
@@ -170,8 +171,6 @@ export class ShellComponent {
     const segments = primary?.segments.map((segment) => segment.path);
     return segments?.[0] === 'billing' || segments?.join('/') === 'account/security';
   });
-
-  @ViewChild('shopMenuRoot') shopMenuRoot?: ElementRef<HTMLElement>;
 
   readonly isSigningOut = signal(false);
   readonly isShopMenuOpen = signal(false);
@@ -293,16 +292,6 @@ export class ShellComponent {
     });
   }
 
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    this.closeMenusForEvent(event);
-  }
-
-  @HostListener('document:pointerdown', ['$event'])
-  onDocumentPointerDown(event: PointerEvent): void {
-    this.closeMenusForEvent(event);
-  }
-
   async onToggleOfflineSales(): Promise<void> {
     if (this.isOfflineSalesEnablePending()) {
       return;
@@ -350,6 +339,19 @@ export class ShellComponent {
       return;
     }
     this.isShopMenuOpen.update((open) => !open);
+  }
+
+  onShopMenuStateChanged(state: 'open' | 'closed'): void {
+    const open = state === 'open';
+    if (this.isShopMenuOpen() !== open) {
+      this.isShopMenuOpen.set(open);
+    }
+  }
+
+  onShopMenuClosed(): void {
+    if (this.isShopMenuOpen()) {
+      this.isShopMenuOpen.set(false);
+    }
   }
 
   onSelectShop(shopId: string): void {
@@ -491,17 +493,5 @@ export class ShellComponent {
       onOpenManageShop: () => this.onOpenManageShop(),
       onOpenChangePassword: () => this.onOpenChangePassword(),
     };
-  }
-
-  private closeMenusForEvent(event: MouseEvent | PointerEvent): void {
-    const target = event.target as Node | null;
-    if (!target || !this.isShopMenuOpen() || !this.shopMenuRoot) {
-      return;
-    }
-    const composedPath = event.composedPath?.() ?? [];
-    const root = this.shopMenuRoot.nativeElement;
-    if (!root.contains(target) && !composedPath.includes(root)) {
-      this.isShopMenuOpen.set(false);
-    }
   }
 }

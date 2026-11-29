@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,6 +40,8 @@ import {
   LucideSearch,
   LucideX,
 } from '@lucide/angular';
+import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
+import { BrnSheet, BrnSheetClose, BrnSheetContent, BrnSheetOverlay, BrnSheetTitle } from '@spartan-ng/brain/sheet';
 import { filter, map, startWith } from 'rxjs';
 
 import { consoleNavGroups } from './console-navigation';
@@ -46,12 +49,19 @@ import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from './core/i18n/a
 import { AdminSessionService } from './features/auth/admin-session.service';
 
 const narrowQuery = '(max-width: 960px)';
-const focusableSelector = 'a[href], button:not([disabled]), select, input, [tabindex]:not([tabindex="-1"])';
 
 @Component({
   selector: 'adm-root',
   standalone: true,
   imports: [
+    BrnPopover,
+    BrnPopoverContent,
+    BrnPopoverTrigger,
+    BrnSheet,
+    BrnSheetClose,
+    BrnSheetContent,
+    BrnSheetOverlay,
+    BrnSheetTitle,
     FormSectionStylesComponent,
     IbButtonDirective,
     IbCommandPaletteComponent,
@@ -67,6 +77,7 @@ const focusableSelector = 'a[href], button:not([disabled]), select, input, [tabi
     LucideMenu,
     LucideSearch,
     LucideX,
+    NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
@@ -88,9 +99,6 @@ export class App {
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly cmdkKeys = this.shortcutsRegistry.formatCombo('Mod+K');
 
-  private readonly sidebar = viewChild<ElementRef<HTMLElement>>('sidebar');
-  private readonly drawerClose = viewChild<ElementRef<HTMLButtonElement>>('drawerClose');
-  private readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
   protected readonly mobileNavOpen = signal(false);
@@ -100,8 +108,8 @@ export class App {
     const code = this.language();
     return this.languages.find((item) => item.code === code)?.label ?? code;
   });
-  protected readonly drawerHidden = computed(() => this.narrow() && !this.mobileNavOpen());
-  protected readonly drawerModal = computed(() => this.narrow() && this.mobileNavOpen());
+
+  private navigatingFromSheet = false;
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -139,6 +147,7 @@ export class App {
     effect(() => {
       this.currentUrl();
       this.mobileNavOpen.set(false);
+      this.langMenuOpen.set(false);
     });
     effect(() => {
       if (typeof document !== 'undefined') {
@@ -150,8 +159,8 @@ export class App {
     this.focusDestinationAfterNavigation();
   }
 
-  protected toggleLangMenu(): void {
-    this.langMenuOpen.update((open) => !open);
+  protected onLangMenuStateChanged(state: 'open' | 'closed'): void {
+    this.langMenuOpen.set(state === 'open');
   }
 
   protected selectLanguage(code: string): void {
@@ -160,44 +169,27 @@ export class App {
   }
 
   protected toggleMobileNav(): void {
-    if (this.mobileNavOpen()) {
-      this.closeMobileNav(true);
-      return;
-    }
-    this.mobileNavOpen.set(true);
-    afterNextRender(() => {
-      if (!this.sidebar()?.nativeElement.contains(document.activeElement)) {
-        this.drawerClose()?.nativeElement.focus();
-      }
-    }, { injector: this.injector });
+    this.mobileNavOpen.update((open) => !open);
   }
 
-  protected closeMobileNav(restoreFocus = false): void {
-    const wasModal = this.drawerModal();
+  protected onMobileNavStateChanged(state: 'open' | 'closed'): void {
+    this.mobileNavOpen.set(state === 'open');
+  }
+
+  protected onMobileNavClosed(): void {
     this.mobileNavOpen.set(false);
-    if (restoreFocus && wasModal) {
-      afterNextRender(() => this.menuToggle()?.nativeElement.focus(), { injector: this.injector });
+    if (this.navigatingFromSheet) {
+      this.navigatingFromSheet = false;
+      this.focusContent();
     }
   }
 
   protected onNavigate(): void {
-    if (!this.drawerModal()) {
+    if (!this.mobileNavOpen()) {
       return;
     }
+    this.navigatingFromSheet = true;
     this.mobileNavOpen.set(false);
-    this.focusContent();
-  }
-
-  protected onDrawerKeydown(event: KeyboardEvent): void {
-    if (!this.drawerModal()) {
-      return;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.closeMobileNav(true);
-    } else if (event.key === 'Tab') {
-      this.trapTab(event);
-    }
   }
 
   private syncShortcutsAndCommands(): void {
@@ -299,22 +291,6 @@ export class App {
       this.cleanupShortcuts?.();
       this.cleanupCommands?.();
     });
-  }
-
-  private trapTab(event: KeyboardEvent): void {
-    const items = Array.from(this.sidebar()?.nativeElement.querySelectorAll<HTMLElement>(focusableSelector) ?? []);
-    if (items.length === 0) {
-      return;
-    }
-    const [first, last] = [items[0], items[items.length - 1]];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !items.includes(active as HTMLElement))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || !items.includes(active as HTMLElement))) {
-      event.preventDefault();
-      first.focus();
-    }
   }
 
   private watchViewport(): void {

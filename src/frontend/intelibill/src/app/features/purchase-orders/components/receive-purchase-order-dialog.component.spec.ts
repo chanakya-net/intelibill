@@ -252,9 +252,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
   });
 
   it('renders the shared inventory barcode field for each receipt row', () => {
-    const host = fixture.nativeElement as HTMLElement;
-
-    expect(host.querySelectorAll('app-inventory-barcode-field').length).toBe(1);
+    expect(document.querySelectorAll('app-inventory-barcode-field').length).toBe(1);
   });
 
   it('filters visible receipt rows by product name search without removing form rows', async () => {
@@ -274,21 +272,20 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     );
     await fixture.whenStable();
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
     const component = fixture.componentInstance as unknown as {
       lines: { length: number };
     };
 
-    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="receive-line-search"]');
+    const searchInput = document.querySelector<HTMLInputElement>('[data-testid="receive-line-search"]');
     expect(searchInput).toBeTruthy();
-    expect(host.querySelectorAll('[data-testid="receipt-row"]').length).toBe(2);
+    expect(document.querySelectorAll('[data-testid="receipt-row"]').length).toBe(2);
 
     searchInput!.value = 'rapha';
     searchInput!.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     expect(component.lines.length).toBe(2);
-    const visibleRows = host.querySelectorAll('[data-testid="receipt-row"]');
+    const visibleRows = document.querySelectorAll('[data-testid="receipt-row"]');
     expect(visibleRows.length).toBe(1);
     const select = visibleRows[0].querySelector('select') as HTMLSelectElement;
     expect(select.selectedOptions[0]?.textContent?.trim()).toBe('Rapha 11');
@@ -483,10 +480,8 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
   });
 
   it('uses native date inputs for receipt dates', () => {
-    const host = fixture.nativeElement as HTMLElement;
-
-    expect(host.querySelectorAll('input[type="date"]').length).toBe(2);
-    expect(host.querySelector('p-datepicker')).toBeNull();
+    expect(document.querySelectorAll('input[type="date"]').length).toBe(2);
+    expect(document.querySelector('p-datepicker')).toBeNull();
   });
   it('accepts grouped lots 4 + 6, rejects 6 + 6, and preserves each row ID on removal', async () => {
     const c = fixture.componentInstance;
@@ -786,7 +781,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     const emitted = vi.spyOn(c.receive, 'emit');
     await c['submit']();
     expect(c['status']()).toBe('sending');
-    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     dialog.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
@@ -821,9 +816,9 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     });
     fixture.detectChanges();
     await vi.waitFor(() => expect(c['loading']()).toBe(false));
-    fixture.nativeElement
+    document
       .querySelector('[role="dialog"]')
-      .dispatchEvent(
+      ?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
       );
     await vi.waitFor(() => expect(c.visible).toBe(false));
@@ -850,9 +845,9 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
           rejectSave = reject;
         }),
     );
-    fixture.nativeElement
+    document
       .querySelector('[role="dialog"]')
-      .dispatchEvent(
+      ?.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
       );
     await vi.waitFor(() => expect(save).toHaveBeenCalled());

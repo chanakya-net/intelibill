@@ -10,10 +10,21 @@
 }
 
 .item-name-field,
+.optional-details-section,
 .optional-details-toggle-row,
 .optional-details,
 .form-actions {
   grid-column: 1 / -1;
+}
+
+.optional-details-section {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.optional-details-content[data-state='closed'],
+.optional-details-content[hidden] {
+  display: none;
 }
 
 .barcode-col {

@@ -346,9 +346,9 @@ async function select(page: Page, inputId: string, name: string): Promise<void> 
 }
 
 const editor = (page: Page): Locator =>
-  page.locator('app-discount-rule-editor-dialog .ib-modal[role="dialog"]');
+  page.locator('.cdk-overlay-pane.discount-rule-editor-dialog [role="dialog"]');
 const disableDialog = (page: Page): Locator =>
-  page.locator('app-discounts-disable-dialog .ib-modal[role="dialog"]');
+  page.locator('.cdk-overlay-pane.discounts-disable-dialog [role="dialog"]');
 
 function auditFailures(page: Page, scenario: ShellScenario, statuses: readonly number[] = []): () => void {
   const collector = collectBrowserFailures(page, {

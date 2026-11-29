@@ -1,4 +1,5 @@
 @import '@intelibill/ui/styles/fonts.css';
+@import '@angular/cdk/overlay-prebuilt.css';
 @import 'tailwindcss';
 @import '@intelibill/ui/styles/tokens.css';
 @import '@intelibill/ui/styles/base.css';
@@ -683,6 +684,68 @@ body {
     padding-top: 0.85rem;
     border-top: 1px solid var(--ib-border);
     font-size: 0.85rem;
+  }
+
+  /* Portaled Spartan BrnSheet mobile drawer & BrnPopover language menu */
+  .cdk-overlay-pane.adm-sheet-pane {
+    width: min(16.5rem, 86vw);
+    max-width: 100vw;
+  }
+
+  .adm-mobile-sheet {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    border-right: 1px solid var(--ib-border);
+    background: var(--ib-rail);
+    color: var(--ib-ink);
+    box-shadow: var(--ib-shadow-overlay);
+    overflow: hidden;
+  }
+
+  .adm-mobile-sheet .adm-drawer-close {
+    display: inline-flex;
+  }
+
+  .adm-lang-popover {
+    min-width: 10.5rem;
+    padding: 0.35rem;
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-lg);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
+    box-shadow: var(--ib-shadow-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .adm-lang-option {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2.35rem;
+    padding: 0.35rem 0.65rem;
+    border: 0;
+    border-radius: var(--ib-radius-sm);
+    background: transparent;
+    color: var(--ib-ink-2);
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .adm-lang-option:hover {
+    background: var(--ib-surface-2);
+    color: var(--ib-ink);
+  }
+
+  .adm-lang-option.is-active {
+    background: var(--ib-primary-soft);
+    color: var(--ib-primary-ink);
+    font-weight: 600;
   }
 
   @media (max-width: 720px) {

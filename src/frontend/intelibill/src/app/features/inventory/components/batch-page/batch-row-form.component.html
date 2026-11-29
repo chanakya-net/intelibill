@@ -74,46 +74,56 @@
       <input id="batch-uom" type="text" class="ib-input" formControlName="uom" />
     </div>
 
-    <div class="optional-details-toggle-row">
-      <div class="optional-details-toggle-text">
-        <div class="optional-details-toggle-heading">
-          {{ 'inventory.optionalDetailsHeading' | transloco }}
+    <div
+      brnCollapsible
+      class="optional-details-section"
+      [expanded]="optionalDetailsExpanded()"
+      (expandedChange)="onOptionalDetailsExpandedChange($event)"
+    >
+      <div class="optional-details-toggle-row">
+        <div class="optional-details-toggle-text">
+          <div class="optional-details-toggle-heading">
+            {{ 'inventory.optionalDetailsHeading' | transloco }}
+          </div>
+          <div class="optional-details-toggle-summary">
+            {{ 'inventory.optionalDetailsSummary' | transloco }}
+          </div>
         </div>
-        <div class="optional-details-toggle-summary">
-          {{ 'inventory.optionalDetailsSummary' | transloco }}
-        </div>
+        <button
+          brnCollapsibleTrigger
+          type="button"
+          ibButton
+          variant="outline"
+          size="icon"
+          class="optional-details-toggle"
+          [attr.aria-label]="
+            (optionalDetailsExpanded()
+              ? 'inventory.optionalDetailsCollapseLabel'
+              : 'inventory.optionalDetailsExpandLabel'
+            ) | transloco
+          "
+        >
+          @if (optionalDetailsExpanded()) {
+            <svg lucideMinus [size]="16" aria-hidden="true" />
+          } @else {
+            <svg lucidePlus [size]="16" aria-hidden="true" />
+          }
+        </button>
       </div>
-      <button
-        type="button"
-        ibButton
-        variant="outline"
-        size="icon"
-        class="optional-details-toggle"
-        [attr.aria-expanded]="optionalDetailsExpanded()"
-        [attr.aria-controls]="'batch-row-form-optional-details'"
-        [attr.aria-label]="
-          (optionalDetailsExpanded()
-            ? 'inventory.optionalDetailsCollapseLabel'
-            : 'inventory.optionalDetailsExpandLabel'
-          ) | transloco
-        "
-        (click)="toggleOptionalDetails()"
+
+      <div
+        brnCollapsibleContent
+        id="batch-row-form-optional-details-panel"
+        class="optional-details-content"
+        [hidden]="!optionalDetailsExpanded()"
       >
         @if (optionalDetailsExpanded()) {
-          <svg lucideMinus [size]="16" aria-hidden="true" />
-        } @else {
-          <svg lucidePlus [size]="16" aria-hidden="true" />
-        }
-      </button>
-    </div>
-
-    @if (optionalDetailsExpanded()) {
-      <div
-        id="batch-row-form-optional-details"
-        class="optional-details"
-        role="region"
-        [attr.aria-label]="'inventory.optionalDetailsHeading' | transloco"
-      >
+          <div
+            id="batch-row-form-optional-details"
+            class="optional-details"
+            role="region"
+            [attr.aria-label]="'inventory.optionalDetailsHeading' | transloco"
+          >
         <app-batch-hsn-picker-dialog />
 
         <div class="ib-field supplier-field">
@@ -304,15 +314,17 @@
 
         <div class="ib-field notes-field">
           <label for="batch-notes">{{ 'inventory.notes' | transloco }}</label>
-          <textarea
-            id="batch-notes"
-            class="ib-textarea"
-            rows="2"
-            formControlName="notes"
-          ></textarea>
-        </div>
+            <textarea
+              id="batch-notes"
+              class="ib-textarea"
+              rows="2"
+              formControlName="notes"
+            ></textarea>
+          </div>
+          </div>
+        }
       </div>
-    }
+    </div>
 
     <div class="form-actions">
       <button

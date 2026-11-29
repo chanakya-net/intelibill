@@ -6,16 +6,6 @@
   display: none;
 }
 
-.ib-mobile-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  justify-content: flex-end;
-  background: var(--ib-backdrop);
-  backdrop-filter: blur(2px);
-}
-
 .mobile-nav-drawer {
   display: flex;
   flex-direction: column;
@@ -23,8 +13,12 @@
   height: 100dvh;
   background: var(--ib-surface);
   color: var(--ib-ink);
-  border-left: 1px solid var(--ib-border-strong);
+  border-right: 1px solid var(--ib-border-strong);
   box-shadow: var(--ib-shadow-overlay);
+}
+
+.mobile-nav-drawer__brand {
+  color: var(--ib-muted);
 }
 
 .mobile-nav-drawer__header {

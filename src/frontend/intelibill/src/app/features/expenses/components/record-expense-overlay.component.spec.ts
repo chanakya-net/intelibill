@@ -79,13 +79,13 @@ describe('RecordExpenseOverlayComponent', () => {
     if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
     fixture.detectChanges();
     for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','record-paid-to-error'],['amount','input[formcontrolname="amount"]','record-amount-error']]) {
-      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      const input = document.querySelector(`[role="dialog"] ${selector}`) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
       expect(ids).toHaveLength(mode === 'both' ? 2 : 1);
       if (mode !== 'server') expect(ids).toContain(localId);
       if (mode !== 'local') expect(ids).toContain('record-expense-overlay-' + field + '-error');
-      expect(ids.every(id => fixture.nativeElement.querySelector('#' + id))).toBe(true);
+      expect(ids.every(id => document.querySelector('#' + id))).toBe(true);
     }
   });
 
@@ -94,17 +94,17 @@ describe('RecordExpenseOverlayComponent', () => {
 
     localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input[data-testid="expense-date"]') as HTMLInputElement;
+    const input = document.querySelector('[role="dialog"] input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('record-expense-overlay-expenseDate-error');
-    expect(fixture.nativeElement.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
+    expect(document.querySelector('#' + input.getAttribute('aria-describedby'))).toBeTruthy();
   });
 
   it('records an explicitly selected operating treatment', () => {
     const fixture = TestBed.createComponent(RecordExpenseOverlayComponent);
     fixture.detectChanges();
-    const select = fixture.nativeElement.querySelector(
-      '[data-testid="expense-treatment"]',
+    const select = document.querySelector(
+      '[role="dialog"] [data-testid="expense-treatment"]',
     ) as HTMLSelectElement | null;
     expect(select).not.toBeNull();
     select!.value = 'Operating';
@@ -212,21 +212,28 @@ describe('RecordExpenseOverlayComponent', () => {
     expect(names).toEqual(['Rent']);
   });
 
-  it('allows entering a new category from the category select', () => {
+  it('allows entering a new category from the category select', async () => {
     const fixture = TestBed.createComponent(RecordExpenseOverlayComponent);
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    const categoryInput = fixture.nativeElement.querySelector(
-      'input[formcontrolname="categoryName"]',
+    const categoryInput = document.querySelector(
+      '[role="dialog"] input[formcontrolname="categoryName"]',
     ) as HTMLInputElement | null;
-    const datalist = fixture.nativeElement.querySelector(
-      `datalist#${categoryInput?.getAttribute('list')}`,
-    ) as HTMLDataListElement | null;
 
     expect(categoryInput).not.toBeNull();
     expect(categoryInput?.readOnly).toBe(false);
-    expect(datalist).not.toBeNull();
-    expect(Array.from(datalist!.querySelectorAll('option')).map((o) => o.value)).toEqual(['Rent']);
+
+    categoryInput!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const listbox = document.querySelector('#record-expense-category-options') as HTMLElement | null;
+    expect(listbox).not.toBeNull();
+    expect(
+      Array.from(listbox!.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
+    ).toEqual(['Rent']);
+    fixture.destroy();
   });
 
   it('emits closeRequested on onClose when not submitting', () => {

@@ -578,7 +578,7 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole('dialog', { name: 'Quarantine and history', exact: true }),
       ).toBeVisible();
-      await expect(page.locator('app-batch-disposition-dialog li').first()).toContainText(
+      await expect(page.locator('.cdk-overlay-pane.batch-disposition-dialog li').first()).toContainText(
         'Customer return',
       );
       const holdSelect = page.getByRole('combobox', {
@@ -709,9 +709,9 @@ for (const width of [1440, 390]) {
         .scrollIntoViewIfNeeded();
       await capture(page, { path: `${OUTPUT}/${width}-saved-return.png`, fullPage: true });
       await page.getByRole('button', { name: /Return items$/ }).click();
-      await page.locator('app-sale-return-preview-dialog input[type="checkbox"]').first().check();
+      await page.locator('.cdk-overlay-pane.return-preview-dialog input[type="checkbox"]').first().check();
       await page
-        .locator('app-sale-return-preview-dialog select.return-preview-select')
+        .locator('.cdk-overlay-pane.return-preview-dialog select.return-preview-select')
         .first()
         .selectOption({ label: 'Restockable' });
       await page.getByRole('button', { name: /Preview refund$/ }).click();
@@ -798,7 +798,7 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      const dialog = page.locator('app-batch-disposition-dialog');
+      const dialog = page.locator('.cdk-overlay-pane.batch-disposition-dialog [role="dialog"]');
       const holdSelect = dialog.getByRole('combobox', {
         name: 'Original quarantine event',
         exact: true,
@@ -881,7 +881,7 @@ async function openDisposition(page: Page): Promise<Locator> {
     .filter({ visible: true })
     .first()
     .click();
-  return page.locator('app-batch-disposition-dialog');
+  return page.locator('.cdk-overlay-pane.batch-disposition-dialog [role="dialog"]');
 }
 
 async function selectDispositionHold(dialog: Locator): Promise<Locator> {
@@ -1195,7 +1195,7 @@ for (const width of [1440, 390]) {
     try {
       await page.goto(`${server.origin}/inventory`);
       await page.getByRole('button', { name: 'Add New Product', exact: true }).click();
-      const add = page.locator('app-add-product-overlay');
+      const add = page.locator('.cdk-overlay-pane.add-product-dialog [role="dialog"]');
       await expect(add.locator('app-expiry-policy-form')).toHaveCount(0);
       const hint = add
         .locator('.product-form')
@@ -1213,7 +1213,7 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      const form = page.locator('app-edit-item-overlay app-expiry-policy-form');
+      const form = page.locator('.cdk-overlay-pane.edit-item-dialog app-expiry-policy-form');
       await form.getByLabel('Use the shop policy', { exact: true }).uncheck();
       await form
         .getByRole('combobox', { name: 'Expiry rule', exact: true })

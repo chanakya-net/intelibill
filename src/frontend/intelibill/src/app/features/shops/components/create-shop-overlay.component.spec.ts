@@ -184,14 +184,14 @@ describe('CreateShopOverlayComponent', () => {
     component.shopForm.patchValue({ stateCode: '27', taxRegime: 'Regular', gstNumber: '27AAPFU0939F1ZV' });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#create-shop-einvoice')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] #create-shop-einvoice')).not.toBeNull();
     component.submit();
     expect(component.shopForm.hasError('eInvoiceStatusRequired')).toBe(true);
     expect(createDispatched()).toBe(false);
 
     component.shopForm.patchValue({ taxRegime: 'Composition' });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#create-shop-einvoice')).toBeNull();
+    expect(document.querySelector('[role="dialog"] #create-shop-einvoice')).toBeNull();
     component.submit();
     expect(createDispatched()).toBe(true);
   });

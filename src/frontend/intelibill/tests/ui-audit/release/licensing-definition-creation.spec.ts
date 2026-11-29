@@ -179,7 +179,7 @@ test('P04-08a stale item form keeps its values through expiry, outage and verifi
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/inventory');
   await addProduct(page).click();
-  const form = page.locator('app-add-product-overlay').getByRole('dialog');
+  const form = page.locator('.cdk-overlay-pane.add-product-dialog').getByRole('dialog');
   await form.locator('#add-product-name').fill('Prepared product');
   await form.locator('app-inventory-barcode-field input').fill('PREPARED-1');
   await form.locator('#add-product-uom').fill('pcs');
@@ -205,6 +205,11 @@ test('P04-08a stale item form keeps its values through expiry, outage and verifi
   await expect(addProduct(form)).toBeEnabled();
   await addProduct(form).click();
   await expect(form).toHaveCount(0);
+  const printPrompt = page.getByRole('alertdialog');
+  if (await printPrompt.isVisible()) {
+    await printPrompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(printPrompt).toHaveCount(0);
+  }
   await expect(page.getByRole('row').getByText('Prepared product', { exact: true })).toBeVisible();
   expect(fixture.posts()).toMatchObject([
     { path: '/api/items', status: 403, code: 'Licence.Expired' },

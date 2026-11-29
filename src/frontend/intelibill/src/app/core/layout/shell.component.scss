@@ -245,16 +245,13 @@
 }
 
 .shop-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.4rem);
-  z-index: 60;
   min-width: 15rem;
   max-width: min(20rem, calc(100vw - 1.5rem));
   padding: 0.4rem;
   border: 1px solid var(--ib-border-strong);
   border-radius: var(--ib-radius-lg);
   background: var(--ib-surface);
+  color: var(--ib-ink);
   box-shadow: var(--ib-shadow-overlay);
   display: flex;
   flex-direction: column;

@@ -4,7 +4,7 @@
 
 ## Purpose
 
-The merchant web (`src/frontend/intelibill`) and the admin web (`src/frontend/licensing`) are separate Angular 22.3 applications. These two packages hold the code and styling both must agree on: the API error contract, the session port, the **Bazaar Ledger · Palette A5 (Slate & Terracotta)** design system (`--ib-*` tokens, Light and Dark themes, self-hosted fonts, CSS kit families), keyboard shortcut and command-palette infrastructure, and shared standalone UI primitives built on `@angular/cdk`, `@angular/aria`, Tailwind CSS 4.3, and `@lucide/angular`. Everything else stays in the app that owns it.
+The merchant web (`src/frontend/intelibill`) and the admin web (`src/frontend/licensing`) are separate Angular 22.3 applications. These two packages hold the code and styling both must agree on: the API error contract, the session port, the **Bazaar Ledger Helm · Palette A5 (Slate & Terracotta)** design system (`--ib-*` tokens, Light and Dark themes, self-hosted fonts, CSS kit families), keyboard shortcut and command-palette infrastructure, and shared standalone UI primitives built on **Spartan/UI (`@spartan-ng/brain` 1.11)**, `@angular/cdk` 22.3, Tailwind CSS 4.3, and `@lucide/angular`. Everything else stays in the app that owns it.
 
 PrimeNG, `@primeuix/themes`, and PrimeIcons were completely removed from the web stack because PrimeNG 22+ moved to the commercial PrimeUI License, which is incompatible with `AGPL-3.0-only`.
 
@@ -33,8 +33,23 @@ All TypeScript exports are served from the single `@intelibill/ui` entry point (
 |---|---|---|
 | Styles & Formatting | `FormSectionStylesComponent` (`ib-form-section-styles`), `formatZonedInstant`, `ZonedInstantComponent` (`ib-zoned-instant`) | `FormSectionStylesComponent` renders nothing; with `ViewEncapsulation.None` it loads the layer order and all six shared kit style families. `zoned-instant.ts` provides pure 24-hour zoned-instant formatting preserving sub-second precision in a caller-supplied locale and IANA zone (no translation keys; `@angular/core` only). |
 | Theme | `IB_THEME_STORAGE_KEY`, `IbThemeService`, `IbThemeToggleComponent` | `IbThemeService` defaults to `'system'` (`prefers-color-scheme`), persists overrides (`'system' \| 'light' \| 'dark'`) in `localStorage` under `intelibill.theme.v1`, syncs across tabs via `storage` events, and applies `data-theme` on `<html>`. Each app's `index.html` mirrors this lookup synchronously before first paint to prevent a theme flash. |
-| Shortcuts & Command Palette | `IbShortcutRegistryService`, `IbCommandPaletteComponent` (`ib-command-palette`), `IbShortcutsDialogComponent` (`ib-shortcuts-dialog`), `IbKbdComponent` (`ib-kbd`) | Central keyboard shortcut and command registry driving the `⌘K`/`Ctrl+K` command palette, the `?` cheatsheet dialog, and `<ib-kbd>` keycap badges. |
-| Shared UI Kit Primitives | `IbButtonDirective`, `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`, `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbDialogComponent`, `IbConfirmService`, `IbConfirmHostComponent`, `IbSegmentedControlComponent`, `IbPaginationComponent`, `IbDataTableComponent`, `IbToastService`, `IbToastHostComponent` | Standalone, `OnPush`, accessible UI primitives built on `@angular/cdk`, `@angular/aria`, and `@lucide/angular`, styled via `--ib-*` tokens and `@layer ib-kit`. Copy/labels are passed via inputs so the package remains translation-free. |
+| Shortcuts & Command Palette | `IbShortcutRegistryService`, `IbCommandPaletteComponent` (`ib-command-palette`), `IbShortcutsDialogComponent` (`ib-shortcuts-dialog`), `IbKbdComponent` (`ib-kbd`) | Central keyboard shortcut and command registry driving the `⌘K`/`Ctrl+K` command palette (backed by Spartan `BrnDialog` + `BrnCommand`), the `?` cheatsheet dialog (backed by `IbDialogComponent` / `BrnDialog`), and `<ib-kbd>` keycap badges. |
+| Bazaar Ledger Helm UI Kit | `IbButtonDirective` (`BrnButton`), `IbDialogComponent` (`BrnDialog`), `IbConfirmService` / `IbConfirmHostComponent` (`BrnAlertDialog`), `IbSegmentedControlComponent` (`BrnToggleGroup`), `IbPageHeaderComponent`, `IbKpiStripComponent`, `IbCardComponent`, `IbTagComponent`, `IbEmptyStateComponent`, `IbErrorBannerComponent`, `IbPaginationComponent`, `IbDataTableComponent`, `IbToastService`, `IbToastHostComponent` | Standalone, `OnPush`, accessible Helm components built on Spartan/UI (`@spartan-ng/brain` 1.11), `@angular/cdk` 22.3, and `@lucide/angular`, styled via `--ib-*` tokens and `@layer ib-kit`. Copy/labels are passed via inputs so the package remains translation-free. |
+| Spartan Brain Re-exports | `BrnAccordionImports`, `BrnAlertDialogImports`, `BrnButtonImports`, `BrnCollapsibleImports`, `BrnCommandImports`, `BrnDialogImports`, `BrnPopoverImports`, `BrnSeparatorImports`, `BrnSheetImports`, `BrnTabsImports`, `BrnToggleGroupImports` | Convenience re-exports of `@spartan-ng/brain` 1.11 primitive bundles. App-level shells and feature pages also import individual directives directly from `@spartan-ng/brain/<entry>` (for `BrnSheet`, `BrnPopover`, `BrnCollapsible`, `BrnTabs`) so Angular AOT resolves each symbol directly. |
+
+### Spartan/UI Primitive Map Across Web Apps
+
+| Spartan Brain Primitive (`@spartan-ng/brain` 1.11) | Consumers |
+|---|---|
+| `BrnButton` | `@intelibill/ui` `IbButtonDirective` (`hostDirectives`) |
+| `BrnDialog` | `@intelibill/ui` `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbCommandPaletteComponent` |
+| `BrnAlertDialog` | `@intelibill/ui` `IbConfirmHostComponent` (`IbConfirmService`) |
+| `BrnCommand` | `@intelibill/ui` `IbCommandPaletteComponent` |
+| `BrnToggleGroup` | `@intelibill/ui` `IbSegmentedControlComponent` |
+| `BrnSheet` | Merchant `MobileNavComponent`, Admin `App` mobile navigation drawer (`side="left"`) |
+| `BrnPopover` | Merchant `ShellComponent` (shop switcher), `SidebarProfileMenuComponent`, `SalesExportToolbarComponent`; Admin `App` topbar language switcher |
+| `BrnCollapsible` | Merchant `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (batch details) |
+| `BrnTabs` | Merchant `PhoneVerificationPageComponent` (verification channel tabs) |
 
 ### Stylesheets (`ui/styles/`, exported as `@intelibill/ui/styles/*`)
 
@@ -50,7 +65,7 @@ Cascade contract (documented in `ui-kit-layer-order.css`): `theme, base, primeng
 
 ### How the apps consume styles
 
-- **Global sheets.** Each app's `src/styles.css` imports, in this order: `fonts.css`, `tailwindcss`, `tokens.css`, `base.css`. These ship with the first load. An app may add its own aliases or tokens after them (the admin app maps `--adm-*` onto `--ib-*`).
+- **Global sheets.** Each app's `src/styles.css` imports, in this order: `fonts.css`, `@angular/cdk/overlay-prebuilt.css`, `tailwindcss`, `tokens.css`, `base.css`. These ship with the first load so CDK-portaled Spartan overlays (`BrnDialog`, `BrnAlertDialog`, `BrnSheet`, `BrnPopover`) position and theme cleanly. An app may add its own aliases or tokens after them (the admin app maps `--adm-*` onto `--ib-*`).
 - **Kit families.** Two delivery routes exist for the same files:
   - the admin app renders `<ib-form-section-styles />` in its root component;
   - the merchant app `@import`s each shared family from a file of the same name in its own `shared/styles/ui-kit/` and delivers them with `UiKitStylesComponent`, alongside families that exist only in the merchant app.
@@ -74,7 +89,7 @@ The `exports` map and the two `paths` blocks are three copies of the same list o
 ## Dependency rules
 
 - **Direction.** Apps depend on shared; shared depends on neither app. `@intelibill/api` and `@intelibill/ui` do not import each other.
-- **Peer dependencies only.** `@intelibill/api` declares `@angular/core`; `@intelibill/ui` declares `@angular/aria`, `@angular/cdk`, `@angular/common`, `@angular/core`, `@lucide/angular`, and `tslib`. Neither has `dependencies` or `devDependencies`; the versions come from the apps.
+- **Peer dependencies only.** `@intelibill/api` declares `@angular/core`; `@intelibill/ui` declares `@angular/cdk`, `@angular/common`, `@angular/core`, `@lucide/angular`, `@spartan-ng/brain`, and `tslib`. Neither has `dependencies` or `devDependencies`; the versions come from the apps.
 - **Enforced by** `src/frontend/intelibill/scripts/tests/web-workspace.spec.ts` (run with `bun test`, as part of the merchant app's full test run):
   - both apps and both shared packages resolve the same single installed `@angular/core` (`22.3.0`);
   - every shared peer range is satisfied by the installed version, and both apps resolve that same installation;

@@ -12,9 +12,8 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { IbButtonDirective, IbErrorBannerComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideX } from '@lucide/angular';
 
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
@@ -30,8 +29,8 @@ import { SuppliersFacade } from '../state/suppliers.facade';
     ReactiveFormsModule,
     TranslocoPipe,
     IbButtonDirective,
+    IbDialogComponent,
     IbErrorBannerComponent,
-    LucideX,
     DefinitionAccessNoticeComponent,
   ],
   templateUrl: './edit-supplier-overlay.component.html',

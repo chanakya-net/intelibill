@@ -3,10 +3,10 @@
   [title]="'purchaseOrders.receiveDialog.title' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="lg"
+  panelClass="receive-purchase-order-dialog"
   [dismissible]="true"
   [busy]="!canClose()"
   [showFooter]="false"
-  (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); hide()"
   (closed)="hide()"
 >
   @if (visible) {

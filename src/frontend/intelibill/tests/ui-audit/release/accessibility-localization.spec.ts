@@ -356,11 +356,8 @@ test('account guarded Escape, field association and unknown reopen', async ({ pa
   await expect(d.locator('.ib-modal__header button')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(d).toBeHidden();
-  // Successful payment refreshed the directory and detached its original opener.
-  await expect(
-    page.locator('[data-dialog-focus-fallback]').first(),
-    await page.evaluate(() => document.activeElement?.outerHTML),
-  ).toBeFocused();
+  // Focus returns directly to the opener preserved across refresh.
+  await expect(opener, await page.evaluate(() => document.activeElement?.outerHTML)).toBeFocused();
   await activate(opener);
   await amount.fill('5');
   await amount.press('Tab');

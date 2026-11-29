@@ -1,12 +1,3 @@
-:host ::ng-deep .sale-detail-dialog .ib-modal {
-  width: min(98vw, 1480px);
-  max-height: calc(100dvh - 1rem);
-
-  .ib-modal__body {
-    padding: 0;
-  }
-}
-
 .sale-detail-loading,
 .sale-detail-error {
   display: flex;

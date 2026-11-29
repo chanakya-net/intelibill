@@ -45,7 +45,7 @@ test('merchant Owner keeps the existing editor error, form and barcode confirmat
 
     await page.goto(server.origin + '/inventory');
     await page.getByRole('button', { name: 'Add New Product' }).click();
-    const editor = page.locator('app-add-product-overlay');
+    const editor = page.locator('.cdk-overlay-pane.add-product-dialog [role="dialog"]');
     await expect(editor.locator('.ib-form-section').first()).toHaveCSS('display', 'grid');
     await expect(editor.locator('.ib-form-section').first()).toHaveCSS(
       'border-top-color',
@@ -60,11 +60,11 @@ test('merchant Owner keeps the existing editor error, form and barcode confirmat
     await expect(editor.getByRole('alert')).toHaveCSS('color', 'rgb(159, 18, 57)');
     await submit.click();
 
-    const confirmation = page.getByRole('dialog', { name: 'Print barcode?' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Print barcode?' });
     await expect(confirmation).toBeVisible();
     await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(confirmation).toBeHidden();
-    await expect(page.locator('app-barcode-label-print-dialog .ib-modal')).toBeHidden();
+    await expect(page.locator('.cdk-overlay-pane.barcode-label-print-dialog .ib-modal')).toBeHidden();
     expect(attempts).toBe(2);
   } finally {
     await server.close();

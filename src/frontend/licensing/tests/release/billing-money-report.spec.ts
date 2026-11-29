@@ -311,7 +311,13 @@ async function switchLanguage(page: Page, width: number) {
   await page.getByLabel('Language').selectOption('hi-IN');
   await expect(page.getByRole('heading', { level: 1, name: 'धन रिपोर्ट' })).toBeVisible();
   await expect(page.getByTestId('money-settlement')).toContainText('उपलब्ध नहीं');
-  await expect(page.locator('a[href="/reports/money"]')).toContainText('धन रिपोर्ट');
+  if (width < 960) {
+    await page.locator('.adm-menu-toggle').click();
+    await expect(page.locator('a[href="/reports/money"]')).toContainText('धन रिपोर्ट');
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(page.locator('a[href="/reports/money"]')).toContainText('धन रिपोर्ट');
+  }
   await expect(page.getByTestId('money-evaluated-at')).toContainText('31 जन॰ 2028, 04:33:00 UTC');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }

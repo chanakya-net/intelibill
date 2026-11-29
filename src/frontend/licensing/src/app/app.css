@@ -12,16 +12,20 @@
 }
 
 .adm-sidebar {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--ib-border);
+  background: var(--ib-rail);
+  color: var(--ib-ink);
+}
+
+.adm-sidebar--desktop {
   position: sticky;
   top: 0;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
   width: 15.5rem;
   flex: 0 0 15.5rem;
   height: 100dvh;
-  border-right: 1px solid var(--ib-border);
-  background: var(--ib-rail);
 }
 
 .adm-brand {
@@ -237,65 +241,14 @@
   position: relative;
 }
 
-.adm-lang-popover {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.35rem);
-  z-index: 60;
-  min-width: 10rem;
-  padding: 0.35rem;
-  border: 1px solid var(--ib-border-strong);
-  border-radius: var(--ib-radius-lg);
-  background: var(--ib-surface);
-  box-shadow: var(--ib-shadow-overlay);
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.adm-lang-option {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 2.35rem;
-  padding: 0.35rem 0.65rem;
-  border: 0;
-  border-radius: var(--ib-radius-sm);
-  background: transparent;
-  color: var(--ib-ink-2);
-  font-size: 0.85rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.adm-lang-option:hover {
-  background: var(--ib-surface-2);
-  color: var(--ib-ink);
-}
-
-.adm-lang-option.is-active {
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
-  font-weight: 600;
-}
-
 .adm-shell__content {
   flex: 1 1 auto;
   min-width: 0;
   padding: 1.25rem 1.5rem 2.25rem;
 }
 
-.adm-menu-toggle,
-.adm-drawer-close {
+.adm-menu-toggle {
   display: none;
-}
-
-.adm-drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 35;
-  background: var(--ib-backdrop);
-  backdrop-filter: blur(2px);
 }
 
 .adm-auth-shell {
@@ -330,23 +283,12 @@
 }
 
 @media (max-width: 960px) {
-  .adm-menu-toggle,
-  .adm-drawer-close {
+  .adm-menu-toggle {
     display: inline-flex;
   }
 
-  .adm-sidebar {
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    transform: translateX(-100%);
-    transition: transform 180ms ease;
-    box-shadow: var(--ib-shadow-overlay);
-  }
-
-  .adm-sidebar.is-open {
-    transform: translateX(0);
+  .adm-sidebar--desktop {
+    display: none;
   }
 
   .adm-topbar {

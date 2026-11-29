@@ -1,10 +1,11 @@
 <ib-dialog
-  class="return-preview-dialog"
   [open]="visible"
   [eyebrow]="'sales.invoice.returns' | transloco"
   [title]="'sales.returns.preview.title' | transloco"
   [closeLabel]="'common.close' | transloco"
-  size="xl"
+  size="full"
+  [flushBody]="true"
+  panelClass="return-preview-dialog"
   [showFooter]="false"
   (closed)="close()"
 >

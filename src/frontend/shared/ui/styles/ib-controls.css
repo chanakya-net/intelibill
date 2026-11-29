@@ -288,9 +288,11 @@
   }
 
   .ib-segmented {
-    display: inline-flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     align-items: center;
+    width: 100%;
     max-width: 100%;
     padding: 0.2rem;
     gap: 0.2rem;
@@ -303,17 +305,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
     min-height: 2.25rem;
     min-width: 0;
     max-width: 100%;
-    padding: 0.25rem 0.7rem;
+    padding: 0.25rem 0.5rem;
     border: 0;
     border-radius: calc(var(--ib-radius-md) - 0.15rem);
     background: transparent;
     color: var(--ib-muted);
     font-family: var(--ib-font-display);
-    font-size: 0.8125rem;
+    font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.25;
     text-align: center;
@@ -327,7 +329,8 @@
   }
 
   .ib-segmented__item[aria-checked='true'],
-  .ib-segmented__item[aria-pressed='true'] {
+  .ib-segmented__item[aria-pressed='true'],
+  .ib-segmented__item[data-state='on'] {
     background: var(--ib-surface);
     color: var(--ib-ink);
     box-shadow: var(--ib-shadow-xs);
@@ -353,6 +356,12 @@
   @media (max-width: 520px) {
     .ib-kpi-grid {
       grid-template-columns: 1fr;
+    }
+
+    .ib-btn:not(.ib-btn--icon) {
+      white-space: normal;
+      text-align: center;
+      padding-block: 0.4rem;
     }
   }
 }

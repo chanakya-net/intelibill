@@ -381,11 +381,10 @@ describe('ShellComponent', () => {
     shopsSignal.set([]);
     authService.needsShopSetup.set(true);
     const fixture = createFixture();
+    await fixture.whenStable();
     const router = TestBed.inject(Router);
     router.resetConfig([{ path: 'account/security', component: AccountRouteStub }]);
-    const button = Array.from(
-      fixture.nativeElement.querySelectorAll('app-create-shop-overlay button'),
-    ).find((element: any) =>
+    const button = Array.from(document.querySelectorAll('[role="dialog"] button')).find((element: any) =>
       element.textContent.includes('identity.manageIdentity'),
     ) as HTMLButtonElement;
     expect(button).toBeTruthy();

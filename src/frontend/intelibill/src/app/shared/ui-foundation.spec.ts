@@ -169,7 +169,7 @@ describe('@intelibill/ui foundation', () => {
     expect(fixture.nativeElement.querySelector('.empty-marker')?.textContent?.trim()).toBe('Nothing here');
   });
 
-  it('opens IbDialogComponent and emits closed on Escape', () => {
+  it('opens IbDialogComponent via Spartan BrnDialog and emits closed on Escape', async () => {
     const fixture = TestBed.createComponent(IbDialogComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('title', 'Edit Product');
@@ -177,13 +177,18 @@ describe('@intelibill/ui foundation', () => {
     const closedSpy = vi.fn();
     fixture.componentInstance.closed.subscribe(closedSpy);
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeTruthy();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement | null;
+    expect(dialog).toBeTruthy();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await fixture.whenStable();
     expect(closedSpy).toHaveBeenCalledTimes(1);
+    fixture.destroy();
   });
 
-  it('resolves IbConfirmService promise from IbConfirmHostComponent buttons', async () => {
+  it('resolves IbConfirmService promise from Spartan BrnAlertDialog buttons', async () => {
     const confirmService = TestBed.inject(IbConfirmService);
     const fixture = TestBed.createComponent(IbConfirmHostComponent);
     fixture.detectChanges();
@@ -196,48 +201,74 @@ describe('@intelibill/ui foundation', () => {
       tone: 'danger',
     });
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    const buttons = fixture.nativeElement.querySelectorAll('footer button') as NodeListOf<HTMLButtonElement>;
+    const alertDialog = document.querySelector('[role="alertdialog"]') as HTMLElement | null;
+    expect(alertDialog).toBeTruthy();
+    const buttons = alertDialog!.querySelectorAll('footer button') as NodeListOf<HTMLButtonElement>;
     expect(buttons.length).toBe(2);
     buttons[1].click();
+    fixture.detectChanges();
     expect(await decision).toBe(true);
+    fixture.destroy();
   });
 
-  it('navigates grouped IbCommandPaletteComponent items with ArrowDown/ArrowUp, scrolls, and runs Enter', async () => {
-    const registry = TestBed.inject(IbShortcutRegistryService);
-    const runSecond = vi.fn();
-    const unregister = registry.registerCommands([
-      { id: 'a1', label: 'Dashboard', group: 'Counter', run: vi.fn() },
-      { id: 'b1', label: 'Products', group: 'Stock', run: vi.fn() },
-      { id: 'a2', label: 'Sales', group: 'Counter', run: runSecond },
-    ]);
-
-    const fixture = TestBed.createComponent(IbCommandPaletteComponent);
-    fixture.componentRef.setInput('ariaLabel', 'Command Palette');
-    registry.openPalette();
-    fixture.detectChanges();
-
-    const dialog = fixture.nativeElement.querySelector('.ib-cmdk') as HTMLElement;
-    const options = Array.from(dialog.querySelectorAll<HTMLElement>('[role="option"]'));
-    expect(options.map((el) => el.textContent?.trim())).toEqual(['Dashboard', 'Sales', 'Products']);
+  it('navigates grouped Spartan BrnCommand items with ArrowDown/ArrowUp, scrolls, and runs Enter', async () => {
     const scrollSpy = vi.fn();
-    options[1].scrollIntoView = scrollSpy;
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      const registry = TestBed.inject(IbShortcutRegistryService);
+      const runSecond = vi.fn();
+      const unregister = registry.registerCommands([
+        { id: 'a1', label: 'Dashboard', group: 'Counter', run: vi.fn() },
+        { id: 'b1', label: 'Products', group: 'Stock', run: vi.fn() },
+        { id: 'a2', label: 'Sales', group: 'Counter', run: runSecond },
+      ]);
 
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-    await Promise.resolve();
-    expect(fixture.componentInstance.activeIndex()).toBe(1);
-    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+      const fixture = TestBed.createComponent(IbCommandPaletteComponent);
+      fixture.componentRef.setInput('ariaLabel', 'Command Palette');
+      registry.openPalette();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.activeIndex()).toBe(0);
+      const commandRoot = document.querySelector('.ib-cmdk') as HTMLElement;
+      expect(commandRoot).toBeTruthy();
+      const input = commandRoot.querySelector('input[brnCommandInput]') as HTMLInputElement;
+      const options = Array.from(commandRoot.querySelectorAll<HTMLElement>('[role="option"]'));
+      expect(options.map((el) => el.textContent?.trim())).toEqual(['Dashboard', 'Sales', 'Products']);
+      expect(options[0].getAttribute('data-selected')).toBe('true');
+      scrollSpy.mockClear();
 
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    expect(runSecond).toHaveBeenCalledTimes(1);
-    expect(registry.paletteOpen()).toBe(false);
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(options[1].getAttribute('data-selected')).toBe('true');
+      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
 
-    unregister();
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', keyCode: 38, bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(options[0].getAttribute('data-selected')).toBe('true');
+
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(runSecond).toHaveBeenCalledTimes(1);
+      expect(registry.paletteOpen()).toBe(false);
+
+      unregister();
+      fixture.destroy();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+    }
   });
 });

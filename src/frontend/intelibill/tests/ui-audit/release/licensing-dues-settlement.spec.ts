@@ -213,7 +213,7 @@ test('both supplier forms show the limit and refresh after a stale refusal', asy
 }, info) => {
   await page.goto(server.origin + '/suppliers');
   await page.getByRole('button', { name: /Make Payment$/ }).click();
-  const overlay = page.getByRole('dialog', { name: 'Payment form', exact: true });
+  const overlay = page.getByRole('dialog', { name: 'Make Payment', exact: true });
   await expect(overlay.getByTestId('settlement-limit')).toContainText(/30\.50/);
   await enterAmount(overlay, '31');
   const submit = overlay.getByRole('button', { name: /Record Payment$/ });

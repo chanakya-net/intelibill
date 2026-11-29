@@ -173,7 +173,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
       facade.returnPreviewErrorMessage.set('errors.sales.returnPreviewFailed');
       facade.returnPreviewLocalizedError.set({messageKey:'errors.sales.returnPreviewFailed',params:{},fieldErrors:[],correlationId:reference});
       fixture.detectChanges();
-      expect(fixture.nativeElement.textContent).toContain('Support reference: ' + reference);
+      expect(document.body.textContent).toContain('Support reference: ' + reference);
     }
     const voidFixture = TestBed.createComponent(SaleVoidReturnDialogComponent);
     voidFixture.componentInstance.saleReturn = {saleReturnId:'ret-1',returnNumber:'RET-1'} as never;
@@ -181,11 +181,10 @@ describe('SaleReturnPreviewDialogComponent', () => {
     facade.returnPreviewErrorMessage.set('errors.sales.returnVoidFailed');
     facade.returnPreviewLocalizedError.set({messageKey:'errors.sales.returnVoidFailed',params:{},fieldErrors:[],correlationId:'void-ref'});
     voidFixture.detectChanges();
-    expect(voidFixture.nativeElement.textContent).toContain('Support reference: void-ref');
+    expect(document.body.textContent).toContain('Support reference: void-ref');
     facade.returnPreviewLocalizedError.set(undefined); facade.returnPreviewErrorMessage.set(null);
     fixture.detectChanges(); voidFixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Support reference:');
-    expect(voidFixture.nativeElement.textContent).not.toContain('Support reference:');
+    expect(document.body.textContent).not.toContain('Support reference:');
   });
 
   it('requires a preview for the current sale before posting a return', async () => {
@@ -301,7 +300,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.visible = true;
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
+    const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
     expect(text).toContain('Qty to return');
     expect(text).not.toContain('sales.returns.preview.col.quantity');
     expect(text).not.toContain('sales.returns.preview.col.returnQty');
@@ -315,7 +314,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     fixture.detectChanges();
 
     expect(
-      fixture.nativeElement.querySelector('.return-preview-shell')?.getAttribute('aria-busy'),
+      document.querySelector('.return-preview-shell')?.getAttribute('aria-busy'),
     ).toBe('true');
   });
 
@@ -328,9 +327,9 @@ describe('SaleReturnPreviewDialogComponent', () => {
     facade.returnPreviewErrorMessage.set('Unable to preview sale return.');
     fixture.detectChanges();
 
-    const alerts = fixture.nativeElement.querySelectorAll('.return-preview-alert[role="alert"]');
+    const alerts = document.querySelectorAll('.return-preview-alert[role="alert"]');
     expect(alerts.length).toBe(2);
-    expect(fixture.nativeElement.textContent as string).toContain('Unable to preview sale return.');
+    expect(document.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Unable to preview sale return.');
   });
 
   it('shows payout destination selector when preview payout amount exists', async () => {
@@ -354,7 +353,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.return-preview-payout')).not.toBeNull();
+    expect(document.querySelector('.return-preview-payout')).not.toBeNull();
   });
 
   it('shows the selected quantity inside the return stepper', async () => {
@@ -371,7 +370,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.updateReturnQuantity(item, 2);
     fixture.detectChanges();
 
-    const quantityInput = fixture.nativeElement.querySelector(
+    const quantityInput = document.querySelector(
       '.return-preview-stepper input',
     ) as HTMLInputElement | null;
     expect(quantityInput?.value).toBe('2');
@@ -427,7 +426,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    const text = fixture.nativeElement.textContent as string;
+    const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
     expect(text).toContain('Calculated effects');
     expect(text).toContain('Preview ready');
     expect(text).toContain('Soap');
@@ -519,7 +518,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
 
     component.updatePayoutDestination(1); // Cash
 
-    const expirySection = fixture.nativeElement.querySelector('.return-preview-credit-note-expiry');
+    const expirySection = document.querySelector('.return-preview-credit-note-expiry');
     expect(expirySection).toBeNull();
   });
 
@@ -547,7 +546,7 @@ describe('SaleReturnPreviewDialogComponent', () => {
     component.updatePayoutDestination(4); // CreditNote
     fixture.detectChanges();
 
-    const expirySection = fixture.nativeElement.querySelector('.return-preview-credit-note-expiry');
+    const expirySection = document.querySelector('.return-preview-credit-note-expiry');
     expect(expirySection).not.toBeNull();
   });
 
@@ -714,11 +713,11 @@ describe('SaleReturnPreviewDialogComponent', () => {
     fixture.detectChanges();
 
     expect(facade.recordSaleReturn).toHaveBeenCalledTimes(1);
-    const text = fixture.nativeElement.textContent as string;
+    const text = document.querySelector('[role="dialog"]')?.textContent ?? '';
     expect(text).toContain('Credit note created');
     expect(text).toContain('CN-2026-0007');
 
-    const printButton = fixture.nativeElement.querySelector(
+    const printButton = document.querySelector(
       '.return-preview-success-actions .ib-btn',
     );
     expect(printButton).not.toBeNull();

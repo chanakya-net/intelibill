@@ -1,0 +1,57 @@
+<div
+  #anchor
+  class="ib-autocomplete"
+  (focusin)="openMenu()"
+  (input)="onInput($event)"
+  (keydown)="onKeydown($event)"
+>
+  <ng-content />
+  <button
+    type="button"
+    class="ib-autocomplete__toggle"
+    tabindex="-1"
+    aria-hidden="true"
+    [disabled]="disabled()"
+    (mousedown)="$event.preventDefault()"
+    (click)="toggleMenu()"
+  >
+    <svg lucideChevronDown [size]="15" />
+  </button>
+
+  <brn-popover
+    align="start"
+    [sideOffset]="4"
+    [role]="null"
+    [attachTo]="anchor"
+    [state]="isOpen() && filteredOptions().length > 0 ? 'open' : 'closed'"
+    [restoreFocus]="false"
+    [autoFocus]="false"
+    (closed)="onPopoverClosed()"
+  >
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <div
+        class="ib-autocomplete__panel"
+        role="listbox"
+        [id]="listId()"
+        [attr.aria-label]="ariaLabel() || null"
+        [style.width.px]="panelWidth()"
+      >
+        @for (option of filteredOptions(); track option; let idx = $index) {
+          <button
+            type="button"
+            role="option"
+            class="ib-autocomplete__item"
+            [attr.data-value]="option"
+            [attr.aria-selected]="option === value()"
+            [attr.data-highlighted]="idx === activeIndex() ? '' : null"
+            (mousedown)="$event.preventDefault()"
+            (mouseenter)="activeIndex.set(idx)"
+            (click)="choose(option)"
+          >
+            {{ option }}
+          </button>
+        }
+      </div>
+    </ng-template>
+  </brn-popover>
+</div>

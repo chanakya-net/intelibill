@@ -1,37 +1,7 @@
 <ib-form-section-styles />
 @if (showConsoleShell()) {
   <div class="adm-shell">
-    @if (drawerModal()) {
-      <div class="adm-drawer-backdrop" (click)="closeMobileNav(true)" aria-hidden="true"></div>
-    }
-
-    <aside
-      #sidebar
-      class="adm-sidebar"
-      [class.is-open]="mobileNavOpen()"
-      [attr.aria-label]="'console.shell.sidebar' | transloco"
-      [attr.inert]="drawerHidden() ? '' : null"
-      [attr.role]="drawerModal() ? 'dialog' : null"
-      [attr.aria-modal]="drawerModal() ? 'true' : null"
-      (keydown)="onDrawerKeydown($event)"
-    >
-      <div class="adm-brand">
-        <span class="adm-brand__mark" aria-hidden="true">IB</span>
-        <div class="adm-brand__text">
-          <span class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
-          <span class="adm-brand__name">InteliBill</span>
-        </div>
-        <button
-          #drawerClose
-          type="button"
-          class="adm-drawer-close ib-btn ib-btn--ghost ib-btn--icon"
-          [attr.aria-label]="'console.shell.closeNavigation' | transloco"
-          (click)="closeMobileNav(true)"
-        >
-          <svg lucideX [size]="18" />
-        </button>
-      </div>
-
+    <ng-template #sidebarNavContent>
       <nav class="adm-sidebar__nav" [attr.aria-label]="'console.shell.sections' | transloco">
         @for (group of navGroups(); track group.headingKey) {
           <div class="adm-nav-group" role="group" [attr.aria-labelledby]="'adm-nav-' + group.id">
@@ -60,13 +30,58 @@
         <span class="adm-session-dot" aria-hidden="true"></span>
         <span>{{ 'console.shell.sessionActive' | transloco }} · {{ grantSummaryKey() | transloco: { count: grantCount() } }}</span>
       </div>
-    </aside>
+    </ng-template>
 
-    <div class="adm-shell__body" [attr.inert]="drawerModal() ? '' : null">
+    @if (!narrow()) {
+      <aside class="adm-sidebar adm-sidebar--desktop" [attr.aria-label]="'console.shell.sidebar' | transloco">
+        <div class="adm-brand">
+          <span class="adm-brand__mark" aria-hidden="true">IB</span>
+          <div class="adm-brand__text">
+            <span class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
+            <span class="adm-brand__name">InteliBill</span>
+          </div>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="sidebarNavContent" />
+      </aside>
+    }
+
+    <brn-sheet
+      side="left"
+      [state]="mobileNavOpen() ? 'open' : 'closed'"
+      [restoreFocus]="true"
+      autoFocus="button[brnSheetClose]"
+      (stateChanged)="onMobileNavStateChanged($event)"
+      (closed)="onMobileNavClosed()"
+    >
+      <brn-sheet-overlay class="ib-modal-backdrop" />
+      <ng-template brnSheetContent class="ib-sheet-pane adm-sheet-pane">
+        <aside class="adm-sidebar adm-mobile-sheet" [attr.aria-label]="'console.shell.sidebar' | transloco">
+          <div class="adm-brand">
+            <span class="adm-brand__mark" aria-hidden="true">IB</span>
+            <div class="adm-brand__text">
+              <span brnSheetTitle class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
+              <span class="adm-brand__name">InteliBill</span>
+            </div>
+            <button
+              brnSheetClose
+              type="button"
+              class="adm-drawer-close ib-btn ib-btn--ghost ib-btn--icon"
+              [attr.aria-label]="'console.shell.closeNavigation' | transloco"
+            >
+              <svg lucideX [size]="18" />
+            </button>
+          </div>
+
+          <ng-container [ngTemplateOutlet]="sidebarNavContent" />
+        </aside>
+      </ng-template>
+    </brn-sheet>
+
+    <div class="adm-shell__body">
       <header class="adm-topbar">
         <div class="adm-topbar__left">
           <button
-            #menuToggle
             type="button"
             class="adm-menu-toggle ib-btn ib-btn--ghost ib-btn--icon"
             [attr.aria-label]="'console.shell.openNavigation' | transloco"
@@ -90,34 +105,40 @@
 
         <div class="adm-topbar__right">
           <div class="adm-lang-menu">
-            <button
-              type="button"
-              class="ib-btn ib-btn--ghost ib-btn--sm adm-lang-trigger"
-              aria-haspopup="menu"
-              [attr.aria-expanded]="langMenuOpen()"
-              [attr.title]="'console.language' | transloco"
-              (click)="toggleLangMenu()"
+            <brn-popover
+              align="end"
+              sideOffset="6"
+              [state]="langMenuOpen() ? 'open' : 'closed'"
+              (stateChanged)="onLangMenuStateChanged($event)"
             >
-              <svg lucideGlobe [size]="16" />
-              <span class="adm-lang-trigger__label">{{ activeLanguageLabel() }}</span>
-            </button>
+              <button
+                brnPopoverTrigger
+                type="button"
+                class="ib-btn ib-btn--ghost ib-btn--sm adm-lang-trigger"
+                aria-haspopup="menu"
+                [attr.title]="'console.language' | transloco"
+              >
+                <svg lucideGlobe [size]="16" />
+                <span class="adm-lang-trigger__label">{{ activeLanguageLabel() }}</span>
+              </button>
 
-            @if (langMenuOpen()) {
-              <div class="adm-lang-popover" role="menu">
-                @for (lang of languages; track lang.code) {
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    class="adm-lang-option"
-                    [class.is-active]="language() === lang.code"
-                    [attr.aria-checked]="language() === lang.code"
-                    (click)="selectLanguage(lang.code)"
-                  >
-                    {{ lang.label }}
-                  </button>
-                }
-              </div>
-            }
+              <ng-template brnPopoverContent class="ib-popover-pane adm-lang-popover-pane">
+                <div class="adm-lang-popover" role="menu" [attr.aria-label]="'console.language' | transloco">
+                  @for (lang of languages; track lang.code) {
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      class="adm-lang-option"
+                      [class.is-active]="language() === lang.code"
+                      [attr.aria-checked]="language() === lang.code"
+                      (click)="selectLanguage(lang.code)"
+                    >
+                      {{ lang.label }}
+                    </button>
+                  }
+                </div>
+              </ng-template>
+            </brn-popover>
           </div>
 
           <ib-theme-toggle

@@ -76,11 +76,12 @@ describe('AddServiceOverlayComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
 
     expect(host.querySelector('ib-dialog')).toBeTruthy();
-    expect(host.querySelector('.overlay')).toBeFalsy();
-    expect(host.querySelectorAll('input[type="number"]')).toHaveLength(2);
-    expect(host.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
+    expect(dialog.querySelector('.overlay')).toBeFalsy();
+    expect(dialog.querySelectorAll('input[type="number"]')).toHaveLength(2);
+    expect(dialog.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
   });
 
   it('submits a create payload without a service code', async () => {
@@ -148,7 +149,7 @@ describe('AddServiceOverlayComponent', () => {
     component.form.markAllAsTouched();
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = document.querySelector('[role="dialog"]') as HTMLElement;
 
     expect(host.querySelector('#add-service-name-error')).toBeTruthy();
     expect(host.querySelector('#add-service-description-error')).toBeTruthy();
@@ -177,7 +178,7 @@ describe('AddServiceOverlayComponent', () => {
     component.form.markAllAsTouched();
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = document.querySelector('[role="dialog"]') as HTMLElement;
     expect(host.querySelector('input#add-service-price')?.getAttribute('aria-invalid')).toBe(
       'true',
     );

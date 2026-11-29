@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideGlobe, LucidePhone } from '@lucide/angular';
+import { BrnTabs, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 import { finalize } from 'rxjs';
 
 import { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
@@ -25,6 +26,9 @@ import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-s
   selector: 'app-phone-verification-page',
   standalone: true,
   imports: [
+    BrnTabs,
+    BrnTabsList,
+    BrnTabsTrigger,
     AuthKitStylesComponent,
     ReactiveFormsModule,
     RouterLink,
@@ -95,6 +99,12 @@ export class PhoneVerificationPageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.ticker) {
       clearInterval(this.ticker);
+    }
+  }
+
+  onModeTabActivated(tab: string): void {
+    if (tab === 'login' || tab === 'enrollment') {
+      this.setMode(tab);
     }
   }
 

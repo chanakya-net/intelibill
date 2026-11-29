@@ -189,6 +189,10 @@
 .record-sale-btn {
   width: 100%;
   justify-content: center;
+  flex-wrap: wrap;
+  white-space: normal;
+  text-align: center;
+  padding-block: 0.45rem;
 }
 
 .settled-total-status {

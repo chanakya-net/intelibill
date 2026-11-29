@@ -166,8 +166,8 @@ describe('EditShopUserOverlayComponent', () => {
     'errors.users.memberCapacityReached': '{{activeMembers}} of {{memberAllowance}} seats are taken.',
     'errors.users.memberCapacityReachedNoDetail': 'No free seat.',
   };
-  const errorText = (fixture: ComponentFixture<EditShopUserOverlayComponent>) =>
-    (fixture.nativeElement as HTMLElement).querySelector('.ib-overlay__error')?.textContent?.trim() ?? null;
+  const errorText = (_fixture: ComponentFixture<EditShopUserOverlayComponent>) =>
+    document.querySelector('[role="dialog"] .ib-overlay__error')?.textContent?.trim() ?? null;
 
   it('shows the seat usage beside its own refused reinstatement', () => {
     refusalSignal.set({ shopId: 's1', userId: 'u-staff', memberCapacity: { memberAllowance: 3, activeMembers: 3 } });

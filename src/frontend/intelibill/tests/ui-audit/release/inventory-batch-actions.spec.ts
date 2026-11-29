@@ -113,7 +113,7 @@ for (const width of [1440, 390]) {
 
 test.describe('P04-13d receipt correction recovery', () => {
   const build = resolve(__dirname, '../../../dist/INVENTORY/browser');
-  const check = (page: Page) => page.getByTestId('receipt-cost-recovery').getByRole('button', { name: 'Check correction outcome' });
+  const check = (page: Page) => page.getByRole('button', { name: 'Check correction outcome' }).first();
 
   test('P04-13d desktop restores a lost correction across shops and confirms without reposting', async ({ page, context }, info) => {
     const server = await startPurchaseReceivingServer(build);

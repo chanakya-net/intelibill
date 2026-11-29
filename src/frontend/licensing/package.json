@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@angular/animations": "^22.3.0",
-    "@angular/aria": "^22.3.0",
     "@angular/cdk": "^22.3.0",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
@@ -25,6 +24,7 @@
     "@intelibill/ui": "workspace:*",
     "@jsverse/transloco": "^8.4.0",
     "@lucide/angular": "^1.84.0",
+    "@spartan-ng/brain": "^1.11.0",
     "@tailwindcss/postcss": "^4.3.5",
     "postcss": "^8.5.8",
     "rxjs": "~7.8.0",

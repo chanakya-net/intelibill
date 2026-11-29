@@ -124,7 +124,7 @@ test.describe('sales-history', () => {
         .first()
         .click();
       await saleDetailResponse;
-      await expect(page.locator('.ib-modal[role="dialog"]')).toBeVisible();
+      await expect(page.locator('[role="dialog"] .ib-modal')).toBeVisible();
 
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {

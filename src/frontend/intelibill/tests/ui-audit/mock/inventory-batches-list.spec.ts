@@ -104,7 +104,7 @@ test.describe('inventory-batches-list', () => {
       await expect(menu.getByText('Adjust Batch', { exact: true })).toBeVisible();
       await expect(menu).toHaveCSS('z-index', /\d+/);
       await menu.getByText('Adjust Batch', { exact: true }).click();
-      await expect(page.locator('.ib-modal[role="dialog"]:visible')).toBeVisible();
+      await expect(page.locator('[role="dialog"] .ib-modal:visible')).toBeVisible();
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();

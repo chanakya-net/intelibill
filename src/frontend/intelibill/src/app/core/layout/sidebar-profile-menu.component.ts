@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { IbThemeToggleComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronsUpDown, LucideDynamicIcon } from '@lucide/angular';
+import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 
 import {
   NATIVE_LANGUAGE_NAMES,
@@ -13,14 +14,20 @@ import type { ShellProfileAction } from './shell-menu.service';
 @Component({
   selector: 'app-sidebar-profile-menu',
   standalone: true,
-  imports: [IbThemeToggleComponent, LucideChevronsUpDown, LucideDynamicIcon, TranslocoPipe],
+  imports: [
+    BrnPopover,
+    BrnPopoverContent,
+    BrnPopoverTrigger,
+    IbThemeToggleComponent,
+    LucideChevronsUpDown,
+    LucideDynamicIcon,
+    TranslocoPipe,
+  ],
   templateUrl: './sidebar-profile-menu.component.html',
   styleUrl: './sidebar-profile-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SidebarProfileMenuComponent {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
   readonly actions = input<readonly ShellProfileAction[]>([]);
   readonly collapsed = input(false);
   readonly profileInitials = input('U');
@@ -39,6 +46,19 @@ export class SidebarProfileMenuComponent {
     this.isOpen.update((open) => !open);
   }
 
+  onPopoverStateChanged(state: 'open' | 'closed'): void {
+    const open = state === 'open';
+    if (this.isOpen() !== open) {
+      this.isOpen.set(open);
+    }
+  }
+
+  onPopoverClosed(): void {
+    if (this.isOpen()) {
+      this.isOpen.set(false);
+    }
+  }
+
   onActionClick(action: ShellProfileAction): void {
     this.isOpen.set(false);
     action.run();
@@ -47,23 +67,5 @@ export class SidebarProfileMenuComponent {
   onLanguageChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.languageSelected.emit(select.value as SupportedLanguage);
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    if (!this.isOpen()) {
-      return;
-    }
-    const target = event.target as Node | null;
-    if (target && !this.host.nativeElement.contains(target)) {
-      this.isOpen.set(false);
-    }
-  }
-
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    if (this.isOpen()) {
-      this.isOpen.set(false);
-    }
   }
 }

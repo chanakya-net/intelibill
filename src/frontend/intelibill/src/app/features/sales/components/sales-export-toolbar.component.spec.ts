@@ -73,7 +73,7 @@ describe('SalesExportToolbarComponent', () => {
     expect(fixture.componentInstance.level()).toBe('lineItems');
   });
 
-  it('renders an accessible export menu trigger with format actions', () => {
+  it('renders an accessible export menu trigger with format actions', async () => {
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
@@ -83,10 +83,14 @@ describe('SalesExportToolbarComponent', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     trigger.click();
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(fixture.nativeElement.querySelector('[role="menu"]')).toBeTruthy();
-    expect(fixture.nativeElement.querySelectorAll('[role="menuitem"]').length).toBe(3);
+    const menu = document.querySelector('[role="menu"]');
+    expect(menu).toBeTruthy();
+    expect(menu?.querySelectorAll('[role="menuitem"]').length).toBe(3);
     expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf', 'tallyXml']);
+    fixture.destroy();
   });
 
   it('exports the controlled values with requested format', () => {

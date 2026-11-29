@@ -29,7 +29,7 @@ test.describe('new-sale-pos', () => {
       await expect(page.getByRole('button', { name: 'Open Batch Picker' })).toBeVisible();
 
       await openBatchPicker(page);
-      const dialog = page.locator('.ib-modal[role="dialog"]:visible');
+      const dialog = page.locator('[role="dialog"] .ib-modal:visible');
       await expect(dialog.locator('.batch-option')).toHaveCount(SELLABLES.length);
       await assertFitsViewport(dialog);
       const duplicateTile = page
@@ -51,7 +51,7 @@ test.describe('new-sale-pos', () => {
       await openPos(page);
 
       await openBatchPicker(page);
-      const dialog = page.locator('.ib-modal[role="dialog"]:visible');
+      const dialog = page.locator('[role="dialog"] .ib-modal:visible');
       await expect(dialog).toBeVisible();
       await expect(dialog.locator('.batch-option')).toHaveCount(SELLABLES.length);
       await expect(dialog).toContainText(SELLABLES[0].itemName);
@@ -111,7 +111,7 @@ test.describe('new-sale-pos', () => {
       await expect(summary).toContainText('Balance Due₹237.50');
 
       await page.getByRole('button', { name: 'Record Sale' }).click();
-      const confirmation = page.locator('.ib-modal[role="dialog"]:visible');
+      const confirmation = page.locator('[role="dialog"] .ib-modal:visible');
       await expect(confirmation).toContainText('Sale Recorded');
       await expect(confirmation.getByRole('button', { name: 'Print A4' })).toBeVisible();
       await expect(confirmation.getByRole('button', { name: 'Print Thermal' })).toBeVisible();
@@ -196,10 +196,10 @@ test.describe('new-sale-pos', () => {
       await expect(page.locator('app-sale-customer-section')).toContainText('cached');
       await page.locator('app-batch-search-bar input').fill('offline');
       await page.getByRole('button', { name: 'Search' }).click();
-      await expect(page.locator('.ib-modal[role="dialog"]:visible .batch-option')).toHaveCount(1);
+      await expect(page.locator('[role="dialog"] .ib-modal:visible .batch-option')).toHaveCount(1);
       await addOfflineBatch(page);
       await page.getByRole('button', { name: 'Record Sale' }).click();
-      const confirmation = page.locator('.ib-modal[role="dialog"]:visible');
+      const confirmation = page.locator('[role="dialog"] .ib-modal:visible');
       await expect(confirmation).toContainText('Sale Queued for Sync');
       await expect(confirmation.getByRole('button', { name: 'Print A4' })).toBeVisible();
       await expect(confirmation.getByRole('button', { name: 'Print Thermal' })).toBeVisible();

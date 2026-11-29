@@ -15,7 +15,8 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideChevronDown, LucideDownload } from '@lucide/angular';
-import { fromEvent, startWith } from 'rxjs';
+import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
+import { startWith } from 'rxjs';
 
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import {
@@ -38,7 +39,16 @@ let exportMenuSequence = 0;
   selector: 'app-sales-export-toolbar',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, IbButtonDirective, LucideChevronDown, LucideDownload, TranslocoPipe],
+  imports: [
+    BrnPopover,
+    BrnPopoverContent,
+    BrnPopoverTrigger,
+    CommonModule,
+    IbButtonDirective,
+    LucideChevronDown,
+    LucideDownload,
+    TranslocoPipe,
+  ],
   templateUrl: './sales-export-toolbar.component.html',
   styleUrl: './sales-export-toolbar.component.scss',
 })
@@ -47,7 +57,6 @@ export class SalesExportToolbarComponent {
   private readonly translocoService = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly activeLang = toSignal(
     this.translocoService.langChanges$.pipe(startWith(this.translocoService.getActiveLang())),
     { initialValue: this.translocoService.getActiveLang() },
@@ -92,25 +101,24 @@ export class SalesExportToolbarComponent {
     ];
   });
 
-  constructor() {
-    fromEvent<MouseEvent>(this.document, 'click')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((event) => {
-        if (!this.menuOpen()) {
-          return;
-        }
-        const target = event.target;
-        if (!(target instanceof Node) || !this.host.nativeElement.contains(target)) {
-          this.menuOpen.set(false);
-        }
-      });
-  }
-
   toggleMenu(): void {
     if (this.isExporting()) {
       return;
     }
     this.menuOpen.update((open) => !open);
+  }
+
+  onMenuStateChanged(state: 'open' | 'closed'): void {
+    const open = state === 'open';
+    if (this.menuOpen() !== open) {
+      this.menuOpen.set(open);
+    }
+  }
+
+  onMenuClosed(): void {
+    if (this.menuOpen()) {
+      this.menuOpen.set(false);
+    }
   }
 
   selectMenuItem(item: SalesExportMenuItem): void {
@@ -133,8 +141,9 @@ export class SalesExportToolbarComponent {
       return;
     }
 
+    const menuElement = event.currentTarget as HTMLElement | null;
     const items = [
-      ...this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'),
+      ...(menuElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
     ];
     if (items.length === 0) {
       return;
