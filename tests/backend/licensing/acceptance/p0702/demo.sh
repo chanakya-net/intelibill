@@ -77,3 +77,66 @@ pass "Three SMTP acceptances and one uncertain reminder after process loss"
   export NODE_PATH="$PWD/node_modules"
   bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.p0702.config.ts
 )
+if [[ "${P0709_COMPOSE:-0}" == "1" ]]; then
+  obs="$evidence/p0709-operator.json"
+  [[ -s "$obs" ]] || fail "Missing P0709 Compose browser observations at $obs"
+  p0709_account="$(jq -er '.accountId' "$obs")"
+  p0709_control="$(jq -er '.zeroReceiptControlAccountId' "$obs")"
+  p0709_order="$(jq -er '.orderId' "$obs")"
+  p0709_attempt="$(jq -er '.attemptId' "$obs")"
+  p0709_paise="$(jq -er '.verifiedGrossPaise' "$obs")"
+  p0709_shops="$(jq -er '.coveredShopCount' "$obs")"
+  p0709_policy="$(jq -er '.invoiceIssuancePolicyStatus' "$obs")"
+  p0709_missing_status="$(jq -er '.missingInvoiceStatus' "$obs")"
+
+  sql_row="$(sql intelibill_licensing_dev -F $'\t' \
+    -v "acct=$p0709_account" -v "ctrl=$p0709_control" -v "ord=$p0709_order" -v "att=$p0709_attempt" \
+    -v "pol=$p0709_policy" -v "mis=$p0709_missing_status" <<'SQL'
+SELECT
+    v.account_id,
+    v.order_id,
+    v.attempt_id,
+    v.amount_paise,
+    v.currency,
+    v.provider_id,
+    v.environment,
+    v.configuration_version,
+    (SELECT count(DISTINCT s.shop_id) FROM public.payment_fulfilment_shops s
+     WHERE s.account_id = v.account_id AND s.order_id = v.order_id),
+    (SELECT count(*) FROM public.payment_confirmations c
+     WHERE c.account_id = v.account_id AND c.order_id = v.order_id),
+    (SELECT count(*) FROM public.billing_document_versions d
+     WHERE d.account_id = v.account_id AND d.order_id = v.order_id),
+    (SELECT count(*) FROM public.verified_payments cv
+     WHERE cv.account_id = :'ctrl'),
+    (SELECT count(*) FROM public.refund_observations o
+     WHERE o.outcome = 'Confirmed'),
+    :'pol',
+    :'mis'
+FROM public.verified_payments v
+WHERE v.account_id = :'acct' AND v.order_id = :'ord' AND v.attempt_id = :'att';
+SQL
+  )"
+  [[ -n "$sql_row" ]] || fail "P0709 verified_payments row missing for account=$p0709_account order=$p0709_order"
+  {
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+      account_id order_id attempt_id amount_paise currency provider_id environment configuration_version \
+      distinct_shops confirmations documents control_receipts confirmed_refunds invoice_policy_status missing_invoice_status
+    printf '%s\n' "$sql_row"
+  } >"$evidence/p0709-postgres.tsv"
+
+  IFS=$'\t' read -r r_acct r_ord r_att r_paise r_cur r_prov r_env r_cfg r_shops r_conf r_docs r_ctrl r_ref r_pol r_mis <<<"$sql_row"
+  [[ "$r_acct" == "$p0709_account" && "$r_ord" == "$p0709_order" && "$r_att" == "$p0709_attempt" ]] \
+    || fail "P0709 SQL identity mismatch: $sql_row"
+  [[ "$r_paise" == "$p0709_paise" && "$r_cur" == "INR" ]] \
+    || fail "P0709 SQL money mismatch: expected ${p0709_paise} INR, observed ${r_paise} ${r_cur}"
+  [[ "$r_prov" == "development-simulator" && "$r_env" == "Development" && -n "$r_cfg" ]] \
+    || fail "P0709 SQL provider pin mismatch: ${r_prov}/${r_env}/${r_cfg}"
+  [[ "$r_shops" == "$p0709_shops" && "$r_shops" == "2" ]] \
+    || fail "P0709 SQL covered shop count mismatch: expected 2, observed ${r_shops}"
+  [[ "$r_conf" -ge 1 && "$r_docs" == "0" && "$r_ctrl" == "0" && "$r_ref" == "0" ]] \
+    || fail "P0709 SQL reconciliation counts unexpected: conf=${r_conf} docs=${r_docs} ctrl=${r_ctrl} ref=${r_ref}"
+  [[ "$r_pol" == "NotConfigured" && "$r_mis" == "TargetNotConfigured" ]] \
+    || fail "P0709 invoice issuance policy gap unexpected: ${r_pol}/${r_mis}"
+  pass "P0709 Compose multi-shop checkout, money report, missing-invoice destination and PostgreSQL reconciliation verified"
+fi

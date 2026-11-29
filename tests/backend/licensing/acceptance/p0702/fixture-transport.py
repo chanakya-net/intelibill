@@ -1,6 +1,7 @@
 """Write private per-run HTTPS, service signing and MFA configuration for the isolated Compose stack."""
 import base64
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -71,4 +72,22 @@ backend["environment"].update({
     "MerchantBillingDelegation__LocalKeyId": "p0702",
     "MerchantBillingDelegation__LocalPrivateKeyPem": delegation[0],
 })
+if os.environ.get("P0709_COMPOSE") == "1":
+    affiliation = signing_key("affiliation")
+    api["environment"].update({
+        "Payments__Mode": "LocalSimulator",
+        "CataloguePublication__Mode": "LocalFixture",
+        "CataloguePublication__Revision": "local-1",
+        "CataloguePublication__TrialTermsVersion": "trial-local-1",
+        "CataloguePublication__CustomerTermsVersion": "customer-local-1",
+        "CataloguePublication__RefundPolicyVersion": "refund-local-1",
+        "CataloguePublication__PriceBasis": "TaxInclusiveFinal",
+        "CataloguePublication__AccountingTreatmentReference": "fixture-accounting",
+        "ShopAffiliationDelivery__PublicKeys__p0709aff": affiliation[1],
+    })
+    backend["environment"].update({
+        "ShopAffiliationDelivery__LocalKeyId": "p0709aff",
+        "ShopAffiliationDelivery__LocalPrivateKeyPem": affiliation[0],
+        "MerchantDeliveryPolling__Interval": "00:00:00.200",
+    })
 (scratch / "override.json").write_text(json.dumps({"services": {"backend": backend, "licensing-api": api}}))
