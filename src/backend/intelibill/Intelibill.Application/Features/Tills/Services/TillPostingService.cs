@@ -9,11 +9,15 @@ using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Application.Features.Tills.Services;
 
-/// <summary>Uses the caller's transaction and previously acquired period fences; stages only.</summary>
+/// <summary>
+/// Uses the caller's transaction and previously acquired period fences; stages only. A source or movement is
+/// staged only for a session that <see cref="AcquireAsync"/> locked, reloaded and found open in the same
+/// transaction; that lock keeps a close out until the source commits.
+/// </summary>
 public sealed class TillPostingService(ITillRepository tills, IShopRepository shops, IBankAccountRepository banks,
     ITillSessionPolicy policy, IBusinessClock clock) : ITillPostingService
 {
-    private readonly Dictionary<Guid, (TillSession Session, Guid Actor, string? Override)> _acquired = [];
+    private readonly Dictionary<Guid, Acquisition> _acquired = [];
 
     public async Task<ErrorOr<bool>> GateAsync(Guid shopId, CancellationToken ct = default)
     {
@@ -44,13 +48,13 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         if (shop is null) return TillErrors.NotFound;
         var date = policy.ValidateTradingDate(session, sourceBusinessDate, clock.Today(shop.BusinessTimeZoneId));
         if (date.IsError) return date.Errors;
-        _acquired[session.Id] = (session, actorId, context.OverrideReason?.Trim());
+        _acquired[session.Id] = new(session, actorId, context.OverrideReason?.Trim(), tills.CurrentTransactionId);
         return session;
     }
 
     public async Task<ErrorOr<Success>> AppendAsync(TillSession session, TillSourcePosting source, Guid actorId, CancellationToken ct = default)
     {
-        if (!_acquired.TryGetValue(session.Id, out var acquisition) || !ReferenceEquals(acquisition.Session, session) || acquisition.Actor != actorId)
+        if (!IsHeld(session, actorId, out var acquisition))
             return TillErrors.Forbidden;
         if (session.State != TillSessionState.Open) return TillErrors.Closed;
         if (source.Lines is null || source.Lines.Count > 1)
@@ -89,4 +93,16 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         if (movement is not null) await tills.AddMovementAsync(movement, ct);
         return Result.Success;
     }
+
+    /// <summary>
+    /// The session lock ends with the transaction that took it, so an acquisition from an earlier, committed
+    /// or rolled-back transaction no longer proves the session is open.
+    /// </summary>
+    private bool IsHeld(TillSession session, Guid actorId, out Acquisition acquisition) =>
+        _acquired.TryGetValue(session.Id, out acquisition!)
+        && ReferenceEquals(acquisition.Session, session)
+        && acquisition.Actor == actorId
+        && acquisition.Transaction == tills.CurrentTransactionId;
+
+    private sealed record Acquisition(TillSession Session, Guid Actor, string? Override, Guid? Transaction);
 }
