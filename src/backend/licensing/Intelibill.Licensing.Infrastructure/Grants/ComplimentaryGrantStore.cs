@@ -17,7 +17,8 @@ namespace Intelibill.Licensing.Infrastructure.Grants;
 /// <summary>
 /// SQL-owned complimentary grant persistence under forced row-level security. Context settings are
 /// transaction-local, so commit or rollback clears them before a pooled connection is reused. One transaction
-/// writes the revision, grant, coverage term, receipt and named shops; deferred checks require all of them.
+/// writes the revision, grant, coverage term, receipt, named shops and any service restoration adjustment; deferrable
+/// foreign keys require the grant's receipt and, for a receipt naming a payment order, its adjustment.
 /// </summary>
 internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILogger<ComplimentaryGrantStore> logger, IEntitlementPublisher publisher)
     : IComplimentaryGrantStore
@@ -36,7 +37,7 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
         {
             return ComplimentaryGrantErrors.Busy;
         }
-        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.CheckViolation)
+        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             // A competing confirmation committed first; the caller previews again (or replays its own key).
             return ComplimentaryGrantErrors.VersionConflict;

@@ -32,7 +32,7 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         {
             return TrialExtensionErrors.Busy;
         }
-        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.CheckViolation)
+        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             return TrialExtensionErrors.VersionConflict;
         }

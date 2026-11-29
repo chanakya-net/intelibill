@@ -172,9 +172,6 @@ internal sealed partial class CoverageExceptionAcknowledgements
 
         // Lock order: the billing account (held by the caller), then both shops' coverage locks in shop order.
         await grants.LockShopsAsync([row.OutgoingShopId, row.IncomingShopId], ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.coverage_exception_applying_id', {row.ExceptionId.ToString("D")}, true)
-            """, ct);
 
         var effectiveCourtesyStart = row.RequestedEarlyStartAt > now ? row.RequestedEarlyStartAt : now;
         Guid? courtesyGrantId = null;
