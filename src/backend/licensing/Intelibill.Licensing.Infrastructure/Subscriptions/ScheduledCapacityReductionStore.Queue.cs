@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Intelibill.Licensing.Application.Changes;
+using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
@@ -36,7 +37,7 @@ internal sealed partial class ScheduledCapacityReductionStore
         var expectedShops = shops.Select(shop => new ReductionManifestShopV1(
             shop.ShopId, shop.AffiliationRequestId, shop.Retained,
             observed[shop.ShopId].ActiveMembers, observed[shop.ShopId].SeatHash)).ToArray();
-        return await QueueAttemptAsync(stored, expectedShops, nextGen, now, fromState: "NeedsResolution", ct);
+        return await QueueAttemptAsync(stored, expectedShops, nextGen, now, ScheduledReductionLifecycle.NeedsResolution, ct);
     }
 
     internal async Task<bool> QueueDueAttemptAsync(Guid account, Guid scheduleId, DateTimeOffset now, CancellationToken ct)
@@ -57,7 +58,8 @@ internal sealed partial class ScheduledCapacityReductionStore
         var shops = await ScheduleShopsAsync(account, scheduleId, ct);
         var manifestShops = shops.Select(shop => new ReductionManifestShopV1(
             shop.ShopId, shop.AffiliationRequestId, shop.Retained, shop.ActiveMembers, shop.SeatHash)).ToArray();
-        return await QueueAttemptAsync(stored, manifestShops, s.ResolutionGeneration + 1, now, fromState: "Funded", ct);
+        return await QueueAttemptAsync(stored, manifestShops, s.ResolutionGeneration + 1, now, ScheduledReductionLifecycle.Funded,
+            ct);
     }
 
     internal Task AppendMessageAsync<T>(Guid eventId, Guid account, Guid routingShop, string kind, T payload,
@@ -104,22 +106,26 @@ internal sealed partial class ScheduledCapacityReductionStore
         await AppendMessageAsync(reserveId, s.AccountId, routingShop, ReductionTransportV1.ReserveKind,
             reserve, deliveryNow, ct);
 
+        // Each attempt carries a strictly later resolution generation than the one it replaces.
+        var from = ScheduledReductionLifecycle.From(fromState, ScheduledReductionLifecycle.Applying);
         return await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'Applying', reason = NULL, conflicts = NULL, resolution_generation = {generation},
-                reserve_event = {reserveId}, consume_event = NULL, reserve_expires_at = {expiresAt},
-                successor_term_id = {successorTermId}
-            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = {fromState}
+            SET state = {ScheduledReductionLifecycle.Applying}, reason = NULL, conflicts = NULL,
+                resolution_generation = {generation}, reserve_event = {reserveId}, consume_event = NULL,
+                reserve_expires_at = {expiresAt}, successor_term_id = {successorTermId}
+            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = {from}
+                AND resolution_generation < {generation}
             """, ct) == 1;
     }
 
     private async Task MarkDueReviewAsync(StoredScheduledReduction stored, string reason, DateTimeOffset now, CancellationToken ct)
     {
         var s = stored.Schedule;
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Funded, ScheduledReductionLifecycle.NeedsReview);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'NeedsReview', reason = {reason}, conflicts = NULL
-            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = 'Funded'
+            SET state = {ScheduledReductionLifecycle.NeedsReview}, reason = {reason}, conflicts = NULL
+            WHERE account_id = {s.AccountId} AND schedule_id = {s.ScheduleId} AND state = {from}
             """, ct);
         await RecordReviewRowAsync(db, s.AccountId, s.ScheduleId, reason, now, ct);
     }

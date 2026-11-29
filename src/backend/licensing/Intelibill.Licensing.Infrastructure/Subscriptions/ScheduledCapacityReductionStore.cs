@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Subscriptions;
+using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -67,15 +68,20 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         return new(account, previewId, items, rows.Count > items.Length ? items[^1].ShopId : null);
     }
 
-    public async Task SavePreviewAsync(CapacityReductionPreviewV1 p, CapacityChangeSource source,
+    public async Task<bool> SavePreviewAsync(CapacityReductionPreviewV1 p, CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash,
         Guid replay, CancellationToken ct)
     {
+        // Children first, header last: the deferred key on (account_id, preview_id, replay_id) ties every shop row to
+        // the header written with the same delegation use. A shop is written only while it is still affiliated under
+        // the request and name the source read.
         var shops = source.Shops.OrderBy(s => s.ShopId).ToArray();
-        await db.Database.ExecuteSqlAsync($"""
+        var written = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.capacity_reduction_preview_shops
-                (account_id, preview_id, shop_id, shop_name, affiliation_request_id, active_members, seat_hash, exceeds_allowance, replay_id)
-            SELECT {p.AccountId}, {p.PreviewId}, shop_id, shop_name, request_id, active_members, seat_hash, exceeds, {replay}
+                (account_id, preview_id, shop_id, shop_name, affiliation_request_id, active_members, seat_hash,
+                 exceeds_allowance, replay_id)
+            SELECT a.account_id, {p.PreviewId}, a.shop_id, a.shop_name, a.request_id, s.active_members, s.seat_hash,
+                s.exceeds, {replay}
             FROM unnest(
                 {shops.Select(s => s.ShopId).ToArray()},
                 {shops.Select(s => s.Name).ToArray()},
@@ -84,7 +90,11 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
                 {shops.Select(s => observed[s.ShopId].SeatHash).ToArray()},
                 {shops.Select(s => observed[s.ShopId].ActiveMembers > p.TargetMemberAllowance).ToArray()})
                 AS s(shop_id, shop_name, request_id, active_members, seat_hash, exceeds)
+            JOIN public.current_shop_affiliations a ON a.account_id = {p.AccountId} AND a.shop_id = s.shop_id
+                AND a.request_id = s.request_id AND a.shop_name = s.shop_name
             """, ct);
+        if (written != shops.Length)
+            return false;
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.capacity_reduction_previews
                 (account_id, preview_id, term_id, actor_id, operation_key, request_hash, replay_id,
@@ -98,6 +108,7 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
                 {p.SourceHash}, {p.ObservationDigest}, {p.AmountPaise}, {p.CurrentStartsAt}, {p.CurrentPaidThrough},
                 {p.RenewalEndsAt}, {p.CreatedAt}, {p.ExpiresAt}, {p.SnapshotHash}, {JsonSerializer.Serialize(p, Json)}::jsonb)
             """, ct);
+        return true;
     }
 
     public async Task<StoredScheduledReduction?> FindScheduleByOperationAsync(Guid account, Guid operationKey, CancellationToken ct) =>
@@ -140,26 +151,16 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
         return new(account, scheduleId, items, rows.Count > items.Length ? items[^1].ShopId : null);
     }
 
-    public async Task<bool> SaveScheduleAsync(ScheduledCapacityReductionV1 s, CapacityChangeSource source,
+    public async Task<ReductionScheduleWrite> SaveScheduleAsync(ScheduledCapacityReductionV1 s, CapacityChangeSource source,
         IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, HashSet<Guid> retained,
         long expectedSourceRevision, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct)
     {
         var shops = source.Shops.OrderBy(item => item.ShopId).ToArray();
         try
         {
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.scheduled_capacity_reduction_shops
-                    (account_id, schedule_id, shop_id, shop_name, affiliation_request_id, retained, active_members, seat_hash, replay_id)
-                SELECT {s.AccountId}, {s.ScheduleId}, shop_id, shop_name, request_id, kept, active_members, seat_hash, {replay}
-                FROM unnest(
-                    {shops.Select(x => x.ShopId).ToArray()},
-                    {shops.Select(x => x.Name).ToArray()},
-                    {shops.Select(x => x.RequestId).ToArray()},
-                    {shops.Select(x => retained.Contains(x.ShopId)).ToArray()},
-                    {shops.Select(x => observed[x.ShopId].ActiveMembers).ToArray()},
-                    {shops.Select(x => observed[x.ShopId].SeatHash).ToArray()})
-                    AS x(shop_id, shop_name, request_id, kept, active_members, seat_hash)
-                """, ct);
+            // Children first, header last, tied by the deferred key on (account_id, schedule_id, replay_id).
+            if (await SaveScheduleShopsAsync(s, shops, observed, retained, replay, ct) != shops.Length)
+                return ReductionScheduleWrite.SourceChanged;
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.scheduled_capacity_reductions
                     (account_id, schedule_id, preview_id, term_id, actor_id, operation_key, request_hash, replay_id,
@@ -168,19 +169,39 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
                      retained_shop_hash, source_hash, observation_digest, amount_paise, effective_at, renewal_ends_at,
                      expected_source_revision, created_at, snapshot_hash, snapshot)
                 VALUES ({s.AccountId}, {s.ScheduleId}, {s.PreviewId}, {s.TermId}, {actor}, {key}, {requestHash}, {replay},
-                    'Scheduled', {s.TargetPlanVersionId}, {s.PriorCapacity}, {s.TargetCapacity}, {s.PriorMemberAllowance},
-                    {s.TargetMemberAllowance}, {s.TargetMode}, {s.SourceShopCount}, {s.SourceShopHash}, {s.RetainedShopCount},
+                    {ScheduledReductionLifecycle.Scheduled}, {s.TargetPlanVersionId}, {s.PriorCapacity}, {s.TargetCapacity},
+                    {s.PriorMemberAllowance}, {s.TargetMemberAllowance}, {s.TargetMode}, {s.SourceShopCount}, {s.SourceShopHash},
+                    {s.RetainedShopCount},
                     {s.RetainedShopHash}, {s.SourceHash}, {s.ObservationDigest}, {s.AmountPaise}, {s.EffectiveAt},
                     {s.RenewalEndsAt}, {expectedSourceRevision}, {s.CreatedAt}, {s.SnapshotHash},
                     {JsonSerializer.Serialize(s, Json)}::jsonb)
                 """, ct);
-            return true;
+            return ReductionScheduleWrite.Saved;
         }
         catch (PostgresException error) when (error.ConstraintName == "single_active_scheduled_reduction")
         {
-            return false;
+            return ReductionScheduleWrite.AlreadyScheduled;
         }
     }
+
+    // A shop is written only while it is still affiliated under the request and name the source read.
+    private Task<int> SaveScheduleShopsAsync(ScheduledCapacityReductionV1 s, CapacityChangeSourceShop[] shops,
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, HashSet<Guid> retained, Guid replay, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.scheduled_capacity_reduction_shops
+                (account_id, schedule_id, shop_id, shop_name, affiliation_request_id, retained, active_members, seat_hash, replay_id)
+            SELECT a.account_id, {s.ScheduleId}, a.shop_id, a.shop_name, a.request_id, x.kept, x.active_members, x.seat_hash, {replay}
+            FROM unnest(
+                {shops.Select(x => x.ShopId).ToArray()},
+                {shops.Select(x => x.Name).ToArray()},
+                {shops.Select(x => x.RequestId).ToArray()},
+                {shops.Select(x => retained.Contains(x.ShopId)).ToArray()},
+                {shops.Select(x => observed[x.ShopId].ActiveMembers).ToArray()},
+                {shops.Select(x => observed[x.ShopId].SeatHash).ToArray()})
+                AS x(shop_id, shop_name, request_id, kept, active_members, seat_hash)
+            JOIN public.current_shop_affiliations a ON a.account_id = {s.AccountId} AND a.shop_id = x.shop_id
+                AND a.request_id = x.request_id AND a.shop_name = x.shop_name
+            """, ct);
 
     public Task<Guid?> FindReusableOrderAsync(Guid account, Guid scheduleId, DateTimeOffset now, CancellationToken ct) =>
         db.Database.SqlQuery<Guid?>($"""
@@ -224,13 +245,17 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
             """).SingleAsync(ct);
     }
 
+    // The order and its one payment are written once, by the move that funds the schedule.
     public async Task FundAsync(ReductionFunding f, Guid? attemptId, Guid? receiptId, DateTimeOffset fundedAt, CancellationToken ct)
     {
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Scheduled, ScheduledReductionLifecycle.Funded);
         var updated = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'Funded', order_id = {f.OrderId}, attempt_id = {attemptId}, receipt_id = {receiptId},
-                payment_effective_at = {f.EffectiveAt}, grace_days_included = {f.GraceDaysIncluded}, funded_at = {fundedAt}
-            WHERE account_id = {f.AccountId} AND schedule_id = {f.ScheduleId} AND state = 'Scheduled' AND order_id IS NULL
+            SET state = {ScheduledReductionLifecycle.Funded}, order_id = {f.OrderId}, attempt_id = {attemptId},
+                receipt_id = {receiptId}, payment_effective_at = {f.EffectiveAt}, grace_days_included = {f.GraceDaysIncluded},
+                funded_at = {fundedAt}
+            WHERE account_id = {f.AccountId} AND schedule_id = {f.ScheduleId} AND state = {from}
+                AND order_id IS NULL AND attempt_id IS NULL AND receipt_id IS NULL
             """, ct);
         if (updated != 1) throw new InvalidOperationException("Verified reduction order has no open schedule.");
     }

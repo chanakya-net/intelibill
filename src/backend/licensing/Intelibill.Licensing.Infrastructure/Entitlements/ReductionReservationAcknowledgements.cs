@@ -90,6 +90,7 @@ internal sealed class ReductionReservationAcknowledgements(
         await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions SET consume_event = {next.EventId}
             WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND consume_event IS NULL
+                AND state = {ScheduledReductionLifecycle.Applying}
             """, ct);
     }
 
@@ -106,19 +107,22 @@ internal sealed class ReductionReservationAcknowledgements(
                     item.Reason, item.ActiveMembers, item.TargetAllowance)).ToArray();
             conflictsJson = JsonSerializer.Serialize(named, Json);
         }
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying,
+            ScheduledReductionLifecycle.NeedsResolution);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'NeedsResolution', reason = {reason}, conflicts = {conflictsJson}::jsonb
-            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = 'Applying'
+            SET state = {ScheduledReductionLifecycle.NeedsResolution}, reason = {reason}, conflicts = {conflictsJson}::jsonb
+            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = {from}
             """, ct);
     }
 
     private async Task SetReviewAsync(ReductionReservationV1 c, string reason, DateTimeOffset now, CancellationToken ct)
     {
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.NeedsReview);
         await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'NeedsReview', reason = {reason}, conflicts = NULL
-            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = 'Applying'
+            SET state = {ScheduledReductionLifecycle.NeedsReview}, reason = {reason}, conflicts = NULL
+            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = {from}
             """, ct);
         await ScheduledCapacityReductionStore.RecordReviewRowAsync(db, c.AccountId, c.ScheduleId, reason, now, ct);
     }
@@ -126,10 +130,13 @@ internal sealed class ReductionReservationAcknowledgements(
     private async Task<bool> ApplySuccessorAsync(ReductionReservationV1 c, SourceRow row, DateTimeOffset now, CancellationToken ct)
     {
         var snap = JsonSerializer.Deserialize<ScheduledCapacityReductionV1>(row.Snapshot, Json)!;
+        // Only a schedule whose consume command and successor term were queued can be applied.
+        var from = ScheduledReductionLifecycle.From(ScheduledReductionLifecycle.Applying, ScheduledReductionLifecycle.Applied);
         var updated = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.scheduled_capacity_reductions
-            SET state = 'Applied', reason = NULL, conflicts = NULL, applied_at = {now}
-            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = 'Applying'
+            SET state = {ScheduledReductionLifecycle.Applied}, reason = NULL, conflicts = NULL, applied_at = {now}
+            WHERE account_id = {c.AccountId} AND schedule_id = {c.ScheduleId} AND state = {from}
+                AND consume_event IS NOT NULL AND successor_term_id IS NOT NULL
             """, ct);
         if (updated != 1) throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
 
