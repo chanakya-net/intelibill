@@ -1,10 +1,15 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  ViewChild,
+} from '@angular/core';
+import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { LucideSearch, LucideX } from '@lucide/angular';
 
 import { ExpenseStatusFilter } from '../services/expense.service';
 
@@ -16,18 +21,14 @@ interface StatusOption {
 @Component({
   selector: 'app-expenses-filter-bar',
   standalone: true,
-  imports: [
-    FormsModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    SelectModule,
-    TranslocoPipe,
-  ],
+  imports: [IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
   templateUrl: './expenses-filter-bar.component.html',
   styleUrl: './expenses-filter-bar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpensesFilterBarComponent {
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
+
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: ExpenseStatusFilter = 'all';
 
@@ -40,8 +41,26 @@ export class ExpensesFilterBarComponent {
     { label: 'expenses.voided', value: 'voided' },
   ];
 
+  focusSearch(): void {
+    const el = this.searchInput?.nativeElement;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }
+
+  onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.onSearchChange(value);
+  }
+
   onSearchChange(value: string): void {
     this.searchValueChange.emit(value);
+  }
+
+  onStatusSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as ExpenseStatusFilter;
+    this.onStatusChange(value);
   }
 
   onStatusChange(statusFilter: ExpenseStatusFilter): void {

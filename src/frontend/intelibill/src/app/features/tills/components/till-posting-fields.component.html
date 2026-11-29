@@ -1,0 +1,126 @@
+@if (context.error()) {
+  <ib-error-banner
+    [message]="'tills.capabilityUnknown' | transloco"
+    [retryLabel]="'tills.refresh' | transloco"
+    (retry)="context.refresh()"
+  />
+}
+
+@if (context.enabled()) {
+  <fieldset class="till-fields">
+    <legend class="ib-section-label">{{ 'tills.posting' | transloco }}</legend>
+
+    <label class="ib-field">
+      <span class="ib-label">{{ 'tills.session' | transloco }}</span>
+      <select
+        class="ib-select"
+        [disabled]="disabled"
+        [ngModel]="context.selected()?.id ?? ''"
+        (ngModelChange)="context.select($event)"
+        [ngModelOptions]="{ standalone: true }"
+      >
+        <option value="">{{ 'tills.choose' | transloco }}</option>
+        @for (s of context.sessions(); track s.id) {
+          <option [value]="s.id">
+            {{ s.tillName }} · {{ s.cashierName }} · {{ s.businessDate }}
+          </option>
+        }
+      </select>
+    </label>
+
+    @if (context.selected()?.cashierId !== context.owner()?.userId) {
+      <label class="ib-field">
+        <span class="ib-label">{{ 'tills.overrideReason' | transloco }}</span>
+        <input
+          type="text"
+          class="ib-input"
+          [disabled]="disabled"
+          maxlength="500"
+          [ngModel]="context.overrideReason()"
+          (ngModelChange)="context.overrideReason.set($event)"
+          [ngModelOptions]="{ standalone: true }"
+        />
+      </label>
+    }
+
+    @if (evidence) {
+      <div class="ib-form-grid">
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tills.disposition' | transloco }}</span>
+          <select
+            class="ib-select"
+            [disabled]="disabled"
+            [(ngModel)]="disposition"
+            [ngModelOptions]="{ standalone: true }"
+          >
+            <option value="">{{ 'tills.choose' | transloco }}</option>
+            <option value="NoPhysicalMovement">{{ 'tills.noMovement' | transloco }}</option>
+            <option [value]="direction">{{ 'tills.' + direction | transloco }}</option>
+          </select>
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tills.evidenceReason' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input"
+            [disabled]="disabled"
+            [(ngModel)]="reason"
+            maxlength="500"
+            [ngModelOptions]="{ standalone: true }"
+          />
+        </label>
+      </div>
+    }
+
+    @if (!evidence || disposition !== 'NoPhysicalMovement') {
+      @if (!sale) {
+        <div class="ib-form-grid">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.tender' | transloco }}</span>
+            <select
+              class="ib-select"
+              [disabled]="disabled"
+              [(ngModel)]="method"
+              [ngModelOptions]="{ standalone: true }"
+            >
+              <option value="">{{ 'tills.choose' | transloco }}</option>
+              @for (m of methods; track m) {
+                <option [value]="m">{{ 'tills.methods.' + m | transloco }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.reference' | transloco }}</span>
+            <input
+              type="text"
+              class="ib-input"
+              [disabled]="disabled"
+              [(ngModel)]="reference"
+              maxlength="200"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </label>
+        </div>
+      }
+
+      @if (sale) {
+        <p class="ib-field__hint">{{ 'tills.saleTender' | transloco }}</p>
+      }
+      <p class="ib-field__hint">{{ 'tills.singleTender' | transloco }}</p>
+
+      @if (refund) {
+        <label class="ib-field ib-checkbox-field">
+          <input
+            type="checkbox"
+            class="w-4 h-4 mt-0.5 shrink-0 accent-[var(--ib-primary)]"
+            [(ngModel)]="refundConfirmed"
+            [ngModelOptions]="{ standalone: true }"
+          />
+          <span>{{ 'tills.refundConfirmed' | transloco }}</span>
+        </label>
+      }
+    }
+  </fieldset>
+}

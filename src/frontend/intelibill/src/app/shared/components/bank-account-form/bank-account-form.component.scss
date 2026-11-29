@@ -1,43 +1,9 @@
-@use '../../../core/styles/form-control-mixins' as controls;
-
-.field-grid {
+.bank-account-form {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
 }
 
-.field-wrap {
-  label {
-    display: block;
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--app-slate-600);
-    font-weight: 700;
-  }
-}
-
-.field-error {
-  margin: 0;
-  font-size: 0.75rem;
-  color: #be123c;
-}
-
-// Text input styling
-input.p-inputtext {
-  @include controls.text-input($transition: (box-shadow 160ms ease, border-color 160ms ease));
-
-  &::placeholder {
-    @include controls.text-input-placeholder;
-  }
-
-  &:enabled:focus {
-    @include controls.text-input-focus;
-  }
-}
-
-@media (max-width: 640px) {
-  .field-grid {
-    grid-template-columns: 1fr;
-  }
+.bank-account-form__code {
+  font-family: var(--ib-font-mono);
+  letter-spacing: 0.04em;
 }

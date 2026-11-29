@@ -1,41 +1,9 @@
-label {
+.edit-customer-overlay__form {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.9rem;
 }
 
-label span {
-  font-size: 0.82rem;
-  color: var(--app-stone-600);
-}
-
-:host ::ng-deep .ib-overlay__form .p-inputnumber,
-:host ::ng-deep .ib-overlay__form .p-inputgroup,
-:host ::ng-deep .ib-overlay__form .p-select {
-  width: 100%;
-}
-
-:host ::ng-deep .ib-overlay__form .p-inputnumber-input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.field {
-  display: grid;
-  gap: 0.3rem;
-}
-
-.field-hint {
-  color: #8a7565;
-  font-size: 0.78rem;
-}
-
-.field-error {
-  color: var(--app-red-600);
-  font-size: 0.78rem;
+.edit-customer-overlay__mono {
+  font-family: var(--ib-font-mono);
+  letter-spacing: 0.03em;
 }

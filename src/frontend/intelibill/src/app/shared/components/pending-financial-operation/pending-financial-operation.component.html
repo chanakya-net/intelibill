@@ -1,30 +1,41 @@
 <section class="pending-operation" role="status" aria-labelledby="pending-operation-title">
   <h3 id="pending-operation-title" class="pending-operation__title">
-    <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-    {{ 'financialOperations.pending.title' | transloco }}
+    <svg lucideTriangleAlert [size]="16" aria-hidden="true" />
+    <span>{{ 'financialOperations.pending.title' | transloco }}</span>
   </h3>
   <p class="pending-operation__summary">
-    <strong>{{ intent().payload.amount | currency: 'INR' : 'symbol' : '1.2-2' }}</strong>
-    · {{ intent().createdAt | date: 'short' }}
+    <strong class="ib-num">{{ intent().payload.amount | currency: 'INR' : 'symbol' : '1.2-2' }}</strong>
+    <span aria-hidden="true">·</span>
+    <span>{{ intent().createdAt | date: 'short' }}</span>
   </p>
   <p class="pending-operation__hint">{{ 'financialOperations.pending.hint' | transloco }}</p>
   @if (notice()) {
     <p class="pending-operation__notice">{{ notice()! | transloco }}</p>
   }
   <div class="pending-operation__actions">
-    <p-button
-      size="small"
-      severity="secondary"
-      [label]="'financialOperations.pending.check' | transloco"
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
+      size="sm"
       [disabled]="busy()"
-      (onClick)="checkStatus.emit()"
-    />
-    <p-button
-      size="small"
-      [label]="'financialOperations.pending.retry' | transloco"
+      (click)="checkStatus.emit()"
+    >
+      {{ 'financialOperations.pending.check' | transloco }}
+    </button>
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      size="sm"
       [loading]="busy()"
       [disabled]="busy()"
-      (onClick)="retry.emit()"
-    />
+      (click)="retry.emit()"
+    >
+      @if (busy()) {
+        <span class="ib-spinner" aria-hidden="true"></span>
+      }
+      <span>{{ 'financialOperations.pending.retry' | transloco }}</span>
+    </button>
   </div>
 </section>

@@ -1,7 +1,6 @@
-import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { InputTextModule } from 'primeng/inputtext';
 
 import {
   QuantityInputError,
@@ -20,9 +19,10 @@ type QuantityFieldError = QuantityInputError | 'exceedsMax';
 @Component({
   selector: 'app-quantity-field',
   standalone: true,
-  imports: [InputTextModule, TranslocoPipe],
+  imports: [TranslocoPipe],
   templateUrl: './quantity-field.component.html',
   styleUrl: './quantity-field.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuantityFieldComponent {
   private readonly transloco = inject(TranslocoService);

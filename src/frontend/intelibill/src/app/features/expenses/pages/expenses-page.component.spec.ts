@@ -202,7 +202,7 @@ describe('ExpensesPageComponent', () => {
     expect(host.textContent).toContain('expenses.title');
     expect(host.textContent).toContain('expenses.expenseLedger');
 
-    const searchInput = host.querySelector('input[pinputtext]') as HTMLInputElement | null;
+    const searchInput = host.querySelector('app-expenses-filter-bar input') as HTMLInputElement | null;
     expect(searchInput?.getAttribute('placeholder')).toContain('expenses.searchPlaceholder');
   });
 

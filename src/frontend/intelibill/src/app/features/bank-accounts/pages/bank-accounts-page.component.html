@@ -1,145 +1,209 @@
 <section class="bank-accounts-page">
-  <header class="page-header">
-    <div>
-      <p class="eyebrow">{{ 'bankAccounts.directory' | transloco }}</p>
-      <h1>{{ 'bankAccounts.title' | transloco }}</h1>
-      <p class="subtitle">{{ 'bankAccounts.subtitle' | transloco }}</p>
-    </div>
-
-    @if (canManageBankAccounts()) {
+  <ib-page-header
+    [eyebrow]="'bankAccounts.directory' | transloco"
+    [title]="'bankAccounts.title' | transloco"
+    [subtitle]="'bankAccounts.subtitle' | transloco"
+  >
+    <div ibHeaderActions class="flex flex-wrap items-center gap-2">
       <button
-        pButton
         type="button"
-        [label]="'bankAccounts.addAccount' | transloco"
-        icon="pi pi-plus"
-        (click)="onOpenAddAccount()"
-      ></button>
-    }
-  </header>
+        ibButton
+        variant="secondary"
+        [disabled]="isLoading()"
+        (click)="onRefresh()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'tills.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+
+      @if (canManageBankAccounts()) {
+        <button type="button" ibButton variant="primary" (click)="onOpenAddAccount()">
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+          <span>{{ 'bankAccounts.addAccount' | transloco }}</span>
+          <ib-kbd keys="N" />
+        </button>
+      }
+    </div>
+  </ib-page-header>
 
   @if (serverError()) {
-    <p class="error">{{ serverError() | transloco }}</p>
+    <ib-error-banner
+      class="error"
+      [message]="serverError() | transloco"
+      [retryLabel]="'tills.refresh' | transloco"
+      (retry)="onRefresh()"
+    />
   }
+
+  <div class="ib-filter-bar">
+    <div class="bank-accounts-page__search">
+      <svg lucideSearch [size]="16" class="absolute left-3 pointer-events-none text-[var(--ib-muted)]" aria-hidden="true" />
+      <input
+        #searchInput
+        type="search"
+        class="ib-input bank-accounts-page__search-input"
+        [value]="searchValue()"
+        [placeholder]="'bankAccounts.searchPlaceholder' | transloco"
+        [attr.aria-label]="'bankAccounts.searchPlaceholder' | transloco"
+        (input)="onSearchInput($event)"
+      />
+      @if (searchValue()) {
+        <button
+          type="button"
+          class="bank-accounts-page__search-clear"
+          [attr.aria-label]="'common.clear' | transloco"
+          (click)="onClearSearch()"
+        >
+          <svg lucideX [size]="14" aria-hidden="true" />
+        </button>
+      } @else {
+        <span class="absolute right-2.5 pointer-events-none">
+          <ib-kbd keys="/" />
+        </span>
+      }
+    </div>
+
+    @if (searchValue()) {
+      <button type="button" ibButton variant="ghost" size="sm" (click)="onClearSearch()">
+        {{ 'common.clear' | transloco }}
+      </button>
+    }
+  </div>
 
   @if (isLoading()) {
-    <div class="loading">
-      <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
+    <div class="bank-accounts-page__loading" role="status" aria-live="polite">
+      <span class="ib-spinner"></span>
+      <span>{{ 'common.loading' | transloco }}</span>
     </div>
-  }
-
-  @if (!isLoading()) {
-    <div class="table-card">
-      <p-table
-        #bankAccountsTable
-        [value]="$any(bankAccounts())"
-        [globalFilterFields]="['bankName','accountNumber','accountType','ifscCode','accountHolderName']"
-        [sortField]="'bankName'"
-        [sortOrder]="1"
-        [scrollable]="true"
-        class="p-datatable-sm"
+  } @else if (filteredAccounts().length === 0) {
+    <div class="ib-table-wrap">
+      <ib-empty-state
+        class="empty-state"
+        [icon]="emptyIcon"
+        [title]="'bankAccounts.noAccountsFound' | transloco"
+        [description]="'bankAccounts.noAccountsDescription' | transloco"
       >
-        <ng-template pTemplate="caption">
-          <app-table-filter-bar
-            [table]="bankAccountsTable"
-            [searchValue]="searchValue()"
-            (searchValueChange)="searchValue.set($event)"
-            [placeholder]="'bankAccounts.searchPlaceholder' | transloco"
-          />
-        </ng-template>
-        <ng-template pTemplate="header">
+        @if (canManageBankAccounts() && !searchValue()) {
+          <button type="button" ibButton variant="primary" size="sm" (click)="onOpenAddAccount()">
+            <svg lucidePlus [size]="15" aria-hidden="true" />
+            <span>{{ 'bankAccounts.addAccount' | transloco }}</span>
+          </button>
+        }
+      </ib-empty-state>
+    </div>
+  } @else {
+    <div class="ib-table-wrap">
+      <table class="ib-table">
+        <thead>
           <tr>
-            <th pSortableColumn="bankName">
-              <div class="flex items-center justify-between">
-                {{ 'bankAccounts.bankName' | transloco }}
-                <div class="flex items-center gap-1">
-                  <p-sortIcon field="bankName" />
-                  <p-columnFilter type="text" field="bankName" display="menu" />
-                </div>
-              </div>
+            <th>
+              <button type="button" class="ib-table__sort-btn" (click)="onToggleSort('bankName')">
+                <span>{{ 'bankAccounts.bankName' | transloco }}</span>
+                @if (sortField() === 'bankName' && sortDirection() === 'asc') {
+                  <svg lucideArrowUp [size]="13" aria-hidden="true" />
+                } @else if (sortField() === 'bankName' && sortDirection() === 'desc') {
+                  <svg lucideArrowDown [size]="13" aria-hidden="true" />
+                } @else {
+                  <svg lucideArrowUpDown [size]="13" aria-hidden="true" />
+                }
+              </button>
             </th>
-            <th pSortableColumn="accountNumber">
-              <div class="flex items-center justify-between">
-                {{ 'bankAccounts.accountNumber' | transloco }}
-                <div class="flex items-center gap-1">
-                  <p-sortIcon field="accountNumber" />
-                  <p-columnFilter type="text" field="accountNumber" display="menu" />
-                </div>
-              </div>
+            <th>
+              <button type="button" class="ib-table__sort-btn" (click)="onToggleSort('accountNumber')">
+                <span>{{ 'bankAccounts.accountNumber' | transloco }}</span>
+                @if (sortField() === 'accountNumber' && sortDirection() === 'asc') {
+                  <svg lucideArrowUp [size]="13" aria-hidden="true" />
+                } @else if (sortField() === 'accountNumber' && sortDirection() === 'desc') {
+                  <svg lucideArrowDown [size]="13" aria-hidden="true" />
+                } @else {
+                  <svg lucideArrowUpDown [size]="13" aria-hidden="true" />
+                }
+              </button>
             </th>
-            <th pSortableColumn="accountType">
-              <div class="flex items-center justify-between">
-                {{ 'bankAccounts.accountType' | transloco }}
-                <div class="flex items-center gap-1">
-                  <p-sortIcon field="accountType" />
-                  <p-columnFilter type="text" field="accountType" display="menu" />
-                </div>
-              </div>
+            <th>
+              <button type="button" class="ib-table__sort-btn" (click)="onToggleSort('accountType')">
+                <span>{{ 'bankAccounts.accountType' | transloco }}</span>
+                @if (sortField() === 'accountType' && sortDirection() === 'asc') {
+                  <svg lucideArrowUp [size]="13" aria-hidden="true" />
+                } @else if (sortField() === 'accountType' && sortDirection() === 'desc') {
+                  <svg lucideArrowDown [size]="13" aria-hidden="true" />
+                } @else {
+                  <svg lucideArrowUpDown [size]="13" aria-hidden="true" />
+                }
+              </button>
             </th>
-            <th pSortableColumn="ifscCode">
-              <div class="flex items-center justify-between">
-                {{ 'bankAccounts.ifscCode' | transloco }}
-                <div class="flex items-center gap-1">
-                  <p-sortIcon field="ifscCode" />
-                  <p-columnFilter type="text" field="ifscCode" display="menu" />
-                </div>
-              </div>
+            <th>
+              <button type="button" class="ib-table__sort-btn" (click)="onToggleSort('ifscCode')">
+                <span>{{ 'bankAccounts.ifscCode' | transloco }}</span>
+                @if (sortField() === 'ifscCode' && sortDirection() === 'asc') {
+                  <svg lucideArrowUp [size]="13" aria-hidden="true" />
+                } @else if (sortField() === 'ifscCode' && sortDirection() === 'desc') {
+                  <svg lucideArrowDown [size]="13" aria-hidden="true" />
+                } @else {
+                  <svg lucideArrowUpDown [size]="13" aria-hidden="true" />
+                }
+              </button>
             </th>
-            <th pSortableColumn="accountHolderName">
-              <div class="flex items-center justify-between">
-                {{ 'bankAccounts.accountHolderName' | transloco }}
-                <div class="flex items-center gap-1">
-                  <p-sortIcon field="accountHolderName" />
-                  <p-columnFilter type="text" field="accountHolderName" display="menu" />
-                </div>
-              </div>
+            <th>
+              <button type="button" class="ib-table__sort-btn" (click)="onToggleSort('accountHolderName')">
+                <span>{{ 'bankAccounts.accountHolderName' | transloco }}</span>
+                @if (sortField() === 'accountHolderName' && sortDirection() === 'asc') {
+                  <svg lucideArrowUp [size]="13" aria-hidden="true" />
+                } @else if (sortField() === 'accountHolderName' && sortDirection() === 'desc') {
+                  <svg lucideArrowDown [size]="13" aria-hidden="true" />
+                } @else {
+                  <svg lucideArrowUpDown [size]="13" aria-hidden="true" />
+                }
+              </button>
             </th>
             @if (canManageBankAccounts()) {
               <th>{{ 'common.actions' | transloco }}</th>
             }
           </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-account>
-          <tr>
-            <td>{{ account.bankName }}</td>
-            <td>{{ account.accountNumber }}</td>
-            <td>{{ ('bankAccounts.' + (account.accountType?.toLowerCase() || 'savings')) | transloco }}</td>
-            <td>{{ account.ifscCode || '-' }}</td>
-            <td>{{ account.accountHolderName || '-' }}</td>
-            @if (canManageBankAccounts()) {
+        </thead>
+        <tbody>
+          @for (account of filteredAccounts(); track account.id) {
+            <tr>
+              <td class="bank-accounts-page__bank">{{ account.bankName }}</td>
+              <td class="bank-accounts-page__mono ib-num">{{ account.accountNumber }}</td>
               <td>
-                <div class="flex gap-2">
-                  <button
-                    pButton
-                    type="button"
-                    icon="pi pi-pencil"
-                    severity="secondary"
-                    size="small"
-                    (click)="onOpenEditAccount(account)"
-                  ></button>
-                  <button
-                    pButton
-                    type="button"
-                    icon="pi pi-trash"
-                    severity="danger"
-                    size="small"
-                    (click)="onDeleteAccount(account)"
-                  ></button>
-                </div>
+                <ib-tag [tone]="account.accountType?.toLowerCase() === 'current' ? 'primary' : 'info'">
+                  {{ ('bankAccounts.' + (account.accountType?.toLowerCase() || 'savings')) | transloco }}
+                </ib-tag>
               </td>
-            }
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="canManageBankAccounts() ? 6 : 5">
-              <div class="empty-state">
-                <h2>{{ 'bankAccounts.noAccountsFound' | transloco }}</h2>
-                <p>{{ 'bankAccounts.noAccountsDescription' | transloco }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+              <td class="bank-accounts-page__mono">{{ account.ifscCode || '—' }}</td>
+              <td>{{ account.accountHolderName || '—' }}</td>
+              @if (canManageBankAccounts()) {
+                <td>
+                  <div class="bank-accounts-page__row-actions">
+                    <button
+                      type="button"
+                      ibButton
+                      variant="secondary"
+                      size="icon"
+                      [attr.aria-label]="'bankAccounts.editAccount' | transloco"
+                      (click)="onOpenEditAccount(account)"
+                    >
+                      <svg lucidePencil [size]="15" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      ibButton
+                      variant="danger-soft"
+                      size="icon"
+                      [attr.aria-label]="'bankAccounts.deleteAccount' | transloco"
+                      (click)="onDeleteAccount(account)"
+                    >
+                      <svg lucideTrash2 [size]="15" aria-hidden="true" />
+                    </button>
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   }
 
@@ -147,8 +211,6 @@
     <app-manage-bank-account-overlay
       [bankAccount]="editingAccount()"
       (closeRequested)="onCloseManageOverlay()"
-    ></app-manage-bank-account-overlay>
+    />
   }
-
-  <p-confirmDialog appendTo="body"></p-confirmDialog>
 </section>

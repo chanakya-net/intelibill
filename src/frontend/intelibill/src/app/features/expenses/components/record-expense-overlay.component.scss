@@ -1,8 +1,25 @@
-@use '../../../shared/styles/editor-dialog';
+.expense-overlay__form {
+  display: grid;
+  gap: 1rem;
+}
 
-@include editor-dialog.overlay;
-
-.overlay-form > app-till-pending-actions:empty,
-.overlay-form > app-till-posting-fields:empty {
+.expense-overlay__form > app-till-pending-actions:empty,
+.expense-overlay__form > app-till-posting-fields:empty {
   display: none;
+}
+
+:host ::ng-deep .expense-overlay__form {
+  .p-select,
+  .p-inputnumber,
+  .p-datepicker {
+    width: 100%;
+  }
+
+  .p-inputnumber-input,
+  .p-datepicker-input {
+    min-height: var(--ib-touch-min);
+    border-color: var(--ib-border-strong);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
+  }
 }

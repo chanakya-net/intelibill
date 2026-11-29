@@ -1,45 +1,43 @@
-<div class="expenses-filter-bar">
-  <div class="ib-search-shell">
-    <p-iconfield iconPosition="left" class="mobile-search-field">
-      <p-inputicon>
-        <i class="pi pi-search"></i>
-      </p-inputicon>
-      <input
-        pInputText
-        type="text"
-        [value]="searchValue"
-        (input)="onSearchChange($any($event.target).value)"
-        [placeholder]="'expenses.searchPlaceholder' | transloco"
-        class="w-full pr-10"
-      />
-      @if (searchValue) {
-        <p-inputicon iconPosition="right" class="cursor-pointer" (click)="clearSearch()">
-          <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-        </p-inputicon>
-      }
-    </p-iconfield>
+<div class="ib-filter-bar expenses-filter-bar">
+  <div class="expenses-filter-bar__search">
+    <svg lucideSearch [size]="16" class="absolute left-3 pointer-events-none text-[var(--ib-muted)]" aria-hidden="true" />
+    <input
+      #searchInput
+      type="search"
+      class="ib-input expenses-filter-bar__input"
+      [value]="searchValue"
+      [placeholder]="'expenses.searchPlaceholder' | transloco"
+      [attr.aria-label]="'expenses.searchPlaceholder' | transloco"
+      (input)="onSearchInput($event)"
+    />
+    @if (searchValue) {
+      <button
+        type="button"
+        class="expenses-filter-bar__clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="clearSearch()"
+      >
+        <svg lucideX [size]="14" aria-hidden="true" />
+      </button>
+    } @else {
+      <span class="absolute right-2.5 pointer-events-none">
+        <ib-kbd keys="/" />
+      </span>
+    }
   </div>
 
-  <label for="expenses-status-filter" class="sr-only">{{ 'expenses.status' | transloco }}</label>
-  <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <p-select
-    inputId="expenses-status-filter"
-    [options]="statusOptions"
-    optionLabel="label"
-    optionValue="value"
-    [(ngModel)]="statusFilter"
-    (ngModelChange)="onStatusChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    class="w-full"
-    appendTo="body"
-  >
-    <ng-template #selectedItem let-option>
-      @if (option) {
-        {{ option.label | transloco }}
+  <div class="expenses-filter-bar__status">
+    <label for="expenses-status-filter" class="sr-only">{{ 'expenses.status' | transloco }}</label>
+    <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
+    <select
+      id="expenses-status-filter"
+      class="ib-select"
+      [value]="statusFilter"
+      (change)="onStatusSelect($event)"
+    >
+      @for (option of statusOptions; track option.value) {
+        <option [value]="option.value">{{ option.label | transloco }}</option>
       }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label | transloco }}
-    </ng-template>
-  </p-select>
+    </select>
+  </div>
 </div>

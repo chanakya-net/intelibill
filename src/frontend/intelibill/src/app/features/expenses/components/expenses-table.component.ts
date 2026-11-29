@@ -1,34 +1,41 @@
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  IbButtonDirective,
+  IbEmptyStateComponent,
+  IbPaginationComponent,
+  IbTagComponent,
+} from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePencil, LucideReceipt } from '@lucide/angular';
+
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
-
 import { ExpenseListItemDto } from '../services/expense.service';
 
 @Component({
   selector: 'app-expenses-table',
   standalone: true,
   imports: [
-    LocaleMoneyPipe,
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbPaginationComponent,
+    IbTagComponent,
     LocaleBusinessDatePipe,
     LocaleInstantPipe,
-    CommonModule,
-    ButtonModule,
-    TableModule,
+    LocaleMoneyPipe,
+    LucidePencil,
     TranslocoPipe,
   ],
   templateUrl: './expenses-table.component.html',
   styleUrl: './expenses-table.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpensesTableComponent {
   @Input({ required: true }) expenses: readonly ExpenseListItemDto[] = [];
   @Input() visibleRows = 0;
   @Input() totalRows = 0;
+  @Input() pageSize = 20;
   @Input() canManageExpenses = false;
   @Input() currentPage = 1;
   @Input() totalPages = 1;
@@ -36,6 +43,8 @@ export class ExpensesTableComponent {
 
   @Output() correctExpense = new EventEmitter<string>();
   @Output() pageChange = new EventEmitter<number>();
+
+  readonly emptyIcon = LucideReceipt.icon;
 
   get tableExpenses(): ExpenseListItemDto[] {
     return [...this.expenses];
@@ -54,7 +63,6 @@ export class ExpensesTableComponent {
     if (words.length === 1) {
       return words[0].substring(0, 2).toUpperCase();
     }
-
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
@@ -62,9 +70,9 @@ export class ExpensesTableComponent {
     const colors = [
       '#b45309',
       '#0369a1',
-      '#15803d',
+      '#047857',
       '#7c3aed',
-      '#be185d',
+      '#be123c',
       '#c2410c',
       '#0f766e',
       '#1d4ed8',
@@ -73,7 +81,6 @@ export class ExpensesTableComponent {
     for (let index = 0; index < categoryName.length; index++) {
       hash = categoryName.charCodeAt(index) + ((hash << 5) - hash);
     }
-
     return colors[Math.abs(hash) % colors.length];
   }
 }

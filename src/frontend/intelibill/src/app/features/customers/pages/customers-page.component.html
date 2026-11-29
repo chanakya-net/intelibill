@@ -1,277 +1,279 @@
 <section class="customers-page">
-  <header class="customers-hero">
-    <div class="customers-hero__copy">
-      <p class="ib-eyebrow">{{ 'customers.customerDirectory' | transloco }}</p>
-      <h1 class="ib-page-title" tabindex="-1" data-dialog-focus-fallback>{{ 'customers.title' | transloco }}</h1>
-      <p class="ib-subtitle ib-subtitle--measure">{{ 'customers.subtitle' | transloco }}</p>
-      <div class="customers-hero__meta ib-meta-row">
-        <span class="meta-chip ib-meta-chip meta-chip--primary ib-meta-chip--primary">{{
+  <ib-page-header
+    [eyebrow]="'customers.customerDirectory' | transloco"
+    [title]="'customers.title' | transloco"
+    [subtitle]="'customers.subtitle' | transloco"
+  >
+    <div ibHeaderMeta class="customers-page__meta">
+      <ib-tag tone="primary">
+        {{
           'customers.showingCount'
             | transloco: { visible: filteredRowCount(), total: totalCustomers() }
-        }}</span>
-        <span class="meta-chip ib-meta-chip"
-          >{{ 'customers.summary.totalCreditIssued' | transloco }}:
-          {{ totalCreditIssued() | localeMoney }}</span
-        >
-        <span class="meta-chip ib-meta-chip"
-          >{{ 'customers.summary.accountsWithCredit' | transloco }}:
-          {{ accountsWithCredit() }}</span
-        >
-      </div>
+        }}
+      </ib-tag>
+      <ib-tag tone="neutral" class="ib-num">
+        {{ 'customers.summary.totalCreditIssued' | transloco }}:
+        {{ totalCreditIssued() | localeMoney }}
+      </ib-tag>
+      <ib-tag tone="info" class="ib-num">
+        {{ 'customers.summary.accountsWithCredit' | transloco }}:
+        {{ accountsWithCredit() }}
+      </ib-tag>
     </div>
 
-    <div class="customers-hero__actions">
-      <p-button
+    <div ibHeaderActions class="flex flex-wrap items-center gap-2">
+      <button
         type="button"
-        [label]="'customers.addCustomer' | transloco"
-        icon="pi pi-plus"
-        [disabled]="!!definitionAccess.blockingMessage()"
-        (click)="onOpenAddCustomer()"
-      />
+        ibButton
+        variant="secondary"
+        [disabled]="isLoading()"
+        (click)="onRefresh()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'tills.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+
+      <div class="customers-hero__actions">
+        <button
+          type="button"
+          ibButton
+          variant="primary"
+          [disabled]="!!definitionAccess.blockingMessage()"
+          (click)="onOpenAddCustomer()"
+        >
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+          <span>{{ 'customers.addCustomer' | transloco }}</span>
+          <ib-kbd keys="N" />
+        </button>
+      </div>
     </div>
-  </header>
+  </ib-page-header>
 
   @if (!showAddCustomerOverlay()) {
     <app-definition-access-notice class="contents" />
   }
 
-  <div class="summary-grid ib-summary-grid" [attr.aria-label]="'customers.summary.ariaLabel' | transloco">
-    @for (card of summaryCards(); track card.labelKey) {
-      <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
-        <div class="summary-card__label ib-summary-card__label">{{ card.labelKey | transloco }}</div>
-        <div class="summary-card__value ib-summary-card__value">
-          @if (card.variant === 'money') {
-            {{ card.value | localeMoney }}
-          } @else {
-            {{ card.value | number: '1.0-0' }}
-          }
-        </div>
-      </article>
-    }
-  </div>
+  <ib-kpi-strip
+    [items]="kpiItems()"
+    [ariaLabel]="'customers.summary.ariaLabel' | transloco"
+  />
 
   @if (serverError()) {
-    <p class="error">{{ serverError() | transloco: localizedError()?.params ?? {} }}</p>
+    <ib-error-banner
+      class="error"
+      [message]="serverError() | transloco: localizedError()?.params ?? {}"
+      [retryLabel]="'tills.refresh' | transloco"
+      (retry)="onRefresh()"
+    />
   }
 
   @if (localizedError()?.correlationId; as reference) {
-    <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
+    <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+      {{ 'apiErrors.supportReference' | transloco: { reference } }}
+    </p>
   }
 
   @if (isLoading() && !customers().length) {
-    <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
-      <div class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'customers.customerDirectory' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'customers.title' | transloco }}</h2>
-        </div>
-      </div>
-      <div class="loading-shell">
-        <p-skeleton width="100%" height="3.25rem" styleClass="rounded-lg"></p-skeleton>
-        <div class="loading-grid">
+    <ib-card
+      [eyebrow]="'customers.customerDirectory' | transloco"
+      [title]="'customers.title' | transloco"
+      aria-busy="true"
+    >
+      <div class="customers-page__skeletons">
+        <span class="ib-skeleton customers-page__sk-bar"></span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           @for (i of [1, 2, 3, 4]; track i) {
-            <p-skeleton width="100%" height="7rem" styleClass="rounded-2xl"></p-skeleton>
+            <span class="ib-skeleton customers-page__sk-card"></span>
           }
         </div>
-        <p-skeleton width="100%" height="25rem" styleClass="rounded-2xl"></p-skeleton>
+        <span class="ib-skeleton customers-page__sk-table"></span>
       </div>
-    </section>
+    </ib-card>
   }
 
-  @if (true) {
-    <section class="directory-panel ib-panel" [attr.aria-busy]="isLoading()">
-      <header class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'customers.customerDirectory' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'customers.title' | transloco }}</h2>
-          <p class="ib-subtitle ib-subtitle--measure">{{ 'customers.subtitle' | transloco }}</p>
-        </div>
+  <ib-card
+    [eyebrow]="'customers.customerDirectory' | transloco"
+    [title]="'customers.title' | transloco"
+    [subtitle]="'customers.subtitle' | transloco"
+    [attr.aria-busy]="isLoading()"
+  >
+    <div
+      ibCardActions
+      class="flex flex-wrap gap-1.5"
+      [attr.aria-label]="'customers.directoryMetrics' | transloco"
+    >
+      <ib-tag tone="neutral" class="ib-num">
+        {{ 'customers.summary.totalCreditIssued' | transloco }}:
+        {{ totalCreditIssued() | localeMoney }}
+      </ib-tag>
+      <ib-tag tone="info" class="ib-num">
+        {{ 'customers.summary.accountsWithCredit' | transloco }}:
+        {{ accountsWithCredit() | number: '1.0-0' }}
+      </ib-tag>
+      <ib-tag tone="primary" class="ib-num">
+        {{ 'customers.summary.filteredRows' | transloco }}:
+        {{ filteredRowCount() | number: '1.0-0' }}
+      </ib-tag>
+    </div>
 
-        <div
-          class="directory-panel__metrics ib-panel__metrics"
-          [attr.aria-label]="'customers.directoryMetrics' | transloco"
-        >
-          @for (metric of directoryMetrics(); track metric.labelKey) {
-            <span class="metric-chip ib-metric-chip">
-              <strong>
-                @if (metric.variant === 'money') {
-                  {{ metric.value | localeMoney }}
-                } @else {
-                  {{ metric.value | number: '1.0-0' }}
-                }
-              </strong>
-              <span>{{ metric.labelKey | transloco }}</span>
-            </span>
-          }
-        </div>
-      </header>
+    <app-customers-filter-bar
+      [searchValue]="searchValue()"
+      [statusFilter]="statusFilter()"
+      (searchValueChange)="onSearchChange($event)"
+      (statusFilterChange)="onStatusFilterChange($event)"
+    />
 
-      <app-customers-filter-bar
-        [searchValue]="searchValue()"
-        [statusFilter]="statusFilter()"
-        (searchValueChange)="onSearchChange($event)"
-        (statusFilterChange)="onStatusFilterChange($event)"
-      />
-
-      <div class="directory-panel__surface ib-panel__surface">
-        <app-customers-table
-          [customers]="filteredCustomers()"
-          [visibleRows]="customers().length"
-          [totalRows]="totalCount()"
-          [pageNumber]="pageNumber()"
-          [pageSize]="pageSize()"
-          (pageChange)="onDirectoryPage($event)"
-          (openCustomerAccount)="onOpenCustomerAccount($event)"
-          (newTransaction)="onOpenNewTransaction($event)"
-          (openEditCustomer)="onOpenEditCustomer($event)"
-        />
-      </div>
-    </section>
-  }
+    <app-customers-table
+      [customers]="filteredCustomers()"
+      [visibleRows]="customers().length"
+      [totalRows]="totalCount()"
+      [pageNumber]="pageNumber()"
+      [pageSize]="pageSize()"
+      (pageChange)="onDirectoryPage($event)"
+      (openCustomerAccount)="onOpenCustomerAccount($event)"
+      (newTransaction)="onOpenNewTransaction($event)"
+      (openEditCustomer)="onOpenEditCustomer($event)"
+    />
+  </ib-card>
 
   @if (showAddCustomerOverlay()) {
-    <app-add-customer-overlay (closeRequested)="onCloseAddCustomer()"></app-add-customer-overlay>
+    <app-add-customer-overlay (closeRequested)="onCloseAddCustomer()" />
   }
 
-  @if (showEditCustomerOverlay() && editingCustomer()) {
+  @if (showEditCustomerOverlay() && editingCustomer(); as targetCustomer) {
     <app-edit-customer-overlay
-      [customer]="$any(editingCustomer())"
+      [customer]="targetCustomer"
       (closeRequested)="onCloseEditCustomer()"
-    ></app-edit-customer-overlay>
+    />
   }
 
-  <p-dialog
-    [appDialogFocus]="showAccountOverlay()"
-    [focusOnShow]="false"
-    [closeAriaLabel]="'common.close' | transloco"
-    [visible]="showAccountOverlay()"
-    [modal]="true"
-    [header]="'customers.account.title' | transloco"
-    [closable]="!submittingPayment() && !submittingReversal() && !isCheckingPayment()"
-    [closeOnEscape]="false"
-    (keydown.escape)="$event.preventDefault(); $event.stopPropagation(); onCloseCustomerAccount()"
-    [draggable]="false"
-    [resizable]="false"
-    [style]="{ width: 'min(96vw, 118rem)' }"
-    [contentStyle]="{ 'max-height': '88vh', overflow: 'auto', padding: '0' }"
-    (visibleChange)="onCloseCustomerAccount()"
-    styleClass="account-statement-dialog"
+  <ib-dialog
+    class="account-statement-dialog"
+    [open]="showAccountOverlay()"
+    size="xl"
+    [title]="'customers.account.title' | transloco"
+    [closeLabel]="'common.close' | transloco"
+    [dismissible]="!accountDialogBusy()"
+    [busy]="accountDialogBusy()"
+    [showFooter]="false"
+    (closed)="onCloseCustomerAccount()"
   >
-    <ng-template #header let-titleId="ariaLabelledBy">
-      <span [id]="titleId" class="p-dialog-title" tabindex="-1" data-dialog-initial-focus>{{
-        'customers.account.title' | transloco
-      }}</span>
-    </ng-template>
     @if (accountError()) {
-      <p class="error">
-        {{ accountError() | transloco: accountLocalizedError()?.params ?? {} }}
-      </p>
+      <ib-error-banner
+        class="error"
+        [message]="accountError() | transloco: accountLocalizedError()?.params ?? {}"
+      />
     }
 
     @if (accountError() && accountLocalizedError()?.correlationId; as reference) {
-      <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
+      <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+        {{ 'apiErrors.supportReference' | transloco: { reference } }}
+      </p>
     }
+
     @for (fieldError of accountLocalizedError()?.fieldErrors ?? []; track fieldError.field) {
-      <small [id]="'account-' + fieldError.field + '-error'" class="field-error">{{
-        fieldError.messageKey | transloco: fieldError.params
-      }}</small>
+      <small [id]="'account-' + fieldError.field + '-error'" class="ib-field__error">
+        {{ fieldError.messageKey | transloco: fieldError.params }}
+      </small>
     }
 
     @if (accountLoading()) {
-      <div class="loading">
-        <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
+      <div class="account-statement__loading" role="status" aria-live="polite">
+        <span class="ib-spinner"></span>
+        <span>{{ 'common.loading' | transloco }}</span>
       </div>
     }
 
     @if (hasAccount()) {
       <div class="account-statement">
-        <header class="account-statement-hero">
-          <div>
-            <div class="account-status-row">
-              <h2>{{ selectedAccount()!.name }}</h2>
-              @if (selectedAccountIsActive()) {
-                <span class="active-pill">{{ 'customers.active' | transloco }}</span>
-              } @else {
-                <span class="active-pill active-pill--inactive" data-testid="account-inactive">{{
-                  'customers.inactive' | transloco
-                }}</span>
-              }
-            </div>
-            <p>
-              {{ 'customers.account.subtitle' | transloco }}
-            </p>
+        <header class="account-statement__hero">
+          <div class="flex flex-wrap items-center gap-2.5 account-statement__title-row">
+            <h2>{{ selectedAccount()!.name }}</h2>
+            @if (selectedAccountIsActive()) {
+              <ib-tag tone="success" [dot]="true">{{ 'customers.active' | transloco }}</ib-tag>
+            } @else {
+              <ib-tag tone="neutral" [dot]="true" data-testid="account-inactive">
+                {{ 'customers.inactive' | transloco }}
+              </ib-tag>
+            }
           </div>
+          <p>{{ 'customers.account.subtitle' | transloco }}</p>
         </header>
 
         <section
-          class="account-statement-summary"
+          class="account-statement__summary"
           [attr.aria-label]="'customers.accountSummary' | transloco"
         >
           <div class="statement-customer">
             <div class="statement-avatar" aria-hidden="true">{{ selectedAccountInitials() }}</div>
             <div>
               <h3>{{ selectedAccount()!.name }}</h3>
-              <p>{{ selectedAccount()!.phoneNumber }}</p>
+              <p class="ib-num">{{ selectedAccount()!.phoneNumber }}</p>
             </div>
           </div>
 
           <article class="statement-metric">
             <span>{{ 'customers.account.outstandingDue' | transloco }}</span>
-            <strong class="green">{{ selectedAccount()!.outstandingDue | localeMoney }}</strong>
-            <small class="warning-dot"
-              >{{ selectedAccountOpenInvoices().length }}
-              {{ 'customers.account.openInvoices' | transloco }}</small
-            >
+            <strong class="ib-num statement-metric__due">
+              {{ selectedAccount()!.outstandingDue | localeMoney }}
+            </strong>
+            <small class="ib-num">
+              {{ selectedAccountOpenInvoices().length }}
+              {{ 'customers.account.openInvoices' | transloco }}
+            </small>
             @if (selectedAccountOverdueAmount() > 0) {
-              <small class="danger-dot" data-testid="overdue-amount"
-                >{{ 'customers.account.overdue' | transloco }}:
-                {{ selectedAccountOverdueAmount() | localeMoney }}</small
-              >
+              <small class="statement-metric__danger ib-num" data-testid="overdue-amount">
+                {{ 'customers.account.overdue' | transloco }}:
+                {{ selectedAccountOverdueAmount() | localeMoney }}
+              </small>
             }
             @if (selectedAccountUnallocatedCredit() > 0) {
-              <small class="success-dot" data-testid="unallocated-credit"
-                >{{ 'customers.account.unallocatedCredit' | transloco }}:
-                {{ selectedAccountUnallocatedCredit() | localeMoney }}</small
-              >
+              <small class="statement-metric__success ib-num" data-testid="unallocated-credit">
+                {{ 'customers.account.unallocatedCredit' | transloco }}:
+                {{ selectedAccountUnallocatedCredit() | localeMoney }}
+              </small>
             }
           </article>
 
           <article class="statement-metric">
             <span>{{ 'customers.creditLimit' | transloco }}</span>
-            <strong data-testid="account-credit-limit">{{
-              selectedAccountCreditLimit() | localeMoney
-            }}</strong>
-            <small class="success-dot"
-              >{{ selectedAccountUsagePercent() }}% {{ 'customers.usage' | transloco }}</small
-            >
-            <small class="credit-policy-note" data-testid="account-credit-policy">{{
-              selectedAccountCreditPolicyLabelKey() | transloco
-            }}</small>
+            <strong class="ib-num" data-testid="account-credit-limit">
+              {{ selectedAccountCreditLimit() | localeMoney }}
+            </strong>
+            <small class="ib-num">
+              {{ selectedAccountUsagePercent() }}% {{ 'customers.usage' | transloco }}
+            </small>
+            <small data-testid="account-credit-policy">
+              {{ selectedAccountCreditPolicyLabelKey() | transloco }}
+            </small>
             @if (selectedAccountAvailableCredit() !== null) {
-              <small data-testid="account-available-credit"
-                >{{ 'customers.creditPolicy.available' | transloco }}:
-                {{ selectedAccountAvailableCredit() | localeMoney }}</small
-              >
+              <small class="ib-num" data-testid="account-available-credit">
+                {{ 'customers.creditPolicy.available' | transloco }}:
+                {{ selectedAccountAvailableCredit() | localeMoney }}
+              </small>
             }
           </article>
 
           <article class="statement-metric">
             <span>{{ 'customers.account.lifetimeRevenue' | transloco }}</span>
-            <strong class="red">{{ selectedAccountLifetimeRevenue() | localeMoney }}</strong>
-            <small class="success-dot"
-              >{{ selectedAccountPurchaseCount() }}
-              {{ 'customers.account.purchases' | transloco }}</small
-            >
+            <strong class="ib-num">{{ selectedAccountLifetimeRevenue() | localeMoney }}</strong>
+            <small class="ib-num">
+              {{ selectedAccountPurchaseCount() }}
+              {{ 'customers.account.purchases' | transloco }}
+            </small>
           </article>
         </section>
 
         <section
-          class="account-payment-strip"
+          class="ib-panel account-payment-strip"
           [attr.aria-label]="'customers.recordPayment' | transloco"
         >
-          <h3>{{ 'customers.account.recordPayment' | transloco }}</h3>
+          <h3 class="ib-panel__title">{{ 'customers.account.recordPayment' | transloco }}</h3>
           @if (!pendingPayment() && pendingNotice() === 'financialOperations.confirmed') {
-            <p role="status">{{ 'financialOperations.confirmed' | transloco }}</p>
+            <p class="statement-confirmed" role="status">
+              {{ 'financialOperations.confirmed' | transloco }}
+            </p>
           }
           @if (pendingPayment(); as pending) {
             <app-pending-financial-operation
@@ -282,200 +284,238 @@
               (retry)="onRetryPendingPayment()"
             />
           } @else {
-            <form
-              [formGroup]="paymentForm"
-              class="statement-payment-form"
-              [class.statement-payment-form--with-limit]="settlementLimit() !== null || settlementPreview().status === 'unavailable'"
-            >
-              <div>
-                <label>
-                  <span>{{ 'customers.account.amount' | transloco }}</span>
-                  <p-inputgroup [pt]="currencyGroupPt">
-                    <p-inputgroup-addon [pt]="currencyAddonPt">{{
-                      'common.currencySymbol' | transloco
-                    }}</p-inputgroup-addon>
-                    <p-inputNumber
-                      formControlName="amount"
-                      [ariaDescribedBy]="
-                        accountFieldError('amount') ? 'account-amount-error' : settlementLimit() !== null ? 'account-payment-limit' : undefined
-                      "
-                      [invalid]="!!accountFieldError('amount')"
-                      mode="decimal"
-                      [min]="0.01"
-                      [pt]="accountAmountInputPt()"
-                    />
-                  </p-inputgroup>
-                </label>
+            <form [formGroup]="paymentForm" class="statement-payment-form">
+              <div class="ib-field">
+                <label class="ib-label">{{ 'customers.account.amount' | transloco }}</label>
+                <p-inputgroup [pt]="currencyGroupPt">
+                  <p-inputgroup-addon [pt]="currencyAddonPt">
+                    {{ 'common.currencySymbol' | transloco }}
+                  </p-inputgroup-addon>
+                  <p-inputNumber
+                    formControlName="amount"
+                    [ariaDescribedBy]="
+                      accountFieldError('amount')
+                        ? 'account-amount-error'
+                        : settlementLimit() !== null
+                          ? 'account-payment-limit'
+                          : undefined
+                    "
+                    [invalid]="!!accountFieldError('amount')"
+                    mode="decimal"
+                    [min]="0.01"
+                    [pt]="accountAmountInputPt()"
+                  />
+                </p-inputgroup>
                 @if (settlementLimit() !== null) {
-                  <p id="account-payment-limit" class="m-0 text-sm" role="status" data-testid="settlement-limit">
-                    {{ 'paymentSettlement.remainingDue' | transloco }} {{ settlementLimit() | localeMoney }}
+                  <p
+                    id="account-payment-limit"
+                    class="ib-field__hint ib-num"
+                    role="status"
+                    data-testid="settlement-limit"
+                  >
+                    {{ 'paymentSettlement.remainingDue' | transloco }}
+                    {{ settlementLimit() | localeMoney }}
                   </p>
                 } @else if (settlementPreview().status === 'unavailable') {
-                  <p role="alert">{{ 'paymentSettlement.unavailable' | transloco }}</p>
-                  <button type="button" (click)="refreshSettlementPreview()">{{ 'financialOperations.pending.check' | transloco }}</button>
+                  <p class="ib-field__error" role="alert">
+                    {{ 'paymentSettlement.unavailable' | transloco }}
+                  </p>
+                  <button
+                    type="button"
+                    ibButton
+                    variant="secondary"
+                    size="sm"
+                    (click)="refreshSettlementPreview()"
+                  >
+                    {{ 'financialOperations.pending.check' | transloco }}
+                  </button>
                 }
               </div>
-              <label>
-                <span>{{ 'customers.account.paymentDate' | transloco }}</span>
+
+              <label class="ib-field">
+                <span class="ib-label">{{ 'customers.account.paymentDate' | transloco }}</span>
                 <input
-                  pInputText
                   type="date"
+                  class="ib-input ib-num"
                   formControlName="paymentDate"
                   [attr.aria-describedby]="
                     accountFieldError('paymentDate') ? 'account-paymentDate-error' : null
                   "
-                  [attr.aria-invalid]="!!accountFieldError('paymentDate')"
+                  [attr.aria-invalid]="accountFieldError('paymentDate') ? 'true' : null"
                 />
               </label>
-              <label>
-                <span>{{ 'customers.account.method' | transloco }}</span>
+
+              <label class="ib-field">
+                <span class="ib-label">{{ 'customers.account.method' | transloco }}</span>
                 <select
-                  class="statement-select"
+                  class="ib-select"
                   formControlName="method"
+                  data-testid="payment-method"
                   [attr.aria-describedby]="
                     accountFieldError('method') ? 'account-method-error' : null
                   "
-                  [attr.aria-invalid]="!!accountFieldError('method')"
-                  data-testid="payment-method"
+                  [attr.aria-invalid]="accountFieldError('method') ? 'true' : null"
                 >
                   @for (method of tenderMethods; track method) {
                     <option [value]="method">{{ tenderLabelKey(method) | transloco }}</option>
                   }
                 </select>
               </label>
-              <label>
-                <span>{{ 'customers.account.externalReference' | transloco }}</span>
+
+              <label class="ib-field">
+                <span class="ib-label">{{ 'customers.account.externalReference' | transloco }}</span>
                 <input
-                  pInputText
                   type="text"
+                  class="ib-input"
                   formControlName="externalReference"
+                  maxlength="80"
+                  [placeholder]="'customers.account.externalReferenceHint' | transloco"
                   [attr.aria-describedby]="
                     accountFieldError('externalReference')
                       ? 'account-externalReference-error'
                       : null
                   "
-                  [attr.aria-invalid]="!!accountFieldError('externalReference')"
-                  maxlength="80"
-                  [placeholder]="'customers.account.externalReferenceHint' | transloco"
+                  [attr.aria-invalid]="accountFieldError('externalReference') ? 'true' : null"
                 />
               </label>
-              <label>
-                <span>{{ 'customers.account.notes' | transloco }}</span>
+
+              <label class="ib-field">
+                <span class="ib-label">{{ 'customers.account.notes' | transloco }}</span>
                 <input
-                  pInputText
                   type="text"
+                  class="ib-input"
                   formControlName="notes"
                   [attr.aria-describedby]="
                     accountFieldError('notes') ? 'account-notes-error' : null
                   "
-                  [attr.aria-invalid]="!!accountFieldError('notes')"
+                  [attr.aria-invalid]="accountFieldError('notes') ? 'true' : null"
                 />
               </label>
+
               @if (allocationSuggestion().rows.length > 0) {
                 <div class="statement-allocation" data-testid="allocation-suggestion">
-                  <label class="statement-allocation-toggle">
+                  <label class="statement-allocation__toggle">
                     <input type="checkbox" formControlName="applyOldestFirst" />
                     <span>{{ 'customers.account.applyOldestFirst' | transloco }}</span>
                   </label>
                   <ul>
                     @for (row of allocationSuggestion().rows; track row.targetId) {
                       <li>
-                        <span class="reference">{{ row.invoiceNumber }}</span>
-                        <span class="money">{{ row.amount | localeMoney }}</span>
+                        <span class="statement-mono">{{ row.invoiceNumber }}</span>
+                        <span class="ib-num">{{ row.amount | localeMoney }}</span>
                       </li>
                     }
                   </ul>
                   @if (allocationSuggestion().leftover > 0) {
-                    <small
-                      >{{ 'customers.account.leftoverCredit' | transloco }}:
-                      {{ allocationSuggestion().leftover | localeMoney }}</small
-                    >
+                    <small class="ib-field__hint ib-num">
+                      {{ 'customers.account.leftoverCredit' | transloco }}:
+                      {{ allocationSuggestion().leftover | localeMoney }}
+                    </small>
                   }
                 </div>
               }
-              <app-till-pending-actions
-                action="customer-payment"
-                [target]="selectedAccountCustomer()?.customerId ?? ''"
-                (lockedChange)="onTillPaymentLocked($event)"
-              />
-              <app-till-posting-fields
-                [disabled]="tillPaymentLocked()"
-                #paymentTill
-                [sale]="true"
-              />
-              <p-button
-                [label]="'customers.account.submitPayment' | transloco"
-                icon="pi pi-check"
-                [disabled]="paymentForm.invalid || submittingPayment() || !paymentAllowed()"
-                [loading]="submittingPayment()"
-                (click)="onRecordPayment()"
-              />
+
+              <div class="statement-payment-form__full">
+                <app-till-pending-actions
+                  action="customer-payment"
+                  [target]="selectedAccountCustomer()?.customerId ?? ''"
+                  (lockedChange)="onTillPaymentLocked($event)"
+                />
+                <app-till-posting-fields
+                  [disabled]="tillPaymentLocked()"
+                  #paymentTill
+                  [sale]="true"
+                />
+              </div>
+
+              <div class="statement-payment-form__submit">
+                <button
+                  type="button"
+                  ibButton
+                  variant="primary"
+                  [loading]="submittingPayment()"
+                  [disabled]="paymentForm.invalid || submittingPayment() || !paymentAllowed()"
+                  (click)="onRecordPayment()"
+                >
+                  <svg lucideCheck [size]="15" aria-hidden="true" />
+                  <span>{{ 'customers.account.submitPayment' | transloco }}</span>
+                </button>
+              </div>
             </form>
           }
         </section>
 
         @if (selectedAccountOpenInvoices().length > 0) {
           <section
-            class="statement-ledger"
+            class="ib-panel"
             [attr.aria-label]="'customers.account.openInvoices' | transloco"
           >
-            <header>
-              <h3>{{ 'customers.account.openInvoices' | transloco }}</h3>
-            </header>
+            <h3 class="ib-panel__title">{{ 'customers.account.openInvoices' | transloco }}</h3>
             <div
-              class="statement-table-wrap"
+              class="ib-table-wrap"
               role="region"
               tabindex="0"
               [attr.aria-label]="'customers.account.openInvoices' | transloco"
             >
-              <table class="statement-table" data-testid="open-invoices">
+              <table class="ib-table" data-testid="open-invoices">
                 <thead>
                   <tr>
                     <th>{{ 'customers.account.date' | transloco }}</th>
                     <th>{{ 'customers.account.reference' | transloco }}</th>
-                    <th>{{ 'customers.account.originalDue' | transloco }}</th>
-                    <th>{{ 'customers.account.paidAgainstInvoice' | transloco }}</th>
-                    <th>{{ 'customers.account.returnedAgainstInvoice' | transloco }}</th>
-                    <th>{{ 'customers.account.currentOutstanding' | transloco }}</th>
+                    <th class="ib-table__num">{{ 'customers.account.originalDue' | transloco }}</th>
+                    <th class="ib-table__num">
+                      {{ 'customers.account.paidAgainstInvoice' | transloco }}
+                    </th>
+                    <th class="ib-table__num">
+                      {{ 'customers.account.returnedAgainstInvoice' | transloco }}
+                    </th>
+                    <th class="ib-table__num">
+                      {{ 'customers.account.currentOutstanding' | transloco }}
+                    </th>
                     <th>{{ 'customers.account.dueDate' | transloco }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (sale of selectedAccountOpenInvoices(); track sale.saleId) {
                     <tr>
-                      <td>{{ sale.soldAt | localeInstant }}</td>
-                      <td class="reference">
+                      <td class="ib-num">{{ sale.soldAt | localeInstant }}</td>
+                      <td class="statement-mono">
                         {{ sale.invoiceNumber }}
                         @if (sale.status === 'Cancelled') {
-                          <small
-                            >{{ 'sales.cancellation.cancelled' | transloco }} ·
+                          <small class="ib-field__hint">
+                            {{ 'sales.cancellation.cancelled' | transloco }} ·
                             {{ 'customers.account.saleCancellationCredit' | transloco }}:
-                            {{ sale.cancellationCreditAmount ?? 0 | localeMoney }}</small
-                          >
+                            {{ sale.cancellationCreditAmount ?? 0 | localeMoney }}
+                          </small>
                         }
                       </td>
-                      <td class="money">
-                        {{ sale.dueAmount | localeMoney }}
-                      </td>
-                      <td class="money credit">
+                      <td class="ib-table__num">{{ sale.dueAmount | localeMoney }}</td>
+                      <td class="ib-table__num statement-credit">
                         {{ sale.allocatedPaymentAmount ?? 0 | localeMoney }}
                       </td>
-                      <td class="money credit">
+                      <td class="ib-table__num statement-credit">
                         {{ sale.returnCreditAmount ?? 0 | localeMoney }}
                       </td>
-                      <td class="money balance">
+                      <td class="ib-table__num statement-balance">
                         {{ sale.currentOutstandingAmount ?? 0 | localeMoney }}
                       </td>
-                      <td data-testid="invoice-due-status">
+                      <td data-testid="invoice-due-status" class="ib-num">
                         @if (sale.dueDate) {
-                          {{ sale.dueDate | localeBusinessDate }}
+                          <span>{{ sale.dueDate | localeBusinessDate }}</span>
                         }
-                        <span class="statement-type" [class.overdue]="sale.isOverdue">{{
-                          (sale.isOverdue
-                            ? 'customers.account.overdue'
-                            : 'customers.account.outstanding'
-                          ) | transloco
-                        }}</span>
+                        <span
+                          class="ib-tag statement-type"
+                          [class.ib-tag--danger]="sale.isOverdue"
+                          [class.ib-tag--warn]="!sale.isOverdue"
+                          [class.overdue]="sale.isOverdue"
+                        >
+                          {{
+                            (sale.isOverdue
+                              ? 'customers.account.overdue'
+                              : 'customers.account.outstanding'
+                            ) | transloco
+                          }}
+                        </span>
                       </td>
                     </tr>
                   }
@@ -493,36 +533,35 @@
             (confirmed)="onReversalRecovered()"
           />
         }
+
         @if (selectedAccountReceipts().length > 0) {
-          <section
-            class="statement-ledger"
-            [attr.aria-label]="'customers.account.receipts' | transloco"
-          >
-            <header>
-              <h3>{{ 'customers.account.receipts' | transloco }}</h3>
-            </header>
+          <section class="ib-panel" [attr.aria-label]="'customers.account.receipts' | transloco">
+            <h3 class="ib-panel__title">{{ 'customers.account.receipts' | transloco }}</h3>
             @if (reversalError()) {
-              <p class="statement-error" role="alert">
-                {{ reversalError() | transloco: reversalLocalizedError()?.params ?? {} }}
-                @if (reversalLocalizedError()?.correlationId; as reference) {
-                  <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
-                }
-              </p>
+              <ib-error-banner
+                [message]="reversalError() | transloco: reversalLocalizedError()?.params ?? {}"
+              />
+              @if (reversalLocalizedError()?.correlationId; as reference) {
+                <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+                  {{ 'apiErrors.supportReference' | transloco: { reference } }}
+                </p>
+              }
             }
+
             <div
-              class="statement-table-wrap"
+              class="ib-table-wrap"
               role="region"
               tabindex="0"
               [attr.aria-label]="'customers.account.receipts' | transloco"
             >
-              <table class="statement-table" data-testid="payment-receipts">
+              <table class="ib-table" data-testid="payment-receipts">
                 <thead>
                   <tr>
                     <th>{{ 'customers.account.date' | transloco }}</th>
                     <th>{{ 'customers.account.method' | transloco }}</th>
                     <th>{{ 'customers.account.externalReference' | transloco }}</th>
-                    <th>{{ 'customers.account.amount' | transloco }}</th>
-                    <th>{{ 'customers.account.unallocated' | transloco }}</th>
+                    <th class="ib-table__num">{{ 'customers.account.amount' | transloco }}</th>
+                    <th class="ib-table__num">{{ 'customers.account.unallocated' | transloco }}</th>
                     <th>{{ 'customers.account.status' | transloco }}</th>
                     @if (isOwner()) {
                       <th>
@@ -533,42 +572,46 @@
                 </thead>
                 <tbody>
                   @for (receipt of selectedAccountReceipts(); track receipt.receiptId) {
-                    <tr [class.reversed]="receipt.isReversed">
-                      <td>{{ receipt.businessDate | localeBusinessDate }}</td>
+                    <tr [class.statement-row--reversed]="receipt.isReversed">
+                      <td class="ib-num">{{ receipt.businessDate | localeBusinessDate }}</td>
                       <td>{{ tenderLabelKey(receipt.method) | transloco }}</td>
-                      <td class="reference">{{ receipt.externalReference ?? '—' }}</td>
-                      <td class="money">
-                        {{ receipt.amount | localeMoney }}
-                      </td>
-                      <td class="money">
-                        {{ receipt.unallocatedAmount | localeMoney }}
-                      </td>
+                      <td class="statement-mono">{{ receipt.externalReference ?? '—' }}</td>
+                      <td class="ib-table__num">{{ receipt.amount | localeMoney }}</td>
+                      <td class="ib-table__num">{{ receipt.unallocatedAmount | localeMoney }}</td>
                       <td>
-                        <span class="statement-type" [class.payment]="!receipt.isReversed">
+                        <ib-tag [tone]="receipt.isReversed ? 'neutral' : 'success'">
                           {{
                             (receipt.isReversed
                               ? 'customers.account.statusReversed'
                               : 'customers.account.statusPosted'
                             ) | transloco
                           }}
-                        </span>
+                        </ib-tag>
                       </td>
                       @if (isOwner()) {
                         <td>
-                          @if (!receipt.isReversed && reversingReceiptId() !== receipt.receiptId && !lockedReversalIds().includes(receipt.receiptId)) {
-                            <p-button
-                              [label]="'customers.account.reverse' | transloco"
-                              severity="danger"
-                              [text]="true"
-                              size="small"
+                          @if (
+                            !receipt.isReversed &&
+                            reversingReceiptId() !== receipt.receiptId &&
+                            !lockedReversalIds().includes(receipt.receiptId)
+                          ) {
+                            <button
+                              type="button"
+                              ibButton
+                              variant="danger-soft"
+                              size="sm"
                               (click)="onStartReversal(receipt)"
-                            />
+                            >
+                              <svg lucideRotateCcw [size]="14" aria-hidden="true" />
+                              <span>{{ 'customers.account.reverse' | transloco }}</span>
+                            </button>
                           }
                         </td>
                       }
                     </tr>
+
                     @if (reversingReceiptId() === receipt.receiptId) {
-                      <tr class="statement-reversal-row">
+                      <tr>
                         <td [attr.colspan]="isOwner() ? 7 : 6">
                           <div class="statement-reversal">
                             <app-till-posting-fields
@@ -577,11 +620,13 @@
                               [evidence]="true"
                               direction="MoneyPaid"
                             />
-                            <label>
-                              <span>{{ 'customers.account.reversalReason' | transloco }}</span>
+                            <label class="ib-field statement-reversal__reason">
+                              <span class="ib-label">
+                                {{ 'customers.account.reversalReason' | transloco }}
+                              </span>
                               <input
-                                pInputText
                                 type="text"
+                                class="ib-input"
                                 maxlength="255"
                                 data-testid="reversal-reason"
                                 [ngModel]="reversalReason()"
@@ -589,22 +634,32 @@
                                 [ngModelOptions]="{ standalone: true }"
                               />
                             </label>
-                            <p-button
-                              [label]="'customers.account.confirmReversal' | transloco"
-                              severity="danger"
-                              size="small"
-                              [loading]="submittingReversal()"
-                              [disabled]="submittingReversal() || lockedReversalIds().includes(receipt.receiptId)"
-                              (click)="onConfirmReversal()"
-                            />
-                            <p-button
-                              [label]="'common.cancel' | transloco"
-                              severity="secondary"
-                              [text]="true"
-                              size="small"
-                              [disabled]="submittingReversal()"
-                              (click)="onCancelReversal()"
-                            />
+                            <div class="statement-reversal__actions">
+                              <button
+                                type="button"
+                                ibButton
+                                variant="danger"
+                                size="sm"
+                                [loading]="submittingReversal()"
+                                [disabled]="
+                                  submittingReversal() ||
+                                  lockedReversalIds().includes(receipt.receiptId)
+                                "
+                                (click)="onConfirmReversal()"
+                              >
+                                {{ 'customers.account.confirmReversal' | transloco }}
+                              </button>
+                              <button
+                                type="button"
+                                ibButton
+                                variant="ghost"
+                                size="sm"
+                                [disabled]="submittingReversal()"
+                                (click)="onCancelReversal()"
+                              >
+                                {{ 'common.cancel' | transloco }}
+                              </button>
+                            </div>
                           </div>
                         </td>
                       </tr>
@@ -617,29 +672,32 @@
         }
 
         <section
-          class="statement-ledger"
+          class="ib-panel"
           [attr.aria-label]="'customers.transactionLedger' | transloco"
         >
-          <header>
-            <h3>{{ 'customers.account.ledger' | transloco }}</h3>
-            <div class="statement-tabs" [attr.aria-label]="'customers.ledgerFilters' | transloco">
+          <header class="ib-panel__header">
+            <h3 class="ib-panel__title">{{ 'customers.account.ledger' | transloco }}</h3>
+            <div class="ib-segmented" [attr.aria-label]="'customers.ledgerFilters' | transloco">
               <button
                 type="button"
-                [class.active]="accountLedgerFilter() === 'all'"
+                class="ib-segmented__item"
+                [attr.aria-pressed]="accountLedgerFilter() === 'all'"
                 (click)="onAccountLedgerFilterChange('all')"
               >
                 {{ 'customers.account.filterAll' | transloco }}
               </button>
               <button
                 type="button"
-                [class.active]="accountLedgerFilter() === 'purchases'"
+                class="ib-segmented__item"
+                [attr.aria-pressed]="accountLedgerFilter() === 'purchases'"
                 (click)="onAccountLedgerFilterChange('purchases')"
               >
                 {{ 'customers.account.filterPurchases' | transloco }}
               </button>
               <button
                 type="button"
-                [class.active]="accountLedgerFilter() === 'payments'"
+                class="ib-segmented__item"
+                [attr.aria-pressed]="accountLedgerFilter() === 'payments'"
                 (click)="onAccountLedgerFilterChange('payments')"
               >
                 {{ 'customers.account.filterPayments' | transloco }}
@@ -648,39 +706,39 @@
           </header>
 
           <div
-            class="statement-table-wrap"
+            class="ib-table-wrap"
             role="region"
             tabindex="0"
             [attr.aria-label]="'customers.transactionLedger' | transloco"
           >
-            <table class="statement-table">
+            <table class="ib-table">
               <thead>
                 <tr>
                   <th>{{ 'customers.account.date' | transloco }}</th>
                   <th>{{ 'customers.account.reference' | transloco }}</th>
                   <th>{{ 'customers.account.type' | transloco }}</th>
-                  <th>{{ 'customers.account.debit' | transloco }}</th>
-                  <th>{{ 'customers.account.credit' | transloco }}</th>
-                  <th>{{ 'customers.account.balance' | transloco }}</th>
+                  <th class="ib-table__num">{{ 'customers.account.debit' | transloco }}</th>
+                  <th class="ib-table__num">{{ 'customers.account.credit' | transloco }}</th>
+                  <th class="ib-table__num">{{ 'customers.account.balance' | transloco }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of selectedAccountFilteredLedgerRows(); track row.entry.entryId) {
                   <tr>
-                    <td>{{ row.entry.entryDate | localeBusinessDate }}</td>
-                    <td class="reference">{{ row.reference }}</td>
+                    <td class="ib-num">{{ row.entry.entryDate | localeBusinessDate }}</td>
+                    <td class="statement-mono">{{ row.reference }}</td>
                     <td>
-                      <span class="statement-type" [class.payment]="row.credit !== null">
+                      <ib-tag [tone]="row.credit !== null ? 'success' : 'primary'">
                         {{ row.labelKey | transloco }}
-                      </span>
+                      </ib-tag>
                     </td>
-                    <td class="money debit">
+                    <td class="ib-table__num statement-debit">
                       {{ row.debit === null ? '—' : (row.debit | localeMoney) }}
                     </td>
-                    <td class="money credit">
+                    <td class="ib-table__num statement-credit">
                       {{ row.credit === null ? '—' : (row.credit | localeMoney) }}
                     </td>
-                    <td class="money balance">
+                    <td class="ib-table__num statement-balance">
                       {{ row.entry.runningBalance | localeMoney }}
                     </td>
                   </tr>
@@ -695,15 +753,17 @@
             </table>
           </div>
 
-          <footer>
-            <span>{{
-              'customers.showingCount'
-                | transloco
-                  : {
-                      visible: selectedAccountFilteredLedgerRows().length,
-                      total: selectedAccountLedgerRows().length,
-                    }
-            }}</span>
+          <footer class="statement-ledger-footer ib-num">
+            <span>
+              {{
+                'customers.showingCount'
+                  | transloco
+                    : {
+                        visible: selectedAccountFilteredLedgerRows().length,
+                        total: selectedAccountLedgerRows().length,
+                      }
+              }}
+            </span>
             <span>
               {{ 'customers.account.openingBalanceLabel' | transloco }}:
               {{ selectedAccountOpeningBalance() | localeMoney }} ·
@@ -714,5 +774,5 @@
         </section>
       </div>
     }
-  </p-dialog>
+  </ib-dialog>
 </section>

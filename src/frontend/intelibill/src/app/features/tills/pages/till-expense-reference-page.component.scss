@@ -1,0 +1,47 @@
+.till-ref-page {
+  max-width: 48rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.till-ref-page__meta {
+  margin: 0;
+  color: var(--ib-ink-2);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.till-ref-page__desc {
+  margin: 0;
+  color: var(--ib-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.till-ref-page__code {
+  display: inline-block;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  background: var(--ib-surface-2);
+  color: var(--ib-ink-2);
+  font-family: var(--ib-font-mono);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.till-ref-page__evidence {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.till-ref-page__disposition {
+  margin: 0;
+  color: var(--ib-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+}

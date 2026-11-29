@@ -1,22 +1,26 @@
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { signal as errorSignal } from '@angular/core';
-import { Component, EventEmitter, OnInit, Output, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-
-import { CheckboxModule } from 'primeng/checkbox';
-import { ButtonModule } from 'primeng/button';
-import { InputGroupModule } from 'primeng/inputgroup';
-import { InputGroupAddonModule } from 'primeng/inputgroupaddon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SelectModule } from 'primeng/select';
+import { LucideCheck } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
+import { InputValidators } from '../../../shared/forms/input-validation';
+import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
+import { CreditPolicyMode } from '../services/customer.service';
 import { CustomersFacade } from '../state/customers.facade';
 import {
   MAX_CREDIT_TERMS_DAYS,
@@ -24,50 +28,32 @@ import {
   creditPolicyLabelKey,
   enforcedPolicyNeedsLimit,
 } from '../utils/credit-policy.util';
-import { CreditPolicyMode } from '../services/customer.service';
-import { InputValidators } from '../../../shared/forms/input-validation';
-import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
 
 @Component({
   selector: 'app-add-customer-overlay',
   standalone: true,
   imports: [
     DefinitionAccessNoticeComponent,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideCheck,
     ReactiveFormsModule,
-    InputTextModule,
-    CheckboxModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    InputNumberModule,
-    InputGroupModule,
-    InputGroupAddonModule,
-    SelectModule,
     TranslocoPipe,
   ],
   templateUrl: './add-customer-overlay.component.html',
   styleUrl: './add-customer-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AddCustomerOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly customersFacade = inject(CustomersFacade);
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
+  private readonly authService = inject(AuthService);
 
   readonly definitionAccess = inject(OperatingAccessHintService);
   readonly isSubmitting = this.customersFacade.submitting;
   readonly localizedError =
-    this.customersFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
-  fieldError(field: string) {
-    return this.localizedError()?.fieldErrors.find((error) => error.field === field);
-  }
-
+    this.customersFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
   readonly serverError = this.customersFacade.errorMessage;
 
   @Output() readonly closeRequested = new EventEmitter<void>();
@@ -111,7 +97,6 @@ export class AddCustomerOverlayComponent implements OnInit {
   );
 
   readonly maxTermsDays = MAX_CREDIT_TERMS_DAYS;
-  private readonly authService = inject(AuthService);
   /** Credit limit, policy and terms are an owner's or manager's decision; the server refuses staff too. */
   readonly canEditCredit = computed(() => {
     const session = this.authService.session();
@@ -125,6 +110,10 @@ export class AddCustomerOverlayComponent implements OnInit {
   readonly creditPolicyHintKey = computed(
     () => `customers.creditPolicy.hints.${this.selectedPolicy()}`,
   );
+
+  fieldError(field: string) {
+    return this.localizedError()?.fieldErrors.find((error) => error.field === field);
+  }
 
   ngOnInit(): void {
     if (!this.canEditCredit()) {
@@ -159,11 +148,10 @@ export class AddCustomerOverlayComponent implements OnInit {
       phoneNumber: raw.phoneNumber.trim(),
       address: this.nullableTrimmed(raw.address),
       isActive: raw.isActive,
-      creditLimit: raw.creditLimit,
+      creditLimit: Number(raw.creditLimit ?? 0),
       creditPolicyMode: raw.creditPolicyMode,
       creditTermsDays: raw.creditTermsDays ?? null,
       gstin: this.nullableTrimmed(raw.gstin)?.toUpperCase() ?? null,
-      // A cleared state select leaves null in the control.
       stateCode: raw.stateCode || null,
     });
   }

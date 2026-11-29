@@ -1,16 +1,17 @@
-import { PaginatorModule } from 'primeng/paginator';
-import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  IbButtonDirective,
+  IbEmptyStateComponent,
+  IbPaginationComponent,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LucidePencil, LucidePlus, LucideUsers } from '@lucide/angular';
 
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { TagModule } from 'primeng/tag';
-import { TableModule } from 'primeng/table';
-
+import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { Customer } from '../services/customer.service';
+import { creditPolicyLabelKey } from '../utils/credit-policy.util';
 import {
   customerStatus as deriveCustomerStatus,
   customerStatusClass as deriveCustomerStatusClass,
@@ -18,41 +19,38 @@ import {
   customerUsageLabel as deriveCustomerUsageLabel,
   customerUsagePercent as deriveCustomerUsagePercent,
 } from '../utils/customer-status.util';
-import { creditPolicyLabelKey } from '../utils/credit-policy.util';
 
 @Component({
   selector: 'app-customers-table',
   standalone: true,
   imports: [
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbPaginationComponent,
+    IbTagComponent,
     LocaleMoneyPipe,
-    CommonModule,
-    PaginatorModule,
-    AvatarModule,
-    ButtonModule,
-    CardModule,
-    TagModule,
-    TableModule,
+    LucidePencil,
+    LucidePlus,
     TranslocoPipe,
   ],
   templateUrl: './customers-table.component.html',
   styleUrl: './customers-table.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomersTableComponent {
   @Input({ required: true }) customers: readonly Customer[] = [];
   @Input() visibleRows = 0;
   @Input() totalRows = 0;
-
   @Input() pageNumber = 1;
   @Input() pageSize = 20;
-  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
-  onPageChange(event: { page?: number; rows?: number }): void {
-    const rows = event.rows ?? this.pageSize;
-    this.pageChange.emit({ page: rows !== this.pageSize ? 1 : (event.page ?? 0) + 1, rows });
-  }
 
+  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
   @Output() openCustomerAccount = new EventEmitter<Customer>();
   @Output() openEditCustomer = new EventEmitter<Customer>();
   @Output() newTransaction = new EventEmitter<Customer>();
+
+  readonly emptyIcon = LucideUsers.icon;
+  readonly pageSizeOptions = [20, 50, 100];
 
   readonly customerStatus = deriveCustomerStatus;
   readonly customerStatusLabelKey = deriveCustomerStatusLabelKey;
@@ -63,6 +61,34 @@ export class CustomersTableComponent {
 
   get tableCustomers(): Customer[] {
     return [...this.customers];
+  }
+
+  statusTone(customer: Customer): IbTagTone {
+    const status = this.customerStatus(customer);
+    if (status === 'outstanding') {
+      return 'warn';
+    }
+    if (status === 'inCredit') {
+      return 'info';
+    }
+    if (status === 'inactive') {
+      return 'neutral';
+    }
+    return 'success';
+  }
+
+  onPageChange(event: { page?: number; rows?: number }): void {
+    const rows = event.rows ?? this.pageSize;
+    this.pageChange.emit({ page: rows !== this.pageSize ? 1 : (event.page ?? 0) + 1, rows });
+  }
+
+  onIbPageChange(nextPage: number): void {
+    this.pageChange.emit({ page: nextPage, rows: this.pageSize });
+  }
+
+  onPageSizeSelect(event: Event): void {
+    const rows = Number((event.target as HTMLSelectElement).value) || this.pageSize;
+    this.pageChange.emit({ page: 1, rows });
   }
 
   onOpenCustomerAccount(customer: Customer): void {
@@ -80,7 +106,9 @@ export class CustomersTableComponent {
 
   customerInitials(name: string): string {
     const words = name.trim().split(/\s+/);
-    if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
+    if (words.length === 1) {
+      return words[0].substring(0, 2).toUpperCase();
+    }
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
@@ -88,9 +116,9 @@ export class CustomersTableComponent {
     const colors = [
       '#b45309',
       '#0369a1',
-      '#15803d',
+      '#047857',
       '#7c3aed',
-      '#be185d',
+      '#be123c',
       '#c2410c',
       '#0f766e',
       '#1d4ed8',

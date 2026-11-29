@@ -1,110 +1,32 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
+.correct-overlay__form {
   display: grid;
-  place-items: center;
-  padding: 1rem;
+  gap: 1rem;
 }
 
-.overlay-backdrop {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at top right,
-    rgba(255, 190, 120, 0.35),
-    rgba(22, 18, 12, 0.5)
-  );
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-}
-
-.overlay-card {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 560px;
-  max-height: calc(100vh - 2rem);
-  overflow: auto;
-  border-radius: var(--app-radius-lg);
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  background: #fffdf8;
-  padding: 1.25rem;
-  box-shadow: var(--app-shadow-overlay);
-}
-
-label {
-  display: grid;
-  gap: 0.3rem;
-}
-
-label span {
-  font-size: 0.82rem;
-  color: var(--app-stone-600);
-}
-
-.field-error {
+.correct-overlay__provenance,
+.correct-overlay__hint {
   margin: 0;
-  color: #b42318;
-  font-size: 0.78rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ib-info-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-info-bg);
+  color: var(--ib-info-fg);
+  font-size: 0.85rem;
+  line-height: 1.45;
 }
 
-.field-invalid label span {
-  color: #b42318;
-}
-
-label input[pInputText] {
-  width: 100%;
-  box-sizing: border-box;
-  height: 2.5rem;
-  padding: 0 0.75rem;
-  font-size: 0.95rem;
-  outline: none;
-
-  &:focus {
-    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
-  }
-}
-
-label textarea[pInputTextarea] {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 6rem;
-  padding: 0.6rem 0.75rem;
-  font-size: 0.95rem;
-}
-
-:host ::ng-deep .ib-overlay__form .p-select,
-:host ::ng-deep .ib-overlay__form .p-inputnumber,
-:host ::ng-deep .ib-overlay__form .p-datepicker {
-  width: 100%;
-}
-
-:host ::ng-deep .ib-overlay__form .p-inputnumber-input,
-:host ::ng-deep .ib-overlay__form .p-datepicker-input {
-  width: 100%;
-  box-sizing: border-box;
-  height: 2.5rem;
-  padding: 0 0.75rem;
-  font-size: 0.95rem;
-}
-
-@media (max-width: 640px) {
-  .overlay {
-    padding: 0.5rem;
+:host ::ng-deep .correct-overlay__form {
+  .p-select,
+  .p-inputnumber,
+  .p-datepicker {
+    width: 100%;
   }
 
-  .overlay-card {
-    padding: 1rem;
-    max-height: calc(100vh - 1rem);
-  }
-
-  .ib-overlay__title {
-    font-size: 1.2rem;
-  }
-
-  .ib-overlay__actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
+  .p-inputnumber-input,
+  .p-datepicker-input {
+    min-height: var(--ib-touch-min);
+    border-color: var(--ib-border-strong);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
   }
 }
