@@ -74,6 +74,15 @@
       }
     </div>
 
+    @if (!loadError()) {
+      <app-inventory-filter-bar
+        [searchValue]="searchValue()"
+        [statusFilter]="statusFilter()"
+        (searchValueChange)="onSearchChange($event)"
+        (statusFilterChange)="onStatusFilterChange($event)"
+      />
+    }
+
     @if (isLoadingItems()) {
       <div class="loading-skeleton-stack" aria-busy="true">
         @for (i of [1, 2, 3, 4, 5]; track i) {
@@ -81,13 +90,6 @@
         }
       </div>
     } @else if (!loadError()) {
-      <app-inventory-filter-bar
-        [searchValue]="searchValue()"
-        [statusFilter]="statusFilter()"
-        (searchValueChange)="onSearchChange($event)"
-        (statusFilterChange)="onStatusFilterChange($event)"
-      />
-
       <app-inventory-table
         [items]="items()"
         [canManageInventory]="canManageInventory()"

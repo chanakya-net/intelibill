@@ -121,90 +121,88 @@
       }
     </div>
 
-    @if (facade.isLoadingList()) {
-      <section
-        class="directory-panel ib-panel directory-panel--loading"
-        aria-busy="true"
-        [attr.aria-label]="'common.loading' | transloco"
-      >
-        <div class="po-loading">
+    <section class="directory-panel ib-panel">
+      <header class="ib-panel__header">
+        <div>
+          <p class="ib-eyebrow">{{ 'purchaseOrders.directory' | transloco }}</p>
+          <h2 class="ib-panel__title">{{ 'purchaseOrders.title' | transloco }}</h2>
+          <p class="ib-panel__subtitle">{{ 'purchaseOrders.subtitle' | transloco }}</p>
+        </div>
+
+        <div
+          class="ib-panel__metrics"
+          [attr.aria-label]="'purchaseOrders.list.metrics' | transloco"
+        >
+          @for (metric of directoryMetrics(); track metric.labelKey) {
+            <span class="ib-metric-chip">
+              <strong class="ib-num">
+                @if (metric.variant === 'money') {
+                  {{ metric.value | localeMoney }}
+                } @else {
+                  {{ metric.value | number: '1.0-0' }}
+                }
+              </strong>
+              <span>{{ metric.labelKey | transloco }}</span>
+            </span>
+          }
+        </div>
+      </header>
+
+      <div class="po-filter-bar">
+        <div class="po-search-field">
+          <svg lucideSearch [size]="15" class="po-search-field__icon" />
+          <input
+            #poSearchInput
+            type="text"
+            class="ib-input po-filter-bar__search"
+            [ngModel]="filters.search"
+            (ngModelChange)="onSearchChange($event)"
+            [placeholder]="'purchaseOrders.searchPlaceholder' | transloco"
+          />
+          <ib-kbd keys="/" class="po-search-field__kbd" />
+        </div>
+
+        <select
+          class="ib-select po-filter-bar__select"
+          [attr.aria-label]="'purchaseOrders.statusLabel' | transloco"
+          [ngModel]="filters.status"
+          (ngModelChange)="onStatusChange($event)"
+        >
+          @for (option of statusOptions; track option.value) {
+            <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+          }
+        </select>
+
+        <input
+          type="date"
+          class="ib-input po-filter-bar__date po-filter-bar__date-input"
+          [attr.aria-label]="'purchaseOrders.detail.orderDate' | transloco"
+          [ngModel]="orderDateFromValue()"
+          (ngModelChange)="onOrderDateFromChange($event)"
+        />
+
+        <input
+          type="date"
+          class="ib-input po-filter-bar__date po-filter-bar__date-input"
+          [attr.aria-label]="'purchaseOrders.detail.expectedDeliveryDate' | transloco"
+          [ngModel]="orderDateToValue()"
+          (ngModelChange)="onOrderDateToChange($event)"
+        />
+
+        <button ibButton variant="ghost" size="sm" type="button" (click)="clearFilters()">
+          {{ 'common.clear' | transloco }}
+        </button>
+      </div>
+
+      @if (facade.isLoadingList()) {
+        <div
+          class="po-loading"
+          aria-busy="true"
+          [attr.aria-label]="'common.loading' | transloco"
+        >
           <span class="ib-spinner" role="status"></span>
         </div>
-      </section>
-    } @else {
-      <section class="directory-panel ib-panel">
-        <header class="ib-panel__header">
-          <div>
-            <p class="ib-eyebrow">{{ 'purchaseOrders.directory' | transloco }}</p>
-            <h2 class="ib-panel__title">{{ 'purchaseOrders.title' | transloco }}</h2>
-            <p class="ib-panel__subtitle">{{ 'purchaseOrders.subtitle' | transloco }}</p>
-          </div>
-
-          <div
-            class="ib-panel__metrics"
-            [attr.aria-label]="'purchaseOrders.list.metrics' | transloco"
-          >
-            @for (metric of directoryMetrics(); track metric.labelKey) {
-              <span class="ib-metric-chip">
-                <strong class="ib-num">
-                  @if (metric.variant === 'money') {
-                    {{ metric.value | localeMoney }}
-                  } @else {
-                    {{ metric.value | number: '1.0-0' }}
-                  }
-                </strong>
-                <span>{{ metric.labelKey | transloco }}</span>
-              </span>
-            }
-          </div>
-        </header>
-
-        <div class="po-filter-bar">
-          <div class="po-search-field">
-            <svg lucideSearch [size]="15" class="po-search-field__icon" />
-            <input
-              #poSearchInput
-              type="text"
-              class="ib-input po-filter-bar__search"
-              [ngModel]="filters.search"
-              (ngModelChange)="onSearchChange($event)"
-              [placeholder]="'purchaseOrders.searchPlaceholder' | transloco"
-            />
-            <ib-kbd keys="/" class="po-search-field__kbd" />
-          </div>
-
-          <select
-            class="ib-select po-filter-bar__select"
-            [attr.aria-label]="'purchaseOrders.statusLabel' | transloco"
-            [ngModel]="filters.status"
-            (ngModelChange)="onStatusChange($event)"
-          >
-            @for (option of statusOptions; track option.value) {
-              <option [value]="option.value">{{ option.labelKey | transloco }}</option>
-            }
-          </select>
-
-          <input
-            type="date"
-            class="ib-input po-filter-bar__date po-filter-bar__date-input"
-            [attr.aria-label]="'purchaseOrders.detail.orderDate' | transloco"
-            [ngModel]="orderDateFromValue()"
-            (ngModelChange)="onOrderDateFromChange($event)"
-          />
-
-          <input
-            type="date"
-            class="ib-input po-filter-bar__date po-filter-bar__date-input"
-            [attr.aria-label]="'purchaseOrders.detail.expectedDeliveryDate' | transloco"
-            [ngModel]="orderDateToValue()"
-            (ngModelChange)="onOrderDateToChange($event)"
-          />
-
-          <button ibButton variant="ghost" size="sm" type="button" (click)="clearFilters()">
-            {{ 'common.clear' | transloco }}
-          </button>
-        </div>
-
+      } @else {
         @if (facade.errorMessage()) {
           <div class="ib-error-banner" role="alert">
             <span>
@@ -364,8 +362,8 @@
             />
           </div>
         }
-      </section>
-    }
+      }
+    </section>
   }
 </section>
 

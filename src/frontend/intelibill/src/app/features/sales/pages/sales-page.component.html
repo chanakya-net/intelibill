@@ -259,7 +259,6 @@
             [ngModel]="searchValue()"
             (ngModelChange)="searchValue.set($event)"
             [placeholder]="'sales.history.controls.searchPlaceholder' | transloco"
-            [disabled]="isLoading()"
           />
           <ib-kbd keys="/" class="search-field__kbd" />
         </div>
