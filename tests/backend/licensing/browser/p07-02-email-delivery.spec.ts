@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { fillSecret } from './p01-12-fixture';
 import { enroll, loopback, origin, password, required, scratch, signIn } from './p01-15-provider';
+import { runP0709OperatorCheckout } from './p07-09-operator-checkout';
 
 const account = required('P0702_ACCOUNT');
 const mailpit = loopback('P0115_MAILPIT');
@@ -34,8 +35,8 @@ async function bootstrap(page: Page) {
   await signIn(page, credentials);
 }
 
-async function invited(owner: Page, operator: Page, role: 'Billing' | 'Support') {
-  const email = role.toLowerCase() + '-operator@p0702.test';
+async function invited(owner: Page, operator: Page, role: 'Billing' | 'Support' | 'Licensing Manager') {
+  const email = role.toLowerCase().replace(/\s+/g, '-') + '-operator@p0702.test';
   await owner.goto(origin + '/');
   await owner.getByRole('link', { name: 'Manage administrator invitations' }).click();
   await owner.getByLabel('Administrator email').fill(email);
@@ -156,6 +157,16 @@ test('Operator follows the localized notice to its local capture', async ({ brow
       'Tamil shop owner capture; Bengali opt-in contact proof and reminder; zero staff and foreign-account captures.',
       'Reload, 390px layout and localized uncertainty verified. Process loss did not trigger a second manager submission.',
     ].join('\n'));
+    if (process.env['P0709_COMPOSE'] === '1') {
+      await runP0709OperatorCheckout({
+        browser,
+        owner: page,
+        billing,
+        support,
+        controlAccount: account,
+        inviteRole: invited,
+      });
+    }
   } finally {
     await billing.close();
     await support.close();
