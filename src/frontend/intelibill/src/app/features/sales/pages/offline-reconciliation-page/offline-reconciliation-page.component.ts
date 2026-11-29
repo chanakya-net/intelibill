@@ -5,6 +5,7 @@ import { TillPendingActionsComponent } from '../../../tills/components/till-pend
 import type { TenderMethod } from '../../../tills/services/till.models';
 import { CommonModule, formatNumber } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -20,16 +21,28 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { PaginatorModule, PaginatorState } from 'primeng/paginator';
-import { SelectModule } from 'primeng/select';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
+import {
+  IbButtonDirective,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbPaginationComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  LucideAlertTriangle,
+  LucideArrowRight,
+  LucideCheck,
+  LucideCircleCheck,
+  LucideDownload,
+  LucidePrinter,
+  LucideRefreshCw,
+  LucideUpload,
+  LucideWifiOff,
+  LucideX,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
@@ -124,21 +137,28 @@ interface ConsoleMessage {
 @Component({
   selector: 'app-offline-reconciliation-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     LocaleMoneyPipe,
     LocaleInstantPipe,
     TillPendingActionsComponent,
     CommonModule,
     FormsModule,
-    ButtonModule,
-    InputTextModule,
-    PaginatorModule,
-    SelectModule,
-    SelectButtonModule,
-    SkeletonModule,
-    TableModule,
-    TagModule,
-    TextareaModule,
+    IbButtonDirective,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbPaginationComponent,
+    IbTagComponent,
+    LucideAlertTriangle,
+    LucideArrowRight,
+    LucideCheck,
+    LucideCircleCheck,
+    LucideDownload,
+    LucidePrinter,
+    LucideRefreshCw,
+    LucideUpload,
+    LucideWifiOff,
+    LucideX,
     TranslocoPipe,
   ],
   templateUrl: './offline-reconciliation-page.component.html',
@@ -159,6 +179,8 @@ export class OfflineReconciliationPageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly locale = inject(LOCALE_ID);
   private readonly formatter = inject(LocaleFormattingService);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly shortcuts = inject(IbShortcutRegistryService, { optional: true });
   /** Option labels are read out by screen readers, so they are translated text and follow language changes. */
   private readonly activeLang = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
@@ -331,6 +353,45 @@ export class OfflineReconciliationPageComponent {
 
     this.lastExport.set(this.readLastExport());
     void this.reloadLocalRecords();
+    this.registerScreenShortcuts();
+  }
+
+  tagTone(severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary'): IbTagTone {
+    return severity === 'secondary' ? 'neutral' : severity;
+  }
+
+  private registerScreenShortcuts(): void {
+    if (!this.shortcuts) {
+      return;
+    }
+    const group = this.transloco.translate('shell.shortcutGroups.screen');
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'reconciliation-refresh',
+          keys: 'R',
+          displayKeys: ['R'],
+          label: this.transloco.translate('sales.offlineReconciliation.refresh'),
+          group,
+          enabled: () => !this.isOffline() && this.casesState() !== 'loading',
+          run: () => this.refreshCases(),
+        },
+        {
+          id: 'reconciliation-focus-cases',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('sales.offlineReconciliation.cases.title'),
+          group,
+          run: () => {
+            const firstBtn = this.element.nativeElement.querySelector<HTMLButtonElement>(
+              '.case-open-btn, .case-status-filter button',
+            );
+            firstBtn?.focus();
+          },
+        },
+      ],
+      this.destroyRef,
+    );
   }
 
   // ---- Device queue -------------------------------------------------------------------------------------------
@@ -386,9 +447,9 @@ export class OfflineReconciliationPageComponent {
     this.loadCases();
   }
 
-  onPageChange(event: PaginatorState): void {
+  onPageChange(nextPage: number): void {
     if (this.isOffline()) return;
-    this.page.set((event.page ?? 0) + 1);
+    this.page.set(Math.max(1, nextPage));
     this.loadCases();
   }
 

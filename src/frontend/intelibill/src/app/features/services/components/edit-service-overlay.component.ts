@@ -1,19 +1,25 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { LucideCheck } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
 
 import { InventoryService } from '../../inventory/services/inventory.service';
 import type { Service } from '../services/service.models';
 import { ServiceService } from '../services/service.service';
-import { numericFieldPt } from './service-form-a11y';
 import { InputValidators } from '../../../shared/forms/input-validation';
 
 @Component({
@@ -21,23 +27,22 @@ import { InputValidators } from '../../../shared/forms/input-validation';
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    ButtonModule,
-    CheckboxModule,
-    DialogModule,
-    InputNumberModule,
-    InputTextModule,
-    TextareaModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideCheck,
     TranslocoPipe,
   ],
   templateUrl: './edit-service-overlay.component.html',
   styleUrl: './edit-service-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditServiceOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly serviceService = inject(ServiceService);
   private readonly inventoryService = inject(InventoryService);
-
-  readonly numericFieldPt = numericFieldPt;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = signal(false);
   readonly isLoadingHsn = signal(false);
@@ -58,6 +63,12 @@ export class EditServiceOverlayComponent implements OnInit {
     hsnCode: ['', InputValidators.hsnSacCode()],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
   ngOnInit(): void {
     this.serverError.set('');
     this.form.patchValue({
@@ -74,7 +85,6 @@ export class EditServiceOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -115,6 +125,7 @@ export class EditServiceOverlayComponent implements OnInit {
         taxRatePercent: Number(this.form.controls.taxRatePercent.value),
         taxIncluded: this.form.controls.taxIncluded.value,
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.saved.emit();

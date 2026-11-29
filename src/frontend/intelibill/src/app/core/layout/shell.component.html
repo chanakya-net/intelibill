@@ -1,78 +1,67 @@
 <app-ui-kit-styles></app-ui-kit-styles>
 <app-shell-global-styles></app-shell-global-styles>
-<div class="app-shell min-h-screen">
-  @if (menuService.mainMenuItems().length > 0) {
+
+<div class="app-shell">
+  @if (menuService.navGroups().length > 0) {
     <aside class="shell-sidebar" [class.is-collapsed]="sidebarCollapsed()">
       <div class="shell-sidebar-brand">
-        <div class="shell-brand-main">
-          <div class="shell-logo">OZ</div>
+        <a routerLink="/dashboard" class="shell-brand-main">
+          <span class="shell-logo" aria-hidden="true">IB</span>
           @if (!sidebarCollapsed()) {
             <div class="shell-sidebar-titles">
-              <p class="shell-suite-label">{{ 'shell.enterpriseSuite' | transloco }}</p>
-              <h1 class="shell-title">{{ 'shell.appName' | transloco }}</h1>
+              <span class="shell-title">{{ 'shell.appName' | transloco }}</span>
+              <span class="shell-suite-label">{{ 'shell.enterpriseSuite' | transloco }}</span>
             </div>
           }
-        </div>
+        </a>
 
-        <div class="shell-sidebar-controls">
-          @if (!sidebarCollapsed()) {
-            <button
-              type="button"
-              class="sidebar-pin-toggle"
-              [class.is-pinned]="sidebarPinned()"
-              [attr.aria-label]="
-                sidebarPinned()
-                  ? ('shell.unpinSidebar' | transloco)
-                  : ('shell.pinSidebar' | transloco)
-              "
-              [attr.title]="
-                sidebarPinned()
-                  ? ('shell.unpinSidebar' | transloco)
-                  : ('shell.pinSidebar' | transloco)
-              "
-              [attr.aria-pressed]="sidebarPinned()"
-              (click)="onToggleSidebarPin()"
-            >
-              <i class="pi pi-thumbtack" aria-hidden="true"></i>
-            </button>
+        <button
+          type="button"
+          class="sidebar-collapse-toggle ib-btn ib-btn--ghost ib-btn--icon"
+          [class.is-collapsed]="sidebarCollapsed()"
+          [attr.aria-label]="(sidebarCollapsed() ? 'shell.expandSidebar' : 'shell.collapseSidebar') | transloco"
+          [attr.title]="(sidebarCollapsed() ? 'shell.expandSidebar' : 'shell.collapseSidebar') | transloco"
+          (click)="onToggleSidebar()"
+        >
+          @if (sidebarCollapsed()) {
+            <svg lucidePanelLeftOpen [size]="18" />
+          } @else {
+            <svg lucidePanelLeftClose [size]="18" />
           }
-
-          <button
-            type="button"
-            class="sidebar-collapse-toggle"
-            [class.is-collapsed]="sidebarCollapsed()"
-            [attr.aria-label]="
-              (sidebarCollapsed() ? 'shell.expandSidebar' : 'shell.collapseSidebar') | transloco
-            "
-            [attr.title]="
-              (sidebarCollapsed() ? 'shell.expandSidebar' : 'shell.collapseSidebar') | transloco
-            "
-            (click)="onToggleSidebar()"
-          >
-            <i
-              class="pi"
-              [class.pi-angle-double-right]="sidebarCollapsed()"
-              [class.pi-angle-double-left]="!sidebarCollapsed()"
-              aria-hidden="true"
-            ></i>
-          </button>
-        </div>
+        </button>
       </div>
+
+      @if (menuService.canCreateSale()) {
+        <div class="shell-sidebar-cta">
+          <a
+            routerLink="/sales/new"
+            class="ib-btn ib-btn--primary shell-new-sale-btn"
+            [class.is-collapsed]="sidebarCollapsed()"
+            [attr.title]="sidebarCollapsed() ? ('shell.newSale' | transloco) : null"
+            [attr.aria-label]="sidebarCollapsed() ? ('shell.newSale' | transloco) : null"
+          >
+            <svg lucidePlus [size]="17" />
+            @if (!sidebarCollapsed()) {
+              <span class="flex-1 text-left">{{ 'shell.newSale' | transloco }}</span>
+              <ib-kbd keys="F2" />
+            }
+          </a>
+        </div>
+      }
 
       <div class="shell-sidebar-body">
         <app-sidebar-nav
-          [menuItems]="menuService.mainMenuItems()"
+          [navGroups]="menuService.navGroups()"
           [collapsed]="sidebarCollapsed()"
-          (expandSidebarRequested)="onExpandSidebar()"
-          (autoHideSidebarRequested)="onAutoHideSidebar()"
         ></app-sidebar-nav>
 
         <app-sidebar-profile-menu
-          [menuItems]="profileMenuItems()"
+          [actions]="profileActions()"
           [collapsed]="sidebarCollapsed()"
           [profileInitials]="profileInitials()"
           [profileDisplayName]="profileDisplayName()"
-          (expandSidebarRequested)="onExpandSidebar()"
+          [currentLanguage]="currentLanguage()"
+          (languageSelected)="onLanguageSelected($event)"
         ></app-sidebar-profile-menu>
       </div>
     </aside>
@@ -81,7 +70,16 @@
   <div class="shell-body">
     <header class="shell-header">
       <div class="shell-header-inner">
-        <div class="shell-header-spacer" aria-hidden="true"></div>
+        <button
+          type="button"
+          class="shell-cmdk-trigger"
+          [attr.aria-label]="'shell.commandPaletteTitle' | transloco"
+          (click)="shortcutsRegistry.openPalette()"
+        >
+          <svg lucideSearch [size]="16" />
+          <span class="shell-cmdk-trigger__text">{{ 'shell.searchJump' | transloco }}</span>
+          <ib-kbd [keys]="cmdkKeys" class="shell-cmdk-trigger__kbd" />
+        </button>
 
         <div class="shell-header-controls">
           @if (!isShopDataRestricted() && canManageOfflineSales() && activeShopId()) {
@@ -98,80 +96,99 @@
               [attr.title]="(offlineSalesToggleErrorKey() || offlineSalesToggleLabelKey()) | transloco"
               (click)="onToggleOfflineSales()"
             >
-              <i class="pi pi-wifi" aria-hidden="true"></i>
+              <span class="offline-sales-toggle__dot" aria-hidden="true"></span>
+              <span class="offline-sales-toggle__label">{{ offlineStatusShortKey() | transloco }}</span>
             </button>
           }
 
-          <div class="shell-shop" #shopMenuRoot>
+          <div class="shell-shop">
             @if (activeShopLabel(); as activeShopCaption) {
-              <button
-                type="button"
-                class="active-shop-trigger active-shop-trigger-desktop"
-                [attr.aria-expanded]="isShopMenuOpen()"
-                aria-haspopup="menu"
-                [attr.aria-label]="'shell.switchActiveShop' | transloco"
-                (click)="onToggleShopMenu()"
+              <brn-popover
+                align="end"
+                [sideOffset]="6"
+                [role]="null"
+                [attachTo]="shopTrigger"
+                [state]="isShopMenuOpen() ? 'open' : 'closed'"
+                (stateChanged)="onShopMenuStateChanged($event)"
+                (closed)="onShopMenuClosed()"
               >
-                <i class="pi pi-shop" aria-hidden="true"></i>
-                <span class="active-shop-caption">{{ activeShopCaption }}</span>
-                <i class="pi pi-chevron-down" aria-hidden="true"></i>
-              </button>
-            }
-
-            @if (activeShopLabel(); as activeShopCaption) {
-              <button
-                type="button"
-                class="active-shop-trigger active-shop-trigger-mobile"
-                [attr.aria-expanded]="isShopMenuOpen()"
-                aria-haspopup="menu"
-                [attr.aria-label]="'shell.switchActiveShop' | transloco"
-                (click)="onToggleShopMenu()"
-              >
-                <span class="active-shop-caption">{{ activeShopCaption }}</span>
-                <i class="pi pi-chevron-down" aria-hidden="true"></i>
-              </button>
-            }
-
-            @if (isShopMenuOpen()) {
-              <div
-                class="shop-menu"
-                role="menu"
-                [attr.aria-label]="'shell.availableShops' | transloco"
-              >
-                @for (shop of shops(); track shop) {
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="shop-menu-item"
-                    [class.is-current]="shop.shopId === activeShopId()"
-                    (click)="onSelectShop(shop.shopId)"
-                  >
-                    <span class="shop-menu-item-label">
-                      {{ shop.shopName
-                      }}{{
-                        !isShopDataRestricted() && shopDetailsById()[shop.shopId]?.pincode?.trim()
-                          ? ` - ${shopDetailsById()[shop.shopId]?.pincode?.trim()}`
-                          : ''
-                      }}
-                    </span>
-                    @if (shop.shopId === activeShopId()) {
-                      <span class="shop-menu-item-status">{{ 'shell.active' | transloco }}</span>
-                    }
-                  </button>
-                }
-                <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenShopSetup()">
-                  {{ 'shopSetup.title' | transloco }}
+                <button
+                  #shopTrigger
+                  brnPopoverTrigger
+                  type="button"
+                  class="active-shop-trigger"
+                  aria-haspopup="menu"
+                  [attr.aria-label]="'shell.switchActiveShop' | transloco"
+                >
+                  <svg lucideStore [size]="16" class="shrink-0" />
+                  <span class="active-shop-caption">{{ activeShopCaption }}</span>
+                  <svg lucideChevronDown [size]="15" class="shrink-0" />
                 </button>
-              </div>
+
+                <ng-template brnPopoverContent class="ib-popover-pane">
+                  <div
+                    class="shop-menu"
+                    role="menu"
+                    [attr.aria-label]="'shell.availableShops' | transloco"
+                  >
+                    @for (shop of shops(); track shop.shopId) {
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="shop-menu-item"
+                        [class.is-current]="shop.shopId === activeShopId()"
+                        (click)="onSelectShop(shop.shopId)"
+                      >
+                        <span class="shop-menu-item-label">
+                          {{ shop.shopName }}{{
+                            !isShopDataRestricted() && shopDetailsById()[shop.shopId]?.pincode?.trim()
+                              ? ' - ' + shopDetailsById()[shop.shopId]?.pincode?.trim()
+                              : ''
+                          }}
+                        </span>
+                        @if (shop.shopId === activeShopId()) {
+                          <span class="shop-menu-item-status">{{ 'shell.active' | transloco }}</span>
+                        }
+                      </button>
+                    }
+                    <div class="shop-menu-divider"></div>
+                    <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenShopSetup()">
+                      {{ 'shopSetup.title' | transloco }}
+                    </button>
+                  </div>
+                </ng-template>
+              </brn-popover>
             }
+          </div>
+
+          <div class="shell-utility-controls">
+            <ib-theme-toggle
+              mode="cycle"
+              [ariaLabel]="'shell.theme.cycle' | transloco"
+              [lightLabel]="'shell.theme.light' | transloco"
+              [darkLabel]="'shell.theme.dark' | transloco"
+              [systemLabel]="'shell.theme.system' | transloco"
+            />
+            <button
+              type="button"
+              class="ib-btn ib-btn--ghost ib-btn--icon shell-shortcuts-btn"
+              [attr.aria-label]="'shell.shortcutsOpen' | transloco"
+              [attr.title]="'shell.shortcutsOpen' | transloco"
+              (click)="shortcutsRegistry.openCheatsheet()"
+            >
+              <svg lucideKeyboard [size]="18" />
+            </button>
           </div>
 
           <div class="shell-actions">
             <app-mobile-nav
-              [menuItems]="menuService.mainMenuItems()"
-              [profileMenuItems]="profileMenuItems()"
+              [navGroups]="menuService.navGroups()"
+              [profileActions]="profileActions()"
               [profileInitials]="profileInitials()"
               [profileDisplayName]="profileDisplayName()"
+              [canCreateSale]="menuService.canCreateSale()"
+              [currentLanguage]="currentLanguage()"
+              (languageSelected)="onLanguageSelected($event)"
             ></app-mobile-nav>
           </div>
         </div>
@@ -179,15 +196,12 @@
     </header>
 
     @if (cacheSafetyNoticeKey(); as noticeKey) {
-      <div
-        class="shell-cache-notice flex flex-wrap items-center gap-3 border-b border-orange-300 bg-orange-50 px-4 py-2 text-sm text-orange-900"
-        role="alert"
-      >
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <div class="shell-banner shell-cache-notice" role="alert">
+        <svg lucideAlertTriangle [size]="18" class="shrink-0" />
         <span class="flex-1">{{ noticeKey | transloco }}</span>
         <button
           type="button"
-          class="shell-cache-notice-action cursor-pointer rounded-lg border border-orange-700 bg-white px-3 py-1 font-semibold text-orange-800"
+          class="ib-btn ib-btn--secondary ib-btn--sm shell-cache-notice-action"
           (click)="onReloadForCacheSafety()"
         >
           {{ 'shell.cacheSafety.reload' | transloco }}
@@ -196,30 +210,24 @@
     }
 
     @if (isAppVersionUnrecoverable()) {
-      <div
-        class="shell-app-update flex flex-wrap items-center gap-3 border-b border-orange-300 bg-orange-50 px-4 py-2 text-sm text-orange-900"
-        role="alert"
-      >
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <div class="shell-banner shell-app-update" role="alert">
+        <svg lucideAlertTriangle [size]="18" class="shrink-0" />
         <span class="flex-1">{{ 'shell.appUpdate.unrecoverable' | transloco }}</span>
         <button
           type="button"
-          class="shell-app-update-action cursor-pointer rounded-lg border border-orange-700 bg-white px-3 py-1 font-semibold text-orange-800"
+          class="ib-btn ib-btn--secondary ib-btn--sm shell-app-update-action"
           (click)="onReloadUnrecoverableVersion()"
         >
           {{ 'shell.appUpdate.reload' | transloco }}
         </button>
       </div>
     } @else if (isAppUpdateReady()) {
-      <div
-        class="shell-app-update flex flex-wrap items-center gap-3 border-b border-orange-200 bg-orange-50 px-4 py-2 text-sm text-orange-900"
-        role="status"
-      >
-        <i class="pi pi-refresh" aria-hidden="true"></i>
+      <div class="shell-banner shell-app-update" role="status">
+        <svg lucideRefreshCw [size]="18" class="shrink-0" />
         <span class="flex-1">{{ appUpdateMessageKey() | transloco }}</span>
         <button
           type="button"
-          class="shell-app-update-action cursor-pointer rounded-lg border border-orange-700 bg-white px-3 py-1 font-semibold text-orange-800"
+          class="ib-btn ib-btn--primary ib-btn--sm shell-app-update-action"
           [disabled]="isAppUpdateApplying()"
           (click)="onApplyAppUpdate()"
         >
@@ -268,4 +276,21 @@
       (closeRequested)="onProfileOverlayClose()"
     ></app-change-password-overlay>
   }
+
+  <ib-command-palette
+    [ariaLabel]="'shell.commandPaletteTitle' | transloco"
+    [placeholder]="'shell.searchJump' | transloco"
+    [emptyLabel]="'shell.commandPaletteEmpty' | transloco"
+    [closeLabel]="'shell.close' | transloco"
+    [hintSelect]="'shell.commandPaletteHintSelect' | transloco"
+    [hintClose]="'shell.commandPaletteHintClose' | transloco"
+  />
+  <ib-shortcuts-dialog
+    [title]="'shell.shortcutsTitle' | transloco"
+    [subtitle]="'shell.shortcutsSubtitle' | transloco"
+    [closeLabel]="'shell.close' | transloco"
+    [emptyLabel]="'shell.shortcutsEmpty' | transloco"
+  />
+  <ib-confirm-host />
+  <ib-toast-host [closeLabel]="'shell.close' | transloco" />
 </div>

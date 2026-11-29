@@ -1,7 +1,7 @@
 import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -166,8 +166,8 @@ describe('EditShopUserOverlayComponent', () => {
     'errors.users.memberCapacityReached': '{{activeMembers}} of {{memberAllowance}} seats are taken.',
     'errors.users.memberCapacityReachedNoDetail': 'No free seat.',
   };
-  const errorText = (fixture: ComponentFixture<EditShopUserOverlayComponent>) =>
-    (fixture.nativeElement as HTMLElement).querySelector('.ib-overlay__error')?.textContent?.trim() ?? null;
+  const errorText = (_fixture: ComponentFixture<EditShopUserOverlayComponent>) =>
+    document.querySelector('[role="dialog"] .ib-overlay__error')?.textContent?.trim() ?? null;
 
   it('shows the seat usage beside its own refused reinstatement', () => {
     refusalSignal.set({ shopId: 's1', userId: 'u-staff', memberCapacity: { memberAllowance: 3, activeMembers: 3 } });

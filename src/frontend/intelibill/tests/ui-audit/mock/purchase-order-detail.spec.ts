@@ -55,7 +55,7 @@ test.describe('purchase-order-detail', () => {
           await expect(page.locator('.po-hero')).toBeVisible();
           await expect(page.locator('.po-status-pill')).toContainText(statusCase.status);
           await expect(page.locator('.summary-card')).toHaveCount(4);
-          await expect(page.locator('.po-detail-page p-table').first()).toBeVisible();
+          await expect(page.locator('.po-detail-page table.ib-table').first()).toBeVisible();
           await assertActions(page, statusCase.actions);
         },
         statusCase.order.purchaseOrderId,
@@ -120,7 +120,7 @@ test.describe('purchase-order-detail', () => {
         await page.getByRole('button', { name: /receive/i }).click();
         const dialog = page.getByRole('dialog');
         const row = dialog.getByTestId('receipt-row');
-        const quantity = row.locator('.p-inputnumber-input').first();
+        const quantity = row.locator('input[formcontrolname="quantity"]').first();
         const submit = dialog.getByRole('button', { name: /^receive$/i });
 
         await expect(dialog).toBeVisible();
@@ -263,7 +263,9 @@ async function assertResponsiveDetail(
   await expect(page.locator('.po-detail-page .summary-grid')).toBeVisible();
   const metrics = await page.evaluate(() => {
     const lines = document.querySelector<HTMLElement>('.po-detail-page .directory-panel__surface');
-    const table = lines?.querySelector<HTMLElement>('.p-datatable-table-container');
+    const table = lines?.matches('.ib-table-wrap')
+      ? lines
+      : lines?.querySelector<HTMLElement>('.ib-table-wrap');
     const lineCells = Array.from(
       document.querySelectorAll<HTMLElement>('.po-detail-page tbody tr td:first-child'),
     );

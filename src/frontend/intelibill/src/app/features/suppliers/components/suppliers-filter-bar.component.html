@@ -1,46 +1,42 @@
 <div class="suppliers-filter-bar">
-  <div class="search-shell">
-    <p-iconfield iconPosition="left" class="mobile-search-field">
-      <p-inputicon>
-        <i class="pi pi-search"></i>
-      </p-inputicon>
-      <input
-        pInputText
-        type="text"
-        maxlength="200"
-        [value]="searchValue"
-        (input)="onSearchChange($any($event.target).value)"
-        [placeholder]="'suppliers.searchPlaceholder' | transloco"
-        class="w-full pr-10"
-      />
-      @if (searchValue) {
-        <p-inputicon iconPosition="right" class="cursor-pointer" (click)="clearSearch()">
-          <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-        </p-inputicon>
-      }
-    </p-iconfield>
+  <div class="suppliers-search-field">
+    <svg lucideSearch [size]="15" class="suppliers-search-field__icon" />
+    <input
+      id="suppliers-search-input"
+      type="text"
+      class="ib-input suppliers-search-field__input"
+      maxlength="200"
+      [value]="searchValue"
+      (input)="onSearchInput($event)"
+      [placeholder]="'suppliers.searchPlaceholder' | transloco"
+    />
+    @if (searchValue) {
+      <button
+        type="button"
+        class="suppliers-search-field__clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="clearSearch()"
+      >
+        <svg lucideX [size]="14" />
+      </button>
+    } @else {
+      <ib-kbd keys="/" class="suppliers-search-field__kbd" />
+    }
   </div>
 
   <label for="suppliers-status-filter" class="sr-only">{{ 'common.status' | transloco }}</label>
   <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <p-select
-    inputId="suppliers-status-filter"
-    [options]="statusOptions"
-    optionLabel="label"
-    optionValue="value"
-    [(ngModel)]="statusFilter"
-    (ngModelChange)="onStatusChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    class="w-full"
-    appendTo="body"
+  <select
+    id="suppliers-status-filter"
+    class="ib-select suppliers-status-select"
+    [value]="statusFilter"
+    [attr.aria-label]="'common.status' | transloco"
+    (change)="onStatusSelect($event)"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
+    @for (option of statusOptions; track option.value) {
+      <option [value]="option.value" [selected]="option.value === statusFilter">
         {{ option.label | transloco }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label | transloco }}
-    </ng-template>
-  </p-select>
+      </option>
+    }
+  </select>
 </div>

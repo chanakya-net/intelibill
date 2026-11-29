@@ -1,4 +1,6 @@
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -10,13 +12,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCheck } from '@lucide/angular';
 import { Store } from '@ngrx/store';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { RootState } from '../../../core/state/app.state';
@@ -30,23 +31,12 @@ import {
 
 /**
  * Edits one membership in the active shop: role and status, nothing else.
- *
- * The earlier version of this form submitted the member's global email, phone, names and
- * login-enabled flag, which let the owner of one shop take over an account that owned another.
- * Those controls are gone — the account holder changes their own sign-in details — and the
- * membership version read with the row travels back with the change so a stale screen cannot
- * overwrite a newer decision.
  */
 @Component({
   selector: 'app-edit-shop-user-overlay',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    InputTextModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    TranslocoPipe,
-  ],
+  imports: [ReactiveFormsModule, IbButtonDirective, IbDialogComponent, LucideCheck, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './edit-shop-user-overlay.component.html',
   styleUrl: './edit-shop-user-overlay.component.scss',
 })
@@ -54,6 +44,7 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
   private readonly authService = inject(AuthService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = this.store.selectSignal(selectUsersSubmitting);
   private readonly sharedError = this.store.selectSignal(selectUsersErrorMessage);
@@ -70,7 +61,9 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
   });
   readonly serverError = computed(() => {
     const refusal = this.ownRefusal();
-    if (!refusal) return this.sharedError();
+    if (!refusal) {
+      return this.sharedError();
+    }
     return refusal.memberCapacity
       ? 'errors.users.memberCapacityReached'
       : 'errors.users.memberCapacityReachedNoDetail';
@@ -91,6 +84,10 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     status: ['Active' as MembershipStatus, [Validators.required]],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed()).subscribe(() => this.cdr.markForCheck());
+  }
+
   ngOnInit(): void {
     this.editedUserId.set(this.user?.userId ?? null);
     this.patchFormFromUser();
@@ -102,7 +99,6 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     if (!changes['user']) {
       return;
     }
-
     const previous = this.editedUserId();
     this.editedUserId.set(this.user?.userId ?? null);
     if (previous !== null && previous !== this.editedUserId()) {
@@ -115,7 +111,6 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -123,12 +118,10 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     if (this.isSubmitting()) {
       return;
     }
-
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
-
     const shopId = this.activeShopId();
     if (!shopId) {
       return;
@@ -136,7 +129,6 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
 
     this.store.dispatch(UsersActions.clearError());
     this.store.dispatch(UsersActions.clearMutationStatus());
-
     this.store.dispatch(
       UsersActions.updateMembershipRequested({
         shopId,
@@ -154,7 +146,6 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     if (!this.user) {
       return;
     }
-
     this.form.patchValue({
       role: this.user.role.trim().toLowerCase() === 'manager' ? 'Manager' : 'Staff',
       status: normalizeStatus(this.user.status),

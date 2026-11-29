@@ -578,11 +578,17 @@ for (const width of [1440, 390]) {
       await expect(
         page.getByRole('dialog', { name: 'Quarantine and history', exact: true }),
       ).toBeVisible();
-      await expect(page.locator('app-batch-disposition-dialog li').first()).toContainText(
+      await expect(page.locator('.cdk-overlay-pane.batch-disposition-dialog li').first()).toContainText(
         'Customer return',
       );
-      await page.getByRole('combobox', { name: 'Original quarantine event', exact: true }).click();
-      await page.getByRole('option').filter({ hasText: 'Customer return' }).click();
+      const holdSelect = page.getByRole('combobox', {
+        name: 'Original quarantine event',
+        exact: true,
+      });
+      const holdValue = await holdSelect
+        .locator('option', { hasText: 'Customer return' })
+        .getAttribute('value');
+      await holdSelect.selectOption(holdValue!);
       await page
         .getByLabel('Reason (required, up to 500 characters)')
         .fill('Confirmed damaged packaging');
@@ -647,7 +653,7 @@ for (const width of [1440, 390]) {
         mrp: '60',
         salesPrice: '50',
       })) {
-        const field = receipt.locator(`[formControlName="${name}"] input`).first();
+        const field = receipt.locator(`input[formControlName="${name}"]`).first();
         await field.fill(value);
         await field.press('Tab');
       }
@@ -656,18 +662,11 @@ for (const width of [1440, 390]) {
         ['manufacturingDate', new Date(year, month - 1, day + 1)],
         ['expiryDate', new Date(year, month - 1, day)],
       ] as const) {
-        const field = receipt.locator(`[formControlName="${name}"] input`).first();
-        await field.click();
-        await expect(field).toHaveAttribute('aria-controls', /.+/);
-        const popupId = await field.getAttribute('aria-controls');
-        const popup = page.locator(`[id="${popupId}"]`);
-        await popup
-          .locator(`[data-date="${date.getFullYear()}-${date.getMonth()}-${date.getDate()}"]`)
-          .click();
-        await expect(popup).toBeHidden();
-        await expect(field).toHaveValue(
-          `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`,
-        );
+        const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        const field = receipt.locator(`input[type="date"][formControlName="${name}"]`).first();
+        await field.fill(iso);
+        await field.press('Tab');
+        await expect(field).toHaveValue(iso);
       }
       await page
         .getByRole('button', { name: /Receive$/ })
@@ -680,12 +679,9 @@ for (const width of [1440, 390]) {
         .getByText('Manufacturing date must be on or before expiry date.', { exact: true })
         .scrollIntoViewIfNeeded();
       await capture(page, { path: `${OUTPUT}/${width}-receipt-date-error.png`, fullPage: true });
-      await receipt
-        .locator('[formControlName="expiryDate"] input')
-        .first()
-        .press('ControlOrMeta+A');
-      await receipt.locator('[formControlName="expiryDate"] input').first().press('Backspace');
-      await receipt.locator('[formControlName="expiryDate"] input').first().press('Tab');
+      const expiryField = receipt.locator('input[type="date"][formControlName="expiryDate"]').first();
+      await expiryField.fill('');
+      await expiryField.press('Tab');
       await page
         .getByRole('button', { name: /Receive$/ })
         .last()
@@ -713,9 +709,11 @@ for (const width of [1440, 390]) {
         .scrollIntoViewIfNeeded();
       await capture(page, { path: `${OUTPUT}/${width}-saved-return.png`, fullPage: true });
       await page.getByRole('button', { name: /Return items$/ }).click();
-      await page.locator('app-sale-return-preview-dialog input[type="checkbox"]').first().check();
-      await page.locator('app-sale-return-preview-dialog .return-preview-select').first().click();
-      await page.getByRole('option', { name: 'Restockable', exact: true }).click();
+      await page.locator('.cdk-overlay-pane.return-preview-dialog input[type="checkbox"]').first().check();
+      await page
+        .locator('.cdk-overlay-pane.return-preview-dialog select.return-preview-select')
+        .first()
+        .selectOption({ label: 'Restockable' });
       await page.getByRole('button', { name: /Preview refund$/ }).click();
       await expect(
         page.getByText('Restore 1 physical units; 1 units go to quarantine and cannot be sold.', {
@@ -738,8 +736,7 @@ for (const width of [1440, 390]) {
       if (await expand.isVisible()) await expand.click();
       if (width < 700) {
         await page.locator('.mobile-menu-trigger').click();
-        await page.locator('.mobile-profile-section .p-panelmenu-header').click();
-      } else await page.locator('app-sidebar-profile-menu .p-panelmenu-header').click();
+      } else await page.locator('app-sidebar-profile-menu .ib-profile__trigger').click();
       await page
         .getByText('Manage Shop', { exact: true })
         .filter({ visible: true })
@@ -748,9 +745,9 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole('heading', { name: 'Expiry policy', exact: true })).toBeVisible();
       await page.locator('app-expiry-policy-form').scrollIntoViewIfNeeded();
       await expect(page.locator('app-expiry-policy-form')).toContainText('Missing expiry dates: 1');
-      await expect(page.locator('app-expiry-policy-form p-select').first()).toContainText(
-        'Ignore expiry',
-      );
+      await expect(
+        page.locator('app-expiry-policy-form select').first().locator('option:checked'),
+      ).toContainText('Ignore expiry');
       await expect(
         page.locator('app-expiry-policy-form input[type=checkbox]').first(),
       ).not.toBeChecked();
@@ -801,16 +798,20 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      const dialog = page.locator('app-batch-disposition-dialog');
-      await dialog
-        .getByRole('combobox', { name: 'Original quarantine event', exact: true })
-        .click();
-      await page.getByRole('option').filter({ hasText: 'Customer return' }).click();
-      await dialog.getByRole('combobox', { name: 'Action', exact: true }).click();
+      const dialog = page.locator('.cdk-overlay-pane.batch-disposition-dialog [role="dialog"]');
+      const holdSelect = dialog.getByRole('combobox', {
+        name: 'Original quarantine event',
+        exact: true,
+      });
+      const holdValue = await holdSelect
+        .locator('option', { hasText: 'Customer return' })
+        .getAttribute('value');
+      await holdSelect.selectOption(holdValue!);
+      const actionSelect = dialog.getByRole('combobox', { name: 'Action', exact: true });
       await expect(
-        page.getByRole('option', { name: 'Release hold', exact: true }),
-      ).not.toHaveAttribute('data-p-disabled', 'true');
-      await page.getByRole('option', { name: 'Release hold', exact: true }).click();
+        actionSelect.locator('option', { hasText: 'Release hold' }),
+      ).toBeEnabled();
+      await actionSelect.selectOption({ label: 'Release hold' });
       await dialog
         .getByLabel('Reason (required, up to 500 characters)')
         .fill('Audited corrected date');
@@ -851,18 +852,19 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      await dialog
-        .getByRole('combobox', { name: 'Original quarantine event', exact: true })
-        .click();
-      await page.getByRole('option').filter({ hasText: 'Customer return' }).click();
-      await dialog.getByRole('combobox', { name: 'Action', exact: true }).click();
-      await expect(page.getByRole('option', { name: 'Release hold', exact: true })).toHaveAttribute(
-        'data-p-disabled',
-        'true',
-      );
-      await page.keyboard.press('End');
-      await page.keyboard.press('Enter');
-      await expect(dialog.getByRole('combobox', { name: 'Action', exact: true })).toContainText(
+      const expiredHoldSelect = dialog.getByRole('combobox', {
+        name: 'Original quarantine event',
+        exact: true,
+      });
+      const expiredHoldValue = await expiredHoldSelect
+        .locator('option', { hasText: 'Customer return' })
+        .getAttribute('value');
+      await expiredHoldSelect.selectOption(expiredHoldValue!);
+      const expiredActionSelect = dialog.getByRole('combobox', { name: 'Action', exact: true });
+      await expect(
+        expiredActionSelect.locator('option', { hasText: 'Release hold' }),
+      ).toBeDisabled();
+      await expect(expiredActionSelect.locator('option:checked')).toHaveText(
         'Dispose as stock loss',
       );
       expect(controls.posts).toHaveLength(1);
@@ -879,13 +881,19 @@ async function openDisposition(page: Page): Promise<Locator> {
     .filter({ visible: true })
     .first()
     .click();
-  return page.locator('app-batch-disposition-dialog');
+  return page.locator('.cdk-overlay-pane.batch-disposition-dialog [role="dialog"]');
 }
 
-async function selectDispositionHold(page: Page, dialog: Locator): Promise<void> {
-  await dialog.getByRole('combobox', { name: 'Original quarantine event', exact: true }).click();
-  await page.getByRole('option').filter({ hasText: 'Customer return' }).click();
-  await dialog.getByRole('combobox', { name: 'Action', exact: true }).click();
+async function selectDispositionHold(dialog: Locator): Promise<Locator> {
+  const holdSelect = dialog.getByRole('combobox', {
+    name: 'Original quarantine event',
+    exact: true,
+  });
+  const holdValue = await holdSelect
+    .locator('option', { hasText: 'Customer return' })
+    .getAttribute('value');
+  await holdSelect.selectOption(holdValue!);
+  return dialog.getByRole('combobox', { name: 'Action', exact: true });
 }
 
 const tradingEndedMessage = 'This shop’s trading access has ended.';
@@ -896,14 +904,11 @@ async function verifyRestrictedDisposal(
   posts: Record<string, unknown>[],
 ) {
   const dialog = await openDisposition(page);
-  await selectDispositionHold(page, dialog);
-  await expect(page.getByRole('option', { name: 'Release hold', exact: true })).toHaveAttribute(
-    'data-p-disabled',
-    'true',
-  );
+  const actionSelect = await selectDispositionHold(dialog);
+  await expect(actionSelect.locator('option', { hasText: 'Release hold' })).toBeDisabled();
   await expect(dialog.getByRole('status')).toContainText(tradingEndedMessage);
   expect(posts).toHaveLength(0);
-  await page.getByRole('option', { name: 'Dispose as stock loss', exact: true }).click();
+  await actionSelect.selectOption({ label: 'Dispose as stock loss' });
   await dialog.getByLabel('Reason (required, up to 500 characters)').fill('Discarded held stock');
   const post = dialog.getByRole('button', { name: 'Record action', exact: true });
   await expect(post).toBeEnabled();
@@ -927,8 +932,8 @@ async function verifyRestrictedDisposal(
 
 async function verifyReleaseRefusal(page: Page, width: number, posts: Record<string, unknown>[]) {
   const dialog = await openDisposition(page);
-  await selectDispositionHold(page, dialog);
-  await page.getByRole('option', { name: 'Release hold', exact: true }).click();
+  const actionSelect = await selectDispositionHold(dialog);
+  await actionSelect.selectOption({ label: 'Release hold' });
   await dialog.getByLabel('Reason (required, up to 500 characters)').fill('Audited supplier date');
   const post = dialog.getByRole('button', { name: 'Record action', exact: true });
   await post.click();
@@ -1190,7 +1195,7 @@ for (const width of [1440, 390]) {
     try {
       await page.goto(`${server.origin}/inventory`);
       await page.getByRole('button', { name: 'Add New Product', exact: true }).click();
-      const add = page.locator('app-add-product-overlay');
+      const add = page.locator('.cdk-overlay-pane.add-product-dialog [role="dialog"]');
       await expect(add.locator('app-expiry-policy-form')).toHaveCount(0);
       const hint = add
         .locator('.product-form')
@@ -1208,10 +1213,11 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      const form = page.locator('app-edit-item-overlay app-expiry-policy-form');
+      const form = page.locator('.cdk-overlay-pane.edit-item-dialog app-expiry-policy-form');
       await form.getByLabel('Use the shop policy', { exact: true }).uncheck();
-      await form.getByRole('combobox', { name: 'Expiry rule', exact: true }).click();
-      await page.getByRole('option', { name: 'Block expired goods', exact: true }).click();
+      await form
+        .getByRole('combobox', { name: 'Expiry rule', exact: true })
+        .selectOption({ label: 'Block expired goods' });
       await form.getByLabel('Near-expiry warning days (0–365)').fill('14');
       await form
         .getByLabel('Reason (required, up to 500 characters)')
@@ -1219,7 +1225,7 @@ for (const width of [1440, 390]) {
       expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       await expect(form.getByRole('heading', { name: 'Expiry policy' })).toHaveCSS(
         'font-size',
-        '16px',
+        '16.8px',
       );
       await form.scrollIntoViewIfNeeded();
       await capture(page, { path: `${OUTPUT}/${width}-edit-item-policy.png` });

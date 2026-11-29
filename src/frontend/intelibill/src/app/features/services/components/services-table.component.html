@@ -1,8 +1,8 @@
 <div class="services-table-card">
   <div class="table-header">
     <p class="table-eyebrow">
-      <i class="pi pi-list"></i>
-      {{ 'services.title' | transloco }}
+      <svg lucideWrench [size]="17" class="table-eyebrow__icon" aria-hidden="true" />
+      <span>{{ 'services.title' | transloco }}</span>
     </p>
     @if (totalCount) {
       <span class="table-caption">
@@ -14,103 +14,101 @@
     }
   </div>
 
-  <div class="table-shell desktop-table">
-    <p-table
-      [value]="tableServices"
-      dataKey="serviceId"
-      [scrollable]="true"
-      scrollHeight="calc(100vh - 320px)"
-      class="p-datatable-sm"
-    >
-      <ng-template pTemplate="header">
-        <tr>
-          <th style="min-width: 10rem">{{ 'services.code' | transloco }}</th>
-          <th style="min-width: 16rem">{{ 'services.name' | transloco }}</th>
-          <th style="min-width: 10rem">{{ 'services.price' | transloco }}</th>
-          <th style="min-width: 12rem">{{ 'services.taxRatePercent' | transloco }}</th>
-          <th style="min-width: 12rem">{{ 'services.hsnSac' | transloco }}</th>
-          <th style="min-width: 8rem">{{ 'services.status' | transloco }}</th>
-          <th style="min-width: 10rem; text-align: center">{{ 'common.actions' | transloco }}</th>
-        </tr>
-      </ng-template>
-
-      <ng-template pTemplate="body" let-service>
-        <tr>
-          <td>
-            <code class="code-cell">{{ service.code }}</code>
-          </td>
-          <td>
-            <div class="service-name-cell">
-              <span class="service-name">{{ service.name }}</span>
-              @if (service.description) {
-                <span class="service-description">{{ service.description }}</span>
-              }
-            </div>
-          </td>
-          <td>{{ 'common.currencySymbol' | transloco }}{{ service.price | number: '1.2-2' }}</td>
-          <td>
-            <div class="tax-cell">
-              <span>{{ service.taxRatePercent | number: '1.0-2' }}%</span>
-              <p-tag
-                [severity]="service.taxIncluded ? 'success' : 'secondary'"
-                [value]="taxModeLabelKey(service.taxIncluded) | transloco"
-              ></p-tag>
-            </div>
-          </td>
-          <td>{{ service.hsnCode ?? '—' }}</td>
-          <td>
-            <p-tag
-              [severity]="statusSeverity(service.isActive)"
-              [value]="
-                service.isActive
-                  ? ('services.active' | transloco)
-                  : ('services.inactive' | transloco)
-              "
-            ></p-tag>
-          </td>
-          <td>
-            <div class="action-buttons">
-              @if (canManageServices) {
-                <p-button
-                  type="button"
-                  [icon]="'pi pi-pencil'"
-                  [rounded]="true"
-                  [text]="true"
-                  [ariaLabel]="'common.edit' | transloco"
-                  (click)="onEditService(service)"
-                  [disabled]="isSubmitting"
-                ></p-button>
-                <p-button
-                  type="button"
-                  [icon]="service.isActive ? 'pi pi-ban' : 'pi pi-check'"
-                  [rounded]="true"
-                  [text]="true"
-                  [severity]="service.isActive ? 'danger' : 'success'"
-                  [ariaLabel]="
+  <div class="ib-table-wrap desktop-table">
+    @if (tableServices.length === 0) {
+      <ib-empty-state
+        [title]="'services.noServicesFound' | transloco"
+        [description]="'services.noServicesDescription' | transloco"
+      />
+    } @else {
+      <table class="ib-table">
+        <thead>
+          <tr>
+            <th>{{ 'services.code' | transloco }}</th>
+            <th>{{ 'services.name' | transloco }}</th>
+            <th class="ib-table__num">{{ 'services.price' | transloco }}</th>
+            <th>{{ 'services.taxRatePercent' | transloco }}</th>
+            <th>{{ 'services.hsnSac' | transloco }}</th>
+            <th>{{ 'services.status' | transloco }}</th>
+            <th class="actions-col">{{ 'common.actions' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (service of tableServices; track service.serviceId) {
+            <tr>
+              <td>
+                <code class="code-cell">{{ service.code }}</code>
+              </td>
+              <td>
+                <div class="service-name-cell">
+                  <span class="service-name">{{ service.name }}</span>
+                  @if (service.description) {
+                    <span class="service-description">{{ service.description }}</span>
+                  }
+                </div>
+              </td>
+              <td class="ib-table__num">
+                {{ 'common.currencySymbol' | transloco }}{{ service.price | number: '1.2-2' }}
+              </td>
+              <td>
+                <div class="tax-cell">
+                  <span class="ib-num">{{ service.taxRatePercent | number: '1.0-2' }}%</span>
+                  <ib-tag [tone]="service.taxIncluded ? 'success' : 'neutral'">
+                    {{ taxModeLabelKey(service.taxIncluded) | transloco }}
+                  </ib-tag>
+                </div>
+              </td>
+              <td class="ib-num">{{ service.hsnCode ?? '—' }}</td>
+              <td>
+                <ib-tag [tone]="statusTone(service.isActive)" [dot]="true">
+                  {{
                     service.isActive
-                      ? ('services.deactivate' | transloco)
-                      : ('services.activate' | transloco)
-                  "
-                  (click)="onToggleService(service)"
-                  [disabled]="isSubmitting"
-                ></p-button>
-              }
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-
-      <ng-template pTemplate="emptymessage">
-        <tr>
-          <td colspan="7">
-            <div class="empty-state">
-              <h2>{{ 'services.noServicesFound' | transloco }}</h2>
-              <p>{{ 'services.noServicesDescription' | transloco }}</p>
-            </div>
-          </td>
-        </tr>
-      </ng-template>
-    </p-table>
+                      ? ('services.active' | transloco)
+                      : ('services.inactive' | transloco)
+                  }}
+                </ib-tag>
+              </td>
+              <td>
+                <div class="action-buttons">
+                  @if (canManageServices) {
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="icon"
+                      [attr.aria-label]="'common.edit' | transloco"
+                      [disabled]="isSubmitting"
+                      (click)="onEditService(service)"
+                    >
+                      <svg lucidePencil [size]="16" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      ibButton
+                      [variant]="service.isActive ? 'danger-soft' : 'ghost'"
+                      size="icon"
+                      [attr.aria-label]="
+                        service.isActive
+                          ? ('services.deactivate' | transloco)
+                          : ('services.activate' | transloco)
+                      "
+                      [disabled]="isSubmitting"
+                      (click)="onToggleService(service)"
+                    >
+                      @if (service.isActive) {
+                        <svg lucideBan [size]="16" aria-hidden="true" />
+                      } @else {
+                        <svg lucideCheck [size]="16" aria-hidden="true" />
+                      }
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
   </div>
 
   <div class="mobile-service-list">
@@ -118,12 +116,11 @@
       <article class="service-card">
         <div class="service-card__header">
           <code class="code-cell">{{ service.code }}</code>
-          <p-tag
-            [severity]="statusSeverity(service.isActive)"
-            [value]="
+          <ib-tag [tone]="statusTone(service.isActive)" [dot]="true">
+            {{
               service.isActive ? ('services.active' | transloco) : ('services.inactive' | transloco)
-            "
-          />
+            }}
+          </ib-tag>
         </div>
         <div class="service-name-cell">
           <span class="service-name">{{ service.name }}</span>
@@ -134,62 +131,76 @@
         <dl class="service-card__details">
           <div>
             <dt>{{ 'services.price' | transloco }}</dt>
-            <dd>{{ 'common.currencySymbol' | transloco }}{{ service.price | number: '1.2-2' }}</dd>
+            <dd class="ib-num">
+              {{ 'common.currencySymbol' | transloco }}{{ service.price | number: '1.2-2' }}
+            </dd>
           </div>
           <div>
             <dt>{{ 'services.taxRatePercent' | transloco }}</dt>
-            <dd>{{ service.taxRatePercent | number: '1.0-2' }}%</dd>
+            <dd class="ib-num">{{ service.taxRatePercent | number: '1.0-2' }}%</dd>
           </div>
           <div>
             <dt>{{ 'services.hsnSac' | transloco }}</dt>
-            <dd>{{ service.hsnCode ?? '—' }}</dd>
+            <dd class="ib-num">{{ service.hsnCode ?? '—' }}</dd>
           </div>
         </dl>
         @if (canManageServices) {
           <div class="action-buttons service-card__actions">
-            <p-button
+            <button
               type="button"
-              icon="pi pi-pencil"
-              [label]="'common.edit' | transloco"
-              [ariaLabel]="'common.edit' | transloco"
-              [text]="true"
+              ibButton
+              variant="ghost"
+              size="sm"
               [disabled]="isSubmitting"
               (click)="onEditService(service)"
-            />
-            <p-button
+            >
+              <svg lucidePencil [size]="15" aria-hidden="true" />
+              <span>{{ 'common.edit' | transloco }}</span>
+            </button>
+            <button
               type="button"
-              [icon]="service.isActive ? 'pi pi-ban' : 'pi pi-check'"
-              [label]="
-                service.isActive
-                  ? ('services.deactivate' | transloco)
-                  : ('services.activate' | transloco)
-              "
-              [ariaLabel]="
-                service.isActive
-                  ? ('services.deactivate' | transloco)
-                  : ('services.activate' | transloco)
-              "
-              [severity]="service.isActive ? 'danger' : 'success'"
-              [text]="true"
+              ibButton
+              [variant]="service.isActive ? 'danger-soft' : 'secondary'"
+              size="sm"
               [disabled]="isSubmitting"
               (click)="onToggleService(service)"
-            />
+            >
+              @if (service.isActive) {
+                <svg lucideBan [size]="15" aria-hidden="true" />
+              } @else {
+                <svg lucideCheck [size]="15" aria-hidden="true" />
+              }
+              <span>
+                {{
+                  service.isActive
+                    ? ('services.deactivate' | transloco)
+                    : ('services.activate' | transloco)
+                }}
+              </span>
+            </button>
           </div>
         }
       </article>
     } @empty {
-      <div class="empty-state">
-        <h2>{{ 'services.noServicesFound' | transloco }}</h2>
-        <p>{{ 'services.noServicesDescription' | transloco }}</p>
-      </div>
+      <ib-empty-state
+        [title]="'services.noServicesFound' | transloco"
+        [description]="'services.noServicesDescription' | transloco"
+      />
     }
   </div>
 
-  <p-paginator
-    [rows]="pageSize"
-    [totalRecords]="totalCount"
-    [first]="(pageNumber - 1) * pageSize"
-    [rowsPerPageOptions]="[10, 25, 50]"
-    (onPageChange)="onPageChange($event)"
-  />
+  @if (totalCount > pageSize) {
+    <ib-pagination
+      [page]="pageNumber"
+      [pageSize]="pageSize"
+      [total]="totalCount"
+      [summaryText]="
+        'services.paginationFooter'
+          | transloco: { start: footerStart, end: footerEnd, total: totalCount }
+      "
+      [prevLabel]="'shops.previousStep' | transloco"
+      [nextLabel]="'shops.nextStep' | transloco"
+      (pageChange)="onPaginationChange($event)"
+    />
+  }
 </div>

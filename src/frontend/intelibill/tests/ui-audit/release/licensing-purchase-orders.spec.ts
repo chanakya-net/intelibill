@@ -41,10 +41,7 @@ for (const viewport of [
     const draft = page.locator('tr').filter({ hasText: 'PO-RECEIVING-2' });
     if (viewport.width < 400) {
       await draft.getByRole('button', { name: 'Actions' }).click();
-      await expect(page.getByRole('menuitem', { name: 'Place Order' })).toHaveAttribute(
-        'aria-disabled',
-        'true',
-      );
+      await expect(page.getByRole('menuitem', { name: 'Place Order' })).toBeDisabled();
     } else {
       await expect(draft.getByRole('button', { name: 'Place Order' })).toBeDisabled();
     }
@@ -77,7 +74,7 @@ async function fillReceipt(page: Page) {
     mrp: 30,
     salesPrice: 20,
   })) {
-    const input = row.locator(`p-inputnumber[formcontrolname="${name}"] input`);
+    const input = row.locator(`input[formcontrolname="${name}"]`);
     await input.fill(String(value));
     await input.press('Tab');
   }

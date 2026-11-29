@@ -228,13 +228,10 @@ export const HINDI_SERVICE_LABELS = {
 
 export async function assertLocalizedStatusFilterOptions(page: Page): Promise<void> {
   const { all, active, inactive, status } = HINDI_SERVICE_LABELS;
-  await expect(page.getByRole('combobox', { name: status, exact: true })).toBeVisible();
-  await page.locator('p-select[inputid="services-status-filter"]').click();
-  for (const label of [all, active, inactive]) {
-    await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
-  }
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('option', { name: all, exact: true })).toBeHidden();
+  const select = page.locator('select#services-status-filter');
+  await expect(select).toBeVisible();
+  await expect(select).toHaveAttribute('aria-label', status);
+  await expect(select.locator('option')).toHaveText([all, active, inactive]);
 }
 
 export async function assertLocalizedServiceList(page: Page, projectName: string): Promise<void> {
@@ -257,14 +254,14 @@ export async function assertLocalizedServiceList(page: Page, projectName: string
       labels.status,
       labels.actions,
     ]);
-    await expect(row.locator('p-tag').first()).toHaveText(labels.taxIncluded);
+    await expect(row.locator('ib-tag').first()).toHaveText(labels.taxIncluded);
   }
 
-  await expect(row.locator('p-tag').last()).toHaveText(labels.active);
+  await expect(row.locator('ib-tag').last()).toHaveText(labels.active);
   await expect(row.getByRole('button', { name: labels.edit, exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: labels.deactivate, exact: true })).toBeVisible();
   await expect(
-    visibleServices(page).filter({ hasText: 'Annual support' }).first().locator('p-tag').last(),
+    visibleServices(page).filter({ hasText: 'Annual support' }).first().locator('ib-tag').last(),
   ).toHaveText(labels.inactive);
 }
 

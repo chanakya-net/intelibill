@@ -1,26 +1,45 @@
+<app-ui-kit-styles />
 <main class="sample-page">
   <header class="sample-controls">
-    <a routerLink="/shops/setup">{{ 'shopSetup.backToSetup' | transloco }}</a>
+    <a routerLink="/shops/setup" ibButton variant="ghost" size="sm">
+      <svg lucideArrowLeft [size]="15" />
+      <span>{{ 'shopSetup.backToSetup' | transloco }}</span>
+    </a>
     @if (sample()) {
-      <div class="flex flex-wrap gap-2">
-        <div role="group" class="flex flex-wrap gap-2" [attr.aria-label]="'shopSetup.sample.format' | transloco">
-          <button pButton type="button" severity="secondary" [outlined]="format() !== 'a4'"
-            [attr.aria-pressed]="format() === 'a4'" [label]="'shopSetup.sample.a4' | transloco" (click)="format.set('a4')"></button>
-          <button pButton type="button" severity="secondary" [outlined]="format() !== 'thermal'"
-            [attr.aria-pressed]="format() === 'thermal'" [label]="'shopSetup.sample.thermal' | transloco"
-            (click)="format.set('thermal')"></button>
+      <div class="sample-controls__actions">
+        <div role="group" class="ib-segmented" [attr.aria-label]="'shopSetup.sample.format' | transloco">
+          <button
+            type="button"
+            class="ib-segmented__item"
+            [attr.aria-pressed]="format() === 'a4'"
+            (click)="format.set('a4')"
+          >
+            {{ 'shopSetup.sample.a4' | transloco }}
+          </button>
+          <button
+            type="button"
+            class="ib-segmented__item"
+            [attr.aria-pressed]="format() === 'thermal'"
+            (click)="format.set('thermal')"
+          >
+            {{ 'shopSetup.sample.thermal' | transloco }}
+          </button>
         </div>
-        <button pButton type="button" icon="pi pi-print" [label]="'shopSetup.sample.print' | transloco" (click)="print()"></button>
+        <button ibButton variant="primary" type="button" (click)="print()">
+          <svg lucidePrinter [size]="16" />
+          <span>{{ 'shopSetup.sample.print' | transloco }}</span>
+        </button>
       </div>
     }
   </header>
 
   @if (loading()) {
-    <p role="status">{{ 'shopSetup.loading' | transloco }}</p>
+    <p class="sample-status" role="status">{{ 'shopSetup.loading' | transloco }}</p>
   }
+
   @if (failureKey(); as key) {
-    <section class="sample-controls" role="alert">
-      <div>
+    <section class="sample-controls sample-error-box" role="alert">
+      <div class="sample-error-box__copy">
         <p>{{ key | transloco }}</p>
         @if (failureReasons().length) {
           <ul>
@@ -30,9 +49,13 @@
           </ul>
         }
       </div>
-      <button pButton type="button" severity="secondary" [label]="'shopSetup.refresh' | transloco" (click)="refresh()"></button>
+      <button ibButton variant="secondary" type="button" (click)="refresh()">
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'shopSetup.refresh' | transloco }}</span>
+      </button>
     </section>
   }
+
   @if (sample(); as receipt) {
     <div class="sample-paper" [class.sample-paper--thermal]="format() === 'thermal'">
       @if (format() === 'a4') {
@@ -41,18 +64,27 @@
         <app-sale-invoice-thermal [sampleDocument]="receipt.document" />
       }
     </div>
+
     @if (preferences(); as saved) {
       <footer class="sample-controls">
         @if (saved.sampleReceiptAcknowledgedAt) {
-          <p role="status">{{ 'shopSetup.sample.checked' | transloco }}</p>
+          <p class="sample-checked" role="status">
+            <svg lucideCheck [size]="16" aria-hidden="true" />
+            <span>{{ 'shopSetup.sample.checked' | transloco }}</span>
+          </p>
         } @else if (saved.canSavePreferences !== false) {
-          <button pButton type="button" severity="secondary" [disabled]="saving()"
-            [label]="'shopSetup.sample.acknowledge' | transloco" (click)="acknowledge()"></button>
+          <button ibButton variant="secondary" type="button" [disabled]="saving()" [loading]="saving()" (click)="acknowledge()">
+            <svg lucideCheck [size]="15" />
+            <span>{{ 'shopSetup.sample.acknowledge' | transloco }}</span>
+          </button>
         }
       </footer>
     }
+
     @if (saveError(); as error) {
-      <p class="sample-controls" role="alert">{{ error | transloco }}</p>
+      <div class="sample-controls">
+        <ib-error-banner [message]="error | transloco" />
+      </div>
     }
   }
 </main>

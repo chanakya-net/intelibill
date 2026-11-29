@@ -50,7 +50,7 @@ const INVARIANT_TRANSLATION_VALUES = new Set([
   'Tally',
 ]);
 
-const INTENTIONAL_TEMPLATE_TEXT = new Set(['GSTIN:', 'OZ']);
+const INTENTIONAL_TEMPLATE_TEXT = new Set(['GSTIN:', 'IB']);
 const INTENTIONAL_COMPONENT_CODE_TEXT = new Set(['Cash', 'UPI', 'Card', 'Credit']);
 
 function localePath(locale: string): string {

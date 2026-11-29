@@ -1,22 +1,20 @@
-import { identityFailureMessage } from '../../../core/auth/identity-errors';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideEye, LucideEyeOff, LucideGlobe } from '@lucide/angular';
 import { Store } from '@ngrx/store';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { PasswordModule } from 'primeng/password';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
 import { ApiErrorPayload } from '../../../core/auth/auth.models';
-import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { LocalizationService } from '../../../core/i18n/localization.service';
-import { InputValidators } from '../../../shared/forms/input-validation';
+import { identityFailureMessage } from '../../../core/auth/identity-errors';
+import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
 import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { LocalizationService } from '../../../core/i18n/localization.service';
 import { RootState } from '../../../core/state/app.state';
+import { InputValidators } from '../../../shared/forms/input-validation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 
 @Component({
@@ -25,13 +23,15 @@ import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-s
   imports: [
     AuthKitStylesComponent,
     ReactiveFormsModule,
-    InputTextModule,
-    PasswordModule,
-    ButtonModule,
     RouterLink,
-    ProgressSpinnerModule,
     TranslocoPipe,
+    IbButtonDirective,
+    IbThemeToggleComponent,
+    LucideEye,
+    LucideEyeOff,
+    LucideGlobe,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.scss',
 })
@@ -42,12 +42,12 @@ export class LoginPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(Store<RootState>);
   private readonly localizationService = inject(LocalizationService);
-
   private readonly identityFlow = inject(IdentityFlowService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Hidden until the server says phone sign-in exists here, so nobody is led into a refusal. */
   readonly phoneAuthEnabled = signal(false);
-
+  readonly showPassword = signal(false);
   readonly serverError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly isHttpLoading = this.store.selectSignal((state) => state.httpUi.pendingRequests > 0);
@@ -61,18 +61,6 @@ export class LoginPageComponent implements OnInit {
     rememberMe: [true],
   });
 
-  readonly emailInputPt = {
-    root: { class: 'login-email-input' },
-  };
-
-  readonly passwordInputPt = {
-    root: { class: 'login-password-root' },
-  };
-
-  readonly progressSpinnerPt = {
-    root: { class: 'auth-spinner-root' },
-  };
-
   ngOnInit(): void {
     if (this.authService.isAuthenticated()) {
       void this.router.navigateByUrl(this.identityFlow.afterSignIn());
@@ -85,23 +73,35 @@ export class LoginPageComponent implements OnInit {
       this.form.controls.rememberMe.setValue(true);
     }
 
-    this.authService.getPhoneAuthAvailability().subscribe({
-      next: (availability) => this.phoneAuthEnabled.set(availability.enabled),
-      error: () => this.phoneAuthEnabled.set(false),
-    });
+    this.authService
+      .getPhoneAuthAvailability()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (availability) => this.phoneAuthEnabled.set(availability.enabled),
+        error: () => this.phoneAuthEnabled.set(false),
+      });
 
     const identityStatus = this.route.snapshot.queryParamMap.get('identity');
-    if (identityStatus === 'updated') this.successMessage.set('identity.signInAgain');
+    if (identityStatus === 'updated') {
+      this.successMessage.set('identity.signInAgain');
+    }
     const failureMessage = identityFailureMessage(identityStatus);
-    if (failureMessage) this.serverError.set(failureMessage);
-    if (this.identityFlow.pendingVerification())
+    if (failureMessage) {
+      this.serverError.set(failureMessage);
+    }
+    if (this.identityFlow.pendingVerification()) {
       this.successMessage.set('identity.originalAccountRequired');
+    }
     const passwordResetSuccess =
       this.route.snapshot.queryParamMap.get('passwordReset') === 'success' ||
       !!this.router.getCurrentNavigation()?.extras.state?.['passwordResetSuccess'];
     if (passwordResetSuccess) {
       this.successMessage.set('auth.resetPassword.successMessage');
     }
+  }
+
+  togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
   }
 
   onSubmit(): void {
@@ -115,18 +115,24 @@ export class LoginPageComponent implements OnInit {
 
     const { identifier, password, rememberMe } = this.form.getRawValue();
 
-    this.authService.login(identifier.trim(), password, rememberMe).subscribe({
-      next: () => {
-        void this.router.navigateByUrl(this.identityFlow.afterSignIn());
-      },
-      error: (error: { error?: ApiErrorPayload }) => {
-        this.serverError.set(getAuthErrorMessage(error.error));
-      },
-    });
+    this.authService
+      .login(identifier.trim(), password, rememberMe)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          void this.router.navigateByUrl(this.identityFlow.afterSignIn());
+        },
+        error: (error: { error?: ApiErrorPayload }) => {
+          this.serverError.set(getAuthErrorMessage(error.error));
+        },
+      });
   }
 
-  async onLanguageChanged(language: string): Promise<void> {
-    await this.localizationService.setLanguage(language as SupportedLanguage);
+  async onLanguageChanged(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+    }
   }
 
   getServerErrorMessage(): string {
@@ -145,7 +151,9 @@ export class LoginPageComponent implements OnInit {
 
 function getAuthErrorMessage(error: ApiErrorPayload | undefined): string {
   const title = error?.code ?? error?.title ?? '';
-  if (title === 'Auth.RecoverySupportRequired') return 'identity.supportRequired';
+  if (title === 'Auth.RecoverySupportRequired') {
+    return 'identity.supportRequired';
+  }
 
   if (title === 'Auth.InvalidCredentials') {
     return 'errors.auth.invalidCredentials';

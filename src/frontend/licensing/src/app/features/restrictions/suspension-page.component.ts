@@ -3,8 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, type ParamMap, RouterLink } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -20,7 +21,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Component({
   selector: 'adm-suspension-page',
-  imports: [ReactiveFormsModule, RouterLink, ButtonDirective, TranslocoPipe],
+  imports: [ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, TranslocoPipe],
   templateUrl: './suspension-page.component.html',
   styleUrls: ['../form-page.css', './suspension-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

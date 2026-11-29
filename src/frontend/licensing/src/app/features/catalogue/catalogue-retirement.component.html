@@ -19,13 +19,13 @@
       <p class="adm-callout adm-callout--success" role="status">Plan version retired from new purchase</p>
       <p class="adm-panel-sub">Retirement reason · {{ retired.reason }}</p>
       <div class="adm-actions">
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="close()">Close retirement</button>
+        <button ibButton variant="secondary" type="button" (click)="close()">Close retirement</button>
       </div>
     } @else if (key()) {
       <div class="adm-actions">
-        <button pButton severity="secondary" [outlined]="true" type="button" (click)="recover()" [disabled]="busy()">Check retirement outcome</button>
+        <button ibButton variant="secondary" type="button" (click)="recover()" [disabled]="busy()">Check retirement outcome</button>
         @if (canRetry() && !mfaNeeded()) {
-          <button pButton severity="danger" type="button" (click)="retry()" [disabled]="busy()">Retry original retirement</button>
+          <button ibButton variant="danger" type="button" (click)="retry()" [disabled]="busy()">Retry original retirement</button>
         }
       </div>
     } @else if (target(); as version) {
@@ -44,8 +44,8 @@
           <span>I confirm this version should leave new selection.</span>
         </label>
         <div class="actions adm-actions">
-          <button pButton severity="danger" type="submit" [disabled]="!reason().trim() || !confirmed() || mfaNeeded()">Confirm retirement</button>
-          <button pButton severity="secondary" [outlined]="true" type="button" (click)="close()">Cancel retirement</button>
+          <button ibButton variant="danger" type="submit" [disabled]="!reason().trim() || !confirmed() || mfaNeeded()">Confirm retirement</button>
+          <button ibButton variant="secondary" type="button" (click)="close()">Cancel retirement</button>
         </div>
       </form>
     }

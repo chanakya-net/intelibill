@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SESSION_PORT } from '@intelibill/api';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
@@ -23,7 +25,7 @@ type Outcome = 'idle' | 'loading' | 'denied' | 'missing' | 'unavailable' | 'sess
 @Component({
   selector: 'adm-notification-preview',
   standalone: true,
-  imports: [TranslocoPipe],
+  imports: [IbButtonDirective, LucideRefreshCw, TranslocoPipe],
   templateUrl: './notification-preview.component.html',
   styleUrl: './notification-preview.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

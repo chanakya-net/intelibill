@@ -1,42 +1,77 @@
-<section class="ib-panel closure" aria-labelledby="billing-account-closure">
-  <h2 id="billing-account-closure">{{ 'billing.closure.accountTitle' | transloco }}</h2>
+<section class="ib-panel" aria-labelledby="billing-account-closure">
+  <h2 id="billing-account-closure" class="ib-panel__title">{{ 'billing.closure.accountTitle' | transloco }}</h2>
   @if (closed(); as decision) {
-    <p role="status">{{ 'billing.closure.saved' | transloco }}</p>
-    <ul>
+    <p class="billing-banner billing-banner--info" role="status">{{ 'billing.closure.saved' | transloco }}</p>
+    <ul class="list-disc pl-5 m-0 grid gap-1 text-sm">
       @for (shop of decision.shops; track shop.shopId) {
         <li>{{ shop.shopName }}</li>
       }
     </ul>
   } @else if (draft(); as accepted) {
     @if (accepted.settled) {
-      <p role="status">{{ 'billing.closure.saved' | transloco }}</p>
+      <p class="billing-banner billing-banner--success" role="status">{{ 'billing.closure.saved' | transloco }}</p>
     } @else {
-      <p role="status">{{ 'billing.closure.unknown' | transloco }}</p>
-      <button pButton severity="secondary" size="small" type="button" [disabled]="busy()" (click)="retry()">{{ 'billing.closure.retry' | transloco }}</button>
+      <p class="billing-banner billing-banner--warn" role="status">{{ 'billing.closure.unknown' | transloco }}</p>
+      <div class="billing-actions">
+        <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="retry()">
+          {{ 'billing.closure.retry' | transloco }}
+        </button>
+      </div>
     }
   } @else {
-    <button pButton severity="secondary" size="small" type="button" [disabled]="busy()" (click)="read()">{{ 'billing.closure.reviewAccount' | transloco }}</button>
-    @if (ready()) {
-      <p>{{ 'billing.closure.accountScope' | transloco }}</p>
-      <p>{{ 'billing.closure.financial' | transloco }}</p>
-      <button pButton severity="secondary" size="small" type="button" [disabled]="busy()" (click)="start()">
-        {{ (proposalDraft() && !proposalDraft()?.settled ? 'billing.closure.retryProposal' : 'billing.closure.startProposal') | transloco }}
+    <div class="billing-actions">
+      <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="read()">
+        {{ 'billing.closure.reviewAccount' | transloco }}
       </button>
+    </div>
+    @if (ready()) {
+      <div class="billing-subcard">
+        <p class="text-sm">{{ 'billing.closure.accountScope' | transloco }}</p>
+        <p class="billing-muted">{{ 'billing.closure.financial' | transloco }}</p>
+        <div class="billing-actions">
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="start()">
+            {{
+              (proposalDraft() && !proposalDraft()?.settled
+                ? 'billing.closure.retryProposal'
+                : 'billing.closure.startProposal') | transloco
+            }}
+          </button>
+        </div>
+      </div>
     }
     @if (proposal(); as current) {
-      <h3>{{ 'billing.closure.affectedShops' | transloco }}</h3>
-      <ul>
-        @for (shop of current.shops; track shop.shopId) {
-          <li>{{ shop.shopName }} · {{ (shop.consentRecorded ? 'billing.closure.recorded' : 'billing.closure.awaitingOwner') | transloco }}</li>
-        }
-      </ul>
-      <label><input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)" />
-        {{ 'billing.closure.confirmScope' | transloco }}</label>
-      <button pButton severity="danger" size="small" type="button" [disabled]="busy() || !confirmed() || !ownersReady()"
-        (click)="confirm()">{{ 'billing.closure.confirmAccount' | transloco }}</button>
+      <div class="billing-subcard">
+        <h3 class="ib-panel__title text-sm">{{ 'billing.closure.affectedShops' | transloco }}</h3>
+        <ul class="billing-list">
+          @for (shop of current.shops; track shop.shopId) {
+            <li class="billing-list-row">
+              <span class="font-medium text-sm">{{ shop.shopName }}</span>
+              <ib-tag [tone]="shop.consentRecorded ? 'success' : 'warn'">
+                {{ (shop.consentRecorded ? 'billing.closure.recorded' : 'billing.closure.awaitingOwner') | transloco }}
+              </ib-tag>
+            </li>
+          }
+        </ul>
+        <label class="billing-check">
+          <input type="checkbox" [checked]="confirmed()" (change)="onConfirmedChange($event)" />
+          <span>{{ 'billing.closure.confirmScope' | transloco }}</span>
+        </label>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="danger"
+            size="sm"
+            type="button"
+            [disabled]="busy() || !confirmed() || !ownersReady()"
+            (click)="confirm()"
+          >
+            {{ 'billing.closure.confirmAccount' | transloco }}
+          </button>
+        </div>
+      </div>
     }
   }
   @if (message(); as value) {
-    <p role="alert">{{ ('billing.closure.' + value) | transloco }}</p>
+    <p class="billing-banner billing-banner--danger" role="alert">{{ 'billing.closure.' + value | transloco }}</p>
   }
 </section>

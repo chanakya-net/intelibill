@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.reference {
+  display: grid;
+  gap: 0.85rem;
+  color: var(--ib-ink);
+}
+
+.reference__header {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.reference__eyebrow {
+  margin: 0;
+  color: var(--ib-primary-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.reference__number {
+  margin: 0.25rem 0 0;
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 1.45rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reference__disclaimer,
+.reference__meta,
+.reference__reason,
+.reference__footer p {
+  margin: 0;
+  color: var(--ib-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.reference__parties {
+  margin: 0;
+  color: var(--ib-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reference__table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+}
+
+.reference__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.reference__table th,
+.reference__table td {
+  padding: 0.65rem 0.8rem;
+  text-align: left;
+  border-bottom: 1px solid var(--ib-border);
+  overflow-wrap: anywhere;
+}
+
+.reference__table th {
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-family: var(--ib-font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reference__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.reference__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reference__footer {
+  display: grid;
+  gap: 0.25rem;
+}
+
+@media print {
+  .reference {
+    padding: 0;
+    background: #ffffff;
+    color: #18181b;
+  }
+
+  .reference__table-wrap {
+    border-color: #d4d4d8;
+    border-radius: 0;
+  }
+
+  .reference__table th {
+    background: #f4f4f5;
+    color: #18181b;
+  }
+
+  .reference__table th,
+  .reference__table td {
+    border-color: #d4d4d8;
+    color: #18181b;
+  }
+}

@@ -1,100 +1,200 @@
-<section class="billing-page">
-  <header class="billing-page__header">
-    <p class="ib-eyebrow">{{ 'billing.eyebrow' | transloco }}</p>
-    <h1 class="ib-page-title">{{ 'billing.title' | transloco }}</h1>
-    <p class="ib-subtitle ib-subtitle--measure">{{ 'billing.description' | transloco }}</p>
-    <a routerLink="/billing/plans">{{ 'billing.plans.heading' | transloco }}</a>
-    <a routerLink="/billing/invitations" data-testid="billing-inbox-link">{{ 'billing.invitations.heading' | transloco }}</a>
-    <a routerLink="/billing/ownership-transfers" data-testid="billing-transfer-inbox-link">{{ 'billing.transfer.inbox' | transloco }}</a>
-    @if (activeShopId()) {
-      <a routerLink="/billing/status" data-testid="shop-status-link">{{ 'billing.status.link' | transloco }}</a>
-    }
-  </header>
+<section class="billing-shell">
+  <ib-page-header
+    [eyebrow]="'billing.eyebrow' | transloco"
+    [title]="'billing.title' | transloco"
+    [subtitle]="'billing.description' | transloco"
+  >
+    <div ibHeaderMeta class="billing-nav-strip">
+      <a class="billing-nav-link" routerLink="/billing/plans">
+        <svg lucideTag [size]="15" aria-hidden="true" />
+        {{ 'billing.plans.heading' | transloco }}
+      </a>
+      <a class="billing-nav-link" routerLink="/billing/invitations" data-testid="billing-inbox-link">
+        <svg lucideInbox [size]="15" aria-hidden="true" />
+        {{ 'billing.invitations.heading' | transloco }}
+      </a>
+      <a
+        class="billing-nav-link"
+        routerLink="/billing/ownership-transfers"
+        data-testid="billing-transfer-inbox-link"
+      >
+        <svg lucideArrowRightLeft [size]="15" aria-hidden="true" />
+        {{ 'billing.transfer.inbox' | transloco }}
+      </a>
+      @if (activeShopId()) {
+        <a class="billing-nav-link" routerLink="/billing/status" data-testid="shop-status-link">
+          <svg lucideShieldCheck [size]="15" aria-hidden="true" />
+          {{ 'billing.status.link' | transloco }}
+        </a>
+      }
+    </div>
+    <button
+      ibHeaderActions
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      [disabled]="loading()"
+      (click)="reload()"
+    >
+      <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+      <span>{{ 'billing.reload' | transloco }}</span>
+      <ib-kbd keys="R" />
+    </button>
+  </ib-page-header>
 
   @if (error()) {
-    <p role="alert" class="page-alert page-alert--error">{{ error() | transloco }}</p>
+    <p role="alert" class="billing-banner billing-banner--danger">{{ error() | transloco }}</p>
   }
   @if (notice()) {
-    <p role="status" class="page-alert">{{ notice() | transloco }}</p>
+    <p role="status" class="billing-banner billing-banner--success">{{ notice() | transloco }}</p>
   }
 
-  <section class="panel ib-panel" aria-labelledby="billing-accounts-heading">
-    <header class="panel__header ib-panel__header">
-      <h2 id="billing-accounts-heading" class="ib-panel__title">{{ 'billing.listHeading' | transloco }}</h2>
-    </header>
-
+  <ib-card [title]="'billing.listHeading' | transloco">
     @if (loadFailed()) {
-      <div class="billing-page__load-failed">
+      <div class="billing-banner billing-banner--danger">
         <p role="alert">{{ 'billing.loadFailed' | transloco }}</p>
         <button
-          pButton
+          ibButton
+          variant="danger-soft"
+          size="sm"
           type="button"
           data-testid="billing-accounts-reload"
-          [label]="'billing.reload' | transloco"
           (click)="reload()"
-        ></button>
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.reload' | transloco }}
+        </button>
       </div>
     }
+
     @if (accounts().length === 0) {
       @if (loading()) {
-        <p role="status">{{ 'billing.loading' | transloco }}</p>
+        <p class="billing-status-line" role="status">
+          <span class="ib-spinner" aria-hidden="true"></span>
+          {{ 'billing.loading' | transloco }}
+        </p>
       } @else if (!loadFailed()) {
-        <p data-testid="billing-accounts-empty">{{ 'billing.empty' | transloco }}</p>
+        <p class="billing-muted" data-testid="billing-accounts-empty">{{ 'billing.empty' | transloco }}</p>
       }
     } @else {
-      <ul class="billing-page__list">
+      <ul class="billing-list">
         @for (account of accounts(); track account.accountId) {
-          <li class="billing-page__row" data-testid="billing-account-row" [attr.data-account-id]="account.accountId">
-            <span class="billing-page__name">{{ account.name }}</span>
-            <span class="ib-meta-chip">{{ 'billing.roles.' + account.role | transloco }}</span>
-            <span class="billing-page__created">
-              {{ 'billing.createdOn' | transloco: { date: (account.createdAt | date: 'mediumDate') } }}
-            </span>
-            <a [routerLink]="['/billing/accounts', account.accountId, 'checkout']">{{ 'billing.checkout.link' | transloco }}</a>
-            <a [routerLink]="['/billing/accounts', account.accountId, 'coverage']">{{ 'billing.affiliation.heading' | transloco }}</a>
-            <a [routerLink]="['/billing/accounts', account.accountId, 'status']"
-               data-testid="account-status-link">{{ 'billing.status.accountLink' | transloco }}</a>
-            <a [routerLink]="['/billing/accounts', account.accountId, 'members']"
-               data-testid="billing-members-link">{{ 'billing.invitations.members' | transloco }}</a>
-            <a [routerLink]="['/billing/accounts', account.accountId, 'refunds']"
-               data-testid="billing-refunds-link">{{ 'billing.refunds.link' | transloco }}</a>
+          <li
+            class="billing-account-card"
+            data-testid="billing-account-row"
+            [attr.data-account-id]="account.accountId"
+          >
+            <div class="billing-account-card__head">
+              <div class="billing-account-card__identity">
+                <span class="billing-account-card__name">{{ account.name }}</span>
+                <ib-tag [tone]="account.role === 'Owner' ? 'primary' : 'neutral'">
+                  {{ 'billing.roles.' + account.role | transloco }}
+                </ib-tag>
+              </div>
+              <span class="billing-muted ib-num">
+                {{ 'billing.createdOn' | transloco: { date: (account.createdAt | date: 'mediumDate') } }}
+              </span>
+            </div>
+
+            <nav class="billing-account-card__links">
+              <a
+                ibButton
+                variant="primary"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'checkout']"
+              >
+                <svg lucideCreditCard [size]="14" aria-hidden="true" />
+                {{ 'billing.checkout.link' | transloco }}
+              </a>
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'status']"
+                data-testid="account-status-link"
+              >
+                <svg lucideShieldCheck [size]="14" aria-hidden="true" />
+                {{ 'billing.status.accountLink' | transloco }}
+              </a>
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'coverage']"
+              >
+                {{ 'billing.affiliation.heading' | transloco }}
+              </a>
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'members']"
+                data-testid="billing-members-link"
+              >
+                <svg lucideUsers [size]="14" aria-hidden="true" />
+                {{ 'billing.invitations.members' | transloco }}
+              </a>
+              <a
+                ibButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'refunds']"
+                data-testid="billing-refunds-link"
+              >
+                <svg lucideReceipt [size]="14" aria-hidden="true" />
+                {{ 'billing.refunds.link' | transloco }}
+              </a>
+            </nav>
           </li>
         }
       </ul>
     }
-  </section>
+  </ib-card>
 
-  <section class="panel ib-panel" aria-labelledby="billing-create-heading">
-    <header class="panel__header ib-panel__header">
-      <h2 id="billing-create-heading" class="ib-panel__title">{{ 'billing.createHeading' | transloco }}</h2>
-      <p class="ib-subtitle ib-subtitle--measure">{{ 'billing.createDescription' | transloco }}</p>
-    </header>
+  <ib-card
+    [title]="'billing.createHeading' | transloco"
+    [subtitle]="'billing.createDescription' | transloco"
+  >
+    <form
+      class="billing-form-stack"
+      data-testid="billing-account-form"
+      (submit)="$event.preventDefault(); submit()"
+    >
+      <div class="ib-field">
+        <label for="billing-account-name">{{ 'billing.nameLabel' | transloco }}</label>
+        <input
+          class="ib-input"
+          id="billing-account-name"
+          name="name"
+          data-testid="billing-account-name"
+          autocomplete="organization"
+          [attr.maxlength]="nameLimit"
+          [readOnly]="pending() !== null"
+          [value]="name()"
+          (input)="onNameInput($event)"
+        />
+      </div>
 
-    <form class="billing-page__form" data-testid="billing-account-form" (submit)="$event.preventDefault(); submit()">
-      <label for="billing-account-name">{{ 'billing.nameLabel' | transloco }}</label>
-      <input
-        pInputText
-        id="billing-account-name"
-        name="name"
-        data-testid="billing-account-name"
-        autocomplete="organization"
-        [attr.maxlength]="nameLimit"
-        [readOnly]="pending() !== null"
-        [value]="name()"
-        (input)="onNameInput($event)"
-      />
       @if (pending()) {
-        <p data-testid="billing-account-pending" class="billing-page__pending">
+        <p data-testid="billing-account-pending" class="billing-banner billing-banner--warn">
           {{ 'billing.pendingNotice' | transloco }}
         </p>
       }
-      <button
-        pButton
-        type="submit"
-        data-testid="billing-account-create"
-        [disabled]="!canSubmit()"
-        [label]="(submitting() ? 'billing.creating' : pending() ? 'billing.retry' : 'billing.create') | transloco"
-      ></button>
+
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="primary"
+          type="submit"
+          data-testid="billing-account-create"
+          [disabled]="!canSubmit()"
+          [loading]="submitting()"
+        >
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+          {{ (submitting() ? 'billing.creating' : pending() ? 'billing.retry' : 'billing.create') | transloco }}
+        </button>
+      </div>
     </form>
-  </section>
+  </ib-card>
 </section>

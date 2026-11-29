@@ -1,22 +1,38 @@
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { signal as errorSignal } from '@angular/core';
-import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslocoPipe } from '@ngneat/transloco';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  IbKpiStripComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbKpiItem,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucidePlus, LucideRefreshCw } from '@lucide/angular';
 
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SkeletonModule } from 'primeng/skeleton';
-
+import { AuthService } from '../../../core/auth/auth.service';
+import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
+import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
+import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { AuthService } from '../../../core/auth/auth.service';
-import { RecordExpenseOverlayComponent } from '../components/record-expense-overlay.component';
 import { CorrectExpenseOverlayComponent } from '../components/correct-expense-overlay.component';
 import { ExpensesFilterBarComponent } from '../components/expenses-filter-bar.component';
 import { ExpensesTableComponent } from '../components/expenses-table.component';
+import { RecordExpenseOverlayComponent } from '../components/record-expense-overlay.component';
 import {
   DEFAULT_EXPENSE_QUERY,
   ExpenseDto,
@@ -25,42 +41,42 @@ import {
 } from '../services/expense.service';
 import { ExpensesFacade } from '../state/expenses.facade';
 
-interface ExpenseSummaryCard {
-  readonly labelKey: string;
-  readonly value: number;
-  readonly variant: 'count' | 'money';
-  readonly tone: 'amber' | 'sage' | 'terracotta' | 'ink';
-}
-
-interface ExpenseDirectoryMetric {
-  readonly labelKey: string;
-  readonly value: number;
-  readonly variant: 'count' | 'money';
-}
-
 @Component({
   selector: 'app-expenses-page',
   standalone: true,
   imports: [
-    LocaleMoneyPipe,
-    CommonModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    SkeletonModule,
-    TranslocoPipe,
-    RecordExpenseOverlayComponent,
     CorrectExpenseOverlayComponent,
+    DecimalPipe,
+    DefinitionAccessNoticeComponent,
     ExpensesFilterBarComponent,
     ExpensesTableComponent,
-    DefinitionAccessNoticeComponent,
+    IbButtonDirective,
+    IbCardComponent,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbKpiStripComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LocaleMoneyPipe,
+    LucidePlus,
+    LucideRefreshCw,
+    RecordExpenseOverlayComponent,
+    TranslocoPipe,
   ],
   templateUrl: './expenses-page.component.html',
   styleUrl: './expenses-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpensesPageComponent {
   private readonly authService = inject(AuthService);
   private readonly expensesFacade = inject(ExpensesFacade);
+  private readonly formatter = inject(LocaleFormattingService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly access = inject(OperatingAccessHintService);
+
+  @ViewChild(ExpensesFilterBarComponent) private filterBar?: ExpensesFilterBarComponent;
 
   readonly expenses$ = this.expensesFacade.expenses$;
   readonly loading$ = this.expensesFacade.loading$;
@@ -82,7 +98,7 @@ export class ExpensesPageComponent {
   readonly selectedExpenseId = signal<string | null>(null);
   readonly query = toSignal(this.expensesFacade.query$, { initialValue: DEFAULT_EXPENSE_QUERY });
   readonly localizedError =
-    this.expensesFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
+    this.expensesFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
   readonly listError = toSignal(this.expensesFacade.listError$, { initialValue: '' });
   readonly searchValue = computed(() => this.query().search ?? '');
   readonly statusFilter = computed(() => this.query().status);
@@ -93,7 +109,6 @@ export class ExpensesPageComponent {
     if (!session) {
       return '';
     }
-
     const activeShop =
       session.shops.find((shop) => shop.shopId === session.activeShopId) ??
       session.shops.find((shop) => shop.isDefault);
@@ -107,7 +122,6 @@ export class ExpensesPageComponent {
   );
 
   readonly filteredExpenses = this.expenses;
-
   readonly totalExpenses = computed(() => this.pagination().totalCount);
   readonly pageAmount = computed(() =>
     this.sumBy(
@@ -126,53 +140,76 @@ export class ExpensesPageComponent {
     () => this.pagination().totalCount > this.pagination().pageSize,
   );
 
-  readonly summaryCards = computed<ExpenseSummaryCard[]>(() => [
+  readonly kpiItems = computed<readonly IbKpiItem[]>(() => [
     {
-      labelKey: 'expenses.summary.totalExpenses',
-      value: this.totalExpenses(),
-      variant: 'count',
-      tone: 'amber',
+      id: 'total',
+      label: this.transloco.translate('expenses.summary.totalExpenses'),
+      value: String(this.totalExpenses()),
+      tone: 'neutral',
     },
     {
-      labelKey: 'expenses.summary.pageAmount',
-      value: this.pageAmount(),
-      variant: 'money',
-      tone: 'terracotta',
+      id: 'page-amount',
+      label: this.transloco.translate('expenses.summary.pageAmount'),
+      value: this.formatter.formatMoney(this.pageAmount()),
+      tone: 'primary',
     },
     {
-      labelKey: 'expenses.summary.activeCount',
-      value: this.activeCount(),
-      variant: 'count',
-      tone: 'sage',
+      id: 'active',
+      label: this.transloco.translate('expenses.summary.activeCount'),
+      value: String(this.activeCount()),
+      tone: 'success',
     },
     {
-      labelKey: 'expenses.summary.voidedCount',
-      value: this.voidedCount(),
-      variant: 'count',
-      tone: 'ink',
-    },
-  ]);
-
-  readonly directoryMetrics = computed<ExpenseDirectoryMetric[]>(() => [
-    {
-      labelKey: 'expenses.summary.pageAmount',
-      value: this.pageAmount(),
-      variant: 'money',
-    },
-    {
-      labelKey: 'expenses.summary.activeCount',
-      value: this.activeCount(),
-      variant: 'count',
-    },
-    {
-      labelKey: 'expenses.summary.filteredRows',
-      value: this.filteredRowCount(),
-      variant: 'count',
+      id: 'voided',
+      label: this.transloco.translate('expenses.summary.voidedCount'),
+      value: String(this.voidedCount()),
+      tone: 'warn',
     },
   ]);
 
   constructor() {
     this.expensesFacade.loadExpenses();
+
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'expenses-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('expenses.searchPlaceholder'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.showRecordOverlay() && !this.showCorrectOverlay(),
+          run: () => this.filterBar?.focusSearch(),
+        },
+        {
+          id: 'expenses-record',
+          keys: 'n',
+          displayKeys: ['N'],
+          label: this.transloco.translate('expenses.recordExpense'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () =>
+            this.canManageExpenses() &&
+            !this.access.blockingMessage() &&
+            !this.showRecordOverlay() &&
+            !this.showCorrectOverlay(),
+          run: () => this.openRecordOverlay(),
+        },
+        {
+          id: 'expenses-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('tills.refresh'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.showRecordOverlay() && !this.showCorrectOverlay(),
+          run: () => this.onRefresh(),
+        },
+      ],
+      this.destroyRef,
+    );
+  }
+
+  onRefresh(): void {
+    this.expensesFacade.loadExpenses(this.query());
   }
 
   onSearchValueChange(value: string): void {
@@ -188,7 +225,9 @@ export class ExpensesPageComponent {
   }
 
   openRecordOverlay(): void {
-    if (this.access.blockingMessage()) return;
+    if (this.access.blockingMessage()) {
+      return;
+    }
     this.expensesFacade.clearError();
     this.expensesFacade.clearMutationStatus();
     this.showRecordOverlay.set(true);

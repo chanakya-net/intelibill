@@ -1,98 +1,47 @@
-<ng-container [formGroup]="form">
-  <div class="field-wrap space-y-1.5">
+<div class="grid gap-3.5" [formGroup]="form">
+  <div class="ib-field">
     <label for="shop-name">{{ 'shops.shopName' | transloco }}</label>
-    <input
-      id="shop-name"
-      type="text"
-      pInputText
-      formControlName="name"
-      class="w-full"
-      [disabled]="disabled"
-    />
+    <input id="shop-name" type="text" class="ib-input" formControlName="name" [disabled]="disabled" />
   </div>
+
   @if (isVisible('address')) {
-  <div class="field-wrap space-y-1.5">
-    <label for="shop-address">{{ 'shops.address' | transloco }}</label>
-    <input
-      id="shop-address"
-      type="text"
-      pInputText
-      formControlName="address"
-      class="w-full"
-      [disabled]="disabled"
-    />
-  </div>
-  <div class="field-grid">
-    <div class="field-wrap space-y-1.5">
-      <label for="shop-city">{{ 'shops.city' | transloco }}</label>
-      <input
-        id="shop-city"
-        type="text"
-        pInputText
-        formControlName="city"
-        class="w-full"
-        [disabled]="disabled"
-      />
+    <div class="ib-field">
+      <label for="shop-address">{{ 'shops.address' | transloco }}</label>
+      <input id="shop-address" type="text" class="ib-input" formControlName="address" [disabled]="disabled" />
     </div>
-    <div class="field-wrap space-y-1.5">
-      <label for="shop-state">{{ 'shops.state' | transloco }}</label>
-      <input
-        id="shop-state"
-        type="text"
-        pInputText
-        formControlName="state"
-        class="w-full"
-        [disabled]="disabled"
-      />
+
+    <div class="ib-form-grid">
+      <div class="ib-field">
+        <label for="shop-city">{{ 'shops.city' | transloco }}</label>
+        <input id="shop-city" type="text" class="ib-input" formControlName="city" [disabled]="disabled" />
+      </div>
+      <div class="ib-field">
+        <label for="shop-state">{{ 'shops.state' | transloco }}</label>
+        <input id="shop-state" type="text" class="ib-input" formControlName="state" [disabled]="disabled" />
+      </div>
     </div>
-  </div>
-  <div class="field-wrap space-y-1.5">
-    <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
-    <input
-      id="shop-pincode"
-      type="text"
-      pInputText
-      formControlName="pincode"
-      class="w-full"
-      [disabled]="disabled"
-    />
-  </div>
+
+    <div class="ib-field">
+      <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
+      <input id="shop-pincode" type="text" class="ib-input" formControlName="pincode" [disabled]="disabled" />
+    </div>
   }
-  <div class="field-grid">
-    <div class="field-wrap space-y-1.5">
+
+  <div class="ib-form-grid">
+    <div class="ib-field">
       <label for="shop-contact-person">{{ 'shops.contactPersonOptional' | transloco }}</label>
-      <input
-        id="shop-contact-person"
-        type="text"
-        pInputText
-        formControlName="contactPerson"
-        class="w-full"
-        [disabled]="disabled"
-      />
+      <input id="shop-contact-person" type="text" class="ib-input" formControlName="contactPerson" [disabled]="disabled" />
     </div>
-    <div class="field-wrap space-y-1.5">
+    <div class="ib-field">
       <label for="shop-mobile">{{ 'shops.mobileNumberOptional' | transloco }}</label>
-      <input
-        id="shop-mobile"
-        type="text"
-        pInputText
-        formControlName="mobileNumber"
-        class="w-full"
-        [disabled]="disabled"
-      />
+      <input id="shop-mobile" type="text" class="ib-input" formControlName="mobileNumber" [disabled]="disabled" />
     </div>
   </div>
+
   @if (showGstNumber && isVisible('gstNumber')) {
-    <div class="field-wrap space-y-1.5">
+    <div class="ib-field">
       <label for="shop-gst">{{ 'shops.gstNumberOptional' | transloco }}</label>
-      <input
-        id="shop-gst"
-        type="text"
-        pInputText
-        formControlName="gstNumber"
-        class="w-full"
-        [disabled]="disabled"
-      />
+      <input id="shop-gst" type="text" class="ib-input" formControlName="gstNumber" [disabled]="disabled" />
     </div>
   }
-</ng-container>
+</div>

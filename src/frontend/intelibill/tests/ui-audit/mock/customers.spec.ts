@@ -64,8 +64,7 @@ test.describe('customers', () => {
       await page.locator('input[placeholder*="search" i]').fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('p-select[inputid="customers-status-filter"]').click();
-      await page.getByRole('option', { name: 'customers.inactive', exact: true }).click();
+      await page.locator('select#customers-status-filter').selectOption('inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Customer');
       await expect(rows).not.toContainText('Active Audit Customer');
@@ -110,7 +109,7 @@ test.describe('customers', () => {
     try {
       await openCustomers(page);
       await page.getByRole('button', { name: /add customer/i }).click();
-      const addOverlay = page.locator('app-add-customer-overlay .overlay');
+      const addOverlay = page.locator('.cdk-overlay-pane.add-customer-dialog [role="dialog"]');
       await expect(addOverlay).toBeVisible();
       await addOverlay.getByRole('button', { name: /add customer/i }).click();
       await expect(addOverlay.locator('input[formcontrolname="name"]')).toHaveClass(/ng-invalid/);
@@ -134,7 +133,7 @@ test.describe('customers', () => {
 
       const customerRow = visibleCustomerRows(page).filter({ hasText: 'John Doe' });
       await customerRow.getByRole('button', { name: /edit customer/i }).click();
-      const editOverlay = page.locator('app-edit-customer-overlay .ib-overlay');
+      const editOverlay = page.locator('.cdk-overlay-pane.edit-customer-dialog [role="dialog"]');
       await expect(editOverlay).toBeVisible();
       await expect(editOverlay.locator('input[formcontrolname="name"]')).toHaveValue('John Doe');
       await editOverlay.locator('input[formcontrolname="name"]').fill('Updated Audit Customer');
@@ -248,9 +247,9 @@ test.describe('customers', () => {
         await assertNoHorizontalOverflow(page);
 
         await page.getByRole('button', { name: /add customer/i }).click();
-        const addOverlay = page.locator('app-add-customer-overlay .overlay');
+        const addOverlay = page.locator('.cdk-overlay-pane.add-customer-dialog [role="dialog"]');
         await expect(addOverlay).toBeVisible();
-        await assertWithinViewport(page, addOverlay.locator('.overlay-card'));
+        await assertWithinViewport(page, addOverlay.locator('.ib-modal'));
         await addOverlay.getByRole('button', { name: 'Close', exact: true }).click();
 
         const account = await openCustomerAccount(page, LONG_CUSTOMER.name);
@@ -302,7 +301,7 @@ async function openCustomerAccount(page: Page, customerName = 'John Doe'): Promi
     .filter({ hasText: customerName });
   await expect(trigger).toBeVisible();
   await trigger.click();
-  const dialog = page.locator('.account-statement-dialog');
+  const dialog = page.locator('.cdk-overlay-pane.account-statement-dialog [role="dialog"]');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.account-statement, .error')).toBeVisible();
   return dialog;

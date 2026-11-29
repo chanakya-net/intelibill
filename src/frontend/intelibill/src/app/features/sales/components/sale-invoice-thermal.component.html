@@ -115,9 +115,7 @@
   <ng-template #legacyItems>
     <section class="thermal-invoice__section">
       <ng-container *ngIf="isMixedBill(); else flatList">
-        <div
-          class="thermal-invoice__group-header font-bold text-xs uppercase tracking-wider text-slate-500 mb-2 border-b border-dashed border-slate-300 pb-0.5"
-        >
+        <div class="thermal-invoice__group-header">
           {{ 'sales.newSale.goodsSection' | transloco }}
         </div>
         <div *ngFor="let item of getGoodsItems()" class="thermal-invoice__item">
@@ -145,9 +143,7 @@
           </p>
         </div>
 
-        <div
-          class="thermal-invoice__group-header font-bold text-xs uppercase tracking-wider text-slate-500 mt-4 mb-2 border-b border-dashed border-slate-300 pb-0.5"
-        >
+        <div class="thermal-invoice__group-header thermal-invoice__group-header--spaced">
           {{ 'sales.newSale.servicesSection' | transloco }}
         </div>
         <div *ngFor="let item of getServiceItems()" class="thermal-invoice__item">

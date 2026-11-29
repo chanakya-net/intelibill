@@ -2,7 +2,7 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -469,8 +469,9 @@ describe('SalesPageComponent', () => {
       expect(toolbar).toBeTruthy();
       const style = window.getComputedStyle(toolbar);
       expect(style.display).toBe('block');
-      expect(toolbar.querySelector('[data-export-trigger]')).toBeTruthy();
-      expect(toolbar.querySelector('p-menu')).toBeTruthy();
+      const trigger = toolbar.querySelector('[data-export-trigger]');
+      expect(trigger).toBeTruthy();
+      expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
     });
 
     it('filters layout: clear filters is grouped with the search box', () => {
@@ -497,14 +498,14 @@ describe('SalesPageComponent', () => {
       expect(searchField.querySelector('input[type="text"]')).toBeTruthy();
     });
 
-    it('filters-row contains PrimeNG status filter and search-field without overflow', () => {
+    it('filters-row contains status filter and search-field without overflow', () => {
       const fixture = TestBed.createComponent(SalesPageComponent);
       fixture.detectChanges();
 
       const filtersRow = fixture.nativeElement.querySelector('.filters-row');
       expect(filtersRow).toBeTruthy();
 
-      const statusFilter = filtersRow.querySelector('p-selectbutton.status-filter');
+      const statusFilter = filtersRow.querySelector('.status-filter.ib-segmented');
       const searchActions = filtersRow.querySelector('.search-actions');
       expect(statusFilter).toBeTruthy();
       expect(searchActions).toBeTruthy();

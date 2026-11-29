@@ -1,17 +1,29 @@
-import { SaleCancellationDialogComponent } from './sale-detail/sale-cancellation-dialog.component';
-import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { TagModule } from 'primeng/tag';
-import { TableModule } from 'primeng/table';
+import {
+  IbButtonDirective,
+  IbDialogComponent,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideBan, LucidePrinter, LucideUndo2 } from '@lucide/angular';
+
 import { AuthService } from '../../../core/auth/auth.service';
 import { getPaymentMethodLabel, type SaleReturnDto } from '../services/sale.models';
 import { SalesFacade } from '../state/sales.facade';
+import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
+import { SaleCancellationDialogComponent } from './sale-detail/sale-cancellation-dialog.component';
 import { SaleLineItemsTableComponent } from './sale-detail/sale-line-items-table.component';
 import { SaleReturnPreviewDialogComponent } from './sale-detail/sale-return-preview-dialog.component';
 import { SaleSummaryPanelComponent } from './sale-detail/sale-summary-panel.component';
@@ -20,20 +32,22 @@ import { SaleVoidReturnDialogComponent } from './sale-detail/sale-void-return-di
 @Component({
   selector: 'app-sale-detail-overlay',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CommonModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbTagComponent,
+    LucideBan,
+    LucidePrinter,
+    LucideUndo2,
     SaleCancellationDialogComponent,
     SaleCancellationRecordComponent,
-    CommonModule,
-    ButtonModule,
-    DialogModule,
-    ProgressSpinnerModule,
-    TagModule,
-    TableModule,
-    TranslocoPipe,
     SaleLineItemsTableComponent,
     SaleReturnPreviewDialogComponent,
     SaleSummaryPanelComponent,
     SaleVoidReturnDialogComponent,
+    TranslocoPipe,
   ],
   templateUrl: './sale-detail-overlay.component.html',
   styleUrl: './sale-detail-overlay.component.scss',
@@ -57,6 +71,20 @@ export class SaleDetailOverlayComponent {
   readonly showReturnPreview = signal(false);
   readonly showCancellation = signal(false);
   readonly cancellationSecurityRefused = signal(false);
+  readonly showVoidReturn = signal(false);
+  readonly selectedReturnToVoid = signal<SaleReturnDto | null>(null);
+
+  readonly activeShopRole = computed(() => {
+    const session = this.authService.session();
+    if (!session) {
+      return '';
+    }
+    const activeShop =
+      session.shops.find((shop) => shop.shopId === session.activeShopId) ??
+      session.shops.find((shop) => shop.isDefault);
+    return activeShop?.role ?? '';
+  });
+
   readonly canCancel = computed(
     () =>
       !!this.sale() &&
@@ -65,25 +93,6 @@ export class SaleDetailOverlayComponent {
       !!this.sale()?.version &&
       ['owner', 'manager'].includes(this.activeShopRole().toLowerCase()),
   );
-  cancellationSaved(): void {
-    this.cancellationSecurityRefused.set(false);
-    const id = this.sale()?.saleId;
-    if (id) this.salesFacade.loadSaleDetail(id);
-    this.cancellationCompleted.emit();
-  }
-  readonly showVoidReturn = signal(false);
-  readonly selectedReturnToVoid = signal<SaleReturnDto | null>(null);
-
-  readonly activeShopRole = computed(() => {
-    const session = this.authService.session();
-    if (!session) return '';
-
-    const activeShop =
-      session.shops.find((shop) => shop.shopId === session.activeShopId) ??
-      session.shops.find((shop) => shop.isDefault);
-
-    return activeShop?.role ?? '';
-  });
 
   readonly returnableItems = computed(
     () => this.sale()?.items.filter((item) => item.returnableQuantity > 0) ?? [],
@@ -119,8 +128,19 @@ export class SaleDetailOverlayComponent {
       ['owner', 'manager'].includes(this.activeShopRole().toLowerCase()),
   );
 
+  cancellationSaved(): void {
+    this.cancellationSecurityRefused.set(false);
+    const id = this.sale()?.saleId;
+    if (id) {
+      this.salesFacade.loadSaleDetail(id);
+    }
+    this.cancellationCompleted.emit();
+  }
+
   openReturnPreview(): void {
-    if (!this.sale() || !this.canPreviewReturns()) return;
+    if (!this.sale() || !this.canPreviewReturns()) {
+      return;
+    }
     this.showReturnPreview.set(true);
   }
 
@@ -129,8 +149,9 @@ export class SaleDetailOverlayComponent {
   }
 
   openVoidReturn(saleReturn: SaleReturnDto): void {
-    if (!this.canSubmitReturns() || saleReturn.isVoided) return;
-
+    if (!this.canSubmitReturns() || saleReturn.isVoided) {
+      return;
+    }
     this.selectedReturnToVoid.set(saleReturn);
     this.showVoidReturn.set(true);
   }
@@ -142,16 +163,16 @@ export class SaleDetailOverlayComponent {
 
   printA4(): void {
     const saleId = this.sale()?.saleId;
-    if (!saleId) return;
-
-    window.open(`/sales/${saleId}/print?template=a4`, '_blank');
+    if (saleId) {
+      window.open(`/sales/${saleId}/print?template=a4`, '_blank');
+    }
   }
 
   printThermal(): void {
     const saleId = this.sale()?.saleId;
-    if (!saleId) return;
-
-    window.open(`/sales/${saleId}/print?template=thermal`, '_blank');
+    if (saleId) {
+      window.open(`/sales/${saleId}/print?template=thermal`, '_blank');
+    }
   }
 
   onClose(): void {
@@ -166,6 +187,10 @@ export class SaleDetailOverlayComponent {
     return this.transloco.translate(saleReturn.isVoided ? 'sales.invoice.voided' : 'common.active');
   }
 
+  returnStatusTone(saleReturn: SaleReturnDto): IbTagTone {
+    return saleReturn.isVoided ? 'neutral' : 'success';
+  }
+
   returnStatusSeverity(
     saleReturn: SaleReturnDto,
   ): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
@@ -173,11 +198,11 @@ export class SaleDetailOverlayComponent {
   }
 
   returnFooterNote(): string {
-    if (this.canPreviewReturns()) {
-      return this.transloco.translate('sales.detail.returnFooterAvailable');
-    }
-
-    return this.transloco.translate('sales.detail.returnFooterUnavailable');
+    return this.transloco.translate(
+      this.canPreviewReturns()
+        ? 'sales.detail.returnFooterAvailable'
+        : 'sales.detail.returnFooterUnavailable',
+    );
   }
 
   private paymentMethodLabelKey(method: number): string {

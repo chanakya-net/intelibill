@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { BehaviorSubject, of } from 'rxjs';
 
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
@@ -109,7 +109,7 @@ describe('BillingOwnershipTransferComponent', () => {
     const { fixture, root, request } = acceptRequest();
     request.error(new ProgressEvent('error'));
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('button[severity="secondary"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
     const retry = http.expectOne(path + '/accept');
     expect(retry.request.body).toEqual(request.request.body);
     retry.flush({ code: 'Billing.OwnershipTransferConflict' }, { status: 409, statusText: 'Conflict' });
@@ -158,7 +158,7 @@ describe('BillingOwnershipTransferComponent', () => {
     const first = http.expectOne(issuePath);
     first.error(new ProgressEvent('error'));
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('button[severity="secondary"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
     const retry = http.expectOne(issuePath);
     expect(retry.request.body).toEqual(first.request.body);
     retry.flush({ code: 'Billing.OwnershipTransferConflict' }, { status, statusText });
@@ -213,7 +213,7 @@ describe('BillingOwnershipTransferComponent', () => {
     reloaded.detectChanges();
     expect(TestBed.inject(BillingOwnershipTransferDrafts).list('recipient')).toHaveLength(1);
     expect(root.querySelector('[data-testid="billing-transfer-consent"]')).toBeNull();
-    root.querySelector<HTMLButtonElement>('button[severity="secondary"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-testid="billing-transfer-retry"]')!.click();
     const retry = http.expectOne(path + '/accept');
     expect(retry.request.body).toEqual(first.request.body);
     retry.flush({ operationKey: retry.request.body.operationKey,

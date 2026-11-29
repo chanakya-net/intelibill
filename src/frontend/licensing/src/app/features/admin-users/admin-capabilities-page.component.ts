@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideArrowLeft } from '@lucide/angular';
 import { finalize } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
@@ -18,7 +19,7 @@ const refusalText: Record<string, string> = {
 
 @Component({
   selector: 'adm-admin-capabilities-page',
-  imports: [ButtonDirective, RouterLink],
+  imports: [IbButtonDirective, LucideArrowLeft, RouterLink],
   templateUrl: './admin-capabilities-page.component.html',
   styleUrls: ['../form-page.css', './admin-capabilities-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

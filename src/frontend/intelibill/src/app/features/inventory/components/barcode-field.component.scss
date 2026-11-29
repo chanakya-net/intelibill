@@ -1,0 +1,60 @@
+:host {
+  display: grid;
+  min-width: 0;
+}
+
+.barcode-field {
+  min-width: 0;
+}
+
+.barcode-field__wrapper {
+  position: relative;
+  min-width: 0;
+}
+
+.barcode-input-group {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.barcode-input-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.barcode-loading-overlay {
+  position: absolute;
+  top: 0;
+  right: 0.65rem;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.camera-button,
+.generate-barcode-button {
+  flex-shrink: 0;
+}
+
+.barcode-replace-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+  font-size: 0.82rem;
+}
+
+.barcode-replace-confirm span {
+  flex: 1 1 10rem;
+}

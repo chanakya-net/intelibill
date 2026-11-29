@@ -1,0 +1,62 @@
+<main class="till-ref-page">
+  <ib-page-header
+    [eyebrow]="'tills.accountability' | transloco"
+    [title]="'tills.expenseReference' | transloco"
+  >
+    <div ibHeaderActions>
+      <a routerLink="/tills" ibButton variant="secondary" size="sm">
+        <svg lucideArrowLeft [size]="15" aria-hidden="true" />
+        <span>{{ 'tills.title' | transloco }}</span>
+      </a>
+    </div>
+  </ib-page-header>
+
+  @if (error()) {
+    <ib-error-banner [message]="'tills.loadError' | transloco" />
+  }
+
+  @if (expense(); as e) {
+    <ib-card [title]="e.categoryName">
+      <div ibCardActions>
+        <ib-tag tone="primary" class="ib-num">{{ e.amount | currency: 'INR' }}</ib-tag>
+      </div>
+
+      <p class="till-ref-page__meta ib-num">
+        {{ e.amount | currency: 'INR' }} · {{ e.expenseDate }} · {{ e.paidTo }}
+      </p>
+
+      @if (e.description) {
+        <p class="till-ref-page__desc">{{ e.description }}</p>
+      }
+
+      <code class="till-ref-page__code">{{ e.id }}</code>
+
+      <div class="till-ref-page__evidence">
+        @if (e.settlementEvidence; as evidence) {
+          <p class="till-ref-page__disposition">
+            {{
+              (evidence.disposition === 'NoPhysicalMovement'
+                ? 'tills.noMovement'
+                : 'tills.' + evidence.disposition
+              ) | transloco
+            }}
+          </p>
+          @if (evidence.reason) {
+            <p class="till-ref-page__desc">{{ evidence.reason }}</p>
+          }
+          @if (evidence.tender; as tender) {
+            <p class="till-ref-page__meta ib-num">
+              {{ 'tills.methods.' + tender.method | transloco }} ·
+              {{ tender.appliedAmount | currency: 'INR' }}
+              @if (tender.externalReference) {
+                <span> · {{ tender.externalReference }}</span>
+              }
+            </p>
+          }
+        } @else {
+          <p class="till-ref-page__desc">{{ 'tills.methods.UnknownRecordedMethod' | transloco }}</p>
+        }
+      </div>
+    </ib-card>
+  }
+</main>

@@ -1,14 +1,14 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { TextareaModule } from 'primeng/textarea';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideBan } from '@lucide/angular';
 
 @Component({
   selector: 'app-discounts-disable-dialog',
   standalone: true,
-  imports: [FormsModule, ButtonModule, DialogModule, TextareaModule, TranslocoPipe],
+  imports: [FormsModule, IbButtonDirective, IbDialogComponent, IbErrorBannerComponent, LucideBan, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-disable-dialog.component.html',
   styleUrl: './discounts-disable-dialog.component.scss',
 })
@@ -27,7 +27,9 @@ export class DiscountsDisableDialogComponent {
   }
 
   onCloseRequested(): void {
-    if (this.disableSubmitting) return;
+    if (this.disableSubmitting) {
+      return;
+    }
     this.closeRequested.emit();
   }
 
@@ -36,7 +38,9 @@ export class DiscountsDisableDialogComponent {
   }
 
   onConfirm(): void {
-    if (this.disableSubmitting) return;
+    if (this.disableSubmitting) {
+      return;
+    }
     this.confirm.emit();
   }
 }

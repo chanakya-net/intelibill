@@ -14,7 +14,7 @@ import { CustomerService } from '../../customers/services/customer.service';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
 import { Customer } from '../../customers/services/customer.service';
 import { CustomersFacade } from '../../customers/state/customers.facade';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { OfflineSaleStateService } from '../services/offline-sale-state.service';
 import { SaleCartStateService } from '../services/sale-cart-state.service';
@@ -288,7 +288,7 @@ describe('NewSalePageSearchCustomerService', () => {
   it('selects late-page duplicate names by ID and preserves selection through a new search', () => {
     vi.useFakeTimers();
     const { service, directory } = buildService(null);
-    service.onFilterCustomerName({ query: 'Same', originalEvent: new Event('input') });
+    service.onFilterCustomerName({ query: 'Same' });
     vi.advanceTimersByTime(250);
     expect(directory).toHaveBeenCalledWith(
       expect.objectContaining({ search: 'Same', status: 'active', pageSize: 20 }),
@@ -297,7 +297,7 @@ describe('NewSalePageSearchCustomerService', () => {
       customerOptionLabel({ ...customer('late-2'), name: 'Same' }),
     );
     expect(service.selectedCustomerId()).toBe('late-2');
-    service.onFilterCustomerName({ query: 'Other', originalEvent: new Event('input') });
+    service.onFilterCustomerName({ query: 'Other' });
     vi.advanceTimersByTime(250);
     expect(service.selectedCustomerId()).toBe('late-2');
     service.onDestroy();
@@ -307,7 +307,7 @@ describe('NewSalePageSearchCustomerService', () => {
   it('clears a confirmed party on an explicit name edit and never picks the first duplicate label', () => {
     vi.useFakeTimers();
     const { service } = buildService(null);
-    service.onFilterCustomerName({ query: 'Same', originalEvent: new Event('input') });
+    service.onFilterCustomerName({ query: 'Same' });
     vi.advanceTimersByTime(250);
     service.onCustomerSuggestionSelected(
       customerOptionLabel({ ...customer('late-2'), name: 'Same' }),
@@ -324,7 +324,7 @@ describe('NewSalePageSearchCustomerService', () => {
   it('makes no directory request when connectivity is lost during the online search debounce', () => {
     vi.useFakeTimers();
     const { service, directory, byId, reachable } = buildService(null);
-    service.onFilterCustomerName({ query: 'Same', originalEvent: new Event('input') });
+    service.onFilterCustomerName({ query: 'Same' });
     reachable.set(false);
     vi.advanceTimersByTime(250);
     expect(service.isOfflineMode()).toBe(true);
@@ -341,7 +341,7 @@ describe('NewSalePageSearchCustomerService', () => {
       { customerId: 'offline-id', name: 'Same', phoneNumber: '123' },
     ]);
     service.applyRouteCustomerPreselection();
-    service.onFilterCustomerName({ query: 'Same', originalEvent: new Event('input') });
+    service.onFilterCustomerName({ query: 'Same' });
     expect(service.customerNameSuggestions()).toEqual(['Same · 123 · offline-id']);
     service.onCustomerSuggestionSelected('Same · 123 · offline-id');
     expect(service.selectedCustomerId()).toBe('offline-id');

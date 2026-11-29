@@ -27,13 +27,16 @@
           }
         </select>
         <button
+          ibButton
+          variant="secondary"
+          size="sm"
           type="button"
-          class="notif-panel__btn"
           data-testid="provider-notifications-refresh"
           [disabled]="outcome() === 'loading'"
           (click)="refresh()"
         >
-          {{ 'notifications.refresh' | transloco }}
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          <span>{{ 'notifications.refresh' | transloco }}</span>
         </button>
       </div>
     </div>
@@ -205,15 +208,19 @@
             }
           </ul>
           @if (nextCursor()) {
-            <button
-              type="button"
-              class="notif-panel__btn"
-              data-testid="provider-notifications-more"
-              [disabled]="loadingMore()"
-              (click)="loadMore()"
-            >
-              {{ 'notifications.loadMore' | transloco }}
-            </button>
+            <div class="adm-actions">
+              <button
+                ibButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                data-testid="provider-notifications-more"
+                [disabled]="loadingMore()"
+                (click)="loadMore()"
+              >
+                {{ 'notifications.loadMore' | transloco }}
+              </button>
+            </div>
           }
         } @else if (evaluatedAt()) {
           <p class="adm-callout" data-testid="provider-notifications-empty">

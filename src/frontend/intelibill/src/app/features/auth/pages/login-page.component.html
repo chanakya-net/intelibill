@@ -1,129 +1,160 @@
-<section class="login-shell ib-auth-shell min-h-screen p-0">
-  <!-- Page-level bubble decorations -->
-  <div class="pg-bubble ib-auth-bubble pg-b1 ib-auth-bubble--b1"></div>
-  <div class="pg-bubble ib-auth-bubble pg-b2 ib-auth-bubble--b2"></div>
-  <div class="pg-bubble ib-auth-bubble pg-ring ib-auth-bubble--ring pg-b3 ib-auth-bubble--b3"></div>
-  <div class="pg-bubble ib-auth-bubble pg-ring ib-auth-bubble--ring pg-b4 ib-auth-bubble--b4"></div>
-  <div class="pg-bubble ib-auth-bubble pg-ring ib-auth-bubble--ring pg-b5 ib-auth-bubble--b5"></div>
-  <div class="pg-bubble ib-auth-bubble pg-b6 ib-auth-bubble--b6"></div>
-
-  <div class="auth-stage ib-auth-stage w-full min-h-screen">
-    <article
-      class="auth-card ib-auth-card mx-auto w-full max-w-[26rem] rounded-[1.7rem] shadow-2xl shadow-orange-950/20"
-    >
-      <header class="auth-header ib-auth-header">
-        <h2>{{ 'auth.loginNow' | transloco }}</h2>
-      </header>
-
-      <form
-        [formGroup]="form"
-        (ngSubmit)="onSubmit()"
-        class="login-form space-y-4 p-6 pt-6"
-        [class.form-busy]="isHttpLoading()"
-        [class.ib-form-busy]="isHttpLoading()"
-      >
-        <div class="field-wrap ib-auth-field space-y-1.5">
-          <label for="identifier">{{ 'auth.loginIdentifierLabel' | transloco }}</label>
-          <input
-            id="identifier"
-            type="text"
-            pInputText
-            formControlName="identifier"
-            autocomplete="username"
-            class="w-full"
-            [placeholder]="'auth.loginIdentifierPlaceholder' | transloco"
-            [class.ng-invalid]="
-              form.controls.identifier.invalid && form.controls.identifier.touched
-            "
-            [pt]="emailInputPt"
-          />
-          @if (form.controls.identifier.invalid && form.controls.identifier.touched) {
-            <p class="field-error ib-auth-field-error">{{ 'auth.validation.loginIdentifierRequired' | transloco }}</p>
-          }
-        </div>
-
-        <div class="field-wrap ib-auth-field space-y-1.5">
-          <label for="password">{{ 'auth.password' | transloco }}</label>
-          <p-password
-            inputId="password"
-            formControlName="password"
-            [toggleMask]="true"
-            [feedback]="false"
-            styleClass="w-full"
-            inputStyleClass="w-full"
-            autocomplete="current-password"
-            [placeholder]="'auth.password' | transloco"
-            [pt]="passwordInputPt"
-          ></p-password>
-          @if (form.controls.password.invalid && form.controls.password.touched) {
-            <p class="field-error ib-auth-field-error">{{ 'auth.validation.passwordRequired' | transloco }}</p>
-          }
-          <div class="text-right mt-1">
-            @if (phoneAuthEnabled()) {
-            <a routerLink="/auth/phone" class="text-sm text-orange-700 hover:text-orange-900">
-              {{ 'identity.phoneSignIn' | transloco }}
-            </a>
-          }
-          <a routerLink="/forgot-password" class="text-sm text-orange-700 hover:text-orange-900">
-              {{ 'auth.forgotPassword.link' | transloco }}?
-            </a>
+<section class="ib-auth-shell">
+  <div class="ib-auth-stage">
+    <main class="ib-auth-main">
+      <article class="ib-auth-card" aria-labelledby="login-heading">
+        <div class="ib-auth-topbar">
+          <span class="ib-auth-topbar__brand">{{ 'shell.appName' | transloco }}</span>
+          <div class="ib-auth-topbar__controls">
+            <div class="ib-lang-pick">
+              <svg lucideGlobe [size]="15" aria-hidden="true" />
+              <select
+                id="language"
+                [attr.aria-label]="'common.language' | transloco"
+                (change)="onLanguageChanged($event)"
+              >
+                @for (language of supportedLanguages; track language) {
+                  <option [value]="language" [selected]="language === currentLanguage()">
+                    {{ nativeLanguageNames[language] }}
+                  </option>
+                }
+              </select>
+            </div>
+            <ib-theme-toggle
+              mode="cycle"
+              [ariaLabel]="'shell.theme.cycle' | transloco"
+              [lightLabel]="'shell.theme.light' | transloco"
+              [darkLabel]="'shell.theme.dark' | transloco"
+              [systemLabel]="'shell.theme.system' | transloco"
+            />
           </div>
         </div>
 
-        @if (successMessage()) {
-          <p
-            class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"
-          >
-            {{ successMessage() | transloco }}
-          </p>
-        }
+        <header class="ib-auth-header">
+          <p class="ib-auth-kicker">{{ 'shell.enterpriseSuite' | transloco }}</p>
+          <h1 id="login-heading">{{ 'auth.loginNow' | transloco }}</h1>
+        </header>
 
-        @if (serverError()) {
-          <p class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {{ getServerErrorMessage() }}
-          </p>
-        }
+        <form
+          [formGroup]="form"
+          (ngSubmit)="onSubmit()"
+          class="ib-auth-body"
+          [class.ib-form-busy]="isHttpLoading()"
+        >
+          @if (successMessage()) {
+            <p class="ib-auth-alert ib-auth-alert--success" role="status">
+              {{ successMessage() | transloco }}
+            </p>
+          }
 
-        <button
-          pButton
-          type="submit"
-          [label]="isHttpLoading() ? ('auth.signingIn' | transloco) : ('auth.loginCta' | transloco)"
-          [disabled]="isHttpLoading()"
-          class="auth-submit ib-auth-submit w-full"
-        ></button>
+          @if (serverError()) {
+            <p class="ib-auth-alert ib-auth-alert--danger" role="alert">
+              {{ getServerErrorMessage() }}
+            </p>
+          }
 
-        <p class="signup-hint">
-          {{ 'auth.notMember' | transloco }}
-          <a routerLink="/register">{{ 'auth.signupNow' | transloco }}</a>
-        </p>
-
-        <div class="lang-pick ib-lang-pick">
-          <i class="pi pi-globe" aria-hidden="true"></i>
-          <select
-            id="language"
-            [attr.aria-label]="'common.language' | transloco"
-            (change)="onLanguageChanged($any($event.target).value)"
-          >
-            @for (language of supportedLanguages; track language) {
-              <option [value]="language" [selected]="language === currentLanguage()">
-                {{ nativeLanguageNames[language] }}
-              </option>
+          <div class="ib-auth-field">
+            <label for="identifier">{{ 'auth.loginIdentifierLabel' | transloco }}</label>
+            <input
+              id="identifier"
+              type="text"
+              class="ib-input"
+              formControlName="identifier"
+              autocomplete="username"
+              [placeholder]="'auth.loginIdentifierPlaceholder' | transloco"
+              [attr.aria-invalid]="form.controls.identifier.invalid && form.controls.identifier.touched"
+            />
+            @if (form.controls.identifier.invalid && form.controls.identifier.touched) {
+              <p class="ib-auth-field-error" role="alert">
+                {{ 'auth.validation.loginIdentifierRequired' | transloco }}
+              </p>
             }
-          </select>
-        </div>
-      </form>
+          </div>
 
-      @if (isHttpLoading()) {
-        <div class="form-overlay ib-auth-form-overlay">
-          <p-progressSpinner strokeWidth="4" [pt]="progressSpinnerPt"></p-progressSpinner>
-        </div>
-      }
-    </article>
+          <div class="ib-auth-field">
+            <label for="password">{{ 'auth.password' | transloco }}</label>
+            <div class="ib-auth-password-wrap">
+              <input
+                id="password"
+                [type]="showPassword() ? 'text' : 'password'"
+                class="ib-input"
+                formControlName="password"
+                autocomplete="current-password"
+                [placeholder]="'auth.password' | transloco"
+                [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+              />
+              <button
+                type="button"
+                class="ib-auth-password-toggle"
+                [attr.aria-pressed]="showPassword()"
+                [attr.aria-label]="'auth.password' | transloco"
+                (click)="togglePasswordVisibility()"
+              >
+                @if (showPassword()) {
+                  <svg lucideEyeOff [size]="18" />
+                } @else {
+                  <svg lucideEye [size]="18" />
+                }
+              </button>
+            </div>
+            @if (form.controls.password.invalid && form.controls.password.touched) {
+              <p class="ib-auth-field-error" role="alert">
+                {{ 'auth.validation.passwordRequired' | transloco }}
+              </p>
+            }
+          </div>
 
-    <aside class="visual-panel ib-auth-visual" aria-hidden="true">
-      <div class="v-disc ib-auth-disc v-disc-one ib-auth-disc--one"></div>
-      <div class="v-disc ib-auth-disc v-disc-two ib-auth-disc--two"></div>
-      <div class="v-disc ib-auth-disc v-disc-three ib-auth-disc--three"></div>
+          <div class="ib-auth-row">
+            <label class="login-remember" for="rememberMe">
+              <input id="rememberMe" type="checkbox" formControlName="rememberMe" />
+              <span>{{ 'auth.rememberMe' | transloco }}</span>
+            </label>
+            <a routerLink="/forgot-password" class="ib-auth-link">
+              {{ 'auth.forgotPassword.link' | transloco }}?
+            </a>
+          </div>
+
+          <button
+            ibButton
+            variant="primary"
+            size="lg"
+            type="submit"
+            class="w-full"
+            [disabled]="isHttpLoading()"
+            [loading]="isHttpLoading()"
+          >
+            {{ (isHttpLoading() ? 'auth.signingIn' : 'auth.loginCta') | transloco }}
+          </button>
+
+          @if (phoneAuthEnabled()) {
+            <a routerLink="/auth/phone" ibButton variant="secondary" class="w-full">
+              {{ 'identity.phoneSignIn' | transloco }}
+            </a>
+          }
+        </form>
+
+        <footer class="ib-auth-footer">
+          <span>{{ 'auth.notMember' | transloco }}</span>
+          <a routerLink="/register" class="ib-auth-link">{{ 'auth.signupNow' | transloco }}</a>
+        </footer>
+
+        @if (isHttpLoading()) {
+          <div class="ib-auth-form-overlay" aria-live="polite">
+            <span class="ib-auth-spinner" role="status"></span>
+          </div>
+        }
+      </article>
+    </main>
+
+    <aside class="ib-auth-visual" aria-hidden="true">
+      <div class="ib-auth-brand">
+        <span class="ib-auth-brand__mark">IB</span>
+        <span class="ib-auth-brand__name">{{ 'shell.appName' | transloco }}</span>
+      </div>
+      <div class="ib-auth-visual__copy">
+        <p class="ib-auth-visual__eyebrow">{{ 'shell.enterpriseSuite' | transloco }}</p>
+        <p class="ib-auth-visual__title">{{ 'auth.loginNow' | transloco }}</p>
+      </div>
+      <p class="ib-auth-visual__meta">{{ 'shell.appName' | transloco }}</p>
     </aside>
   </div>
 </section>

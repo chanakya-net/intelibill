@@ -8,17 +8,15 @@ import {
 } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideRouter } from '@angular/router';
-import { INTELIBILL_PRIME_CSS_LAYER, INTELIBILL_PRIME_PRESET } from '@intelibill/ui/theme';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
-import { providePrimeNG } from 'primeng/config';
 
 import { routes } from './app.routes';
 import { metaReducers, rootReducers } from './core/state';
 import { provideServiceWorker } from '@angular/service-worker';
 import { firstValueFrom } from 'rxjs';
-import { provideTransloco, translocoConfig } from '@ngneat/transloco';
+import { provideTransloco, translocoConfig } from '@jsverse/transloco';
 
 import { AuthService } from './core/auth/auth.service';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
@@ -35,21 +33,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideAnimationsAsync(),
-    provideRouter(routes),
+    provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })),
     provideHttpClient(withFetch(), withInterceptors([httpLoadingInterceptor, authInterceptor])),
-    providePrimeNG({
-      ripple: true,
-      // Shop setup/management overlays use z-index 1200. Body-mounted dropdowns and
-      // their tooltips must sit above those forms to remain visible and clickable.
-      zIndex: { modal: 1100, overlay: 1300, menu: 1000, tooltip: 1400 },
-      theme: {
-        preset: INTELIBILL_PRIME_PRESET,
-        options: {
-          darkModeSelector: false,
-          cssLayer: INTELIBILL_PRIME_CSS_LAYER,
-        },
-      },
-    }),
     provideStore(rootReducers, { metaReducers }),
     provideStoreDevtools({
       maxAge: 25,

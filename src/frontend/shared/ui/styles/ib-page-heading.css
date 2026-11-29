@@ -1,40 +1,60 @@
 /*
- * Page heading: the Georgia page title (h1), the bronze eyebrow above it and the subtitle below it,
- * as the list and settings pages write them. Variants are modifiers, never merged: the 0.7rem
- * eyebrow (`--large`) and the subtitle with a reading measure (`--measure`). The 0.14em section
- * labels, the brown eyebrows and the greyer subtitles are not part of this family.
+ * Page heading: Plus Jakarta Sans title (h1), crisp eyebrow above it, and readable subtitle below.
  */
 @layer ib-kit {
   .ib-page-title {
-    margin: 0.18rem 0 0;
-    color: var(--app-brown-900);
-    font-family: var(--app-font-heading);
-    font-size: clamp(1.85rem, 3vw, 3.1rem);
+    margin: 0.15rem 0 0;
+    color: var(--ib-ink);
+    font-family: var(--ib-font-display);
+    font-size: clamp(1.375rem, 2.2vw, 1.875rem);
     font-weight: 700;
-    line-height: 0.98;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
   }
 
   .ib-eyebrow {
     margin: 0;
-    color: var(--app-bronze-600);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
+    color: var(--ib-primary-ink);
+    font-family: var(--ib-font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
   .ib-eyebrow--large {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
 
   .ib-subtitle {
-    margin: 0.35rem 0 0;
-    color: var(--app-brown-700);
-    font-size: 0.92rem;
+    margin: 0.3rem 0 0;
+    color: var(--ib-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
 
   .ib-subtitle--measure {
     max-width: 52rem;
-    line-height: 1.35;
+  }
+
+  .ib-page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+
+  .ib-page-header__copy {
+    min-width: 0;
+    flex: 1 1 18rem;
+  }
+
+  .ib-page-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
   }
 }

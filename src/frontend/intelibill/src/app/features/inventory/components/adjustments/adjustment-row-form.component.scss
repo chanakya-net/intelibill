@@ -2,182 +2,101 @@
   display: block;
 }
 
-.dialog-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding-right: 1.5rem;
-
-  .eyebrow {
-    margin: 0;
-    color: var(--app-bronze-600);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  h2 {
-    margin: 0;
-    color: var(--app-brown-900);
-    font-family: var(--app-font-heading);
-    font-size: 1.45rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-
-  .subtitle {
-    margin: 0;
-    color: var(--app-brown-700);
-    font-size: 0.9rem;
-    line-height: 1.35;
-  }
-}
-
-.product-form {
+.adjustment-form {
   display: grid;
   gap: 1rem;
 }
 
-.editor-grid {
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+.batch-autocomplete {
+  position: relative;
 }
 
-.field {
-  &.wide {
-    grid-column: 1 / -1;
-  }
+.batch-autocomplete__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.batch-autocomplete__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-ink-muted);
+  pointer-events: none;
+}
+
+.batch-autocomplete__input {
+  padding-left: 2.25rem;
+  padding-right: 2.5rem;
+}
+
+.batch-autocomplete__clear {
+  position: absolute;
+  right: 0.25rem;
+}
+
+.batch-autocomplete__menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  max-height: 15rem;
+  overflow-y: auto;
+  background: var(--ib-surface-1);
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-r-md);
+  box-shadow: var(--ib-shadow-md);
 }
 
 .batch-option {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-  max-width: 100%;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: var(--ib-r-sm);
+  background: transparent;
+  color: var(--ib-ink);
+  text-align: left;
+  cursor: pointer;
 
-  strong,
-  span {
-    max-width: 100%;
+  &:hover,
+  &:focus-visible {
+    background: var(--ib-surface-2);
+  }
+
+  strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ib-ink);
     overflow-wrap: anywhere;
-    white-space: normal;
   }
 
   span {
-    color: var(--app-brown-500);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
+    color: var(--ib-ink-muted);
+    overflow-wrap: anywhere;
   }
 }
 
 .validation-message {
   margin: 0;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--app-red-200);
-  border-radius: 0.8rem;
-  background: #fff1f2;
-  color: var(--app-red-700);
-  font-size: 0.9rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--ib-danger-border);
+  border-radius: var(--ib-r-sm);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger);
+  font-size: 0.8125rem;
 }
 
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.55rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
-}
-
-:host ::ng-deep {
-  .product-form-dialog {
-    border: 1px solid var(--app-sand-300);
-    border-radius: 1.2rem;
-    overflow: hidden;
-    background:
-      radial-gradient(circle at top left, rgba(255, 224, 188, 0.35), transparent 34%),
-      linear-gradient(180deg, #fffaf4 0%, #f8efe4 100%);
-    box-shadow: var(--app-shadow-panel);
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100dvh - 1rem);
-    max-width: calc(100vw - 1rem);
-  }
-
-  .product-form-dialog .p-dialog-header {
-    padding: 1rem 1.15rem 0.35rem;
-    border-bottom: 0;
-    background: transparent;
-    flex: 0 0 auto;
-    min-width: 0;
-  }
-
-  .product-form-dialog .p-dialog-content {
-    padding: 0.35rem 1.15rem 1rem;
-    background: transparent;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
-  .product-form-dialog .p-dialog-footer {
-    padding: 0.35rem 1.15rem 1rem;
-    border-top: 1px solid var(--app-sand-300);
-    background: rgba(255, 252, 248, 0.72);
-    flex: 0 0 auto;
-  }
-
-  .editor-control,
-  .p-inputtext,
-  .p-textarea,
-  .p-autocomplete-input {
-    width: 100%;
-    min-height: 2.75rem;
-    border-radius: var(--app-radius-md);
-    border-color: #e7d6c3;
-    background: rgba(255, 255, 255, 0.92);
-  }
-
-  .p-textarea {
-    min-height: 5.5rem;
-    padding-top: 0.65rem;
-  }
-
-  .p-autocomplete,
-  .p-select,
-  .p-datepicker,
-  .p-inputnumber {
-    width: 100%;
-  }
-
-  .p-select-label,
-  .p-datepicker-input,
-  .p-inputnumber-input {
-    min-height: 2.75rem;
-  }
-
-  .p-inputtext:enabled:focus,
-  .p-textarea:enabled:focus,
-  .p-autocomplete:not(.p-disabled).p-focus .p-autocomplete-input,
-  .p-select:not(.p-disabled).p-focus,
-  .p-datepicker:not(.p-disabled).p-focus .p-datepicker-input,
-  .p-inputnumber:not(.p-disabled).p-focus .p-inputnumber-input {
-    border-color: var(--app-amber-600);
-    box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.18);
-  }
-}
-
-@media (max-width: 640px) {
-  .dialog-header h2,
-  .dialog-header .subtitle,
-  .field label,
-  .section-label,
-  .validation-message {
-    overflow-wrap: anywhere;
-  }
-
-  .dialog-actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
 }

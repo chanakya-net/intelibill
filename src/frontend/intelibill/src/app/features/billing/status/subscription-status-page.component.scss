@@ -1,37 +1,31 @@
-.status-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 60rem;
-  margin-inline: auto;
-  padding: clamp(0.75rem, 3vw, 1.5rem);
+.status-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
 }
 
-.facts {
+.status-state {
+  margin: 0;
+}
+
+.status-suspension {
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+}
+
+.status-covered-shop {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 0.5rem;
-  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
 }
 
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.notice {
-  border-inline-start: 0.25rem solid var(--app-primary, currentColor);
-}
-
-.state {
-  font-size: 1.125rem;
-  margin: 0;
-}
-
-.hint {
-  color: var(--app-text-muted, inherit);
-  font-size: 0.875rem;
-}
-
-button {
-  justify-self: start;
+.status-covered-shop__name {
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.9rem;
 }

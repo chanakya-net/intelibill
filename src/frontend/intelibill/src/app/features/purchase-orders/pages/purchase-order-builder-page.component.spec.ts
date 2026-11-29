@@ -6,7 +6,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -136,9 +136,9 @@ describe('PurchaseOrderBuilderPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     for (const [field, selector] of [
-      ['supplierName', 'p-autocomplete[formcontrolname="supplierName"] input'],
+      ['supplierName', 'input[formcontrolname="supplierName"]'],
       ['supplierReferenceNumber', 'input[formcontrolname="supplierReferenceNumber"]'],
-      ['expectedDeliveryDate', 'p-datepicker[formcontrolname="expectedDeliveryDate"] input'],
+      ['expectedDeliveryDate', 'input[formcontrolname="expectedDeliveryDate"]'],
     ]) {
       const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -325,17 +325,17 @@ describe('PurchaseOrderBuilderPageComponent', () => {
     expect(storage.loadDraft).not.toHaveBeenCalled();
   });
 
-  it('renders the builder with PrimeNG form and table controls', async () => {
+  it('renders the builder with native form and table controls', async () => {
     const fixture = TestBed.createComponent(PurchaseOrderBuilderPageComponent);
     await fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('p-autocomplete')).toBeTruthy();
-    expect(host.querySelectorAll('p-datepicker').length).toBe(2);
-    expect(host.querySelector('p-inputnumber')).toBeTruthy();
-    expect(host.querySelector('p-table')).toBeTruthy();
-    expect(host.querySelector('textarea[ptextarea]')).toBeTruthy();
+    expect(host.querySelector('input[role="combobox"][formcontrolname="supplierName"]')).toBeTruthy();
+    expect(host.querySelectorAll('input[type="date"]').length).toBe(2);
+    expect(host.querySelector('input[type="number"]')).toBeTruthy();
+    expect(host.querySelector('table.ib-table')).toBeTruthy();
+    expect(host.querySelector('textarea.ib-textarea')).toBeTruthy();
   });
 
   it('places an existing draft from the builder overlay', async () => {

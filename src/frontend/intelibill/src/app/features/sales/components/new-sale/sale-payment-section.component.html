@@ -1,240 +1,287 @@
 <app-till-posting-fields [sale]="true" />
-<div class="flex gap-2 items-start flex-wrap">
-  <div class="flex flex-col gap-1 flex-1 min-w-36">
-    <label
-      class="text-xs text-slate-500"
-      [id]="controlPrefix + '-method-label'"
-      [for]="controlPrefix + '-method'"
-      >{{ 'sales.newSale.paymentMethod' | transloco }}</label
-    >
-    <p-select
-      [inputId]="controlPrefix + '-method'"
-      [ariaLabelledBy]="controlPrefix + '-method-label'"
+
+@if (paymentMethods.length > 0) {
+  <div class="payment-quick-modes">
+    <div class="payment-quick-modes__header">
+      <span class="ib-label">{{ 'sales.newSale.paymentMethod' | transloco }}</span>
+      <ib-kbd keys="F8" />
+    </div>
+    <div class="payment-mode-pills" role="group" [attr.aria-label]="'sales.newSale.paymentMethod' | transloco">
+      @for (option of paymentMethods; track option.value) {
+        <button
+          type="button"
+          class="payment-mode-pill"
+          [class.payment-mode-pill--active]="selectedMethod === option.label"
+          [attr.aria-pressed]="selectedMethod === option.label"
+          [disabled]="isSubmitting"
+          (click)="onMethodChange(option.label)"
+        >
+          @switch (option.label) {
+            @case ('Cash') {
+              <svg lucideBanknote [size]="15" aria-hidden="true" />
+            }
+            @case ('UPI') {
+              <svg lucideSmartphone [size]="15" aria-hidden="true" />
+            }
+            @case ('Card') {
+              <svg lucideCreditCard [size]="15" aria-hidden="true" />
+            }
+            @default {
+              <svg lucideWallet [size]="15" aria-hidden="true" />
+            }
+          }
+          <span>{{ paymentMethodLabelKey(option.label) | transloco }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<div class="payment-fields">
+  <div class="ib-field payment-field">
+    <label [id]="controlPrefix + '-method-label'" [for]="controlPrefix + '-method'">
+      {{ 'sales.newSale.paymentMethod' | transloco }}
+    </label>
+    <select
+      class="ib-select"
+      [id]="controlPrefix + '-method'"
+      [attr.aria-labelledby]="controlPrefix + '-method-label'"
       [disabled]="isSubmitting"
       [ngModel]="selectedMethod"
-      [options]="paymentMethods"
-      optionLabel="label"
-      optionValue="label"
       (ngModelChange)="onMethodChange($event)"
-      [placeholder]="'sales.newSale.selectPayment' | transloco"
     >
-      <ng-template pTemplate="selectedItem" let-option>
-        {{ paymentMethodLabelKey(option.label) | transloco }}
-      </ng-template>
-      <ng-template pTemplate="item" let-option>
-        {{ paymentMethodLabelKey(option.label) | transloco }}
-      </ng-template>
-    </p-select>
+      @for (option of paymentMethods; track option.value) {
+        <option [ngValue]="option.label">
+          {{ paymentMethodLabelKey(option.label) | transloco }}
+        </option>
+      }
+    </select>
   </div>
 
-  <div class="flex flex-col gap-1 flex-1 min-w-36">
-    <label class="text-xs text-slate-500" [for]="controlPrefix + '-paid'">{{
-      'sales.newSale.paidAmount' | transloco
-    }}</label>
-    <p-inputgroup [pt]="currencyGroupPt">
-      <p-inputgroup-addon [pt]="currencyAddonPt">{{
-        'common.currencySymbol' | transloco
-      }}</p-inputgroup-addon>
-      <p-inputNumber
-        [inputId]="controlPrefix + '-paid'"
-        [ariaDescribedBy]="paymentDescriptions('paidAmount')"
+  <div class="ib-field payment-field">
+    <label [for]="controlPrefix + '-paid'">
+      {{ 'sales.newSale.paidAmount' | transloco }}
+    </label>
+    <div class="ib-currency-input">
+      <span class="ib-currency-input__symbol" aria-hidden="true">
+        {{ 'common.currencySymbol' | transloco }}
+      </span>
+      <input
+        type="number"
+        class="ib-input ib-num ib-currency-input__control"
+        [id]="controlPrefix + '-paid'"
+        [attr.aria-describedby]="paymentDescriptions('paidAmount') ?? null"
+        [attr.aria-invalid]="paymentSplitError || fieldError('paidAmount') ? 'true' : null"
         [disabled]="isSubmitting"
-        [invalid]="!!paymentSplitError || !!fieldError('paidAmount')"
-        [ngModel]="paidAmount"
-        (ngModelChange)="onPaidAmountChange($event)"
-        [min]="0"
+        [value]="paidAmount"
+        (input)="onPaidAmountInput($event)"
+        min="0"
         [max]="totalAmount"
-        [pt]="amountInputPt('paidAmount')"
+        step="0.01"
       />
-    </p-inputgroup>
+    </div>
   </div>
 
   @if (showDueAmount) {
-    <div class="flex flex-col gap-1 flex-1 min-w-36">
-      <label class="text-xs text-slate-500" [for]="controlPrefix + '-due'">{{
-        'sales.newSale.dueAmount' | transloco
-      }}</label>
-      <p-inputgroup [pt]="currencyGroupPt">
-        <p-inputgroup-addon [pt]="currencyAddonPt">{{
-          'common.currencySymbol' | transloco
-        }}</p-inputgroup-addon>
-        <p-inputNumber
-          [inputId]="controlPrefix + '-due'"
-          [ariaDescribedBy]="paymentDescriptions('dueAmount')"
-          [invalid]="!!paymentSplitError || !!fieldError('dueAmount')"
-          [ngModel]="dueAmount"
-          (ngModelChange)="onDueAmountChange($event)"
-          [min]="0"
+    <div class="ib-field payment-field">
+      <label [for]="controlPrefix + '-due'">
+        {{ 'sales.newSale.dueAmount' | transloco }}
+      </label>
+      <div class="ib-currency-input">
+        <span class="ib-currency-input__symbol" aria-hidden="true">
+          {{ 'common.currencySymbol' | transloco }}
+        </span>
+        <input
+          type="number"
+          class="ib-input ib-num ib-currency-input__control"
+          [id]="controlPrefix + '-due'"
+          [attr.aria-describedby]="paymentDescriptions('dueAmount') ?? null"
+          [attr.aria-invalid]="paymentSplitError || fieldError('dueAmount') ? 'true' : null"
+          [value]="dueAmount"
+          (input)="onDueAmountInput($event)"
+          min="0"
           [max]="totalAmount"
+          step="0.01"
           [disabled]="dueAmountDisabled || isSubmitting"
-          [pt]="amountInputPt('dueAmount')"
         />
-      </p-inputgroup>
+      </div>
     </div>
   }
 </div>
 
 @if (paymentSplitError) {
-  <p class="error-hint mt-1" [id]="controlPrefix + '-split-error'">
+  <p class="error-hint" [id]="controlPrefix + '-split-error'">
     {{ paymentSplitError | transloco }}
   </p>
 }
 
 @if (!isOfflineMode && !canUseCredit) {
-  <p class="error-hint mt-2">{{ 'sales.newSale.creditRequiresCustomerPhone' | transloco }}</p>
+  <p class="error-hint">{{ 'sales.newSale.creditRequiresCustomerPhone' | transloco }}</p>
 }
 
 @if (isOfflineMode && selectedMethod === 'UPI') {
-  <p class="text-xs text-amber-600 mt-1">
+  <p class="payment-warn-note">
     {{ 'sales.newSale.offline.upiAttestedNote' | transloco }}
   </p>
 }
 
 @if (!isOfflineMode) {
-  <div class="credit-note-verify mt-3">
-    <label class="text-xs text-slate-500" [for]="controlPrefix + '-credit-code'">{{
-      'sales.newSale.creditNote.codeLabel' | transloco
-    }}</label>
-    <div class="flex gap-2 items-start mt-1">
+  <div class="credit-note-verify">
+    <label class="ib-label" [for]="controlPrefix + '-credit-code'">
+      {{ 'sales.newSale.creditNote.codeLabel' | transloco }}
+    </label>
+    <div class="credit-note-row">
       <input
-        pInputText
+        class="ib-input"
         [id]="controlPrefix + '-credit-code'"
-        class="flex-1"
         [value]="creditNoteCode"
-        (input)="onCreditNoteCodeChange($any($event.target).value)"
+        (input)="onCreditNoteCodeInput($event)"
         [placeholder]="'sales.newSale.creditNote.codePlaceholder' | transloco"
         [disabled]="isCreditNoteVerifying || isSubmitting"
         [attr.aria-invalid]="creditNoteError ? 'true' : null"
         [attr.aria-describedby]="creditNoteError ? controlPrefix + '-credit-error' : null"
       />
-      <p-button
-        [label]="'sales.newSale.creditNote.verifyBtn' | transloco"
+      <button
+        type="button"
+        ibButton
+        variant="secondary"
+        size="sm"
         [loading]="isCreditNoteVerifying"
         [disabled]="!creditNoteCode.trim() || isCreditNoteVerifying || isSubmitting"
         (click)="onCreditNoteVerifyClick()"
-        severity="secondary"
-        size="small"
-      />
+      >
+        {{ 'sales.newSale.creditNote.verifyBtn' | transloco }}
+      </button>
     </div>
 
     @if (verifiedCreditNote) {
-      <div
-        class="credit-note-result mt-2 p-2 bg-emerald-50 border border-emerald-200 rounded text-sm"
-      >
-        <p class="text-emerald-700 font-medium">
+      <div class="credit-note-result">
+        <p class="credit-note-result__title">
           {{ 'sales.newSale.creditNote.verified' | transloco }}
         </p>
-        <p class="text-slate-600">
+        <p class="credit-note-result__meta ib-num">
           {{ 'sales.newSale.creditNote.balance' | transloco }}:
           {{ verifiedCreditNote.availableBalance | localeMoney }}
         </p>
-        <p class="text-slate-600">
+        <p class="credit-note-result__meta">
           {{ 'sales.newSale.creditNote.status' | transloco }}:
           {{ 'sales.creditNotes.status.' + verifiedCreditNote.status | transloco }}
         </p>
         @if (verifiedCreditNote.expiresAt) {
-          <p class="text-slate-500 text-xs">
+          <p class="credit-note-result__meta">
             {{ 'sales.newSale.creditNote.expiry' | transloco }}:
             {{ verifiedCreditNote.expiresAt | localeInstant }}
           </p>
         }
         @if (creditNoteCustomerMismatchWarning && !creditNoteCustomerMismatchConfirmed) {
-          <div class="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-sm">
-            <p class="text-amber-800 font-medium">
+          <div class="credit-note-mismatch">
+            <p class="credit-note-mismatch__title">
               {{ 'sales.newSale.creditNote.customerMismatchWarning' | transloco }}
             </p>
-            <p class="text-slate-600">
+            <p class="credit-note-result__meta">
               {{ 'sales.newSale.creditNote.customerMismatchDetails' | transloco }}
             </p>
-            <div class="flex gap-2 mt-2">
-              <p-button
-                [label]="'sales.newSale.creditNote.confirmMismatchBtn' | transloco"
-                [outlined]="true"
-                severity="warn"
-                size="small"
+            <div class="credit-note-mismatch__actions">
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="sm"
                 (click)="onCreditNoteCustomerMismatchConfirmedChange(true)"
-              />
-              <p-button
-                [label]="'common.cancel' | transloco"
-                severity="secondary"
-                size="small"
+              >
+                {{ 'sales.newSale.creditNote.confirmMismatchBtn' | transloco }}
+              </button>
+              <button
+                type="button"
+                ibButton
+                variant="secondary"
+                size="sm"
                 (click)="onCreditNoteCustomerMismatchCancelClick()"
-              />
+              >
+                {{ 'common.cancel' | transloco }}
+              </button>
             </div>
           </div>
         }
         @if (creditNoteCustomerMismatchConfirmed && creditNoteCustomerMismatchWarning) {
-          <p class="text-xs text-emerald-700 mt-1">
+          <p class="credit-note-result__title">
             {{ 'sales.newSale.creditNote.customerMismatchConfirmed' | transloco }}
           </p>
         }
-        <div class="mt-2">
-          <p-button
-            [label]="'sales.newSale.creditNote.applyBtn' | transloco"
-            severity="success"
-            size="small"
+        <div class="credit-note-result__actions">
+          <button
+            type="button"
+            ibButton
+            variant="primary"
+            size="sm"
             [disabled]="
               isSubmitting ||
               !canApplyCreditNote ||
               (creditNoteCustomerMismatchWarning && !creditNoteCustomerMismatchConfirmed)
             "
             (click)="onCreditNoteApplyClick()"
-          />
+          >
+            {{ 'sales.newSale.creditNote.applyBtn' | transloco }}
+          </button>
         </div>
       </div>
     }
 
     @if (appliedCreditNotes.length > 0) {
-      <div class="credit-note-applied-list mt-3 flex flex-col gap-2">
-        <div class="text-xs text-slate-500">
+      <div class="credit-note-applied-list">
+        <div class="credit-note-applied-total ib-num">
           {{ 'sales.newSale.creditNote.appliedTotal' | transloco }}:
           {{ appliedCreditNotesTotal | localeMoney }}
         </div>
         @for (note of appliedCreditNotes; track note.creditNoteId) {
-          <div class="p-2 rounded border border-slate-200 bg-white flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-2">
+          <div class="credit-note-card">
+            <div class="credit-note-card__header">
               <div>
-                <p class="font-medium text-slate-700">{{ note.code }}</p>
-                <p class="text-xs text-slate-500">
+                <p class="credit-note-card__code">{{ note.code }}</p>
+                <p class="credit-note-result__meta">
                   {{ 'sales.creditNotes.status.' + note.status | transloco }}
                 </p>
               </div>
-              <p-button
-                [label]="'common.remove' | transloco"
-                [ariaLabel]="'sales.newSale.creditNote.removeCode' | transloco: { code: note.code }"
+              <button
+                type="button"
+                ibButton
+                variant="ghost"
+                size="sm"
+                [attr.aria-label]="
+                  'sales.newSale.creditNote.removeCode' | transloco: { code: note.code }
+                "
                 [disabled]="isSubmitting"
-                severity="secondary"
-                [text]="true"
-                size="small"
                 (click)="onAppliedCreditNoteRemoveClick(note.creditNoteId)"
+              >
+                {{ 'common.remove' | transloco }}
+              </button>
+            </div>
+            <label class="ib-label" [for]="controlPrefix + '-note-' + note.creditNoteId">
+              {{ 'sales.newSale.creditNote.amountLabel' | transloco: { code: note.code } }}
+            </label>
+            <div class="ib-currency-input">
+              <span class="ib-currency-input__symbol" aria-hidden="true">
+                {{ 'common.currencySymbol' | transloco }}
+              </span>
+              <input
+                type="number"
+                class="ib-input ib-num ib-currency-input__control"
+                [id]="controlPrefix + '-note-' + note.creditNoteId"
+                [disabled]="isSubmitting"
+                [value]="note.amount"
+                (input)="onAppliedCreditNoteAmountInput(note.creditNoteId, $event)"
+                min="0"
+                [max]="getMaxAmountForAppliedCreditNote(note)"
+                step="0.01"
               />
             </div>
-            <label
-              class="text-xs text-slate-500"
-              [for]="controlPrefix + '-note-' + note.creditNoteId"
-              >{{ 'sales.newSale.creditNote.amountLabel' | transloco: { code: note.code } }}</label
-            >
-            <p-inputgroup [pt]="currencyGroupPt">
-              <p-inputgroup-addon [pt]="currencyAddonPt">{{
-                'common.currencySymbol' | transloco
-              }}</p-inputgroup-addon>
-              <p-inputNumber
-                [inputId]="controlPrefix + '-note-' + note.creditNoteId"
-                [disabled]="isSubmitting"
-                [ngModel]="note.amount"
-                (ngModelChange)="onAppliedCreditNoteAmountChange(note.creditNoteId, $event)"
-                [min]="0"
-                [max]="getMaxAmountForAppliedCreditNote(note)"
-                [pt]="currencyInputPt"
-              />
-            </p-inputgroup>
           </div>
         }
       </div>
     }
 
     @if (creditNoteError) {
-      <p class="error-hint mt-1" [id]="controlPrefix + '-credit-error'">
+      <p class="error-hint" [id]="controlPrefix + '-credit-error'">
         {{ creditNoteError | transloco }}
       </p>
     }
@@ -243,8 +290,8 @@
 
 @for (error of localizedError?.fieldErrors ?? []; track error.field) {
   @if (error.field === 'paidAmount' || error.field === 'dueAmount') {
-    <small class="error" [id]="controlPrefix + '-' + error.field + '-server-error'">{{
-      error.messageKey | transloco: error.params
-    }}</small>
+    <small class="error-hint" [id]="controlPrefix + '-' + error.field + '-server-error'">
+      {{ error.messageKey | transloco: error.params }}
+    </small>
   }
 }

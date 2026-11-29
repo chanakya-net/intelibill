@@ -1,60 +1,107 @@
-<section class="status-page" aria-labelledby="trial-title">
-  <header>
-    <a routerLink="/billing/status">{{ 'billing.status.heading' | transloco }}</a>
-    <h1 id="trial-title" class="ib-page-title">{{ 'billing.trial.title' | transloco }}</h1>
-  </header>
+<section class="billing-shell billing-shell--narrow" aria-labelledby="trial-title">
+  <div>
+    <a class="billing-back-link" routerLink="/billing/status">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.status.heading' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.trial.title' | transloco"
+    />
+  </div>
 
-  @if (error()) { <p role="alert">{{ error() | transloco }}</p> }
-  @if (busy() && !preview() && !operation()) { <p role="status">{{ 'common.loading' | transloco }}</p> }
+  @if (error()) {
+    <p role="alert" class="billing-banner billing-banner--danger">{{ error() | transloco }}</p>
+  }
+  @if (busy() && !preview() && !operation()) {
+    <p class="billing-status-line" role="status">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      {{ 'common.loading' | transloco }}
+    </p>
+  }
   @if (operation(); as result) {
-    <p role="status" data-testid="trial-operation">{{ 'billing.trial.outcomes.' + result.status | transloco }}</p>
-    @if (result.status === 'NeedsReview') {
-      <p>{{ 'billing.trial.reasons.' + result.reason | transloco }}</p>
-    } @else {
-      <p data-testid="trial-end">{{ (result.status === 'Applied' ? 'billing.trial.ends' : 'billing.trial.pendingEnd')
-        | transloco: { time: instant(result.endsAt) } }}</p>
-    }
+    <section class="ib-panel">
+      <p
+        role="status"
+        class="billing-banner"
+        [class.billing-banner--success]="result.status === 'Applied'"
+        [class.billing-banner--warn]="result.status !== 'Applied'"
+        data-testid="trial-operation"
+      >
+        {{ 'billing.trial.outcomes.' + result.status | transloco }}
+      </p>
+      @if (result.status === 'NeedsReview') {
+        <p class="billing-muted">{{ 'billing.trial.reasons.' + result.reason | transloco }}</p>
+      } @else {
+        <p class="billing-muted ib-num" data-testid="trial-end">
+          {{
+            (result.status === 'Applied' ? 'billing.trial.ends' : 'billing.trial.pendingEnd')
+              | transloco: { time: instant(result.endsAt) }
+          }}
+        </p>
+      }
+    </section>
   }
 
   @if (draft() && error()) {
-    <button pButton severity="secondary" type="button" (click)="retry()" [disabled]="busy()">
-      <span pButtonLabel>{{ 'billing.trial.retry' | transloco }}</span>
-    </button>
+    <div class="billing-actions">
+      <button ibButton variant="secondary" type="button" (click)="retry()" [disabled]="busy()">
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.trial.retry' | transloco }}
+      </button>
+    </div>
   } @else if (!draft() && (error() || operation()?.status === 'NeedsReview')) {
-    <button pButton severity="secondary" type="button" (click)="reload()" [disabled]="busy()">
-      <span pButtonLabel>{{ 'billing.status.refresh' | transloco }}</span>
-    </button>
+    <div class="billing-actions">
+      <button ibButton variant="secondary" type="button" (click)="reload()" [disabled]="busy()">
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.status.refresh' | transloco }}
+      </button>
+    </div>
   }
 
   @if (preview(); as trial) {
     @if (!trial.eligible) {
-      <p data-testid="trial-ineligible">{{ 'billing.trial.reasons.' + trial.reason | transloco }}</p>
+      <p class="billing-banner billing-banner--warn" data-testid="trial-ineligible">
+        {{ 'billing.trial.reasons.' + trial.reason | transloco }}
+      </p>
     }
     @if (trial.policy; as policy) {
       <article class="ib-panel">
-        @if (policy.developmentFixture) { <p>{{ 'billing.plans.fixture' | transloco }}</p> }
-        <p>{{ 'billing.trial.capabilities' | transloco }}</p>
-        <p>{{ 'billing.trial.noCharge' | transloco }}</p>
-        <dl class="facts">
+        @if (policy.developmentFixture) {
+          <div>
+            <ib-tag tone="warn">{{ 'billing.plans.fixture' | transloco }}</ib-tag>
+          </div>
+        }
+        <p class="trial-copy">{{ 'billing.trial.capabilities' | transloco }}</p>
+        <p class="billing-banner billing-banner--success">{{ 'billing.trial.noCharge' | transloco }}</p>
+        <dl class="billing-dl">
           <dt>{{ 'billing.trial.terms' | transloco }}</dt>
           <dd data-testid="trial-terms">{{ policy.termsVersion }} ({{ policy.policyRevision }})</dd>
           <dt>{{ 'billing.trial.memberCap' | transloco }}</dt>
-          <dd data-testid="trial-member-cap">{{ trial.activeMembers }} / {{ policy.memberCap }}</dd>
+          <dd class="ib-num" data-testid="trial-member-cap">{{ trial.activeMembers }} / {{ policy.memberCap }}</dd>
           <dt>{{ 'billing.trial.accountCap' | transloco }}</dt>
-          <dd data-testid="trial-account-cap">{{ policy.accountTrialCap }}</dd>
+          <dd class="ib-num" data-testid="trial-account-cap">{{ policy.accountTrialCap }}</dd>
           @if (trial.eligible) {
             <dt>{{ 'billing.trial.prospectiveEnd' | transloco }}</dt>
-            <dd data-testid="trial-prospective-end">{{ instant(trial.prospectiveEnd) }}</dd>
+            <dd class="ib-num" data-testid="trial-prospective-end">{{ instant(trial.prospectiveEnd) }}</dd>
           }
         </dl>
         @if (trial.eligible && !draft()) {
-          <label class="trial-confirmation">
-            <input type="checkbox" [checked]="checked()" [disabled]="busy()" (change)="checked.set($any($event.target).checked)" />
-            {{ 'billing.trial.confirmTerms' | transloco }}
+          <label class="billing-check trial-confirm">
+            <input
+              type="checkbox"
+              [checked]="checked()"
+              [disabled]="busy()"
+              (change)="onCheckedChange($event)"
+            />
+            <span>{{ 'billing.trial.confirmTerms' | transloco }}</span>
           </label>
-          <button pButton type="button" (click)="confirm()" [disabled]="!checked() || busy()">
-            <span pButtonLabel>{{ 'billing.trial.start' | transloco }}</span>
-          </button>
+          <div class="billing-actions">
+            <button ibButton variant="primary" type="button" (click)="confirm()" [disabled]="!checked() || busy()">
+              <svg lucideSparkles [size]="15" aria-hidden="true" />
+              {{ 'billing.trial.start' | transloco }}
+            </button>
+          </div>
         }
       </article>
     }

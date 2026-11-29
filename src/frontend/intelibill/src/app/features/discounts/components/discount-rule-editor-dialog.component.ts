@@ -1,6 +1,8 @@
-import { CommonModule } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   EventEmitter,
   Output,
   ViewChild,
@@ -8,11 +10,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { finalize, Subscription } from 'rxjs';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { DialogModule } from 'primeng/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { IbButtonDirective, IbCardComponent, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideCheck, LucideEye } from '@lucide/angular';
+import { Subscription, finalize } from 'rxjs';
+
+import { formatUtcIsoInstant } from '../../../shared/utils/date-time.util';
 import {
   CreateDiscountRuleRequest,
   DiscountRuleDto,
@@ -21,30 +25,35 @@ import {
   PreviewDiscountRuleRequest,
   ReplaceDiscountRuleRequest,
 } from '../services/discount.service';
-import { formatUtcIsoInstant } from '../../../shared/utils/date-time.util';
 import {
   DiscountConditions,
   DiscountConditionsFormComponent,
   DiscountEditorMode,
 } from './discount-rule-editor/discount-conditions-form.component';
 import { DiscountTargetItemsComponent } from './discount-rule-editor/discount-target-items.component';
+
 @Component({
   selector: 'app-discount-rule-editor-dialog',
   standalone: true,
   imports: [
-    CommonModule,
+    DecimalPipe,
     TranslocoPipe,
-    ButtonModule,
-    CardModule,
-    DialogModule,
+    IbButtonDirective,
+    IbCardComponent,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideCheck,
+    LucideEye,
     DiscountConditionsFormComponent,
     DiscountTargetItemsComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discount-rule-editor-dialog.component.html',
   styleUrl: './discount-rule-editor-dialog.component.scss',
 })
 export class DiscountRuleEditorDialogComponent {
   private readonly discountService = inject(DiscountService);
+  private readonly destroyRef = inject(DestroyRef);
   private previewRequest?: Subscription;
 
   @ViewChild(DiscountConditionsFormComponent)
@@ -82,14 +91,10 @@ export class DiscountRuleEditorDialogComponent {
     this.mode() === 'create' ? 'discounts.editor.createTitle' : 'discounts.editor.editTitle',
   );
   readonly saveLabelKey = computed(() =>
-    this.mode() === 'create'
-      ? 'discounts.editor.actions.create'
-      : 'discounts.editor.actions.replace',
+    this.mode() === 'create' ? 'discounts.editor.actions.create' : 'discounts.editor.actions.replace',
   );
   readonly isBatchRule = computed(() => this.conditions().ruleType === 'BatchPercentage');
-  readonly shouldAskBelowCostReason = computed(
-    () => (this.preview()?.belowCostSample.length ?? 0) > 0,
-  );
+  readonly shouldAskBelowCostReason = computed(() => (this.preview()?.belowCostSample.length ?? 0) > 0);
   readonly isBusy = computed(() => this.previewLoading() || this.saveLoading());
 
   open(mode: DiscountEditorMode, rule: DiscountRuleDto | null = null): void {
@@ -109,8 +114,9 @@ export class DiscountRuleEditorDialogComponent {
   }
 
   close(): void {
-    if (this.isBusy() || !this.visible()) return;
-
+    if (this.isBusy() || !this.visible()) {
+      return;
+    }
     this.visible.set(false);
     this.closed.emit();
   }
@@ -126,20 +132,16 @@ export class DiscountRuleEditorDialogComponent {
   }
 
   onPreviewRule(): void {
-    if (this.isBusy()) return;
-    if (!this.validateFormForPreview()) {
+    if (this.isBusy() || !this.validateFormForPreview()) {
       return;
     }
-
     this.runPreview(false);
   }
 
   onSubmit(): void {
-    if (this.isBusy()) return;
-    if (!this.validateFormForPreview()) {
+    if (this.isBusy() || !this.validateFormForPreview()) {
       return;
     }
-
     this.runPreview(true);
   }
 
@@ -149,7 +151,10 @@ export class DiscountRuleEditorDialogComponent {
 
     this.previewRequest = this.discountService
       .previewDiscountRule(this.buildPreviewRequest())
-      .pipe(finalize(() => this.previewLoading.set(false)))
+      .pipe(
+        finalize(() => this.previewLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (preview) => this.handlePreview(preview, continueToSave),
         error: () => {
@@ -164,7 +169,9 @@ export class DiscountRuleEditorDialogComponent {
       this.setSubmitErrorMessage(preview.errors[0].message);
       return;
     }
-    if (!continueToSave || !this.validateBelowCost(preview)) return;
+    if (!continueToSave || !this.validateBelowCost(preview)) {
+      return;
+    }
 
     this.saveLoading.set(true);
     if (this.mode() === 'create') {
@@ -175,8 +182,9 @@ export class DiscountRuleEditorDialogComponent {
   }
 
   private validateBelowCost(preview: DiscountRulePreviewDto): boolean {
-    if (preview.belowCostSample.length === 0) return true;
-
+    if (preview.belowCostSample.length === 0) {
+      return true;
+    }
     if (!this.conditions().belowCostConfirmed) {
       this.setSubmitErrorKey('discounts.editor.errors.belowCostConfirmationRequired');
       return false;
@@ -191,7 +199,10 @@ export class DiscountRuleEditorDialogComponent {
   private saveCreateRule(): void {
     this.discountService
       .createDiscountRule(this.buildSaveBase())
-      .pipe(finalize(() => this.saveLoading.set(false)))
+      .pipe(
+        finalize(() => this.saveLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (rule) => this.completeSave(rule),
         error: () => this.setSubmitErrorKey('discounts.errors.createFailed'),
@@ -206,7 +217,10 @@ export class DiscountRuleEditorDialogComponent {
     }
     this.discountService
       .replaceDiscountRule(editingRule.id, this.buildReplaceRequest())
-      .pipe(finalize(() => this.saveLoading.set(false)))
+      .pipe(
+        finalize(() => this.saveLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (rule) => this.completeSave(rule),
         error: () => this.setSubmitErrorKey('discounts.errors.replaceFailed'),
@@ -238,7 +252,6 @@ export class DiscountRuleEditorDialogComponent {
       this.setSubmitErrorKey('discounts.editor.errors.fixValidation');
       return false;
     }
-
     return true;
   }
 
@@ -255,12 +268,10 @@ export class DiscountRuleEditorDialogComponent {
 
   private buildPreviewRequest(): PreviewDiscountRuleRequest {
     const conditions = this.conditions();
-
     return {
       ruleType: conditions.ruleType,
       percentage: conditions.percentage,
-      thresholdAmount:
-        conditions.ruleType === 'SaleThresholdPercentage' ? conditions.thresholdAmount : null,
+      thresholdAmount: conditions.ruleType === 'SaleThresholdPercentage' ? conditions.thresholdAmount : null,
       inventoryBatchId: this.isBatchRule() ? (this.selectedItemIds()[0] ?? null) : null,
       startsAt: this.toOutputValue(conditions.startsAt),
       endsAt: this.toOutputValue(conditions.endsAt),
@@ -277,15 +288,13 @@ export class DiscountRuleEditorDialogComponent {
 
   private buildSaveBase(): CreateDiscountRuleRequest {
     const conditions = this.conditions();
-
     return {
       ruleType: conditions.ruleType,
       name: conditions.name,
       description: conditions.description,
       inventoryBatchId: this.isBatchRule() ? (this.selectedItemIds()[0] ?? null) : null,
       percentage: conditions.percentage,
-      thresholdAmount:
-        conditions.ruleType === 'SaleThresholdPercentage' ? conditions.thresholdAmount : null,
+      thresholdAmount: conditions.ruleType === 'SaleThresholdPercentage' ? conditions.thresholdAmount : null,
       startsAt: this.toOutputValue(conditions.startsAt),
       endsAt: this.toOutputValue(conditions.endsAt),
       belowCostConfirmed: conditions.belowCostConfirmed,
@@ -314,17 +323,25 @@ export class DiscountRuleEditorDialogComponent {
   }
 
   private toInputValue(value: string | null): string {
-    if (!value) return '';
+    if (!value) {
+      return '';
+    }
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
     const pad = (p: number) => String(p).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   private toOutputValue(value: string | null): string | null {
-    if (!value) return null;
+    if (!value) {
+      return null;
+    }
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
+    if (Number.isNaN(date.getTime())) {
+      return value;
+    }
     return formatUtcIsoInstant(date);
   }
 

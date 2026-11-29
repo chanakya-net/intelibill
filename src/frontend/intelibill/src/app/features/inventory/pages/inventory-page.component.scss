@@ -1,155 +1,38 @@
+:host {
+  display: block;
+}
+
 .inventory-page {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  min-height: 100%;
-  padding: 0.9rem 1rem 1rem;
-  background:
-    radial-gradient(circle at top left, rgba(255, 224, 188, 0.55), transparent 32%),
-    radial-gradient(circle at right 12rem top 10rem, rgba(209, 184, 159, 0.28), transparent 26%),
-    linear-gradient(180deg, #fbf5ec 0%, #f7efe4 100%);
+  gap: 0.9rem;
+  min-width: 0;
 }
 
-.inventory-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--app-sand-300);
-  border-radius: 1.25rem;
-  background:
-    linear-gradient(135deg, rgba(255, 250, 243, 0.96), rgba(255, 238, 221, 0.92)),
-    linear-gradient(135deg, rgba(255, 219, 183, 0.7), rgba(255, 251, 246, 0.08));
-  box-shadow: var(--app-shadow-card);
-}
-
-.error {
-  margin: 0;
-  color: var(--app-red-600);
-  padding: 0.75rem 1rem;
-  background-color: var(--app-red-50);
-  border-left: 4px solid var(--app-red-500);
-  border-radius: 4px;
-}
-
-/* Four Summary Cards Grid */
-.summary-cards-container {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.65rem;
-
-  @media (min-width: 640px) {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  @media (min-width: 1024px) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.summary-card {
+.inventory-header__actions,
+.catalog-header__actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  min-height: 5.9rem;
-  padding: 0.85rem 1rem;
-  background: linear-gradient(180deg, rgba(255, 251, 247, 0.96), rgba(255, 245, 235, 0.98));
-  border: 1px solid #eadccf;
-  border-radius: var(--app-radius-lg);
-  box-shadow: 0 8px 22px rgba(85, 49, 18, 0.07);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  cursor: default;
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 26px -4px rgba(120, 80, 30, 0.18);
-    border-color: #dec0aa; /* warm */
-  }
-
-  .summary-card-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: var(--app-radius-md);
-    font-size: 1.25rem;
-    flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 2px 6px rgba(85, 49, 18, 0.06);
-  }
-
-  .summary-card-content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3rem;
-    min-width: 0;
-  }
-
-  .summary-card-label {
-    font-size: 0.66rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--app-brown-600);
-  }
-
-  .summary-card-value {
-    color: #271911;
-    font-family: var(--app-font-heading);
-    font-size: clamp(1.55rem, 1.8vw, 2.05rem);
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  /* Pastel tones to match the Customers / P&L summary cards */
-  &.active-products {
-    background: linear-gradient(180deg, #fff7ed, #fff1dc);
-
-    .summary-card-icon {
-      color: var(--app-orange-600); /* orange */
-    }
-  }
-
-  &.stock-value {
-    background: linear-gradient(180deg, #f5fbf4, #edf9ea);
-
-    .summary-card-icon {
-      color: #16a34a; /* green */
-    }
-  }
-
-  &.low-stock {
-    background: linear-gradient(180deg, #f9f8ff, #f1effd);
-
-    .summary-card-icon {
-      color: var(--app-amber-600); /* amber */
-    }
-  }
-
-  &.out-of-stock {
-    background: linear-gradient(180deg, #fff5ef, #ffe8dc);
-
-    .summary-card-icon {
-      color: var(--app-red-600); /* red */
-    }
-  }
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
-/* Product Catalog Panel */
-.product-catalog-panel {
-  padding: 1.25rem;
-  background: rgba(255, 251, 246, 0.92);
-  border: 1px solid var(--app-sand-300);
-  border-radius: 1.2rem;
-  box-shadow: 0 10px 30px rgba(78, 49, 20, 0.07);
+.catalog-pagination-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ib-muted);
+  background: var(--ib-surface-2);
+  border: 1px solid var(--ib-border);
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--ib-radius-pill);
+  white-space: nowrap;
 }
 
-.catalog-title {
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
-  color: #271911;
+.loading-skeleton-stack {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.loading-skeleton-row {
+  height: 3.1rem;
 }

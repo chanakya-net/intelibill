@@ -1,6 +1,6 @@
 import { of, Subject, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InventoryService } from '../../inventory/services/inventory.service';
@@ -244,8 +244,11 @@ describe('DiscountsPageComponent', () => {
     fixture.detectChanges();
 
     const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar .p-select-label'),
-      (element) => (element as HTMLElement).textContent?.trim() ?? '',
+      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+      (element) => {
+        const select = element as HTMLSelectElement;
+        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+      },
     );
 
     expect(selectedLabels).toEqual(
@@ -266,8 +269,11 @@ describe('DiscountsPageComponent', () => {
     fixture.detectChanges();
 
     const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar .p-select-label'),
-      (element) => (element as HTMLElement).textContent?.trim() ?? '',
+      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+      (element) => {
+        const select = element as HTMLSelectElement;
+        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+      },
     );
 
     expect(selectedLabels).toEqual(

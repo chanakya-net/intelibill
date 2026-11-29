@@ -1,1002 +1,427 @@
 @if (cartItems.length === 0 && serviceCartItems.length === 0) {
-  <div class="empty-cart text-center py-6 text-slate-400">
-    <i class="pi pi-shopping-cart text-4xl mb-2"></i>
-    <p>{{ 'sales.newSale.emptyCart' | transloco }}</p>
+  <div class="empty-cart ib-empty">
+    <span class="ib-empty__icon" aria-hidden="true">
+      <svg lucideShoppingCart [size]="24" />
+    </span>
+    <p class="ib-empty__desc">{{ 'sales.newSale.emptyCart' | transloco }}</p>
   </div>
 } @else {
-  @if (showGroupedSections && cartItems.length > 0 && serviceCartItems.length > 0) {
+  @let isGrouped = showGroupedSections && cartItems.length > 0 && serviceCartItems.length > 0;
+
+  @if (cartItems.length > 0) {
     <div class="cart-section">
-      <h3 class="cart-section-title">{{ 'sales.newSale.goodsSection' | transloco }}</h3>
-      <p-table
-        [pt]="{
-          tableContainer: {
-            role: 'region',
-            tabindex: 0,
-            'aria-label': ('sales.newSale.cart' | transloco),
-          },
-        }"
-        [value]="cartItems"
-        [rowTrackBy]="trackLine"
-        styleClass="p-datatable-sm cart-table"
+      @if (isGrouped) {
+        <h3 class="cart-section-title">{{ 'sales.newSale.goodsSection' | transloco }}</h3>
+      }
+      <div
+        class="ib-table-wrap p-datatable-table-container"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'sales.newSale.cart' | transloco"
       >
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'inventory.name' | transloco }}</th>
-            <th>{{ 'sales.newSale.qty' | transloco }}</th>
-            <th>{{ 'sales.newSale.total' | transloco }}</th>
-            <th></th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-item>
-          @let advancedLineEditOpen = isLineDiscountEditorOpen(item.clientLineKey);
-          <tr [ngClass]="{ 'highlight-row': highlightedRowKeys.has(item.clientLineKey) }">
-            <td class="cart-item-cell">
-              <div class="cart-item-header">
-                <div class="cart-item-copy">
-                  <div class="cart-item-name">{{ item.itemName }}</div>
-                  <div class="cart-item-meta">
-                    <span>{{ 'sales.newSale.batch' | transloco }}: {{ item.batchNumber }}</span>
-                    @if (item.expiryDate !== undefined) {
-                      <span>{{
-                        item.expiryDate
-                          ? (item.expiryDate | localeBusinessDate)
-                          : ('expiry.undated' | transloco)
-                      }}</span>
-                    }
-                    @if (expiryDecision(item); as decision) {
-                      <span
-                        >{{ expiryStatusKey(decision) | transloco }} ·
-                        {{ 'expiry.available' | transloco }} {{ decision.availableQuantity }} ·
-                        {{ 'expiry.quarantine' | transloco }}
-                        {{ decision.quarantinedQuantity }}</span
-                      >
-                    }
-                    <span class="meta-separator">•</span>
-                    <span>{{ 'sales.newSale.barcode' | transloco }}: {{ item.barcode }}</span>
-                    <span class="meta-separator">•</span>
-                    <span
-                      >{{ 'sales.newSale.price' | transloco }}
-                      {{ getUnitFinalPrice(item) | localeMoney }}</span
-                    >
-                  </div>
-                </div>
-
-                <p-button
-                  class="advanced-toggle"
-                  size="small"
-                  severity="secondary"
-                  [text]="true"
-                  icon="pi pi-sliders-h"
-                  [label]="'sales.newSale.advancedLineEdit' | transloco"
-                  [ariaLabel]="
-                    'sales.newSale.advancedLineEditOf'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  (click)="toggleLineDiscountEditor(item.clientLineKey)"
-                />
-              </div>
-
-              <div class="discount-badges">
-                @if (getPreviewLine(item.clientLineKey); as previewLine) {
-                  @if (previewLine.configuredBatchRulePercentage !== null) {
-                    <p-tag
-                      severity="info"
-                      [value]="
-                        'sales.newSale.discounts.configuredPercent'
-                          | transloco: { percent: previewLine.configuredBatchRulePercentage }
-                      "
-                    />
-                  }
-                }
-
-                @if (item.itemDiscountType !== 0 && item.itemDiscountValue > 0) {
-                  <p-tag
-                    severity="secondary"
-                    [value]="
-                      item.itemDiscountType === 1
-                        ? ('sales.newSale.discounts.instantPercent'
-                          | transloco: { value: item.itemDiscountValue })
-                        : ('sales.newSale.discounts.instantFlat'
-                          | transloco: { value: (item.itemDiscountValue | number: '1.0-2') })
-                    "
-                  />
-                }
-              </div>
-            </td>
-            <td>
-              <div class="qty-controls">
-                <p-button
-                  icon="pi pi-minus"
-                  severity="secondary"
-                  [text]="true"
-                  [ariaLabel]="
-                    'sales.newSale.decreaseQuantity'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  [disabled]="!canDecrease(item)"
-                  (click)="decrease(item)"
-                />
-                <app-quantity-field
-                  [value]="item.quantity"
-                  [scale]="item.quantityScale"
-                  [max]="item.availableQuantity"
-                  [unitLabel]="item.uom"
-                  [inputId]="controlId(item, 'quantity')"
-                  [ariaLabel]="
-                    'sales.newSale.quantityOf'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  (committed)="setQuantity(item.clientLineKey, $event)"
-                />
-                <p-button
-                  icon="pi pi-plus"
-                  severity="secondary"
-                  [text]="true"
-                  [ariaLabel]="
-                    'sales.newSale.increaseQuantity'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  [disabled]="!canIncrease(item)"
-                  (click)="increase(item)"
-                />
-              </div>
-            </td>
-            <td class="font-medium cart-line-total">{{ getLineTotal(item) | localeMoney }}</td>
-            <td>
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [ariaLabel]="
-                  'sales.newSale.removeLine'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextGoods'
-                            | transloco
-                              : {
-                                  item: item.itemName,
-                                  lot: item.batchNumber,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
+        <table class="ib-table cart-table">
+          <thead>
+            <tr>
+              <th>{{ 'inventory.name' | transloco }}</th>
+              <th>{{ 'sales.newSale.qty' | transloco }}</th>
+              <th class="ib-table__num">{{ 'sales.newSale.total' | transloco }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of cartItems; track item.clientLineKey) {
+              @let advancedLineEditOpen = isLineDiscountEditorOpen(item.clientLineKey);
+              @let goodsContext =
+                'sales.newSale.lineContextGoods'
+                  | transloco
+                    : {
+                        item: item.itemName,
+                        lot: item.batchNumber,
+                        line: lineNumber(item),
+                        cart: cartInstance,
+                      };
+              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+                <td class="cart-item-cell">
+                  <div class="cart-item-header">
+                    <div class="cart-item-copy">
+                      <div class="cart-item-name">{{ item.itemName }}</div>
+                      <div class="cart-item-meta">
+                        <span class="cart-batch-badge">
+                          {{ 'sales.newSale.batch' | transloco }}: {{ item.batchNumber }}
+                        </span>
+                        @if (item.expiryDate !== undefined) {
+                          <span class="cart-expiry-badge">
+                            {{
+                              item.expiryDate
+                                ? (item.expiryDate | localeBusinessDate)
+                                : ('expiry.undated' | transloco)
+                            }}
+                          </span>
                         }
-                "
-                (click)="remove(item.clientLineKey)"
-              />
-            </td>
-          </tr>
-          <tr class="advanced-line-edit-row" [hidden]="!advancedLineEditOpen">
-            <td colspan="4">
-              <div class="advanced-line-edit">
-                <div class="line-override">
-                  <label class="text-xs text-slate-500" [for]="controlId(item, 'hsn')">{{
-                    'sales.newSale.hsnCode' | transloco
-                  }}</label>
-                  <input
-                    pInputText
-                    type="text"
-                    [ngModel]="item.hsnCode ?? ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'hsn')"
-                    [attr.aria-label]="
-                      'sales.newSale.hsnCodeOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
-                    "
-                    [attr.aria-invalid]="getCartItemHsnError(item.clientLineKey) ? 'true' : null"
-                    [attr.aria-describedby]="
-                      getCartItemHsnError(item.clientLineKey) ? controlId(item, 'hsn-error') : null
-                    "
-                    (ngModelChange)="emitHsnCode(item.clientLineKey, $event)"
-                  />
-                  @if (getCartItemHsnError(item.clientLineKey)) {
-                    <p class="error-hint" [id]="controlId(item, 'hsn-error')">
-                      {{ getCartItemHsnError(item.clientLineKey) | transloco }}
-                    </p>
-                  }
-                </div>
+                        @if (expiryDecision(item); as decision) {
+                          <span class="cart-expiry-decision ib-num">
+                            {{ expiryStatusKey(decision) | transloco }} ·
+                            {{ 'expiry.available' | transloco }} {{ decision.availableQuantity }} ·
+                            {{ 'expiry.quarantine' | transloco }} {{ decision.quarantinedQuantity }}
+                          </span>
+                        }
+                        <span class="meta-separator" aria-hidden="true">•</span>
+                        <span class="ib-num">
+                          {{ 'sales.newSale.barcode' | transloco }}: {{ item.barcode }}
+                        </span>
+                        <span class="meta-separator" aria-hidden="true">•</span>
+                        <span class="ib-num">
+                          {{ 'sales.newSale.price' | transloco }}
+                          {{ getUnitFinalPrice(item) | localeMoney }}
+                        </span>
+                      </div>
+                    </div>
 
-                <div class="line-override">
-                  <label class="text-xs text-slate-500" [for]="controlId(item, 'tax')">{{
-                    'sales.newSale.taxRatePercent' | transloco
-                  }}</label>
-                  <input
-                    pInputText
-                    type="number"
-                    [ngModel]="item.taxRatePercent"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'tax')"
-                    [attr.aria-label]="
-                      'sales.newSale.taxRatePercentOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
-                    "
-                    [attr.aria-invalid]="getCartItemTaxError(item.clientLineKey) ? 'true' : null"
-                    [attr.aria-describedby]="
-                      getCartItemTaxError(item.clientLineKey) ? controlId(item, 'tax-error') : null
-                    "
-                    (ngModelChange)="emitTaxRate(item.clientLineKey, $event)"
-                    [min]="0"
-                    [max]="100"
-                    step="0.01"
-                  />
-                  @if (getCartItemTaxError(item.clientLineKey)) {
-                    <p class="error-hint" [id]="controlId(item, 'tax-error')">
-                      {{ getCartItemTaxError(item.clientLineKey) | transloco }}
-                    </p>
-                  }
-                </div>
+                    <span class="advanced-toggle">
+                      <button
+                        type="button"
+                        ibButton
+                        variant="ghost"
+                        size="sm"
+                        [attr.aria-label]="
+                          'sales.newSale.advancedLineEditOf' | transloco: { item: goodsContext }
+                        "
+                        (click)="toggleLineDiscountEditor(item.clientLineKey)"
+                      >
+                        <svg lucideSlidersHorizontal [size]="14" aria-hidden="true" />
+                        <span>{{ 'sales.newSale.advancedLineEdit' | transloco }}</span>
+                      </button>
+                    </span>
+                  </div>
 
-                <div class="discount-editor">
-                  <select
-                    [ngModel]="item.itemDiscountType"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="emitDiscountType(item.clientLineKey, $event)"
-                    class="discount-type-select"
-                    [id]="controlId(item, 'discount-type')"
+                  @if (
+                    getPreviewLine(item.clientLineKey)?.configuredBatchRulePercentage !== null ||
+                    (item.itemDiscountType !== 0 && item.itemDiscountValue > 0)
+                  ) {
+                    <div class="discount-badges">
+                      @if (getPreviewLine(item.clientLineKey); as previewLine) {
+                        @if (previewLine.configuredBatchRulePercentage !== null) {
+                          <ib-tag tone="info">
+                            {{
+                              'sales.newSale.discounts.configuredPercent'
+                                | transloco: { percent: previewLine.configuredBatchRulePercentage }
+                            }}
+                          </ib-tag>
+                        }
+                      }
+
+                      @if (item.itemDiscountType !== 0 && item.itemDiscountValue > 0) {
+                        <ib-tag tone="neutral">
+                          {{
+                            item.itemDiscountType === 1
+                              ? ('sales.newSale.discounts.instantPercent'
+                                | transloco: { value: item.itemDiscountValue })
+                              : ('sales.newSale.discounts.instantFlat'
+                                | transloco: { value: (item.itemDiscountValue | number: '1.0-2') })
+                          }}
+                        </ib-tag>
+                      }
+                    </div>
+                  }
+                </td>
+                <td>
+                  <div class="qty-controls">
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="icon"
+                      [attr.aria-label]="
+                        'sales.newSale.decreaseQuantity' | transloco: { item: goodsContext }
+                      "
+                      [disabled]="!canDecrease(item)"
+                      (click)="decrease(item)"
+                    >
+                      <svg lucideMinus [size]="15" aria-hidden="true" />
+                    </button>
+                    <app-quantity-field
+                      [value]="item.quantity"
+                      [scale]="item.quantityScale"
+                      [max]="item.availableQuantity"
+                      [unitLabel]="item.uom"
+                      [inputId]="controlId(item, 'quantity')"
+                      [ariaLabel]="'sales.newSale.quantityOf' | transloco: { item: goodsContext }"
+                      (committed)="setQuantity(item.clientLineKey, $event)"
+                    />
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="icon"
+                      [attr.aria-label]="
+                        'sales.newSale.increaseQuantity' | transloco: { item: goodsContext }
+                      "
+                      [disabled]="!canIncrease(item)"
+                      (click)="increase(item)"
+                    >
+                      <svg lucidePlus [size]="15" aria-hidden="true" />
+                    </button>
+                  </div>
+                </td>
+                <td class="cart-line-total ib-table__num ib-num">
+                  {{ getLineTotal(item) | localeMoney }}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    ibButton
+                    variant="ghost"
+                    size="icon"
+                    class="cart-remove-btn"
                     [attr.aria-label]="
-                      'sales.newSale.discounts.typeOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
+                      'sales.newSale.removeLine' | transloco: { item: goodsContext }
                     "
-                    [attr.aria-describedby]="
-                      getCartItemDiscountError(item.clientLineKey)
-                        ? controlId(item, 'discount-error')
-                        : null
-                    "
+                    (click)="remove(item.clientLineKey)"
                   >
-                    @for (opt of instantDiscountTypeOptions; track opt.value) {
-                      <option [ngValue]="opt.value">{{ opt.labelKey | transloco }}</option>
+                    <svg lucideTrash [size]="16" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+              <tr class="advanced-line-edit-row" [hidden]="!advancedLineEditOpen">
+                <td colspan="4">
+                  <div class="advanced-line-edit">
+                    <div class="line-override">
+                      <label class="ib-label" [for]="controlId(item, 'hsn')">
+                        {{ 'sales.newSale.hsnCode' | transloco }}
+                      </label>
+                      <input
+                        class="ib-input"
+                        type="text"
+                        [ngModel]="item.hsnCode ?? ''"
+                        [ngModelOptions]="{ standalone: true }"
+                        [id]="controlId(item, 'hsn')"
+                        [attr.aria-label]="
+                          'sales.newSale.hsnCodeOf' | transloco: { item: goodsContext }
+                        "
+                        [attr.aria-invalid]="
+                          getCartItemHsnError(item.clientLineKey) ? 'true' : null
+                        "
+                        [attr.aria-describedby]="
+                          getCartItemHsnError(item.clientLineKey)
+                            ? controlId(item, 'hsn-error')
+                            : null
+                        "
+                        (ngModelChange)="emitHsnCode(item.clientLineKey, $event)"
+                      />
+                      @if (getCartItemHsnError(item.clientLineKey)) {
+                        <p class="error-hint" [id]="controlId(item, 'hsn-error')">
+                          {{ getCartItemHsnError(item.clientLineKey) | transloco }}
+                        </p>
+                      }
+                    </div>
+
+                    <div class="line-override">
+                      <label class="ib-label" [for]="controlId(item, 'tax')">
+                        {{ 'sales.newSale.taxRatePercent' | transloco }}
+                      </label>
+                      <input
+                        class="ib-input ib-num"
+                        type="number"
+                        [ngModel]="item.taxRatePercent"
+                        [ngModelOptions]="{ standalone: true }"
+                        [id]="controlId(item, 'tax')"
+                        [attr.aria-label]="
+                          'sales.newSale.taxRatePercentOf' | transloco: { item: goodsContext }
+                        "
+                        [attr.aria-invalid]="
+                          getCartItemTaxError(item.clientLineKey) ? 'true' : null
+                        "
+                        [attr.aria-describedby]="
+                          getCartItemTaxError(item.clientLineKey)
+                            ? controlId(item, 'tax-error')
+                            : null
+                        "
+                        (ngModelChange)="emitTaxRate(item.clientLineKey, $event)"
+                        [min]="0"
+                        [max]="100"
+                        step="0.01"
+                      />
+                      @if (getCartItemTaxError(item.clientLineKey)) {
+                        <p class="error-hint" [id]="controlId(item, 'tax-error')">
+                          {{ getCartItemTaxError(item.clientLineKey) | transloco }}
+                        </p>
+                      }
+                    </div>
+
+                    <div class="discount-editor">
+                      <select
+                        [ngModel]="item.itemDiscountType"
+                        [ngModelOptions]="{ standalone: true }"
+                        (ngModelChange)="emitDiscountType(item.clientLineKey, $event)"
+                        class="ib-select discount-type-select"
+                        [id]="controlId(item, 'discount-type')"
+                        [attr.aria-label]="
+                          'sales.newSale.discounts.typeOf' | transloco: { item: goodsContext }
+                        "
+                        [attr.aria-describedby]="
+                          getCartItemDiscountError(item.clientLineKey)
+                            ? controlId(item, 'discount-error')
+                            : null
+                        "
+                      >
+                        @for (opt of instantDiscountTypeOptions; track opt.value) {
+                          <option [ngValue]="opt.value">{{ opt.labelKey | transloco }}</option>
+                        }
+                      </select>
+
+                      <input
+                        class="ib-input ib-num"
+                        type="number"
+                        [ngModel]="item.itemDiscountValue"
+                        [ngModelOptions]="{ standalone: true }"
+                        [id]="controlId(item, 'discount-value')"
+                        [attr.aria-label]="
+                          'sales.newSale.discounts.valueOf' | transloco: { item: goodsContext }
+                        "
+                        [attr.aria-invalid]="
+                          getCartItemDiscountError(item.clientLineKey) ? 'true' : null
+                        "
+                        [attr.aria-describedby]="
+                          getCartItemDiscountError(item.clientLineKey)
+                            ? controlId(item, 'discount-error')
+                            : null
+                        "
+                        (ngModelChange)="emitDiscountValue(item.clientLineKey, $event)"
+                        [min]="0"
+                        [placeholder]="'sales.newSale.discounts.value' | transloco"
+                        step="0.01"
+                      />
+                      <span class="discount-unit">{{ item.itemDiscountType === 1 ? '%' : '₹' }}</span>
+                    </div>
+
+                    @if (getCartItemDiscountError(item.clientLineKey)) {
+                      <p class="error-hint" [id]="controlId(item, 'discount-error')">
+                        {{ getCartItemDiscountError(item.clientLineKey) | transloco }}
+                      </p>
                     }
-                  </select>
-
-                  <input
-                    pInputText
-                    type="number"
-                    [ngModel]="item.itemDiscountValue"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'discount-value')"
-                    [attr.aria-label]="
-                      'sales.newSale.discounts.valueOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
-                    "
-                    [attr.aria-invalid]="
-                      getCartItemDiscountError(item.clientLineKey) ? 'true' : null
-                    "
-                    [attr.aria-describedby]="
-                      getCartItemDiscountError(item.clientLineKey)
-                        ? controlId(item, 'discount-error')
-                        : null
-                    "
-                    (ngModelChange)="emitDiscountValue(item.clientLineKey, $event)"
-                    [min]="0"
-                    [placeholder]="'sales.newSale.discounts.value' | transloco"
-                    step="0.01"
-                  />
-                  <span class="discount-unit">{{ item.itemDiscountType === 1 ? '%' : '₹' }}</span>
-                </div>
-
-                @if (getCartItemDiscountError(item.clientLineKey)) {
-                  <p class="error-hint" [id]="controlId(item, 'discount-error')">
-                    {{ getCartItemDiscountError(item.clientLineKey) | transloco }}
-                  </p>
-                }
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+          @if (!isGrouped && serviceCartItems.length === 0) {
+            <tfoot>
+              <tr class="cart-total-row">
+                <td colspan="2" class="cart-total-label">
+                  {{ 'sales.newSale.total' | transloco }}
+                </td>
+                <td class="cart-total-value ib-table__num ib-num">
+                  {{ totalAmount | localeMoney }}
+                </td>
+                <td></td>
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
     </div>
+  }
 
+  @if (serviceCartItems.length > 0 && (showGroupedSections || cartItems.length === 0)) {
     <div class="cart-section">
-      <h3 class="cart-section-title">{{ 'sales.newSale.servicesSection' | transloco }}</h3>
-      <p-table
-        [pt]="{
-          tableContainer: {
-            role: 'region',
-            tabindex: 0,
-            'aria-label': ('sales.newSale.cart' | transloco),
-          },
-        }"
-        [value]="serviceCartItems"
-        [rowTrackBy]="trackLine"
-        styleClass="p-datatable-sm cart-table"
+      @if (isGrouped) {
+        <h3 class="cart-section-title">{{ 'sales.newSale.servicesSection' | transloco }}</h3>
+      }
+      <div
+        class="ib-table-wrap p-datatable-table-container"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'sales.newSale.cart' | transloco"
       >
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'inventory.name' | transloco }}</th>
-            <th>{{ 'sales.newSale.qty' | transloco }}</th>
-            <th>{{ 'sales.newSale.price' | transloco }}</th>
-            <th>{{ 'sales.newSale.total' | transloco }}</th>
-            <th></th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-item>
-          <tr [ngClass]="{ 'highlight-row': highlightedRowKeys.has(item.clientLineKey) }">
-            <td class="cart-item-cell">
-              <div class="cart-item-header">
-                <div class="cart-item-copy">
-                  <div class="cart-item-name">{{ item.serviceName }}</div>
-                  <div class="cart-item-meta">
-                    <span>{{ item.serviceCode }}</span>
+        <table class="ib-table cart-table">
+          <thead>
+            <tr>
+              <th>{{ 'inventory.name' | transloco }}</th>
+              <th>{{ 'sales.newSale.qty' | transloco }}</th>
+              <th>{{ 'sales.newSale.price' | transloco }}</th>
+              <th class="ib-table__num">{{ 'sales.newSale.total' | transloco }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of serviceCartItems; track item.clientLineKey) {
+              @let serviceContext =
+                'sales.newSale.lineContextService'
+                  | transloco
+                    : {
+                        item: item.serviceName,
+                        line: lineNumber(item),
+                        cart: cartInstance,
+                      };
+              <tr [class.highlight-row]="highlightedRowKeys.has(item.clientLineKey)">
+                <td class="cart-item-cell">
+                  <div class="cart-item-header">
+                    <div class="cart-item-copy">
+                      <div class="cart-item-name">{{ item.serviceName }}</div>
+                      <div class="cart-item-meta">
+                        <span class="cart-batch-badge">{{ item.serviceCode }}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </td>
-            <td>
-              <app-quantity-field
-                [value]="item.quantity"
-                [scale]="0"
-                [inputId]="controlId(item, 'quantity')"
-                [ariaLabel]="
-                  'sales.newSale.quantityOf'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (committed)="setQuantity(item.clientLineKey, $event)"
-              />
-            </td>
-            <td>
-              <input
-                pInputText
-                type="number"
-                [ngModel]="item.unitPrice"
-                [ngModelOptions]="{ standalone: true }"
-                [id]="controlId(item, 'price')"
-                [attr.aria-label]="
-                  'sales.newSale.servicePriceOf'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (ngModelChange)="emitServiceUnitPrice(item.clientLineKey, $event)"
-                [min]="0"
-                step="0.01"
-              />
-            </td>
-            <td class="font-medium cart-line-total">
-              {{ getServiceLineTotal(item) | localeMoney }}
-            </td>
-            <td>
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [ariaLabel]="
-                  'sales.newSale.removeLine'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (click)="remove(item.clientLineKey)"
-              />
-            </td>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="footer">
-          <tr>
-            <td colspan="3" class="text-right font-bold">
-              {{ 'sales.newSale.total' | transloco }}
-            </td>
-            <td class="font-bold text-orange-600">{{ totalAmount | localeMoney }}</td>
-            <td></td>
-          </tr>
-        </ng-template>
-      </p-table>
-    </div>
-  } @else {
-    @if (cartItems.length > 0) {
-      <p-table
-        [pt]="{
-          tableContainer: {
-            role: 'region',
-            tabindex: 0,
-            'aria-label': ('sales.newSale.cart' | transloco),
-          },
-        }"
-        [value]="cartItems"
-        [rowTrackBy]="trackLine"
-        styleClass="p-datatable-sm cart-table"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'inventory.name' | transloco }}</th>
-            <th>{{ 'sales.newSale.qty' | transloco }}</th>
-            <th>{{ 'sales.newSale.total' | transloco }}</th>
-            <th></th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-item>
-          @let advancedLineEditOpen = isLineDiscountEditorOpen(item.clientLineKey);
-          <tr [ngClass]="{ 'highlight-row': highlightedRowKeys.has(item.clientLineKey) }">
-            <td class="cart-item-cell">
-              <div class="cart-item-header">
-                <div class="cart-item-copy">
-                  <div class="cart-item-name">{{ item.itemName }}</div>
-                  <div class="cart-item-meta">
-                    <span>{{ 'sales.newSale.batch' | transloco }}: {{ item.batchNumber }}</span>
-                    @if (item.expiryDate !== undefined) {
-                      <span>{{
-                        item.expiryDate
-                          ? (item.expiryDate | localeBusinessDate)
-                          : ('expiry.undated' | transloco)
-                      }}</span>
-                    }
-                    @if (expiryDecision(item); as decision) {
-                      <span
-                        >{{ expiryStatusKey(decision) | transloco }} ·
-                        {{ 'expiry.available' | transloco }} {{ decision.availableQuantity }} ·
-                        {{ 'expiry.quarantine' | transloco }}
-                        {{ decision.quarantinedQuantity }}</span
-                      >
-                    }
-                    <span class="meta-separator">•</span>
-                    <span>{{ 'sales.newSale.barcode' | transloco }}: {{ item.barcode }}</span>
-                    <span class="meta-separator">•</span>
-                    <span
-                      >{{ 'sales.newSale.price' | transloco }}
-                      {{ getUnitFinalPrice(item) | localeMoney }}</span
-                    >
-                  </div>
-                </div>
-
-                <p-button
-                  class="advanced-toggle"
-                  size="small"
-                  severity="secondary"
-                  [text]="true"
-                  icon="pi pi-sliders-h"
-                  [label]="'sales.newSale.advancedLineEdit' | transloco"
-                  [ariaLabel]="
-                    'sales.newSale.advancedLineEditOf'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  (click)="toggleLineDiscountEditor(item.clientLineKey)"
-                />
-              </div>
-
-              <div class="discount-badges">
-                @if (getPreviewLine(item.clientLineKey); as previewLine) {
-                  @if (previewLine.configuredBatchRulePercentage !== null) {
-                    <p-tag
-                      severity="info"
-                      [value]="
-                        'sales.newSale.discounts.configuredPercent'
-                          | transloco: { percent: previewLine.configuredBatchRulePercentage }
-                      "
-                    />
-                  }
-                }
-
-                @if (item.itemDiscountType !== 0 && item.itemDiscountValue > 0) {
-                  <p-tag
-                    severity="secondary"
-                    [value]="
-                      item.itemDiscountType === 1
-                        ? ('sales.newSale.discounts.instantPercent'
-                          | transloco: { value: item.itemDiscountValue })
-                        : ('sales.newSale.discounts.instantFlat'
-                          | transloco: { value: (item.itemDiscountValue | number: '1.0-2') })
-                    "
+                </td>
+                <td>
+                  <app-quantity-field
+                    [value]="item.quantity"
+                    [scale]="0"
+                    [inputId]="controlId(item, 'quantity')"
+                    [ariaLabel]="'sales.newSale.quantityOf' | transloco: { item: serviceContext }"
+                    (committed)="setQuantity(item.clientLineKey, $event)"
                   />
-                }
-              </div>
-            </td>
-            <td>
-              <div class="qty-controls">
-                <p-button
-                  icon="pi pi-minus"
-                  severity="secondary"
-                  [text]="true"
-                  [ariaLabel]="
-                    'sales.newSale.decreaseQuantity'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  [disabled]="!canDecrease(item)"
-                  (click)="decrease(item)"
-                />
-                <app-quantity-field
-                  [value]="item.quantity"
-                  [scale]="item.quantityScale"
-                  [max]="item.availableQuantity"
-                  [unitLabel]="item.uom"
-                  [inputId]="controlId(item, 'quantity')"
-                  [ariaLabel]="
-                    'sales.newSale.quantityOf'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  (committed)="setQuantity(item.clientLineKey, $event)"
-                />
-                <p-button
-                  icon="pi pi-plus"
-                  severity="secondary"
-                  [text]="true"
-                  [ariaLabel]="
-                    'sales.newSale.increaseQuantity'
-                      | transloco
-                        : {
-                            item:
-                              ('sales.newSale.lineContextGoods'
-                              | transloco
-                                : {
-                                    item: item.itemName,
-                                    lot: item.batchNumber,
-                                    line: lineNumber(item),
-                                    cart: cartInstance,
-                                  }),
-                          }
-                  "
-                  [disabled]="!canIncrease(item)"
-                  (click)="increase(item)"
-                />
-              </div>
-            </td>
-            <td class="font-medium cart-line-total">{{ getLineTotal(item) | localeMoney }}</td>
-            <td>
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [ariaLabel]="
-                  'sales.newSale.removeLine'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextGoods'
-                            | transloco
-                              : {
-                                  item: item.itemName,
-                                  lot: item.batchNumber,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (click)="remove(item.clientLineKey)"
-              />
-            </td>
-          </tr>
-          <tr class="advanced-line-edit-row" [hidden]="!advancedLineEditOpen">
-            <td colspan="4">
-              <div class="advanced-line-edit">
-                <div class="line-override">
-                  <label class="text-xs text-slate-500" [for]="controlId(item, 'hsn')">{{
-                    'sales.newSale.hsnCode' | transloco
-                  }}</label>
+                </td>
+                <td>
                   <input
-                    pInputText
-                    type="text"
-                    [ngModel]="item.hsnCode ?? ''"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'hsn')"
-                    [attr.aria-label]="
-                      'sales.newSale.hsnCodeOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
-                    "
-                    [attr.aria-invalid]="getCartItemHsnError(item.clientLineKey) ? 'true' : null"
-                    [attr.aria-describedby]="
-                      getCartItemHsnError(item.clientLineKey) ? controlId(item, 'hsn-error') : null
-                    "
-                    (ngModelChange)="emitHsnCode(item.clientLineKey, $event)"
-                  />
-                  @if (getCartItemHsnError(item.clientLineKey)) {
-                    <p class="error-hint" [id]="controlId(item, 'hsn-error')">
-                      {{ getCartItemHsnError(item.clientLineKey) | transloco }}
-                    </p>
-                  }
-                </div>
-
-                <div class="line-override">
-                  <label class="text-xs text-slate-500" [for]="controlId(item, 'tax')">{{
-                    'sales.newSale.taxRatePercent' | transloco
-                  }}</label>
-                  <input
-                    pInputText
+                    class="ib-input ib-num cart-service-price"
                     type="number"
-                    [ngModel]="item.taxRatePercent"
+                    [ngModel]="item.unitPrice"
                     [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'tax')"
+                    [id]="controlId(item, 'price')"
                     [attr.aria-label]="
-                      'sales.newSale.taxRatePercentOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
+                      'sales.newSale.servicePriceOf' | transloco: { item: serviceContext }
                     "
-                    [attr.aria-invalid]="getCartItemTaxError(item.clientLineKey) ? 'true' : null"
-                    [attr.aria-describedby]="
-                      getCartItemTaxError(item.clientLineKey) ? controlId(item, 'tax-error') : null
-                    "
-                    (ngModelChange)="emitTaxRate(item.clientLineKey, $event)"
+                    (ngModelChange)="emitServiceUnitPrice(item.clientLineKey, $event)"
                     [min]="0"
-                    [max]="100"
                     step="0.01"
                   />
-                  @if (getCartItemTaxError(item.clientLineKey)) {
-                    <p class="error-hint" [id]="controlId(item, 'tax-error')">
-                      {{ getCartItemTaxError(item.clientLineKey) | transloco }}
-                    </p>
-                  }
-                </div>
-
-                <div class="discount-editor">
-                  <select
-                    [ngModel]="item.itemDiscountType"
-                    [ngModelOptions]="{ standalone: true }"
-                    (ngModelChange)="emitDiscountType(item.clientLineKey, $event)"
-                    class="discount-type-select"
-                    [id]="controlId(item, 'discount-type')"
+                </td>
+                <td class="cart-line-total ib-table__num ib-num">
+                  {{ getServiceLineTotal(item) | localeMoney }}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    ibButton
+                    variant="ghost"
+                    size="icon"
+                    class="cart-remove-btn"
                     [attr.aria-label]="
-                      'sales.newSale.discounts.typeOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
+                      'sales.newSale.removeLine' | transloco: { item: serviceContext }
                     "
-                    [attr.aria-describedby]="
-                      getCartItemDiscountError(item.clientLineKey)
-                        ? controlId(item, 'discount-error')
-                        : null
-                    "
+                    (click)="remove(item.clientLineKey)"
                   >
-                    @for (opt of instantDiscountTypeOptions; track opt.value) {
-                      <option [ngValue]="opt.value">{{ opt.labelKey | transloco }}</option>
-                    }
-                  </select>
-
-                  <input
-                    pInputText
-                    type="number"
-                    [ngModel]="item.itemDiscountValue"
-                    [ngModelOptions]="{ standalone: true }"
-                    [id]="controlId(item, 'discount-value')"
-                    [attr.aria-label]="
-                      'sales.newSale.discounts.valueOf'
-                        | transloco
-                          : {
-                              item:
-                                ('sales.newSale.lineContextGoods'
-                                | transloco
-                                  : {
-                                      item: item.itemName,
-                                      lot: item.batchNumber,
-                                      line: lineNumber(item),
-                                      cart: cartInstance,
-                                    }),
-                            }
-                    "
-                    [attr.aria-invalid]="
-                      getCartItemDiscountError(item.clientLineKey) ? 'true' : null
-                    "
-                    [attr.aria-describedby]="
-                      getCartItemDiscountError(item.clientLineKey)
-                        ? controlId(item, 'discount-error')
-                        : null
-                    "
-                    (ngModelChange)="emitDiscountValue(item.clientLineKey, $event)"
-                    [min]="0"
-                    [placeholder]="'sales.newSale.discounts.value' | transloco"
-                    step="0.01"
-                  />
-                  <span class="discount-unit">{{ item.itemDiscountType === 1 ? '%' : '₹' }}</span>
-                </div>
-
-                @if (getCartItemDiscountError(item.clientLineKey)) {
-                  <p class="error-hint" [id]="controlId(item, 'discount-error')">
-                    {{ getCartItemDiscountError(item.clientLineKey) | transloco }}
-                  </p>
-                }
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="footer">
-          <tr>
-            <td colspan="2" class="text-right font-bold">
-              {{ 'sales.newSale.total' | transloco }}
-            </td>
-            <td class="font-bold text-orange-600">{{ totalAmount | localeMoney }}</td>
-            <td></td>
-          </tr>
-        </ng-template>
-      </p-table>
-    } @else {
-      <p-table
-        [pt]="{
-          tableContainer: {
-            role: 'region',
-            tabindex: 0,
-            'aria-label': ('sales.newSale.cart' | transloco),
-          },
-        }"
-        [value]="serviceCartItems"
-        [rowTrackBy]="trackLine"
-        styleClass="p-datatable-sm cart-table"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'inventory.name' | transloco }}</th>
-            <th>{{ 'sales.newSale.qty' | transloco }}</th>
-            <th>{{ 'sales.newSale.price' | transloco }}</th>
-            <th>{{ 'sales.newSale.total' | transloco }}</th>
-            <th></th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-item>
-          <tr>
-            <td class="cart-item-cell">
-              <div class="cart-item-header">
-                <div class="cart-item-copy">
-                  <div class="cart-item-name">{{ item.serviceName }}</div>
-                  <div class="cart-item-meta">
-                    <span>{{ item.serviceCode }}</span>
-                  </div>
-                </div>
-              </div>
-            </td>
-            <td>
-              <app-quantity-field
-                [value]="item.quantity"
-                [scale]="0"
-                [inputId]="controlId(item, 'quantity')"
-                [ariaLabel]="
-                  'sales.newSale.quantityOf'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (committed)="setQuantity(item.clientLineKey, $event)"
-              />
-            </td>
-            <td>
-              <input
-                pInputText
-                type="number"
-                [ngModel]="item.unitPrice"
-                [ngModelOptions]="{ standalone: true }"
-                [id]="controlId(item, 'price')"
-                [attr.aria-label]="
-                  'sales.newSale.servicePriceOf'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (ngModelChange)="emitServiceUnitPrice(item.clientLineKey, $event)"
-                [min]="0"
-                step="0.01"
-              />
-            </td>
-            <td class="font-medium cart-line-total">
-              {{ getServiceLineTotal(item) | localeMoney }}
-            </td>
-            <td>
-              <p-button
-                icon="pi pi-trash"
-                severity="danger"
-                [text]="true"
-                [ariaLabel]="
-                  'sales.newSale.removeLine'
-                    | transloco
-                      : {
-                          item:
-                            ('sales.newSale.lineContextService'
-                            | transloco
-                              : {
-                                  item: item.serviceName,
-                                  line: lineNumber(item),
-                                  cart: cartInstance,
-                                }),
-                        }
-                "
-                (click)="remove(item.clientLineKey)"
-              />
-            </td>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="footer">
-          <tr>
-            <td colspan="3" class="text-right font-bold">
-              {{ 'sales.newSale.total' | transloco }}
-            </td>
-            <td class="font-bold text-orange-600">{{ totalAmount | localeMoney }}</td>
-            <td></td>
-          </tr>
-        </ng-template>
-      </p-table>
-    }
+                    <svg lucideTrash [size]="16" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="cart-total-row">
+              <td colspan="3" class="cart-total-label">
+                {{ 'sales.newSale.total' | transloco }}
+              </td>
+              <td class="cart-total-value ib-table__num ib-num">
+                {{ totalAmount | localeMoney }}
+              </td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
   }
 }

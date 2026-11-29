@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import type { Observable, Subscription } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { basisLabels, formatIstExact, stateLabels } from './account-status-api.service';
@@ -20,7 +20,7 @@ type Phase = 'edit' | 'previewing' | 'sending' | 'unknown' | 'done';
  */
 @Component({
   selector: 'adm-complimentary-grant',
-  imports: [ButtonDirective],
+  imports: [IbButtonDirective],
   templateUrl: './complimentary-grant.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

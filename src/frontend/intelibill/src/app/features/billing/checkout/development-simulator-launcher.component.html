@@ -1,0 +1,65 @@
+<section class="ib-panel" data-testid="payment-simulator" aria-labelledby="payment-simulator-heading">
+  <h3 id="payment-simulator-heading" class="ib-panel__title">
+    {{ 'billing.checkout.payment.simulator.title' | transloco }}
+  </h3>
+  <p class="billing-muted" data-testid="payment-simulator-notice">
+    {{ 'billing.checkout.payment.simulator.notice' | transloco }}
+  </p>
+  <div class="billing-actions">
+    <button
+      ibButton
+      variant="primary"
+      size="sm"
+      type="button"
+      data-testid="payment-simulator-capture"
+      [disabled]="busy()"
+      (click)="simulate.emit('Captured')"
+    >
+      {{ 'billing.checkout.payment.simulator.capture' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="payment-simulator-return"
+      [disabled]="busy()"
+      (click)="returnWithoutCapture.emit()"
+    >
+      {{ 'billing.checkout.payment.simulator.return' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="payment-simulator-timeout"
+      [disabled]="busy()"
+      (click)="simulate.emit('Timeout')"
+    >
+      {{ 'billing.checkout.payment.simulator.timeout' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="payment-simulator-delayed"
+      [disabled]="busy()"
+      (click)="simulate.emit('Delayed')"
+    >
+      {{ 'billing.checkout.payment.simulator.delayed' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="danger-soft"
+      size="sm"
+      type="button"
+      data-testid="payment-simulator-failed"
+      [disabled]="busy()"
+      (click)="simulate.emit('Failed')"
+    >
+      {{ 'billing.checkout.payment.simulator.failed' | transloco }}
+    </button>
+  </div>
+</section>

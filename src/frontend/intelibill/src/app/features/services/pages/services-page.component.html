@@ -1,102 +1,89 @@
 <section class="services-page">
-  <header class="services-header">
-    <div>
-      <p class="ib-eyebrow ib-eyebrow--large">{{ 'services.directory' | transloco }}</p>
-      <h1 class="ib-page-title">{{ 'services.title' | transloco }}</h1>
-      <p class="ib-subtitle">{{ 'services.subtitle' | transloco }}</p>
-    </div>
-
-    @if (canManageServices()) {
+  <ib-page-header
+    [eyebrow]="'services.directory' | transloco"
+    [title]="'services.title' | transloco"
+    [subtitle]="'services.subtitle' | transloco"
+  >
+    <div ibHeaderActions class="services-header__actions">
       <button
-        pButton
         type="button"
-        [label]="'services.addService' | transloco"
-        icon="pi pi-plus"
-        [disabled]="!!definitionAccess.blockingMessage()"
-        (click)="onOpenAddService()"
-      ></button>
-    }
-  </header>
+        ibButton
+        variant="secondary"
+        size="sm"
+        [disabled]="isLoading()"
+        (click)="loadServices()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+
+      @if (canManageServices()) {
+        <button
+          type="button"
+          ibButton
+          variant="primary"
+          [disabled]="!!definitionAccess.blockingMessage()"
+          (click)="onOpenAddService()"
+        >
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+          <span>{{ 'services.addService' | transloco }}</span>
+          <ib-kbd keys="N" />
+        </button>
+      }
+    </div>
+  </ib-page-header>
 
   @if (canManageServices() && !showAddOverlay()) {
     <app-definition-access-notice />
   }
 
   @if (loadErrorMessage()) {
-    <p class="error" role="alert">{{ loadErrorMessage() | transloco }}</p>
+    <ib-error-banner
+      [message]="loadErrorMessage() | transloco"
+      [retryLabel]="'sales.offlineReconciliation.refresh' | transloco"
+      (retry)="loadServices()"
+    />
   } @else {
     @if (actionErrorMessage()) {
-      <p class="error" role="alert">{{ actionErrorMessage() | transloco }}</p>
+      <ib-error-banner [message]="actionErrorMessage() | transloco" />
     }
-    <div class="summary-cards-container">
-      <div class="summary-card total">
-        <div class="summary-card-icon"><i class="pi pi-list"></i></div>
-        <div class="summary-card-content">
-          <span class="summary-card-label">{{ 'services.totalServices' | transloco }}</span>
-          <span class="summary-card-value">{{ summary().totalServices }}</span>
-        </div>
-      </div>
 
-      <div class="summary-card active">
-        <div class="summary-card-icon"><i class="pi pi-check-circle"></i></div>
-        <div class="summary-card-content">
-          <span class="summary-card-label">{{ 'services.activeServices' | transloco }}</span>
-          <span class="summary-card-value">{{ summary().activeServices }}</span>
-        </div>
-      </div>
+    <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'services.title' | transloco" />
 
-      <div class="summary-card inactive">
-        <div class="summary-card-icon"><i class="pi pi-ban"></i></div>
-        <div class="summary-card-content">
-          <span class="summary-card-label">{{ 'services.inactiveServices' | transloco }}</span>
-          <span class="summary-card-value">{{ summary().inactiveServices }}</span>
-        </div>
-      </div>
-
-      <div class="summary-card value">
-        <div class="summary-card-icon"><i class="pi pi-indian-rupee"></i></div>
-        <div class="summary-card-content">
-          <span class="summary-card-label">{{ 'services.totalValue' | transloco }}</span>
-          <span class="summary-card-value"
-            >{{ 'common.currencySymbol' | transloco
-            }}{{ summary().totalValue | number: '1.2-2' }}</span
-          >
-        </div>
-      </div>
-    </div>
-
-    <div class="services-panel">
-      <div class="filters">
-        <p-iconfield iconPosition="left" class="search-field">
-          <p-inputicon>
-            <i class="pi pi-search"></i>
-          </p-inputicon>
+    <ib-card>
+      <div class="ib-filter-bar services-filters">
+        <div class="services-search">
+          <svg lucideSearch [size]="16" class="services-search__icon" aria-hidden="true" />
           <input
-            pInputText
+            #searchInput
             type="text"
+            class="ib-input services-search__input"
             [value]="searchValue()"
-            (input)="onSearchChange($any($event.target).value)"
+            (input)="onSearchInput($event)"
             [placeholder]="'services.searchPlaceholder' | transloco"
           />
-        </p-iconfield>
+          <ib-kbd keys="/" class="services-search__kbd" />
+        </div>
 
-        <p-select
-          inputId="services-status-filter"
-          [options]="statusOptions()"
-          optionLabel="label"
-          optionValue="value"
+        <select
+          id="services-status-filter"
+          class="ib-select services-status-select"
           [ngModel]="statusFilter()"
           (ngModelChange)="onStatusFilterChange($event)"
           [ngModelOptions]="{ standalone: true }"
-          [ariaLabel]="'services.status' | transloco"
-          appendTo="body"
-        />
+          [attr.aria-label]="'services.status' | transloco"
+        >
+          @for (option of statusOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
       </div>
 
       @if (isLoading()) {
-        <div class="loading-state">
+        <div class="loading-state" aria-busy="true">
           @for (i of [1, 2, 3, 4]; track i) {
-            <p-skeleton height="3rem"></p-skeleton>
+            <span class="ib-skeleton loading-row"></span>
           }
         </div>
       } @else {
@@ -114,7 +101,7 @@
           (pageChange)="onTablePageChange($event)"
         />
       }
-    </div>
+    </ib-card>
   }
 
   @if (showAddOverlay()) {

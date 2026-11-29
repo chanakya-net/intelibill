@@ -1,18 +1,21 @@
 import { Location } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
+import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowRight, LucideCircleCheck, LucideMail, LucideShieldCheck } from '@lucide/angular';
 import { catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
-  clearPendingInvitation,
   PendingInvitation,
+  clearPendingInvitation,
   readPendingInvitation,
   storePendingInvitation,
 } from '../../../core/auth/pending-invitation';
+import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 import { Membership, UserAccountService } from '../services/user-account.service';
 
 /**
@@ -25,7 +28,18 @@ import { Membership, UserAccountService } from '../services/user-account.service
 @Component({
   selector: 'app-accept-invitation-page',
   standalone: true,
-  imports: [RouterLink, TranslocoPipe, ButtonModule],
+  imports: [
+    AuthKitStylesComponent,
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbThemeToggleComponent,
+    LucideArrowRight,
+    LucideCircleCheck,
+    LucideMail,
+    LucideShieldCheck,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accept-invitation-page.component.html',
   styleUrl: './accept-invitation-page.component.scss',
 })
@@ -34,6 +48,7 @@ export class AcceptInvitationPageComponent implements OnInit {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly users = inject(UserAccountService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
 
   private invitationId: string | null = null;
@@ -67,27 +82,6 @@ export class AcceptInvitationPageComponent implements OnInit {
     this.ready.set(true);
   }
 
-  private readLink(fragment: string | null): PendingInvitation | null {
-    if (!fragment) {
-      return null;
-    }
-
-    const params = new URLSearchParams(fragment);
-    const invitationId = params.get('invitationId');
-    const token = params.get('token');
-
-    if (
-      params.getAll('invitationId').length !== 1 ||
-      params.getAll('token').length !== 1 ||
-      !invitationId ||
-      !token
-    ) {
-      return null;
-    }
-
-    return { invitationId, token };
-  }
-
   onAccept(): void {
     if (this.busy() || !this.invitationId || !this.token) {
       return;
@@ -109,6 +103,7 @@ export class AcceptInvitationPageComponent implements OnInit {
           ),
         ),
         finalize(() => this.busy.set(false)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (membership) => {
@@ -119,13 +114,35 @@ export class AcceptInvitationPageComponent implements OnInit {
           this.ready.set(false);
           clearPendingInvitation();
         },
-        error: (response: { error?: ApiErrorPayload }) =>
-          this.error.set(acceptInvitationError(response.error)),
+        error: (response: { error?: ApiErrorPayload }) => {
+          this.error.set(acceptInvitationError(response.error));
+        },
       });
   }
 
   onContinue(): void {
     void this.router.navigate(['/']);
+  }
+
+  private readLink(fragment: string | null): PendingInvitation | null {
+    if (!fragment) {
+      return null;
+    }
+
+    const params = new URLSearchParams(fragment);
+    const invitationId = params.get('invitationId');
+    const token = params.get('token');
+
+    if (
+      params.getAll('invitationId').length !== 1 ||
+      params.getAll('token').length !== 1 ||
+      !invitationId ||
+      !token
+    ) {
+      return null;
+    }
+
+    return { invitationId, token };
   }
 }
 

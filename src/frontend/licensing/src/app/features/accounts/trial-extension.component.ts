@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import type { Observable, Subscription } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatIstExact, type AccountTerm } from './account-status-api.service';
@@ -12,25 +12,9 @@ type Phase = 'loading' | 'edit' | 'previewing' | 'sending' | 'unknown' | 'done' 
 
 @Component({
   selector: 'adm-trial-extension',
-  imports: [ButtonDirective],
+  imports: [IbButtonDirective],
   templateUrl: './trial-extension.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
-  styles: `
-    .acknowledgement {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .acknowledgement input {
-      flex: 0 0 auto;
-      inline-size: 1.125rem;
-      block-size: 1.125rem;
-      min-height: 0;
-      margin: 0;
-      padding: 0;
-      accent-color: var(--p-primary-color);
-    }
-  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrialExtensionComponent {

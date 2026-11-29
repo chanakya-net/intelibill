@@ -1,0 +1,31 @@
+<section class="ib-panel" data-testid="payment-razorpay" aria-labelledby="payment-razorpay-heading">
+  <h3 id="payment-razorpay-heading" class="ib-panel__title">
+    {{ 'billing.checkout.payment.razorpay.title' | transloco }}
+  </h3>
+  <p class="billing-muted" data-testid="payment-razorpay-notice">
+    {{ 'billing.checkout.payment.razorpay.notice' | transloco }}
+  </p>
+  @if (failed()) {
+    <p role="alert" class="billing-banner billing-banner--danger" data-testid="payment-razorpay-unavailable">
+      {{ 'billing.checkout.payment.razorpay.unavailable' | transloco }}
+    </p>
+  }
+  <div class="billing-actions">
+    <button
+      ibButton
+      variant="primary"
+      type="button"
+      data-testid="payment-razorpay-pay"
+      [disabled]="busy() || opening()"
+      [loading]="opening()"
+      (click)="open()"
+    >
+      <svg lucideCreditCard [size]="15" aria-hidden="true" />
+      {{
+        (opening()
+          ? 'billing.checkout.payment.razorpay.loading'
+          : 'billing.checkout.payment.razorpay.pay') | transloco
+      }}
+    </button>
+  </div>
+</section>

@@ -1,11 +1,29 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { problemCode } from '@intelibill/api';
-import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+} from '@intelibill/ui';
+import {
+  LucideArrowRightLeft,
+  LucideCreditCard,
+  LucideInbox,
+  LucidePlus,
+  LucideReceipt,
+  LucideRefreshCw,
+  LucideShieldCheck,
+  LucideTag,
+  LucideUsers,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
@@ -31,9 +49,28 @@ const DEFINITIVE_FAILURES: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-billing-accounts-page',
   standalone: true,
-  imports: [DatePipe, RouterLink, TranslocoPipe, ButtonModule, InputTextModule],
+  imports: [
+    DatePipe,
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbCardComponent,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowRightLeft,
+    LucideCreditCard,
+    LucideInbox,
+    LucidePlus,
+    LucideReceipt,
+    LucideRefreshCw,
+    LucideShieldCheck,
+    LucideTag,
+    LucideUsers,
+  ],
   templateUrl: './billing-accounts-page.component.html',
-  styleUrl: './billing-accounts-page.component.scss',
+  styleUrls: ['../_billing-shared.scss', './billing-accounts-page.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:focus)': 'revalidate()',
     '(document:visibilitychange)': 'revalidate()',
@@ -44,12 +81,17 @@ export class BillingAccountsPageComponent implements OnInit {
   private readonly billing = inject(BillingAccountService);
   private readonly drafts = inject(BillingAccountDraftStore);
   private readonly authority = inject(BillingAccountAuthority);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly listedAccounts = signal<readonly BillingAccount[]>([]);
 
   readonly nameLimit = NAME_LIMIT;
-  readonly accounts = computed(() => this.listedAccounts().filter(
-    account => !this.authority.state(this.ownerUserId() ?? '', account.accountId).denied,
-  ));
+  readonly accounts = computed(() =>
+    this.listedAccounts().filter(
+      (account) => !this.authority.state(this.ownerUserId() ?? '', account.accountId).denied,
+    ),
+  );
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
   readonly submitting = signal(false);
@@ -68,7 +110,23 @@ export class BillingAccountsPageComponent implements OnInit {
   private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'billing-accounts-refresh',
+          keys: 'R',
+          displayKeys: ['R'],
+          label: this.transloco.translate('billing.reload'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.loading(),
+          run: () => this.reload(),
+        },
+      ],
+      this.destroyRef,
+    );
   }
 
   ngOnInit(): void {
@@ -77,11 +135,15 @@ export class BillingAccountsPageComponent implements OnInit {
   }
 
   onNameInput(event: Event): void {
-    if (!this.pending()) this.name.set((event.target as HTMLInputElement).value);
+    if (!this.pending()) {
+      this.name.set((event.target as HTMLInputElement).value);
+    }
   }
 
   revalidate(): void {
-    if (!document.hidden && !this.loading()) this.reload();
+    if (!document.hidden && !this.loading()) {
+      this.reload();
+    }
   }
 
   reload(): void {
@@ -89,23 +151,32 @@ export class BillingAccountsPageComponent implements OnInit {
     this.loading.set(true);
     this.loadFailed.set(false);
     const user = this.ownerUserId();
-    this.billing.list().subscribe({
-      next: (accounts) => {
-        if (this.destroyed || user !== this.ownerUserId() || generation !== this.listGeneration) return;
-        this.listedAccounts.set(accounts);
-        this.loading.set(false);
-      },
-      error: () => {
-        if (this.destroyed || user !== this.ownerUserId() || generation !== this.listGeneration) return;
-        this.loadFailed.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.billing
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (accounts) => {
+          if (this.destroyed || user !== this.ownerUserId() || generation !== this.listGeneration) {
+            return;
+          }
+          this.listedAccounts.set(accounts);
+          this.loading.set(false);
+        },
+        error: () => {
+          if (this.destroyed || user !== this.ownerUserId() || generation !== this.listGeneration) {
+            return;
+          }
+          this.loadFailed.set(true);
+          this.loading.set(false);
+        },
+      });
   }
 
   submit(): void {
     const owner = this.ownerUserId();
-    if (!owner || this.submitting()) return;
+    if (!owner || this.submitting()) {
+      return;
+    }
     const draft = this.pending() ?? this.newDraft(owner);
     if (!draft) {
       this.error.set('billing.nameInvalid');
@@ -117,6 +188,7 @@ export class BillingAccountsPageComponent implements OnInit {
     this.submitting.set(true);
     this.error.set('');
     this.notice.set('');
+    // Intentionally not unsubscribed on destroy so an in-flight create still clears its frozen draft when settled.
     this.billing.create({ operationKey: draft.operationKey, name: draft.name }).subscribe({
       next: ({ account }) => this.settle(draft, account),
       error: (failure: unknown) => this.fail(draft, failure),
@@ -142,7 +214,9 @@ export class BillingAccountsPageComponent implements OnInit {
   private adoptOldestDraft(): void {
     const owner = this.ownerUserId();
     const draft = owner ? this.drafts.load(owner) : null;
-    if (draft) this.adopt(draft);
+    if (draft) {
+      this.adopt(draft);
+    }
   }
 
   private isCurrent(draft: BillingAccountDraft): boolean {
@@ -152,7 +226,9 @@ export class BillingAccountsPageComponent implements OnInit {
   /** Ends this attempt only; a left page or another tab's attempt is never touched. */
   private finish(draft: BillingAccountDraft): void {
     this.drafts.clear(draft);
-    if (!this.isCurrent(draft)) return;
+    if (!this.isCurrent(draft)) {
+      return;
+    }
     this.submitting.set(false);
     this.pending.set(null);
     this.name.set('');
@@ -162,8 +238,12 @@ export class BillingAccountsPageComponent implements OnInit {
   private settle(draft: BillingAccountDraft, account: BillingAccount): void {
     const current = this.isCurrent(draft);
     this.finish(draft);
-    if (this.destroyed) return;
-    if (current) this.notice.set('billing.created');
+    if (this.destroyed) {
+      return;
+    }
+    if (current) {
+      this.notice.set('billing.created');
+    }
     this.listedAccounts.update((accounts) =>
       accounts.some((item) => item.accountId === account.accountId) ? accounts : [...accounts, account],
     );
@@ -184,6 +264,8 @@ export class BillingAccountsPageComponent implements OnInit {
     }
     const current = this.isCurrent(draft);
     this.finish(draft);
-    if (current) this.error.set(message);
+    if (current) {
+      this.error.set(message);
+    }
   }
 }

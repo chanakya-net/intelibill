@@ -4,9 +4,21 @@ import {
   type LocalizedError,
 } from '../../../../core/i18n/api-error-message.service';
 import { CommonModule } from '@angular/common';
-import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucidePrinter, LucideX } from '@lucide/angular';
 import { forkJoin } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -21,6 +33,7 @@ import {
 } from '../../services/offline-invoice-access.service';
 import type { OfflineSaleQueueStatus } from '../../services/offline-sale-core.types';
 import { mapOfflineQueuedSaleToSaleDto } from '../../services/offline-sale-invoice.mapper';
+import { UiKitStylesComponent } from '../../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 type InvoiceTemplate = 'a4' | 'thermal';
 
@@ -46,9 +59,19 @@ const DELIVERY_STATUS_KEYS: Readonly<Record<OfflineSaleQueueStatus, string>> = {
 @Component({
   selector: 'app-sale-invoice-print-page',
   standalone: true,
-  imports: [CommonModule, TranslocoPipe, SaleInvoiceA4Component, SaleInvoiceThermalComponent],
+  imports: [
+    CommonModule,
+    TranslocoPipe,
+    IbButtonDirective,
+    LucidePrinter,
+    LucideX,
+    SaleInvoiceA4Component,
+    SaleInvoiceThermalComponent,
+    UiKitStylesComponent,
+  ],
   templateUrl: './sale-invoice-print-page.component.html',
   styleUrl: './sale-invoice-print-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SaleInvoicePrintPageComponent {
   private readonly print = injectScopedPrint();
@@ -59,6 +82,7 @@ export class SaleInvoicePrintPageComponent {
   private readonly offlineInvoiceAccess = inject(OfflineInvoiceAccessService);
   private readonly transloco = inject(TranslocoService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = signal(false);
   private readonly apiErrors = inject(ApiErrorMessageService);
@@ -113,7 +137,9 @@ export class SaleInvoicePrintPageComponent {
     forkJoin({
       sale: this.saleService.getSaleById(saleId),
       shop: this.shopService.getShopDetails(activeShopId),
-    }).subscribe({
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: ({ sale, shop }) => {
         this.sale.set(sale);
         this.shop.set(shop);

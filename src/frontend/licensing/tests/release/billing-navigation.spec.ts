@@ -327,7 +327,7 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
         await page.getByTestId('console-language').selectOption(locale);
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(text(dict, 'console.shell.eyebrow'));
-        if (narrow) await expect(page.locator('aside.adm-sidebar')).toHaveAttribute('inert', '');
+        if (narrow) await expect(page.locator('aside.adm-sidebar')).toHaveCount(0);
         await noOverflow(page, width);
 
         await openQueue(page, dict, narrow, '/attention/finance', 'financeAttention.navLabel');

@@ -1,7 +1,8 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, input, output } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideTriangleAlert } from '@lucide/angular';
 
 import type { FinancialOperationIntent } from '../../../core/services/financial-operation-intent.service';
 
@@ -12,9 +13,10 @@ import type { FinancialOperationIntent } from '../../../core/services/financial-
 @Component({
   selector: 'app-pending-financial-operation',
   standalone: true,
-  imports: [ButtonModule, CurrencyPipe, DatePipe, TranslocoPipe],
+  imports: [CurrencyPipe, DatePipe, IbButtonDirective, LucideTriangleAlert, TranslocoPipe],
   templateUrl: './pending-financial-operation.component.html',
   styleUrl: './pending-financial-operation.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PendingFinancialOperationComponent {
   readonly intent = input.required<FinancialOperationIntent<{ readonly amount: number }>>();

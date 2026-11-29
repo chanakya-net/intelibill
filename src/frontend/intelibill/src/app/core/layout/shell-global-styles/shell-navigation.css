@@ -118,7 +118,7 @@
 }
 
 .mobile-nav-drawer .p-drawer-title {
-  font-family: 'Manrope', 'Segoe UI', sans-serif;
+  font-family: var(--ib-font-display);
   font-size: 1.1rem;
   font-weight: 800;
   color: #1c1917;

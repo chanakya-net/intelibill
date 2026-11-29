@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { type Translation, type TranslocoLoader } from '@ngneat/transloco';
+import { type Translation, type TranslocoLoader } from '@jsverse/transloco';
 import { type Observable } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })

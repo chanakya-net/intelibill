@@ -1,0 +1,24 @@
+section {
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  display: grid;
+  gap: 0.75rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  min-inline-size: 0;
+}
+
+textarea {
+  display: block;
+  inline-size: 100%;
+}
+
+input[type='checkbox'] {
+  width: 1.1rem;
+  min-height: 0;
+  accent-color: var(--ib-primary);
+}

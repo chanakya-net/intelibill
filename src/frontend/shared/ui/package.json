@@ -4,14 +4,14 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./styles/*": "./styles/*",
-    "./theme": "./src/theme.ts",
-    "./confirmation-dialog": "./src/confirmation-dialog.component.ts"
+    "./styles/*": "./styles/*"
   },
   "peerDependencies": {
-    "@angular/core": "^21.2.0",
-    "@primeuix/themes": "^2.0.3",
-    "primeng": "^21.1.3",
-    "tslib": "^2.3.0"
+    "@angular/cdk": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@lucide/angular": "^1.84.0",
+    "@spartan-ng/brain": "^1.11.0",
+    "tslib": "^2.9.1"
   }
 }

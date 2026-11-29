@@ -1,22 +1,35 @@
-import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { CardModule } from 'primeng/card';
-import { DatePickerModule } from 'primeng/datepicker';
-import { InputTextModule } from 'primeng/inputtext';
-import { PaginatorModule, PaginatorState } from 'primeng/paginator';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TextareaModule } from 'primeng/textarea';
-import { ToastModule } from 'primeng/toast';
-
+import { DatePipe, DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbDialogComponent,
+  IbEmptyStateComponent,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbPaginationComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  IbToastService,
+} from '@intelibill/ui';
+import {
+  LucideBan,
+  LucideFunnelX,
+  LucidePlus,
+  LucideRefreshCw,
+  LucideSearch,
+} from '@lucide/angular';
 import { finalize } from 'rxjs';
 
 import {
@@ -47,37 +60,39 @@ interface SelectOption<T extends string | boolean> {
 @Component({
   selector: 'app-inventory-adjustments-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
     DatePipe,
     DecimalPipe,
-    FormsModule,
     ReactiveFormsModule,
     TranslocoPipe,
-    ButtonModule,
-    CheckboxModule,
-    DialogModule,
-    CardModule,
-    DatePickerModule,
-    InputTextModule,
-    PaginatorModule,
-    ProgressSpinnerModule,
-    SelectModule,
-    TableModule,
-    TextareaModule,
-    ToastModule,
+    IbPageHeaderComponent,
+    IbCardComponent,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbTagComponent,
+    IbEmptyStateComponent,
+    IbPaginationComponent,
+    IbKbdComponent,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideSearch,
+    LucideFunnelX,
+    LucideBan,
     AdjustmentRowFormComponent,
     AdjustmentSummaryComponent,
   ],
-  providers: [MessageService],
   templateUrl: './inventory-adjustments-page.component.html',
   styleUrl: './inventory-adjustments-page.component.scss',
 })
 export class InventoryAdjustmentsPageComponent {
   private readonly inventoryService = inject(InventoryService);
   private readonly formBuilder = inject(FormBuilder);
-  private readonly messageService = inject(MessageService);
+  private readonly toast = inject(IbToastService);
   private readonly translocoService = inject(TranslocoService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly activeLanguage = toSignal(this.translocoService.langChanges$, {
     initialValue: this.translocoService.getActiveLang(),
   });
@@ -96,6 +111,8 @@ export class InventoryAdjustmentsPageComponent {
   readonly selectedAdjustment = signal<InventoryAdjustmentHistoryItem | null>(null);
   readonly fromDateValue = signal<Date | null>(null);
   readonly toDateValue = signal<Date | null>(null);
+  private readonly filterDirection = signal<InventoryAdjustmentDirection | null>(null);
+
   readonly adjustmentSummaryRows = computed(() =>
     this.adjustments().map((adjustment) => ({
       batchId: adjustment.batchId,
@@ -110,7 +127,9 @@ export class InventoryAdjustmentsPageComponent {
   readonly session = this.authService.session;
   readonly activeShopRole = computed(() => {
     const session = this.session();
-    if (!session) return '';
+    if (!session) {
+      return '';
+    }
     const activeShop =
       session.shops.find((shop) => shop.shopId === session.activeShopId) ??
       session.shops.find((shop) => shop.isDefault);
@@ -139,8 +158,9 @@ export class InventoryAdjustmentsPageComponent {
 
   readonly itemOptions = computed(() => {
     const seen = new Map<string, SelectOption<string>>();
-    for (const batch of this.availableBatches())
+    for (const batch of this.availableBatches()) {
       seen.set(batch.itemId, { label: batch.itemName, value: batch.itemId });
+    }
     return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
   });
 
@@ -191,7 +211,7 @@ export class InventoryAdjustmentsPageComponent {
   });
 
   readonly reasonOptions = computed<SelectOption<InventoryAdjustmentReason>[]>(() => {
-    const direction = this.filterForm.controls.direction.value;
+    const direction = this.filterDirection();
     return direction === 'Increase'
       ? this.reasonOptionsByDirection().Increase
       : this.reasonOptionsByDirection().Decrease;
@@ -212,6 +232,38 @@ export class InventoryAdjustmentsPageComponent {
   });
 
   constructor() {
+    this.filterForm.controls.direction.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((direction) => this.filterDirection.set(direction));
+
+    this.voidForm.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cdr.markForCheck());
+
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'inventory-adjustments-new',
+          keys: 'n',
+          group: 'shell.shortcutGroups.screen',
+          label: 'inventory.newAdjustment',
+          enabled: () => this.canCreateAdjustments() && !this.isAdjustmentDialogOpen(),
+          run: () => this.openNewAdjustment(),
+        },
+        {
+          id: 'inventory-adjustments-refresh',
+          keys: 'r',
+          group: 'shell.shortcutGroups.screen',
+          label: 'sales.offlineReconciliation.refresh',
+          run: () => {
+            this.loadHistory();
+            this.loadBatches();
+          },
+        },
+      ],
+      this.destroyRef,
+    );
+
     this.loadHistory();
     this.loadBatches();
   }
@@ -233,7 +285,10 @@ export class InventoryAdjustmentsPageComponent {
 
     this.inventoryService
       .getAdjustmentHistory(query)
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
       .subscribe({
         next: (response) => {
           this.adjustments.set([...response.items]);
@@ -242,24 +297,29 @@ export class InventoryAdjustmentsPageComponent {
           this.pageSize.set(response.pageSize);
         },
         error: () =>
-          this.messageService.add({
-            severity: 'error',
-            summary: this.translocoService.translate('inventory.loadAdjustmentsError'),
-            life: 3500,
-          }),
+          this.toast.show(
+            'danger',
+            this.translate('inventory.loadAdjustmentsError'),
+            undefined,
+            3500,
+          ),
       });
   }
 
   loadBatches(): void {
-    this.inventoryService.getInventoryBatches().subscribe({
-      next: (batches) => this.batches.set([...batches]),
-      error: () =>
-        this.messageService.add({
-          severity: 'error',
-          summary: this.translocoService.translate('inventory.loadBatchesError'),
-          life: 3500,
-        }),
-    });
+    this.inventoryService
+      .getInventoryBatches()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (batches) => this.batches.set([...batches]),
+        error: () =>
+          this.toast.show(
+            'danger',
+            this.translate('inventory.loadBatchesError'),
+            undefined,
+            3500,
+          ),
+      });
   }
 
   onApplyFilters(): void {
@@ -291,14 +351,35 @@ export class InventoryAdjustmentsPageComponent {
     this.filterForm.patchValue({ to: value ? formatLocalIsoDate(value) : '' });
   }
 
-  onPageChange(page: number): void {
-    if (page < 1) return;
-    this.loadHistory(page);
+  onFromDateInput(raw: string): void {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      this.onFromDateChange(null);
+      return;
+    }
+    const parsed = parseDateOnlyAsLocalDate(trimmed);
+    this.onFromDateChange(Number.isNaN(parsed.getTime()) ? null : parsed);
   }
 
-  onPaginatorChange(event: PaginatorState): void {
-    const nextPage = Math.floor((event.first ?? 0) / (event.rows ?? this.pageSize())) + 1;
-    this.onPageChange(nextPage);
+  onToDateInput(raw: string): void {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      this.onToDateChange(null);
+      return;
+    }
+    const parsed = parseDateOnlyAsLocalDate(trimmed);
+    this.onToDateChange(Number.isNaN(parsed.getTime()) ? null : parsed);
+  }
+
+  formatDateInput(value: Date | null): string {
+    return value ? formatLocalIsoDate(value) : '';
+  }
+
+  onPageChange(page: number): void {
+    if (page < 1) {
+      return;
+    }
+    this.loadHistory(page);
   }
 
   reasonLabel(reason: InventoryAdjustmentReason): string {
@@ -310,36 +391,35 @@ export class InventoryAdjustmentsPageComponent {
   }
 
   openNewAdjustment(): void {
-    if (!this.canCreateAdjustments()) return;
+    if (!this.canCreateAdjustments()) {
+      return;
+    }
     this.isAdjustmentDialogOpen.set(true);
   }
 
   onSaveAdjustment({ batchId, ...payload }: AdjustmentRowDto): void {
-    if (this.saving()) return;
+    if (this.saving()) {
+      return;
+    }
     this.saving.set(true);
     this.inventoryService
       .adjustInventoryBatch(batchId, payload)
-      .pipe(finalize(() => this.saving.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
       .subscribe({
         next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: this.translocoService.translate('inventory.batchAdjusted'),
-            life: 3000,
-          });
+          this.toast.show('success', this.translate('inventory.batchAdjusted'), undefined, 3000);
           this.isAdjustmentDialogOpen.set(false);
           this.loadHistory(1);
           this.loadBatches();
         },
         error: (err) => {
           const detail = hasProblemCode(err, 'Inventory.QuantityPrecisionExceeded')
-            ? this.translocoService.translate('inventory.quantityPrecisionExceeded')
-            : err.error?.detail || this.translocoService.translate('inventory.adjustBatchError');
-          this.messageService.add({
-            severity: 'error',
-            summary: this.translocoService.translate('common.error'),
-            detail,
-          });
+            ? this.translate('inventory.quantityPrecisionExceeded')
+            : err.error?.detail || this.translate('inventory.adjustBatchError');
+          this.toast.show('danger', this.translate('common.error'), detail);
         },
       });
   }
@@ -349,7 +429,9 @@ export class InventoryAdjustmentsPageComponent {
   }
 
   onOpenVoidAdjustment(adjustment: InventoryAdjustmentHistoryItem): void {
-    if (!this.canVoidAdjustment(adjustment)) return;
+    if (!this.canVoidAdjustment(adjustment)) {
+      return;
+    }
     this.selectedAdjustment.set(adjustment);
     this.voidForm.reset({ reason: '' });
     this.isVoidDialogOpen.set(true);
@@ -367,26 +449,26 @@ export class InventoryAdjustmentsPageComponent {
       .voidAdjustment(adjustment.adjustmentId, {
         reason: this.voidForm.controls.reason.value.trim(),
       })
-      .pipe(finalize(() => this.voidSaving.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.voidSaving.set(false)),
+      )
       .subscribe({
         next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: this.translocoService.translate('inventory.adjustmentVoided'),
-            life: 3000,
-          });
+          this.toast.show(
+            'success',
+            this.translate('inventory.adjustmentVoided'),
+            undefined,
+            3000,
+          );
           this.isVoidDialogOpen.set(false);
           this.selectedAdjustment.set(null);
           this.loadHistory(1);
         },
         error: (err) => {
           const detail =
-            err.error?.detail || this.translocoService.translate('inventory.voidAdjustmentError');
-          this.messageService.add({
-            severity: 'error',
-            summary: this.translocoService.translate('common.error'),
-            detail,
-          });
+            err.error?.detail || this.translate('inventory.voidAdjustmentError');
+          this.toast.show('danger', this.translate('common.error'), detail);
         },
       });
   }

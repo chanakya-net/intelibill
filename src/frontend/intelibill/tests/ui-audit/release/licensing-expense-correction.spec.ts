@@ -116,7 +116,7 @@ test('ExpenseRecordingGate refused larger correction explains the conflict and a
   fixture.state.phase = 'expired';
   await page.getByRole('button', { name: /Correct$/ }).first().click();
   const dialog = page.getByRole('dialog');
-  const amount = dialog.locator('p-inputnumber[formcontrolname="amount"] input');
+  const amount = dialog.locator('input[formcontrolname="amount"]');
   await amount.fill('150');
   await dialog.getByRole('button', { name: /^Correct|Save|Submit/ }).last().click();
   await expect(dialog.getByText(INELIGIBLE)).toBeVisible();
@@ -139,8 +139,8 @@ test('ExpenseRecordingGate stale form keeps its draft when the server refuses a 
   await record(page).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('input[formcontrolname="paidTo"]').fill('Landlord');
-  await dialog.locator('p-inputnumber[formcontrolname="amount"] input').fill('90');
-  await dialog.locator('p-select[formcontrolname="categoryName"] input').fill('Rent');
+  await dialog.locator('input[formcontrolname="amount"]').fill('90');
+  await dialog.locator('input[formcontrolname="categoryName"]').fill('Rent');
   fixture.state.phase = 'expired';
   await dialog.getByRole('button', { name: /Record Expense$/ }).click();
   await expect(page.getByRole('alert').filter({ hasText: EXPIRED }).first()).toBeVisible();
@@ -148,7 +148,7 @@ test('ExpenseRecordingGate stale form keeps its draft when the server refuses a 
   await expect(dialog.locator('input[formcontrolname="paidTo"]')).toHaveValue('Landlord');
   expect(fixture.writes()).toBe(0);
   await page.screenshot({ path: info.outputPath('stale-record-form-desktop.png') });
-  await expect(dialog.locator('p-inputnumber[formcontrolname="amount"] input')).toHaveValue('90');
+  await expect(dialog.locator('input[formcontrolname="amount"]')).toHaveValue('90');
   expect(fixture.posts()).toHaveLength(1);
   await dialog.getByRole('button', { name: /Cancel/i }).click();
   await expect(dialog).toHaveCount(0);
@@ -203,7 +203,7 @@ test('Hindi guidance and correction conflict are readable', async ({ page }) => 
   await page.getByRole('button', { name: 'सुधारें' }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByTestId('restricted-correction-hint')).toContainText('मौजूदा खर्च');
-  await dialog.locator('p-inputnumber[formcontrolname="amount"] input').fill('150');
+  await dialog.locator('input[formcontrolname="amount"]').fill('150');
   await dialog.getByRole('button', { name: 'खर्च सुधारें' }).click();
   await expect(dialog.getByText(/मूल प्राप्तकर्ता/)).toBeVisible();
 });

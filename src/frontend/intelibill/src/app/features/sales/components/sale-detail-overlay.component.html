@@ -1,63 +1,49 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="onClose()"
-  [modal]="true"
-  [style]="{ width: '98vw', maxWidth: '1480px' }"
-  styleClass="sale-detail-dialog"
-  [draggable]="false"
-  [resizable]="false"
-  [closeOnEscape]="true"
-  [showHeader]="false"
+<ib-dialog
+  [open]="visible"
+  [title]="'sales.detail.title' | transloco"
+  [closeLabel]="'sales.invoice.close' | transloco"
+  size="full"
+  [flushBody]="true"
+  panelClass="sale-detail-dialog"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
   @if (cancellationSecurityRefused()) {
     <div class="sale-detail-error" role="alert">
       <p>{{ 'billing.status.suspension.enforcedSecurity' | transloco }}</p>
-      <p-button
-        [label]="'sales.invoice.close' | transloco"
-        severity="secondary"
-        (click)="onClose()"
-      />
+      <button type="button" ibButton variant="secondary" (click)="onClose()">
+        {{ 'sales.invoice.close' | transloco }}
+      </button>
     </div>
   } @else if (isLoading()) {
     <div class="sale-detail-loading" role="status" aria-live="polite" aria-busy="true">
-      <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6" />
+      <span class="ib-spinner" aria-hidden="true"></span>
       <span>{{ 'common.loading' | transloco }}</span>
     </div>
   } @else if (!sale() && errorMessage()) {
     <div class="sale-detail-error" role="alert">
       <p>{{ errorMessage() | transloco }}</p>
-      <p-button
-        [label]="'sales.invoice.close' | transloco"
-        severity="secondary"
-        (click)="onClose()"
-      />
+      <button type="button" ibButton variant="secondary" (click)="onClose()">
+        {{ 'sales.invoice.close' | transloco }}
+      </button>
     </div>
-  } @else if (sale()) {
+  } @else if (sale(); as currentSale) {
     <article class="sale-detail-shell">
       <header class="sale-detail-header">
         <div class="sale-detail-title-row">
           <div class="sale-detail-title-wrap">
-            <h2>{{ 'sales.detail.title' | transloco }}</h2>
-            <span class="sale-detail-payment-pill">{{
-              'sales.detail.paymentWithMethod' | transloco: { method: paymentMethodLabel() }
-            }}</span>
+            <span class="sale-detail-payment-pill">
+              {{ 'sales.detail.paymentWithMethod' | transloco: { method: paymentMethodLabel() } }}
+            </span>
           </div>
-          <button
-            type="button"
-            class="sale-detail-close"
-            [attr.aria-label]="'sales.invoice.close' | transloco"
-            (click)="onClose()"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
         </div>
 
-        <div class="sale-detail-invoice-strip">{{ sale()!.invoiceNumber }}</div>
+        <div class="sale-detail-invoice-strip">{{ currentSale.invoiceNumber }}</div>
 
         <div class="sale-detail-meta-grid">
           <div class="sale-detail-meta-card">
             <span>{{ 'sales.detail.date' | transloco }}</span>
-            <strong>{{ sale()!.soldAt | date: 'dd MMM yyyy, h:mm a' }}</strong>
+            <strong class="ib-num">{{ currentSale.soldAt | date: 'dd MMM yyyy, h:mm a' }}</strong>
           </div>
           <div class="sale-detail-meta-card">
             <span>{{ 'sales.invoice.customer' | transloco }}</span>
@@ -65,87 +51,102 @@
           </div>
           <div class="sale-detail-meta-card">
             <span>{{ 'sales.newSale.customerPhone' | transloco }}</span>
-            <strong>{{ customerPhone() }}</strong>
+            <strong class="ib-num">{{ customerPhone() }}</strong>
           </div>
         </div>
       </header>
 
-      <app-sale-cancellation-record [cancellation]="sale()!.cancellation ?? null" />
+      <div class="sale-detail-cancel-wrap">
+        <app-sale-cancellation-record [cancellation]="currentSale.cancellation ?? null" />
+      </div>
+
       <section class="sale-detail-body">
         <div class="sale-detail-main">
           <app-sale-line-items-table
-            [items]="$any(sale()!.items)"
-            [totalTaxAmount]="sale()!.totalTaxAmount"
+            [items]="currentSale.items"
+            [totalTaxAmount]="currentSale.totalTaxAmount"
             currency="INR"
           />
 
-          @if (sale()!.returns.length > 0) {
+          @if (currentSale.returns.length > 0) {
             <section class="sale-detail-returns">
               <div class="sale-detail-returns-heading">
                 <h3>{{ 'sales.returns.history' | transloco }}</h3>
               </div>
-              @for (record of sale()!.returns; track record.saleReturnId) {
+              @for (record of currentSale.returns; track record.saleReturnId) {
                 @for (line of record.items; track line.saleItemId) {
                   @if ((line.quarantinedQuantity ?? 0) > 0) {
-                    <p class="saved-quarantine-fact">{{ record.returnNumber }} · {{ 'expiry.savedReturnQuarantine' | transloco: { quantity: line.quarantinedQuantity } }}</p>
+                    <p class="saved-quarantine-fact">
+                      {{ record.returnNumber }} ·
+                      {{
+                        'expiry.savedReturnQuarantine'
+                          | transloco: { quantity: line.quarantinedQuantity }
+                      }}
+                    </p>
                   }
                 }
               }
-              <p-table [value]="$any(sale()!.returns)" styleClass="p-datatable-sm">
-                <ng-template pTemplate="header">
-                  <tr>
-                    <th>{{ 'sales.returns.col.returnNumber' | transloco }}</th>
-                    <th>{{ 'sales.returns.col.date' | transloco }}</th>
-                    <th>{{ 'sales.returns.col.refund' | transloco }}</th>
-                    <th>{{ 'sales.returns.col.status' | transloco }}</th>
-                    <th class="w-24">{{ 'sales.returns.col.action' | transloco }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template pTemplate="body" let-returnRecord>
-                  <tr [class.opacity-60]="returnRecord.isVoided">
-                    <td>
-                      <div class="flex flex-col">
-                        <span class="font-medium text-slate-700">{{
-                          returnRecord.returnNumber
-                        }}</span>
-                        @if (returnRecord.isVoided && returnRecord.voidReason) {
-                          <span class="text-xs text-slate-500">
-                            {{ 'sales.returns.col.voidReason' | transloco }}
-                            {{ returnRecord.voidReason }}
-                          </span>
-                        }
-                      </div>
-                    </td>
-                    <td>{{ returnRecord.returnedAt | date: 'dd MMM yyyy, h:mm a' }}</td>
-                    <td>₹{{ returnRecord.totalRefundAmount | number: '1.2-2' }}
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="returnStatusSeverity(returnRecord)"
-                        [value]="returnStatusLabel(returnRecord)"
-                      />
-                    </td>
-                    <td>
-                      @if (canSubmitReturns() && !returnRecord.isVoided) {
-                        <p-button
-                          icon="pi pi-ban"
-                          severity="danger"
-                          [text]="true"
-                          [rounded]="true"
-                          [attr.aria-label]="'Void ' + returnRecord.returnNumber"
-                          (click)="openVoidReturn(returnRecord)"
-                        />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <div class="sale-detail-returns-scroll">
+                <table class="ib-table">
+                  <thead>
+                    <tr>
+                      <th>{{ 'sales.returns.col.returnNumber' | transloco }}</th>
+                      <th>{{ 'sales.returns.col.date' | transloco }}</th>
+                      <th class="ib-table__num">{{ 'sales.returns.col.refund' | transloco }}</th>
+                      <th>{{ 'sales.returns.col.status' | transloco }}</th>
+                      <th>{{ 'sales.returns.col.action' | transloco }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (returnRecord of currentSale.returns; track returnRecord.saleReturnId) {
+                      <tr [class.is-voided]="returnRecord.isVoided">
+                        <td>
+                          <div class="return-number-cell">
+                            <span class="return-number">{{ returnRecord.returnNumber }}</span>
+                            @if (returnRecord.isVoided && returnRecord.voidReason) {
+                              <span class="return-void-reason">
+                                {{ 'sales.returns.col.voidReason' | transloco }}
+                                {{ returnRecord.voidReason }}
+                              </span>
+                            }
+                          </div>
+                        </td>
+                        <td class="ib-num">
+                          {{ returnRecord.returnedAt | date: 'dd MMM yyyy, h:mm a' }}
+                        </td>
+                        <td class="ib-table__num ib-num">
+                          ₹{{ returnRecord.totalRefundAmount | number: '1.2-2' }}
+                        </td>
+                        <td>
+                          <ib-tag [tone]="returnStatusTone(returnRecord)">
+                            {{ returnStatusLabel(returnRecord) }}
+                          </ib-tag>
+                        </td>
+                        <td>
+                          @if (canSubmitReturns() && !returnRecord.isVoided) {
+                            <button
+                              type="button"
+                              ibButton
+                              variant="danger-soft"
+                              size="icon"
+                              [attr.aria-label]="'Void ' + returnRecord.returnNumber"
+                              (click)="openVoidReturn(returnRecord)"
+                            >
+                              <svg lucideBan [size]="15" aria-hidden="true" />
+                            </button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
             </section>
           }
         </div>
 
         <aside class="sale-detail-side">
-          <app-sale-summary-panel [sale]="sale()!" currency="INR" />
+          <app-sale-summary-panel [sale]="currentSale" currency="INR" />
         </aside>
       </section>
 
@@ -153,49 +154,48 @@
         <p>{{ returnFooterNote() }}</p>
         <div class="sale-detail-actions">
           @if (canCancel()) {
-            <p-button
-              [label]="'sales.cancellation.title' | transloco"
-              icon="pi pi-ban"
-              severity="danger"
-              [outlined]="true"
+            <button
+              type="button"
+              ibButton
+              variant="danger-soft"
               (click)="showCancellation.set(true)"
-            />
+            >
+              <svg lucideBan [size]="15" aria-hidden="true" />
+              <span>{{ 'sales.cancellation.title' | transloco }}</span>
+            </button>
           }
           @if (canPreviewReturns()) {
-            <p-button
-              [label]="'sales.invoice.returnItems' | transloco"
-              icon="pi pi-undo"
-              severity="danger"
-              [outlined]="true"
+            <button
+              type="button"
+              ibButton
+              variant="danger-soft"
               (click)="openReturnPreview()"
-            />
+            >
+              <svg lucideUndo2 [size]="15" aria-hidden="true" />
+              <span>{{ 'sales.invoice.returnItems' | transloco }}</span>
+            </button>
           }
-          @if (sale()) {
-            <p-button
-              [label]="'sales.invoice.printA4' | transloco"
-              icon="pi pi-print"
-              severity="danger"
-              [outlined]="true"
-              (click)="printA4()"
-            />
-            <p-button
-              [label]="'sales.invoice.printThermal' | transloco"
-              icon="pi pi-print"
-              severity="danger"
-              [outlined]="true"
-              (click)="printThermal()"
-            />
-          }
-          <p-button
-            [label]="'sales.invoice.close' | transloco"
-            severity="secondary"
-            (click)="onClose()"
-          />
+          <button type="button" ibButton variant="outline" (click)="printA4()">
+            <svg lucidePrinter [size]="15" aria-hidden="true" />
+            <span>{{ 'sales.invoice.printA4' | transloco }}</span>
+          </button>
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            (click)="printThermal()"
+          >
+            <svg lucidePrinter [size]="15" aria-hidden="true" />
+            <span>{{ 'sales.invoice.printThermal' | transloco }}</span>
+          </button>
+          <button type="button" ibButton variant="secondary" (click)="onClose()">
+            {{ 'sales.invoice.close' | transloco }}
+          </button>
         </div>
       </footer>
     </article>
   }
-</p-dialog>
+</ib-dialog>
 
 <app-sale-void-return-dialog
   [visible]="showVoidReturn()"

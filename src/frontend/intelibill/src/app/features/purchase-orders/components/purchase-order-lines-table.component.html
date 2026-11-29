@@ -1,0 +1,41 @@
+<div class="ib-table-wrap">
+  <table class="ib-table po-lines-table">
+    <thead>
+      <tr>
+        <th>{{ 'purchaseOrders.builder.item' | transloco }}</th>
+        <th class="numeric-column">{{ 'purchaseOrders.builder.qty' | transloco }}</th>
+        <th class="numeric-column">{{ 'purchaseOrders.builder.unitCost' | transloco }}</th>
+        <th class="numeric-column">{{ 'purchaseOrders.builder.total' | transloco }}</th>
+        <th class="actions-column"></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (line of lines; track line.itemId) {
+        <tr>
+          <td>{{ line.description }}</td>
+          <td class="numeric-column ib-num">{{ line.expectedQuantity }}</td>
+          <td class="numeric-column ib-num">{{ line.unitCost | number: '1.2-2' }}</td>
+          <td class="numeric-column ib-num">{{ line.expectedQuantity * line.unitCost | number: '1.2-2' }}</td>
+          <td class="actions-column">
+            <button
+              ibButton
+              variant="danger-soft"
+              size="icon"
+              type="button"
+              [attr.aria-label]="'purchaseOrders.builder.remove' | transloco"
+              (click)="removeLine.emit(line.itemId)"
+            >
+              <svg lucideTrash [size]="15" />
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5" class="po-lines-table__empty">
+            {{ 'purchaseOrders.builder.noLines' | transloco }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

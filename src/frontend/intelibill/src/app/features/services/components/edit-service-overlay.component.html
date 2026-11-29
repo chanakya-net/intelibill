@@ -1,55 +1,46 @@
-<p-dialog
-  [visible]="true"
-  [modal]="true"
-  [dismissableMask]="!isSubmitting()"
-  [closable]="!isSubmitting()"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="service-editor-dialog"
-  [style]="{ width: 'min(760px, 96vw)' }"
-  (onHide)="onClose()"
-  [attr.aria-label]="'services.serviceForm' | transloco"
+<ib-dialog
+  [open]="true"
+  [eyebrow]="'services.title' | transloco"
+  [title]="'services.editService' | transloco"
+  [subtitle]="'services.editServiceDescription' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [dismissible]="!isSubmitting()"
+  [busy]="isSubmitting()"
+  size="lg"
+  (closed)="onClose()"
 >
-  <ng-template pTemplate="header">
-    <div class="editor-header">
-      <p class="eyebrow">{{ 'services.title' | transloco }}</p>
-      <h2>{{ 'services.editService' | transloco }}</h2>
-      <p class="subtitle">{{ 'services.editServiceDescription' | transloco }}</p>
-    </div>
-  </ng-template>
-
   <div class="editor-shell">
     @if (serverError()) {
-      <div class="error-banner ib-error-banner" role="alert">{{ serverError() | transloco }}</div>
+      <ib-error-banner [message]="serverError() | transloco" />
     }
 
     <form id="edit-service-form" class="editor-form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <section class="form-section ib-form-section">
-        <p class="section-label ib-section-label">{{ 'services.title' | transloco }}</p>
+      <section class="ib-form-section">
+        <p class="ib-section-label">{{ 'services.title' | transloco }}</p>
 
-        <div class="editor-grid ib-form-grid">
-          <div class="field ib-field">
+        <div class="ib-form-grid">
+          <div class="ib-field">
             <label for="edit-service-code">{{ 'services.code' | transloco }}</label>
             <input
               id="edit-service-code"
-              pInputText
               type="text"
-              class="w-full"
+              class="ib-input"
               [value]="service.code"
               readonly
             />
           </div>
 
-          <div class="field ib-field">
+          <div class="ib-field">
             <label for="edit-service-name">{{ 'services.name' | transloco }}</label>
             <input
               id="edit-service-name"
-              pInputText
               type="text"
-              class="w-full"
+              class="ib-input"
               formControlName="name"
               (blur)="onNameBlur()"
-              [attr.aria-invalid]="form.controls.name.invalid && form.controls.name.touched"
+              [attr.aria-invalid]="
+                form.controls.name.invalid && form.controls.name.touched ? 'true' : null
+              "
               [attr.aria-describedby]="
                 form.controls.name.invalid && form.controls.name.touched
                   ? 'edit-service-name-error'
@@ -57,7 +48,7 @@
               "
             />
             @if (form.controls.name.invalid && form.controls.name.touched) {
-              <p id="edit-service-name-error" class="field-error">
+              <p id="edit-service-name-error" class="field-error ib-field__error">
                 @if (form.controls.name.errors?.['required']) {
                   {{ 'common.required' | transloco }}
                 } @else {
@@ -67,25 +58,26 @@
             }
           </div>
 
-          <div class="field ib-field">
+          <div class="ib-field">
             <label for="edit-service-price">{{ 'services.price' | transloco }}</label>
-            <p-inputNumber
-              inputId="edit-service-price"
+            <input
+              id="edit-service-price"
+              type="number"
+              class="ib-input ib-num"
               formControlName="price"
-              mode="decimal"
-              [min]="0"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-              styleClass="editor-control"
-              [ariaDescribedBy]="
+              min="0"
+              step="0.01"
+              [attr.aria-invalid]="
+                form.controls.price.invalid && form.controls.price.touched ? 'true' : null
+              "
+              [attr.aria-describedby]="
                 form.controls.price.invalid && form.controls.price.touched
                   ? 'edit-service-price-error'
-                  : undefined
+                  : null
               "
-              [pt]="numericFieldPt(form.controls.price)"
             />
             @if (form.controls.price.invalid && form.controls.price.touched) {
-              <p id="edit-service-price-error" class="field-error">
+              <p id="edit-service-price-error" class="field-error ib-field__error">
                 @if (form.controls.price.errors?.['required']) {
                   {{ 'common.required' | transloco }}
                 } @else {
@@ -95,16 +87,17 @@
             }
           </div>
 
-          <div class="field ib-field wide ib-form-grid__wide">
+          <div class="ib-field ib-form-grid__wide">
             <label for="edit-service-description">{{ 'services.description' | transloco }}</label>
             <textarea
               id="edit-service-description"
-              pInputTextarea
+              class="ib-textarea"
               rows="3"
-              class="w-full"
               formControlName="description"
               [attr.aria-invalid]="
                 form.controls.description.invalid && form.controls.description.touched
+                  ? 'true'
+                  : null
               "
               [attr.aria-describedby]="
                 form.controls.description.invalid && form.controls.description.touched
@@ -113,7 +106,7 @@
               "
             ></textarea>
             @if (form.controls.description.invalid && form.controls.description.touched) {
-              <p id="edit-service-description-error" class="field-error">
+              <p id="edit-service-description-error" class="field-error ib-field__error">
                 {{ 'services.validation.descriptionMaxLength' | transloco }}
               </p>
             }
@@ -121,31 +114,33 @@
         </div>
       </section>
 
-      <section class="form-section ib-form-section">
-        <p class="section-label ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
+      <section class="ib-form-section">
+        <p class="ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
 
-        <div class="editor-grid ib-form-grid">
-          <div class="field ib-field">
+        <div class="ib-form-grid">
+          <div class="ib-field">
             <label for="edit-service-tax">{{ 'services.taxRatePercent' | transloco }}</label>
-            <p-inputNumber
-              inputId="edit-service-tax"
+            <input
+              id="edit-service-tax"
+              type="number"
+              class="ib-input ib-num"
               formControlName="taxRatePercent"
-              mode="decimal"
-              [min]="0"
-              [max]="100"
-              [maxFractionDigits]="2"
-              suffix="%"
-              [fluid]="true"
-              styleClass="editor-control"
-              [ariaDescribedBy]="
+              min="0"
+              max="100"
+              step="0.01"
+              [attr.aria-invalid]="
+                form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
+                  ? 'true'
+                  : null
+              "
+              [attr.aria-describedby]="
                 form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
                   ? 'edit-service-tax-error'
-                  : undefined
+                  : null
               "
-              [pt]="numericFieldPt(form.controls.taxRatePercent)"
             />
             @if (form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched) {
-              <p id="edit-service-tax-error" class="field-error">
+              <p id="edit-service-tax-error" class="field-error ib-field__error">
                 @if (form.controls.taxRatePercent.errors?.['required']) {
                   {{ 'common.required' | transloco }}
                 } @else {
@@ -157,28 +152,30 @@
               <div class="suggestion-list" [attr.aria-label]="'hsn.taxSuggestions' | transloco">
                 @for (taxPercentage of suggestedTaxSlabs(); track taxPercentage) {
                   <button
-                    pButton
                     type="button"
+                    ibButton
+                    variant="outline"
+                    size="sm"
                     class="suggestion-chip"
-                    severity="secondary"
-                    [outlined]="true"
-                    [label]="taxPercentage"
                     (click)="selectSuggestedTaxSlab(taxPercentage)"
-                  ></button>
+                  >
+                    {{ taxPercentage }}
+                  </button>
                 }
               </div>
             }
           </div>
 
-          <div class="field ib-field">
+          <div class="ib-field">
             <label for="edit-service-hsn">{{ 'services.hsnSac' | transloco }}</label>
             <input
               id="edit-service-hsn"
-              pInputText
               type="text"
-              class="w-full"
+              class="ib-input"
               formControlName="hsnCode"
-              [attr.aria-invalid]="form.controls.hsnCode.invalid && form.controls.hsnCode.touched"
+              [attr.aria-invalid]="
+                form.controls.hsnCode.invalid && form.controls.hsnCode.touched ? 'true' : null
+              "
               [attr.aria-describedby]="
                 form.controls.hsnCode.invalid && form.controls.hsnCode.touched
                   ? 'edit-service-hsn-error'
@@ -186,7 +183,7 @@
               "
             />
             @if (form.controls.hsnCode.invalid && form.controls.hsnCode.touched) {
-              <p id="edit-service-hsn-error" class="field-error">
+              <p id="edit-service-hsn-error" class="field-error ib-field__error">
                 {{ 'services.validation.hsnSacPattern' | transloco }}
               </p>
             }
@@ -194,24 +191,26 @@
               <div class="suggestion-list" [attr.aria-label]="'hsn.hsnSuggestions' | transloco">
                 @for (hsnCode of suggestedHsnCodes(); track hsnCode) {
                   <button
-                    pButton
                     type="button"
+                    ibButton
+                    variant="outline"
+                    size="sm"
                     class="suggestion-chip"
-                    severity="secondary"
-                    [outlined]="true"
-                    [label]="hsnCode"
                     (click)="selectSuggestedHsnCode(hsnCode)"
-                  ></button>
+                  >
+                    {{ hsnCode }}
+                  </button>
                 }
               </div>
             }
           </div>
 
-          <div class="field ib-field checkbox-field ib-checkbox-field wide ib-form-grid__wide">
-            <p-checkbox
-              inputId="edit-service-tax-included"
+          <div class="ib-field ib-checkbox-field ib-form-grid__wide">
+            <input
+              id="edit-service-tax-included"
+              type="checkbox"
+              class="service-checkbox"
               formControlName="taxIncluded"
-              [binary]="true"
             />
             <label for="edit-service-tax-included">{{ 'services.taxIncluded' | transloco }}</label>
           </div>
@@ -220,25 +219,25 @@
     </form>
   </div>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-actions">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        [label]="'common.cancel' | transloco"
-        [disabled]="isSubmitting()"
-        (click)="onClose()"
-      ></button>
-      <button
-        pButton
-        type="submit"
-        form="edit-service-form"
-        icon="pi pi-check"
-        [label]="'services.saveChanges' | transloco"
-        [loading]="isSubmitting()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      type="submit"
+      form="edit-service-form"
+      ibButton
+      variant="primary"
+      [loading]="isSubmitting()"
+    >
+      <svg lucideCheck [size]="15" aria-hidden="true" />
+      <span>{{ 'services.saveChanges' | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>

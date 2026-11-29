@@ -1,20 +1,19 @@
-<p-dialog
-  [appDialogFocus]="visible"
-  [focusOnShow]="false"
-  [closeAriaLabel]="'common.close' | transloco"
-  [header]="'sales.newSale.selectBatch' | transloco"
-  [visible]="visible"
-  [modal]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  [style]="{ width: 'min(42rem, calc(100vw - 1.5rem))' }"
-  (onHide)="onClose()"
+<ib-dialog
+  [appSalesDialogFocus]="visible"
+  [open]="visible"
+  [title]="'sales.newSale.selectBatch' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
   @if (loading) {
-    <p class="text-sm text-slate-500">{{ 'sales.newSale.searching' | transloco }}</p>
+    <div class="batch-picker-loading" role="status" aria-live="polite">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      <span>{{ 'sales.newSale.searching' | transloco }}</span>
+    </div>
   } @else {
-    <div class="batch-picker mt-4">
+    <div class="batch-picker">
       <div class="batch-picker-options">
         @for (
           sellable of orderedBatches;
@@ -25,6 +24,7 @@
             [class.selected]="
               !!selectedBatch && getDisplayId(selectedBatch) === getDisplayId(sellable)
             "
+            [class.disabled]="!canAdd(sellable)"
             role="button"
             tabindex="0"
             [attr.aria-disabled]="!canAdd(sellable)"
@@ -40,22 +40,24 @@
                 <span class="batch-option-id">{{ getDisplayId(sellable) }}</span>
                 <span class="batch-option-name">{{ getDisplayName(sellable) }}</span>
                 @if (isGoods(sellable) && sellable.expiryDate) {
-                  <span class="batch-option-expiry"
-                    >{{ 'sales.newSale.expiry' | transloco }}:
-                    {{ sellable.expiryDate | localeBusinessDate }}</span
-                  >
+                  <span class="batch-option-expiry">
+                    {{ 'sales.newSale.expiry' | transloco }}:
+                    {{ sellable.expiryDate | localeBusinessDate }}
+                  </span>
                 }
               </div>
               <div class="batch-option-price">
-                <p>{{ getDisplayPrice(sellable) | localeMoney }}</p>
+                <p class="batch-option-amount ib-num">{{ getDisplayPrice(sellable) | localeMoney }}</p>
                 @if (isGoods(sellable)) {
-                  <p>{{ expiryStatusKey(sellable.sellability) | transloco }}</p>
-                  <p>
+                  <ib-tag [tone]="canAdd(sellable) ? 'neutral' : 'warn'">
+                    {{ expiryStatusKey(sellable.sellability) | transloco }}
+                  </ib-tag>
+                  <p class="batch-option-meta ib-num">
                     {{ 'expiry.physical' | transloco }}:
                     {{ sellable.sellability?.physicalQuantity ?? sellable.quantity }} ·
                     {{ 'expiry.quarantine' | transloco }}: {{ sellable.quarantinedQuantity ?? 0 }}
                   </p>
-                  <p>
+                  <p class="batch-option-meta ib-num">
                     {{ 'expiry.available' | transloco }}: {{ available(sellable) }}
                     {{ sellable.uom ?? '' }}
                   </p>
@@ -68,10 +70,8 @@
 
       @if (selectedBatch; as selected) {
         <div class="batch-picker-selection">
-          <div class="flex flex-col gap-1">
-            <label class="text-xs text-slate-500" [for]="quantityInputId">{{
-              'sales.newSale.quantity' | transloco
-            }}</label>
+          <div class="ib-field">
+            <label [for]="quantityInputId">{{ 'sales.newSale.quantity' | transloco }}</label>
             <app-quantity-field
               [inputId]="quantityInputId"
               [disabled]="!canAdd(selected)"
@@ -85,14 +85,18 @@
               (committed)="onQuantityChanged($event)"
             />
           </div>
-          <p-button
-            [label]="'sales.newSale.addToCart' | transloco"
-            icon="pi pi-cart-plus"
+          <button
+            type="button"
+            ibButton
+            variant="primary"
             [disabled]="!canAdd(selected)"
             (click)="onAddToCart()"
-          />
+          >
+            <svg lucideShoppingCart [size]="16" aria-hidden="true" />
+            <span>{{ 'sales.newSale.addToCart' | transloco }}</span>
+          </button>
         </div>
       }
     </div>
   }
-</p-dialog>
+</ib-dialog>

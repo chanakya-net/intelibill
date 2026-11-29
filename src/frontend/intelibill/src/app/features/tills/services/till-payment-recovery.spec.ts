@@ -14,7 +14,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { firstValueFrom } from 'rxjs';
 import { provideStore } from '@ngrx/store';
 import { provideEffects } from '@ngrx/effects';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SuppliersEffects } from '../../suppliers/state/suppliers.effects';
 import { suppliersReducer } from '../../suppliers/state/suppliers.reducer';

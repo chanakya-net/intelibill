@@ -1,6 +1,6 @@
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi, describe, expect, it } from 'vitest';
 
 import { BatchPickerDialogComponent } from './batch-picker-dialog.component';

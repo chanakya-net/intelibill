@@ -1,17 +1,16 @@
-import { computed, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideEye, LucideEyeOff, LucideGlobe, LucideKeyRound } from '@lucide/angular';
 import { Store } from '@ngrx/store';
-import { TranslocoPipe } from '@ngneat/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { PasswordModule } from 'primeng/password';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
 import { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
-import { LocalizationService } from '../../../core/i18n/localization.service';
 import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { LocalizationService } from '../../../core/i18n/localization.service';
 import { RootState } from '../../../core/state/app.state';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
@@ -22,12 +21,17 @@ import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-s
   imports: [
     AuthKitStylesComponent,
     ReactiveFormsModule,
-    PasswordModule,
-    ButtonModule,
     RouterLink,
-    ProgressSpinnerModule,
     TranslocoPipe,
+    IbButtonDirective,
+    IbThemeToggleComponent,
+    LucideArrowLeft,
+    LucideEye,
+    LucideEyeOff,
+    LucideGlobe,
+    LucideKeyRound,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reset-password-page.component.html',
   styleUrl: './reset-password-page.component.scss',
 })
@@ -38,19 +42,20 @@ export class ResetPasswordPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
   private readonly localizationService = inject(LocalizationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly isLoading = this.store.selectSignal((state) => state.httpUi.pendingRequests > 0);
   readonly supportedLanguages = this.localizationService.supportedLanguages;
   readonly currentLanguage = this.localizationService.currentLanguage;
   readonly nativeLanguageNames = NATIVE_LANGUAGE_NAMES;
 
+  readonly showPassword = signal(false);
+  readonly showConfirmPassword = signal(false);
   readonly errorMessage = signal<string | null>(null);
   private readonly resetEmail = signal<string | null>(null);
   private readonly resetToken = signal<string | null>(null);
   private readonly linkValid = signal(true);
-  readonly canSubmit = computed(
-    () => !!this.resetEmail() && !!this.resetToken() && this.linkValid(),
-  );
+  readonly canSubmit = computed(() => !!this.resetEmail() && !!this.resetToken() && this.linkValid());
 
   readonly form = this.formBuilder.nonNullable.group(
     {
@@ -59,18 +64,6 @@ export class ResetPasswordPageComponent implements OnInit {
     },
     { validators: InputValidators.fieldsMatch('password', 'confirmPassword', 'passwordMismatch') },
   );
-
-  readonly passwordInputPt = {
-    root: { class: 'register-password-root' },
-  };
-
-  readonly confirmPasswordInputPt = {
-    root: { class: 'register-confirm-password-root' },
-  };
-
-  readonly progressSpinnerPt = {
-    root: { class: 'auth-spinner-root' },
-  };
 
   ngOnInit(): void {
     const queryParamMap = this.route.snapshot.queryParamMap;
@@ -85,13 +78,16 @@ export class ResetPasswordPageComponent implements OnInit {
     }
   }
 
-  onSubmit(): void {
-    if (!this.canSubmit()) {
-      this.form.markAllAsTouched();
-      return;
-    }
+  togglePasswordVisibility(): void {
+    this.showPassword.update((visible) => !visible);
+  }
 
-    if (this.form.invalid) {
+  toggleConfirmPasswordVisibility(): void {
+    this.showConfirmPassword.update((visible) => !visible);
+  }
+
+  onSubmit(): void {
+    if (!this.canSubmit() || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
@@ -100,6 +96,7 @@ export class ResetPasswordPageComponent implements OnInit {
 
     this.authService
       .resetPassword(this.resetEmail()!, this.resetToken()!, this.form.controls.password.value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           void this.router.navigate(['/login'], {
@@ -122,8 +119,11 @@ export class ResetPasswordPageComponent implements OnInit {
       });
   }
 
-  async onLanguageChanged(language: string): Promise<void> {
-    await this.localizationService.setLanguage(language as SupportedLanguage);
+  async onLanguageChanged(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+    }
   }
 
   private invalidateLink(): void {

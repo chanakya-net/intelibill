@@ -9,11 +9,6 @@ import { shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator'
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  CURRENCY_ADDON_PT,
-  CURRENCY_INPUT_GROUP_PT,
-  CURRENCY_INPUT_NUMBER_PT,
-} from '../../../shared/primeng-pt.config';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import {
   fitsQuantityScale,
@@ -21,7 +16,7 @@ import {
   quantityStep,
 } from '../../../shared/quantity/quantity-input';
 import { QuantityMessage, tooPreciseMessage } from '../../../shared/quantity/quantity-messages';
-import { TranslocoService } from '@ngneat/transloco';
+import { TranslocoService } from '@jsverse/transloco';
 import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
 
@@ -389,10 +384,6 @@ export abstract class NewSalePageStateService {
       printTemplate: 'a4',
     };
   });
-
-  readonly currencyGroupPt = CURRENCY_INPUT_GROUP_PT;
-  readonly currencyAddonPt = CURRENCY_ADDON_PT;
-  readonly currencyInputPt = CURRENCY_INPUT_NUMBER_PT;
 
   readonly instantDiscountTypeOptions: { value: 0 | 1 | 2; labelKey: string }[] = [
     { value: 0, labelKey: 'sales.newSale.discounts.none' },

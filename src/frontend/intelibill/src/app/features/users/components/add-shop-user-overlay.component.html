@@ -1,72 +1,55 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'users.inviteMember' | transloco"
+<ib-dialog
+  [open]="true"
+  size="sm"
+  [eyebrow]="'users.shopUsers' | transloco"
+  [title]="'users.inviteMember' | transloco"
+  [subtitle]="'users.inviteMemberDescription' | transloco: { shop: activeShopName() }"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
+  <form id="add-shop-user-form" class="invite-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="ib-field">
+      <label for="invite-email">{{ 'users.email' | transloco }}</label>
+      <input
+        id="invite-email"
+        class="ib-input"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+      />
+    </div>
 
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'users.shopUsers' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ 'users.inviteMember' | transloco }}</h2>
-        <p class="ib-overlay__description">
-          {{ 'users.inviteMemberDescription' | transloco: { shop: activeShopName() } }}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
-        (click)="onClose()"
-      >
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
-    </header>
+    <div class="ib-field">
+      <label for="invite-role">{{ 'users.role' | transloco }}</label>
+      <select id="invite-role" class="ib-select" formControlName="role">
+        <option value="Manager">{{ 'users.manager' | transloco }}</option>
+        <option value="Staff">{{ 'users.staff' | transloco }}</option>
+      </select>
+    </div>
 
-    <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <label>
-        <span>{{ 'users.email' | transloco }}</span>
-        <input pInputText type="email" formControlName="email" autocomplete="email" />
-      </label>
+    <p class="ib-field__hint">{{ 'users.inviteMemberNoCredentials' | transloco }}</p>
 
-      <label>
-        <span>{{ 'users.role' | transloco }}</span>
-        <select formControlName="role">
-          <option value="Manager">{{ 'users.manager' | transloco }}</option>
-          <option value="Staff">{{ 'users.staff' | transloco }}</option>
-        </select>
-      </label>
-
-      <p class="ib-overlay__description">{{ 'users.inviteMemberNoCredentials' | transloco }}</p>
-
-      @if (serverError()) {
-        <p class="ib-overlay__error">{{ serverError() | transloco }}</p>
-      }
-
-      <div class="ib-overlay__actions">
-        <button
-          pButton
-          type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
-          [disabled]="isSubmitting()"
-          (click)="onClose()"
-        ></button>
-        <button
-          pButton
-          type="submit"
-          [label]="'users.sendInvitation' | transloco"
-          [disabled]="isSubmitting()"
-        ></button>
-      </div>
-    </form>
-
-    @if (isSubmitting()) {
-      <div class="ib-overlay__busy">
-        <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
-      </div>
+    @if (serverError(); as error) {
+      <ib-error-banner [message]="error | transloco" />
     }
-  </div>
-</section>
+  </form>
+
+  <ng-container ibDialogFooter>
+    <button ibButton variant="secondary" type="button" [disabled]="isSubmitting()" (click)="onClose()">
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="primary"
+      type="submit"
+      form="add-shop-user-form"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting()"
+    >
+      <svg lucideSend [size]="15" />
+      <span>{{ 'users.sendInvitation' | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>

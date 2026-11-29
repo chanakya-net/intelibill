@@ -1,13 +1,95 @@
 <nav
-  class="sidebar-nav"
-  [class.is-collapsed]="collapsed"
+  class="ib-sidebar-nav"
+  [class.is-collapsed]="collapsed()"
   [attr.aria-label]="'shell.mainNavigation' | transloco"
-  (click)="onSidebarClick($event)"
 >
-  <p-panelmenu
-    [model]="displayMenuItems"
-    [multiple]="true"
-    styleClass="shell-panelmenu"
-    [pt]="panelMenuPt"
-  ></p-panelmenu>
+  @for (group of navGroups(); track group.id) {
+    @if (isCollapsible(group.id)) {
+      <section
+        brnCollapsible
+        class="ib-nav-group is-collapsible"
+        [class.is-expanded]="isGroupExpanded(group.id)"
+        [expanded]="isGroupExpanded(group.id)"
+        (expandedChange)="setGroupExpanded(group.id, $event)"
+        [attr.aria-labelledby]="'ib-nav-group-' + group.id"
+      >
+        @if (!collapsed()) {
+          <button
+            brnCollapsibleTrigger
+            type="button"
+            class="ib-nav-group__toggle"
+            [id]="'ib-nav-group-' + group.id"
+            [attr.data-nav-group]="group.id"
+          >
+            <span class="ib-nav-group__label">{{ group.label }}</span>
+            <svg lucideChevronDown [size]="14" class="ib-nav-group__chevron" aria-hidden="true" />
+          </button>
+        }
+
+        <ul
+          brnCollapsibleContent
+          class="ib-nav-list"
+          [id]="'ib-nav-list-' + group.id"
+          [hidden]="!isGroupExpanded(group.id)"
+        >
+          @for (item of group.items; track item.id) {
+            <li>
+              <a
+                class="ib-nav-link"
+                [routerLink]="item.route"
+                routerLinkActive="is-active"
+                ariaCurrentWhenActive="page"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                [attr.title]="collapsed() ? item.label : null"
+                [attr.aria-label]="collapsed() ? item.label : null"
+              >
+                <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
+                @if (!collapsed()) {
+                  <span class="ib-nav-link__label">{{ item.label }}</span>
+                  @if (item.shortcut?.length) {
+                    <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
+                  }
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <section
+        class="ib-nav-group is-expanded"
+        [attr.aria-labelledby]="'ib-nav-group-' + group.id"
+      >
+        @if (!collapsed()) {
+          <h2 class="ib-nav-group__label ib-nav-group__heading" [id]="'ib-nav-group-' + group.id">
+            {{ group.label }}
+          </h2>
+        }
+
+        <ul class="ib-nav-list" [id]="'ib-nav-list-' + group.id">
+          @for (item of group.items; track item.id) {
+            <li>
+              <a
+                class="ib-nav-link"
+                [routerLink]="item.route"
+                routerLinkActive="is-active"
+                ariaCurrentWhenActive="page"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                [attr.title]="collapsed() ? item.label : null"
+                [attr.aria-label]="collapsed() ? item.label : null"
+              >
+                <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
+                @if (!collapsed()) {
+                  <span class="ib-nav-link__label">{{ item.label }}</span>
+                  @if (item.shortcut?.length) {
+                    <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
+                  }
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
 </nav>

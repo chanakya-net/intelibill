@@ -2,12 +2,16 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
 
 @Component({
   selector: 'ib-form-section-styles',
+  standalone: true,
   template: '',
   styleUrls: [
     '../styles/ui-kit-layer-order.css',
     '../styles/ib-page-heading.css',
     '../styles/ib-panel.css',
     '../styles/ib-form-section.css',
+    '../styles/ib-controls.css',
+    '../styles/ib-table.css',
+    '../styles/ib-overlays.css',
   ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,4 +1,4 @@
-import type { TranslocoService } from '@ngneat/transloco';
+import type { TranslocoService } from '@jsverse/transloco';
 import type { CoverageExceptionPreview } from './coverage-exception-api.service';
 
 /**

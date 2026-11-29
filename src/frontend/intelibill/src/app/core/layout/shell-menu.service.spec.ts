@@ -2,12 +2,11 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { MenuItem } from 'primeng/api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocalizationService } from '../i18n/localization.service';
 import { ShopPermissionsService } from './shop-permissions.service';
-import { ShellMenuService } from './shell-menu.service';
+import { ShellMenuService, type ShellMenuItem as MenuItem } from './shell-menu.service';
 
 describe('ShellMenuService', () => {
   const roleSignal = signal('Owner');
@@ -196,8 +195,6 @@ describe('ShellMenuService', () => {
         'i18n:shell.changePassword',
         'i18n:shell.addShop',
         'i18n:shell.manageShop',
-        'i18n:shell.manageDiscounts',
-        'i18n:shell.manageBankAccounts',
         'i18n:shell.language',
         'i18n:shell.logout',
       ],
@@ -210,7 +207,6 @@ describe('ShellMenuService', () => {
         'i18n:shell.manageUsers',
         'i18n:shell.changePassword',
         'i18n:shell.manageShop',
-        'i18n:shell.manageDiscounts',
         'i18n:shell.language',
         'i18n:shell.logout',
       ],

@@ -1,7 +1,8 @@
 <main>
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider Console
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Provider Console</span>
     </a>
     <p class="ib-eyebrow">Team Provisioning</p>
     <h1 class="ib-page-title">Invite an administrator</h1>
@@ -18,7 +19,7 @@
       }
       @case ('uncertain') {
         <div class="adm-actions">
-          <button pButton type="button" (click)="recover()">Try again</button>
+          <button ibButton variant="primary" type="button" (click)="recover()">Try again</button>
         </div>
       }
       @case ('denied') {
@@ -40,7 +41,7 @@
         </p>
         <p class="adm-callout">The new administrator receives no capabilities until they are granted separately.</p>
         <div class="adm-actions">
-          <button pButton type="button" (click)="inviteAnother()">Invite another administrator</button>
+          <button ibButton variant="primary" type="button" (click)="inviteAnother()">Invite another administrator</button>
         </div>
       }
       @default {
@@ -52,7 +53,7 @@
             <p class="adm-field__hint">They will confirm this address, choose a password and set up an authenticator app.</p>
           </div>
           <div class="adm-actions">
-            <button pButton type="submit" [disabled]="busy()">Send invitation</button>
+            <button ibButton variant="primary" type="submit" [disabled]="busy()">Send invitation</button>
           </div>
         </form>
       }

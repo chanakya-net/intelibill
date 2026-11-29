@@ -3,7 +3,7 @@ import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Subject, of, throwError } from 'rxjs';
@@ -225,7 +225,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(reconciliation.listCases).toHaveBeenCalledWith('resolved', 1, 20);
     expect(el().querySelector('.case-row')?.textContent).toContain('INV-009');
 
-    component.onPageChange({ page: 1, first: 20, rows: 20 });
+    component.onPageChange(2);
     await settle();
     expect(reconciliation.listCases).toHaveBeenLastCalledWith('resolved', 2, 20);
 

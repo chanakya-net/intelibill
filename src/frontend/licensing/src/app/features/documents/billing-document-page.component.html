@@ -1,6 +1,9 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'resolution.common.backToConsole' | transloco }}</a>
+    <a class="adm-back-link" routerLink="/">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
+    </a>
     <h1 class="ib-page-title">{{ 'resolution.documents.title' | transloco }}</h1>
     <p class="ib-subtitle">{{ 'resolution.documents.subtitle' | transloco }}</p>
   </header>
@@ -16,7 +19,7 @@
         <label>{{ 'resolution.common.accountId' | transloco }} <input #accountId required [value]="account()"></label>
         <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
       </div>
-      <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button></div>
+      <div class="adm-actions"><button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button></div>
     </form>
 
     @if (errorText()) {
@@ -36,10 +39,10 @@
         }
         <p>{{ 'resolution.documents.operation' | transloco }} <code>{{ intent.operationKey }}</code></p>
         <div class="adm-actions">
-          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="recover(true)">
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover(true)">
             {{ (isCorrection(intent) ? 'resolution.documents.checkCorrection' : 'resolution.documents.checkUpload') | transloco }}
           </button>
-          <button pButton type="button" [disabled]="busy()" (click)="recover(false)">
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="recover(false)">
             {{ (isCorrection(intent) ? 'resolution.documents.retryCorrection' : 'resolution.documents.retryUpload') | transloco }}
           </button>
         </div>
@@ -60,7 +63,7 @@
           <p>{{ 'resolution.documents.cleanupPending' | transloco }} <code>{{ key }}</code>.</p>
         }
         <div class="adm-actions">
-          <button pButton type="button" [disabled]="busy()" (click)="refreshHistory()">{{ 'resolution.documents.refreshHistory' | transloco }}</button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="refreshHistory()">{{ 'resolution.documents.refreshHistory' | transloco }}</button>
         </div>
       </section>
     }
@@ -92,8 +95,8 @@
               <label>{{ 'resolution.documents.fields.correctionReason' | transloco }} <textarea name="reason" maxlength="400" rows="3" required></textarea></label>
             </fieldset>
             <div class="adm-actions">
-              <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="cancelCorrection()">{{ 'resolution.documents.cancel' | transloco }}</button>
-              <button pButton type="submit" [disabled]="busy()">{{ 'resolution.documents.previewCorrection' | transloco }}</button>
+              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="cancelCorrection()">{{ 'resolution.documents.cancel' | transloco }}</button>
+              <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.documents.previewCorrection' | transloco }}</button>
             </div>
           </form>
         }
@@ -108,12 +111,12 @@
             <dt>{{ 'resolution.documents.fields.correctionReasonLabel' | transloco }}</dt><dd>{{ reviewed.reason }}</dd>
           </dl>
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: reviewed.metadata, version: reviewed.version }" />
-          <label class="adm-check">
+          <label class="adm-choice-card adm-check">
             <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set(corrConfirm.checked)" #corrConfirm>
-            {{ 'resolution.documents.confirmCorrection' | transloco: { version: reviewed.supersedesVersion } }}
+            <span>{{ 'resolution.documents.confirmCorrection' | transloco: { version: reviewed.supersedesVersion } }}</span>
           </label>
           <div class="adm-actions">
-            <button pButton type="button" [disabled]="busy() || !confirmed()" (click)="supersede()">{{ 'resolution.documents.attachCorrection' | transloco }}</button>
+            <button ibButton variant="primary" type="button" [disabled]="busy() || !confirmed()" (click)="supersede()">{{ 'resolution.documents.attachCorrection' | transloco }}</button>
           </div>
         </section>
       }
@@ -141,7 +144,7 @@
           }
           @if (document.versionId === currentDocument()?.versionId && !pending() && !correcting()) {
             <div class="adm-actions">
-              <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="startCorrection()">
+              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="startCorrection()">
                 {{ 'resolution.documents.supersedeAction' | transloco }}
               </button>
             </div>
@@ -159,14 +162,14 @@
               </div>
               <label>{{ 'resolution.documents.fields.issuedOn' | transloco }} <input name="issuedOn" type="date" min="2000-01-01" required></label>
             </fieldset>
-            <div class="adm-actions"><button pButton type="submit" [disabled]="busy()">{{ 'resolution.documents.previewAction' | transloco }}</button></div>
+            <div class="adm-actions"><button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.documents.previewAction' | transloco }}</button></div>
           </form>
         }
       }
 
       @if (nextBeforeVersion() !== null) {
         <div class="adm-actions">
-          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="loadOlder()">
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="loadOlder()">
             {{ 'resolution.documents.loadOlder' | transloco }}
           </button>
         </div>
@@ -177,11 +180,11 @@
       <section class="ib-panel" aria-labelledby="invoice-preview-heading">
         <h2 class="ib-panel__title" id="invoice-preview-heading">{{ 'resolution.documents.previewHeading' | transloco }}</h2>
         <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: reviewed.metadata, version: reviewed.version }" />
-        <label class="adm-check">
+        <label class="adm-choice-card adm-check">
           <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set(confirmation.checked)" #confirmation>
-          {{ 'resolution.documents.confirmAttach' | transloco }}
+          <span>{{ 'resolution.documents.confirmAttach' | transloco }}</span>
         </label>
-        <div class="adm-actions"><button pButton type="button" [disabled]="busy() || !confirmed()" (click)="attach()">{{ 'resolution.documents.attachAction' | transloco }}</button></div>
+        <div class="adm-actions"><button ibButton variant="primary" type="button" [disabled]="busy() || !confirmed()" (click)="attach()">{{ 'resolution.documents.attachAction' | transloco }}</button></div>
       </section>
     }
   }

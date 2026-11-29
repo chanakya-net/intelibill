@@ -1,9 +1,3 @@
-label {
-  display: grid;
-  gap: 0.3rem;
-}
-
-label span {
-  font-size: 0.82rem;
-  color: var(--app-stone-600);
+:host {
+  display: block;
 }

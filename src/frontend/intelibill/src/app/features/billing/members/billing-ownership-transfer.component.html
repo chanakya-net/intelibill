@@ -1,81 +1,189 @@
-<section class="billing-page">
-  <header>
+<section class="billing-shell billing-shell--narrow">
+  <div>
     @if (account()) {
-      <a [routerLink]="['/billing/accounts', account(), 'members']">{{ 'billing.invitations.members' | transloco }}</a>
+      <a class="billing-back-link" [routerLink]="['/billing/accounts', account(), 'members']">
+        <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+        {{ 'billing.invitations.members' | transloco }}
+      </a>
     } @else {
-      <a routerLink="/billing/ownership-transfers">{{ 'billing.transfer.inbox' | transloco }}</a>
+      <a class="billing-back-link" routerLink="/billing/ownership-transfers">
+        <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+        {{ 'billing.transfer.inbox' | transloco }}
+      </a>
     }
-    <h1 class="ib-page-title">{{ (account() ? 'billing.transfer.action' : 'billing.transfer.review') | transloco }}</h1>
-  </header>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="(account() ? 'billing.transfer.action' : 'billing.transfer.review') | transloco"
+    />
+  </div>
+
   @if (error()) {
-    <p class="page-alert page-alert--error" role="alert">{{ error() | transloco }}</p>
+    <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
   }
   @if (result()) {
-    <p class="page-alert" role="status" data-testid="billing-transfer-result">{{ result() | transloco }}</p>
+    <p class="billing-banner billing-banner--success" role="status" data-testid="billing-transfer-result">
+      {{ result() | transloco }}
+    </p>
   }
   @if (outcome(); as accepted) {
-    <a [routerLink]="['/billing/accounts', accepted.accountId, 'members']" data-testid="billing-transfer-roster">
-      {{ 'billing.invitations.members' | transloco }}
-    </a>
+    <div class="billing-actions">
+      <a
+        ibButton
+        variant="secondary"
+        size="sm"
+        [routerLink]="['/billing/accounts', accepted.accountId, 'members']"
+        data-testid="billing-transfer-roster"
+      >
+        {{ 'billing.invitations.members' | transloco }}
+      </a>
+    </div>
   }
+
   @if (pending(); as draft) {
-    <section class="panel ib-panel">
-      <p>{{ 'billing.transfer.recover' | transloco }}</p>
+    <section class="ib-panel">
+      <p class="billing-banner billing-banner--warn">{{ 'billing.transfer.recover' | transloco }}</p>
       @if (draft.action === 'issue') {
-        <p>{{ 'billing.transfer.recipient' | transloco: { recipient: draft.body.recipient } }}</p>
+        <p class="text-sm">{{ 'billing.transfer.recipient' | transloco: { recipient: draft.body.recipient } }}</p>
       }
-      <div class="removal-actions">
-        <button pButton type="button" data-testid="billing-transfer-lookup" [disabled]="busy()"
-          [label]="'billing.transfer.check' | transloco" (click)="retry(true)"></button>
-        <button pButton type="button" [disabled]="busy()" severity="secondary"
-          [label]="'billing.retry' | transloco" (click)="retry(false)"></button>
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="primary"
+          size="sm"
+          type="button"
+          data-testid="billing-transfer-lookup"
+          [disabled]="busy()"
+          (click)="retry(true)"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.transfer.check' | transloco }}
+        </button>
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          data-testid="billing-transfer-retry"
+          [disabled]="busy()"
+          (click)="retry(false)"
+        >
+          {{ 'billing.retry' | transloco }}
+        </button>
       </div>
     </section>
   } @else if (busy()) {
-    <p role="status">{{ 'billing.loading' | transloco }}</p>
+    <p class="billing-status-line" role="status">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      {{ 'billing.loading' | transloco }}
+    </p>
   } @else if (!result()) {
     @if (preview(); as issue) {
-      <section class="panel ib-panel" data-testid="billing-transfer-preview">
+      <section class="ib-panel" data-testid="billing-transfer-preview">
         <h2 class="ib-panel__title">{{ roster()?.accountName }}</h2>
-        <p>{{ 'billing.transfer.recipient' | transloco: { recipient: issue.recipient } }}</p>
-        <p>{{ 'billing.transfer.reason' | transloco }} · {{ issue.reason }}</p>
-        <p>{{ 'billing.transfer.window' | transloco }}</p>
+        <div class="billing-subcard">
+          <p class="text-sm">{{ 'billing.transfer.recipient' | transloco: { recipient: issue.recipient } }}</p>
+          <p class="text-sm">{{ 'billing.transfer.reason' | transloco }} · {{ issue.reason }}</p>
+          <p class="billing-muted">{{ 'billing.transfer.window' | transloco }}</p>
+        </div>
         <ng-container [ngTemplateOutlet]="disclosure" />
-        <form class="billing-page__form" (submit)="confirm($event, consent.checked)">
-          <label><input #consent type="checkbox" required data-testid="billing-transfer-consent" /> {{ 'billing.transfer.confirmIssue' | transloco }}</label>
-          <div class="removal-actions">
-            <button pButton type="button" severity="secondary" [label]="'billing.transfer.edit' | transloco" (click)="preview.set(null)"></button>
-            <button pButton type="submit" data-testid="billing-transfer-confirm" [disabled]="refreshing()"
-              [label]="'billing.transfer.send' | transloco"></button>
+        <form class="billing-form-stack" (submit)="confirm($event, consent.checked)">
+          <label class="billing-check">
+            <input #consent type="checkbox" required data-testid="billing-transfer-consent" />
+            <span>{{ 'billing.transfer.confirmIssue' | transloco }}</span>
+          </label>
+          <div class="billing-actions">
+            <button ibButton variant="secondary" type="button" (click)="preview.set(null)">
+              {{ 'billing.transfer.edit' | transloco }}
+            </button>
+            <button
+              ibButton
+              variant="primary"
+              type="submit"
+              data-testid="billing-transfer-confirm"
+              [disabled]="refreshing()"
+            >
+              <svg lucideSend [size]="15" aria-hidden="true" />
+              {{ 'billing.transfer.send' | transloco }}
+            </button>
           </div>
         </form>
       </section>
     } @else if (roster()?.ownerRevision) {
-      <form class="panel ib-panel billing-page__form" (submit)="review($event, recipient.value, reason.value)">
+      <form class="ib-panel" (submit)="review($event, recipient.value, reason.value)">
         <h2 class="ib-panel__title">{{ roster()?.accountName }}</h2>
-        <label for="transfer-recipient-kind">{{ 'billing.invitations.recipientKind' | transloco }}</label>
-        <select id="transfer-recipient-kind" #recipientKind [value]="kind()" (change)="kind.set(recipientKind.value === 'phone' ? 'phone' : 'email')">
-          <option value="email">{{ 'billing.invitations.email' | transloco }}</option>
-          <option value="phone">{{ 'billing.invitations.phone' | transloco }}</option>
-        </select>
-        <label for="transfer-recipient">{{ ('billing.invitations.' + kind()) | transloco }}</label>
-        <input pInputText id="transfer-recipient" #recipient [type]="kind() === 'email' ? 'email' : 'tel'"
-          maxlength="254" required autocomplete="off" data-testid="billing-transfer-recipient" />
-        <label for="transfer-reason">{{ 'billing.transfer.reason' | transloco }}</label>
-        <textarea pTextarea id="transfer-reason" #reason maxlength="500" rows="3" required data-testid="billing-transfer-reason"></textarea>
-        <button pButton type="submit" data-testid="billing-transfer-review" [label]="'billing.transfer.review' | transloco"></button>
+        <div class="billing-form-stack">
+          <div class="ib-field">
+            <label for="transfer-recipient-kind">{{ 'billing.invitations.recipientKind' | transloco }}</label>
+            <select
+              class="ib-select"
+              id="transfer-recipient-kind"
+              #recipientKind
+              [value]="kind()"
+              (change)="kind.set(recipientKind.value === 'phone' ? 'phone' : 'email')"
+            >
+              <option value="email">{{ 'billing.invitations.email' | transloco }}</option>
+              <option value="phone">{{ 'billing.invitations.phone' | transloco }}</option>
+            </select>
+          </div>
+          <div class="ib-field">
+            <label for="transfer-recipient">{{ 'billing.invitations.' + kind() | transloco }}</label>
+            <input
+              class="ib-input"
+              id="transfer-recipient"
+              #recipient
+              [type]="kind() === 'email' ? 'email' : 'tel'"
+              maxlength="254"
+              required
+              autocomplete="off"
+              data-testid="billing-transfer-recipient"
+            />
+          </div>
+          <div class="ib-field">
+            <label for="transfer-reason">{{ 'billing.transfer.reason' | transloco }}</label>
+            <textarea
+              class="ib-textarea"
+              id="transfer-reason"
+              #reason
+              maxlength="500"
+              rows="3"
+              required
+              data-testid="billing-transfer-reason"
+            ></textarea>
+          </div>
+          <div class="billing-actions">
+            <button ibButton variant="primary" type="submit" data-testid="billing-transfer-review">
+              {{ 'billing.transfer.review' | transloco }}
+            </button>
+          </div>
+        </div>
       </form>
     } @else if (proposal(); as entry) {
-      <section class="panel ib-panel" data-testid="billing-transfer-preview">
+      <section class="ib-panel" data-testid="billing-transfer-preview">
         <h2 class="ib-panel__title">{{ entry.accountName }}</h2>
-        <p>{{ 'billing.transfer.sender' | transloco: { id: entry.ownerActorId.slice(-8) } }}</p>
-        <p>{{ 'billing.transfer.recipient' | transloco: { recipient: ('billing.invitations.you' | transloco) } }}</p>
-        <p>{{ 'billing.transfer.expires' | transloco: { date: (entry.expiresAt | date: 'medium' : '+0530') } }}</p>
+        <div class="billing-subcard">
+          <p class="text-sm">{{ 'billing.transfer.sender' | transloco: { id: entry.ownerActorId.slice(-8) } }}</p>
+          <p class="text-sm">{{ 'billing.transfer.recipient' | transloco: { recipient: ('billing.invitations.you' | transloco) } }}</p>
+          <p class="billing-muted ib-num">
+            {{ 'billing.transfer.expires' | transloco: { date: (entry.expiresAt | date: 'medium' : '+0530') } }}
+          </p>
+        </div>
         <ng-container [ngTemplateOutlet]="disclosure" />
-        <form class="billing-page__form" (submit)="confirm($event, consent.checked)">
-          <label><input #consent type="checkbox" required data-testid="billing-transfer-consent" /> {{ 'billing.transfer.confirmAccept' | transloco }}</label>
-          <button pButton type="submit" data-testid="billing-transfer-confirm" [disabled]="refreshing()"
-            [label]="'billing.transfer.accept' | transloco"></button>
+        <form class="billing-form-stack" (submit)="confirm($event, consent.checked)">
+          <label class="billing-check">
+            <input #consent type="checkbox" required data-testid="billing-transfer-consent" />
+            <span>{{ 'billing.transfer.confirmAccept' | transloco }}</span>
+          </label>
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="primary"
+              type="submit"
+              data-testid="billing-transfer-confirm"
+              [disabled]="refreshing()"
+            >
+              {{ 'billing.transfer.accept' | transloco }}
+            </button>
+          </div>
         </form>
       </section>
     }
@@ -83,7 +191,7 @@
 </section>
 
 <ng-template #disclosure>
-  <ul>
+  <ul class="list-disc pl-5 m-0 grid gap-1.5 text-sm billing-muted">
     <li>{{ 'billing.transfer.responsibility' | transloco }}</li>
     <li>{{ 'billing.transfer.previousOwner' | transloco }}</li>
     <li>{{ 'billing.transfer.history' | transloco }}</li>

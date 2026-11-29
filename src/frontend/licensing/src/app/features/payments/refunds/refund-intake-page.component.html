@@ -1,7 +1,8 @@
 <main class="adm-wide-main">
   <header class="adm-page-head">
     <a class="adm-back-link" routerLink="/">
-      <i class="pi pi-arrow-left" aria-hidden="true"></i>Provider console
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>Provider console</span>
     </a>
     <p class="ib-eyebrow">Finance Intake</p>
     <h1 class="ib-page-title">Refund requests</h1>
@@ -25,7 +26,7 @@
           <input id="refund-intake-account" data-testid="refund-intake-account" #accountInput [value]="account()"
             placeholder="00000000-0000-0000-0000-000000000000" required />
         </div>
-        <button pButton type="submit" data-testid="refund-intake-search">Load refund requests</button>
+        <button ibButton variant="primary" type="submit" data-testid="refund-intake-search">Load refund requests</button>
       </div>
     </form>
 
@@ -44,8 +45,9 @@
             @if (items().length) {
               <span class="adm-pill">{{ items().length }} {{ items().length === 1 ? 'request' : 'requests' }}</span>
             }
-            <button pButton severity="secondary" [outlined]="true" type="button" [disabled]="busy()" (click)="refresh()">
-              Refresh
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -85,14 +87,16 @@
               </dl>
               @if (item.status === 'Requested') {
                 <div class="adm-actions">
-                  <a pButton data-testid="refund-intake-approve"
+                  <a ibButton variant="primary" size="sm" data-testid="refund-intake-approve"
                     [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']">
                     Review and approve
                   </a>
                 </div>
               } @else {
-                <a pButton data-testid="refund-intake-view"
-                  [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']">View refund</a>
+                <div class="adm-actions">
+                  <a ibButton variant="secondary" size="sm" data-testid="refund-intake-view"
+                    [routerLink]="['/payments/refunds', item.accountId, item.refundRequestId, 'approve']">View refund</a>
+                </div>
               }
             </article>
           } @empty {
@@ -104,7 +108,7 @@
 
         @if (nextCursor()) {
           <div class="adm-actions">
-            <button pButton severity="secondary" [outlined]="true" type="button" data-testid="refund-intake-more"
+            <button ibButton variant="secondary" type="button" data-testid="refund-intake-more"
               [disabled]="busy()" (click)="loadMore()">
               Load more requests
             </button>

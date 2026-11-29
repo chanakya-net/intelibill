@@ -1,19 +1,36 @@
+import { DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  HostListener,
+  Input,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbEmptyStateComponent,
+  IbPaginationComponent,
+  IbTagComponent,
+} from '@intelibill/ui';
+import {
+  LucideCalculator,
+  LucideDynamicIcon,
+  LucideEllipsisVertical,
+  type LucideIconData,
+  LucidePencil,
+  LucidePrinter,
+  LucideReceipt,
+  LucideSlidersHorizontal,
+  LucideTrash,
+} from '@lucide/angular';
+
 import { BatchDispositionDialogComponent } from '../../../expiry/components/batch-disposition-dialog.component';
 import { expiryStatusKey } from '../../../expiry/services/expiry-policy-evaluator';
-import { CommonModule, DecimalPipe } from '@angular/common';
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { AvatarModule } from 'primeng/avatar';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { CheckboxModule } from 'primeng/checkbox';
-import { MenuItem } from 'primeng/api';
-import { Menu, MenuModule } from 'primeng/menu';
-import { TagModule } from 'primeng/tag';
-import { TableModule } from 'primeng/table';
-
 import type { InventoryBatchDto } from '../../services/inventory.models';
 
 export interface BatchTableAction {
@@ -21,34 +38,48 @@ export interface BatchTableAction {
   batchId: string;
 }
 
+export interface BatchRowMenuItem {
+  readonly id: BatchTableAction['action'];
+  readonly label: string;
+  readonly icon: LucideIconData;
+  readonly disabled: boolean;
+  readonly command: (event?: unknown) => void;
+}
+
+export interface RowMenuHandle {
+  visible?: boolean;
+  target?: EventTarget | null;
+  toggle(event: MouseEvent): void;
+  hide(): void;
+  show(event: { currentTarget: EventTarget | null }): void;
+}
+
 @Component({
   selector: 'app-batches-table',
   standalone: true,
   imports: [
-    CommonModule,
     BatchDispositionDialogComponent,
     RouterLink,
     DecimalPipe,
-    FormsModule,
-    AvatarModule,
-    ButtonModule,
-    CardModule,
-    CheckboxModule,
-    MenuModule,
-    TagModule,
-    TableModule,
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbPaginationComponent,
+    IbTagComponent,
+    LucideDynamicIcon,
+    LucideEllipsisVertical,
     TranslocoPipe,
   ],
   templateUrl: './batches-table.component.html',
   styleUrl: './batches-table.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BatchesTableComponent {
   dispositionBatch: InventoryBatchDto | null = null;
   readonly expiryStatusKey = expiryStatusKey;
   private readonly translocoService = inject(TranslocoService);
+
   @Input({ required: true }) batches: InventoryBatchDto[] = [];
   @Input() loading = false;
-  /** Receipt cost corrections move the supplier payable, so only an owner is offered them. */
   @Input() canCorrectReceiptCost = false;
   @Input() set selectedBatchIds(value: readonly string[] | null | undefined) {
     this._selectedBatchIds = value ?? [];
@@ -57,18 +88,49 @@ export class BatchesTableComponent {
   get selectedBatchIds(): readonly string[] {
     return this._selectedBatchIds;
   }
+
   @Output() batchClicked = new EventEmitter<string>();
   @Output() batchAction = new EventEmitter<BatchTableAction>();
   @Output() selectionChange = new EventEmitter<readonly string[]>();
 
+  readonly pageSize = 10;
+  readonly currentPage = signal(1);
+  readonly openMenuBatchId = signal<string | null>(null);
+
   private _selectedBatchIds: readonly string[] = [];
   private selectedBatchIdSet = new Set<string>();
-  rowMenuItems: MenuItem[] = [];
-  private pendingRowMenu: { menu: Menu; target: EventTarget | null } | null = null;
+  rowMenuItems: BatchRowMenuItem[] = [];
+  private pendingRowMenu: { menu: RowMenuHandle; target: EventTarget | null } | null = null;
 
-  openRowActions(event: MouseEvent, menu: Menu, batch: InventoryBatchDto): void {
+  get pagedBatches(): InventoryBatchDto[] {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    return this.batches.slice(start, start + this.pageSize);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.openMenuBatchId() !== null) {
+      this.openMenuBatchId.set(null);
+    }
+  }
+
+  toggleBatchMenu(event: MouseEvent, batch: InventoryBatchDto): void {
     event.stopPropagation();
-    // Keep item identities stable while focus changes between pointer down and click.
+    if (this.openMenuBatchId() === batch.id) {
+      this.openMenuBatchId.set(null);
+      return;
+    }
+    this.rowMenuItems = this.rowActionItems(batch);
+    this.openMenuBatchId.set(batch.id);
+  }
+
+  runMenuItem(item: BatchRowMenuItem): void {
+    this.openMenuBatchId.set(null);
+    item.command();
+  }
+
+  openRowActions(event: MouseEvent, menu: RowMenuHandle, batch: InventoryBatchDto): void {
+    event.stopPropagation();
     this.rowMenuItems = this.rowActionItems(batch);
     if (this.pendingRowMenu || (menu.visible && menu.target !== event.currentTarget)) {
       this.pendingRowMenu = { menu, target: event.currentTarget };
@@ -81,13 +143,13 @@ export class BatchesTableComponent {
   onRowMenuHidden(): void {
     const pending = this.pendingRowMenu;
     this.pendingRowMenu = null;
-    // Reopen only after the old overlay leaves, so PrimeNG positions at the new trigger.
     pending?.menu.show({ currentTarget: pending.target });
   }
 
   selectedReceiptLots(): InventoryBatchDto[] {
     return this.batches.filter((x) => this.selectedBatchIdSet.has(x.id) && !!x.receiptValueId);
   }
+
   selectedSupplierLots(): boolean {
     const lots = this.selectedReceiptLots();
     return (
@@ -96,47 +158,57 @@ export class BatchesTableComponent {
       !!lots[0].supplierId
     );
   }
+
   selectedReceiptIds(): string {
     return this.selectedReceiptLots()
       .map((x) => x.receiptValueId)
       .join(',');
   }
+
   onRowAction(action: BatchTableAction['action'], batchId: string): void {
     this.batchAction.emit({ action, batchId });
   }
 
-  rowActionItems(batch: InventoryBatchDto): MenuItem[] {
+  rowActionItems(batch: InventoryBatchDto): BatchRowMenuItem[] {
     return [
-      this.rowActionItem('printLabels', 'inventory.printLabels', 'pi pi-print', batch),
-      this.rowActionItem('adjust', 'inventory.adjustBatch', 'pi pi-sliders-h', batch),
-      this.rowActionItem('count', 'inventory.countStock', 'pi pi-calculator', batch),
-      this.rowActionItem('edit', 'inventory.editPricesAndDetails', 'pi pi-pencil', batch),
+      this.rowActionItem('printLabels', 'inventory.printLabels', LucidePrinter.icon, batch),
+      this.rowActionItem('adjust', 'inventory.adjustBatch', LucideSlidersHorizontal.icon, batch),
+      this.rowActionItem('count', 'inventory.countStock', LucideCalculator.icon, batch),
+      this.rowActionItem('edit', 'inventory.editPricesAndDetails', LucidePencil.icon, batch),
       ...(this.canCorrectReceiptCost && !batch.isVoided
         ? [
             this.rowActionItem(
               'correctCost',
               'inventory.correctReceiptCost',
-              'pi pi-receipt',
+              LucideReceipt.icon,
               batch,
             ),
           ]
         : []),
-      this.rowActionItem('void', 'common.void', 'pi pi-trash', batch),
+      this.rowActionItem('void', 'common.void', LucideTrash.icon, batch),
     ];
+  }
+
+  onRowSelectionCheckbox(batch: InventoryBatchDto, event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.onRowSelectionChange(batch, checked);
+  }
+
+  onSelectAllCheckbox(event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.onSelectAllChange(checked);
   }
 
   onRowSelectionChange(batch: InventoryBatchDto, selected: boolean): void {
     if (batch.isVoided) {
       return;
     }
-
     const nextSelection = new Set(this.selectedBatchIds);
     if (selected) {
       nextSelection.add(batch.id);
     } else {
       nextSelection.delete(batch.id);
     }
-
     this.selectionChange.emit([...nextSelection]);
   }
 
@@ -165,14 +237,14 @@ export class BatchesTableComponent {
     if (!batch || batch.isVoided) {
       return;
     }
-
     this.batchClicked.emit(batch.id);
   }
 
   productInitials(name: string): string {
     const words = name.trim().split(/\s+/);
-    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-
+    if (words.length === 1) {
+      return words[0].slice(0, 2).toUpperCase();
+    }
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
@@ -180,28 +252,26 @@ export class BatchesTableComponent {
     const colors = [
       '#b45309',
       '#0369a1',
-      '#15803d',
+      '#047857',
       '#7c3aed',
-      '#be185d',
+      '#be123c',
       '#c2410c',
       '#0f766e',
       '#1d4ed8',
     ];
-
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);
     }
-
     return colors[Math.abs(hash) % colors.length];
   }
 
   private rowActionItem(
     action: BatchTableAction['action'],
     labelKey: string,
-    icon: string,
+    icon: LucideIconData,
     batch: InventoryBatchDto,
-  ): MenuItem {
+  ): BatchRowMenuItem {
     return {
       id: action,
       label: this.translocoService.translate(labelKey),

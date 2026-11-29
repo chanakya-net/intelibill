@@ -4,10 +4,10 @@ import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { from, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MessageService } from 'primeng/api';
+import { IbToastService } from '@intelibill/ui';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AudioService } from '../../../core/services/audio.service';
@@ -225,8 +225,8 @@ describe('InventoryBatchPageComponent', () => {
   it('increments quantity when scanned barcode already exists in pending rows', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const addSpy = vi.spyOn(toastService, 'show');
     const barcode = createQrLikeBarcode();
 
     component.pendingRows.set([
@@ -264,7 +264,10 @@ describe('InventoryBatchPageComponent', () => {
     expect(draftStorage.saveRows).toHaveBeenCalledTimes(1);
     expect(audioService.beep).toHaveBeenCalledTimes(1);
     expect(addSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'success', detail: expect.stringContaining(barcode) }),
+      'success',
+      expect.any(String),
+      expect.stringContaining(barcode),
+      expect.any(Number),
     );
   });
 
@@ -298,8 +301,8 @@ describe('InventoryBatchPageComponent', () => {
 
     const fixture = await setup();
     const component = fixture.componentInstance;
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const addSpy = vi.spyOn(toastService, 'show');
     component.isScannerOpen.set(true);
 
     await component.handleScannedBarcode({
@@ -319,7 +322,10 @@ describe('InventoryBatchPageComponent', () => {
     expect(component.isScannerOpen()).toBe(true);
     expect(addSpy).toHaveBeenCalledTimes(1);
     expect(addSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'success', detail: expect.stringContaining(barcode) }),
+      'success',
+      expect.any(String),
+      expect.stringContaining(barcode),
+      expect.any(Number),
     );
   });
 
@@ -415,8 +421,8 @@ describe('InventoryBatchPageComponent', () => {
   it('closes scanner when scanned product cannot be added as a row', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const addSpy = vi.spyOn(toastService, 'show');
     const barcode = createQrLikeBarcode();
 
     productCatalogSync.findByBarcode.mockReturnValue(undefined);
@@ -440,14 +446,14 @@ describe('InventoryBatchPageComponent', () => {
     expect(component.scannerLastAction()).toBe('inventory.scannerActionReview');
     expect(component.isScannerOpen()).toBe(false);
     expect(addSpy).toHaveBeenCalledTimes(1);
-    expect(addSpy).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
+    expect(addSpy).toHaveBeenCalledWith('warn', expect.any(String), undefined, expect.any(Number));
   });
 
   it('keeps scanner in review flow when cache misses and API returns no usable product', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const addSpy = vi.spyOn(toastService, 'show');
     const barcode = createQrLikeBarcode();
 
     productCatalogSync.findByBarcode.mockReturnValue(undefined);
@@ -472,7 +478,7 @@ describe('InventoryBatchPageComponent', () => {
     expect(component.scannerLastAction()).toBe('inventory.scannerActionReview');
     expect(component.isScannerOpen()).toBe(false);
     expect(addSpy).toHaveBeenCalledTimes(1);
-    expect(addSpy).toHaveBeenCalledWith(expect.objectContaining({ severity: 'warn' }));
+    expect(addSpy).toHaveBeenCalledWith('warn', expect.any(String), undefined, expect.any(Number));
   });
 
   it('splits save requests into chunks of 100 when more than 100 rows exist', async () => {
@@ -685,8 +691,8 @@ describe('InventoryBatchPageComponent', () => {
   it('refuses to save legacy draft rows whose purchase mode was copied from the sales mode', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const addSpy = vi.spyOn(toastService, 'show');
     // Written by the release that copied the sales mode: a boolean is present, but never chosen.
     const { purchaseTaxModeConfirmed: _marker, ...legacyRow } = createDraftRow(
       'row-1',
@@ -708,10 +714,10 @@ describe('InventoryBatchPageComponent', () => {
     expect(draftStorage.saveSubmission).not.toHaveBeenCalled();
     expect(component.pendingRows()).toHaveLength(2);
     expect(addSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: 'warn',
-        summary: expect.stringContaining('inventory.purchaseTaxModeMissingRows'),
-      }),
+      'warn',
+      expect.stringContaining('inventory.purchaseTaxModeMissingRows'),
+      undefined,
+      expect.any(Number),
     );
     // Only the legacy row is marked as needing confirmation (mobile card + desktop table).
     expect(

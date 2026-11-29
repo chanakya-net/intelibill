@@ -139,14 +139,12 @@ test.describe('inventory-batch-entry', () => {
     await nameInput.press('Tab');
     await hsnRequest;
     await expect(page.getByText('HSN Suggestion')).toBeVisible();
-    const hsnDropdown = page.locator('.hsn-picker-input .p-autocomplete-dropdown').first();
-    await hsnDropdown.click();
-    const hsnOverlay = page.locator('.p-autocomplete-overlay:visible').last();
-    await expect(hsnOverlay).toBeVisible();
-    await expect(hsnOverlay.getByText('0401')).toBeVisible();
-    await assertOverlayFitsViewport(hsnOverlay);
-    await page.keyboard.press('Escape');
-    await expect(hsnOverlay).toBeHidden();
+    const hsnInput = page.locator('.hsn-picker-input input').first();
+    await expect(hsnInput).toBeVisible();
+    await hsnInput.focus();
+    await expect(page.locator('#batch-hsn-options [role="option"][data-value="0401"]')).toHaveCount(1);
+    await hsnInput.press('Escape');
+    await assertOverlayFitsViewport(page.locator('.hsn-picker-card'));
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('HSN Suggestion')).toHaveCount(0);
 

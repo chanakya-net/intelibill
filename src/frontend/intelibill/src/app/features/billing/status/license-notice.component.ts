@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { IbTagComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideInfo } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -44,9 +46,9 @@ const DEADLINE_SETTLE_MS = 250;
 @Component({
   selector: 'app-license-notice',
   standalone: true,
-  imports: [TranslocoPipe, LocaleMoneyPipe],
+  imports: [TranslocoPipe, LocaleMoneyPipe, IbTagComponent, LucideInfo],
   templateUrl: './license-notice.component.html',
-  styleUrl: './license-notice.component.scss',
+  styleUrls: ['../_billing-shared.scss', './license-notice.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:focus)': 'revalidate()',

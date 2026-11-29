@@ -1,4 +1,6 @@
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -7,21 +9,13 @@ import {
   computed,
   inject,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { TranslocoPipe, TranslocoService } from '@ngneat/transloco';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DatePickerModule } from 'primeng/datepicker';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideTag } from '@lucide/angular';
 
-import { DiscountRuleType } from '../../services/discount.service';
 import { InputValidators } from '../../../../shared/forms/input-validation';
+import { DiscountRuleType } from '../../services/discount.service';
 
 export type DiscountEditorMode = 'create' | 'edit';
 
@@ -59,19 +53,8 @@ const createDefaultConditions = (): DiscountConditions => ({
 @Component({
   selector: 'app-discount-conditions-form',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    TranslocoPipe,
-    CheckboxModule,
-    DatePickerModule,
-    IconFieldModule,
-    InputIconModule,
-    InputNumberModule,
-    InputTextModule,
-    SelectModule,
-    TextareaModule,
-  ],
+  imports: [ReactiveFormsModule, TranslocoPipe, LucideTag],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discount-conditions-form.component.html',
   styleUrl: './discount-conditions-form.component.scss',
 })
@@ -79,6 +62,7 @@ export class DiscountConditionsFormComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly transloco = inject(TranslocoService);
+  private readonly cdr = inject(ChangeDetectorRef);
   private suppressConditionEmit = false;
 
   @Input() set initialConditions(value: DiscountConditions | null) {
@@ -86,15 +70,12 @@ export class DiscountConditionsFormComponent {
   }
 
   @Input() mode: DiscountEditorMode = 'create';
-
   @Input() shouldShowBelowCostReason = false;
 
   @Output() readonly conditionsChange = new EventEmitter<DiscountConditions>();
 
   readonly form = this.formBuilder.nonNullable.group({
-    ruleType: this.formBuilder.nonNullable.control<DiscountRuleType>('BatchPercentage', [
-      Validators.required,
-    ]),
+    ruleType: this.formBuilder.nonNullable.control<DiscountRuleType>('BatchPercentage', [Validators.required]),
     name: this.formBuilder.nonNullable.control('', InputValidators.requiredText(200)),
     description: this.formBuilder.nonNullable.control(''),
     percentage: this.formBuilder.nonNullable.control(10, [
@@ -116,10 +97,7 @@ export class DiscountConditionsFormComponent {
   private readonly ruleTypeOptionKeys: SelectOption<DiscountRuleType>[] = [
     { label: 'discounts.editor.ruleType.batchPercentage', value: 'BatchPercentage' },
     { label: 'discounts.editor.ruleType.salePercentage', value: 'SalePercentage' },
-    {
-      label: 'discounts.editor.ruleType.saleThresholdPercentage',
-      value: 'SaleThresholdPercentage',
-    },
+    { label: 'discounts.editor.ruleType.saleThresholdPercentage', value: 'SaleThresholdPercentage' },
   ];
   readonly ruleTypeOptions = computed(() => {
     this.activeLanguage();
@@ -136,6 +114,8 @@ export class DiscountConditionsFormComponent {
   readonly isThresholdRule = computed(() => this.ruleType() === 'SaleThresholdPercentage');
 
   constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
+
     this.form.controls.ruleType.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.syncDynamicValidators());
@@ -156,11 +136,22 @@ export class DiscountConditionsFormComponent {
 
   markAllAsTouched(): void {
     this.form.markAllAsTouched();
+    this.cdr.markForCheck();
   }
 
   isControlInvalid(control: keyof typeof this.form.controls): boolean {
     const field = this.form.controls[control];
     return field.touched && field.invalid;
+  }
+
+  dateTimeInputValue(control: 'startsAt' | 'endsAt'): string {
+    return this.formatDateTimeInput(this.form.controls[control].value);
+  }
+
+  onDateTimeInput(control: 'startsAt' | 'endsAt', event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.form.controls[control].setValue(this.parseDateTimeInput(raw));
+    this.form.controls[control].markAsDirty();
   }
 
   private applyInitialConditions(next: DiscountConditions): void {
@@ -182,6 +173,7 @@ export class DiscountConditionsFormComponent {
     );
     this.suppressConditionEmit = false;
     this.syncDynamicValidators();
+    this.cdr.markForCheck();
   }
 
   private emitConditions(): void {
@@ -198,8 +190,11 @@ export class DiscountConditionsFormComponent {
       ruleType: this.form.controls.ruleType.value,
       name,
       description: description.length > 0 ? description : null,
-      percentage: this.form.controls.percentage.value,
-      thresholdAmount: this.form.controls.thresholdAmount.value,
+      percentage: Number(this.form.controls.percentage.value),
+      thresholdAmount:
+        this.form.controls.thresholdAmount.value === null
+          ? null
+          : Number(this.form.controls.thresholdAmount.value),
       startsAt: this.formatDateTimeInput(this.form.controls.startsAt.value),
       endsAt: this.formatDateTimeInput(this.form.controls.endsAt.value),
       belowCostConfirmed: this.form.controls.belowCostConfirmed.value,
@@ -229,7 +224,6 @@ export class DiscountConditionsFormComponent {
     if (!trimmed) {
       return null;
     }
-
     const date = new Date(trimmed);
     return Number.isNaN(date.getTime()) ? null : date;
   }
@@ -238,8 +232,8 @@ export class DiscountConditionsFormComponent {
     if (!value) {
       return '';
     }
-
     const pad = (part: number) => String(part).padStart(2, '0');
-    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+    const datePart = `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+    return `${datePart}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
   }
 }

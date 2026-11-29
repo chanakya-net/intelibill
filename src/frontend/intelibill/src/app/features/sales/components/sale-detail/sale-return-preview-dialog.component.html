@@ -1,12 +1,13 @@
-<p-dialog
-  [visible]="visible"
-  (visibleChange)="close()"
-  [modal]="true"
-  [style]="{ width: '98vw', maxWidth: '1480px' }"
-  styleClass="return-preview-dialog"
-  [draggable]="false"
-  [resizable]="false"
-  [showHeader]="false"
+<ib-dialog
+  [open]="visible"
+  [eyebrow]="'sales.invoice.returns' | transloco"
+  [title]="'sales.returns.preview.title' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="full"
+  [flushBody]="true"
+  panelClass="return-preview-dialog"
+  [showFooter]="false"
+  (closed)="close()"
 >
   @if (sale) {
     <article
@@ -15,118 +16,117 @@
       [attr.aria-busy]="isPreviewLoading()"
     >
       <header class="return-preview-header">
-        <div class="return-preview-title-row">
-          <div>
-            <p class="return-preview-eyebrow">{{ 'sales.invoice.returns' | transloco }}</p>
-            <div class="return-preview-title-wrap">
-              <h2>{{ 'sales.returns.preview.title' | transloco }}</h2>
-              <span class="return-preview-status">
-                {{
-                  (hasFinancialAccess()
-                    ? 'sales.returns.preview.financialPreview'
-                    : 'sales.returns.preview.operationalPreview'
-                  ) | transloco
-                }}
-              </span>
-            </div>
+        <div class="rp-between">
+          <div class="rp-title-wrap">
+            <span class="rp-status">
+              {{
+                (hasFinancialAccess()
+                  ? 'sales.returns.preview.financialPreview'
+                  : 'sales.returns.preview.operationalPreview'
+                ) | transloco
+              }}
+            </span>
           </div>
-          <button
-            type="button"
-            class="return-preview-close"
-            [attr.aria-label]="'common.close' | transloco"
-            (click)="close()"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
         </div>
 
-        <div class="return-preview-meta-grid">
-          <div class="return-preview-meta-card">
-            <span>{{ 'sales.returns.preview.invoice' | transloco }}</span>
-            <strong>{{ sale.invoiceNumber }}</strong>
+        <div class="rp-meta-grid">
+          <div class="rp-card rp-meta">
+            <span class="rp-lbl">{{ 'sales.returns.preview.invoice' | transloco }}</span>
+            <strong class="rp-mono">{{ sale.invoiceNumber }}</strong>
           </div>
-          <div class="return-preview-meta-card">
-            <span>{{ 'sales.invoice.customer' | transloco }}</span>
+          <div class="rp-card rp-meta">
+            <span class="rp-lbl">{{ 'sales.invoice.customer' | transloco }}</span>
             <strong>{{ customerName() }}</strong>
           </div>
-          <div class="return-preview-meta-card">
-            <span>{{ 'sales.returns.preview.originalTotal' | transloco }}</span>
-            <strong>{{ sale.totalAmount | currency: currency : 'symbol' : '1.2-2' }}</strong>
+          <div class="rp-card rp-meta">
+            <span class="rp-lbl">{{ 'sales.returns.preview.originalTotal' | transloco }}</span>
+            <strong class="ib-num">
+              {{ sale.totalAmount | currency: currency : 'symbol' : '1.2-2' }}
+            </strong>
           </div>
         </div>
       </header>
 
       @if (recordedCreditNoteSummary(); as creditNote) {
         <section class="return-preview-success" role="status" aria-live="polite">
-          <div class="return-preview-success-card">
-            <p class="return-preview-success-eyebrow">
-              {{ 'sales.returns.preview.successEyebrow' | transloco }}
-            </p>
+          <div class="rp-col rp-success-card">
+            <p class="rp-lbl">{{ 'sales.returns.preview.successEyebrow' | transloco }}</p>
             <h3>{{ 'sales.returns.preview.successTitle' | transloco }}</h3>
             <p>{{ 'sales.returns.preview.successDescription' | transloco }}</p>
 
-            <div class="return-preview-success-summary">
+            <div class="rp-col rp-success-box">
               <span>{{ 'sales.returns.preview.successCodeLabel' | transloco }}</span>
-              <strong>{{ creditNote.code }}</strong>
+              <strong class="rp-mono">{{ creditNote.code }}</strong>
             </div>
 
-            <div class="return-preview-success-actions">
-              <p-button
-                [label]="'sales.returns.preview.printCreditNoteBtn' | transloco"
-                icon="pi pi-print"
-                severity="success"
+            <div class="return-preview-success-actions rp-wrap">
+              <button
+                type="button"
+                ibButton
+                variant="primary"
                 (click)="printRecordedCreditNote()"
-              />
-              <p-button
-                [label]="'common.close' | transloco"
-                severity="secondary"
+              >
+                <svg lucidePrinter [size]="15" aria-hidden="true" />
+                <span>{{ 'sales.returns.preview.printCreditNoteBtn' | transloco }}</span>
+              </button>
+              <button
+                type="button"
+                ibButton
+                variant="secondary"
                 (click)="close()"
-              />
+              >
+                {{ 'common.close' | transloco }}
+              </button>
             </div>
           </div>
         </section>
       } @else {
-        <section class="return-preview-body">
-          <main class="return-preview-main">
-            <section class="return-preview-lines-card">
-              <header class="return-preview-card-header">
+        <section class="rp-body">
+          <main class="rp-col rp-gap">
+            <section class="return-preview-lines-card rp-card">
+              <header class="rp-between rp-card-head">
                 <div>
                   <h3>{{ 'sales.returns.preview.eligibleItems' | transloco }}</h3>
                   <p>{{ 'sales.returns.preview.eligibleItemsDescription' | transloco }}</p>
                 </div>
-                <span>{{
-                  'sales.returns.preview.returnableLineCount'
-                    | transloco: { count: getReturnableLineCount() }
-                }}</span>
+                <span class="rp-pill ib-num">
+                  {{
+                    'sales.returns.preview.returnableLineCount'
+                      | transloco: { count: getReturnableLineCount() }
+                  }}
+                </span>
               </header>
 
-              <div class="return-preview-lines">
+              <div class="rp-lines">
                 @for (item of sale.items; track item.saleItemId) {
                   <div class="return-preview-line" [class.is-disabled]="isFullyReturned(item)">
-                    <div class="return-preview-check">
-                      <p-checkbox
-                        [binary]="true"
+                    <div>
+                      <input
+                        type="checkbox"
+                        class="ib-checkbox"
                         [disabled]="isFullyReturned(item)"
                         [ngModel]="getDraft(item.saleItemId)?.selected ?? false"
                         (ngModelChange)="toggleReturnLine(item, $event)"
                       />
                     </div>
 
-                    <div class="return-preview-item">
-                      <strong>{{
-                        item.itemName || ('sales.detail.unknownItem' | transloco)
-                      }}</strong>
-                      <span
-                        >{{
+                    <div class="rp-col rp-item">
+                      <strong>
+                        {{ item.itemName || ('sales.detail.unknownItem' | transloco) }}
+                      </strong>
+                      <span>
+                        {{
                           'sales.returns.preview.soldQuantity'
                             | transloco: { quantity: item.quantity }
                         }}
-                        · {{ lineTypeLabel(item) }} · {{ returnLineHint(item) }}</span
-                      >
+                        · {{ lineTypeLabel(item) }} · {{ returnLineHint(item) }}
+                      </span>
                     </div>
 
-                    <div class="return-preview-control">
-                      <span>{{ 'sales.returns.preview.quantityToReturn' | transloco }}</span>
+                    <div class="return-preview-control rp-col">
+                      <span class="rp-lbl">
+                        {{ 'sales.returns.preview.quantityToReturn' | transloco }}
+                      </span>
                       <div class="return-preview-stepper">
                         <button
                           type="button"
@@ -136,6 +136,7 @@
                           −
                         </button>
                         <input
+                          class="ib-num"
                           type="number"
                           min="0"
                           [step]="returnStep(item)"
@@ -154,40 +155,38 @@
                         </button>
                       </div>
                       @if (isReturnQuantityTooPrecise(item)) {
-                        <small class="return-preview-field-error" role="alert">{{
-                          tooPreciseMessage(item)
-                        }}</small>
+                        <small class="rp-err" role="alert">
+                          {{ tooPreciseMessage(item) }}
+                        </small>
                       }
                     </div>
 
-                    <label class="return-preview-control">
-                      <span>{{ 'sales.returns.preview.col.condition' | transloco }}</span>
-                      <p-select
-                        [options]="returnConditionOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        appendTo="body"
-                        styleClass="return-preview-select"
+                    <label class="return-preview-control rp-col">
+                      <span class="rp-lbl">
+                        {{ 'sales.returns.preview.col.condition' | transloco }}
+                      </span>
+                      <select
+                        class="ib-select return-preview-select"
                         [disabled]="
                           !(getDraft(item.saleItemId)?.selected ?? false) || isServiceLine(item)
                         "
-                        [ngModel]="getDraft(item.saleItemId)?.condition"
+                        [ngModel]="getDraft(item.saleItemId)?.condition ?? null"
                         (ngModelChange)="updateReturnCondition(item, $event)"
-                        [placeholder]="getLineConditionPlaceholder(item)"
                       >
-                        <ng-template pTemplate="selectedItem" let-option>
-                          {{ option?.labelKey | transloco }}
-                        </ng-template>
-                        <ng-template pTemplate="item" let-option>
-                          {{ option.labelKey | transloco }}
-                        </ng-template>
-                      </p-select>
+                        <option [ngValue]="null">{{ getLineConditionPlaceholder(item) }}</option>
+                        @for (option of returnConditionOptions; track option.value) {
+                          <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                        }
+                      </select>
                     </label>
 
                     @if (hasFinancialAccess()) {
-                      <label class="return-preview-control return-preview-refund-field">
-                        <span>{{ 'sales.returns.preview.col.refund' | transloco }}</span>
+                      <label class="return-preview-control rp-col rp-refund">
+                        <span class="rp-lbl">
+                          {{ 'sales.returns.preview.col.refund' | transloco }}
+                        </span>
                         <input
+                          class="ib-num"
                           type="number"
                           min="0"
                           [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
@@ -197,9 +196,12 @@
                       </label>
                     }
 
-                    <label class="return-preview-control return-preview-notes-field">
-                      <span>{{ 'sales.returns.preview.col.notes' | transloco }}</span>
+                    <label class="return-preview-control rp-col">
+                      <span class="rp-lbl">
+                        {{ 'sales.returns.preview.col.notes' | transloco }}
+                      </span>
                       <input
+                        class="ib-input"
                         type="text"
                         [placeholder]="'sales.returns.preview.notesPlaceholder' | transloco"
                         [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
@@ -212,10 +214,13 @@
               </div>
 
               @if (hasFinancialAccess()) {
-                <div class="return-preview-overrides">
-                  <label>
-                    <span>{{ 'sales.returns.preview.dueReductionOverride' | transloco }}</span>
+                <div class="rp-overrides">
+                  <label class="rp-col">
+                    <span class="rp-lbl">
+                      {{ 'sales.returns.preview.dueReductionOverride' | transloco }}
+                    </span>
                     <input
+                      class="ib-input ib-num"
                       type="number"
                       min="0"
                       [placeholder]="'sales.returns.preview.amountPlaceholder' | transloco"
@@ -223,9 +228,12 @@
                       (ngModelChange)="updateDueReductionOverride($event)"
                     />
                   </label>
-                  <label>
-                    <span>{{ 'sales.returns.preview.overrideReason' | transloco }}</span>
+                  <label class="rp-col">
+                    <span class="rp-lbl">
+                      {{ 'sales.returns.preview.overrideReason' | transloco }}
+                    </span>
                     <input
+                      class="ib-input"
                       type="text"
                       [placeholder]="'sales.returns.preview.approvalNotePlaceholder' | transloco"
                       [ngModel]="dueOverrideReason()"
@@ -247,26 +255,24 @@
             @if (previewError()) {
               <div class="return-preview-alert is-error" role="alert">
                 {{ previewError() | transloco: previewLocalizedError()?.params ?? {} }}
-          @if (previewLocalizedError()?.correlationId; as reference) { <p>{{ 'apiErrors.supportReference' | transloco: { reference } }}</p> }
+                @if (previewLocalizedError()?.correlationId; as reference) {
+                  <p>{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
+                }
               </div>
             }
 
             @if (returnPreview()) {
-              <section
-                class="return-preview-side-card return-preview-result"
-                role="status"
-                aria-live="polite"
-              >
-                <header>
+              <section class="rp-card rp-side-card" role="status" aria-live="polite">
+                <header class="rp-between rp-res-head">
                   <h3>{{ 'sales.returns.preview.calculatedEffects' | transloco }}</h3>
                   <span>{{ 'sales.returns.preview.previewReady' | transloco }}</span>
                 </header>
-                <div class="return-preview-result-lines">
+                <div>
                   @for (line of returnPreview()!.lines; track line.saleItemId) {
-                    <div class="return-preview-result-line">
+                    <div class="rp-col rp-res-line">
                       <strong>{{ getPreviewItemName(line.saleItemId) }}</strong>
-                      <span
-                        >{{
+                      <span>
+                        {{
                           'sales.returns.preview.quantityShort'
                             | transloco: { quantity: line.requestedQuantity }
                         }}
@@ -276,11 +282,24 @@
                             ? 'sales.returns.preview.restock'
                             : 'sales.returns.preview.noRestock'
                           ) | transloco
-                        }}</span
-                      >
-                      @if ((line.quarantinedQuantity ?? 0) > 0) { <p class="rounded bg-amber-50 p-2">{{ 'expiry.returnQuarantine' | transloco: { physical: line.physicalRestorationQuantity, quarantine: line.quarantinedQuantity } }}</p> }
-                      @if (hasFinancialAccess() && getPreviewLineRefundAmount(line.saleItemId) !== null) {
-                        <b>
+                        }}
+                      </span>
+                      @if ((line.quarantinedQuantity ?? 0) > 0) {
+                        <p class="rp-quarantine">
+                          {{
+                            'expiry.returnQuarantine'
+                              | transloco
+                                : {
+                                    physical: line.physicalRestorationQuantity,
+                                    quarantine: line.quarantinedQuantity,
+                                  }
+                          }}
+                        </p>
+                      }
+                      @if (
+                        hasFinancialAccess() && getPreviewLineRefundAmount(line.saleItemId) !== null
+                      ) {
+                        <b class="ib-num">
                           {{
                             getPreviewLineRefundAmount(line.saleItemId)
                               | currency: currency : 'symbol' : '1.2-2'
@@ -294,36 +313,36 @@
             }
           </main>
 
-          <aside class="return-preview-side">
+          <aside class="rp-col rp-gap">
             @if (hasFinancialAccess()) {
-              <section class="return-preview-side-card return-preview-impact">
+              <section class="rp-card rp-side-card">
                 <h3>{{ 'sales.returns.preview.refundImpact' | transloco }}</h3>
-                <div class="return-preview-impact-row">
+                <div class="rp-between rp-impact-row">
                   <span>{{ 'sales.returns.preview.selectedLines' | transloco }}</span>
                   <strong>{{ getSelectedStatusLabel() }}</strong>
                 </div>
-                <div class="return-preview-impact-row">
+                <div class="rp-between rp-impact-row">
                   <span>{{ 'sales.returns.preview.itemRefund' | transloco }}</span>
-                  <strong>{{
-                    displayedItemRefundTotal() | currency: currency : 'symbol' : '1.2-2'
-                  }}</strong>
+                  <strong class="ib-num">
+                    {{ displayedItemRefundTotal() | currency: currency : 'symbol' : '1.2-2' }}
+                  </strong>
                 </div>
-                <div class="return-preview-impact-row">
+                <div class="rp-between rp-impact-row">
                   <span>{{ 'sales.returns.preview.taxReversal' | transloco }}</span>
-                  <strong>{{
-                    displayedTaxReversalTotal() | currency: currency : 'symbol' : '1.2-2'
-                  }}</strong>
+                  <strong class="ib-num">
+                    {{ displayedTaxReversalTotal() | currency: currency : 'symbol' : '1.2-2' }}
+                  </strong>
                 </div>
-                <div class="return-preview-impact-total">
+                <div class="rp-between rp-impact-total">
                   <span>{{ 'sales.returns.preview.totalRefund' | transloco }}</span>
-                  <strong>{{
-                    displayedRefundTotal() | currency: currency : 'symbol' : '1.2-2'
-                  }}</strong>
+                  <strong class="ib-num">
+                    {{ displayedRefundTotal() | currency: currency : 'symbol' : '1.2-2' }}
+                  </strong>
                 </div>
               </section>
             }
 
-            <section class="return-preview-side-card">
+            <section class="rp-card rp-side-card">
               <h3>{{ 'sales.returns.preview.policyCheck' | transloco }}</h3>
               <p>
                 <strong>{{ 'sales.returns.preview.policyInventory' | transloco }}:</strong>
@@ -344,53 +363,47 @@
               returnPreview()?.financial?.payoutAmount &&
               returnPreview()!.financial!.payoutAmount > 0
             ) {
-              <label class="return-preview-side-card return-preview-payout">
-                <span>{{ 'sales.returns.preview.payoutDestination' | transloco }}</span>
-                <p-select
-                  [options]="payoutDestinationOptions"
-                  optionLabel="label"
-                  optionValue="value"
-                  appendTo="body"
-                  styleClass="return-preview-select"
+              <label class="rp-card rp-side-card rp-col return-preview-payout">
+                <span class="rp-lbl">
+                  {{ 'sales.returns.preview.payoutDestination' | transloco }}
+                </span>
+                <select
+                  class="ib-select return-preview-select"
                   [ngModel]="payoutDestination()"
                   (ngModelChange)="updatePayoutDestination($event)"
-                  [placeholder]="'sales.returns.preview.required' | transloco"
                 >
-                  <ng-template pTemplate="selectedItem" let-option>
-                    {{ option?.labelKey | transloco }}
-                  </ng-template>
-                  <ng-template pTemplate="item" let-option>
-                    {{ option.labelKey | transloco }}
-                  </ng-template>
-                </p-select>
+                  <option [ngValue]="null">{{ 'sales.returns.preview.required' | transloco }}</option>
+                  @for (option of payoutDestinationOptions; track option.value) {
+                    <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                  }
+                </select>
               </label>
             }
 
             @if (hasFinancialAccess() && payoutDestination() === 4) {
-              <div class="return-preview-credit-note-expiry return-preview-side-card">
-                <label>
-                  <span>{{ 'sales.returns.preview.creditNoteExpiry' | transloco }}</span>
-                  <p-select
-                    [options]="creditNoteExpiryOptions"
-                    optionValue="value"
-                    appendTo="body"
-                    styleClass="return-preview-select"
+              <div class="return-preview-credit-note-expiry rp-card rp-side-card rp-col">
+                <label class="rp-col">
+                  <span class="rp-lbl">
+                    {{ 'sales.returns.preview.creditNoteExpiry' | transloco }}
+                  </span>
+                  <select
+                    class="ib-select return-preview-select"
                     [ngModel]="creditNoteExpiryMode()"
                     (ngModelChange)="updateCreditNoteExpiryMode($event)"
                   >
-                    <ng-template let-option pTemplate="item">
-                      {{ option.labelKey | transloco }}
-                    </ng-template>
-                    <ng-template let-option pTemplate="selectedItem">
-                      {{ option.labelKey | transloco }}
-                    </ng-template>
-                  </p-select>
+                    @for (option of creditNoteExpiryOptions; track option.value) {
+                      <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                    }
+                  </select>
                 </label>
 
                 @if (creditNoteExpiryMode() === 'Custom') {
-                  <label>
-                    <span>{{ 'sales.returns.preview.creditNoteExpiryDate' | transloco }}</span>
+                  <label class="rp-col">
+                    <span class="rp-lbl">
+                      {{ 'sales.returns.preview.creditNoteExpiryDate' | transloco }}
+                    </span>
                     <input
+                      class="ib-input"
                       type="date"
                       [ngModel]="creditNoteExpiryDate()"
                       (ngModelChange)="updateCreditNoteExpiryDate($event)"
@@ -401,16 +414,17 @@
             }
 
             @if (dueReductionOverrideAmount() !== null) {
-              <div class="return-preview-confirm">
-                <p-checkbox
-                  inputId="due-override-confirm"
-                  [binary]="true"
+              <div class="rp-confirm">
+                <input
+                  id="due-override-confirm"
+                  type="checkbox"
+                  class="ib-checkbox"
                   [ngModel]="dueOverrideConfirmed()"
                   (ngModelChange)="updateDueOverrideConfirmed($event)"
                 />
-                <label for="due-override-confirm">{{
-                  'sales.returns.preview.confirmDueOverride' | transloco
-                }}</label>
+                <label for="due-override-confirm">
+                  {{ 'sales.returns.preview.confirmDueOverride' | transloco }}
+                </label>
               </div>
             }
 
@@ -425,37 +439,51 @@
           </aside>
         </section>
 
-        <footer class="return-preview-footer">
+        <footer class="rp-between rp-footer">
           <p>{{ getFooterNote() }}</p>
-          <div class="return-preview-actions">
-            <p-button
-              [label]="'sales.returns.preview.previewRefund' | transloco"
-              icon="pi pi-calculator"
-              severity="danger"
-              [outlined]="true"
+          <div class="return-preview-actions rp-wrap">
+            <button
+              type="button"
+              ibButton
+              variant="outline"
               [loading]="isPreviewLoading()"
               [disabled]="!canPreviewReturns() || sourceNeedsRefresh()"
               (click)="previewReturn()"
-            />
+            >
+              <span>{{ 'sales.returns.preview.previewRefund' | transloco }}</span>
+            </button>
             @if (sourceNeedsRefresh()) {
-              <p-button
-                [label]="'sales.returns.preview.refreshSource' | transloco"
-                icon="pi pi-refresh"
-                [outlined]="true"
+              <button
+                type="button"
+                ibButton
+                variant="outline"
                 (click)="refreshSource()"
-              />
+              >
+                <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+                <span>{{ 'sales.returns.preview.refreshSource' | transloco }}</span>
+              </button>
             }
             @if (canSubmitReturns()) {
-              <p-button
-                [label]="'sales.returns.preview.recordBtn' | transloco"
-                icon="pi pi-check"
-                severity="success"
+              <button
+                type="button"
+                ibButton
+                variant="primary"
                 [disabled]="!canRecordPreview()"
                 [loading]="isSubmitting()"
                 (click)="submitReturn()"
-              />
+              >
+                <svg lucideCheck [size]="15" aria-hidden="true" />
+                <span>{{ 'sales.returns.preview.recordBtn' | transloco }}</span>
+              </button>
             }
-            <p-button [label]="'common.close' | transloco" severity="secondary" (click)="close()" />
+            <button
+              type="button"
+              ibButton
+              variant="secondary"
+              (click)="close()"
+            >
+              {{ 'common.close' | transloco }}
+            </button>
           </div>
         </footer>
       }
@@ -467,4 +495,4 @@
     [target]="saleInput()?.saleId ?? ''"
   />
   <app-till-posting-fields [disabled]="tillLocked()" [refund]="true" />
-</p-dialog>
+</ib-dialog>

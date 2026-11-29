@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
-import type { Menu } from 'primeng/menu';
-
-import { BatchesTableComponent, type BatchTableAction } from './batches-table.component';
+import {
+  BatchesTableComponent,
+  type BatchTableAction,
+  type RowMenuHandle,
+} from './batches-table.component';
 import type { InventoryBatchDto } from '../../services/inventory.models';
 
 describe('BatchesTableComponent', () => {
@@ -86,7 +88,7 @@ describe('BatchesTableComponent', () => {
     const events: BatchTableAction[] = [];
     component.batchAction.subscribe((value) => events.push(value));
     const toggle = vi.fn();
-    const menu = { toggle } as unknown as Menu;
+    const menu = { toggle } as unknown as RowMenuHandle;
     const event = new MouseEvent('click');
     const stopPropagation = vi.spyOn(event, 'stopPropagation');
 
@@ -138,7 +140,7 @@ describe('BatchesTableComponent', () => {
       hide,
       toggle,
       show,
-    } as unknown as Menu;
+    } as unknown as RowMenuHandle;
 
     const nextTrigger = document.createElement('button');
     nextTrigger.addEventListener('click', (current) =>

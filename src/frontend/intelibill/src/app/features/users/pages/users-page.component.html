@@ -1,100 +1,70 @@
 <section class="users-page">
-  <header class="users-hero">
-    <div class="users-hero__copy">
-      <p class="ib-eyebrow">{{ 'users.teamAccess' | transloco }}</p>
-      <h1 class="ib-page-title">{{ 'users.shopUsers' | transloco }}</h1>
-      <p class="ib-subtitle ib-subtitle--measure">{{ 'users.subtitle' | transloco }}</p>
-      <div class="users-hero__meta ib-meta-row">
-        <span class="meta-chip ib-meta-chip meta-chip--primary ib-meta-chip--primary">
-          {{
-            'users.showingCount'
-              | transloco: { visible: filteredUsers().length, total: totalUsers() }
-          }}
-        </span>
-        <span class="meta-chip ib-meta-chip"
-          >{{ 'users.summary.managers' | transloco }}: {{ managerCount() }}</span
-        >
-        <span class="meta-chip ib-meta-chip"
-          >{{ 'users.summary.activeMembers' | transloco }}: {{ activeMemberCount() }}</span
-        >
-      </div>
+  <ib-page-header
+    [eyebrow]="'users.teamAccess' | transloco"
+    [title]="'users.shopUsers' | transloco"
+    [subtitle]="'users.subtitle' | transloco"
+  >
+    <div ibHeaderMeta class="users-meta">
+      <ib-tag tone="primary">
+        {{ 'users.showingCount' | transloco: { visible: filteredUsers().length, total: totalUsers() } }}
+      </ib-tag>
     </div>
 
-    <div class="users-hero__actions">
+    <div ibHeaderActions class="users-header-actions">
       <button
-        pButton
+        ibButton
+        variant="secondary"
         type="button"
-        [label]="'shops.defaultStore.title' | transloco"
-        icon="pi pi-shop"
-        severity="secondary"
-        (click)="onOpenDefaultStore()"
-      ></button>
+        [disabled]="isLoading()"
+        (click)="onRefresh()"
+      >
+        <svg lucideRefreshCw [size]="15" />
+        <span>{{ 'shopSetup.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+      <button ibButton variant="secondary" type="button" (click)="onOpenDefaultStore()">
+        <svg lucideStore [size]="15" />
+        <span>{{ 'shops.defaultStore.title' | transloco }}</span>
+      </button>
       @if (canAddUsers()) {
-        <button
-          pButton
-          type="button"
-          [label]="'users.inviteMember' | transloco"
-          icon="pi pi-user-plus"
-          (click)="onOpenAddUser()"
-        ></button>
+        <button ibButton variant="primary" type="button" (click)="onOpenAddUser()">
+          <svg lucideUserPlus [size]="15" />
+          <span>{{ 'users.inviteMember' | transloco }}</span>
+          <ib-kbd keys="N" />
+        </button>
       }
     </div>
-  </header>
+  </ib-page-header>
 
-  <div class="summary-grid ib-summary-grid" [attr.aria-label]="'users.summary.ariaLabel' | transloco">
-    @for (card of summaryCards(); track card.labelKey) {
-      <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
-        <div class="summary-card__label ib-summary-card__label">{{ card.labelKey | transloco }}</div>
-        <div class="summary-card__value ib-summary-card__value">{{ card.value | number: '1.0-0' }}</div>
-      </article>
-    }
-  </div>
+  <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'users.summary.ariaLabel' | transloco" />
 
-  @if (serverError()) {
-    <p class="error">{{ serverError() | transloco }}</p>
+  @if (serverError(); as error) {
+    <ib-error-banner [message]="error | transloco" />
   }
 
   @if (isLoading()) {
-    <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
-      <div class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'users.teamAccess' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'users.shopUsers' | transloco }}</h2>
-        </div>
+    <ib-card [eyebrow]="'users.teamAccess' | transloco" [title]="'users.shopUsers' | transloco">
+      <div class="users-skeletons" aria-busy="true">
+        <span class="ib-skeleton h-11 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
+        <span class="ib-skeleton h-14 w-full"></span>
       </div>
-      <div class="loading-shell">
-        <p-skeleton width="100%" height="3.25rem" styleClass="rounded-lg"></p-skeleton>
-        <div class="loading-grid">
-          @for (i of [1, 2, 3, 4]; track i) {
-            <p-skeleton width="100%" height="7rem" styleClass="rounded-2xl"></p-skeleton>
-          }
-        </div>
-        <p-skeleton width="100%" height="25rem" styleClass="rounded-2xl"></p-skeleton>
+    </ib-card>
+  } @else {
+    <ib-card
+      [eyebrow]="'users.teamAccess' | transloco"
+      [title]="'users.shopUsers' | transloco"
+      [subtitle]="'users.subtitle' | transloco"
+    >
+      <div ibCardActions class="users-metrics" [attr.aria-label]="'users.directoryMetrics' | transloco">
+        @for (metric of directoryMetrics(); track metric.labelKey) {
+          <ib-tag>
+            <strong>{{ metric.value | number: '1.0-0' }}</strong>
+            <span>{{ metric.labelKey | transloco }}</span>
+          </ib-tag>
+        }
       </div>
-    </section>
-  }
-
-  @if (!isLoading()) {
-    <section class="directory-panel ib-panel">
-      <header class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'users.teamAccess' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'users.shopUsers' | transloco }}</h2>
-          <p class="ib-subtitle ib-subtitle--measure">{{ 'users.subtitle' | transloco }}</p>
-        </div>
-
-        <div
-          class="directory-panel__metrics ib-panel__metrics"
-          [attr.aria-label]="'users.directoryMetrics' | transloco"
-        >
-          @for (metric of directoryMetrics(); track metric.labelKey) {
-            <span class="metric-chip ib-metric-chip">
-              <strong>{{ metric.value | number: '1.0-0' }}</strong>
-              <span>{{ metric.labelKey | transloco }}</span>
-            </span>
-          }
-        </div>
-      </header>
 
       <app-users-filter-bar
         [searchValue]="searchValue()"
@@ -105,225 +75,248 @@
 
       <!-- Mobile card list -->
       <div class="mobile-user-list">
-        <div class="user-cards">
-          @for (user of filteredUsers(); track user.userId) {
-            <article class="user-card">
-              <div class="user-card__main">
-                <p-avatar
-                  [label]="userInitials(user.firstName, user.lastName)"
-                  [style]="{
-                    'background-color': userAvatarColor(user.firstName, user.lastName),
-                    color: '#fffaf5',
-                  }"
-                  shape="circle"
-                  size="large"
-                />
+        @for (user of filteredUsers(); track user.userId) {
+          <article class="user-card">
+            <div class="user-card__main">
+              <span
+                class="user-avatar"
+                [style.background-color]="userAvatarColor(user.firstName, user.lastName)"
+                aria-hidden="true"
+              >
+                {{ userInitials(user.firstName, user.lastName) }}
+              </span>
 
-                <div class="user-card__info">
-                  <div class="user-card__name">{{ user.firstName }} {{ user.lastName }}</div>
-                  <div class="user-card__meta">
-                    @if (user.phoneNumber) {
-                      <span class="user-card__phone">{{ user.phoneNumber }}</span>
-                    }
-                    <span class="user-role-pill" [ngClass]="rolePillClass(user.role)">
-                      {{ getRoleLabel(user.role) | transloco }}
-                    </span>
-                  </div>
+              <div class="user-card__info">
+                <div class="user-card__name">{{ user.firstName }} {{ user.lastName }}</div>
+                <div class="user-card__meta">
+                  @if (user.phoneNumber) {
+                    <span class="user-card__phone">{{ user.phoneNumber }}</span>
+                  }
+                  <ib-tag [tone]="roleTone(user.role)">
+                    {{ getRoleLabel(user.role) | transloco }}
+                  </ib-tag>
                 </div>
               </div>
-
-              <div class="user-card__actions">
-                <span class="login-pill" [ngClass]="statusPillClass(user.status)">
-                  {{ statusLabel(user.status) | transloco }}
-                </span>
-                @if (canEditUsers() && canEditRole(user.role)) {
-                  <button
-                    pButton
-                    type="button"
-                    icon="pi pi-pencil"
-                    severity="secondary"
-                    [attr.aria-label]="'users.edit' | transloco"
-                    (click)="onOpenEditUser(user)"
-                  ></button>
-                }
-              </div>
-            </article>
-          }
-
-          @if (filteredUsers().length === 0) {
-            <div class="empty-state">
-              <h2>{{ 'users.noUsersFound' | transloco }}</h2>
-              <p>{{ 'users.noUsersDescription' | transloco }}</p>
             </div>
-          }
-        </div>
+
+            <div class="user-card__actions">
+              <ib-tag [tone]="statusTone(user.status)" [dot]="true">
+                {{ statusLabel(user.status) | transloco }}
+              </ib-tag>
+              @if (canEditUsers() && canEditRole(user.role)) {
+                <button
+                  ibButton
+                  variant="secondary"
+                  size="icon"
+                  type="button"
+                  [attr.aria-label]="'users.edit' | transloco"
+                  (click)="onOpenEditUser(user)"
+                >
+                  <svg lucidePencil [size]="15" />
+                </button>
+              }
+            </div>
+          </article>
+        } @empty {
+          <ib-empty-state
+            [icon]="emptyUsersIcon"
+            [title]="'users.noUsersFound' | transloco"
+            [description]="'users.noUsersDescription' | transloco"
+          />
+        }
       </div>
 
       <!-- Desktop table -->
-      <div class="directory-panel__surface ib-panel__surface desktop-table">
-        <p-table
-          [value]="tableUsers()"
-          [sortField]="'firstName'"
-          [sortOrder]="1"
-          [scrollable]="true"
-          class="p-datatable-sm users-table"
-        >
-          <ng-template pTemplate="header">
-            <tr>
-              <th pSortableColumn="firstName">
-                <div class="th-content">
-                  {{ 'users.name' | transloco }}
-                  <div class="th-controls">
-                    <p-sortIcon field="firstName" />
-                    <p-columnFilter type="text" field="firstName" display="menu" />
-                  </div>
-                </div>
-              </th>
-              <th pSortableColumn="phoneNumber">
-                <div class="th-content">
-                  {{ 'users.mobile' | transloco }}
-                  <div class="th-controls">
-                    <p-sortIcon field="phoneNumber" />
-                    <p-columnFilter type="text" field="phoneNumber" display="menu" />
-                  </div>
-                </div>
-              </th>
-              <th pSortableColumn="email">
-                <div class="th-content">
-                  {{ 'users.email' | transloco }}
-                  <div class="th-controls">
-                    <p-sortIcon field="email" />
-                    <p-columnFilter type="text" field="email" display="menu" />
-                  </div>
-                </div>
-              </th>
-              <th pSortableColumn="role">
-                <div class="th-content">
-                  {{ 'users.role' | transloco }}
-                  <div class="th-controls">
-                    <p-sortIcon field="role" />
-                    <p-columnFilter type="text" field="role" display="menu" />
-                  </div>
-                </div>
-              </th>
-              <th pSortableColumn="status">
-                <div class="th-content">
-                  {{ 'users.membershipStatus' | transloco }}
-                  <div class="th-controls">
-                    <p-sortIcon field="status" />
-                    <p-columnFilter type="text" field="status" display="menu" />
-                  </div>
-                </div>
-              </th>
-              @if (canEditUsers()) {
-                <th>{{ 'users.actions' | transloco }}</th>
-              }
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="body" let-user>
-            <tr>
-              <td class="user-name">{{ user.firstName }} {{ user.lastName }}</td>
-              <td>{{ user.phoneNumber || '—' }}</td>
-              <td>{{ user.email || '—' }}</td>
-              <td>
-                <span class="user-role-pill" [ngClass]="rolePillClass(user.role)">
-                  {{ getRoleLabel(user.role) | transloco }}
-                </span>
-              </td>
-              <td>
-                <span class="login-pill" [ngClass]="statusPillClass(user.status)">
-                  {{ statusLabel(user.status) | transloco }}
-                </span>
-              </td>
-              @if (canEditUsers()) {
-                <td>
-                  <button
-                    pButton
-                    type="button"
-                    [label]="'users.edit' | transloco"
-                    icon="pi pi-pencil"
-                    size="small"
-                    severity="secondary"
-                    [disabled]="!canEditRole(user.role)"
-                    (click)="onOpenEditUser(user)"
-                  ></button>
-                </td>
-              }
-            </tr>
-          </ng-template>
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td [attr.colspan]="canEditUsers() ? 6 : 5">
-                <div class="empty-state">
-                  <h2>{{ 'users.noUsersFound' | transloco }}</h2>
-                  <p>{{ 'users.noUsersDescription' | transloco }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+      <div class="desktop-table">
+        @if (tableUsers().length === 0) {
+          <ib-empty-state
+            [icon]="emptyUsersIcon"
+            [title]="'users.noUsersFound' | transloco"
+            [description]="'users.noUsersDescription' | transloco"
+          />
+        } @else {
+          <div class="ib-table-wrap">
+            <table class="ib-table">
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" class="ib-table__sort-btn" (click)="toggleSort('firstName')">
+                      <span>{{ 'users.name' | transloco }}</span>
+                      @if (sortColumn() === 'firstName') {
+                        @if (sortDirection() === 'asc') {
+                          <svg lucideArrowUp [size]="13" />
+                        } @else {
+                          <svg lucideArrowDown [size]="13" />
+                        }
+                      } @else {
+                        <svg lucideArrowUpDown [size]="13" />
+                      }
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="ib-table__sort-btn" (click)="toggleSort('phoneNumber')">
+                      <span>{{ 'users.mobile' | transloco }}</span>
+                      @if (sortColumn() === 'phoneNumber') {
+                        @if (sortDirection() === 'asc') {
+                          <svg lucideArrowUp [size]="13" />
+                        } @else {
+                          <svg lucideArrowDown [size]="13" />
+                        }
+                      } @else {
+                        <svg lucideArrowUpDown [size]="13" />
+                      }
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="ib-table__sort-btn" (click)="toggleSort('email')">
+                      <span>{{ 'users.email' | transloco }}</span>
+                      @if (sortColumn() === 'email') {
+                        @if (sortDirection() === 'asc') {
+                          <svg lucideArrowUp [size]="13" />
+                        } @else {
+                          <svg lucideArrowDown [size]="13" />
+                        }
+                      } @else {
+                        <svg lucideArrowUpDown [size]="13" />
+                      }
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="ib-table__sort-btn" (click)="toggleSort('role')">
+                      <span>{{ 'users.role' | transloco }}</span>
+                      @if (sortColumn() === 'role') {
+                        @if (sortDirection() === 'asc') {
+                          <svg lucideArrowUp [size]="13" />
+                        } @else {
+                          <svg lucideArrowDown [size]="13" />
+                        }
+                      } @else {
+                        <svg lucideArrowUpDown [size]="13" />
+                      }
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="ib-table__sort-btn" (click)="toggleSort('status')">
+                      <span>{{ 'users.membershipStatus' | transloco }}</span>
+                      @if (sortColumn() === 'status') {
+                        @if (sortDirection() === 'asc') {
+                          <svg lucideArrowUp [size]="13" />
+                        } @else {
+                          <svg lucideArrowDown [size]="13" />
+                        }
+                      } @else {
+                        <svg lucideArrowUpDown [size]="13" />
+                      }
+                    </button>
+                  </th>
+                  @if (canEditUsers()) {
+                    <th>{{ 'users.actions' | transloco }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of tableUsers(); track user.userId) {
+                  <tr>
+                    <td class="user-name">
+                      <span class="user-name-cell">
+                        <span
+                          class="user-avatar user-avatar--sm"
+                          [style.background-color]="userAvatarColor(user.firstName, user.lastName)"
+                          aria-hidden="true"
+                        >
+                          {{ userInitials(user.firstName, user.lastName) }}
+                        </span>
+                        <span>{{ user.firstName }} {{ user.lastName }}</span>
+                      </span>
+                    </td>
+                    <td>{{ user.phoneNumber || '—' }}</td>
+                    <td>{{ user.email || '—' }}</td>
+                    <td>
+                      <ib-tag [tone]="roleTone(user.role)">
+                        {{ getRoleLabel(user.role) | transloco }}
+                      </ib-tag>
+                    </td>
+                    <td>
+                      <ib-tag [tone]="statusTone(user.status)" [dot]="true">
+                        {{ statusLabel(user.status) | transloco }}
+                      </ib-tag>
+                    </td>
+                    @if (canEditUsers()) {
+                      <td>
+                        <button
+                          ibButton
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          [disabled]="!canEditRole(user.role)"
+                          (click)="onOpenEditUser(user)"
+                        >
+                          <svg lucidePencil [size]="14" />
+                          <span>{{ 'users.edit' | transloco }}</span>
+                        </button>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </div>
-    </section>
+    </ib-card>
   }
 
   @if (canAddUsers() && pendingInvitations().length > 0) {
-    <section class="directory-panel ib-panel invitations-panel">
-      <header class="directory-panel__header ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'users.teamAccess' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'users.pendingInvitations' | transloco }}</h2>
-          <p class="ib-subtitle ib-subtitle--measure">
-            {{ 'users.pendingInvitationsDescription' | transloco }}
-          </p>
-        </div>
-      </header>
-
+    <ib-card
+      [eyebrow]="'users.teamAccess' | transloco"
+      [title]="'users.pendingInvitations' | transloco"
+      [subtitle]="'users.pendingInvitationsDescription' | transloco"
+    >
       <ul class="invitation-list">
         @for (invitation of pendingInvitations(); track invitation.invitationId) {
           <li class="invitation-row">
             <div class="invitation-row__info">
               <span class="invitation-row__email">{{ invitation.email }}</span>
-              <span class="user-role-pill" [ngClass]="rolePillClass(invitation.role)">
+              <ib-tag [tone]="roleTone(invitation.role)">
                 {{ getRoleLabel(invitation.role) | transloco }}
-              </span>
+              </ib-tag>
               <span class="invitation-row__expiry">
                 {{ 'users.invitationExpires' | transloco: { date: invitation.expiresAt } }}
               </span>
             </div>
 
-            <div class="invitation-row__actions">
+            <div class="flex flex-wrap gap-2">
               <button
-                pButton
+                ibButton
+                variant="secondary"
+                size="sm"
                 type="button"
-                [label]="'users.resendInvitation' | transloco"
-                size="small"
-                severity="secondary"
                 (click)="onResendInvitation(invitation)"
-              ></button>
+              >
+                {{ 'users.resendInvitation' | transloco }}
+              </button>
               <button
-                pButton
+                ibButton
+                variant="danger-soft"
+                size="sm"
                 type="button"
-                [label]="'users.revokeInvitation' | transloco"
-                size="small"
-                severity="danger"
                 (click)="onRevokeInvitation(invitation)"
-              ></button>
+              >
+                {{ 'users.revokeInvitation' | transloco }}
+              </button>
             </div>
           </li>
         }
       </ul>
-    </section>
+    </ib-card>
   }
 
   @if (showAddUserOverlay()) {
-    <app-add-shop-user-overlay (closeRequested)="onCloseAddUser()"></app-add-shop-user-overlay>
+    <app-add-shop-user-overlay (closeRequested)="onCloseAddUser()" />
   }
 
-  @if (showEditUserOverlay() && editingUser()) {
-    <app-edit-shop-user-overlay
-      [user]="$any(editingUser())"
-      (closeRequested)="onCloseEditUser()"
-    ></app-edit-shop-user-overlay>
+  @if (showEditUserOverlay() && editingUser(); as user) {
+    <app-edit-shop-user-overlay [user]="user" (closeRequested)="onCloseEditUser()" />
   }
 
   @if (showDefaultStoreOverlay()) {
@@ -331,6 +324,6 @@
       [shops]="session()?.shops ?? []"
       [activeShopId]="session()?.activeShopId ?? null"
       (closeRequested)="onCloseDefaultStore()"
-    ></app-set-default-store-overlay>
+    />
   }
 </section>

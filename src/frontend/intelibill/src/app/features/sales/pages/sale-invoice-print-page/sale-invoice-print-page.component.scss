@@ -1,8 +1,8 @@
 :host {
   display: block;
   min-height: 100vh;
-  background: #f5f5f5;
-  color: #111827;
+  background: var(--ib-bg);
+  color: var(--ib-ink);
 }
 
 .invoice-print-page {
@@ -11,7 +11,7 @@
 }
 
 .invoice-print-page--thermal {
-  background: #ffffff;
+  background: var(--ib-bg);
 }
 
 .screen-controls {
@@ -22,43 +22,31 @@
   max-width: 210mm;
 }
 
-.screen-controls__button {
-  border: 1px solid #111827;
-  border-radius: 4px;
-  background: #111827;
-  color: #ffffff;
-  cursor: pointer;
-  font: inherit;
-  padding: 8px 14px;
-}
-
-.screen-controls__button--secondary {
-  background: #ffffff;
-  color: #111827;
-}
-
 .print-state,
 .invoice-document {
   margin: 0 auto;
   max-width: 210mm;
-  background: #ffffff;
 }
 
 .print-state {
-  border: 1px solid #d1d5db;
-  padding: 24px;
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  padding: 20px 24px;
 }
 
 .print-state--delivery {
   margin-bottom: 16px;
-  padding: 12px 24px;
-  color: #374151;
+  padding: 12px 20px;
+  color: var(--ib-ink-2);
 }
 
 .print-state--notice {
   margin-bottom: 16px;
-  border-color: var(--app-amber-700);
-  color: var(--app-amber-900);
+  border-color: var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
 }
 
 .print-state__reconciliation {
@@ -69,16 +57,22 @@
 }
 
 .print-state--error {
-  border-color: var(--app-red-700);
-  color: var(--app-red-700);
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
 }
 
+/* Printed sheet always previews as crisp white paper, even when app dark mode is active. */
 .invoice-document {
   box-sizing: border-box;
   width: min(100%, 210mm);
   min-height: 297mm;
   padding: 18mm;
-  box-shadow: 0 12px 30px rgb(15 23 42 / 12%);
+  background: #ffffff;
+  color: #161514;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-sm);
+  box-shadow: var(--ib-shadow-md);
 }
 
 .invoice-document--thermal {
@@ -86,71 +80,20 @@
   width: 80mm;
   min-height: auto;
   padding: 0;
-  box-shadow: none;
-}
-
-.invoice__header {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  border-bottom: 1px solid #d1d5db;
-  padding-bottom: 16px;
-}
-
-.invoice__header h1,
-.invoice__header p {
-  margin: 0;
-}
-
-.invoice__header h1 {
-  font-size: 24px;
-  line-height: 1.2;
-}
-
-.invoice__meta {
-  display: grid;
-  gap: 4px;
-  text-align: right;
-}
-
-.invoice__placeholder {
-  margin: 40px 0;
-  border: 1px dashed #9ca3af;
-  padding: 24px;
-  text-align: center;
-}
-
-.invoice__placeholder h2,
-.invoice__placeholder p {
-  margin: 0;
-}
-
-.invoice__placeholder p {
-  margin-top: 8px;
-}
-
-.invoice__placeholder--thermal {
-  margin: 24px 0;
-  padding: 16px;
-}
-
-.invoice__totals {
-  display: flex;
-  justify-content: space-between;
-  border-top: 1px solid #d1d5db;
-  padding-top: 16px;
-  font-size: 18px;
+  box-shadow: var(--ib-shadow-sm);
 }
 
 @media print {
   :host {
     min-height: auto;
     background: #ffffff;
+    color: #000000;
   }
 
   .invoice-print-page {
     min-height: auto;
     padding: 0;
+    background: #ffffff;
   }
 
   .screen-controls,
@@ -162,6 +105,8 @@
   .print-state,
   .invoice-document {
     max-width: none;
+    border: none;
+    border-radius: 0;
   }
 
   .invoice-document {
@@ -177,6 +122,7 @@
   .invoice-print-page {
     padding: 8px;
   }
+
   .invoice-document--thermal {
     width: min(100%, 80mm);
   }

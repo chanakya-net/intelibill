@@ -15,9 +15,9 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ZonedInstantComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective, ZonedInstantComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft } from '@lucide/angular';
 import { finalize, firstValueFrom } from 'rxjs';
 import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
 import { AccessAttentionApi, type AccessAttentionItem } from '../../attention/access-attention-api.service';
@@ -55,10 +55,9 @@ const linkedFocusSelectors = [
  */
 @Component({
   selector: 'adm-review-recovery-page',
-  imports: [ButtonDirective, RouterLink, TranslocoPipe, ZonedInstantComponent],
+  imports: [IbButtonDirective, LucideArrowLeft, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './review-recovery-page.component.html',
   styleUrl: '../../form-page.css',
-  styles: `select { min-height: 2.75rem; }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewRecoveryPageComponent {

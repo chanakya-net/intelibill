@@ -21,7 +21,7 @@ export function pendingRowsFor(page: Page, projectName: string): Locator {
 }
 
 export function pendingCollectionFor(page: Page, projectName: string): Locator {
-  return page.locator(projectName === 'chromium-mobile' ? '.mobile-rows-list' : '.p-datatable-table-container');
+  return page.locator(projectName === 'chromium-mobile' ? '.mobile-rows-list' : '.ib-table-wrap');
 }
 
 export async function assertFieldsFitViewport(page: Page, selector: string): Promise<void> {

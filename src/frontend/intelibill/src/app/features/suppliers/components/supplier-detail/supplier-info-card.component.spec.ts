@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, afterEach } from 'vitest';
 
 import { SupplierInfoCardComponent } from './supplier-info-card.component';

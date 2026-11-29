@@ -1,79 +1,54 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'users.editMembership' | transloco"
+<ib-dialog
+  [open]="true"
+  size="sm"
+  [eyebrow]="'users.shopUsers' | transloco"
+  [title]="'users.editMembership' | transloco"
+  [subtitle]="'users.editMembershipDescription' | transloco: { name: memberName(), shop: activeShopName() }"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
+  <form id="edit-shop-user-form" class="edit-user-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="ib-field">
+      <label for="edit-user-role">{{ 'users.role' | transloco }}</label>
+      <select id="edit-user-role" class="ib-select" formControlName="role">
+        <option value="Manager">{{ 'users.manager' | transloco }}</option>
+        <option value="Staff">{{ 'users.staff' | transloco }}</option>
+      </select>
+    </div>
 
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'users.shopUsers' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ 'users.editMembership' | transloco }}</h2>
-        <p class="ib-overlay__description">
-          {{
-            'users.editMembershipDescription'
-              | transloco: { name: memberName(), shop: activeShopName() }
-          }}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
-        (click)="onClose()"
-      >
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
-    </header>
+    <div class="ib-field">
+      <label for="edit-user-status">{{ 'users.membershipStatus' | transloco }}</label>
+      <select id="edit-user-status" class="ib-select" formControlName="status">
+        <option value="Active">{{ 'users.statusActive' | transloco }}</option>
+        <option value="Suspended">{{ 'users.statusSuspended' | transloco }}</option>
+        <option value="Removed">{{ 'users.statusRemoved' | transloco }}</option>
+      </select>
+    </div>
 
-    <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <label>
-        <span>{{ 'users.role' | transloco }}</span>
-        <select formControlName="role">
-          <option value="Manager">{{ 'users.manager' | transloco }}</option>
-          <option value="Staff">{{ 'users.staff' | transloco }}</option>
-        </select>
-      </label>
+    <p class="ib-field__hint">{{ 'users.membershipScopeNotice' | transloco }}</p>
 
-      <label>
-        <span>{{ 'users.membershipStatus' | transloco }}</span>
-        <select formControlName="status">
-          <option value="Active">{{ 'users.statusActive' | transloco }}</option>
-          <option value="Suspended">{{ 'users.statusSuspended' | transloco }}</option>
-          <option value="Removed">{{ 'users.statusRemoved' | transloco }}</option>
-        </select>
-      </label>
-
-      <p class="ib-overlay__description">{{ 'users.membershipScopeNotice' | transloco }}</p>
-
-      @if (serverError()) {
-        <p class="ib-overlay__error">{{ serverError() | transloco: serverErrorParams() }}</p>
-      }
-
-      <div class="ib-overlay__actions">
-        <button
-          pButton
-          type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
-          [disabled]="isSubmitting()"
-          (click)="onClose()"
-        ></button>
-        <button
-          pButton
-          type="submit"
-          [label]="'users.saveChanges' | transloco"
-          [disabled]="isSubmitting()"
-        ></button>
-      </div>
-    </form>
-
-    @if (isSubmitting()) {
-      <div class="ib-overlay__busy">
-        <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
-      </div>
+    @if (serverError()) {
+      <p class="ib-error-banner ib-overlay__error" role="alert">
+        {{ serverError() | transloco: serverErrorParams() }}
+      </p>
     }
-  </div>
-</section>
+  </form>
+
+  <ng-container ibDialogFooter>
+    <button ibButton variant="secondary" type="button" [disabled]="isSubmitting()" (click)="onClose()">
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="primary"
+      type="submit"
+      form="edit-shop-user-form"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting()"
+    >
+      <svg lucideCheck [size]="15" />
+      <span>{{ 'users.saveChanges' | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>

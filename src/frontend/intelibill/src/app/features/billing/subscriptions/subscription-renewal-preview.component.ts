@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import type { Quote } from '../checkout/checkout.models';
 import { formatBillingInstant } from '../status/subscription-status.models';
@@ -11,15 +11,10 @@ import { formatBillingInstant } from '../status/subscription-status.models';
  */
 @Component({
   selector: 'app-subscription-renewal-preview',
+  standalone: true,
   imports: [TranslocoPipe],
   templateUrl: './subscription-renewal-preview.component.html',
-  styles: [`
-    :host { display: block; }
-    section { display: grid; gap: 0.5rem; }
-    h3, p { margin: 0; }
-    dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; }
-    dd { margin: 0; overflow-wrap: anywhere; }
-  `],
+  styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubscriptionRenewalPreviewComponent {

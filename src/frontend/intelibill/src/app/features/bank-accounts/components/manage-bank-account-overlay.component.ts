@@ -1,25 +1,27 @@
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { BankAccount } from '../services/bank-account.service';
-import { BankAccountsFacade } from '../state/bank-accounts.facade';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+
 import { BankAccountFormComponent } from '../../../shared/components/bank-account-form/bank-account-form.component';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import { BankAccount } from '../services/bank-account.service';
+import { BankAccountsFacade } from '../state/bank-accounts.facade';
 
 @Component({
   selector: 'app-manage-bank-account-overlay',
   standalone: true,
   imports: [
-    ReactiveFormsModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    TranslocoPipe,
     BankAccountFormComponent,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    ReactiveFormsModule,
+    TranslocoPipe,
   ],
   templateUrl: './manage-bank-account-overlay.component.html',
   styleUrl: './manage-bank-account-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManageBankAccountOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);

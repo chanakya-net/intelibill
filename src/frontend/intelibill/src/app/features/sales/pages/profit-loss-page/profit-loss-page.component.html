@@ -1,36 +1,50 @@
 <section class="profit-loss-page">
-  <header class="profit-loss-hero">
-    <div>
+  <header class="profit-loss-hero ib-page-header">
+    <div class="ib-page-header__copy">
       <p class="ib-eyebrow ib-eyebrow--large">{{ 'sales.profitLoss.eyebrow' | transloco }}</p>
       <h1 class="ib-page-title">{{ 'sales.profitLoss.title' | transloco }}</h1>
-      <p class="subtitle">{{ 'sales.profitLoss.subtitle' | transloco }}</p>
+      <p class="ib-subtitle ib-subtitle--measure">{{ 'sales.profitLoss.subtitle' | transloco }}</p>
     </div>
 
-    <p class="period-pill">
-      {{
-        'sales.profitLoss.reportingPeriod'
-          | transloco
-            : { from: (fromDate() | date: 'dd MMM, yyyy'), to: (toDate() | date: 'dd MMM, yyyy') }
-      }}
-    </p>
+    <div class="ib-page-header__actions">
+      <p class="period-pill ib-num">
+        {{
+          'sales.profitLoss.reportingPeriod'
+            | transloco
+              : { from: (fromDate() | date: 'dd MMM, yyyy'), to: (toDate() | date: 'dd MMM, yyyy') }
+        }}
+      </p>
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        size="sm"
+        [disabled]="isLoading()"
+        (click)="refreshReport()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </div>
   </header>
 
   @if (!serverError()) {
-    <section class="kpi-row">
+    <section class="kpi-row ib-kpi-grid">
       @for (kpi of kpiCards; track kpi.label) {
-        <article class="kpi-card" [ngClass]="'kpi-card--' + kpi.tone">
-          <p class="kpi-label">{{ kpi.label | transloco }}</p>
-          <p class="kpi-value">{{ getKpiValue(kpi) }}</p>
+        <article class="ib-kpi kpi-card" [ngClass]="'kpi-card--' + kpi.tone">
+          <p class="ib-kpi__label kpi-label">{{ kpi.label | transloco }}</p>
+          <p class="ib-kpi__value kpi-value ib-num">{{ getKpiValue(kpi) }}</p>
         </article>
       }
     </section>
   }
 
   @if (economics(); as e) {
-    <aside class="economics-notes" aria-live="polite">
+    <aside class="ib-panel economics-notes" aria-live="polite">
       <div class="economics-notes__summaries">
         <div class="economics-notes__summary">
-          <p class="kpi-label">{{ 'sales.profitLoss.economics.operating' | transloco }}</p>
+          <p class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</p>
           <p
             class="economics-notes__status"
             [class.economics-notes__status--complete]="e.operatingProfitStatus === 'Complete'"
@@ -39,28 +53,32 @@
           </p>
         </div>
         <div class="economics-notes__summary">
-          <p class="kpi-label">{{ 'sales.profitLoss.economics.returnWastage' | transloco }}</p>
-          <p class="economics-notes__value">
+          <p class="ib-kpi__label">{{ 'sales.profitLoss.economics.returnWastage' | transloco }}</p>
+          <p class="economics-notes__value ib-num">
             {{ totalAmount(e.returnedGoodsWastageIncludedInCogs) }}
           </p>
         </div>
       </div>
+
       @if (e.unclassifiedExpenseCount > 0) {
         <p class="economics-notes__review">
-          <span>{{
-            'sales.profitLoss.economics.unclassified'
-              | transloco
-                : {
-                    count: e.unclassifiedExpenseCount,
-                    amount: totalAmount(e.unclassifiedExpenseAmount),
-                  }
-          }}</span>
+          <span>
+            {{
+              'sales.profitLoss.economics.unclassified'
+                | transloco
+                  : {
+                      count: e.unclassifiedExpenseCount,
+                      amount: totalAmount(e.unclassifiedExpenseAmount),
+                    }
+            }}
+          </span>
           <a href="/expenses">{{ 'sales.profitLoss.economics.reviewExpenses' | transloco }}</a>
         </p>
       }
+
       <div class="economics-notes__footer">
         <p class="economics-notes__basis">
-          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <svg lucideInfo [size]="15" aria-hidden="true" />
           <span>{{ 'sales.profitLoss.economics.basis' | transloco }}</span>
         </p>
         @if (e.limitations.length > 0) {
@@ -78,132 +96,130 @@
   }
 
   @if (serverError()) {
-    <p class="error" role="alert">{{ serverError() | transloco }}</p>
+    <p class="ib-error-banner error" role="alert">{{ serverError() | transloco }}</p>
   }
 
-  <section class="ledger-panel">
+  <section class="ib-panel ledger-panel">
     <header class="ledger-header">
       <div>
-        <h2>{{ 'sales.profitLoss.ledgerTitle' | transloco }}</h2>
-        <p class="subtitle">{{ 'sales.profitLoss.ledgerSubtitle' | transloco }}</p>
+        <h2 class="ib-panel__title">{{ 'sales.profitLoss.ledgerTitle' | transloco }}</h2>
+        <p class="ib-panel__subtitle">{{ 'sales.profitLoss.ledgerSubtitle' | transloco }}</p>
       </div>
       <button
-        pButton
         type="button"
-        icon="pi pi-upload"
-        [label]="'sales.profitLoss.actions.export' | transloco"
-        [outlined]="true"
-        severity="secondary"
+        ibButton
+        variant="outline"
+        size="sm"
         class="export-btn"
         [disabled]="isLoading() || isExporting() || !!serverError()"
         (click)="onExport()"
         data-qa="profit-loss-export"
-      ></button>
+      >
+        <svg lucideUpload [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.profitLoss.actions.export' | transloco }}</span>
+      </button>
     </header>
 
     @if (exportError()) {
-      <p class="error">{{ exportError() | transloco }}</p>
+      <p class="ib-error-banner error">{{ exportError() | transloco }}</p>
     }
 
     @if (!serverError()) {
       <div class="controls-wrap">
         <div class="control-group">
-          <label class="control-label" for="profit-loss-from">{{
-            'sales.profitLoss.controls.from' | transloco
-          }}</label>
-          <p-datepicker
-            ngSkipHydration
-            inputId="profit-loss-from"
-            [ngModel]="fromDate()"
-            (ngModelChange)="fromDate.set($event)"
-            dateFormat="dd/mm/yy"
+          <label class="control-label" for="profit-loss-from">
+            {{ 'sales.profitLoss.controls.from' | transloco }}
+          </label>
+          <input
+            id="profit-loss-from"
+            type="date"
+            class="ib-input"
+            [ngModel]="fromDateValue()"
+            (ngModelChange)="onFromDateChange($event)"
             [disabled]="isLoading()"
           />
         </div>
 
         <div class="control-group">
-          <label class="control-label" for="profit-loss-to">{{
-            'sales.profitLoss.controls.to' | transloco
-          }}</label>
-          <p-datepicker
-            ngSkipHydration
-            inputId="profit-loss-to"
-            [ngModel]="toDate()"
-            (ngModelChange)="toDate.set($event)"
-            dateFormat="dd/mm/yy"
+          <label class="control-label" for="profit-loss-to">
+            {{ 'sales.profitLoss.controls.to' | transloco }}
+          </label>
+          <input
+            id="profit-loss-to"
+            type="date"
+            class="ib-input"
+            [ngModel]="toDateValue()"
+            (ngModelChange)="onToDateChange($event)"
             [disabled]="isLoading()"
           />
         </div>
 
         <div class="control-group">
-          <label class="control-label" for="profit-loss-type">{{
-            'sales.profitLoss.controls.type' | transloco
-          }}</label>
-          <p-select
-            inputId="profit-loss-type"
+          <label class="control-label" for="profit-loss-type">
+            {{ 'sales.profitLoss.controls.type' | transloco }}
+          </label>
+          <select
+            id="profit-loss-type"
+            class="ib-select profit-loss-type"
             [ngModel]="typeFilter()"
             (ngModelChange)="typeFilter.set($event)"
-            [options]="typeFilterOptions"
-            optionLabel="label"
-            optionValue="value"
-            styleClass="profit-loss-type"
             [disabled]="isLoading()"
           >
-            <ng-template pTemplate="selectedItem" let-option>
-              {{ option.label | transloco }}
-            </ng-template>
-            <ng-template pTemplate="item" let-option>
-              {{ option.label | transloco }}
-            </ng-template>
-          </p-select>
+            @for (option of typeFilterOptions; track option.value) {
+              <option [ngValue]="option.value">{{ option.label | transloco }}</option>
+            }
+          </select>
         </div>
 
         <div class="search-actions">
           <button
-            pButton
             type="button"
+            ibButton
+            variant="outline"
+            size="sm"
             class="clear-filters-btn"
-            outlined="true"
-            severity="secondary"
-            [label]="'sales.profitLoss.controls.clearFilters' | transloco"
             [disabled]="isLoading()"
             (click)="clearFilters()"
-          ></button>
+          >
+            {{ 'sales.profitLoss.controls.clearFilters' | transloco }}
+          </button>
 
-          <p-iconfield iconPosition="left" class="search-field">
-            <p-inputicon><i class="pi pi-search"></i></p-inputicon>
+          <div class="search-field">
+            <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
             <input
-              pInputText
+              class="ib-input search-field__input"
               type="text"
               [ngModel]="searchValue()"
               (ngModelChange)="searchValue.set($event)"
               [placeholder]="'sales.profitLoss.controls.searchPlaceholder' | transloco"
-              [disabled]="isLoading()"
             />
             @if (searchValue() && !isLoading()) {
-              <p-inputicon
-                iconPosition="right"
-                class="cursor-pointer"
+              <button
+                type="button"
+                class="search-field__clear"
+                [attr.aria-label]="'common.clear' | transloco"
                 (click)="searchValue.set('')"
               >
-                <i class="pi pi-times"></i>
-              </p-inputicon>
+                <svg lucideX [size]="14" aria-hidden="true" />
+              </button>
+            } @else {
+              <ib-kbd keys="/" class="search-field__kbd" />
             }
-          </p-iconfield>
+          </div>
         </div>
       </div>
 
       @if (isLoading()) {
         <section class="loading-state" role="status" aria-live="polite" aria-busy="true">
-          <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
+          <span class="ib-spinner" aria-hidden="true"></span>
         </section>
 
         <div class="loading-cards">
           @for (_ of loadingRows; track $index) {
             <article class="mobile-report-card">
-              <p-skeleton width="100%" height="1.6rem"></p-skeleton>
-              <p-skeleton width="72%" height="0.95rem"></p-skeleton>
-              <p-skeleton width="88%" height="0.95rem"></p-skeleton>
+              <span class="ib-skeleton pl-sk pl-sk--title"></span>
+              <span class="ib-skeleton pl-sk pl-sk--mid"></span>
+              <span class="ib-skeleton pl-sk pl-sk--wide"></span>
             </article>
           }
         </div>
@@ -215,91 +231,106 @@
             tabindex="0"
             [attr.aria-label]="'sales.profitLoss.ledgerTitle' | transloco"
           >
-            <p-table [value]="tableData()" class="p-datatable-sm">
-              <ng-template pTemplate="header">
+            <table class="ib-table">
+              <thead>
                 <tr>
-                  <th>{{ 'sales.profitLoss.table.reference' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.date' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.type' | transloco }}</th>
-                  <th>{{ 'sales.profitLoss.table.customer' | transloco }}</th>
-                  <th class="text-right">
-                    {{ 'sales.profitLoss.economics.netSales' | transloco }}
-                  </th>
-                  <th class="text-right">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
-                  <th class="text-right">
-                    {{ 'sales.profitLoss.economics.stockLoss' | transloco }}
-                  </th>
-                  <th class="text-right">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
-                  <th class="text-right">
+                  <th class="col-ref">{{ 'sales.profitLoss.table.reference' | transloco }}</th>
+                  <th class="col-date">{{ 'sales.profitLoss.table.date' | transloco }}</th>
+                  <th class="col-type">{{ 'sales.profitLoss.table.type' | transloco }}</th>
+                  <th class="col-customer">{{ 'sales.profitLoss.table.customer' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.netSales' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.stockLoss' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
+                  <th class="ib-table__num col-wastage">
                     {{ 'sales.profitLoss.economics.returnWastage' | transloco }}
                   </th>
-                  <th class="text-right">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
-                  <th class="text-right">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
+                  <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
                 </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-item>
-                <tr>
-                  <td class="font-bold">
-                    {{ item.referenceNumber }}
-                    @if (item.isReversal) {
-                      <small>{{ 'sales.profitLoss.economics.reversal' | transloco }}</small>
-                    }
-                  </td>
-                  <td>{{ item.occurredAt | date: 'dd MMM yyyy, h:mm a' }}</td>
-                  <td>
-                    <p-tag
-                      [severity]="getTypeBadgeSeverity(item.rowType)"
-                      [value]="getRowTypeTranslationKey(item.rowType) | transloco"
-                    ></p-tag>
-                  </td>
-                  <td>
-                    @if (item.partyName) {
-                      {{ item.partyName }}
-                    } @else {
-                      <span class="muted">{{
-                        getPartyFallbackTranslationKey(item) | transloco
-                      }}</span>
-                    }
-                  </td>
-                  <td class="text-right">
-                    {{ totalAmount(item.economics?.netSalesExcludingTax) }}
-                  </td>
-                  <td class="text-right">{{ totalAmount(item.economics?.cogs) }}</td>
-                  <td class="text-right">{{ totalAmount(item.economics?.stockLoss) }}</td>
-                  <td class="text-right">
-                    <p-tag
-                      [severity]="getProfitSeverity(item.economics?.grossTradingProfit ?? 0)"
-                      [value]="totalAmount(item.economics?.grossTradingProfit)"
-                    ></p-tag>
-                  </td>
-                  <td class="text-right">
-                    <p-tag
-                      [severity]="
-                        getProfitSeverity(item.economics?.returnedGoodsWastageIncludedInCogs ?? 0)
-                      "
-                      [value]="totalAmount(item.economics?.returnedGoodsWastageIncludedInCogs)"
-                    ></p-tag>
-                  </td>
-                  <td class="text-right">
-                    {{ formatMarginPercent(item.economics?.grossMarginPercent) }}
-                  </td>
-                  <td class="text-right">
-                    {{ formatMarginPercent(item.economics?.markupPercent) }}
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="11" class="empty-cell">
-                    <div class="empty-state">
-                      <i class="pi pi-chart-line empty-icon"></i>
-                      <h3>{{ 'sales.profitLoss.emptyState.title' | transloco }}</h3>
-                      <p>{{ 'sales.profitLoss.emptyState.description' | transloco }}</p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+              </thead>
+              <tbody>
+                @if (tableData().length === 0) {
+                  <tr>
+                    <td colspan="11" class="empty-cell">
+                      <div class="empty-state ib-empty">
+                        <span class="ib-empty__icon" aria-hidden="true">
+                          <svg lucideTrendingUp [size]="24" />
+                        </span>
+                        <h3 class="ib-empty__title">
+                          {{ 'sales.profitLoss.emptyState.title' | transloco }}
+                        </h3>
+                        <p class="ib-empty__desc">
+                          {{ 'sales.profitLoss.emptyState.description' | transloco }}
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                } @else {
+                  @for (
+                    item of tableData();
+                    track item.rowType + '-' + item.referenceNumber + '-' + item.occurredAt
+                  ) {
+                    <tr>
+                      <td class="ref-cell">
+                        {{ item.referenceNumber }}
+                        @if (item.isReversal) {
+                          <small class="reversal-badge">
+                            {{ 'sales.profitLoss.economics.reversal' | transloco }}
+                          </small>
+                        }
+                      </td>
+                      <td class="date-cell ib-num">{{ item.occurredAt | date: 'dd MMM yyyy, h:mm a' }}</td>
+                      <td class="type-cell">
+                        <ib-tag [tone]="getTypeBadgeTone(item.rowType)">
+                          {{ getRowTypeTranslationKey(item.rowType) | transloco }}
+                        </ib-tag>
+                      </td>
+                      <td class="customer-cell">
+                        @if (item.partyName) {
+                          {{ item.partyName }}
+                        } @else {
+                          <span class="muted">
+                            {{ getPartyFallbackTranslationKey(item) | transloco }}
+                          </span>
+                        }
+                      </td>
+                      <td class="ib-table__num ib-num">
+                        {{ totalAmount(item.economics?.netSalesExcludingTax) }}
+                      </td>
+                      <td class="ib-table__num ib-num">{{ totalAmount(item.economics?.cogs) }}</td>
+                      <td class="ib-table__num ib-num">
+                        {{ totalAmount(item.economics?.stockLoss) }}
+                      </td>
+                      <td class="ib-table__num">
+                        <ib-tag
+                          class="ib-num"
+                          [tone]="getProfitSeverity(item.economics?.grossTradingProfit ?? 0)"
+                        >
+                          {{ totalAmount(item.economics?.grossTradingProfit) }}
+                        </ib-tag>
+                      </td>
+                      <td class="ib-table__num">
+                        <ib-tag
+                          class="ib-num"
+                          [tone]="
+                            getProfitSeverity(item.economics?.returnedGoodsWastageIncludedInCogs ?? 0)
+                          "
+                        >
+                          {{ totalAmount(item.economics?.returnedGoodsWastageIncludedInCogs) }}
+                        </ib-tag>
+                      </td>
+                      <td class="ib-table__num ib-num">
+                        {{ formatMarginPercent(item.economics?.grossMarginPercent) }}
+                      </td>
+                      <td class="ib-table__num ib-num">
+                        {{ formatMarginPercent(item.economics?.markupPercent) }}
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
           </div>
 
           <div class="mobile-list">
@@ -309,13 +340,12 @@
             ) {
               <article class="mobile-report-card">
                 <header>
-                  <h3>{{ item.referenceNumber }}</h3>
+                  <h3 class="ref-cell">{{ item.referenceNumber }}</h3>
                   <div class="mobile-badges">
-                    <p-tag
-                      [severity]="getTypeBadgeSeverity(item.rowType)"
-                      [value]="getRowTypeTranslationKey(item.rowType) | transloco"
-                    ></p-tag>
-                    <span>{{ item.occurredAt | date: 'dd MMM yyyy' }}</span>
+                    <ib-tag [tone]="getTypeBadgeTone(item.rowType)">
+                      {{ getRowTypeTranslationKey(item.rowType) | transloco }}
+                    </ib-tag>
+                    <span class="ib-num">{{ item.occurredAt | date: 'dd MMM yyyy' }}</span>
                   </div>
                 </header>
 
@@ -323,57 +353,68 @@
                   @if (item.partyName) {
                     {{ item.partyName }}
                   } @else {
-                    <span class="muted">{{
-                      getPartyFallbackTranslationKey(item) | transloco
-                    }}</span>
+                    <span class="muted">
+                      {{ getPartyFallbackTranslationKey(item) | transloco }}
+                    </span>
                   }
                 </p>
 
                 <div class="mobile-grid">
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.netSales' | transloco }}:</strong>
-                    <span>{{ totalAmount(item.economics?.netSalesExcludingTax) }}</span>
+                    <span class="ib-num">{{ totalAmount(item.economics?.netSalesExcludingTax) }}</span>
                   </p>
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.cogs' | transloco }}:</strong>
-                    <span>{{ totalAmount(item.economics?.cogs) }}</span>
+                    <span class="ib-num">{{ totalAmount(item.economics?.cogs) }}</span>
                   </p>
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.stockLoss' | transloco }}:</strong>
-                    <span>{{ totalAmount(item.economics?.stockLoss) }}</span>
+                    <span class="ib-num">{{ totalAmount(item.economics?.stockLoss) }}</span>
                   </p>
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.trading' | transloco }}:</strong>
-                    <span [class.negative]="(item.economics?.grossTradingProfit ?? 0) < 0">{{
-                      totalAmount(item.economics?.grossTradingProfit)
-                    }}</span>
+                    <span
+                      class="ib-num"
+                      [class.negative]="(item.economics?.grossTradingProfit ?? 0) < 0"
+                    >
+                      {{ totalAmount(item.economics?.grossTradingProfit) }}
+                    </span>
                   </p>
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.returnWastage' | transloco }}:</strong>
                     <span
+                      class="ib-num"
                       [class.negative]="
                         (item.economics?.returnedGoodsWastageIncludedInCogs ?? 0) < 0
                       "
-                      >{{ totalAmount(item.economics?.returnedGoodsWastageIncludedInCogs) }}</span
                     >
+                      {{ totalAmount(item.economics?.returnedGoodsWastageIncludedInCogs) }}
+                    </span>
                   </p>
-                  <p class="margin">
+                  <p>
                     <strong>{{ 'sales.profitLoss.economics.margin' | transloco }}:</strong>
-                    <span>{{ formatMarginPercent(item.economics?.grossMarginPercent) }}</span>
+                    <span class="ib-num">{{ formatMarginPercent(item.economics?.grossMarginPercent) }}</span>
                   </p>
                   <p>
                     <strong>{{ 'sales.profitLoss.economics.markup' | transloco }}:</strong>
-                    <span>{{ formatMarginPercent(item.economics?.markupPercent) }}</span>
+                    <span class="ib-num">{{ formatMarginPercent(item.economics?.markupPercent) }}</span>
                   </p>
                 </div>
               </article>
             }
 
             @if (tableData().length === 0) {
-              <div class="mobile-empty-state">
-                <i class="pi pi-chart-line empty-icon"></i>
-                <h3>{{ 'sales.profitLoss.emptyState.title' | transloco }}</h3>
-                <p>{{ 'sales.profitLoss.emptyState.description' | transloco }}</p>
+              <div class="mobile-empty-state ib-empty">
+                <span class="ib-empty__icon" aria-hidden="true">
+                  <svg lucideTrendingUp [size]="24" />
+                </span>
+                <h3 class="ib-empty__title">
+                  {{ 'sales.profitLoss.emptyState.title' | transloco }}
+                </h3>
+                <p class="ib-empty__desc">
+                  {{ 'sales.profitLoss.emptyState.description' | transloco }}
+                </p>
               </div>
             }
           </div>
@@ -381,8 +422,8 @@
       }
 
       @if (!isLoading()) {
-        <footer class="report-footer">
-          <div class="totals-grid">
+        <footer class="report-footer ib-pagination">
+          <div class="totals-grid ib-num">
             <p>
               {{ 'sales.profitLoss.footer.invoices' | transloco }}:
               {{ summary()?.invoiceCount ?? 0 }}
@@ -396,7 +437,7 @@
             </p>
           </div>
 
-          <div class="showing">
+          <div class="showing ib-num">
             {{
               'sales.profitLoss.pagination.showing'
                 | transloco
@@ -405,36 +446,39 @@
           </div>
 
           <div class="page-controls">
-            <span class="page-size-label">{{
-              'sales.profitLoss.pagination.pageSize' | transloco
-            }}</span>
-            <p-select
+            <label class="page-size-label" for="profit-loss-page-size">
+              {{ 'sales.profitLoss.pagination.pageSize' | transloco }}
+            </label>
+            <select
+              id="profit-loss-page-size"
+              class="ib-select page-size-select"
               [ngModel]="pageSize()"
               (ngModelChange)="onPageSizeChange($event)"
-              [options]="pageSizeOptions"
-              optionLabel="label"
-              optionValue="value"
-              styleClass="w-20"
               [disabled]="isLoading()"
-            />
+            >
+              @for (option of pageSizeOptions; track option.value) {
+                <option [ngValue]="option.value">{{ option.label }}</option>
+              }
+            </select>
 
             <nav
               class="pager"
               [attr.aria-label]="'sales.profitLoss.pagination.ariaLabel' | transloco"
             >
               <button
-                pButton
                 type="button"
-                outlined="true"
-                severity="secondary"
-                icon="pi pi-chevron-left"
+                ibButton
+                variant="outline"
+                size="icon"
                 class="pager-btn"
                 [disabled]="pageNumber() === 1"
                 (click)="onPageChange(pageNumber() - 1)"
                 [attr.aria-label]="'sales.profitLoss.pagination.prev' | transloco"
-              ></button>
+              >
+                <svg lucideChevronLeft [size]="16" aria-hidden="true" />
+              </button>
 
-              <div class="page-status">
+              <div class="page-status ib-num">
                 {{
                   'sales.profitLoss.pagination.pageStatus'
                     | transloco: { page: pageNumber(), totalPages: totalPages() }
@@ -448,7 +492,7 @@
                   } @else {
                     <button
                       type="button"
-                      class="page-btn"
+                      class="page-btn ib-num"
                       [class.active]="item === pageNumber()"
                       [disabled]="isLoading()"
                       (click)="onPageChange(item)"
@@ -463,27 +507,28 @@
               </div>
 
               <button
-                pButton
                 type="button"
-                outlined="true"
-                severity="secondary"
-                icon="pi pi-chevron-right"
+                ibButton
+                variant="outline"
+                size="icon"
                 class="pager-btn"
                 [disabled]="pageNumber() >= totalPages()"
                 (click)="onPageChange(pageNumber() + 1)"
                 [attr.aria-label]="'sales.profitLoss.pagination.next' | transloco"
-              ></button>
+              >
+                <svg lucideChevronRight [size]="16" aria-hidden="true" />
+              </button>
             </nav>
           </div>
         </footer>
       }
     }
   </section>
-</section>
 
-<p class="text-sm">
-  {{ 'sales.cancellation.summary' | transloco }}: ₹{{
-    summary()?.cancellationAmount ?? 0 | number: '1.2-2'
-  }}
-  · {{ summary()?.cancellationCount ?? 0 }}
-</p>
+  <p class="cancellation-summary ib-num">
+    {{ 'sales.cancellation.summary' | transloco }}: ₹{{
+      summary()?.cancellationAmount ?? 0 | number: '1.2-2'
+    }}
+    · {{ summary()?.cancellationCount ?? 0 }}
+  </p>
+</section>

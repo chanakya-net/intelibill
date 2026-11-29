@@ -1,13 +1,81 @@
-<div
-  class="sidebar-profile"
-  [class.is-collapsed]="collapsed"
-  [style.--profile-initials]="'&quot;' + profileInitials + '&quot;'"
-  (click)="onProfileSectionClick($event)"
->
-  <p-panelmenu
-    [model]="displayMenuItems"
-    [multiple]="false"
-    styleClass="shell-panelmenu shell-panelmenu-profile"
-    [pt]="panelMenuPt"
-  ></p-panelmenu>
+<div class="ib-profile" [class.is-collapsed]="collapsed()">
+  <brn-popover
+    align="start"
+    [sideOffset]="8"
+    [role]="null"
+    [attachTo]="profileTrigger"
+    [state]="isOpen() ? 'open' : 'closed'"
+    (stateChanged)="onPopoverStateChanged($event)"
+    (closed)="onPopoverClosed()"
+  >
+    <button
+      #profileTrigger
+      brnPopoverTrigger
+      type="button"
+      class="ib-profile__trigger"
+      aria-haspopup="menu"
+      [attr.aria-label]="'shell.openProfileMenu' | transloco"
+      [attr.title]="collapsed() ? profileDisplayName() : null"
+    >
+      <span class="ib-profile__avatar" aria-hidden="true">{{ profileInitials() }}</span>
+      @if (!collapsed()) {
+        <span class="ib-profile__copy">
+          <strong class="ib-profile__name">{{ profileDisplayName() }}</strong>
+          <span class="ib-profile__caption">{{ 'shell.profile' | transloco }}</span>
+        </span>
+        <svg lucideChevronsUpDown [size]="15" class="ib-profile__chevron" />
+      }
+    </button>
+
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <div
+        class="ib-profile__popover"
+        role="menu"
+        [attr.aria-label]="'shell.profileActions' | transloco"
+      >
+        <div class="ib-profile__section">
+          <span class="ib-profile__section-label">{{ 'shell.theme.label' | transloco }}</span>
+          <ib-theme-toggle
+            mode="segmented"
+            [ariaLabel]="'shell.theme.label' | transloco"
+            [lightLabel]="'shell.theme.light' | transloco"
+            [darkLabel]="'shell.theme.dark' | transloco"
+            [systemLabel]="'shell.theme.system' | transloco"
+          />
+        </div>
+
+        <div class="ib-profile__section">
+          <label class="ib-profile__section-label" for="ib-sidebar-lang-select">
+            {{ 'shell.language' | transloco }}
+          </label>
+          <select
+            id="ib-sidebar-lang-select"
+            class="ib-select ib-profile__select"
+            [value]="currentLanguage()"
+            (change)="onLanguageChange($event)"
+          >
+            @for (option of languages; track option.code) {
+              <option [value]="option.code">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="ib-profile__divider"></div>
+
+        @for (action of actions(); track action.id) {
+          <button
+            type="button"
+            role="menuitem"
+            class="ib-profile__item"
+            [class.is-danger]="action.danger"
+            [disabled]="action.disabled"
+            (click)="onActionClick(action)"
+          >
+            <svg [lucideIcon]="action.icon" [size]="16" />
+            <span>{{ action.label }}</span>
+          </button>
+        }
+      </div>
+    </ng-template>
+  </brn-popover>
 </div>

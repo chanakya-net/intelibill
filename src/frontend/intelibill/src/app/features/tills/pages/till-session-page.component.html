@@ -1,316 +1,346 @@
 <section class="tills-page">
-  <header class="tills-hero">
-    <div>
-      <p class="ib-eyebrow">{{ 'tills.accountability' | transloco }}</p>
-      <h1>{{ 'tills.title' | transloco }}</h1>
-      <p class="subtitle">{{ 'tills.settings.description' | transloco }}</p>
+  <ib-page-header
+    [eyebrow]="'tills.accountability' | transloco"
+    [title]="'tills.title' | transloco"
+    [subtitle]="'tills.settings.description' | transloco"
+  >
+    <div ibHeaderActions>
+      <button
+        type="button"
+        ibButton
+        variant="secondary"
+        [disabled]="busy()"
+        (click)="reload()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'tills.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
     </div>
-    <button
-      pButton
-      type="button"
-      severity="secondary"
-      [outlined]="true"
-      icon="pi pi-refresh"
-      (click)="reload()"
-      [disabled]="busy()"
-    >
-      {{ 'tills.refresh' | transloco }}
-    </button>
-  </header>
+  </ib-page-header>
+
   <app-definition-access-notice />
   <app-till-pending-actions (confirmed)="reload()" />
+
   @if (context.error()) {
-    <p class="notice notice--error" role="alert">{{ 'tills.capabilityUnknown' | transloco }}</p>
+    <ib-error-banner [message]="'tills.capabilityUnknown' | transloco" />
   }
   @if (error()) {
-    <p class="notice notice--error" role="alert">{{ error() | transloco }}</p>
+    <ib-error-banner [message]="error() | transloco" />
   }
   @if (pending()) {
-    <p class="notice">
-      <i class="pi pi-clock" aria-hidden="true"></i> {{ 'tills.pending' | transloco }} ({{
-        pending()
-      }})
+    <p class="tills-notice">
+      <svg lucideClock [size]="16" aria-hidden="true" />
+      <span>{{ 'tills.pending' | transloco }} ({{ pending() }})</span>
     </p>
   }
   @if (context.capability() && !context.enabled()) {
-    <aside class="notice disabled-notice">
-      <i class="pi pi-lock" aria-hidden="true"></i>
+    <aside class="tills-notice">
+      <svg lucideLock [size]="16" aria-hidden="true" />
       <div>
         <p>{{ 'tills.disabled' | transloco }}</p>
         <p>{{ 'tills.settings.manageHint' | transloco }}</p>
       </div>
     </aside>
   }
+
   @if (context.enabled()) {
-    <div class="till-setup-grid" [class.till-setup-grid--single]="!manager()">
-      <article class="till-panel open-panel">
-        <header class="panel-heading">
-          <span class="panel-icon" aria-hidden="true"><i class="pi pi-sign-in"></i></span>
-          <h2>{{ 'tills.open' | transloco }}</h2>
-        </header>
-        <div class="field-grid">
-          <label
-            ><span>{{ 'tills.till' | transloco }}</span
-            ><select [(ngModel)]="tillId">
+    <div class="tills-setup-grid" [class.tills-setup-grid--single]="!manager()">
+      <ib-card [title]="'tills.open' | transloco">
+        <div class="ib-form-grid">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.till' | transloco }}</span>
+            <select class="ib-select" [(ngModel)]="tillId">
               <option value="">{{ 'tills.choose' | transloco }}</option>
               @for (t of tills(); track t.id) {
                 <option [value]="t.id">{{ t.name }}</option>
               }
-            </select></label
-          >
+            </select>
+          </label>
+
           @if (manager()) {
-            <label
-              ><span>{{ 'tills.cashier' | transloco }}</span
-              ><select [(ngModel)]="cashierId">
+            <label class="ib-field">
+              <span class="ib-label">{{ 'tills.cashier' | transloco }}</span>
+              <select class="ib-select" [(ngModel)]="cashierId">
                 <option value="">{{ 'tills.choose' | transloco }}</option>
                 @for (member of members(); track member.userId) {
                   <option [value]="member.userId">
                     {{ member.firstName }} {{ member.lastName }}
                   </option>
                 }
-              </select></label
-            >
+              </select>
+            </label>
           }
-          <label
-            ><span>{{ 'tills.openingFloat' | transloco }}</span
-            ><input type="number" min="0" step="0.01" [(ngModel)]="openingFloat"
-          /></label>
-          <label
-            ><span>{{ 'tills.overrideReason' | transloco }}</span
-            ><input maxlength="500" [(ngModel)]="overrideReason"
-          /></label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.openingFloat' | transloco }}</span>
+            <input
+              type="number"
+              class="ib-input ib-num"
+              min="0"
+              step="0.01"
+              [(ngModel)]="openingFloat"
+            />
+          </label>
+
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.overrideReason' | transloco }}</span>
+            <input type="text" class="ib-input" maxlength="500" [(ngModel)]="overrideReason" />
+          </label>
         </div>
-        <div class="panel-actions">
-          <button pButton type="button" icon="pi pi-lock-open" (click)="open()" [disabled]="busy() || !!access.blockingMessage()">
-            {{ 'tills.open' | transloco }}
+
+        <div class="tills-actions">
+          <button
+            type="button"
+            ibButton
+            variant="primary"
+            [disabled]="busy() || !!access.blockingMessage()"
+            (click)="open()"
+          >
+            <svg lucideUnlock [size]="15" aria-hidden="true" />
+            <span>{{ 'tills.open' | transloco }}</span>
           </button>
         </div>
-      </article>
+      </ib-card>
+
       @if (manager()) {
-        <article class="till-panel create-panel">
-          <header class="panel-heading">
-            <span class="panel-icon" aria-hidden="true"><i class="pi pi-plus"></i></span>
-            <h2>{{ 'tills.create' | transloco }}</h2>
-          </header>
-          <label
-            ><span>{{ 'tills.name' | transloco }}</span
-            ><input maxlength="100" [(ngModel)]="name"
-          /></label>
-          <p class="panel-hint">
-            <i class="pi pi-info-circle" aria-hidden="true"></i
-            ><span>{{ 'tills.handover' | transloco }}</span>
+        <ib-card [title]="'tills.create' | transloco">
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.name' | transloco }}</span>
+            <input type="text" class="ib-input" maxlength="100" [(ngModel)]="name" />
+          </label>
+
+          <p class="tills-hint">
+            <svg lucideInfo [size]="15" aria-hidden="true" />
+            <span>{{ 'tills.handover' | transloco }}</span>
           </p>
-          <div class="panel-actions">
-            <button pButton type="button" icon="pi pi-plus" (click)="create()" [disabled]="busy() || !!access.blockingMessage()">
-              {{ 'tills.create' | transloco }}
+
+          <div class="tills-actions">
+            <button
+              type="button"
+              ibButton
+              variant="primary"
+              [disabled]="busy() || !!access.blockingMessage()"
+              (click)="create()"
+            >
+              <svg lucidePlus [size]="15" aria-hidden="true" />
+              <span>{{ 'tills.create' | transloco }}</span>
             </button>
           </div>
-        </article>
+        </ib-card>
       }
     </div>
   }
-  <article class="till-panel history-panel">
-    <header class="panel-heading history-heading">
-      <span class="panel-icon" aria-hidden="true"><i class="pi pi-history"></i></span>
-      <h2>{{ 'tills.history' | transloco }}</h2>
-      <span class="count-badge">{{ total() }}</span>
-    </header>
+
+  <ib-card [title]="'tills.history' | transloco">
+    <div ibCardActions class="tills-history-meta">
+      <svg lucideHistory [size]="15" aria-hidden="true" />
+      <ib-tag tone="primary" class="ib-num">{{ total() }}</ib-tag>
+    </div>
+
     @if (!history().length) {
-      <div class="empty-state">
-        <i class="pi pi-inbox" aria-hidden="true"></i>
-        <p>{{ 'tills.empty' | transloco }}</p>
+      <ib-empty-state [icon]="emptyIcon" [description]="'tills.empty' | transloco" />
+    } @else {
+      <div class="tills-session-list">
+        @for (s of history(); track s.id) {
+          <button
+            type="button"
+            class="tills-session"
+            [class.tills-session--selected]="detail()?.session?.id === s.id"
+            (click)="inspect(s.id)"
+          >
+            <div class="tills-session__head">
+              <strong>{{ s.tillName }}</strong>
+              <ib-tag [tone]="s.state === 'Open' && !overdue(s) ? 'success' : 'neutral'">
+                {{ 'tills.states.' + s.state | transloco }}
+              </ib-tag>
+            </div>
+            <span class="tills-session__meta">
+              <svg lucideUser [size]="13" aria-hidden="true" />
+              <span>{{ s.cashierName }}</span>
+            </span>
+            <span class="tills-session__meta ib-num">
+              <svg lucideCalendar [size]="13" aria-hidden="true" />
+              <span>{{ s.businessDate }}</span>
+            </span>
+            @if (overdue(s)) {
+              <ib-tag tone="warn">{{ 'tills.overdue' | transloco }}</ib-tag>
+            }
+            @if (s.awaitingReview) {
+              <ib-tag tone="warn">{{ 'tills.awaitingReview' | transloco }}</ib-tag>
+            }
+          </button>
+        }
       </div>
     }
-    <div class="session-list">
-      @for (s of history(); track s.id) {
-        <button
-          type="button"
-          class="session"
-          [class.session--selected]="detail()?.session?.id === s.id"
-          (click)="inspect(s.id)"
-        >
-          <div class="session-heading">
-            <strong>{{ s.tillName }}</strong
-            ><span
-              class="session-status"
-              [class.session-status--open]="s.state === 'Open' && !overdue(s)"
-              >{{ 'tills.states.' + s.state | transloco }}</span
-            >
-          </div>
-          <span class="session-cashier"
-            ><i class="pi pi-user" aria-hidden="true"></i>{{ s.cashierName }}</span
-          >
-          <span class="session-date"
-            ><i class="pi pi-calendar" aria-hidden="true"></i>{{ s.businessDate }}</span
-          >
-          @if (overdue(s)) {
-            <span class="session-warning">{{ 'tills.overdue' | transloco }}</span>
-          }
-          @if (s.awaitingReview) {
-            <span class="session-warning">{{ 'tills.awaitingReview' | transloco }}</span>
-          }
-        </button>
-      }
-    </div>
-    <nav class="pagination" [attr.aria-label]="'tills.history' | transloco">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        icon="pi pi-chevron-left"
-        (click)="changePage(-1)"
-        [disabled]="page() <= 1"
-      >
-        {{ 'tills.previous' | transloco }}</button
-      ><span class="page-number">{{ page() }}</span
-      ><button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        icon="pi pi-chevron-right"
-        iconPos="right"
-        (click)="changePage(1)"
-        [disabled]="page() * 20 >= total()"
-      >
-        {{ 'tills.next' | transloco }}
-      </button>
-    </nav>
-  </article>
+
+    <ib-pagination
+      [page]="page()"
+      [pageSize]="20"
+      [total]="total()"
+      [prevLabel]="'tills.previous' | transloco"
+      [nextLabel]="'tills.next' | transloco"
+      [loading]="busy()"
+      (pageChange)="onHistoryPageChange($event)"
+    />
+  </ib-card>
+
   @if (detail(); as d) {
     @let s = d.session;
-    <article class="till-panel detail-panel">
-      <header class="detail-heading">
-        <div>
-          <p class="ib-eyebrow">{{ 'tills.accountability' | transloco }}</p>
-          <h2>{{ s.tillName }} · {{ s.cashierName }}</h2>
-          <p class="subtitle">{{ s.businessDate }} · {{ s.businessTimeZoneId }}</p>
-        </div>
+    <ib-card
+      [eyebrow]="'tills.accountability' | transloco"
+      [title]="s.tillName + ' · ' + s.cashierName"
+      [subtitle]="s.businessDate + ' · ' + s.businessTimeZoneId"
+    >
+      <div ibCardActions>
         @if (s.close) {
-          <a class="action-link" [routerLink]="['/tills/sessions', s.id, 'print']"
-            ><i class="pi pi-print" aria-hidden="true"></i>{{ 'tills.print' | transloco }}</a
-          >
+          <a ibButton variant="secondary" size="sm" [routerLink]="['/tills/sessions', s.id, 'print']">
+            <svg lucidePrinter [size]="15" aria-hidden="true" />
+            <span>{{ 'tills.print' | transloco }}</span>
+          </a>
         }
-      </header>
-      <div class="metrics">
-        <div>
-          <span>{{ 'tills.openingFloat' | transloco }}</span
-          ><strong>{{ s.openingFloat | currency: 'INR' }}</strong>
+      </div>
+
+      <div class="tills-metrics">
+        <div class="ib-kpi">
+          <span class="ib-kpi__label">{{ 'tills.openingFloat' | transloco }}</span>
+          <strong class="ib-kpi__value">{{ s.openingFloat | currency: 'INR' }}</strong>
         </div>
-        <div class="metric--cash">
-          <span>{{ 'tills.expected' | transloco }}</span
-          ><strong>{{ s.expectedCash | currency: 'INR' }}</strong>
+        <div class="ib-kpi ib-kpi--success">
+          <span class="ib-kpi__label">{{ 'tills.expected' | transloco }}</span>
+          <strong class="ib-kpi__value">{{ s.expectedCash | currency: 'INR' }}</strong>
         </div>
-        <div>
-          <span>{{ 'tills.creditIssued' | transloco }}</span
-          ><strong>{{ s.storeCreditIssued | currency: 'INR' }}</strong>
+        <div class="ib-kpi">
+          <span class="ib-kpi__label">{{ 'tills.creditIssued' | transloco }}</span>
+          <strong class="ib-kpi__value">{{ s.storeCreditIssued | currency: 'INR' }}</strong>
         </div>
-        <div>
-          <span>{{ 'tills.creditRedeemed' | transloco }}</span
-          ><strong>{{ s.storeCreditRedeemed | currency: 'INR' }}</strong>
+        <div class="ib-kpi">
+          <span class="ib-kpi__label">{{ 'tills.creditRedeemed' | transloco }}</span>
+          <strong class="ib-kpi__value">{{ s.storeCreditRedeemed | currency: 'INR' }}</strong>
         </div>
-        <div>
-          <span>{{ 'tills.receivable' | transloco }}</span
-          ><strong>{{ s.receivableChange | currency: 'INR' }}</strong>
+        <div class="ib-kpi">
+          <span class="ib-kpi__label">{{ 'tills.receivable' | transloco }}</span>
+          <strong class="ib-kpi__value">{{ s.receivableChange | currency: 'INR' }}</strong>
         </div>
       </div>
-      <section class="tender-section">
+
+      <section class="tills-subsection">
         <h3>{{ 'tills.recordedTotals' | transloco }}</h3>
-        <div class="tender-totals">
-          @for (total of s.recordedTenderTotals | keyvalue; track total.key) {
-            <p>
-              <span>{{ 'tills.methods.' + total.key | transloco }}:</span
-              ><strong>{{ total.value | currency: 'INR' }}</strong>
+        <div class="tills-tenders">
+          @for (entry of s.recordedTenderTotals | keyvalue; track entry.key) {
+            <p class="tills-tender-row">
+              <span>{{ 'tills.methods.' + entry.key | transloco }}:</span>
+              <strong class="ib-num">{{ entry.value | currency: 'INR' }}</strong>
             </p>
           }
         </div>
       </section>
+
       @if (s.state === 'Open' && canOperate(s)) {
         @if (overdue(s)) {
-          <p class="notice">{{ 'tills.overdueWarning' | transloco }}</p>
+          <p class="tills-notice">{{ 'tills.overdueWarning' | transloco }}</p>
         }
-        <div class="settlement-grid">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           @if (!overdue(s)) {
-            <section class="settlement-card">
+            <section class="tills-subcard">
               <h3>{{ 'tills.cashTransfer' | transloco }}</h3>
-              <label
-                ><span>{{ 'tills.amount' | transloco }}</span
-                ><input type="number" min="0.01" step="0.01" [(ngModel)]="amount"
-              /></label>
-              <div class="panel-actions">
+              <label class="ib-field">
+                <span class="ib-label">{{ 'tills.amount' | transloco }}</span>
+                <input
+                  type="number"
+                  class="ib-input ib-num"
+                  min="0.01"
+                  step="0.01"
+                  [(ngModel)]="amount"
+                />
+              </label>
+              <div class="tills-actions">
                 <button
-                  pButton
                   type="button"
-                  severity="secondary"
-                  [outlined]="true"
-                  icon="pi pi-arrow-down-left"
+                  ibButton
+                  variant="secondary"
+                  [disabled]="busy() || !!access.blockingMessage()"
                   (click)="move(1)"
-                  [disabled]="busy() || !!access.blockingMessage()"
                 >
-                  {{ 'tills.cashIn' | transloco }}</button
-                ><button
-                  pButton
+                  <svg lucideArrowDownLeft [size]="15" aria-hidden="true" />
+                  <span>{{ 'tills.cashIn' | transloco }}</span>
+                </button>
+                <button
                   type="button"
-                  severity="secondary"
-                  [outlined]="true"
-                  icon="pi pi-arrow-up-right"
-                  (click)="move(-1)"
+                  ibButton
+                  variant="secondary"
                   [disabled]="busy() || !!access.blockingMessage()"
+                  (click)="move(-1)"
                 >
-                  {{ 'tills.cashOut' | transloco }}
+                  <svg lucideArrowUpRight [size]="15" aria-hidden="true" />
+                  <span>{{ 'tills.cashOut' | transloco }}</span>
                 </button>
               </div>
             </section>
           }
-          <section class="settlement-card">
+
+          <section class="tills-subcard">
             <h3>{{ 'tills.countedClose' | transloco }}</h3>
-            <p class="notice">
-              {{ 'tills.offlineWarning' | transloco
-              }}<a routerLink="/sales/offline-reconciliation">{{
-                'tills.checkQueue' | transloco
-              }}</a>
+            <p class="tills-notice">
+              <span>
+                {{ 'tills.offlineWarning' | transloco }}
+                <a class="tills-link" routerLink="/sales/offline-reconciliation">
+                  {{ 'tills.checkQueue' | transloco }}
+                </a>
+              </span>
             </p>
-            <label
-              ><span>{{ 'tills.counted' | transloco }}</span
-              ><input type="number" min="0" step="0.01" [(ngModel)]="countedCash"
-            /></label>
+            <label class="ib-field">
+              <span class="ib-label">{{ 'tills.counted' | transloco }}</span>
+              <input
+                type="number"
+                class="ib-input ib-num"
+                min="0"
+                step="0.01"
+                [(ngModel)]="countedCash"
+              />
+            </label>
             @if (countedCash !== null) {
-              <p class="variance-row">
-                {{ 'tills.variance' | transloco }}:<strong>{{
-                  countedCash - s.expectedCash | currency: 'INR'
-                }}</strong>
+              <p class="tills-variance">
+                <span>{{ 'tills.variance' | transloco }}:</span>
+                <strong class="ib-num">{{ countedCash - s.expectedCash | currency: 'INR' }}</strong>
               </p>
             }
             @if (overdue(s) && manager()) {
-              <label class="check-field"
-                ><input type="checkbox" [(ngModel)]="finalizeOverdue" /><span>{{
-                  'tills.finalizeOverdue' | transloco
-                }}</span></label
-              >
+              <label class="ib-field ib-checkbox-field">
+                <input
+                  type="checkbox"
+                  class="w-4 h-4 mt-0.5 shrink-0 accent-[var(--ib-primary)]"
+                  [(ngModel)]="finalizeOverdue"
+                />
+                <span>{{ 'tills.finalizeOverdue' | transloco }}</span>
+              </label>
             }
-            <div class="panel-actions">
+            <div class="tills-actions">
               <button
-                pButton
                 type="button"
-                icon="pi pi-check"
-                (click)="close()"
+                ibButton
+                variant="primary"
                 [disabled]="busy() || (overdue(s) && !manager())"
+                (click)="close()"
               >
-                {{ 'tills.countedClose' | transloco }}
+                <svg lucideCheck [size]="15" aria-hidden="true" />
+                <span>{{ 'tills.countedClose' | transloco }}</span>
               </button>
             </div>
           </section>
         </div>
-        <label
-          ><span>{{ 'tills.reason' | transloco }}</span
-          ><textarea maxlength="500" rows="3" [(ngModel)]="reason"></textarea>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'tills.reason' | transloco }}</span>
+          <textarea class="ib-textarea" maxlength="500" rows="3" [(ngModel)]="reason"></textarea>
         </label>
       }
+
       @if (s.close; as c) {
-        <div class="notice close-summary">
+        <div class="close-summary">
           <p>{{ 'tills.closed' | transloco }} {{ c.closedAt | date: 'medium' }}</p>
-          <p>
+          <p class="ib-num">
             {{ 'tills.counted' | transloco }}
             <strong>{{ c.countedCash | currency: 'INR' }}</strong> ·
             {{ 'tills.variance' | transloco }} <strong>{{ c.variance | currency: 'INR' }}</strong>
@@ -319,125 +349,107 @@
             <p>{{ 'tills.overdue' | transloco }}</p>
           }
         </div>
+
         @if (s.awaitingReview && manager()) {
-          <section class="review-section">
-            <label
-              ><span>{{ 'tills.reviewReason' | transloco }}</span
-              ><textarea maxlength="500" rows="3" [(ngModel)]="reason"></textarea>
+          <section class="tills-subsection">
+            <label class="ib-field">
+              <span class="ib-label">{{ 'tills.reviewReason' | transloco }}</span>
+              <textarea class="ib-textarea" maxlength="500" rows="3" [(ngModel)]="reason"></textarea>
             </label>
-            <div class="panel-actions">
-              <button
-                pButton
-                type="button"
-                icon="pi pi-check-circle"
-                (click)="review()"
-                [disabled]="busy()"
-              >
-                {{ 'tills.review' | transloco }}
+            <div class="tills-actions">
+              <button type="button" ibButton variant="primary" [disabled]="busy()" (click)="review()">
+                <svg lucideCircleCheck [size]="15" aria-hidden="true" />
+                <span>{{ 'tills.review' | transloco }}</span>
               </button>
             </div>
           </section>
         }
+
         @if (s.review) {
           <p class="review-confirmed">
-            <i class="pi pi-check-circle" aria-hidden="true"></i>{{ 'tills.reviewed' | transloco }}
-            {{ s.review.reviewedAt | date: 'medium' }} · {{ s.review.reason }}
+            <svg lucideCircleCheck [size]="15" aria-hidden="true" />
+            <span>
+              {{ 'tills.reviewed' | transloco }}
+              {{ s.review.reviewedAt | date: 'medium' }} · {{ s.review.reason }}
+            </span>
           </p>
         }
       }
-      <section class="audit-section">
+
+      <section class="tills-subsection">
         <h3>{{ 'tills.sourceAudit' | transloco }}</h3>
-        <div class="audit">
+        <div class="tills-audit">
           @for (m of d.movements.items; track m.id) {
-            <section>
-              <strong>#{{ m.sequence }} {{ 'tills.sources.' + m.sourceType | transloco }}</strong
-              ><span
-                >{{ 'tills.methods.' + m.method | transloco }} ·
-                {{ m.signedAmount | currency: 'INR' }}</span
-              ><span>{{ m.occurredAt | date: 'short' }} · {{ m.reason }}</span
-              ><code>{{ m.sourceId }}</code>
+            <section class="tills-audit__item">
+              <strong>#{{ m.sequence }} {{ 'tills.sources.' + m.sourceType | transloco }}</strong>
+              <span class="ib-num">
+                {{ 'tills.methods.' + m.method | transloco }} · {{ m.signedAmount | currency: 'INR' }}
+              </span>
+              <span>{{ m.occurredAt | date: 'short' }} · {{ m.reason }}</span>
+              <code>{{ m.sourceId }}</code>
               @if (m.parentSaleId) {
-                <a [routerLink]="['/sales', m.parentSaleId, 'print']">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/sales', m.parentSaleId, 'print']">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
               @if (m.paymentReceiptId) {
-                <a [routerLink]="['/payments', m.paymentReceiptId]">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/payments', m.paymentReceiptId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
               @if (m.expenseId) {
-                <a [routerLink]="['/tills/expenses', m.expenseId]">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/tills/expenses', m.expenseId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
             </section>
           }
+
           @for (source of d.sources.items; track source.id) {
-            <section>
-              <strong
-                >{{ 'tills.sources.' + source.sourceType | transloco }} ·
+            <section class="tills-audit__item">
+              <strong>
+                {{ 'tills.sources.' + source.sourceType | transloco }} ·
                 {{ purposeLabel(source.purpose) | transloco }}
-                <small
-                  ><code>{{ source.purpose }}</code></small
-                ></strong
-              ><code>{{ source.sourceId }}</code>
+                <small><code>{{ source.purpose }}</code></small>
+              </strong>
+              <code>{{ source.sourceId }}</code>
               @if (source.parentSaleId) {
-                <a [routerLink]="['/sales', source.parentSaleId, 'print']">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/sales', source.parentSaleId, 'print']">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
               @if (source.paymentReceiptId) {
-                <a [routerLink]="['/payments', source.paymentReceiptId]">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/payments', source.paymentReceiptId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
               @if (source.expenseId) {
-                <a [routerLink]="['/tills/expenses', source.expenseId]">{{
-                  'tills.openSource' | transloco
-                }}</a>
+                <a class="tills-link" [routerLink]="['/tills/expenses', source.expenseId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
               }
-              <small
-                >{{ source.operationKey }} · {{ source.reason }} ·
-                {{ source.overrideReason }}</small
-              >
+              <small>{{ source.operationKey }} · {{ source.reason }} · {{ source.overrideReason }}</small>
             </section>
           }
         </div>
-        <nav class="pagination" [attr.aria-label]="'tills.sourceAudit' | transloco">
-          <button
-            pButton
-            type="button"
-            severity="secondary"
-            [outlined]="true"
-            icon="pi pi-chevron-left"
-            (click)="inspect(s.id, d.movements.page - 1)"
-            [disabled]="d.movements.page <= 1"
-          >
-            {{ 'tills.previous' | transloco }}</button
-          ><button
-            pButton
-            type="button"
-            severity="secondary"
-            [outlined]="true"
-            icon="pi pi-chevron-right"
-            iconPos="right"
-            (click)="inspect(s.id, d.movements.page + 1)"
-            [disabled]="
-              d.movements.page * 20 >= d.movements.totalCount &&
-              d.sources.page * 20 >= d.sources.totalCount
-            "
-          >
-            {{ 'tills.next' | transloco }}
-          </button>
-        </nav>
+
+        <ib-pagination
+          [page]="d.movements.page"
+          [pageSize]="20"
+          [total]="auditTotal(d)"
+          [prevLabel]="'tills.previous' | transloco"
+          [nextLabel]="'tills.next' | transloco"
+          [loading]="busy()"
+          (pageChange)="inspect(s.id, $event)"
+        />
       </section>
+
       @if (s.latePostings.length) {
-        <section class="supplements">
+        <section class="tills-supplements">
           <h3>{{ 'tills.supplements' | transloco }}</h3>
-          <p class="subtitle">{{ 'tills.excluded' | transloco }}</p>
+          <p class="ib-panel__subtitle">{{ 'tills.excluded' | transloco }}</p>
           @for (late of s.latePostings; track late.id) {
-            <p>
+            <p class="tills-notice ib-num">
               {{ late.sourceBusinessDate }} · {{ evidenceLabel(late.evidenceStatus) | transloco }} ·
               {{
                 late.supplementalAmount === null
@@ -449,6 +461,6 @@
           }
         </section>
       }
-    </article>
+    </ib-card>
   }
 </section>

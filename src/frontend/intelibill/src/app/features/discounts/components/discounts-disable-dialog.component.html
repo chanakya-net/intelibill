@@ -1,35 +1,27 @@
-<p-dialog
-  [visible]="visible"
-  [modal]="true"
-  [dismissableMask]="!disableSubmitting"
-  [closable]="!disableSubmitting"
-  [closeOnEscape]="!disableSubmitting"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="discounts-disable-dialog"
-  [style]="{ width: 'min(560px, 95vw)' }"
-  (onHide)="onDialogHide()"
+<ib-dialog
+  [open]="visible"
+  size="sm"
+  panelClass="discounts-disable-dialog"
+  [title]="'discounts.disableDialog.title' | transloco"
+  [subtitle]="'discounts.disableDialog.description' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [dismissible]="!disableSubmitting"
+  [busy]="disableSubmitting"
+  (closed)="onDialogHide()"
 >
-  <ng-template pTemplate="header" let-ariaLabelledBy="ariaLabelledBy">
-    <h2 class="dialog-title" [id]="ariaLabelledBy">
-      {{ 'discounts.disableDialog.title' | transloco }}
-    </h2>
-  </ng-template>
-
-  <div class="dialog-content space-y-3">
-    <p>{{ 'discounts.disableDialog.description' | transloco }}</p>
+  <div class="disable-dialog-content">
     @if (errorKey) {
-      <p class="dialog-error" role="alert">{{ errorKey | transloco }}</p>
+      <ib-error-banner [message]="errorKey | transloco" />
     }
-    <div class="field-wrap space-y-1.5">
-      <label for="discounts-disable-reason">{{
-        'discounts.disableDialog.reasonLabel' | transloco
-      }}</label>
+
+    <div class="ib-field">
+      <label for="discounts-disable-reason">
+        {{ 'discounts.disableDialog.reasonLabel' | transloco }}
+      </label>
       <textarea
         id="discounts-disable-reason"
-        pInputTextarea
+        class="ib-textarea"
         rows="3"
-        class="w-full"
         [placeholder]="'discounts.disableDialog.reasonPlaceholder' | transloco"
         [disabled]="disableSubmitting"
         [ngModel]="disableReason"
@@ -39,31 +31,34 @@
     </div>
   </div>
 
-  <ng-template pTemplate="footer">
-    <div class="dialog-footer">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [text]="true"
-        [label]="'common.cancel' | transloco"
-        [disabled]="disableSubmitting"
-        (click)="onCloseRequested()"
-        data-testid="discounts-disable-cancel"
-      ></button>
-      <button
-        pButton
-        type="button"
-        severity="danger"
-        [label]="
-          disableSubmitting
-            ? ('discounts.disableDialog.disabling' | transloco)
-            : ('discounts.disableDialog.confirm' | transloco)
-        "
-        [disabled]="disableSubmitting"
-        (click)="onConfirm()"
-        data-testid="discounts-disable-confirm"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <ng-container ibDialogFooter>
+    <button
+      ibButton
+      variant="secondary"
+      type="button"
+      [disabled]="disableSubmitting"
+      data-testid="discounts-disable-cancel"
+      (click)="onCloseRequested()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="danger"
+      type="button"
+      [loading]="disableSubmitting"
+      [disabled]="disableSubmitting"
+      data-testid="discounts-disable-confirm"
+      (click)="onConfirm()"
+    >
+      <svg lucideBan [size]="15" />
+      <span>
+        {{
+          (disableSubmitting
+            ? 'discounts.disableDialog.disabling'
+            : 'discounts.disableDialog.confirm') | transloco
+        }}
+      </span>
+    </button>
+  </ng-container>
+</ib-dialog>

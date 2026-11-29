@@ -2,14 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { finalize } from 'rxjs';
 import { CatalogueApi, draftTarget, factLabels, type TrialDraft } from './catalogue-api.service';
 import { invalid, parseCount, parseText } from './catalogue-money';
 
 @Component({
   selector: 'adm-trial-policy-editor',
-  imports: [ButtonDirective],
+  imports: [IbButtonDirective],
   templateUrl: './trial-policy-editor.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

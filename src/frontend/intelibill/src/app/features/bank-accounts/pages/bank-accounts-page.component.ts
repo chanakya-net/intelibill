@@ -1,60 +1,128 @@
-import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { TableModule } from 'primeng/table';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService } from 'primeng/api';
-import { BankAccountsFacade } from '../state/bank-accounts.facade';
-import { BankAccount } from '../services/bank-account.service';
-import { ManageBankAccountOverlayComponent } from '../components/manage-bank-account-overlay.component';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  ViewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  IbButtonDirective,
+  IbConfirmService,
+  IbEmptyStateComponent,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  LucideArrowDown,
+  LucideArrowUp,
+  LucideArrowUpDown,
+  LucideLandmark,
+  LucidePencil,
+  LucidePlus,
+  LucideRefreshCw,
+  LucideSearch,
+  LucideTrash2,
+  LucideX,
+} from '@lucide/angular';
+
 import { AuthService } from '../../../core/auth/auth.service';
-import { TableFilterBarComponent } from '../../../shared/components/table-filter-bar/table-filter-bar.component';
+import { ManageBankAccountOverlayComponent } from '../components/manage-bank-account-overlay.component';
+import { BankAccount } from '../services/bank-account.service';
+import { BankAccountsFacade } from '../state/bank-accounts.facade';
+
+type BankAccountSortField = 'bankName' | 'accountNumber' | 'accountType' | 'ifscCode' | 'accountHolderName';
 
 @Component({
   selector: 'app-bank-accounts-page',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    ButtonModule,
-    CardModule,
-    TableModule,
-    ProgressSpinnerModule,
-    ConfirmDialogModule,
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowDown,
+    LucideArrowUp,
+    LucideArrowUpDown,
+    LucidePencil,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideSearch,
+    LucideTrash2,
+    LucideX,
     ManageBankAccountOverlayComponent,
-    TableFilterBarComponent,
     TranslocoPipe,
   ],
-  providers: [ConfirmationService],
   templateUrl: './bank-accounts-page.component.html',
   styleUrl: './bank-accounts-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BankAccountsPageComponent {
   private readonly bankAccountsFacade = inject(BankAccountsFacade);
-  private readonly confirmationService = inject(ConfirmationService);
+  private readonly confirmService = inject(IbConfirmService);
   private readonly authService = inject(AuthService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
 
   readonly bankAccounts = this.bankAccountsFacade.bankAccounts;
   readonly searchValue = signal('');
+  readonly sortField = signal<BankAccountSortField>('bankName');
+  readonly sortDirection = signal<'asc' | 'desc'>('asc');
   readonly isLoading = this.bankAccountsFacade.isLoading;
   readonly serverError = this.bankAccountsFacade.errorMessage;
   readonly lastMutationSucceeded = this.bankAccountsFacade.lastMutationSucceeded;
 
   readonly showManageOverlay = signal(false);
   readonly editingAccount = signal<BankAccount | null>(null);
+  readonly emptyIcon = LucideLandmark.icon;
 
   readonly session = this.authService.session;
   readonly activeShopRole = computed(() => {
     const session = this.session();
-    if (!session) return '';
-    const activeShop = session.shops.find((s) => s.shopId === session.activeShopId) ?? session.shops.find((s) => s.isDefault);
+    if (!session) {
+      return '';
+    }
+    const activeShop =
+      session.shops.find((s) => s.shopId === session.activeShopId) ??
+      session.shops.find((s) => s.isDefault);
     return activeShop?.role ?? '';
   });
   readonly canManageBankAccounts = computed(() => this.activeShopRole().toLowerCase() === 'owner');
+
+  readonly filteredAccounts = computed(() => {
+    const query = this.searchValue().trim().toLowerCase();
+    const field = this.sortField();
+    const dir = this.sortDirection() === 'asc' ? 1 : -1;
+    const rows = this.bankAccounts().filter((account) => {
+      if (!query) {
+        return true;
+      }
+      return [
+        account.bankName,
+        account.accountNumber,
+        account.accountType ?? '',
+        account.ifscCode ?? '',
+        account.accountHolderName ?? '',
+      ].some((value) => value.toLowerCase().includes(query));
+    });
+    return [...rows].sort((left, right) => {
+      const a = (left[field] ?? '').toLowerCase();
+      const b = (right[field] ?? '').toLowerCase();
+      return a.localeCompare(b) * dir;
+    });
+  });
 
   constructor() {
     this.bankAccountsFacade.load();
@@ -64,6 +132,61 @@ export class BankAccountsPageComponent {
         this.onCloseManageOverlay();
       }
     });
+
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'bank-accounts-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('bankAccounts.searchPlaceholder'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.showManageOverlay(),
+          run: () => this.focusSearch(),
+        },
+        {
+          id: 'bank-accounts-add',
+          keys: 'n',
+          displayKeys: ['N'],
+          label: this.transloco.translate('bankAccounts.addAccount'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => this.canManageBankAccounts() && !this.showManageOverlay(),
+          run: () => this.onOpenAddAccount(),
+        },
+        {
+          id: 'bank-accounts-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('tills.refresh'),
+          group: this.transloco.translate('shell.shortcutGroups.screen'),
+          enabled: () => !this.showManageOverlay(),
+          run: () => this.onRefresh(),
+        },
+      ],
+      this.destroyRef,
+    );
+  }
+
+  onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.searchValue.set(value);
+  }
+
+  onClearSearch(): void {
+    this.searchValue.set('');
+  }
+
+  onRefresh(): void {
+    this.bankAccountsFacade.load();
+  }
+
+  onToggleSort(field: BankAccountSortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.update((current) => (current === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    this.sortField.set(field);
+    this.sortDirection.set('asc');
   }
 
   onOpenAddAccount(): void {
@@ -83,15 +206,27 @@ export class BankAccountsPageComponent {
   }
 
   onDeleteAccount(account: BankAccount): void {
-    this.confirmationService.confirm({
-      message: 'bankAccounts.deleteConfirm',
-      header: 'bankAccounts.deleteAccount',
-      icon: 'pi pi-exclamation-triangle',
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-secondary p-button-text',
-      accept: () => {
-        this.bankAccountsFacade.deleteBankAccount(account.id);
-      },
-    });
+    void this.confirmService
+      .confirm({
+        title: this.transloco.translate('bankAccounts.deleteAccount'),
+        message: this.transloco.translate('bankAccounts.deleteConfirm'),
+        confirmLabel: this.transloco.translate('common.remove'),
+        cancelLabel: this.transloco.translate('common.cancel'),
+        closeLabel: this.transloco.translate('common.close'),
+        tone: 'danger',
+      })
+      .then((confirmed) => {
+        if (confirmed) {
+          this.bankAccountsFacade.deleteBankAccount(account.id);
+        }
+      });
+  }
+
+  private focusSearch(): void {
+    const el = this.searchInput?.nativeElement;
+    if (el) {
+      el.focus();
+      el.select();
+    }
   }
 }

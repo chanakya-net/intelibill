@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InventoryTableComponent } from './inventory-table.component';
@@ -80,7 +80,7 @@ describe('InventoryTableComponent', () => {
     component.pageSize = 10;
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const paginator = host.querySelector('.mobile-grid-container p-paginator');
+    const paginator = host.querySelector('.mobile-grid-container ib-pagination');
     expect(paginator).not.toBeNull();
   });
 

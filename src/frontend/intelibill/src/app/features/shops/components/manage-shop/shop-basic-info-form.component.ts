@@ -1,5 +1,6 @@
-import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
@@ -10,26 +11,26 @@ import {
   SimpleChanges,
   inject,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
 
-import { InputTextModule } from 'primeng/inputtext';
-
-import { ShopDetailsDto, UpdateShopRequest } from '../../services/shop.service';
-import type { ShopProfileField } from '../../services/shop-setup-access';
-import { isAnotherShop, toOptionalTrimmed } from './manage-shop-form.helper';
 import { InputValidators } from '../../../../shared/forms/input-validation';
+import type { ShopProfileField } from '../../services/shop-setup-access';
+import { ShopDetailsDto, UpdateShopRequest } from '../../services/shop.service';
+import { isAnotherShop, toOptionalTrimmed } from './manage-shop-form.helper';
 
 @Component({
   selector: 'app-shop-basic-info-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, InputTextModule, TranslocoPipe],
+  imports: [ReactiveFormsModule, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-basic-info-form.component.html',
 })
 export class ShopBasicInfoFormComponent implements OnInit, OnChanges {
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() initialValues: ShopDetailsDto | null = null;
   @Input() disabled = false;
@@ -50,9 +51,8 @@ export class ShopBasicInfoFormComponent implements OnInit, OnChanges {
   });
 
   constructor() {
-    this.form.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.emitFormChange());
+    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.emitFormChange());
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
   }
 
   ngOnInit(): void {
@@ -62,8 +62,12 @@ export class ShopBasicInfoFormComponent implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges): void {
     // Details refreshed by a save elsewhere (the tax profile) keep edits the owner has not saved yet.
-    if (changes['initialValues'] && (this.form.pristine || isAnotherShop(changes['initialValues']))) this.patchFromInitialValues();
-    if (changes['disabled'] || changes['allowedFields']) this.updateDisabledFields();
+    if (changes['initialValues'] && (this.form.pristine || isAnotherShop(changes['initialValues']))) {
+      this.patchFromInitialValues();
+    }
+    if (changes['disabled'] || changes['allowedFields']) {
+      this.updateDisabledFields();
+    }
   }
 
   isVisible(field: ShopProfileField): boolean {
@@ -73,8 +77,11 @@ export class ShopBasicInfoFormComponent implements OnInit, OnChanges {
   private updateDisabledFields(): void {
     for (const name of Object.keys(this.form.controls) as ShopProfileField[]) {
       const control = this.form.controls[name];
-      if (this.disabled || !this.isVisible(name)) control.disable({ emitEvent: false });
-      else control.enable({ emitEvent: false });
+      if (this.disabled || !this.isVisible(name)) {
+        control.disable({ emitEvent: false });
+      } else {
+        control.enable({ emitEvent: false });
+      }
     }
   }
 

@@ -61,7 +61,7 @@ for (const width of [1440, 390]) {
           .filter({ visible: true })
           .last()
           .click();
-        const item = page.locator('.p-menu:visible').getByText(label, { exact: true });
+        const item = page.locator('.row-menu:visible').getByText(label, { exact: true });
         await expect(item).toBeVisible();
         // Exercise pointer focus/blur between down and up, like a physical click.
         await item.click({ delay: 80 });
@@ -113,7 +113,7 @@ for (const width of [1440, 390]) {
 
 test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
   const build = resolve(__dirname, '../../../dist/INVENTORY/browser');
-  const check = (page: Page) => page.getByTestId('receipt-cost-recovery').getByRole('button', { name: 'Check correction outcome' });
+  const check = (page: Page) => page.getByRole('button', { name: 'Check correction outcome' }).first();
 
   test('ReceiptCorrectionGate desktop restores a lost correction across shops and confirms without reposting', async ({ page, context }, info) => {
     const server = await startPurchaseReceivingServer(build);

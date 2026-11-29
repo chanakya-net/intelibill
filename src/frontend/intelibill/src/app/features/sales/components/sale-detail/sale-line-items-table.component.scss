@@ -1,47 +1,44 @@
 .sale-lines {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .sale-lines-section {
-  overflow: hidden;
-  border: 1px solid #ded4c7;
-  border-radius: 16px;
-  background: rgb(255 250 242 / 72%);
+  overflow-x: auto;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
 }
 
 .sale-lines-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.15rem;
-  border-bottom: 1px solid #ded4c7;
-}
+  gap: 0.75rem;
+  padding: 0.85rem 1.05rem;
+  border-bottom: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
 
-.sale-lines-heading h3 {
-  margin: 0;
-  color: #241713;
-  font-size: 1.15rem;
-  font-weight: 900;
-}
+  h3 {
+    margin: 0;
+    color: var(--ib-ink);
+    font-size: 0.98rem;
+    font-weight: 700;
+  }
 
-.sale-lines-heading span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: #6f6259;
-  font-size: 0.92rem;
-  font-weight: 800;
-  text-align: end;
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ib-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: end;
+  }
 }
 
 .sale-lines-table {
-  min-width: 840px;
-}
-
-.sale-lines-section {
-  overflow-x: auto;
+  min-width: 820px;
 }
 
 .sale-lines-row {
@@ -51,98 +48,110 @@
     minmax(112px, 0.9fr) minmax(124px, 1fr);
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 1.15rem;
-  border-bottom: 1px solid #ece1d3;
-  color: #2a1d19;
-  font-size: 0.94rem;
-}
+  padding: 0.8rem 1.05rem;
+  border-bottom: 1px solid var(--ib-border);
+  color: var(--ib-ink);
+  font-size: 0.88rem;
 
-.sale-lines-row > * {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+  > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 
-.sale-lines-row:last-child {
-  border-bottom: 0;
+  &:last-child {
+    border-bottom: 0;
+  }
 }
 
 .sale-lines-row-head {
-  padding-block: 0.9rem;
-  color: #74665c;
+  padding-block: 0.65rem;
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-family: var(--ib-font-display);
   font-size: 0.7rem;
-  font-weight: 900;
-  letter-spacing: 0.14em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .sale-lines-row.is-returned {
-  opacity: 0.62;
+  opacity: 0.6;
 }
 
 .sale-lines-product {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.2rem;
+
+  strong {
+    color: var(--ib-ink);
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 0.78rem;
+    color: var(--ib-muted);
+  }
 }
 
-.sale-lines-product strong {
-  color: #241713;
-  font-weight: 900;
-}
-
-.sale-lines-product span,
-.sale-lines-tax small,
-.sale-lines-total small {
-  color: #75675d;
+.sale-lines-code {
+  font-family: var(--ib-font-mono);
+  font-size: 0.8rem;
+  color: var(--ib-ink-2);
 }
 
 .sale-lines-tax,
 .sale-lines-total {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
+
+  small {
+    color: var(--ib-muted);
+    font-size: 0.75rem;
+  }
 }
 
 .sale-lines-total {
   align-items: flex-start;
-  color: #9e2d1f;
-  font-size: 1.02rem;
-  font-weight: 900;
-}
+  color: var(--ib-primary-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
 
-.sale-lines-total small {
-  color: #238246;
-  font-size: 0.78rem;
-  font-weight: 800;
+  small {
+    color: var(--ib-success-fg);
+    font-weight: 600;
+  }
 }
 
 .sale-lines-returnable {
   display: inline-flex;
   justify-content: center;
-  min-width: 3.75rem;
-  padding: 0.38rem 0.75rem;
-  border-radius: var(--app-radius-pill);
-  background: #bff0c4;
-  color: #12622a;
+  min-width: 3.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--ib-radius-pill);
+  border: 1px solid var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
   font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
 .sale-lines-returnable.is-no {
-  background: #eadfd2;
-  color: #75665c;
+  border-color: var(--ib-border);
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
 }
 
 @media (max-width: 720px) {
   .sale-lines-heading {
     align-items: flex-start;
     flex-direction: column;
-  }
 
-  .sale-lines-heading span {
-    text-align: start;
+    span {
+      text-align: start;
+    }
   }
 }

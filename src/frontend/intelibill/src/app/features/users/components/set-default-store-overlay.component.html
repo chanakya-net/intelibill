@@ -1,54 +1,39 @@
-<section
-  class="profile-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'shops.defaultStore.title' | transloco"
+<ib-dialog
+  [open]="true"
+  size="sm"
+  [eyebrow]="'shops.defaultStore.workspace' | transloco"
+  [title]="'shops.defaultStore.title' | transloco"
+  [subtitle]="'shops.defaultStore.description' | transloco"
+  [closeLabel]="'shops.defaultStore.close' | transloco"
+  [busy]="isSubmitting()"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
-  <div class="overlay-backdrop"></div>
-
-  <article class="overlay-card" [class.card-busy]="isSubmitting()">
-    <header class="overlay-header">
+  <div class="default-store-list">
+    @for (shop of shops; track shop.shopId) {
       <button
-        pButton
+        ibButton
+        [variant]="shop.shopId === activeShopId ? 'primary' : 'secondary'"
         type="button"
-        icon="pi pi-times"
-        severity="secondary"
-        [text]="true"
-        [rounded]="true"
-        class="overlay-close"
+        class="default-store-option"
         [disabled]="isSubmitting()"
-        [attr.aria-label]="'shops.defaultStore.close' | transloco"
-        (click)="onClose()"
-      ></button>
-
-      <p class="overlay-kicker">{{ 'shops.defaultStore.workspace' | transloco }}</p>
-      <h2>{{ 'shops.defaultStore.title' | transloco }}</h2>
-      <p>{{ 'shops.defaultStore.description' | transloco }}</p>
-    </header>
-
-    <div class="overlay-form space-y-3">
-      @for (shop of shops; track shop) {
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [outlined]="shop.shopId !== activeShopId"
-          [label]="shop.shopName"
-          [disabled]="isSubmitting()"
-          class="shop-option w-full"
-          (click)="onSetDefault(shop.shopId)"
-        ></button>
-      }
-
-      @if (serverError()) {
-        <p class="server-error">{{ serverError() | transloco }}</p>
-      }
-    </div>
-
-    @if (isSubmitting()) {
-      <div class="submit-overlay">
-        <p-progressSpinner strokeWidth="4" styleClass="overlay-spinner"></p-progressSpinner>
-      </div>
+        (click)="onSetDefault(shop.shopId)"
+      >
+        <span class="default-store-option__main">
+          <svg lucideStore [size]="16" aria-hidden="true" />
+          <span>{{ shop.shopName }}</span>
+        </span>
+        @if (shop.shopId === activeShopId) {
+          <ib-tag tone="success">
+            <svg lucideCheck [size]="12" aria-hidden="true" />
+            <span>{{ 'shell.active' | transloco }}</span>
+          </ib-tag>
+        }
+      </button>
     }
-  </article>
-</section>
+
+    @if (serverError(); as error) {
+      <ib-error-banner [message]="error | transloco" />
+    }
+  </div>
+</ib-dialog>

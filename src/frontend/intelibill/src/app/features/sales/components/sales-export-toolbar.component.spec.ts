@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { TranslocoService, TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Subject, of, throwError } from 'rxjs';
@@ -73,14 +73,24 @@ describe('SalesExportToolbarComponent', () => {
     expect(fixture.componentInstance.level()).toBe('lineItems');
   });
 
-  it('renders a PrimeNG export menu trigger with format actions', () => {
+  it('renders an accessible export menu trigger with format actions', async () => {
     const fixture = TestBed.createComponent(SalesExportToolbarComponent);
     fixture.detectChanges();
 
     const trigger = fixture.nativeElement.querySelector('[data-export-trigger]') as HTMLButtonElement;
     expect(trigger).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('p-menu')).toBeTruthy();
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const menu = document.querySelector('[role="menu"]');
+    expect(menu).toBeTruthy();
+    expect(menu?.querySelectorAll('[role="menuitem"]').length).toBe(3);
     expect(fixture.componentInstance.exportMenuItems().map((item) => item.id)).toEqual(['xlsx', 'pdf', 'tallyXml']);
+    fixture.destroy();
   });
 
   it('exports the controlled values with requested format', () => {

@@ -32,7 +32,7 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "../shared/ui/fonts",
+                "input": "node_modules/@intelibill/ui/fonts",
                 "output": "fonts"
               },
               {
@@ -51,7 +51,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "650kB",
+                  "maximumWarning": "800kB",
                   "maximumError": "1MB"
                 },
                 {

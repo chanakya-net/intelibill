@@ -1,33 +1,43 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  viewChild,
+} from '@angular/core';
+import { IbButtonDirective, IbDialogComponent, IbTagComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideShoppingCart } from '@lucide/angular';
+
 import { LocaleBusinessDatePipe } from '../../../../shared/pipes/locale-business-date.pipe';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import { DialogFocusDirective } from '../../../../shared/accessibility/dialog-focus';
-import { expiryStatusKey } from '../../../expiry/services/expiry-policy-evaluator';
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, viewChild } from '@angular/core';
-
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
-import { TranslocoPipe } from '@ngneat/transloco';
+import { expiryStatusKey } from '../../../expiry/services/expiry-policy-evaluator';
 import type {
   SellableDto,
   SellableGoodsDto,
   SellableServiceDto,
 } from '../../../sales/services/sale.models';
+import { SalesDialogFocusDirective } from '../../utils/sales-dialog-focus.directive';
 
 let batchPickerSequence = 0;
 
 @Component({
   selector: 'app-batch-picker-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    LocaleMoneyPipe,
-    LocaleBusinessDatePipe,
-    DialogFocusDirective,
     CommonModule,
-    ButtonModule,
-    DialogModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbTagComponent,
+    LocaleBusinessDatePipe,
+    LocaleMoneyPipe,
+    LucideShoppingCart,
     QuantityFieldComponent,
+    SalesDialogFocusDirective,
     TranslocoPipe,
   ],
   templateUrl: './batch-picker-dialog.component.html',
@@ -35,6 +45,8 @@ let batchPickerSequence = 0;
 })
 export class BatchPickerDialogComponent {
   readonly quantityInputId = `batch-picker-quantity-${++batchPickerSequence}`;
+  readonly expiryStatusKey = expiryStatusKey;
+
   @Input() visible = false;
   @Input() batches: readonly SellableDto[] = [];
   @Input() loading = false;
@@ -56,20 +68,22 @@ export class BatchPickerDialogComponent {
     return sellable.kind === 'Service';
   }
 
-  readonly expiryStatusKey = expiryStatusKey;
   canAdd(batch: SellableDto): boolean {
     return (
       batch.kind === 'Service' ||
       (batch.sellability?.allowed !== false && (batch.availableQuantity ?? batch.quantity) > 0)
     );
   }
+
   available(batch: SellableGoodsDto): number {
     return batch.availableQuantity ?? batch.quantity;
   }
+
   get orderedBatches(): readonly SellableDto[] {
     return [...this.batches].sort((a, b) => {
-      if (a.kind !== 'Goods' || b.kind !== 'Goods')
+      if (a.kind !== 'Goods' || b.kind !== 'Goods') {
         return a.kind === b.kind ? 0 : a.kind === 'Goods' ? -1 : 1;
+      }
       return (
         a.itemName.localeCompare(b.itemName) ||
         Number(!this.canAdd(a)) - Number(!this.canAdd(b)) ||

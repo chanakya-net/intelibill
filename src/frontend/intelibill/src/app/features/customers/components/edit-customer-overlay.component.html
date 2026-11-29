@@ -1,243 +1,219 @@
-<section
-  class="ib-overlay"
-  aria-modal="true"
-  role="dialog"
-  [attr.aria-label]="'customers.customerForm' | transloco"
+<ib-dialog
+  [open]="true"
+  size="lg"
+  panelClass="edit-customer-dialog"
+  [eyebrow]="'customers.title' | transloco"
+  [title]="'customers.editCustomer' | transloco"
+  [subtitle]="'customers.editCustomerDescription' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [busy]="isSubmitting()"
+  [showFooter]="false"
+  (closed)="onClose()"
 >
-  <div class="ib-overlay__backdrop" (click)="onClose()"></div>
+  <form class="edit-customer-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="ib-form-section">
+      <div class="ib-form-grid">
+        <label class="ib-field">
+          <span class="ib-label">{{ 'customers.name' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input"
+            formControlName="name"
+            [attr.aria-describedby]="fieldError('name') ? 'edit-customer-overlay-name-error' : null"
+            [attr.aria-invalid]="fieldError('name') ? 'true' : null"
+          />
+        </label>
 
-  <div class="ib-overlay__card">
-    <header class="ib-overlay__header">
-      <div>
-        <p class="ib-overlay__eyebrow">{{ 'customers.title' | transloco }}</p>
-        <h2 class="ib-overlay__title">{{ 'customers.editCustomer' | transloco }}</h2>
-        <p class="ib-overlay__description">{{ 'customers.editCustomerDescription' | transloco }}</p>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'customers.phoneNumber' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input ib-num"
+            formControlName="phoneNumber"
+            [attr.aria-describedby]="
+              fieldError('phoneNumber') ? 'edit-customer-overlay-phoneNumber-error' : null
+            "
+            [attr.aria-invalid]="fieldError('phoneNumber') ? 'true' : null"
+          />
+        </label>
+
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'customers.address' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input"
+            formControlName="address"
+            [attr.aria-describedby]="
+              fieldError('address') ? 'edit-customer-overlay-address-error' : null
+            "
+            [attr.aria-invalid]="fieldError('address') ? 'true' : null"
+          />
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'customers.gstinOptional' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input edit-customer-overlay__mono"
+            formControlName="gstin"
+            [attr.aria-describedby]="fieldError('gstin') ? 'edit-customer-overlay-gstin-error' : null"
+            [attr.aria-invalid]="fieldError('gstin') ? 'true' : null"
+            [placeholder]="'shops.placeholders.gst' | transloco"
+          />
+          @if (
+            form.controls.gstin.touched &&
+            (form.controls.gstin.hasError('pattern') ||
+              form.controls.gstin.hasError('gstinChecksum'))
+          ) {
+            <small class="ib-field__error">{{ 'customers.validation.gstinInvalid' | transloco }}</small>
+          }
+        </label>
+
+        <div class="ib-field">
+          <label for="edit-customer-state" class="ib-label">
+            {{ 'customers.stateOptional' | transloco }}
+          </label>
+          <select
+            id="edit-customer-state"
+            class="ib-select"
+            formControlName="stateCode"
+            [attr.aria-describedby]="
+              fieldError('stateCode') ? 'edit-customer-overlay-stateCode-error' : null
+            "
+            [attr.aria-invalid]="fieldError('stateCode') ? 'true' : null"
+          >
+            <option value="">{{ 'customers.statePlaceholder' | transloco }}</option>
+            @for (state of stateOptions; track state.value) {
+              <option [value]="state.value">{{ state.name }}</option>
+            }
+          </select>
+          @if (
+            form.hasError('gstinStateMismatch') &&
+            (form.controls.gstin.touched || form.controls.stateCode.touched)
+          ) {
+            <small class="ib-field__error">
+              {{ 'customers.validation.gstinStateMismatch' | transloco }}
+            </small>
+          }
+        </div>
       </div>
+    </div>
+
+    <div class="ib-form-section">
+      <div class="ib-form-grid">
+        <label class="ib-field">
+          <span class="ib-label">{{ 'customers.creditLimit' | transloco }}</span>
+          <div class="relative flex items-center">
+            <span class="absolute left-3 font-semibold text-[var(--ib-muted)] pointer-events-none" aria-hidden="true">
+              {{ 'common.currencySymbol' | transloco }}
+            </span>
+            <input
+              type="number"
+              class="ib-input ib-num pl-7"
+              formControlName="creditLimit"
+              min="0"
+              max="99999999.99"
+              step="0.01"
+              [attr.aria-describedby]="
+                fieldError('creditLimit') ? 'edit-customer-overlay-creditLimit-error' : null
+              "
+              [attr.aria-invalid]="fieldError('creditLimit') ? 'true' : null"
+            />
+          </div>
+        </label>
+
+        <div class="ib-field">
+          <label for="edit-customer-credit-policy" class="ib-label">
+            {{ 'customers.creditPolicy.label' | transloco }}
+          </label>
+          <select
+            id="edit-customer-credit-policy"
+            class="ib-select"
+            formControlName="creditPolicyMode"
+            data-testid="credit-policy-select"
+            [attr.aria-describedby]="
+              fieldError('creditPolicyMode') ? 'edit-customer-overlay-creditPolicyMode-error' : null
+            "
+            [attr.aria-invalid]="fieldError('creditPolicyMode') ? 'true' : null"
+          >
+            @for (option of creditPolicyOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label | transloco }}</option>
+            }
+          </select>
+          <small class="ib-field__hint">{{ creditPolicyHintKey() | transloco }}</small>
+          @if (!canEditCredit()) {
+            <small class="ib-field__hint" data-testid="credit-staff-read-only">
+              {{ 'customers.creditPolicy.staffReadOnly' | transloco }}
+            </small>
+          }
+          @if (form.hasError('enforcedCreditRequiresLimit')) {
+            <small class="ib-field__error">
+              {{ 'customers.creditPolicy.enforcedNeedsLimit' | transloco }}
+            </small>
+          }
+        </div>
+
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'customers.creditPolicy.termsDays' | transloco }}</span>
+          <input
+            type="number"
+            class="ib-input ib-num"
+            formControlName="creditTermsDays"
+            min="0"
+            [max]="maxTermsDays"
+            [placeholder]="'customers.creditPolicy.noTerms' | transloco"
+            data-testid="credit-terms-input"
+            [attr.aria-describedby]="
+              fieldError('creditTermsDays') ? 'edit-customer-overlay-creditTermsDays-error' : null
+            "
+            [attr.aria-invalid]="fieldError('creditTermsDays') ? 'true' : null"
+          />
+          <small class="ib-field__hint">{{ 'customers.creditPolicy.termsHint' | transloco }}</small>
+        </label>
+
+        <label class="ib-field ib-checkbox-field ib-form-grid__wide" for="edit-customer-active">
+          <input id="edit-customer-active" type="checkbox" class="w-4 h-4 mt-0.5 shrink-0 accent-[var(--ib-primary)]" formControlName="isActive" />
+          <span>{{ 'customers.isActive' | transloco }}</span>
+        </label>
+      </div>
+    </div>
+
+    @if (serverError()) {
+      <ib-error-banner [message]="serverError() | transloco: localizedError()?.params ?? {}" />
+    }
+
+    @if (serverError() && localizedError()?.correlationId; as reference) {
+      <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+        {{ 'apiErrors.supportReference' | transloco: { reference } }}
+      </p>
+    }
+
+    @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
+      <small class="ib-field__error" [id]="'edit-customer-overlay-' + error.field + '-error'">
+        {{ error.messageKey | transloco: error.params }}
+      </small>
+    }
+
+    <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ib-border)]">
       <button
         type="button"
-        class="ib-overlay__close"
-        [attr.aria-label]="'common.close' | transloco"
+        ibButton
+        variant="secondary"
+        [disabled]="isSubmitting()"
         (click)="onClose()"
       >
-        <i class="pi pi-times" aria-hidden="true"></i>
+        {{ 'common.cancel' | transloco }}
       </button>
-    </header>
-
-    <form class="ib-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <label>
-        <span>{{ 'customers.name' | transloco }}</span>
-        <input
-          pInputText
-          type="text"
-          formControlName="name"
-          [attr.aria-describedby]="fieldError('name') ? 'edit-customer-overlay-name-error' : null"
-          [attr.aria-invalid]="fieldError('name') ? true : null"
-        />
-      </label>
-
-      <label>
-        <span>{{ 'customers.phoneNumber' | transloco }}</span>
-        <input
-          pInputText
-          type="text"
-          formControlName="phoneNumber"
-          [attr.aria-describedby]="
-            fieldError('phoneNumber') ? 'edit-customer-overlay-phoneNumber-error' : null
-          "
-          [attr.aria-invalid]="fieldError('phoneNumber') ? true : null"
-        />
-      </label>
-
-      <label>
-        <span>{{ 'customers.address' | transloco }}</span>
-        <input
-          pInputText
-          type="text"
-          formControlName="address"
-          [attr.aria-describedby]="
-            fieldError('address') ? 'edit-customer-overlay-address-error' : null
-          "
-          [attr.aria-invalid]="fieldError('address') ? true : null"
-        />
-      </label>
-
-      <label>
-        <span>{{ 'customers.gstinOptional' | transloco }}</span>
-        <input
-          pInputText
-          type="text"
-          formControlName="gstin"
-          [attr.aria-describedby]="fieldError('gstin') ? 'edit-customer-overlay-gstin-error' : null"
-          [attr.aria-invalid]="fieldError('gstin') ? true : null"
-          [placeholder]="'shops.placeholders.gst' | transloco"
-        />
-        @if (
-          form.controls.gstin.touched &&
-          (form.controls.gstin.hasError('pattern') || form.controls.gstin.hasError('gstinChecksum'))
-        ) {
-          <small class="field-error">{{ 'customers.validation.gstinInvalid' | transloco }}</small>
-        }
-      </label>
-
-      <div class="field">
-        <label for="edit-customer-state">
-          <span>{{ 'customers.stateOptional' | transloco }}</span>
-        </label>
-        <p-select
-          inputId="edit-customer-state"
-          formControlName="stateCode"
-          [invalid]="!!fieldError('stateCode')"
-          [pt]="{
-            label: {
-              'aria-describedby': fieldError('stateCode')
-                ? 'edit-customer-overlay-stateCode-error'
-                : undefined,
-              'aria-invalid': fieldError('stateCode') ? 'true' : undefined,
-            },
-          }"
-          [options]="stateOptions"
-          optionLabel="name"
-          optionValue="value"
-          [filter]="true"
-          filterBy="name"
-          [showClear]="true"
-          [placeholder]="'customers.statePlaceholder' | transloco"
-          appendTo="body"
-        />
-        @if (
-          form.hasError('gstinStateMismatch') &&
-          (form.controls.gstin.touched || form.controls.stateCode.touched)
-        ) {
-          <small class="field-error">{{
-            'customers.validation.gstinStateMismatch' | transloco
-          }}</small>
-        }
-      </div>
-
-      <label>
-        <span>{{ 'customers.creditLimit' | transloco }}</span>
-        <p-inputgroup [pt]="currencyGroupPt">
-          <p-inputgroup-addon [pt]="currencyAddonPt">{{
-            'common.currencySymbol' | transloco
-          }}</p-inputgroup-addon>
-          <p-inputNumber
-            formControlName="creditLimit"
-            [ariaDescribedBy]="
-              fieldError('creditLimit') ? 'edit-customer-overlay-creditLimit-error' : undefined
-            "
-            [invalid]="fieldError('creditLimit') ? true : false"
-            mode="decimal"
-            [min]="0"
-            [max]="99999999.99"
-            [maxFractionDigits]="2"
-            [pt]="currencyInputPt"
-          />
-        </p-inputgroup>
-      </label>
-
-      <div class="field">
-        <label for="edit-customer-credit-policy">
-          <span>{{ 'customers.creditPolicy.label' | transloco }}</span>
-        </label>
-        <p-select
-          inputId="edit-customer-credit-policy"
-          formControlName="creditPolicyMode"
-          [invalid]="!!fieldError('creditPolicyMode')"
-          [pt]="{
-            label: {
-              'aria-describedby': fieldError('creditPolicyMode')
-                ? 'edit-customer-overlay-creditPolicyMode-error'
-                : undefined,
-              'aria-invalid': fieldError('creditPolicyMode') ? 'true' : undefined,
-            },
-          }"
-          [options]="creditPolicyOptions()"
-          optionLabel="label"
-          optionValue="value"
-          appendTo="body"
-          data-testid="credit-policy-select"
-        >
-          <ng-template #selectedItem let-option>
-            @if (option) {
-              {{ option.label | transloco }}
-            }
-          </ng-template>
-          <ng-template #item let-option>
-            {{ option.label | transloco }}
-          </ng-template>
-        </p-select>
-        <small class="field-hint">{{ creditPolicyHintKey() | transloco }}</small>
-        @if (!canEditCredit()) {
-          <small class="field-hint" data-testid="credit-staff-read-only">{{
-            'customers.creditPolicy.staffReadOnly' | transloco
-          }}</small>
-        }
-        @if (form.hasError('enforcedCreditRequiresLimit')) {
-          <small class="field-error">{{
-            'customers.creditPolicy.enforcedNeedsLimit' | transloco
-          }}</small>
-        }
-      </div>
-
-      <label>
-        <span>{{ 'customers.creditPolicy.termsDays' | transloco }}</span>
-        <p-inputNumber
-          formControlName="creditTermsDays"
-          [ariaDescribedBy]="
-            fieldError('creditTermsDays')
-              ? 'edit-customer-overlay-creditTermsDays-error'
-              : undefined
-          "
-          [invalid]="fieldError('creditTermsDays') ? true : false"
-          [min]="0"
-          [max]="maxTermsDays"
-          [useGrouping]="false"
-          [showButtons]="false"
-          [placeholder]="'customers.creditPolicy.noTerms' | transloco"
-          data-testid="credit-terms-input"
-        />
-        <small class="field-hint">{{ 'customers.creditPolicy.termsHint' | transloco }}</small>
-      </label>
-
-      <label class="toggle-row" for="isActive">
-        <p-checkbox inputId="isActive" formControlName="isActive" [binary]="true"></p-checkbox>
-        <span>{{ 'customers.isActive' | transloco }}</span>
-      </label>
-
-      @if (serverError()) {
-        <p class="ib-overlay__error">{{ serverError() | transloco: localizedError()?.params ?? {} }}</p>
-      }
-
-      <div class="ib-overlay__actions">
-        <button
-          pButton
-          type="button"
-          [label]="'common.cancel' | transloco"
-          severity="secondary"
-          [disabled]="isSubmitting()"
-          (click)="onClose()"
-        ></button>
-        <button
-          pButton
-          type="submit"
-          [label]="'customers.editCustomer' | transloco"
-          [disabled]="isSubmitting()"
-        ></button>
-      </div>
-      @if (serverError() && localizedError()?.correlationId; as reference) {
-        <p class="error-reference">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
-      }
-      @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
-        <small class="field-error" [id]="'edit-customer-overlay-' + error.field + '-error'">{{
-          error.messageKey | transloco: error.params
-        }}</small>
-      }
-    </form>
-
-    @if (isSubmitting()) {
-      <div class="ib-overlay__busy">
-        <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
-      </div>
-    }
-  </div>
-</section>
+      <button
+        type="submit"
+        ibButton
+        variant="primary"
+        [loading]="isSubmitting()"
+        [disabled]="isSubmitting()"
+      >
+        <svg lucideCheck [size]="15" aria-hidden="true" />
+        <span>{{ 'customers.editCustomer' | transloco }}</span>
+      </button>
+    </div>
+  </form>
+</ib-dialog>

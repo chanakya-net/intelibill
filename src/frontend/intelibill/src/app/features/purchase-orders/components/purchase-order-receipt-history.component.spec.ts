@@ -1,9 +1,7 @@
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { TranslocoTestingModule } from '@ngneat/transloco';
-import { Table } from 'primeng/table';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, afterEach } from 'vitest';
 import type { PurchaseOrderReceipt } from '../services/purchase-order.service';
 import { PurchaseOrderReceiptHistoryComponent } from './purchase-order-receipt-history.component';
@@ -71,12 +69,15 @@ describe('PurchaseOrderReceiptHistoryComponent', () => {
     const fixture = TestBed.createComponent(PurchaseOrderReceiptHistoryComponent);
     fixture.componentRef.setInput('receipts', [receipt]);
     fixture.detectChanges();
-    const table = fixture.debugElement.query(By.directive(Table)).componentInstance as Table;
-    expect(table.dataKey).toBe('receiptLineId');
-    expect(receipt.lines.map((line) => line.clientLineId)).toEqual(['client-A', 'client-B']);
     const body = fixture.nativeElement as HTMLElement;
+    expect(body.querySelector('table.ib-table')).toBeTruthy();
+    expect(receipt.lines.map((line) => line.clientLineId)).toEqual(['client-A', 'client-B']);
     const rows = [...body.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.getAttribute('data-receipt-line-id'))).toEqual([
+      'receipt-line-A',
+      'receipt-line-B',
+    ]);
     expect(rows[0].textContent).toContain('20.00');
     expect(rows[0].textContent).toContain('₹8.00 / ₹9.00');
     expect(rows[1].textContent).toContain('30.00');

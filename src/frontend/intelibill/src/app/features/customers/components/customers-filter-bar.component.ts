@@ -1,10 +1,15 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  ViewChild,
+} from '@angular/core';
+import { IbKbdComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideSearch, LucideX } from '@lucide/angular';
 
 type CustomerStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -16,11 +21,14 @@ interface StatusOption {
 @Component({
   selector: 'app-customers-filter-bar',
   standalone: true,
-  imports: [FormsModule, IconFieldModule, InputIconModule, InputTextModule, SelectModule, TranslocoPipe],
+  imports: [IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
   templateUrl: './customers-filter-bar.component.html',
   styleUrl: './customers-filter-bar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CustomersFilterBarComponent {
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
+
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: CustomerStatusFilter = 'all';
 
@@ -33,8 +41,26 @@ export class CustomersFilterBarComponent {
     { label: 'customers.inactive', value: 'inactive' },
   ];
 
+  focusSearch(): void {
+    const el = this.searchInput?.nativeElement;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }
+
+  onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.onSearchChange(value);
+  }
+
   onSearchChange(value: string): void {
     this.searchValueChange.emit(value);
+  }
+
+  onStatusSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as CustomerStatusFilter;
+    this.onStatusChange(value);
   }
 
   onStatusChange(statusFilter: CustomerStatusFilter): void {

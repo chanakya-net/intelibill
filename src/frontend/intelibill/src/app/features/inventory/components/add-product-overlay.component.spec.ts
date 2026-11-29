@@ -2,7 +2,7 @@ import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-poli
 import { signal, Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
-import { TranslocoTestingModule } from '@ngneat/transloco';
+import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -111,7 +111,7 @@ describe('AddProductOverlayComponent', () => {
 
   it('explains expiry inheritance inside the product form without exposing shop administration', () => {
     setup();
-    const dialog = document.querySelector('.product-form-dialog')!;
+    const dialog = document.querySelector('.cdk-overlay-pane.add-product-dialog')!;
     expect(dialog).toBeTruthy();
     expect(dialog.querySelector('.product-form')?.textContent).toContain('expiry.newItemInherits');
     expect(dialog.querySelector('app-expiry-policy-form')).toBeNull();

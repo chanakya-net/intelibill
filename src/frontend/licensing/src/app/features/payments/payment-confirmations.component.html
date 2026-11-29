@@ -1,0 +1,59 @@
+<section class="ib-panel" aria-label="Payment confirmations">
+  <div class="adm-panel-head">
+    <div class="adm-panel-head__copy">
+      <h2 class="ib-panel__title">Payment confirmations</h2>
+      <p class="adm-panel-sub">
+        Verified receipt facts only; not a tax invoice or merchant sale receipt. Applied access is shown separately.
+      </p>
+    </div>
+    <button
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="admin-confirmation-list"
+      [disabled]="busy()"
+      (click)="load()"
+    >
+      View payment confirmations
+    </button>
+  </div>
+  @if (rows().length) {
+    <div class="confirmation-list">
+      @for (row of rows(); track row.confirmationId) {
+        <div class="confirmation-row">
+          <small>{{ row.source }} · <code>{{ row.confirmationId }}</code></small>
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            data-testid="admin-confirmation-download"
+            [disabled]="busy()"
+            (click)="download(row)"
+          >
+            <svg lucideDownload [size]="14" aria-hidden="true" />
+            <span>Download payment confirmation</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+  @if (hasMore()) {
+    <div class="adm-actions">
+      <button
+        ibButton
+        variant="secondary"
+        type="button"
+        data-testid="admin-confirmation-more"
+        [disabled]="busy()"
+        (click)="load(true)"
+      >
+        Load more confirmations
+      </button>
+    </div>
+  }
+  @if (error()) {
+    <p class="ib-error-banner" role="alert">Could not load the confirmation. Try again.</p>
+  }
+</section>

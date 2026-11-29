@@ -1,13 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoPipe } from '@ngneat/transloco';
 import { problemCode } from '@intelibill/api';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
+import { IbButtonDirective, IbDialogComponent, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideArrowLeft, LucideArrowRightLeft, LucideRefreshCw, LucideUserMinus, LucideUserPlus } from '@lucide/angular';
 import { map } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -17,9 +15,23 @@ import { BillingMember, BillingMembersService, BillingRoster, IssueInvitation } 
 
 @Component({
   selector: 'app-billing-members',
-  imports: [RouterLink, TranslocoPipe, ButtonModule, DialogModule, InputTextModule, TextareaModule],
+  standalone: true,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideArrowLeft,
+    LucideArrowRightLeft,
+    LucideRefreshCw,
+    LucideUserMinus,
+    LucideUserPlus,
+  ],
   templateUrl: './billing-members.component.html',
-  styleUrls: ['../pages/billing-accounts-page.component.scss', './billing-members.scss'],
+  styleUrl: '../_billing-shared.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:focus)': 'revalidate()',
     '(document:visibilitychange)': 'revalidate()',
@@ -54,7 +66,9 @@ export class BillingMembersComponent {
         this.clearAccount();
         this.error.set('');
         this.kind.set('email');
-        if (account && user) this.load();
+        if (account && user) {
+          this.load();
+        }
       });
     });
     effect(() => {
@@ -66,44 +80,62 @@ export class BillingMembersComponent {
   }
 
   protected revalidate(): void {
-    if (!document.hidden && !this.loading() && !this.submitting()) this.load();
+    if (!document.hidden && !this.loading() && !this.submitting()) {
+      this.load();
+    }
   }
 
   protected load(after?: string): void {
     const account = this.accountId();
     const user = this.user();
-    if (!account || !user || (after && this.loading())) return;
+    if (!account || !user || (after && this.loading())) {
+      return;
+    }
     const view = ++this.view;
     const current = this.currentView(user, account);
     this.loading.set(true);
     this.error.set('');
-    this.api.roster(account, after).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: (page) => {
-        if (view !== this.view || !current()) return;
-        this.authority.confirm(user, account);
-        this.roster.update((existing) => after && existing
-          ? { ...page, members: [...existing.members, ...page.members] } : page);
-        this.loading.set(false);
-        if (!page.ownerRevision) this.clearOwnerActions();
-        if (page.ownerRevision && !after && !this.submitting()) this.restoreDraft(user, account);
-      },
-      error: (failure: unknown) => {
-        if (view !== this.view || !current()) return;
-        this.loading.set(false);
-        if (!this.deny(user, account, failure)) {
-          this.roster.set(null);
-          this.removing.set(null);
-          this.error.set('billing.invitations.membersUnavailable');
-        }
-      },
-    });
+    this.api
+      .roster(account, after)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: (page) => {
+          if (view !== this.view || !current()) {
+            return;
+          }
+          this.authority.confirm(user, account);
+          this.roster.update((existing) =>
+            after && existing ? { ...page, members: [...existing.members, ...page.members] } : page,
+          );
+          this.loading.set(false);
+          if (!page.ownerRevision) {
+            this.clearOwnerActions();
+          }
+          if (page.ownerRevision && !after && !this.submitting()) {
+            this.restoreDraft(user, account);
+          }
+        },
+        error: (failure: unknown) => {
+          if (view !== this.view || !current()) {
+            return;
+          }
+          this.loading.set(false);
+          if (!this.deny(user, account, failure)) {
+            this.roster.set(null);
+            this.removing.set(null);
+            this.error.set('billing.invitations.membersUnavailable');
+          }
+        },
+      });
   }
 
   protected submit(event: SubmitEvent, recipient: HTMLInputElement): void {
     event.preventDefault();
     const account = this.accountId();
     const revision = this.roster()?.ownerRevision;
-    if (!account || !revision || this.submitting() || this.loading() || !recipient.value.trim()) return;
+    if (!account || !revision || this.submitting() || this.loading() || !recipient.value.trim()) {
+      return;
+    }
 
     const invitation = this.pending() ?? {
       operationKey: crypto.randomUUID(),
@@ -124,15 +156,30 @@ export class BillingMembersComponent {
     const account = this.accountId();
     const user = this.user();
     const reason = reasonValue.trim();
-    if (!member || !account || !user || !this.roster()?.ownerRevision || this.submitting() || this.loading() ||
-        !reason || reason.length > 500) return;
+    if (
+      !member ||
+      !account ||
+      !user ||
+      !this.roster()?.ownerRevision ||
+      this.submitting() ||
+      this.loading() ||
+      !reason ||
+      reason.length > 500
+    ) {
+      return;
+    }
     try {
       const existing = this.drafts.load(user, account);
       if (existing) {
         this.removalDraft.set(existing);
         this.error.set('billing.removal.retry');
       } else {
-        const draft = { memberId: member.memberId, expectedVersion: member.revision, reason, operationKey: crypto.randomUUID() };
+        const draft = {
+          memberId: member.memberId,
+          expectedVersion: member.revision,
+          reason,
+          operationKey: crypto.randomUUID(),
+        };
         this.drafts.save(user, account, draft);
         this.removalDraft.set(draft);
         this.sendRemoval(user, account, draft, false);
@@ -158,29 +205,43 @@ export class BillingMembersComponent {
     this.error.set('');
     this.notice.set('');
     const { memberId, expectedVersion, operationKey, reason } = draft;
-    this.api.remove(account, memberId, { expectedVersion, operationKey, reason })
-      .pipe(takeUntilDestroyed(this.destroy)).subscribe({
+    this.api
+      .remove(account, memberId, { expectedVersion, operationKey, reason })
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
         next: () => {
-          if (!current()) return;
+          if (!current()) {
+            return;
+          }
           this.submitting.set(false);
           this.settleRemoval(user, account, draft);
           this.notice.set('billing.removal.removed');
           this.load();
         },
         error: (failure: unknown) => {
-          if (current()) this.removalFailed(user, account, draft, retry, failure);
+          if (current()) {
+            this.removalFailed(user, account, draft, retry, failure);
+          }
         },
       });
   }
 
   private removalFailed(user: string, account: string, draft: RemovalDraft, retry: boolean, failure: unknown): void {
     this.submitting.set(false);
-    if (this.deny(user, account, failure)) return;
+    if (this.deny(user, account, failure)) {
+      return;
+    }
     const code = failure instanceof HttpErrorResponse ? problemCode(failure.error) : null;
-    if (code === 'Billing.MemberVersionConflict' || code === 'Billing.OwnerRemovalForbidden' ||
-        code === 'Billing.MemberRemovalInvalid' || code === 'Billing.OperationPayloadMismatch' ||
-        (!retry && code === 'Billing.MemberUnavailable')) {
-      if (!this.settleRemoval(user, account, draft)) return;
+    if (
+      code === 'Billing.MemberVersionConflict' ||
+      code === 'Billing.OwnerRemovalForbidden' ||
+      code === 'Billing.MemberRemovalInvalid' ||
+      code === 'Billing.OperationPayloadMismatch' ||
+      (!retry && code === 'Billing.MemberUnavailable')
+    ) {
+      if (!this.settleRemoval(user, account, draft)) {
+        return;
+      }
       this.load();
       this.error.set('billing.removal.rejected');
     } else {
@@ -210,37 +271,52 @@ export class BillingMembersComponent {
   private sendInvitation(account: string, invitation: IssueInvitation, recipient: HTMLInputElement): void {
     const user = this.user();
     const current = this.currentView(user, account);
-    this.api.issue(account, invitation).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: () => {
-        if (!current() || this.pending() !== invitation) return;
-        this.pending.set(null);
-        this.submitting.set(false);
-        recipient.value = '';
-        this.notice.set('billing.invitations.issued');
-      },
-      error: (failure: unknown) => {
-        if (!current() || this.pending() !== invitation) return;
-        this.submitting.set(false);
-        if (this.deny(user, account, failure)) return;
-        if (failure instanceof HttpErrorResponse && [400, 409].includes(failure.status)) {
+    this.api
+      .issue(account, invitation)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => {
+          if (!current() || this.pending() !== invitation) {
+            return;
+          }
           this.pending.set(null);
-          if (failure.status === 409) this.load();
-          this.error.set('billing.invitations.issueRejected');
-        } else {
-          this.error.set('billing.invitations.issueUnknown');
-        }
-      },
-    });
+          this.submitting.set(false);
+          recipient.value = '';
+          this.notice.set('billing.invitations.issued');
+        },
+        error: (failure: unknown) => {
+          if (!current() || this.pending() !== invitation) {
+            return;
+          }
+          this.submitting.set(false);
+          if (this.deny(user, account, failure)) {
+            return;
+          }
+          if (failure instanceof HttpErrorResponse && [400, 409].includes(failure.status)) {
+            this.pending.set(null);
+            if (failure.status === 409) {
+              this.load();
+            }
+            this.error.set('billing.invitations.issueRejected');
+          } else {
+            this.error.set('billing.invitations.issueUnknown');
+          }
+        },
+      });
   }
 
   private currentView(user: string, account: string): () => boolean {
     const revision = this.authority.state(user, account).revision;
-    return () => user === this.user() && account === this.accountId() &&
+    return () =>
+      user === this.user() &&
+      account === this.accountId() &&
       revision === this.authority.state(user, account).revision;
   }
 
   private deny(user: string, account: string, failure: unknown): boolean {
-    if (!this.authority.deny(user, account, failure)) return false;
+    if (!this.authority.deny(user, account, failure)) {
+      return false;
+    }
     this.clearAccount();
     this.error.set('billing.denied');
     return true;

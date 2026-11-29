@@ -1,0 +1,203 @@
+.payment-quick-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.payment-quick-modes__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.payment-mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.payment-mode-pill {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: var(--ib-touch-min);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink-2);
+  font-family: var(--ib-font-display);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--ib-surface-2);
+    color: var(--ib-ink);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.payment-mode-pill--active {
+  border-color: var(--ib-primary);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.payment-fields {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.payment-field {
+  flex: 1 1 8.5rem;
+  min-width: 0;
+}
+
+.ib-currency-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ib-currency-input__symbol {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.ib-currency-input__control {
+  padding-left: 1.75rem;
+}
+
+.payment-warn-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ib-warn-fg);
+}
+
+.error-hint {
+  display: block;
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ib-danger-fg);
+}
+
+.credit-note-verify {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.credit-note-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.credit-note-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--ib-radius-md);
+  border: 1px solid var(--ib-success-border);
+  background: var(--ib-success-bg);
+  font-size: 0.825rem;
+}
+
+.credit-note-result__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ib-success-fg);
+}
+
+.credit-note-result__meta {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ib-ink-2);
+}
+
+.credit-note-result__actions {
+  margin-top: 0.35rem;
+}
+
+.credit-note-mismatch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding: 0.6rem;
+  border-radius: var(--ib-radius-sm);
+  border: 1px solid var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+}
+
+.credit-note-mismatch__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ib-warn-fg);
+}
+
+.credit-note-mismatch__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.credit-note-applied-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.credit-note-applied-total {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ib-muted);
+}
+
+.credit-note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--ib-radius-md);
+  border: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+}
+
+.credit-note-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.credit-note-card__code {
+  margin: 0;
+  font-family: var(--ib-font-mono);
+  font-size: 0.825rem;
+  font-weight: 700;
+  color: var(--ib-ink);
+}

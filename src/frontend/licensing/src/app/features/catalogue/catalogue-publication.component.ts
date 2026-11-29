@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
-import { ButtonDirective } from 'primeng/button';
+import { IbButtonDirective } from '@intelibill/ui';
 import { type Observable, finalize } from 'rxjs';
 import { CatalogueApi, type PlanItem, type TrialDraft } from './catalogue-api.service';
 import type { PreparedPublication, PublicationPreparation, PublicationTarget } from './catalogue-publication.models';
@@ -12,7 +12,7 @@ import { CatalogueSnapshotComponent } from './catalogue-snapshot.component';
 
 @Component({
   selector: 'adm-catalogue-publication',
-  imports: [ButtonDirective, RouterLink, CatalogueSnapshotComponent],
+  imports: [IbButtonDirective, RouterLink, CatalogueSnapshotComponent],
   templateUrl: './catalogue-publication.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

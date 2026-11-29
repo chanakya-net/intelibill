@@ -1,29 +1,50 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslocoPipe } from '@ngneat/transloco';
+import {
+  IbButtonDirective,
+  IbDialogComponent,
+  IbKbdComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  LucideAlertCircle,
+  LucideArrowUpRight,
+  LucideBan,
+  LucideCheck,
+  LucideChevronLeft,
+  LucideChevronRight,
+  LucideFileText,
+  LucideRefreshCw,
+  LucideSearch,
+  LucideUndo2,
+} from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
-import { TextareaModule } from 'primeng/textarea';
-
 import { AuthService } from '../../../../core/auth/auth.service';
-import { SaleService } from '../../services/sale.service';
 import type {
   CreditNoteDetailDto,
   CreditNoteListItemDto,
   CreditNoteListStatusFilter,
-  CreditNotesQueryParams,
   CreditNoteStatus,
+  CreditNotesQueryParams,
   VoidCreditNoteRequest,
 } from '../../services/sale.models';
+import { SaleService } from '../../services/sale.service';
 
 type CreditNoteStatusOption = {
   readonly label: string;
@@ -33,18 +54,25 @@ type CreditNoteStatusOption = {
 @Component({
   selector: 'app-credit-notes-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     FormsModule,
-    ButtonModule,
-    DialogModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    SelectModule,
-    TableModule,
-    TagModule,
-    TextareaModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbKbdComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideAlertCircle,
+    LucideArrowUpRight,
+    LucideBan,
+    LucideCheck,
+    LucideChevronLeft,
+    LucideChevronRight,
+    LucideFileText,
+    LucideRefreshCw,
+    LucideSearch,
+    LucideUndo2,
     TranslocoPipe,
   ],
   templateUrl: './credit-notes-page.component.html',
@@ -53,6 +81,10 @@ type CreditNoteStatusOption = {
 export class CreditNotesPageComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly saleService = inject(SaleService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly shortcuts = inject(IbShortcutRegistryService, { optional: true });
+  private readonly transloco = inject(TranslocoService, { optional: true });
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly notes = signal<CreditNoteListItemDto[]>([]);
@@ -76,12 +108,12 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
 
   readonly activeShopRole = computed(() => {
     const session = this.authService.session();
-    if (!session) return '';
-
+    if (!session) {
+      return '';
+    }
     const activeShop =
       session.shops.find((shop) => shop.shopId === session.activeShopId) ??
       session.shops.find((shop) => shop.isDefault);
-
     return activeShop?.role ?? '';
   });
 
@@ -104,6 +136,7 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   ];
 
   ngOnInit(): void {
+    this.registerScreenShortcuts();
     void this.loadNotes();
   }
 
@@ -126,6 +159,11 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  getStatusTone(status: CreditNoteStatus): IbTagTone {
+    const sev = this.getStatusSeverity(status);
+    return sev === 'secondary' ? 'neutral' : sev;
+  }
+
   getStatusTranslationKey(status: CreditNoteStatus): string {
     return `sales.creditNotes.status.${status}`;
   }
@@ -135,7 +173,9 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   }
 
   formatDateTime(value: string | null | undefined): string {
-    if (!value) return '--';
+    if (!value) {
+      return '--';
+    }
     return new Date(value).toLocaleString('en-IN', {
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -158,7 +198,9 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
 
   onPageChange(nextPage: number): void {
     const clamped = Math.min(Math.max(1, nextPage), this.totalPages());
-    if (clamped === this.pageNumber()) return;
+    if (clamped === this.pageNumber()) {
+      return;
+    }
     this.pageNumber.set(clamped);
     void this.loadNotes();
   }
@@ -168,6 +210,10 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     this.pageNumber.set(1);
     this.clearSearchTimer();
     this.debouncedSearchValue.set(this.searchValue().trim());
+    void this.loadNotes();
+  }
+
+  refreshNotes(): void {
     void this.loadNotes();
   }
 
@@ -186,7 +232,6 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     if (!code) {
       return;
     }
-
     await this.loadCreditNoteDetail(code);
   }
 
@@ -200,8 +245,9 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
 
   openVoidDialog(): void {
     const note = this.selectedCreditNote();
-    if (!this.canVoidCreditNote(note)) return;
-
+    if (!this.canVoidCreditNote(note)) {
+      return;
+    }
     this.voidTargetCreditNote.set(note);
     this.voidReason.set('');
     this.voidErrorMessage.set('');
@@ -225,7 +271,9 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
 
   async submitVoidCreditNote(): Promise<void> {
     const note = this.voidTargetCreditNote();
-    if (!note || !this.canVoidCreditNote(note) || this.voidLoading()) return;
+    if (!note || !this.canVoidCreditNote(note) || this.voidLoading()) {
+      return;
+    }
 
     const reason = this.voidReason().trim();
     if (!reason) {
@@ -251,6 +299,44 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
 
   totalPages(): number {
     return Math.max(1, Math.ceil(this.totalCount() / Math.max(1, this.pageSize())));
+  }
+
+  private t(key: string): string {
+    return this.transloco?.translate(key) ?? key;
+  }
+
+  private registerScreenShortcuts(): void {
+    if (!this.shortcuts) {
+      return;
+    }
+    const group = this.t('shell.shortcutGroups.screen');
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'credit-notes-focus-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.t('sales.creditNotes.controls.search'),
+          group,
+          run: () => {
+            const input = this.element.nativeElement.querySelector<HTMLInputElement>(
+              '.credit-note-search-input',
+            );
+            input?.focus();
+            input?.select();
+          },
+        },
+        {
+          id: 'credit-notes-refresh',
+          keys: 'R',
+          displayKeys: ['R'],
+          label: this.t('sales.offlineReconciliation.refresh'),
+          group,
+          run: () => this.refreshNotes(),
+        },
+      ],
+      this.destroyRef,
+    );
   }
 
   private async loadNotes(): Promise<void> {

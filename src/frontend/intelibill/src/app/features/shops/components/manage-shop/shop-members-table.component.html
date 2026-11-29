@@ -1,10 +1,10 @@
-<section class="members-card">
-  <div class="field-wrap space-y-1.5">
-    <h3>{{ 'shops.members.title' | transloco }}</h3>
-    @if (!members.length) {
-      <p class="text-sm text-muted">{{ 'shops.members.empty' | transloco }}</p>
-    } @else {
-      <table class="members-table">
+<section class="ib-form-section members-card">
+  <h3 class="ib-panel__title">{{ 'shops.members.title' | transloco }}</h3>
+  @if (!members.length) {
+    <p class="ib-field__hint">{{ 'shops.members.empty' | transloco }}</p>
+  } @else {
+    <div class="ib-table-wrap">
+      <table class="ib-table">
         <thead>
           <tr>
             <th>{{ 'shops.members.member' | transloco }}</th>
@@ -17,15 +17,14 @@
             <tr>
               <td>
                 <div class="member-name">{{ displayName(member) }}</div>
-                <div class="member-meta">
-                  {{ member.email || member.phoneNumber || member.userId }}
-                </div>
+                <div class="member-meta">{{ member.email || member.phoneNumber || member.userId }}</div>
               </td>
               <td>
                 <select
+                  class="ib-select member-role-select"
                   [value]="member.role"
                   [disabled]="disabled || !canManageMembers()"
-                  (change)="onRoleChanged(member.userId, $any($event.target).value)"
+                  (change)="onRoleChanged(member.userId, $event)"
                 >
                   @for (role of availableRoles; track role) {
                     <option [value]="role">{{ roleLabelKey(role) | transloco }}</option>
@@ -34,20 +33,21 @@
               </td>
               <td>
                 <button
-                  pButton
+                  ibButton
+                  variant="danger-soft"
+                  size="sm"
                   type="button"
-                  severity="danger"
-                  [text]="true"
                   [disabled]="disabled || !canManageMembers()"
                   (click)="memberRemoved.emit(member.userId)"
                 >
-                  {{ 'common.remove' | transloco }}
+                  <svg lucideTrash2 [size]="14" />
+                  <span>{{ 'common.remove' | transloco }}</span>
                 </button>
               </td>
             </tr>
           }
         </tbody>
       </table>
-    }
-  </div>
+    </div>
+  }
 </section>

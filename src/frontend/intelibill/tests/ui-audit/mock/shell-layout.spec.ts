@@ -18,12 +18,11 @@ const ROLE_PROFILES = [
   { role: 'Staff', offlineEnabled: false, profileLabels: [], absentLabels: ['Add Shop', 'Manage Shop', 'Discounts', 'Bank Accounts'] },
 ] as const;
 const OVERLAYS = [
-  { icon: 'pi-plus-circle', root: '.create-shop-overlay' },
-  { icon: 'pi-wrench', root: '.manage-shop-overlay' },
-  { icon: 'pi-user-edit', root: '.profile-overlay' },
-  { icon: 'pi-key', root: '.profile-overlay' },
+  { actionIndex: 4, root: '.cdk-overlay-pane.create-shop-dialog .ib-modal' },
+  { actionIndex: 5, root: '.cdk-overlay-pane.manage-shop-dialog .ib-modal' },
+  { actionIndex: 3, root: '.cdk-overlay-pane.change-password-dialog .ib-modal' },
 ] as const;
-type OverlayForm = 'none' | 'create' | 'profile' | 'password';
+type OverlayForm = 'none' | 'create' | 'password';
 
 test.describe('shell', () => {
   test('loads deterministic shell fixtures and rejects undeclared failures', async ({ page }) => {
@@ -123,7 +122,7 @@ test.describe('shell', () => {
         { width: 360, height: 640 },
         createShellScenario({ role: 'Owner', locale: 'ml-IN', longLabels: true }),
         async (page) => {
-          const drawerZIndex = await openMobileOverlay(page, overlay.icon);
+          const drawerZIndex = await openMobileOverlay(page, overlay.actionIndex);
           await assertOverlayFit(page, overlay.root, drawerZIndex);
         },
       );
@@ -134,26 +133,25 @@ test.describe('shell', () => {
       { width: 360, height: 640 },
       createShellScenario({ role: 'Owner', apiStates: { shopDetails: 'loading' } }),
       async (page) => {
-        const drawerZIndex = await openMobileOverlay(page, 'pi-wrench');
-        await assertOverlayFit(page, '.manage-shop-overlay', drawerZIndex);
-        await expect(page.locator('.manage-shop-overlay .submit-overlay')).toBeVisible();
+        const drawerZIndex = await openMobileOverlay(page, 5);
+        await assertOverlayFit(page, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', drawerZIndex);
+        await expect(page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal__busy')).toBeVisible();
       },
     );
 
     for (const errorCase of [
-      overlayError('pi-wrench', '.manage-shop-overlay', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
-      overlayError('pi-plus-circle', '.create-shop-overlay', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
-      overlayError('pi-user-edit', '.profile-overlay', 'PUT', 'users/me', 422, 'User.EmailAlreadyExists', 'profile'),
-      overlayError('pi-key', '.profile-overlay', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
+      overlayError(5, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
+      overlayError(4, '.cdk-overlay-pane.create-shop-dialog .ib-modal', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
+      overlayError(3, '.cdk-overlay-pane.change-password-dialog .ib-modal', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
     ]) {
       await withShellPage(
         chromium,
         { width: 360, height: 640 },
         createShellScenario({ role: 'Owner', declaredErrors: [errorCase.error] }),
         async (page) => {
-          const drawerZIndex = await openMobileOverlay(page, errorCase.icon);
+          const drawerZIndex = await openMobileOverlay(page, errorCase.actionIndex);
           await submitOverlayForm(page, errorCase.form);
-          await expect(page.locator(`${errorCase.root} .server-error`)).toBeVisible();
+          await expect(page.locator(`${errorCase.root} ib-error-banner`)).toBeVisible();
           await assertOverlayFit(page, errorCase.root, drawerZIndex);
         },
       );
@@ -229,7 +227,7 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
   expect(bounds.captionTruncated).toBe(true);
   if (sidebarVisible) {
     expect(bounds.sidebarInside).toBe(true);
-    await expect(page.locator('.shell-panelmenu').first()).toBeVisible();
+    await expect(page.locator('.shell-sidebar a.ib-nav-link').first()).toBeVisible();
     return;
   }
 
@@ -238,7 +236,7 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
   await expect(drawer).toBeVisible();
   const drawerMetrics = await drawer.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const mask = element.closest<HTMLElement>('.p-drawer-mask');
+    const mask = element.closest<HTMLElement>('.ib-mobile-backdrop');
     return {
       left: box.left,
       right: box.right,
@@ -257,12 +255,10 @@ async function assertResponsiveShell(page: Page, viewportWidth: number): Promise
 }
 
 async function assertRoleControls(page: Page, profile: (typeof ROLE_PROFILES)[number]): Promise<void> {
-  const profileHeader = page.locator(
-    '.shell-sidebar .shell-panelmenu-profile .p-panelmenu-header-link',
-  );
+  const profileHeader = page.locator('.shell-sidebar .ib-profile__trigger');
   await profileHeader.click();
-  const profileMenu = page.locator('.shell-sidebar .shell-panelmenu-profile');
-  for (const label of ['Manage Users', 'Update Profile', 'Change Password', 'Language', 'Logout']) {
+  const profileMenu = page.locator('.shell-sidebar .ib-profile__popover');
+  for (const label of ['Profile & security', 'Manage Users', 'Change Password', 'Language', 'Logout']) {
     await expect(profileMenu.getByText(label, { exact: true })).toBeVisible();
   }
   for (const label of profile.profileLabels) {
@@ -317,21 +313,19 @@ async function assertRoleControls(page: Page, profile: (typeof ROLE_PROFILES)[nu
 
 async function assertOverlayFit(page: Page, rootSelector: string, coveredZIndex: number): Promise<void> {
   const root = page.locator(rootSelector);
-  const card = root.locator('.overlay-card');
   await expect(root).toBeVisible();
-  await expect(card).toBeVisible();
-  await expect(root.locator('.overlay-close')).toBeVisible();
+  await expect(root.locator('.ib-modal__header button')).toBeVisible();
 
-  const metrics = await card.evaluate((element) => {
+  const metrics = await root.evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const scrollBody = element.querySelector<HTMLElement>('.overlay-stepper, .overlay-form');
+    const scrollBody = element.querySelector<HTMLElement>('.ib-modal__body');
     return {
       left: box.left,
       right: box.right,
       top: box.top,
       bottom: box.bottom,
       rootZIndex: Number.parseInt(
-        getComputedStyle(element.closest<HTMLElement>('[role="dialog"]') ?? element).zIndex,
+        getComputedStyle(element.closest<HTMLElement>('.cdk-overlay-container, .ib-modal-backdrop') ?? element).zIndex,
         10,
       ),
       scrollOverflow: scrollBody ? getComputedStyle(scrollBody).overflowY : '',
@@ -344,24 +338,26 @@ async function assertOverlayFit(page: Page, rootSelector: string, coveredZIndex:
   expect(metrics.rootZIndex).toBeGreaterThan(coveredZIndex);
   expect(['auto', 'scroll']).toContain(metrics.scrollOverflow);
 
-  const lastAction = card.locator('button').last();
+  const lastAction = root.locator('button').last();
   await lastAction.scrollIntoViewIfNeeded();
   await expect(lastAction).toBeVisible();
 }
 
-async function openMobileOverlay(page: Page, icon: string): Promise<number> {
+async function openMobileOverlay(page: Page, actionIndex: number): Promise<number> {
   await page.locator('.mobile-menu-trigger').click();
   const drawer = page.locator('.mobile-nav-drawer');
   await expect(drawer).toBeVisible();
   const zIndex = await drawer.evaluate((element) =>
     Number.parseInt(
-      getComputedStyle(element.closest<HTMLElement>('.p-drawer-mask') ?? element).zIndex,
+      getComputedStyle(element.closest<HTMLElement>('.ib-mobile-backdrop') ?? element).zIndex,
       10,
     ),
   );
-  await drawer.locator('.mobile-profile-section .p-panelmenu-header-link').click();
   await drawer
-    .locator(`.mobile-profile-section .p-panelmenu-item-link:has(.${icon})`)
+    .locator('.mobile-nav-drawer__group')
+    .last()
+    .locator('button.mobile-nav-drawer__link')
+    .nth(actionIndex)
     .click();
   return zIndex;
 }
@@ -374,22 +370,18 @@ async function submitOverlayForm(page: Page, form: OverlayForm): Promise<void> {
     await page.locator('#shop-city').fill('Bengaluru');
     await page.locator('#shop-state').fill('Karnataka');
     await page.locator('#shop-pincode').fill('560001');
-    await page.locator('.create-shop-overlay button[type="submit"]').click();
-    return;
-  }
-  if (form === 'profile') {
-    await page.locator('.profile-overlay button[type="submit"]').click();
+    await page.locator('.cdk-overlay-pane.create-shop-dialog button[type="submit"]').click();
     return;
   }
   await page.locator('#current-password').fill('CurrentPassword1!');
   await page.locator('#new-password').fill('NewPassword1!');
   await page.locator('#confirm-new-password').fill('NewPassword1!');
-  await page.locator('.profile-overlay button[type="submit"]').click();
+  await page.locator('.cdk-overlay-pane.change-password-dialog button[type="submit"]').click();
 }
 
-function overlayError(icon: string, root: string, method: string, path: string, status: number, title: string, form: OverlayForm) {
+function overlayError(actionIndex: number, root: string, method: string, path: string, status: number, title: string, form: OverlayForm) {
   return {
-    icon,
+    actionIndex,
     root,
     error: { method, url: `${API_BASE}/${path}`, status, body: { title } },
     form,

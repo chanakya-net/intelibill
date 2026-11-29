@@ -1,6 +1,6 @@
-@use '../../../shared/styles/editor-dialog';
-
-@include editor-dialog.styles;
+:host {
+  display: contents;
+}
 
 .barcode-label-print-dialog__table {
   min-width: 0;
@@ -10,23 +10,25 @@
 .barcode-label-print-dialog__header,
 .barcode-label-print-dialog__row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(8rem, 9rem);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(9.5rem, 11rem);
   gap: 0.75rem;
   min-width: 0;
 }
 
 .barcode-label-print-dialog__header {
-  color: #6f5a48;
-  font-size: 0.78rem;
-  font-weight: 600;
+  color: var(--ib-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .barcode-label-print-dialog__row {
   align-items: center;
-  padding: 0.75rem 0;
-  border-top: 1px solid #ead7c1;
-  color: #2a1b12;
-  font-size: 0.9rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--ib-border);
+  color: var(--ib-ink);
+  font-size: 0.88rem;
 }
 
 .barcode-label-print-dialog__item,
@@ -36,8 +38,9 @@
 }
 
 .barcode-label-print-dialog__barcode {
-  color: #6f5a48;
-  font-family: monospace;
+  color: var(--ib-muted);
+  font-family: var(--ib-font-mono);
+  font-size: 0.82rem;
 }
 
 .barcode-label-print-dialog__quantity {
@@ -46,62 +49,40 @@
 
 .barcode-label-print-dialog__mobile-label {
   display: none;
-  color: #6f5a48;
-  font-size: 0.82rem;
+  color: var(--ib-muted);
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
-.barcode-label-print-dialog__quantity-input {
-  width: 100%;
-  max-width: 9rem;
-  min-width: 0;
+.quantity-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
-:host ::ng-deep .barcode-label-print-dialog-panel {
-  .barcode-label-print-dialog__quantity-input.p-inputnumber {
-    display: flex;
-  }
+.quantity-stepper__btn {
+  width: 2.25rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  min-height: 2.25rem;
+}
 
-  .barcode-label-print-dialog__quantity-input .p-inputtext {
-    min-width: 0;
-    width: 100%;
-    border-radius: 0;
-    text-align: center;
-  }
-
-  .p-inputnumber-button {
-    width: 2.25rem;
-    flex-shrink: 0;
-    border-color: #e7d6c3;
-    background: #fff5e7;
-    color: #9b5d20;
-  }
-
-  .p-inputnumber-decrement-button {
-    border-radius: 0.75rem 0 0 0.75rem;
-  }
-
-  .p-inputnumber-increment-button {
-    border-radius: 0 0.75rem 0.75rem 0;
-  }
+.quantity-stepper__input {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.4rem;
+  text-align: center;
 }
 
 .barcode-label-print-dialog__total {
   margin: 0.85rem 0 0;
-  color: #6f5a48;
+  color: var(--ib-ink-2);
   font-size: 0.88rem;
   font-weight: 600;
   text-align: end;
 }
 
 .barcode-label-print-dialog__validation {
-  margin: 0.75rem 0 0;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid #fecaca;
-  border-radius: 0.8rem;
-  background: #fff1f2;
-  color: #b91c1c;
-  font-size: 0.85rem;
+  margin-top: 0.75rem;
 }
 
 @media (max-width: 640px) {
@@ -112,7 +93,6 @@
   .barcode-label-print-dialog__row {
     grid-template-columns: 1fr;
     gap: 0.5rem;
-    padding: 0.75rem 0;
   }
 
   .barcode-label-print-dialog__header + .barcode-label-print-dialog__row {
@@ -121,19 +101,10 @@
 
   .barcode-label-print-dialog__quantity {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
   .barcode-label-print-dialog__mobile-label {
     display: block;
-  }
-
-  .barcode-label-print-dialog__quantity-input {
-    max-width: 100%;
-  }
-
-  :host ::ng-deep .editor-dialog-actions p-button,
-  :host ::ng-deep .editor-dialog-actions .p-button {
-    width: 100%;
   }
 }

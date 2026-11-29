@@ -149,7 +149,7 @@ const notice = (container: Page | Locator) => container.locator('app-definition-
 async function openPurchaseLine(page: Page) {
   await page.goto(server.origin + '/inventory/purchase-orders');
   await page.locator('.po-list-header__new-button').click();
-  return page.locator('app-purchase-order-line-form p-autocomplete input');
+  return page.locator('app-purchase-order-line-form input[formcontrolname="description"]');
 }
 
 test('DefinitionCreationGate pending shops can read directories and select an existing purchase order item', async ({ page }, info) => {
@@ -179,7 +179,7 @@ test('DefinitionCreationGate stale item form keeps its values through expiry, ou
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/inventory');
   await addProduct(page).click();
-  const form = page.getByRole('dialog');
+  const form = page.locator('.cdk-overlay-pane.add-product-dialog').getByRole('dialog');
   await form.locator('#add-product-name').fill('Prepared product');
   await form.locator('app-inventory-barcode-field input').fill('PREPARED-1');
   await form.locator('#add-product-uom').fill('pcs');
@@ -205,6 +205,11 @@ test('DefinitionCreationGate stale item form keeps its values through expiry, ou
   await expect(addProduct(form)).toBeEnabled();
   await addProduct(form).click();
   await expect(form).toHaveCount(0);
+  const printPrompt = page.getByRole('alertdialog');
+  if (await printPrompt.isVisible()) {
+    await printPrompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(printPrompt).toHaveCount(0);
+  }
   await expect(page.getByRole('row').getByText('Prepared product', { exact: true })).toBeVisible();
   expect(fixture.posts()).toMatchObject([
     { path: '/api/items', status: 403, code: 'Licence.Expired' },
@@ -264,7 +269,7 @@ test('DefinitionCreationGate quick-create honours the typed POST refusal and kee
   await description.pressSequentially('Fixture wid', { delay: 35 });
   await page.getByRole('option', { name: ITEM.name }).click();
   await expect(quickCreate(page)).toBeDisabled();
-  await page.getByRole('button', { name: 'Add line', exact: true }).click();
+  await page.locator('app-purchase-order-line-form button[type="submit"]').click();
   await expect(page.locator('app-purchase-order-lines-table')).toContainText(ITEM.name);
   await page.screenshot({ path: info.outputPath('quick-create-refused-desktop.png'), animations: 'disabled' });
 });
@@ -283,7 +288,7 @@ test('DefinitionCreationGate batch lookup shows restricted import while a local 
 
   await barcode.fill(ITEM.barcode);
   await barcode.press('Tab');
-  await expect(page.locator('p-autocomplete[formControlName="itemName"] input')).toHaveValue(ITEM.name);
+  await expect(page.locator('input[formControlName="itemName"]')).toHaveValue(ITEM.name);
   await expect(field.getByRole('status')).toHaveCount(0);
   expect(fixture.log.filter((event) => event.path === '/api/items/details')).toMatchObject([
     { barcode: 'MISSING-1', status: 403, code: 'Licence.TradingRestricted' },

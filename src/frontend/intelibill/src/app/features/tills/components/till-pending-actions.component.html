@@ -1,0 +1,66 @@
+@if (records().length) {
+  <aside class="till-pending" role="status">
+    <header class="till-pending__header">
+      <svg lucideTriangleAlert [size]="18" aria-hidden="true" />
+      <div>
+        <h3>{{ 'tills.pending' | transloco }}</h3>
+        <p>{{ 'tills.pendingRecovery' | transloco }}</p>
+      </div>
+    </header>
+
+    <div class="till-pending__list">
+      @for (r of records(); track r.targetId) {
+        @let p = r.pending!.payload;
+        <section class="till-pending__item">
+          <h4>{{ actionLabel(r) | transloco }}</h4>
+          <dl class="till-pending__dl">
+            <dt>{{ 'tills.amount' | transloco }}</dt>
+            <dd class="ib-num">
+              {{
+                amount(r) === null
+                  ? ('tills.unknownAmount' | transloco)
+                  : (amount(r) | currency: 'INR')
+              }}
+            </dd>
+            <dt>{{ 'tills.session' | transloco }}</dt>
+            <dd>{{ sessionLabel(r) }}</dd>
+            <dt>{{ 'tills.reason' | transloco }}</dt>
+            <dd>{{ p['reason'] || p['description'] || '—' }}</dd>
+          </dl>
+          <small class="till-pending__ref">
+            {{ 'tills.operationReference' | transloco }}: <code>{{ r.pending!.operationKey }}</code>
+          </small>
+          <details class="till-pending__details">
+            <summary>{{ 'tills.preservedDetails' | transloco }}</summary>
+            <pre>{{ p | json }}</pre>
+          </details>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              ibButton
+              variant="primary"
+              size="sm"
+              [loading]="busy()"
+              [disabled]="busy()"
+              (click)="retry(r)"
+            >
+              <svg lucideRotateCcw [size]="14" aria-hidden="true" />
+              <span>{{ 'tills.retryFrozen' | transloco }}</span>
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  </aside>
+}
+
+@if (recovered()) {
+  <p class="till-pending__recovered" role="status">
+    <svg lucideCircleCheck [size]="16" aria-hidden="true" />
+    <span>{{ 'tills.frozenConfirmed' | transloco }} · <code>{{ recovered() }}</code></span>
+  </p>
+}
+
+@if (error()) {
+  <ib-error-banner [message]="errorMessage() | transloco" />
+}

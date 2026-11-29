@@ -1,24 +1,15 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { TranslocoPipe } from '@ngneat/transloco';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { IbButtonDirective, IbTagComponent, type IbTagTone } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
 
 import { DiscountRuleListItemDto } from '../services/discount.service';
 
 @Component({
   selector: 'app-discounts-table',
   standalone: true,
-  imports: [
-    CommonModule,
-    ButtonModule,
-    ProgressSpinnerModule,
-    TableModule,
-    TagModule,
-    TranslocoPipe,
-  ],
+  imports: [IbButtonDirective, IbTagComponent, LucideChevronLeft, LucideChevronRight, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-table.component.html',
   styleUrl: './discounts-table.component.scss',
 })
@@ -38,17 +29,26 @@ export class DiscountsTableComponent {
   @Output() selectRule = new EventEmitter<string>();
   @Output() pageChange = new EventEmitter<number>();
 
+  statusTone(item: DiscountRuleListItemDto): IbTagTone {
+    const severity = this.statusSeverity(item);
+    return severity === 'secondary' ? 'neutral' : severity;
+  }
+
   onSelectRule(ruleId: string): void {
     this.selectRule.emit(ruleId);
   }
 
   onPreviousPage(): void {
-    if (this.pageNumber <= 1 || this.listLoading) return;
+    if (this.pageNumber <= 1 || this.listLoading) {
+      return;
+    }
     this.pageChange.emit(this.pageNumber - 1);
   }
 
   onNextPage(): void {
-    if (this.pageNumber * this.pageSize >= this.totalCount || this.listLoading) return;
+    if (this.pageNumber * this.pageSize >= this.totalCount || this.listLoading) {
+      return;
+    }
     this.pageChange.emit(this.pageNumber + 1);
   }
 }

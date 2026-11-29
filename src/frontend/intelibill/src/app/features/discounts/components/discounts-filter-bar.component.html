@@ -1,107 +1,83 @@
 <div class="discounts-filter-bar">
-  <div class="ib-search-shell">
-    <p-iconfield iconPosition="left" class="search-field">
-      <p-inputicon>
-        <i class="pi pi-search"></i>
-      </p-inputicon>
-      <input
-        pInputText
-        type="text"
-        [value]="searchValue"
-        (input)="onSearchChange($any($event.target).value)"
-        [placeholder]="'discounts.filters.search.placeholder' | transloco"
-        [attr.aria-label]="'discounts.filters.search.label' | transloco"
-        class="w-full pr-10"
-        data-testid="discounts-search"
-      />
-      @if (searchValue) {
-        <button
-          type="button"
-          class="clear-search"
-          (click)="clearSearch()"
-          [attr.aria-label]="'common.clear' | transloco"
-        >
-          <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-        </button>
-      }
-    </p-iconfield>
+  <div class="discounts-search-wrap">
+    <svg lucideSearch [size]="16" class="discounts-search-icon" aria-hidden="true" />
+    <input
+      #searchInput
+      type="text"
+      class="ib-input discounts-search-input"
+      [value]="searchValue"
+      (input)="onSearchInput($event)"
+      [placeholder]="'discounts.filters.search.placeholder' | transloco"
+      [attr.aria-label]="'discounts.filters.search.label' | transloco"
+      data-testid="discounts-search"
+    />
+    @if (searchValue) {
+      <button
+        type="button"
+        class="discounts-search-clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="clearSearch()"
+      >
+        <svg lucideX [size]="15" />
+      </button>
+    } @else {
+      <span class="discounts-search-kbd">
+        <ib-kbd keys="/" />
+      </span>
+    }
   </div>
 
-  <label for="discounts-status-filter" class="sr-only">{{
-    'discounts.filters.status.label' | transloco
-  }}</label>
-  <p-select
-    inputId="discounts-status-filter"
-    [options]="statusOptions()"
-    optionLabel="label"
-    optionValue="value"
-    [ngModel]="statusFilter"
-    (ngModelChange)="onStatusChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    [ariaLabel]="'discounts.filters.status.label' | transloco"
-    class="w-full"
-    appendTo="body"
+  <label for="discounts-status-filter" class="sr-only">
+    {{ 'discounts.filters.status.label' | transloco }}
+  </label>
+  <select
+    id="discounts-status-filter"
+    class="ib-select w-full"
+    [value]="statusFilter"
+    [attr.aria-label]="'discounts.filters.status.label' | transloco"
     data-testid="discounts-status-filter"
+    (change)="onStatusSelect($event)"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
+    @for (option of statusOptions(); track option.value) {
+      <option [value]="option.value" [selected]="option.value === statusFilter">
         {{ option.label }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label }}
-    </ng-template>
-  </p-select>
+      </option>
+    }
+  </select>
 
-  <label for="discounts-type-filter" class="sr-only">{{
-    'discounts.filters.type.label' | transloco
-  }}</label>
-  <p-select
-    inputId="discounts-type-filter"
-    [options]="ruleTypeOptions()"
-    optionLabel="label"
-    optionValue="value"
-    [ngModel]="ruleTypeFilter"
-    (ngModelChange)="onRuleTypeChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    [ariaLabel]="'discounts.filters.type.label' | transloco"
-    class="w-full"
-    appendTo="body"
+  <label for="discounts-type-filter" class="sr-only">
+    {{ 'discounts.filters.type.label' | transloco }}
+  </label>
+  <select
+    id="discounts-type-filter"
+    class="ib-select w-full"
+    [value]="ruleTypeFilter"
+    [attr.aria-label]="'discounts.filters.type.label' | transloco"
     data-testid="discounts-type-filter"
+    (change)="onRuleTypeSelect($event)"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
+    @for (option of ruleTypeOptions(); track option.value) {
+      <option [value]="option.value" [selected]="option.value === ruleTypeFilter">
         {{ option.label }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label }}
-    </ng-template>
-  </p-select>
+      </option>
+    }
+  </select>
 
-  <label for="discounts-sort-filter" class="sr-only">{{
-    'discounts.filters.sort.label' | transloco
-  }}</label>
-  <p-select
-    inputId="discounts-sort-filter"
-    [options]="sortOptions()"
-    optionLabel="label"
-    optionValue="value"
-    [ngModel]="sortValue"
-    (ngModelChange)="onSortChange($event)"
-    [ngModelOptions]="{ standalone: true }"
-    [ariaLabel]="'discounts.filters.sort.label' | transloco"
-    class="w-full"
-    appendTo="body"
+  <label for="discounts-sort-filter" class="sr-only">
+    {{ 'discounts.filters.sort.label' | transloco }}
+  </label>
+  <select
+    id="discounts-sort-filter"
+    class="ib-select w-full"
+    [value]="sortValue"
+    [attr.aria-label]="'discounts.filters.sort.label' | transloco"
     data-testid="discounts-sort-filter"
+    (change)="onSortSelect($event)"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
+    @for (option of sortOptions(); track option.value) {
+      <option [value]="option.value" [selected]="option.value === sortValue">
         {{ option.label }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label }}
-    </ng-template>
-  </p-select>
+      </option>
+    }
+  </select>
 </div>

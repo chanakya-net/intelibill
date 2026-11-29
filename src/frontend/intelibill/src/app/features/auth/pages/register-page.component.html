@@ -1,99 +1,148 @@
-<section class="register-shell">
-  <article class="register-card" aria-labelledby="register-title">
-    <header class="register-header">
-      <span class="register-icon" aria-hidden="true">
-        <i [class]="accepted() ? 'pi pi-envelope' : 'pi pi-user-plus'"></i>
-      </span>
-      <p class="register-kicker">{{ 'register.newHere' | transloco }}</p>
-      <h1 id="register-title">
-        {{ (accepted() ? 'identity.checkInbox' : 'register.createAccount') | transloco }}
-      </h1>
-      @if (!accepted()) {
-        <p class="register-description">{{ 'identity.enrollmentDescription' | transloco }}</p>
-      }
-    </header>
-
-    <div class="register-body">
-      @if (accepted()) {
-        <div class="inbox-notice" role="status">
-          <p>{{ 'identity.accepted' | transloco }}</p>
-          <p class="inbox-email">{{ email() }}</p>
-        </div>
-        <div class="register-actions">
-          <button
-            pButton
-            type="button"
-            icon="pi pi-send"
-            (click)="onResend()"
-            [loading]="isSubmitting()"
-            [disabled]="isSubmitting()"
-            [label]="'identity.resend' | transloco"
-          ></button>
-          <button
-            pButton
-            type="button"
-            severity="secondary"
-            [outlined]="true"
-            (click)="onStartOver()"
-            [disabled]="isSubmitting()"
-            [label]="'identity.useAnotherEmail' | transloco"
-          ></button>
-        </div>
-      } @else {
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="register-form">
-          <div class="register-field">
-            <label for="email">{{ 'auth.emailAddress' | transloco }}</label>
-            <input
-              id="email"
-              type="email"
-              pInputText
-              formControlName="email"
-              autocomplete="email"
-              maxlength="256"
-              [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
-              [attr.aria-describedby]="
-                form.controls.email.invalid && form.controls.email.touched ? 'email-error' : null
-              "
+<section class="ib-auth-shell">
+  <div class="ib-auth-stage">
+    <main class="ib-auth-main">
+      <article class="ib-auth-card" aria-labelledby="register-title">
+        <div class="ib-auth-topbar">
+          <span class="ib-auth-topbar__brand">{{ 'shell.appName' | transloco }}</span>
+          <div class="ib-auth-topbar__controls">
+            <div class="ib-lang-pick">
+              <svg lucideGlobe [size]="15" aria-hidden="true" />
+              <select
+                id="language"
+                [attr.aria-label]="'common.language' | transloco"
+                (change)="onLanguageChanged($event)"
+              >
+                @for (language of supportedLanguages; track language) {
+                  <option [value]="language" [selected]="language === currentLanguage()">
+                    {{ nativeLanguageNames[language] }}
+                  </option>
+                }
+              </select>
+            </div>
+            <ib-theme-toggle
+              mode="cycle"
+              [ariaLabel]="'shell.theme.cycle' | transloco"
+              [lightLabel]="'shell.theme.light' | transloco"
+              [darkLabel]="'shell.theme.dark' | transloco"
+              [systemLabel]="'shell.theme.system' | transloco"
             />
-            @if (form.controls.email.invalid && form.controls.email.touched) {
-              <p id="email-error" class="field-error" role="alert">
-                {{ 'auth.validation.emailInvalid' | transloco }}
-              </p>
+          </div>
+        </div>
+
+        <header class="ib-auth-header">
+          <div class="register-badge" aria-hidden="true">
+            @if (accepted()) {
+              <svg lucideMail [size]="20" />
+            } @else {
+              <svg lucideUserPlus [size]="20" />
             }
           </div>
-          <button
-            pButton
-            type="submit"
-            icon="pi pi-send"
-            [loading]="isSubmitting()"
-            [disabled]="isSubmitting()"
-            [label]="'identity.sendVerification' | transloco"
-          ></button>
-        </form>
-      }
-      @if (serverError()) {
-        <p role="alert" class="server-error">{{ serverError() | transloco }}</p>
-      }
-    </div>
-
-    <footer class="register-footer">
-      <a routerLink="/login">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i>
-        <span>{{ 'register.backToLogin' | transloco }}</span>
-      </a>
-      <div class="register-language">
-        <i class="pi pi-globe" aria-hidden="true"></i>
-        <select
-          [attr.aria-label]="'common.language' | transloco"
-          (change)="onLanguageChanged($any($event.target).value)"
-        >
-          @for (language of supportedLanguages; track language) {
-            <option [value]="language" [selected]="language === currentLanguage()">
-              {{ nativeLanguageNames[language] }}
-            </option>
+          <p class="ib-auth-kicker">{{ 'register.newHere' | transloco }}</p>
+          <h1 id="register-title">
+            {{ (accepted() ? 'identity.checkInbox' : 'register.createAccount') | transloco }}
+          </h1>
+          @if (!accepted()) {
+            <p>{{ 'identity.enrollmentDescription' | transloco }}</p>
           }
-        </select>
+        </header>
+
+        <div class="ib-auth-body">
+          @if (accepted()) {
+            <div class="register-inbox" role="status">
+              <p>{{ 'identity.accepted' | transloco }}</p>
+              <p class="register-inbox__email">{{ email() }}</p>
+            </div>
+            <div class="register-actions">
+              <button
+                ibButton
+                variant="primary"
+                size="lg"
+                type="button"
+                class="w-full"
+                [loading]="isSubmitting()"
+                [disabled]="isSubmitting()"
+                (click)="onResend()"
+              >
+                <svg lucideSend [size]="16" />
+                <span>{{ 'identity.resend' | transloco }}</span>
+              </button>
+              <button
+                ibButton
+                variant="secondary"
+                type="button"
+                class="w-full"
+                [disabled]="isSubmitting()"
+                (click)="onStartOver()"
+              >
+                {{ 'identity.useAnotherEmail' | transloco }}
+              </button>
+            </div>
+          } @else {
+            <form [formGroup]="form" (ngSubmit)="onSubmit()" class="register-form">
+              <div class="ib-auth-field">
+                <label for="email">{{ 'auth.emailAddress' | transloco }}</label>
+                <input
+                  id="email"
+                  type="email"
+                  class="ib-input"
+                  formControlName="email"
+                  autocomplete="email"
+                  maxlength="256"
+                  [placeholder]="'auth.emailPlaceholder' | transloco"
+                  [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+                  [attr.aria-describedby]="
+                    form.controls.email.invalid && form.controls.email.touched ? 'email-error' : null
+                  "
+                />
+                @if (form.controls.email.invalid && form.controls.email.touched) {
+                  <p id="email-error" class="ib-auth-field-error" role="alert">
+                    {{ 'auth.validation.emailInvalid' | transloco }}
+                  </p>
+                }
+              </div>
+
+              <button
+                ibButton
+                variant="primary"
+                size="lg"
+                type="submit"
+                class="w-full"
+                [loading]="isSubmitting()"
+                [disabled]="isSubmitting()"
+              >
+                <svg lucideSend [size]="16" />
+                <span>{{ 'identity.sendVerification' | transloco }}</span>
+              </button>
+            </form>
+          }
+
+          @if (serverError()) {
+            <p role="alert" class="ib-auth-alert ib-auth-alert--danger">
+              {{ serverError() | transloco }}
+            </p>
+          }
+        </div>
+
+        <footer class="ib-auth-footer">
+          <a routerLink="/login" class="ib-auth-link register-back">
+            <svg lucideArrowLeft [size]="15" aria-hidden="true" />
+            <span>{{ 'register.backToLogin' | transloco }}</span>
+          </a>
+        </footer>
+      </article>
+    </main>
+
+    <aside class="ib-auth-visual" aria-hidden="true">
+      <div class="ib-auth-brand">
+        <span class="ib-auth-brand__mark">IB</span>
+        <span class="ib-auth-brand__name">{{ 'shell.appName' | transloco }}</span>
       </div>
-    </footer>
-  </article>
+      <div class="ib-auth-visual__copy">
+        <p class="ib-auth-visual__eyebrow">{{ 'register.newHere' | transloco }}</p>
+        <p class="ib-auth-visual__title">{{ 'register.createAccount' | transloco }}</p>
+      </div>
+      <p class="ib-auth-visual__meta">{{ 'shell.enterpriseSuite' | transloco }}</p>
+    </aside>
+  </div>
 </section>
+<app-auth-kit-styles />

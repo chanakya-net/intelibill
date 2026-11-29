@@ -1,23 +1,30 @@
 <main>
   <header class="adm-page-head">
-    <a routerLink="/">{{ 'resolution.common.backToConsole' | transloco }}</a>
+    <a class="adm-back-link" routerLink="/">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
+    </a>
     <h1 class="ib-page-title">{{ 'resolution.coverageTransfers.title' | transloco }}</h1>
   </header>
   @if (!allowed()) {
-    <p role="alert">{{ 'resolution.coverageTransfers.denied' | transloco }}</p>
+    <p class="ib-error-banner" role="alert">{{ 'resolution.coverageTransfers.denied' | transloco }}</p>
   } @else {
     <p class="adm-field__hint" data-testid="transfer-zone-note">{{ 'resolution.account.zoneNote' | transloco }}</p>
     <section class="ib-panel">
-      <h2>{{ 'resolution.coverageTransfers.requestsHeading' | transloco }}</h2>
-      @for (item of items(); track item.transferId) {
-        <a [routerLink]="['/accounts', account(), 'coverage-transfers']" [queryParams]="{ transfer: item.transferId }">
-          {{ item.shopName }} → {{ item.destinationAccountId }}
-        </a>
-      } @empty {
-        @if (!busy()) {
-          <p>{{ 'resolution.coverageTransfers.empty' | transloco }}</p>
+      <div class="adm-panel-head">
+        <h2 class="ib-panel__title">{{ 'resolution.coverageTransfers.requestsHeading' | transloco }}</h2>
+      </div>
+      <div class="transfer-list">
+        @for (item of items(); track item.transferId) {
+          <a class="transfer-item-link" [routerLink]="['/accounts', account(), 'coverage-transfers']" [queryParams]="{ transfer: item.transferId }">
+            {{ item.shopName }} → {{ item.destinationAccountId }}
+          </a>
+        } @empty {
+          @if (!busy()) {
+            <p class="adm-callout">{{ 'resolution.coverageTransfers.empty' | transloco }}</p>
+          }
         }
-      }
+      </div>
     </section>
     @if (review(); as p) {
       <section class="ib-panel" data-testid="transfer-allocation">
@@ -101,17 +108,21 @@
           </p>
         }
         @if (!pending() && !p.approvalState && !receipt() && !p.blocker) {
-          <label class="adm-field">{{ 'resolution.coverageTransfers.reasonLabel' | transloco }}
-            <textarea #input maxlength="500" [value]="reason()" (input)="reason.set(input.value)"></textarea>
-          </label>
-          <label><input #check type="checkbox" [checked]="confirmed()" (change)="confirmed.set(check.checked)" />
-            {{ 'resolution.coverageTransfers.confirmAttestation' | transloco }}</label>
-          <button pButton type="button" [disabled]="!canApprove()" (click)="submit('approve')">{{ 'resolution.coverageTransfers.approveAction' | transloco }}</button>
+          <div class="ib-form-section">
+            <label class="adm-field">{{ 'resolution.coverageTransfers.reasonLabel' | transloco }}
+              <textarea #input maxlength="500" [value]="reason()" (input)="reason.set(input.value)"></textarea>
+            </label>
+            <label class="adm-choice-card"><input #check type="checkbox" [checked]="confirmed()" (change)="confirmed.set(check.checked)" />
+              <span>{{ 'resolution.coverageTransfers.confirmAttestation' | transloco }}</span></label>
+            <div class="adm-actions">
+              <button ibButton variant="primary" type="button" [disabled]="!canApprove()" (click)="submit('approve')">{{ 'resolution.coverageTransfers.approveAction' | transloco }}</button>
+            </div>
+          </div>
         }
       </section>
     }
     @if (!review() && receipt(); as recovered) {
-      <p role="status" data-testid="transfer-outcome">
+      <p class="adm-callout adm-callout--info" role="status" data-testid="transfer-outcome">
         {{ stateLabel(recovered.state) }}
         @if (recovered.outcomeReason; as reason) {
           · {{ reasonLabel(reason) }} (<code>{{ reason }}</code>)
@@ -119,11 +130,14 @@
       </p>
     }
     @if (pending(); as intent) {
-      <section class="ib-panel"><p>{{ 'resolution.coverageTransfers.savedApproval' | transloco }} · <code>{{ intent.operationKey }}</code></p>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('lookup')">{{ 'resolution.coverageTransfers.checkSaved' | transloco }}</button>
-        <button pButton type="button" [disabled]="busy()" (click)="submit('retry')">{{ 'resolution.coverageTransfers.retryOriginal' | transloco }}</button>
+      <section class="ib-panel">
+        <p class="adm-callout adm-callout--warn">{{ 'resolution.coverageTransfers.savedApproval' | transloco }} · <code>{{ intent.operationKey }}</code></p>
+        <div class="adm-actions">
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="submit('lookup')">{{ 'resolution.coverageTransfers.checkSaved' | transloco }}</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="submit('retry')">{{ 'resolution.coverageTransfers.retryOriginal' | transloco }}</button>
+        </div>
       </section>
     }
-    @if (errorText()) { <p role="alert">{{ errorText() }}</p> }
+    @if (errorText()) { <p class="ib-error-banner" role="alert">{{ errorText() }}</p> }
   }
 </main>

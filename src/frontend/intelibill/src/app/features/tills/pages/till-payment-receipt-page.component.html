@@ -1,0 +1,94 @@
+<main class="till-receipt-page">
+  <ib-page-header
+    [eyebrow]="'tills.accountability' | transloco"
+    [title]="'tills.paymentReceipt' | transloco"
+  >
+    <div ibHeaderActions>
+      <a routerLink="/tills" ibButton variant="secondary" size="sm">
+        <svg lucideArrowLeft [size]="15" aria-hidden="true" />
+        <span>{{ 'tills.title' | transloco }}</span>
+      </a>
+    </div>
+  </ib-page-header>
+
+  @if (error()) {
+    <ib-error-banner [message]="error() | transloco" />
+  }
+
+  @if (receipt(); as r) {
+    <ib-card [title]="r.partyName ?? ''">
+      <div ibCardActions>
+        <ib-tag [tone]="r.reversal ? 'warn' : 'success'" class="ib-num">
+          {{ r.amount | currency: 'INR' }}
+        </ib-tag>
+      </div>
+
+      <p class="till-receipt-page__meta ib-num">
+        {{ r.businessDate }} · {{ r.amount | currency: 'INR' }} ·
+        {{ 'tills.methods.' + r.method | transloco }}
+      </p>
+      <code class="till-receipt-page__code">{{ r.receiptId }}</code>
+      @if (r.externalReference || r.notes) {
+        <p class="till-receipt-page__notes">{{ r.externalReference }} · {{ r.notes }}</p>
+      }
+
+      @if (owner()) {
+        <app-till-pending-actions
+          action="payment-reversal"
+          [target]="r.receiptId"
+          (lockedChange)="reversalLocked.set($event)"
+          (confirmed)="load()"
+        />
+      }
+
+      @if (r.reversal) {
+        <div class="till-receipt-page__reversal">
+          <h3>{{ 'tills.reversed' | transloco }}</h3>
+          <p>{{ r.reversal.reason }} · {{ r.reversal.businessDate }}</p>
+          @if (r.reversal.settlementEvidence; as evidence) {
+            <p>
+              {{
+                (evidence.disposition === 'NoPhysicalMovement'
+                  ? 'tills.noMovement'
+                  : 'tills.' + evidence.disposition
+                ) | transloco
+              }}
+              · {{ evidence.reason }}
+            </p>
+            @if (evidence.tender; as tender) {
+              <p class="ib-num">
+                {{ 'tills.methods.' + tender.method | transloco }} ·
+                {{ tender.appliedAmount | currency: 'INR' }}
+              </p>
+            }
+          }
+        </div>
+      } @else if (owner()) {
+        <div class="till-receipt-page__form">
+          <app-till-posting-fields
+            [evidence]="true"
+            [disabled]="reversalLocked()"
+            [direction]="r.partyType === 'Customer' ? 'MoneyPaid' : 'MoneyReceived'"
+          />
+          <label class="ib-field">
+            <span class="ib-label">{{ 'tills.reason' | transloco }}</span>
+            <textarea class="ib-textarea" [(ngModel)]="reason" maxlength="255"></textarea>
+          </label>
+          <div class="till-receipt-page__actions">
+            <button
+              type="button"
+              ibButton
+              variant="danger"
+              [loading]="busy()"
+              [disabled]="busy() || reversalLocked()"
+              (click)="reverse()"
+            >
+              <svg lucideRotateCcw [size]="15" aria-hidden="true" />
+              <span>{{ 'tills.reversePayment' | transloco }}</span>
+            </button>
+          </div>
+        </div>
+      }
+    </ib-card>
+  }
+</main>

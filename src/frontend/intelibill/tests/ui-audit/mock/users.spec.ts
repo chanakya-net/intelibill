@@ -52,9 +52,9 @@ test.describe('users', () => {
       const page = await isolatedPage(browser, testInfo);
       const assertClean = auditFailures(page, scenario);
       await openUsers(page, scenario);
-      await expect(page.locator('.users-hero__actions button:has(.pi-shop)')).toBeVisible();
+      await expect(page.locator('.users-header-actions button').nth(1)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Add User' })).toHaveCount(role === 'Owner' ? 1 : 0);
-      await expect(page.locator('.user-card button:has(.pi-pencil):visible')).toHaveCount(
+      await expect(page.locator('.user-card .user-card__actions button:visible')).toHaveCount(
         role === 'Owner' && testInfo.project.name === 'chromium-mobile' ? 3 : 0,
       );
       const actionsHeading = page.locator('.desktop-table th').filter({ hasText: 'Actions' });
@@ -86,8 +86,7 @@ test.describe('users', () => {
     await expect(visibleUser(page, 'Legacy Staff')).toHaveCount(1);
     await expect(page.locator('.users-hero__meta')).toContainText('Showing 1 of 4 members');
     await search.fill('');
-    await page.locator('p-select[inputid="users-role-filter"]').click();
-    await page.getByRole('option').filter({ hasText: 'Staff' }).click();
+    await page.locator('select#users-role-filter').selectOption('staff');
     await expect(page.locator('.user-card:visible, .desktop-table tbody tr:visible')).toHaveCount(2);
     await search.fill('no matching account');
     await expect(page.locator('.empty-state:visible')).toBeVisible();
@@ -111,7 +110,7 @@ test.describe('users', () => {
     await dialog.getByRole('button', { name: 'Add User' }).click();
     await expect(dialog).toContainText('Password and confirm password must match.');
     expect(counts.add).toBe(0);
-    await dialog.locator('p-password[formcontrolname="confirmPassword"] input').fill('password-one');
+    await dialog.locator('input[formcontrolname="confirmPassword"]').fill('password-one');
     await dialog.getByRole('button', { name: 'Add User' }).click();
     await expect(dialog.locator('.ib-overlay__error')).toContainText('This email is already used by another account.');
     await dialog.getByRole('button', { name: 'Add User' }).click();
@@ -129,7 +128,7 @@ test.describe('users', () => {
     const counts = await installMutationRoutes(page, scenario, { editFailures: 1 });
     const assertClean = auditFailures(page, scenario);
     await page.goto('/users');
-    await visibleUser(page, 'Mira Manager').locator('button:has(.pi-pencil)').click();
+    await visibleUser(page, 'Mira Manager').locator('button').first().click();
     const dialog = page.getByRole('dialog', { name: 'Edit shop user' });
     await expect(dialog.locator('select[formcontrolname="role"]')).toHaveValue('Manager');
     const ownerEdit = visibleUser(page, 'Owner Auditor').locator('button');
@@ -161,10 +160,10 @@ test.describe('users', () => {
     const assertClean = auditFailures(page, scenario);
     await page.goto('/users');
     await expect(visibleUser(page, 'Legacy Staff')).toHaveCount(1);
-    await page.locator('.users-hero__actions button:has(.pi-shop)').click();
+    await page.locator('.users-header-actions button').nth(1).click();
     const dialog = page.getByRole('dialog', { name: 'Set Default Store' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /Primary/ })).not.toHaveClass(/p-button-outlined/);
+    await expect(dialog.getByRole('button', { name: /Primary/ })).toHaveClass(/ib-btn--primary/);
 
     await dialog.getByRole('button', { name: /Secondary/ }).click();
     await expect(dialog.locator('.server-error')).toHaveText('Unable to set default store right now. Please try again.');
@@ -194,14 +193,22 @@ test.describe('users', () => {
         await page.goto('/users');
         await expect(page.locator('.users-page')).toBeVisible();
         await assertNoOverflow(page);
-        for (const trigger of ['.pi-user-plus', '.pi-pencil', '.pi-shop']) {
-          const scope = trigger === '.pi-shop' ? '.users-hero__actions ' : '.users-page ';
-          await page.locator(`${scope}button:has(${trigger}):visible:not(:disabled)`).first().click();
+        const triggers = [
+          page.locator('.users-header-actions button.ib-btn--primary:visible:not(:disabled)').first(),
+          page
+            .locator(
+              '.user-card .user-card__actions button:visible:not(:disabled), .desktop-table tbody button:visible:not(:disabled)',
+            )
+            .first(),
+          page.locator('.users-header-actions button:not(.ib-btn--primary):visible:not(:disabled)').nth(1),
+        ];
+        for (const trigger of triggers) {
+          await trigger.click();
           const dialog = page.getByRole('dialog');
           await expect(dialog).toBeVisible();
           await expect(dialog).toHaveAccessibleName(/\S/);
           await assertDialogFits(dialog, viewport);
-          await dialog.locator('button:has(.pi-times)').click();
+          await dialog.locator('.ib-modal__header button').click();
         }
       }
     }
@@ -363,8 +370,8 @@ async function fillUserForm(
   await dialog.locator('input[formcontrolname="lastName"]').fill('Created');
   await dialog.locator('input[formcontrolname="email"]').fill('audit.created@example.test');
   await dialog.locator('input[formcontrolname="phoneNumber"]').fill('+919876543299');
-  await dialog.locator('p-password[formcontrolname="password"] input').fill(passwords.password);
-  await dialog.locator('p-password[formcontrolname="confirmPassword"] input').fill(passwords.confirm);
+  await dialog.locator('input[formcontrolname="password"]').fill(passwords.password);
+  await dialog.locator('input[formcontrolname="confirmPassword"]').fill(passwords.confirm);
 }
 function denseUsers(scenario: ShellScenario): readonly ShopUser[] {
   return [
@@ -393,7 +400,7 @@ async function assertDialogFits(
   viewport: { readonly width: number; readonly height: number },
 ): Promise<void> {
   // The invite and membership overlays use the kit frame; the default store overlay keeps its own.
-  const fits = await dialog.locator('.ib-overlay__card, .overlay-card').evaluate((card) => {
+  const fits = await dialog.locator('.ib-modal, .ib-overlay__card, .overlay-card').evaluate((card) => {
     const box = card.getBoundingClientRect();
     return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
   });

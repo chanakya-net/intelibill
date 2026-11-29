@@ -1,90 +1,220 @@
-<section class="billing-page">
-  <header>
-    <a routerLink="/billing">{{ 'billing.title' | transloco }}</a>
-    <h1 class="ib-page-title">{{ 'billing.invitations.members' | transloco }}</h1>
-    @if (roster(); as account) {
-      <p class="ib-subtitle">{{ account.accountName }}</p>
-    }
-  </header>
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">
+      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+      {{ 'billing.title' | transloco }}
+    </a>
+    <ib-page-header
+      [eyebrow]="'billing.eyebrow' | transloco"
+      [title]="'billing.invitations.members' | transloco"
+      [subtitle]="roster()?.accountName ?? ''"
+    >
+      @if (roster()?.ownerRevision) {
+        <a
+          ibHeaderActions
+          ibButton
+          variant="secondary"
+          size="sm"
+          routerLink="../ownership-transfer"
+          data-testid="billing-transfer-link"
+        >
+          <svg lucideArrowRightLeft [size]="14" aria-hidden="true" />
+          {{ 'billing.transfer.action' | transloco }}
+        </a>
+      }
+    </ib-page-header>
+  </div>
+
   @if (error()) {
-    <p class="page-alert page-alert--error" role="alert">{{ error() | transloco }}</p>
+    <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
   }
   @if (notice()) {
-    <p class="page-alert" role="status" data-testid="billing-invite-notice">{{ notice() | transloco }}</p>
+    <p class="billing-banner billing-banner--success" role="status" data-testid="billing-invite-notice">
+      {{ notice() | transloco }}
+    </p>
   }
   @if (loading()) {
-    <p role="status">{{ 'billing.invitations.loading' | transloco }}</p>
+    <p class="billing-status-line" role="status">
+      <span class="ib-spinner" aria-hidden="true"></span>
+      {{ 'billing.invitations.loading' | transloco }}
+    </p>
   } @else if (!roster()) {
-    <button pButton type="button" [label]="'billing.reload' | transloco" (click)="load()"></button>
+    <div class="billing-actions">
+      <button ibButton variant="secondary" type="button" (click)="load()">
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.reload' | transloco }}
+      </button>
+    </div>
   }
+
   @if (roster(); as account) {
-    <section class="panel ib-panel">
-      <ul class="billing-page__list">
+    <section class="ib-panel">
+      <ul class="billing-list">
         @for (member of account.members; track member.memberId) {
-          <li class="billing-page__row" data-testid="billing-member-row">
-            <span class="billing-page__name">
-              {{ (member.isCurrent ? 'billing.invitations.you' : 'billing.invitations.memberReference') |
-                 transloco: { id: member.memberId.slice(-8) } }}
-            </span>
-            <span class="ib-meta-chip">{{ 'billing.roles.' + member.role | transloco }}</span>
+          <li class="billing-list-row" data-testid="billing-member-row">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-sm">
+                {{
+                  (member.isCurrent ? 'billing.invitations.you' : 'billing.invitations.memberReference')
+                    | transloco: { id: member.memberId.slice(-8) }
+                }}
+              </span>
+              <ib-tag [tone]="member.role === 'Owner' ? 'primary' : 'neutral'">
+                {{ 'billing.roles.' + member.role | transloco }}
+              </ib-tag>
+            </div>
             @if (account.ownerRevision && member.role === 'Manager') {
-              <button pButton type="button" severity="danger" [outlined]="true" data-testid="billing-remove-manager"
-                [disabled]="submitting() || loading() || !!removalDraft()" (click)="removing.set(member)"
-                [label]="'billing.removal.action' | transloco"></button>
+              <button
+                ibButton
+                variant="danger-soft"
+                size="sm"
+                type="button"
+                data-testid="billing-remove-manager"
+                [disabled]="submitting() || loading() || !!removalDraft()"
+                (click)="removing.set(member)"
+              >
+                <svg lucideUserMinus [size]="14" aria-hidden="true" />
+                {{ 'billing.removal.action' | transloco }}
+              </button>
             }
           </li>
         }
       </ul>
       @if (account.nextCursor; as cursor) {
-        <button pButton type="button" [disabled]="loading() || submitting()"
-                [label]="'billing.invitations.more' | transloco" (click)="load(cursor)"></button>
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="loading() || submitting()"
+            (click)="load(cursor)"
+          >
+            {{ 'billing.invitations.more' | transloco }}
+          </button>
+        </div>
       }
     </section>
+
     @if (account.ownerRevision) {
-      <a routerLink="../ownership-transfer" data-testid="billing-transfer-link">{{ 'billing.transfer.action' | transloco }}</a>
       @if (removalDraft(); as draft) {
-        <section class="panel ib-panel">
-          <p>{{ 'billing.removal.pending' | transloco: { id: draft.memberId.slice(-8) } }}</p>
-          <button pButton type="button" data-testid="billing-remove-retry" [disabled]="submitting() || loading()"
-            (click)="retryRemoval()" [label]="'billing.retry' | transloco"></button>
+        <section class="ib-panel">
+          <p class="billing-banner billing-banner--warn">
+            {{ 'billing.removal.pending' | transloco: { id: draft.memberId.slice(-8) } }}
+          </p>
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="primary"
+              size="sm"
+              type="button"
+              data-testid="billing-remove-retry"
+              [disabled]="submitting() || loading()"
+              (click)="retryRemoval()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              {{ 'billing.retry' | transloco }}
+            </button>
+          </div>
         </section>
       }
-      <section class="panel ib-panel" aria-labelledby="billing-invite-title">
-        <header class="panel__header ib-panel__header">
+
+      <section class="ib-panel" aria-labelledby="billing-invite-title">
+        <header class="ib-panel__header">
           <h2 class="ib-panel__title" id="billing-invite-title">{{ 'billing.invitations.invite' | transloco }}</h2>
         </header>
-        <form class="billing-page__form" (submit)="submit($event, recipient)">
-          <label for="billing-recipient-kind">{{ 'billing.invitations.recipientKind' | transloco }}</label>
-          <select id="billing-recipient-kind" #recipientKind [value]="kind()" [disabled]="pending() !== null"
-                  (change)="kind.set(recipientKind.value === 'phone' ? 'phone' : 'email')">
-            <option value="email">{{ 'billing.invitations.email' | transloco }}</option>
-            <option value="phone">{{ 'billing.invitations.phone' | transloco }}</option>
-          </select>
-          <label for="billing-recipient">{{ ('billing.invitations.' + kind()) | transloco }}</label>
-          <input pInputText id="billing-recipient" #recipient [type]="kind() === 'email' ? 'email' : 'tel'"
-                 [readOnly]="pending() !== null" maxlength="254" required autocomplete="off"
-                 data-testid="billing-invite-recipient" />
-          <button pButton type="submit" data-testid="billing-invite-submit" [disabled]="submitting() || loading()"
-                  [label]="(pending() && !submitting() ? 'billing.retry' : 'billing.invitations.invite') | transloco"></button>
+        <form class="billing-form-stack" (submit)="submit($event, recipient)">
+          <div class="ib-field">
+            <label for="billing-recipient-kind">{{ 'billing.invitations.recipientKind' | transloco }}</label>
+            <select
+              class="ib-select"
+              id="billing-recipient-kind"
+              #recipientKind
+              [value]="kind()"
+              [disabled]="pending() !== null"
+              (change)="kind.set(recipientKind.value === 'phone' ? 'phone' : 'email')"
+            >
+              <option value="email">{{ 'billing.invitations.email' | transloco }}</option>
+              <option value="phone">{{ 'billing.invitations.phone' | transloco }}</option>
+            </select>
+          </div>
+          <div class="ib-field">
+            <label for="billing-recipient">{{ 'billing.invitations.' + kind() | transloco }}</label>
+            <input
+              class="ib-input"
+              id="billing-recipient"
+              #recipient
+              [type]="kind() === 'email' ? 'email' : 'tel'"
+              [readOnly]="pending() !== null"
+              maxlength="254"
+              required
+              autocomplete="off"
+              data-testid="billing-invite-recipient"
+            />
+          </div>
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="primary"
+              type="submit"
+              data-testid="billing-invite-submit"
+              [disabled]="submitting() || loading()"
+            >
+              <svg lucideUserPlus [size]="15" aria-hidden="true" />
+              {{ (pending() && !submitting() ? 'billing.retry' : 'billing.invitations.invite') | transloco }}
+            </button>
+          </div>
         </form>
       </section>
     }
   }
 </section>
 
-<p-dialog [visible]="!!removing()" (visibleChange)="!$event && removing.set(null)" [modal]="true" appendTo="body"
-  [header]="'billing.removal.action' | transloco" [style]="{ width: '30rem', maxWidth: 'calc(100vw - 2rem)' }">
+<ib-dialog
+  [open]="!!removing()"
+  [title]="'billing.removal.action' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="sm"
+  [showFooter]="false"
+  [busy]="loading() || submitting()"
+  (closed)="removing.set(null)"
+>
   @if (removing(); as member) {
-    <form class="billing-page__form" data-testid="billing-remove-form" (submit)="confirmRemoval($event, reason.value)">
-      <p>{{ 'billing.removal.confirm' | transloco: { account: roster()?.accountName, id: member.memberId.slice(-8) } }}</p>
-      <label for="billing-removal-reason">{{ 'billing.removal.reason' | transloco }}</label>
-      <textarea pTextarea id="billing-removal-reason" #reason rows="3" maxlength="500" required></textarea>
-      <div class="removal-actions">
-        <button pButton type="button" severity="secondary" data-testid="billing-remove-cancel"
-          (click)="removing.set(null)" [label]="'billing.removal.cancel' | transloco"></button>
-        <button pButton type="submit" severity="danger" data-testid="billing-remove-confirm"
-          [disabled]="loading() || submitting()" [label]="'billing.removal.action' | transloco"></button>
+    <form class="billing-form-stack" data-testid="billing-remove-form" (submit)="confirmRemoval($event, reason.value)">
+      <p class="text-sm">
+        {{ 'billing.removal.confirm' | transloco: { account: roster()?.accountName, id: member.memberId.slice(-8) } }}
+      </p>
+      <div class="ib-field">
+        <label for="billing-removal-reason">{{ 'billing.removal.reason' | transloco }}</label>
+        <textarea
+          class="ib-textarea"
+          id="billing-removal-reason"
+          #reason
+          rows="3"
+          maxlength="500"
+          required
+        ></textarea>
+      </div>
+      <div class="billing-actions justify-end">
+        <button
+          ibButton
+          variant="secondary"
+          type="button"
+          data-testid="billing-remove-cancel"
+          (click)="removing.set(null)"
+        >
+          {{ 'billing.removal.cancel' | transloco }}
+        </button>
+        <button
+          ibButton
+          variant="danger"
+          type="submit"
+          data-testid="billing-remove-confirm"
+          [disabled]="loading() || submitting()"
+        >
+          {{ 'billing.removal.action' | transloco }}
+        </button>
       </div>
     </form>
   }
-</p-dialog>
+</ib-dialog>
