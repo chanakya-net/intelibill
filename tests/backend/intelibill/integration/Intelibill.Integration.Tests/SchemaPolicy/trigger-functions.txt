@@ -1,14 +1,10 @@
 # Functions executed by a user trigger. A trigger may only refuse UPDATE, DELETE or TRUNCATE of evidence
-# that was already recorded (.agents/rules/maintainability.md §4). Some entries below still validate, write
-# or lock; they are being moved to C#. Delete a line when its function is dropped. Add a line only for an
-# evidence-only trigger, and say why in the PR.
+# that was already recorded (.agents/rules/maintainability.md §4). Every entry below does only that. Delete a
+# line when its function is dropped. Add a line only for an evidence-only trigger, and say why in the PR.
 public.expiry_protect_disposal_adjustment
 public.expiry_protect_source_disposition
 public.expiry_reject_revision_mutation
 public.expiry_reject_sale_evidence_mutation
-public.expiry_validate_batch_quarantine
-public.expiry_validate_disposition
-public.expiry_validate_source_disposition
 public.protect_return_settlement_evidence
 public.protect_source_settlement_evidence
 public.retain_entitlement_evidence

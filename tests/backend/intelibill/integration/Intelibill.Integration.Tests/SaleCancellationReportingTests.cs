@@ -108,6 +108,7 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         economics = (await disposalReport.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("summary").GetProperty("economics");
         Assert.Equal(0m, economics.GetProperty("cogs").GetDecimal()); Assert.Equal(120m,economics.GetProperty("stockLoss").GetDecimal());
         var loss = await db.InventoryAdjustments.SingleAsync(x => x.InventoryBatchId == batch.Id); Assert.Equal(new DateOnly(2026,11,10),DateOnly.FromDateTime(loss.PerformedAt.UtcDateTime));
+        await QuarantineReconciliation.AssertReconciledAsync(factory.MigratorConnectionString);
     }
 
     [Theory]

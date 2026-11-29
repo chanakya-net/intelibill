@@ -198,6 +198,7 @@ public sealed class ExpiryOfflineApiTests : IAsyncLifetime, IDisposable
         var batch = await db.InventoryBatches.SingleAsync(x => x.Id == seed.Batch); Assert.Equal((10m, 10m), (batch.Quantity, batch.QuarantinedQuantity));
         Assert.Contains(await db.ReconciliationIssues.Where(x => x.ShopId == seed.Shop).ToListAsync(), x => x.IssueType == ReconciliationIssueType.StockVariance);
         Assert.Equal(seed.Sale["invoiceNumber"]!.GetValue<string>(), sale.InvoiceNumber);
+        await QuarantineReconciliation.AssertReconciledAsync(_factory.MigratorConnectionString);
     }
     [Theory]
     [InlineData(0)]

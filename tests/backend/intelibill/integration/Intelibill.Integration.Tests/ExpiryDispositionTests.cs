@@ -186,31 +186,35 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
     }
 
     [Fact]
-    public async Task DeferredConstraints_RejectInventedRootLineageAndUnjournaledQuarantine()
+    public async Task UnreconciledQuarantine_RefusesEveryQuarantineWriter()
     {
-        using var shop = await OpenShopAsync(); var sale = await SellGoodsAsync(shop, quantity: 5m); var held = await RecoverAsync(shop, sale);
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
-        await using (var tx = await db.Database.BeginTransactionAsync())
-        {
-            await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
-            await db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = 1 WHERE id = {sale.BatchId}");
-            await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO batch_disposition_changes (id, shop_id, item_id, inventory_batch_id, root_change_id, action, quantity,
-                    source_kind, source_id, source_line_id, expiry_date, manufacturing_date, reason_code, reason, policy_json, business_date, actor_user_id, recorded_at, created_at)
-                SELECT {Guid.NewGuid()}, shop_id, item_id, inventory_batch_id, id, 'Release', 1, source_kind, {Guid.NewGuid()}, source_line_id,
-                    expiry_date, manufacturing_date, reason_code, 'Incorrect source', policy_json, business_date, actor_user_id, recorded_at, created_at
-                FROM batch_disposition_changes WHERE id = {held.Root}
-                """);
-            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => tx.CommitAsync()); Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, error.SqlState);
-        }
-        await using (var tx = await db.Database.BeginTransactionAsync())
-        {
-            await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
-            await db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = 0 WHERE id = {sale.BatchId}");
-            var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => tx.CommitAsync()); Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, error.SqlState);
-        }
-        var batch = await BatchAsync(sale); Assert.Equal((7m,2m),(batch.Quantity,batch.QuarantinedQuantity));
+        using var shop = await OpenShopAsync();
+        var sale = await SellGoodsAsync(shop, quantity: 5m);
+        var held = await RecoverAsync(shop, sale);
+        // Only raw SQL can set a quarantined quantity that no open hold explains; the application refuses to build on it.
+        await SetQuarantinedQuantityAsync(sale.BatchId, 3m);
+        await Assert.ThrowsAnyAsync<Xunit.Sdk.XunitException>(() =>
+            QuarantineReconciliation.AssertReconciledAsync(Factory.MigratorConnectionString));
+        var batch = await BatchAsync(sale);
+
+        using (var disposed = await DisposeAsync(shop, batch.Id, held.Root, batch.Version))
+            await AssertCodeAsync(disposed, "Expiry.QuarantineUnreconciled");
+        using (var voided = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{held.Return}/void",
+            new { reason = "Wrong return" }))
+            await AssertCodeAsync(voided, "Expiry.QuarantineUnreconciled");
+        using (var returned = await SendAsync(shop, HttpMethod.Post, $"/api/sales/{sale.SaleId}/returns",
+            new { payoutDestination = (int)ReturnPayoutDestination.Refund, items = new[] { Line(sale.LineId, quantity: 1m) } }))
+            await AssertCodeAsync(returned, "Expiry.QuarantineUnreconciled");
+
+        Assert.Equal(1, await QueryAsync(db => db.BatchDispositionChanges.CountAsync(x => x.InventoryBatchId == sale.BatchId)));
+        Assert.False((await ReturnAsync(held.Return)).IsVoided);
+        var unchanged = await BatchAsync(sale);
+        Assert.Equal((7m, 3m), (unchanged.Quantity, unchanged.QuarantinedQuantity));
+        await SetQuarantinedQuantityAsync(sale.BatchId, 2m);
     }
+
+    private Task<int> SetQuarantinedQuantityAsync(Guid batchId, decimal quantity) =>
+        QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = {quantity} WHERE id = {batchId}"));
 
     [Fact]
     public async Task Disposition_ReplayRefusesLostOwnerAuthority()
@@ -311,17 +315,13 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
             var batch = await BatchAsync(sale); Assert.Equal((10m,2m),(batch.Quantity,batch.QuarantinedQuantity));
         }
     }
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SourceLineInsert_CannotClaimAnotherRoot(bool crossShop)
+    [Fact]
+    public async Task SourceLineInsert_CannotClaimAnotherShopsRoot()
     {
         using var shop = await OpenShopAsync(); var sale = await SellGoodsAsync(shop, quantity: 5m); var held = await RecoverAsync(shop, sale);
-        Guid claimedRoot = held.Root;
-        if (crossShop)
-        {
-            using var other = await OpenShopAsync(); var otherSale = await SellGoodsAsync(other, quantity: 5m); claimedRoot = (await RecoverAsync(other,otherSale)).Root;
-        }
+        using var other = await OpenShopAsync();
+        var otherSale = await SellGoodsAsync(other, quantity: 5m);
+        var claimedRoot = (await RecoverAsync(other, otherSale)).Root;
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
@@ -338,7 +338,7 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
                 """);
             await tx.CommitAsync();
         });
-        Assert.Equal(crossShop ? Npgsql.PostgresErrorCodes.ForeignKeyViolation : Npgsql.PostgresErrorCodes.CheckViolation,exception.SqlState);
+        Assert.Equal(Npgsql.PostgresErrorCodes.ForeignKeyViolation, exception.SqlState);
     }
     [Fact]
     public async Task MissingDateDisposal_DoesNotRelabelUnknownDatesAsExpired()
