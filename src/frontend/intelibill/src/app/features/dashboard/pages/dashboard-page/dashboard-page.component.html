@@ -1,0 +1,218 @@
+<section class="dashboard-page">
+  <ib-page-header
+    [eyebrow]="'dashboard.header.title' | transloco"
+    [title]="greeting().key | transloco: greeting().params"
+    [subtitle]="'dashboard.header.subtitle' | transloco"
+  >
+    @if (dashboard(); as activeDashboard) {
+      <div ibHeaderMeta class="dashboard-header__meta">
+        <ib-tag tone="primary">
+          {{ formattedDateRange(activeDashboard.startDate, activeDashboard.endDate) }}
+        </ib-tag>
+      </div>
+    }
+
+    <div ibHeaderActions class="dashboard-header__controls">
+      <div
+        class="ib-segmented"
+        role="group"
+        [attr.aria-label]="'dashboard.ranges.ariaLabel' | transloco"
+      >
+        <button
+          type="button"
+          class="ib-segmented__item"
+          [attr.aria-pressed]="selectedPeriod() === 'last7'"
+          (click)="setPeriod('last7')"
+        >
+          {{ 'dashboard.ranges.last7Days' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="ib-segmented__item"
+          [attr.aria-pressed]="selectedPeriod() === 'last30'"
+          (click)="setPeriod('last30')"
+        >
+          {{ 'dashboard.ranges.last30Days' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="ib-segmented__item"
+          [attr.aria-pressed]="selectedPeriod() === 'custom'"
+          (click)="setPeriod('custom')"
+        >
+          {{ 'dashboard.ranges.custom' | transloco }}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        ibButton
+        variant="secondary"
+        size="sm"
+        [disabled]="isLoading()"
+        (click)="refreshDashboard()"
+      >
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </div>
+  </ib-page-header>
+
+  @if (selectedPeriod() === 'custom') {
+    <div class="dashboard-custom-range">
+      <div class="ib-field">
+        <label for="dashboard-from-date">{{ 'dashboard.ranges.from' | transloco }}</label>
+        <input
+          id="dashboard-from-date"
+          type="date"
+          class="ib-input"
+          [ngModel]="customFromIso"
+          (ngModelChange)="onCustomFromInput($event)"
+          [max]="customToIso || null"
+          [disabled]="isLoading()"
+        />
+      </div>
+      <div class="ib-field">
+        <label for="dashboard-to-date">{{ 'dashboard.ranges.to' | transloco }}</label>
+        <input
+          id="dashboard-to-date"
+          type="date"
+          class="ib-input"
+          [ngModel]="customToIso"
+          (ngModelChange)="onCustomToInput($event)"
+          [min]="customFromIso || null"
+          [disabled]="isLoading()"
+        />
+      </div>
+    </div>
+  }
+
+  <section
+    class="dashboard-quick-actions"
+    [attr.aria-label]="'dashboard.quickActions.ariaLabel' | transloco"
+  >
+    @for (action of quickActions; track action.route) {
+      <button
+        type="button"
+        ibButton
+        [variant]="action.primary ? 'primary' : 'secondary'"
+        class="dashboard-quick-actions__btn"
+        [attr.data-testid]="action.testId"
+        (click)="openQuickAction(action.route)"
+      >
+        <svg [lucideIcon]="action.icon" [size]="16" aria-hidden="true" />
+        <span>{{ action.labelKey | transloco }}</span>
+        @if (action.shortcut) {
+          <ib-kbd [keys]="action.shortcut" />
+        }
+      </button>
+    }
+  </section>
+
+  @if (isLoading()) {
+    <div class="dashboard-page__loading" aria-busy="true">
+      <span class="ib-spinner dashboard-page__spinner" role="status"></span>
+    </div>
+  } @else {
+    @if (errorMessage()) {
+      <ib-error-banner
+        [message]="errorMessage() | transloco"
+        [retryLabel]="'sales.offlineReconciliation.refresh' | transloco"
+        (retry)="refreshDashboard()"
+      />
+    }
+
+    @if (dashboard(); as activeDashboard) {
+      <app-dashboard-kpi-cards [dashboard]="activeDashboard" />
+      <app-dashboard-chart [dashboard]="activeDashboard" />
+
+      <div class="dashboard-panels">
+        <ib-card
+          [eyebrow]="'dashboard.latestSales.eyebrow' | transloco"
+          [title]="'dashboard.latestSales.title' | transloco"
+        >
+          <button
+            ibCardActions
+            type="button"
+            ibButton
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'dashboard.latestSales.viewSalesAria' | transloco"
+            (click)="openQuickAction('/sales')"
+          >
+            <span>{{ 'dashboard.latestSales.viewSales' | transloco }}</span>
+            <svg lucideArrowRight [size]="15" aria-hidden="true" />
+          </button>
+
+          @if (activeDashboard.latestSales.length === 0) {
+            <ib-empty-state
+              [title]="'dashboard.latestSales.emptyTitle' | transloco"
+              [description]="'dashboard.latestSales.emptyDescription' | transloco"
+            />
+          } @else {
+            <ul class="latest-sales-list">
+              @for (sale of activeDashboard.latestSales; track sale.saleId) {
+                <li class="latest-sales-list__item">
+                  <div class="latest-sales-list__primary">
+                    <span class="latest-sales-list__invoice">{{ sale.invoiceNumber }}</span>
+                    @if (sale.status === 'Cancelled') {
+                      <ib-tag tone="danger">
+                        {{ 'sales.cancellation.cancelled' | transloco }} ·
+                        {{ sale.cancellationReference }} ·
+                        {{ sale.cancelledAt | date: 'dd MMM yyyy' }}
+                      </ib-tag>
+                    }
+                    <span class="latest-sales-list__customer">{{ sale.customerDisplayName }}</span>
+                  </div>
+                  <div class="latest-sales-list__meta">
+                    <strong class="ib-num">
+                      {{ sale.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+                    </strong>
+                    <span>{{ sale.soldAt | date: 'dd MMM, h:mm a' }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </ib-card>
+
+        <ib-card
+          [eyebrow]="'dashboard.alerts.eyebrow' | transloco"
+          [title]="'dashboard.alerts.needsAttention' | transloco"
+        >
+          @if (displayAlerts().length === 0) {
+            <ib-empty-state [description]="'dashboard.alerts.empty' | transloco" />
+          } @else {
+            <ul class="alerts-list">
+              @for (alert of displayAlerts(); track alert.id) {
+                <li class="alerts-list__item" [attr.data-testid]="alert.testId">
+                  <ib-tag [tone]="alert.tagTone">
+                    {{
+                      alert.badgeLabelKey ? (alert.badgeLabelKey | transloco) : alert.badgeLabel
+                    }}
+                  </ib-tag>
+                  <p class="alerts-list__message">{{ alert.message }}</p>
+                  <button
+                    type="button"
+                    ibButton
+                    variant="ghost"
+                    size="sm"
+                    class="alerts-list__action"
+                    (click)="openAlertRoute(alert.actionRoute)"
+                  >
+                    {{ 'dashboard.alerts.view' | transloco }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </ib-card>
+      </div>
+    } @else if (!errorMessage()) {
+      <p class="dashboard-page__status">
+        {{ dashboardStatus().key | transloco: dashboardStatus().params }}
+      </p>
+    }
+  }
+</section>
