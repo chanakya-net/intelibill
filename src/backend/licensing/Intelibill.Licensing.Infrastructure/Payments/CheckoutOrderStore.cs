@@ -70,8 +70,9 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         {
             var prior = await ReadTermAsync(account, id, ct);
             var shops = await ReadTermShopsAsync(account, id, ct);
+            var roster = await CountTermRosterAsync(account, id, ct);
             return prior is not null && shops.Length is > 0 and <= CheckoutOrdersV1.MaxShops
-                ? new(shops, prior) : null;
+                ? new(shops, prior) { RosterComplete = roster == shops.Length } : null;
         }
 
         var selected = await ReadSourceShopsAsync(account, requested, ct);
@@ -113,6 +114,11 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             JOIN public.subscription_coverage_terms t ON t.account_id = {account} AND t.term_id = {term}
             ORDER BY a.shop_id LIMIT {CheckoutOrdersV1.MaxShops + 1}
             """).ToArrayAsync(ct);
+
+    private Task<int> CountTermRosterAsync(Guid account, Guid term, CancellationToken ct) =>
+        db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM public.term_effective_roster({account}, {term}, NULL)
+            """).SingleAsync(ct);
 
     // Only the latest paid period is a renewal source: a term another fulfilment already extended is stale.
     private Task<CheckoutRenewalSource?> ReadTermAsync(Guid account, Guid term, CancellationToken ct) =>
@@ -162,18 +168,18 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                 WHERE s.account_id = t.account_id AND s.predecessor_term_id = t.term_id)
             """).SingleOrDefaultAsync(ct);
 
-    public async Task SaveAsync(CheckoutQuoteV1 q, CheckoutSource source, Guid actor, Guid key, string requestHash,
+    public async Task<bool> SaveAsync(CheckoutQuoteV1 q, CheckoutSource source, Guid actor, Guid key, string requestHash,
         Guid replay, CancellationToken ct)
     {
-        // The deferred FK permits inserting the children first. Once the parent exists the set is sealed.
-        var ids = source.OrderShopIds(q.Replacement);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.checkout_order_shops (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id)
-            SELECT account_id, {q.OrderId}, shop_id, shop_name, request_id, {replay}
-            FROM public.current_shop_affiliations WHERE account_id = {q.AccountId} AND shop_id = ANY({ids})
-            """, ct);
-        if (source.Trials is { Length: > 0 } trials)
-            await SaveTrialSourcesAsync(q, trials, ct);
+        if (!CheckoutOrderEvidence.IsComplete(q, source))
+            return false;
+        // Children first, header last: the deferred key on (account_id, order_id, replay_id) ties every shop row to
+        // the header written with the same delegation use, which only this transaction consumed.
+        var shops = source.OrderShops(q.Replacement);
+        if (await SaveShopsAsync(q, shops, replay, ct) != shops.Length)
+            return false;
+        if (q.FreshStart is not null && !await SaveTrialSourcesAsync(q, shops, source.Trials ?? [], ct))
+            return false;
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.checkout_orders
                 (account_id, order_id, actor_id, operation_key, request_hash, replay_id, term_id, quote_revision,
@@ -182,16 +188,47 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                 {q.AmountPaise}, {q.ShopCount}, {q.ShopHash}, {q.SnapshotHash}, {q.CreatedAt}, {q.ExpiresAt},
                 {JsonSerializer.Serialize(q, Json)}::jsonb)
             """, ct);
+        return true;
     }
 
-    private Task<int> SaveTrialSourcesAsync(CheckoutQuoteV1 quote, CheckoutTrialSource[] trials, CancellationToken ct) =>
+    // A shop is written only while it is still affiliated under the request the quote read, applied by its creation.
+    private Task<int> SaveShopsAsync(CheckoutQuoteV1 q, CheckoutOrderShop[] shops, Guid replay, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.checkout_order_shops (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id)
+            SELECT a.account_id, {q.OrderId}, a.shop_id, a.shop_name, a.request_id, {replay}
+            FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.AffiliationRequestId).ToArray()})
+                AS s(shop_id, request_id)
+            JOIN public.current_shop_affiliations a
+                ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id AND a.request_id = s.request_id
+            WHERE a.applied_at <= {q.CreatedAt}
+            """, ct);
+
+    // Each frozen trial must still be its shop's latest revision, and a first purchase freezes every trial shop it names.
+    private async Task<bool> SaveTrialSourcesAsync(CheckoutQuoteV1 quote, CheckoutOrderShop[] shops,
+        CheckoutTrialSource[] trials, CancellationToken ct)
+    {
+        var frozen = trials.Length == 0 ? 0 : await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.checkout_trial_sources (account_id, order_id, shop_id, trial_term_id, revision, ends_at)
-            SELECT {quote.AccountId}, {quote.OrderId}, shop_id, trial_term_id, revision, ends_at
+            SELECT h.account_id, {quote.OrderId}, h.shop_id, h.term_id, s.revision, s.ends_at
             FROM unnest({trials.Select(t => t.ShopId).ToArray()}, {trials.Select(t => t.TermId).ToArray()},
                 {trials.Select(t => t.Revision).ToArray()}, {trials.Select(t => t.EndsAt.ToUniversalTime()).ToArray()})
                 AS s(shop_id, trial_term_id, revision, ends_at)
+            JOIN public.trial_history h
+                ON h.account_id = {quote.AccountId} AND h.shop_id = s.shop_id AND h.term_id = s.trial_term_id
+            LEFT JOIN LATERAL (SELECT revision, ends_at FROM public.trial_extensions e
+                WHERE e.account_id = h.account_id AND e.shop_id = h.shop_id ORDER BY revision DESC LIMIT 1) e ON true
+            WHERE s.revision = coalesce(e.revision, 0) AND s.ends_at = coalesce(e.ends_at, h.ends_at)
             """, ct);
+        if (frozen != trials.Length)
+            return false;
+        return quote.TermId is not null || await CountTrialShopsAsync(quote.AccountId, shops, ct) == trials.Length;
+    }
+
+    private Task<int> CountTrialShopsAsync(Guid account, CheckoutOrderShop[] shops, CancellationToken ct) =>
+        db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM public.trial_history
+            WHERE account_id = {account} AND shop_id = ANY({shops.Select(s => s.ShopId).ToArray()})
+            """).SingleAsync(ct);
 
     public async Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct)
     {

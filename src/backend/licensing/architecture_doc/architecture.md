@@ -181,7 +181,16 @@ version, released restriction and reopened closure target back this up.
 ### Payments, refunds and documents (`Payments`, `Refunds`, `Documents`)
 
 - **Checkout**: quote-based orders (`CheckoutQuotePolicy`, 15-minute quote lifetime), acceptance, then a
-  payment attempt pinned to one provider configuration.
+  payment attempt pinned to one provider configuration. The order rules live in the writers, not in
+  triggers, under the billing-account lock. A first purchase, renewal, capacity increase or reduction order is
+  written by `CheckoutOrderStore.SaveAsync` from one quote and its source: `CheckoutOrderEvidence` checks that
+  the shop count and hash name exactly the written shops, the package is final INR, a renewal or increase
+  covers the term's whole effective roster and the fresh-start summary matches the frozen trial sources; each
+  shop is written only while still affiliated under the request the quote read, and each trial source only
+  while it is the shop's latest revision. A refusal answers `Billing.CheckoutSourceChanged` and commits
+  nothing. Shop rows must name their header's replay id at commit (deferrable foreign key
+  `checkout_order_shops_order_replay_fkey`). An acceptance is written from the live Owner or Manager row,
+  the consumed delegation and the retained quote inside its window.
 - **Gateways**: `IPaymentGateway` is the provider-neutral port. Adapters: `RazorpayGateway`
   (`Payments/Razorpay`) and `DevelopmentPaymentGateway` (`Payments/Development`, Development/Testing
   only). No SQL transaction is held across a gateway call.

@@ -49,13 +49,15 @@ public sealed partial class ScheduleCapacityReductionHandler
 
             var checkoutSource = await orders.SourceAsync(account, term, [], token);
             if (checkoutSource?.Prior is not { } priorTerm) return CheckoutOrderErrors.Changed;
-            var retainedSet = frozenShops.Where(s => s.Retained).Select(s => s.ShopId).ToHashSet();
-            var retainedCheckoutShops = checkoutSource.Shops.Where(s => retainedSet.Contains(s.ShopId)).ToArray();
+            // A retained shop is ordered only under the affiliation the schedule froze for it.
+            var retainedSet = frozenShops.Where(s => s.Retained).Select(s => (s.ShopId, s.AffiliationRequestId)).ToHashSet();
+            var retainedCheckoutShops = checkoutSource.Shops.Where(s => retainedSet.Contains((s.ShopId, s.RequestId))).ToArray();
             if (retainedCheckoutShops.Length != schedule.RetainedShopCount) return CheckoutOrderErrors.Changed;
 
             var order = BuildOrder(schedule, checkoutSource, priorTerm, now);
             var orderSource = new CheckoutSource(retainedCheckoutShops, priorTerm);
-            await orders.SaveAsync(order, orderSource, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token);
+            if (!await orders.SaveAsync(order, orderSource, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
+                return CheckoutOrderErrors.Changed;
             return order;
         }, ct);
 

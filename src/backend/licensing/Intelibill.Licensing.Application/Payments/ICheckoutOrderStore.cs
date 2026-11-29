@@ -18,11 +18,24 @@ public sealed record CheckoutRenewalSource(DateTimeOffset StartsAt, DateTimeOffs
 
 public sealed record CheckoutTrialSource(Guid ShopId, Guid TermId, int Revision, DateTimeOffset EndsAt);
 
+public sealed record CheckoutOrderShop(Guid ShopId, Guid AffiliationRequestId);
+
 public sealed record CheckoutSource(CheckoutSourceShop[] Shops, CheckoutRenewalSource? Prior,
     CheckoutTrialSource[]? Trials = null)
 {
-    public Guid[] OrderShopIds(CoverageReplacementOrderV1? change) =>
-        [.. Shops.Select(s => change is not null && s.ShopId == change.OutgoingShopId ? change.IncomingShopId : s.ShopId)];
+    /// <summary>
+    /// False when a renewal source dropped a shop of the term's effective roster because that shop is no longer
+    /// affiliated under the roster's affiliation request.
+    /// </summary>
+    public bool RosterComplete { get; init; } = true;
+
+    public Guid[] OrderShopIds(CoverageReplacementOrderV1? change) => [.. OrderShops(change).Select(s => s.ShopId)];
+
+    // A scheduled replacement names the incoming shop under the affiliation its owner consented with.
+    public CheckoutOrderShop[] OrderShops(CoverageReplacementOrderV1? change) =>
+        [.. Shops.Select(s => change is not null && s.ShopId == change.OutgoingShopId
+            ? new CheckoutOrderShop(change.IncomingShopId, change.IncomingAffiliationId)
+            : new CheckoutOrderShop(s.ShopId, s.RequestId))];
 
     public CheckoutFreshStartV1 FreshStart() => new(CheckoutOrdersV1.FreshStartPolicy, Trials?.Length ?? 0,
         CheckoutOrdersV1.Digest(CheckoutOrdersV1.FreshStartPolicy, "trials",
@@ -68,7 +81,13 @@ public interface ICheckoutOrderStore
         DateTimeOffset endsAt, CancellationToken ct);
     Task<StoredCheckoutQuote?> FindAsync(Guid account, Guid id, bool byOperation, CancellationToken ct);
     Task<CheckoutSource?> SourceAsync(Guid account, Guid? term, Guid[] requested, CancellationToken ct);
-    Task SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
+    /// <summary>
+    /// Writes the order's shops, its frozen trial sources and then its header in the caller's transaction. False
+    /// when <see cref="CheckoutOrderEvidence"/> refuses the quote or a shop or trial source is no longer current;
+    /// the caller must then commit nothing.
+    /// </summary>
+    Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash, Guid replay,
+        CancellationToken ct);
     Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct);
     Task<ReviewSourceShop[]> ReviewShopsAsync(Guid account, Guid order, CancellationToken ct);
     Task<ReviewCancellationWithdrawal[]> WithdrawnRevisionsAsync(Guid account, Guid term, CancellationToken ct);

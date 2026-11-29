@@ -5,10 +5,6 @@
 public.guard_capacity_increase
 public.guard_capacity_quote
 public.guard_capacity_quote_shop
-public.guard_checkout_acceptance
-public.guard_checkout_order
-public.guard_checkout_shop
-public.guard_checkout_trial_source
 public.guard_complimentary_grant_scope
 public.guard_complimentary_grant_shop
 public.guard_coverage_exception
@@ -36,8 +32,6 @@ public.refuse_converted_trial_extension
 public.refuse_notification_evidence_mutation
 public.refuse_provider_audit_mutation
 public.require_capacity_quote_seal
-public.require_checkout_shop_seal
-public.require_checkout_trial_sources
 public.require_complete_complimentary_grant
 public.require_reduction_preview_seal
 public.require_scheduled_reduction_seal
