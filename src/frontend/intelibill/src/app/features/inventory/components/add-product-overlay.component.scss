@@ -1,48 +1,49 @@
 :host {
-  display: block;
-}
-
-.dialog-header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding-right: 1.5rem;
-
-  .eyebrow {
-    margin: 0;
-    color: var(--app-bronze-600);
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  h2 {
-    margin: 0;
-    color: var(--app-brown-900);
-    font-family: var(--app-font-heading);
-    font-size: 1.45rem;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-
-  .subtitle {
-    margin: 0;
-    color: var(--app-brown-700);
-    font-size: 0.9rem;
-    line-height: 1.35;
-  }
+  display: contents;
 }
 
 .product-form {
   display: grid;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
-.editor-grid {
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
+.name-autocomplete {
+  position: relative;
+}
+
+.autocomplete-list {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  max-height: 13rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  box-shadow: var(--ib-shadow-md);
+}
+
+.autocomplete-list__item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-ink);
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.autocomplete-list__item:hover {
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
 }
 
 .suggestion-list {
@@ -52,137 +53,20 @@
 }
 
 .suggestion-chip {
-  border: 1px solid #e7d6c3;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--app-bronze-600);
-  border-radius: var(--app-radius-pill);
-  padding: 0.2rem 0.6rem;
-  font-size: 0.76rem;
-  font-weight: 700;
-  line-height: 1.25;
+  min-height: 1.85rem;
+  border-radius: var(--ib-radius-pill);
+  font-size: 0.78rem;
+}
+
+.product-checkbox {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.15rem;
+  accent-color: var(--ib-primary);
+  flex-shrink: 0;
   cursor: pointer;
-}
-
-.suggestion-chip:hover {
-  border-color: var(--app-amber-600);
-  background: var(--app-sand-50);
-}
-
-.validation-message {
-  color: var(--app-red-700);
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-
-:host ::ng-deep {
-  .product-form-dialog {
-    border: 1px solid var(--app-sand-300);
-    border-radius: 1.2rem;
-    overflow: hidden;
-    background:
-      radial-gradient(circle at top left, rgba(255, 224, 188, 0.35), transparent 34%),
-      linear-gradient(180deg, #fffaf4 0%, #f8efe4 100%);
-    box-shadow: var(--app-shadow-panel);
-  }
-
-  .product-form-dialog .p-dialog-header {
-    padding: 1rem 1.15rem 0.35rem;
-    border-bottom: 0;
-    background: transparent;
-  }
-
-  .product-form-dialog .p-dialog-content {
-    padding: 0.35rem 1.15rem 1rem;
-    background: transparent;
-    overflow-y: auto;
-  }
-
-  .product-form-dialog .p-dialog-footer {
-    padding: 0.35rem 1.15rem 1rem;
-    border-top: 1px solid var(--app-sand-300);
-    background: rgba(255, 252, 248, 0.72);
-  }
-
-  .editor-control,
-  .p-inputtext,
-  .p-textarea,
-  .p-autocomplete-input {
-    width: 100%;
-    min-height: 2.75rem;
-    border-radius: var(--app-radius-md);
-    border-color: #e7d6c3;
-    background: rgba(255, 255, 255, 0.92);
-  }
-
-  .p-textarea {
-    min-height: 5.5rem;
-    padding-top: 0.65rem;
-  }
-
-  .p-autocomplete,
-  .p-inputnumber {
-    width: 100%;
-  }
-
-  .p-inputtext:enabled:focus,
-  .p-textarea:enabled:focus,
-  .p-autocomplete:not(.p-disabled).p-focus .p-autocomplete-input,
-  .p-inputnumber:not(.p-disabled).p-focus .p-inputnumber-input {
-    border-color: var(--app-amber-600);
-    box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.18);
-  }
-
-  app-inventory-barcode-field label > span {
-    color: var(--app-brown-700);
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-
-  app-inventory-barcode-field .barcode-input-group .p-autocomplete {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: 1%;
-  }
-
-  app-inventory-barcode-field .barcode-input-group .p-autocomplete-input,
-  app-inventory-barcode-field .barcode-input-group .p-inputtext {
-    min-height: 2.75rem;
-    border-radius: 0.75rem 0 0 0.75rem;
-    border-color: #e7d6c3;
-  }
-
-  app-inventory-barcode-field .generate-barcode-addon {
-    border-color: #e7d6c3;
-    background: rgba(255, 255, 255, 0.92);
-  }
-
-  app-inventory-barcode-field .generate-barcode-button {
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 640px) {
-  .dialog-actions {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-}
-
-.field-hint {
-  color: #6b7280;
-  font-size: 0.78rem;
 }
 
 .expiry-inheritance-note {
   margin: 0;
-  padding-inline: 0.25rem;
-  color: var(--app-brown-700);
-  line-height: 1.5;
 }

@@ -1,45 +1,40 @@
 <div class="inventory-filter-bar">
-  <div class="mobile-search-bar">
-    <p-iconfield iconPosition="left" class="mobile-search-field">
-      <p-inputicon>
-        <i class="pi pi-search"></i>
-      </p-inputicon>
-      <input
-        pInputText
-        type="text"
-        [value]="searchValue"
-        (input)="onSearchChange($any($event.target).value)"
-        [placeholder]="'inventory.nameOrBarcode' | transloco"
-        class="w-full pr-10"
-      />
-      @if (searchValue) {
-        <p-inputicon iconPosition="right" class="cursor-pointer" (click)="clearSearch()">
-          <i class="pi pi-times text-slate-400 hover:text-slate-600"></i>
-        </p-inputicon>
-      }
-    </p-iconfield>
+  <div class="inventory-search">
+    <svg lucideSearch [size]="16" class="inventory-search__icon" aria-hidden="true" />
+    <input
+      #searchInput
+      type="text"
+      class="ib-input inventory-search__input"
+      [value]="searchValue"
+      (input)="onSearchInput($event)"
+      [placeholder]="'inventory.nameOrBarcode' | transloco"
+    />
+    @if (searchValue) {
+      <button
+        type="button"
+        class="inventory-search__clear"
+        [attr.aria-label]="'common.clear' | transloco"
+        (click)="clearSearch()"
+      >
+        <svg lucideX [size]="15" aria-hidden="true" />
+      </button>
+    } @else {
+      <ib-kbd keys="/" class="inventory-search__kbd" />
+    }
   </div>
 
   <label for="inventory-status-filter" class="sr-only">{{ 'common.status' | transloco }}</label>
   <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <p-select
-    inputId="inventory-status-filter"
-    [options]="statusOptions"
-    optionLabel="label"
-    optionValue="value"
+  <select
+    id="inventory-status-filter"
+    class="ib-select inventory-status-select"
     [ngModel]="statusFilter"
-    (onChange)="onStatusChange($event.value)"
+    (ngModelChange)="onStatusChange($event)"
     [ngModelOptions]="{ standalone: true }"
-    class="w-full"
-    appendTo="body"
+    [attr.aria-label]="'common.status' | transloco"
   >
-    <ng-template #selectedItem let-option>
-      @if (option) {
-        {{ option.label | transloco }}
-      }
-    </ng-template>
-    <ng-template #item let-option>
-      {{ option.label | transloco }}
-    </ng-template>
-  </p-select>
+    @for (option of statusOptions; track option.value) {
+      <option [value]="option.value">{{ option.label | transloco }}</option>
+    }
+  </select>
 </div>

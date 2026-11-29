@@ -3,17 +3,65 @@
 }
 
 .batches-filter-bar {
-  display: grid;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .batches-filter-search {
-  max-width: 24rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 16rem;
+  min-width: min(16rem, 100%);
 }
 
-@media (min-width: 768px) {
-  .batches-filter-bar {
-    grid-template-columns: 1fr auto;
-    align-items: end;
+.batches-filter-search__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.batches-filter-search__input {
+  padding-left: 2.35rem;
+  padding-right: 2.5rem;
+}
+
+.batches-filter-search__kbd {
+  position: absolute;
+  right: 0.65rem;
+  pointer-events: none;
+}
+
+.batches-filter-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 9.5rem;
+}
+
+.filter-clear-btn {
+  min-height: var(--ib-touch-min);
+}
+
+@media (max-width: 640px) {
+  .batches-filter-bar,
+  .batches-filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-item {
+    width: 100%;
   }
 }

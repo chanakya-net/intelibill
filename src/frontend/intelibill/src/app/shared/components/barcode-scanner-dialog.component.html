@@ -1,0 +1,42 @@
+<ib-dialog
+  [open]="visible"
+  [title]="headerKey | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  [showFooter]="false"
+  (closed)="onVisibleChange(false)"
+>
+  <div class="scanner-dialog-content">
+    <p class="scanner-subtitle" tabindex="-1" data-dialog-initial-focus>
+      {{ subtitleKey | transloco }}
+    </p>
+
+    <div class="scanner-preview-shell">
+      <video #scannerVideo class="scanner-video" autoplay muted playsinline></video>
+      <div class="scanner-guides" aria-hidden="true"></div>
+      @if (scannerInitializing()) {
+        <div class="scanner-loading" aria-hidden="true">
+          <span class="ib-spinner scanner-spinner"></span>
+        </div>
+      }
+    </div>
+
+    <p
+      class="scanner-status"
+      [class.scanner-status--error]="!!scannerError()"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      @if (scannerError()) {
+        {{
+          (scannerError() === 'inventory.scannerDetectionError'
+            ? 'inventory.scannerDetectionError'
+            : 'inventory.scannerOpenError') | transloco
+        }}
+      } @else if (scannerInitializing()) {
+        {{ 'inventory.scannerStarting' | transloco }}
+      }
+    </p>
+  </div>
+</ib-dialog>

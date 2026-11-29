@@ -6,7 +6,7 @@ import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
 import { of } from 'rxjs';
-import { ConfirmationService } from 'primeng/api';
+import { IbConfirmService } from '@intelibill/ui';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { InventoryService } from '../services/inventory.service';
@@ -479,8 +479,8 @@ describe('InventoryPageComponent', () => {
   it('prompts to print barcode after add item succeeds', () => {
     const fixture = TestBed.createComponent(InventoryPageComponent);
     const component = fixture.componentInstance;
-    const confirmationService = fixture.debugElement.injector.get(ConfirmationService);
-    const confirmSpy = vi.spyOn(confirmationService, 'confirm');
+    const confirmService = TestBed.inject(IbConfirmService);
+    const confirmSpy = vi.spyOn(confirmService, 'confirm').mockResolvedValue(false);
 
     component.onOpenAddProduct();
     lastAddedItemSignal.set(itemsSignal()[0]);
@@ -491,7 +491,6 @@ describe('InventoryPageComponent', () => {
     expect(confirmSpy).toHaveBeenCalled();
     const call = confirmSpy.mock.calls[0][0];
     expect(call.message).toBe('en.inventory.printBarcode.prompt.message');
-    expect(call.header).toBe('en.inventory.printBarcode.prompt.header');
-    expect(typeof call.accept).toBe('function');
+    expect(call.title).toBe('en.inventory.printBarcode.prompt.header');
   });
 });

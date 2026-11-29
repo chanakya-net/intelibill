@@ -12,10 +12,10 @@
         }}
       </span>
       <button
-        pButton
         type="button"
-        [text]="true"
-        size="small"
+        ibButton
+        variant="ghost"
+        size="sm"
         class="hsn-chip-change"
         (click)="state.onChangeHsnClick()"
       >
@@ -27,39 +27,61 @@
   @if (state.pickerOpen()) {
     @if (state.hsnResult()) {
       <section class="hsn-picker-card">
-        <p class="eyebrow hsn-picker-label">{{ 'hsn.suggestion' | transloco }}</p>
-        <p-autocomplete
-          class="hsn-picker-input"
-          [(ngModel)]="state.pickerHsnCode"
-          [ngModelOptions]="{ standalone: true }"
-          [suggestions]="state.filteredPickerHsnOptions()"
-          [dropdown]="true"
-          (completeMethod)="state.filterPickerHsn($event)"
-          appendTo="body"
-        ></p-autocomplete>
-        <p-autocomplete
-          class="hsn-picker-input"
-          [(ngModel)]="state.pickerTaxRate"
-          [ngModelOptions]="{ standalone: true }"
-          [suggestions]="state.filteredPickerTaxOptions()"
-          [dropdown]="true"
-          (completeMethod)="state.filterPickerTax($event)"
-          appendTo="body"
-        ></p-autocomplete>
+        <p class="ib-eyebrow hsn-picker-label">{{ 'hsn.suggestion' | transloco }}</p>
+
+        <div class="hsn-picker-input">
+          <input
+            type="text"
+            class="ib-input"
+            list="batch-hsn-options"
+            [(ngModel)]="state.pickerHsnCode"
+            [ngModelOptions]="{ standalone: true }"
+            [placeholder]="'hsn.hsnCode' | transloco"
+            (input)="onHsnInput($event)"
+          />
+          <datalist id="batch-hsn-options">
+            @for (option of state.pickerHsnOptions(); track option) {
+              <option [value]="option"></option>
+            }
+          </datalist>
+        </div>
+
+        <div class="hsn-picker-input">
+          <input
+            type="text"
+            class="ib-input"
+            list="batch-tax-options"
+            [(ngModel)]="state.pickerTaxRate"
+            [ngModelOptions]="{ standalone: true }"
+            [placeholder]="'inventory.taxRatePercent' | transloco"
+            (input)="onTaxInput($event)"
+          />
+          <datalist id="batch-tax-options">
+            @for (option of state.pickerTaxOptions(); track option) {
+              <option [value]="option"></option>
+            }
+          </datalist>
+        </div>
+
         <button
-          pButton
           type="button"
-          [label]="'hsn.apply' | transloco"
+          ibButton
+          variant="primary"
+          size="sm"
           [disabled]="!state.pickerHsnCode || !state.pickerTaxRate"
           (click)="state.applyHsnSelection(state.pickerHsnCode!, state.pickerTaxRate!)"
-        ></button>
+        >
+          {{ 'hsn.apply' | transloco }}
+        </button>
         <button
-          pButton
           type="button"
-          severity="secondary"
-          [label]="'common.cancel' | transloco"
+          ibButton
+          variant="outline"
+          size="sm"
           (click)="state.dismissPicker()"
-        ></button>
+        >
+          {{ 'common.cancel' | transloco }}
+        </button>
       </section>
     }
   }

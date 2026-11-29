@@ -1,9 +1,16 @@
-import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { LucideMinus, LucidePlus, LucidePrinter } from '@lucide/angular';
+
 import type { BarcodeLabelPrintRequest } from '../services/inventory.models';
 
 export interface BarcodeLabelPrintCandidate {
@@ -23,9 +30,19 @@ export const BARCODE_LABEL_MAX_TOTAL_QUANTITY = 500;
 @Component({
   selector: 'app-barcode-label-print-dialog',
   standalone: true,
-  imports: [FormsModule, InputNumberModule, DialogModule, ButtonModule, TranslocoPipe],
+  imports: [
+    FormsModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideMinus,
+    LucidePlus,
+    LucidePrinter,
+    TranslocoPipe,
+  ],
   templateUrl: './barcode-label-print-dialog.component.html',
   styleUrl: './barcode-label-print-dialog.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarcodeLabelPrintDialogComponent {
   @Input() visible = false;
@@ -34,10 +51,13 @@ export class BarcodeLabelPrintDialogComponent {
 
   @Input()
   set items(value: readonly BarcodeLabelPrintCandidate[]) {
-    this.rows.set((value ?? []).map((item) => ({
-      ...item,
-      quantity: Number.isInteger(item.quantity) && (item.quantity ?? 0) > 0 ? Number(item.quantity) : 1,
-    })));
+    this.rows.set(
+      (value ?? []).map((item) => ({
+        ...item,
+        quantity:
+          Number.isInteger(item.quantity) && (item.quantity ?? 0) > 0 ? Number(item.quantity) : 1,
+      })),
+    );
   }
 
   @Output() readonly visibleChange = new EventEmitter<boolean>();
@@ -64,15 +84,21 @@ export class BarcodeLabelPrintDialogComponent {
     this.onVisibleChange(false);
   }
 
+  stepQuantity(index: number, delta: number): void {
+    const current = this.rows()[index]?.quantity ?? 1;
+    const next = Math.max(1, (Number.isFinite(current) ? current : 1) + delta);
+    this.onQuantityChange(index, next);
+  }
+
   onQuantityChange(index: number, value: number | null | undefined): void {
     const normalizedValue = Number(value ?? NaN);
     const nextQuantity = Number.isFinite(normalizedValue) ? normalizedValue : NaN;
 
-    this.rows.update((currentRows) => {
-      return currentRows.map((row, rowIndex) =>
+    this.rows.update((currentRows) =>
+      currentRows.map((row, rowIndex) =>
         rowIndex === index ? { ...row, quantity: nextQuantity } : row,
-      );
-    });
+      ),
+    );
 
     this.syncValidation();
   }

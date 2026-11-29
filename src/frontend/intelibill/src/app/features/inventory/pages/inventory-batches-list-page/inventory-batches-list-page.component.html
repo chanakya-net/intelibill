@@ -1,62 +1,91 @@
-<p-toast></p-toast>
-
 <section class="batches-page">
-  <header class="batches-header">
-    <div>
-      <p class="eyebrow">{{ 'inventory.directory' | transloco }}</p>
-      <h1>{{ 'inventory.batchListTitle' | transloco }}</h1>
-      <p class="subtitle">{{ 'inventory.batchListSubtitle' | transloco }}</p>
-    </div>
+  <ib-page-header
+    [eyebrow]="'inventory.directory' | transloco"
+    [title]="'inventory.batchListTitle' | transloco"
+    [subtitle]="'inventory.batchListSubtitle' | transloco"
+  >
+    <div ibHeaderActions class="header-actions">
+      <button
+        ibButton
+        type="button"
+        variant="outline"
+        [disabled]="loading()"
+        (click)="loadBatches()"
+      >
+        <svg lucideRefreshCw [size]="16" aria-hidden="true" />
+        {{ 'sales.offlineReconciliation.refresh' | transloco }}
+        <ib-kbd [keys]="['R']" />
+      </button>
 
-    <button
-      pButton
-      type="button"
-      icon="pi pi-print"
-      [label]="'inventory.printSelectedLabels' | transloco"
-      (click)="onPrintSelectedBatches()"
-      [disabled]="printableCandidates().length === 0"
-    ></button>
-  </header>
+      <button
+        ibButton
+        type="button"
+        variant="primary"
+        (click)="onPrintSelectedBatches()"
+        [disabled]="printableCandidates().length === 0"
+      >
+        <svg lucidePrinter [size]="16" aria-hidden="true" />
+        {{ 'inventory.printSelectedLabels' | transloco }}
+      </button>
+    </div>
+  </ib-page-header>
 
   @if (canCorrectReceiptCost()) {
     @for (draft of pendingCostCorrections(); track draft.targetId) {
-      <div class="batches-panel" data-testid="receipt-cost-recovery">
-        <p role="status">{{ 'inventory.receiptCostPending' | transloco }}
-          @if (costRecoveryBatchNumber(draft); as batchNumber) { <strong>{{ batchNumber }}</strong> }
+      <div class="recovery-banner" data-testid="receipt-cost-recovery">
+        <p role="status">
+          {{ 'inventory.receiptCostPending' | transloco }}
+          @if (costRecoveryBatchNumber(draft); as batchNumber) {
+            <strong>{{ batchNumber }}</strong>
+          }
         </p>
-        <button pButton type="button"
-          [label]="'inventory.receiptCostCheckOutcome' | transloco"
+        <button
+          ibButton
+          type="button"
+          variant="primary"
+          size="sm"
           [disabled]="isCostCorrectionSaving()"
-          (click)="onRecoverCostCorrection(draft)"></button>
+          (click)="onRecoverCostCorrection(draft)"
+        >
+          {{ 'inventory.receiptCostCheckOutcome' | transloco }}
+        </button>
       </div>
     }
   }
 
   @if (costSecurityHidden()) {
-    <p role="alert">{{ 'billing.status.suspension.enforcedSecurity' | transloco }}</p>
+    <ib-error-banner [message]="'billing.status.suspension.enforcedSecurity' | transloco" />
   } @else {
-    <div class="batches-panel">
-      <app-batches-filter-bar [filters]="batchFilters()" (filtersChange)="onFiltersChange($event)" />
-
-      @if (loading()) {
-        <div class="batches-table-loading" role="status" aria-live="polite">
-          {{ 'common.loading' | transloco }}
-        </div>
-      } @else if (loadError()) {
-        <div class="batches-error" role="alert">
-          {{ 'inventory.loadBatchesError' | transloco }}
-        </div>
-      } @else {
-        <app-batches-table
-          [batches]="filteredBatches()"
-          [selectedBatchIds]="selectedBatchIds()"
-          [canCorrectReceiptCost]="canCorrectReceiptCost()"
-          (batchClicked)="onBatchTableSelect($event)"
-          (batchAction)="onBatchTableAction($event)"
-          (selectionChange)="onBatchSelectionChange($event)"
+    <ib-card>
+      <div class="batches-panel-body">
+        <app-batches-filter-bar
+          [filters]="batchFilters()"
+          (filtersChange)="onFiltersChange($event)"
         />
-      }
-    </div>
+
+        @if (loading()) {
+          <div class="batches-table-loading" role="status" aria-live="polite">
+            <span class="ib-spinner" aria-hidden="true"></span>
+            <span>{{ 'common.loading' | transloco }}</span>
+          </div>
+        } @else if (loadError()) {
+          <ib-error-banner
+            [message]="'inventory.loadBatchesError' | transloco"
+            [retryLabel]="'sales.offlineReconciliation.refresh' | transloco"
+            (retry)="loadBatches()"
+          />
+        } @else {
+          <app-batches-table
+            [batches]="filteredBatches()"
+            [selectedBatchIds]="selectedBatchIds()"
+            [canCorrectReceiptCost]="canCorrectReceiptCost()"
+            (batchClicked)="onBatchTableSelect($event)"
+            (batchAction)="onBatchTableAction($event)"
+            (selectionChange)="onBatchSelectionChange($event)"
+          />
+        }
+      </div>
+    </ib-card>
   }
 </section>
 
@@ -68,144 +97,127 @@
   (printRequested)="onBarcodeLabelPrintRequested($event)"
 />
 
-<p-dialog
-  [header]="'inventory.editPricesAndDetails' | transloco"
-  [(visible)]="isEditDialogOpen"
-  [modal]="true"
-  styleClass="editor-dialog batch-price-dialog"
-  [style]="{ width: 'min(640px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
+<ib-dialog
+  [open]="isEditDialogOpen()"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.editPricesAndDetails' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="md"
+  [dismissible]="!isSaving()"
+  (closed)="isEditDialogOpen.set(false)"
 >
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="editor-dialog-header ib-editor-dialog-header">
-      <p class="ib-editor-dialog-header__eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'inventory.editPricesAndDetails' | transloco }}</h2>
-      <p class="ib-editor-dialog-header__subtitle" data-testid="edit-prices-hint">
-        {{ 'inventory.editPricesHint' | transloco }}
-      </p>
-    </div>
-  </ng-template>
-
   <form
     id="editor-dialog-form"
     [formGroup]="editForm"
-    class="editor-dialog-form ib-editor-dialog-form"
+    class="editor-dialog-form"
     (ngSubmit)="onSaveEdit()"
   >
-    <div class="editor-dialog-summary ib-editor-dialog-summary">
-      <span class="editor-dialog-summary__label ib-editor-dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+    <p class="dialog-hint" data-testid="edit-prices-hint">
+      {{ 'inventory.editPricesHint' | transloco }}
+    </p>
+
+    <div class="dialog-summary">
+      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
       <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="editor-dialog-summary__name ib-editor-dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
     </div>
 
-    <section class="editor-dialog-section ib-editor-dialog-section">
-      <div class="editor-dialog-grid ib-editor-dialog-grid">
-        <div class="editor-dialog-field ib-editor-dialog-field">
+    <section class="ib-form-section">
+      <div class="ib-form-grid">
+        <div class="ib-field">
           <label for="editMrp">{{ 'inventory.mrp' | transloco }}</label>
-          <p-inputgroup [pt]="currencyGroupPt">
-            <p-inputgroup-addon [pt]="currencyAddonPt">{{
-              'common.currencySymbol' | transloco
-            }}</p-inputgroup-addon>
-            <p-inputNumber
-              inputId="editMrp"
+          <div class="currency-field">
+            <span class="currency-field__prefix">{{ 'common.currencySymbol' | transloco }}</span>
+            <input
+              id="editMrp"
+              type="number"
+              class="ib-input currency-field__input"
               formControlName="mrp"
-              [min]="0"
-              mode="decimal"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-              [pt]="currencyInputPt"
+              min="0"
+              step="0.01"
             />
-          </p-inputgroup>
+          </div>
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label id="editSalesPriceLabel" for="editSalesPrice">{{
-            'inventory.salesPrice' | transloco
-          }}</label>
-          <p-inputgroup [pt]="currencyGroupPt">
-            <p-inputgroup-addon [pt]="currencyAddonPt">{{
-              'common.currencySymbol' | transloco
-            }}</p-inputgroup-addon>
-            <p-inputNumber
-              inputId="editSalesPrice"
+
+        <div class="ib-field">
+          <label id="editSalesPriceLabel" for="editSalesPrice">
+            {{ 'inventory.salesPrice' | transloco }}
+          </label>
+          <div class="currency-field">
+            <span class="currency-field__prefix">{{ 'common.currencySymbol' | transloco }}</span>
+            <input
+              id="editSalesPrice"
+              type="number"
+              class="ib-input currency-field__input"
               formControlName="salesPrice"
-              [min]="0"
-              mode="decimal"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-              [pt]="currencyInputPt"
+              min="0"
+              step="0.01"
             />
-          </p-inputgroup>
+          </div>
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
+
+        <div class="ib-field">
           <label for="editTaxRate">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <p-inputNumber
-            inputId="editTaxRate"
+          <input
+            id="editTaxRate"
+            type="number"
+            class="ib-input"
             formControlName="taxRatePercent"
-            [min]="0"
-            [max]="100"
-            [fluid]="true"
-            suffix="%"
+            min="0"
+            max="100"
+            step="0.01"
           />
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label id="editSalesTaxModeLabel" for="editSalesTaxMode">{{
-            'inventory.salesTaxMode' | transloco
-          }}</label>
-          <p-select
-            inputId="editSalesTaxMode"
-            formControlName="taxIncluded"
-            [options]="taxModeOptions()"
-            optionLabel="labelKey"
-            optionValue="value"
-            ariaLabelledBy="editSalesTaxModeLabel"
-            [fluid]="true"
-          >
-            <ng-template pTemplate="selectedItem" let-option>{{
-              option?.labelKey | transloco
-            }}</ng-template>
-            <ng-template pTemplate="item" let-option>{{ option.labelKey | transloco }}</ng-template>
-          </p-select>
+
+        <div class="ib-field">
+          <label id="editSalesTaxModeLabel" for="editSalesTaxMode">
+            {{ 'inventory.salesTaxMode' | transloco }}
+          </label>
+          <select id="editSalesTaxMode" class="ib-select" formControlName="taxIncluded">
+            @for (option of taxModeOptions(); track option.value) {
+              <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+            }
+          </select>
         </div>
       </div>
     </section>
 
-    <section class="editor-dialog-section ib-editor-dialog-section">
-      <div class="editor-dialog-field ib-editor-dialog-field">
+    <section class="ib-form-section">
+      <div class="ib-field">
         <label for="editBatchNumber">{{ 'inventory.batchNumber' | transloco }}</label>
-        <input id="editBatchNumber" pInputText formControlName="batchNumber" />
+        <input id="editBatchNumber" type="text" class="ib-input" formControlName="batchNumber" />
       </div>
-      <div class="editor-dialog-grid ib-editor-dialog-grid">
-        <div class="editor-dialog-field ib-editor-dialog-field">
+
+      <div class="ib-form-grid">
+        <div class="ib-field">
           <label for="editExpiryDate">{{ 'inventory.expiryDate' | transloco }}</label>
-          <p-datepicker
-            inputId="editExpiryDate"
-            formControlName="expiryDate"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            [showButtonBar]="true"
-            appendTo="body"
-            [fluid]="true"
+          <input
+            id="editExpiryDate"
+            type="date"
+            class="ib-input"
+            [value]="formatDateInput(editForm.controls.expiryDate.value)"
+            (input)="onEditDateInput('expiryDate', $any($event.target).value)"
           />
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
+
+        <div class="ib-field">
           <label for="editManufacturingDate">{{ 'inventory.manufacturingDate' | transloco }}</label>
-          <p-datepicker
-            inputId="editManufacturingDate"
-            formControlName="manufacturingDate"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            [showButtonBar]="true"
-            appendTo="body"
-            [fluid]="true"
+          <input
+            id="editManufacturingDate"
+            type="date"
+            class="ib-input"
+            [value]="formatDateInput(editForm.controls.manufacturingDate.value)"
+            (input)="onEditDateInput('manufacturingDate', $any($event.target).value)"
           />
         </div>
       </div>
-      <div class="editor-dialog-field ib-editor-dialog-field">
+
+      <div class="ib-field">
         <label for="editReason">{{ 'inventory.priceEditReason' | transloco }}</label>
         <input
           id="editReason"
-          pInputText
+          type="text"
+          class="ib-input"
           formControlName="reason"
           [placeholder]="'inventory.priceEditReasonPlaceholder' | transloco"
         />
@@ -213,114 +225,104 @@
     </section>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-dialog-actions ib-editor-dialog-actions">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        [label]="'common.cancel' | transloco"
-        [disabled]="isSaving()"
-        (click)="isEditDialogOpen.set(false)"
-      ></button>
-      <button
-        pButton
-        type="submit"
-        form="editor-dialog-form"
-        icon="pi pi-check"
-        [label]="'common.save' | transloco"
-        [loading]="isSaving()"
-        [disabled]="editForm.invalid || isSaving()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <div ibDialogFooter class="dialog-actions">
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      [disabled]="isSaving()"
+      (click)="isEditDialogOpen.set(false)"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      type="submit"
+      form="editor-dialog-form"
+      variant="primary"
+      [loading]="isSaving()"
+      [disabled]="editForm.invalid || isSaving()"
+    >
+      <svg lucideCheck [size]="16" aria-hidden="true" />
+      {{ 'common.save' | transloco }}
+    </button>
+  </div>
+</ib-dialog>
 
-<p-dialog
-  [header]="'inventory.adjustBatch' | transloco"
-  [(visible)]="isAdjustmentDialogOpen"
-  [modal]="true"
-  styleClass="editor-dialog"
-  [style]="{ width: 'min(560px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
+<ib-dialog
+  [open]="isAdjustmentDialogOpen()"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.adjustBatch' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="md"
+  [dismissible]="!isAdjustmentSaving()"
+  (closed)="isAdjustmentDialogOpen.set(false)"
 >
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="editor-dialog-header ib-editor-dialog-header">
-      <p class="ib-editor-dialog-header__eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'inventory.adjustBatch' | transloco }}</h2>
-    </div>
-  </ng-template>
-
   <form
-    [formGroup]="adjustmentForm"
-    class="editor-dialog-form ib-editor-dialog-form"
     id="batch-adjustment-form"
+    [formGroup]="adjustmentForm"
+    class="editor-dialog-form"
     (ngSubmit)="onSaveAdjustment()"
   >
-    <div class="editor-dialog-summary ib-editor-dialog-summary">
-      <span class="editor-dialog-summary__label ib-editor-dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+    <div class="dialog-summary">
+      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
       <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="editor-dialog-summary__name ib-editor-dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
     </div>
-    <section class="editor-dialog-section ib-editor-dialog-section">
-      <div class="editor-dialog-grid ib-editor-dialog-grid">
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label>{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
-          <p-select
-            formControlName="direction"
-            [options]="directionOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [fluid]="true"
-          ></p-select>
+
+    <section class="ib-form-section">
+      <div class="ib-form-grid">
+        <div class="ib-field">
+          <label for="batch-adj-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
+          <select id="batch-adj-direction" class="ib-select" formControlName="direction">
+            @for (option of directionOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label>{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
-          <p-select
-            formControlName="reason"
-            [options]="adjustmentReasonOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [fluid]="true"
-          ></p-select>
+
+        <div class="ib-field">
+          <label for="batch-adj-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
+          <select id="batch-adj-reason" class="ib-select" formControlName="reason">
+            @for (option of adjustmentReasonOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
         </div>
       </div>
 
-      <div class="editor-dialog-grid ib-editor-dialog-grid">
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label>{{ 'inventory.quantity' | transloco }}</label>
-          <p-inputNumber
+      <div class="ib-form-grid">
+        <div class="ib-field">
+          <label for="batch-adj-quantity">{{ 'inventory.quantity' | transloco }}</label>
+          <input
+            id="batch-adj-quantity"
+            type="number"
+            class="ib-input"
             formControlName="quantity"
-            [min]="0.001"
-            mode="decimal"
-            [maxFractionDigits]="3"
-            [fluid]="true"
-          ></p-inputNumber>
+            min="0.001"
+            step="any"
+          />
           @if (adjustmentQuantityError(); as precision) {
-            <small class="text-red-600" role="alert" data-testid="adjustment-quantity-precision">{{
-              precision.key | transloco: precision.params
-            }}</small>
+            <small class="field-error" role="alert" data-testid="adjustment-quantity-precision">
+              {{ precision.key | transloco: precision.params }}
+            </small>
           }
         </div>
-        <div class="editor-dialog-field ib-editor-dialog-field">
-          <label>{{ 'inventory.performedAt' | transloco }}</label>
-          <p-datepicker
-            formControlName="performedAt"
-            dateFormat="dd/mm/yy"
-            [showTime]="true"
-            hourFormat="24"
-            [showIcon]="true"
-            [showButtonBar]="true"
-            appendTo="body"
-            [fluid]="true"
-          ></p-datepicker>
+
+        <div class="ib-field">
+          <label for="batch-adj-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
+          <input
+            id="batch-adj-performed-at"
+            type="datetime-local"
+            class="ib-input"
+            [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
+            (input)="onAdjustmentPerformedAtInput($any($event.target).value)"
+          />
         </div>
       </div>
 
       @if (adjustmentPreview(); as preview) {
-        <div class="editor-dialog-preview ib-editor-dialog-preview">
+        <div class="dialog-preview">
           <div>
             <span>{{ 'inventory.currentBatchQuantity' | transloco }}</span>
             <strong>{{ preview.batchQuantityBefore | number: '1.0-2' }}</strong>
@@ -332,15 +334,14 @@
           <div>
             <span>{{ 'inventory.unitCost' | transloco }}</span>
             <strong>
-              {{ 'common.currencySymbol' | transloco }}
-              {{ preview.unitCost | number: '1.2-2' }}
+              {{ 'common.currencySymbol' | transloco }} {{ preview.unitCost | number: '1.2-2' }}
             </strong>
           </div>
           <div>
             <span>{{ 'inventory.costImpact' | transloco }}</span>
             <strong
-              [class.text-red-600]="preview.costImpact < 0"
-              [class.text-green-700]="preview.costImpact > 0"
+              [class.tone-danger]="preview.costImpact < 0"
+              [class.tone-success]="preview.costImpact > 0"
             >
               {{ 'common.currencySymbol' | transloco }} {{ preview.costImpact | number: '1.2-2' }}
             </strong>
@@ -348,10 +349,11 @@
         </div>
       }
 
-      <div class="editor-dialog-field ib-editor-dialog-field">
-        <label>{{ 'inventory.notes' | transloco }}</label>
+      <div class="ib-field">
+        <label for="batch-adj-notes">{{ 'inventory.notes' | transloco }}</label>
         <textarea
-          pTextarea
+          id="batch-adj-notes"
+          class="ib-textarea"
           formControlName="notes"
           rows="3"
           [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
@@ -360,78 +362,72 @@
     </section>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-dialog-actions ib-editor-dialog-actions">
-      <button
-        pButton
-        type="button"
-        [label]="'common.cancel' | transloco"
-        severity="secondary"
-        [outlined]="true"
-        [disabled]="isAdjustmentSaving()"
-        (click)="isAdjustmentDialogOpen.set(false)"
-      ></button>
-      <button
-        pButton
-        type="submit"
-        form="batch-adjustment-form"
-        icon="pi pi-check"
-        [label]="'inventory.submitAdjustment' | transloco"
-        [loading]="isAdjustmentSaving()"
-        [disabled]="adjustmentForm.invalid || isAdjustmentSaving()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <div ibDialogFooter class="dialog-actions">
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      [disabled]="isAdjustmentSaving()"
+      (click)="isAdjustmentDialogOpen.set(false)"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      type="submit"
+      form="batch-adjustment-form"
+      variant="primary"
+      [loading]="isAdjustmentSaving()"
+      [disabled]="adjustmentForm.invalid || isAdjustmentSaving()"
+    >
+      <svg lucideCheck [size]="16" aria-hidden="true" />
+      {{ 'inventory.submitAdjustment' | transloco }}
+    </button>
+  </div>
+</ib-dialog>
 
-<p-dialog
-  [header]="'inventory.countStock' | transloco"
-  [(visible)]="isCountDialogOpen"
-  [modal]="true"
-  styleClass="editor-dialog"
-  [style]="{ width: 'min(520px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
+<ib-dialog
+  [open]="isCountDialogOpen()"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.countStock' | transloco"
+  [subtitle]="'inventory.countHint' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="sm"
+  [dismissible]="!isCountSaving()"
+  (closed)="isCountDialogOpen.set(false)"
 >
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="editor-dialog-header ib-editor-dialog-header">
-      <p class="ib-editor-dialog-header__eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'inventory.countStock' | transloco }}</h2>
-      <p class="ib-editor-dialog-header__subtitle">{{ 'inventory.countHint' | transloco }}</p>
-    </div>
-  </ng-template>
-
   <form
-    [formGroup]="countForm"
-    class="editor-dialog-form ib-editor-dialog-form"
     id="batch-count-form"
+    [formGroup]="countForm"
+    class="editor-dialog-form"
     (ngSubmit)="onSaveCount()"
   >
-    <div class="editor-dialog-summary ib-editor-dialog-summary">
-      <span class="editor-dialog-summary__label ib-editor-dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+    <div class="dialog-summary">
+      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
       <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="editor-dialog-summary__name ib-editor-dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
     </div>
-    <section class="editor-dialog-section ib-editor-dialog-section">
-      <div class="editor-dialog-field ib-editor-dialog-field">
+
+    <section class="ib-form-section">
+      <div class="ib-field">
         <label for="countedQuantity">{{ 'inventory.countedQuantity' | transloco }}</label>
-        <p-inputNumber
-          inputId="countedQuantity"
+        <input
+          id="countedQuantity"
+          type="number"
+          class="ib-input"
           formControlName="countedQuantity"
-          [min]="0"
-          mode="decimal"
-          [maxFractionDigits]="3"
-          [fluid]="true"
-        ></p-inputNumber>
+          min="0"
+          step="any"
+        />
         @if (countQuantityError(); as precision) {
-          <small class="text-red-600" role="alert" data-testid="count-quantity-precision">{{
-            precision.key | transloco: precision.params
-          }}</small>
+          <small class="field-error" role="alert" data-testid="count-quantity-precision">
+            {{ precision.key | transloco: precision.params }}
+          </small>
         }
       </div>
 
       @if (countPreview(); as preview) {
-        <div class="editor-dialog-preview ib-editor-dialog-preview">
+        <div class="dialog-preview">
           <div>
             <span>{{ 'inventory.countSystemQuantity' | transloco }}</span>
             <strong>{{ preview.systemQuantity | number: '1.0-3' }}</strong>
@@ -439,8 +435,8 @@
           <div>
             <span>{{ 'inventory.countDifference' | transloco }}</span>
             <strong
-              [class.text-red-600]="preview.difference < 0"
-              [class.text-green-700]="preview.difference > 0"
+              [class.tone-danger]="preview.difference < 0"
+              [class.tone-success]="preview.difference > 0"
             >
               {{ preview.difference > 0 ? '+' : '' }}{{ preview.difference | number: '1.0-3' }}
             </strong>
@@ -448,11 +444,11 @@
         </div>
       }
 
-      <div class="editor-dialog-field ib-editor-dialog-field">
+      <div class="ib-field">
         <label for="countReason">{{ 'inventory.countReason' | transloco }}</label>
         <textarea
           id="countReason"
-          pTextarea
+          class="ib-textarea"
           formControlName="reason"
           rows="3"
           [placeholder]="'inventory.countReasonPlaceholder' | transloco"
@@ -461,75 +457,66 @@
     </section>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-dialog-actions ib-editor-dialog-actions">
-      <button
-        pButton
-        type="button"
-        [label]="'common.cancel' | transloco"
-        severity="secondary"
-        [outlined]="true"
-        [disabled]="isCountSaving()"
-        (click)="isCountDialogOpen.set(false)"
-      ></button>
-      <button
-        pButton
-        type="submit"
-        form="batch-count-form"
-        icon="pi pi-check"
-        [label]="'inventory.submitCount' | transloco"
-        [loading]="isCountSaving()"
-        [disabled]="countForm.invalid || isCountSaving()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <div ibDialogFooter class="dialog-actions">
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      [disabled]="isCountSaving()"
+      (click)="isCountDialogOpen.set(false)"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      type="submit"
+      form="batch-count-form"
+      variant="primary"
+      [loading]="isCountSaving()"
+      [disabled]="countForm.invalid || isCountSaving()"
+    >
+      <svg lucideCheck [size]="16" aria-hidden="true" />
+      {{ 'inventory.submitCount' | transloco }}
+    </button>
+  </div>
+</ib-dialog>
 
-<p-dialog
-  [header]="'inventory.correctReceiptCost' | transloco"
-  [(visible)]="isCostCorrectionDialogOpen"
-  [closable]="!isCostCorrectionSaving()"
-  [closeOnEscape]="!isCostCorrectionSaving()"
-  [modal]="true"
-  styleClass="editor-dialog"
-  [style]="{ width: 'min(520px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
+<ib-dialog
+  [open]="isCostCorrectionDialogOpen()"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.correctReceiptCost' | transloco"
+  [subtitle]="costCorrectionBlocked() ? '' : ('inventory.receiptCostHint' | transloco)"
+  [closeLabel]="'common.close' | transloco"
+  size="sm"
+  [dismissible]="!isCostCorrectionSaving()"
+  (closed)="isCostCorrectionDialogOpen.set(false)"
 >
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="editor-dialog-header ib-editor-dialog-header">
-      <p class="ib-editor-dialog-header__eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'inventory.correctReceiptCost' | transloco }}</h2>
-      @if (!costCorrectionBlocked()) {
-        <p class="ib-editor-dialog-header__subtitle">{{ 'inventory.receiptCostHint' | transloco }}</p>
-      }
-    </div>
-  </ng-template>
-
   <form
-    [formGroup]="costCorrectionForm"
-    class="editor-dialog-form ib-editor-dialog-form"
     id="receipt-cost-form"
+    [formGroup]="costCorrectionForm"
+    class="editor-dialog-form"
     (ngSubmit)="onSaveCostCorrection()"
   >
-    <div class="editor-dialog-summary ib-editor-dialog-summary">
-      <span class="editor-dialog-summary__label ib-editor-dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+    <div class="dialog-summary">
+      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
       <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="editor-dialog-summary__name ib-editor-dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
     </div>
-    <section class="editor-dialog-section ib-editor-dialog-section">
+
+    <section class="ib-form-section">
       @if (costAccessNotice(); as accessNotice) {
-        <p class="text-sm m-0" role="status">{{ accessNotice | transloco }}</p>
+        <p class="dialog-notice" role="status">{{ accessNotice | transloco }}</p>
       }
+
       @if (selectedCostDraft()) {
-        <p role="status">{{ 'inventory.receiptCostPending' | transloco }}</p>
+        <p class="dialog-notice" role="status">{{ 'inventory.receiptCostPending' | transloco }}</p>
       } @else if (costCorrectionBlocked()) {
-        <p class="text-sm text-slate-600 m-0" role="alert" data-testid="receipt-cost-unresolved">
+        <p class="dialog-notice" role="alert" data-testid="receipt-cost-unresolved">
           {{ 'inventory.receiptCostUnresolved' | transloco }}
         </p>
       } @else {
         @if (costCorrectionPreview(); as preview) {
-          <div class="editor-dialog-preview ib-editor-dialog-preview">
+          <div class="dialog-preview">
             <div>
               <span>{{ 'inventory.receiptOriginalTotal' | transloco }}</span>
               <strong>
@@ -547,33 +534,29 @@
           </div>
         }
 
-        <div class="editor-dialog-field ib-editor-dialog-field">
+        <div class="ib-field">
           <label for="revisedTotalCost">{{ 'inventory.receiptRevisedTotal' | transloco }}</label>
-          <p-inputgroup [pt]="currencyGroupPt">
-            <p-inputgroup-addon [pt]="currencyAddonPt">
-              {{ 'common.currencySymbol' | transloco }}
-            </p-inputgroup-addon>
-            <p-inputNumber
-              inputId="revisedTotalCost"
+          <div class="currency-field">
+            <span class="currency-field__prefix">{{ 'common.currencySymbol' | transloco }}</span>
+            <input
+              id="revisedTotalCost"
+              type="number"
+              class="ib-input currency-field__input"
               formControlName="revisedTotalCost"
-              [min]="0"
-              [max]="99999999.99"
-              mode="decimal"
-              [minFractionDigits]="2"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-              [pt]="currencyInputPt"
-            ></p-inputNumber>
-          </p-inputgroup>
+              min="0"
+              max="99999999.99"
+              step="0.01"
+            />
+          </div>
         </div>
 
         @if (costCorrectionPreview(); as preview) {
           @if (preview.delta !== null) {
             <p
-              class="text-sm font-semibold m-0"
+              class="cost-delta"
               data-testid="receipt-cost-delta"
-              [class.text-red-600]="preview.delta > 0"
-              [class.text-green-700]="preview.delta < 0"
+              [class.tone-danger]="preview.delta > 0"
+              [class.tone-success]="preview.delta < 0"
             >
               {{
                 (preview.delta === 0
@@ -585,11 +568,11 @@
           }
         }
 
-        <div class="editor-dialog-field ib-editor-dialog-field">
+        <div class="ib-field">
           <label for="receiptCostReason">{{ 'inventory.receiptCostReason' | transloco }}</label>
           <textarea
             id="receiptCostReason"
-            pTextarea
+            class="ib-textarea"
             formControlName="reason"
             rows="3"
             maxlength="500"
@@ -600,37 +583,42 @@
     </section>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="editor-dialog-actions ib-editor-dialog-actions">
+  <div ibDialogFooter class="dialog-actions">
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      [disabled]="isCostCorrectionSaving()"
+      (click)="isCostCorrectionDialogOpen.set(false)"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    @if (selectedCostDraft(); as draft) {
       <button
-        pButton
+        ibButton
         type="button"
-        [label]="'common.cancel' | transloco"
-        severity="secondary"
-        [outlined]="true"
+        variant="primary"
         [disabled]="isCostCorrectionSaving()"
-        (click)="isCostCorrectionDialogOpen.set(false)"
-      ></button>
-      @if (selectedCostDraft(); as draft) {
-        <button pButton type="button"
-          [label]="'inventory.receiptCostCheckOutcome' | transloco"
-          [disabled]="isCostCorrectionSaving()"
-          (click)="onRecoverCostCorrection(draft)"></button>
-      } @else if (!costCorrectionBlocked()) {
-        <button
-          pButton
-          type="submit"
-          form="receipt-cost-form"
-          icon="pi pi-check"
-          [label]="'inventory.submitReceiptCostCorrection' | transloco"
-          [loading]="isCostCorrectionSaving()"
-          [disabled]="
-            costCorrectionForm.invalid ||
-            isCostCorrectionSaving() ||
-            costCorrectionPreview()?.delta === 0
-          "
-        ></button>
-      }
-    </div>
-  </ng-template>
-</p-dialog>
+        (click)="onRecoverCostCorrection(draft)"
+      >
+        {{ 'inventory.receiptCostCheckOutcome' | transloco }}
+      </button>
+    } @else if (!costCorrectionBlocked()) {
+      <button
+        ibButton
+        type="submit"
+        form="receipt-cost-form"
+        variant="primary"
+        [loading]="isCostCorrectionSaving()"
+        [disabled]="
+          costCorrectionForm.invalid ||
+          isCostCorrectionSaving() ||
+          costCorrectionPreview()?.delta === 0
+        "
+      >
+        <svg lucideCheck [size]="16" aria-hidden="true" />
+        {{ 'inventory.submitReceiptCostCorrection' | transloco }}
+      </button>
+    }
+  </div>
+</ib-dialog>

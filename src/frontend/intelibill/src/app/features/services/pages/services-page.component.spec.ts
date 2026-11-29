@@ -108,10 +108,11 @@ describe('ServicesPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const selectedLabel = fixture.nativeElement.querySelector('.p-select-label') as HTMLElement | null;
+    const select = fixture.nativeElement.querySelector('#services-status-filter') as HTMLSelectElement | null;
+    const selectedLabel = select?.options[select.selectedIndex]?.textContent?.trim();
 
-    expect(selectedLabel?.textContent?.trim()).toBe('All');
-    expect(selectedLabel?.textContent).not.toContain('common.all');
+    expect(selectedLabel).toBe('All');
+    expect(selectedLabel).not.toContain('common.all');
   });
 
   it('filters and paginates the current list', () => {

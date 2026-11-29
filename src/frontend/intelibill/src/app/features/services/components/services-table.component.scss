@@ -5,55 +5,85 @@
 
 .services-table-card {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
   width: 100%;
 }
 
 .table-header {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   align-items: center;
   width: 100%;
 }
 
-.table-header > div {
-  min-width: 0;
-}
-
 .table-eyebrow {
   margin: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 1.15rem;
+  gap: 0.45rem;
+  font-family: var(--ib-font-display);
+  font-size: 1rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  color: #271911;
+  color: var(--ib-ink);
+}
 
-  i {
-    color: var(--app-orange-500); /* warm orange accent */
-    font-size: 1.05rem;
-  }
+.table-eyebrow__icon {
+  color: var(--ib-primary);
 }
 
 .table-caption {
   margin: 0;
   font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--app-slate-500);
-  background: var(--app-slate-100);
+  font-weight: 600;
+  color: var(--ib-muted);
+  background: var(--ib-surface-2);
+  border: 1px solid var(--ib-border);
   padding: 0.2rem 0.6rem;
-  border-radius: var(--app-radius-pill);
+  border-radius: var(--ib-radius-pill);
   white-space: nowrap;
 }
 
-/* Bordered card wrapping the data table */
-.table-shell {
-  border: 1px solid #f1f0ee;
-  border-radius: 8px; /* 8px or below under app control */
-  background: #ffffff;
-  overflow: hidden;
+.actions-col {
+  text-align: center;
+}
+
+.code-cell {
+  font-family: var(--ib-font-mono);
+  font-size: 0.8rem;
+  color: var(--ib-primary-ink);
+  font-weight: 600;
+}
+
+.service-name-cell {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.service-name {
+  font-weight: 600;
+  color: var(--ib-ink);
+  overflow-wrap: anywhere;
+}
+
+.service-description {
+  color: var(--ib-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.tax-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
 }
 
 .mobile-service-list {
@@ -63,12 +93,12 @@
 
 .service-card {
   display: grid;
-  gap: 0.7rem;
+  gap: 0.65rem;
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid #f1e4d7;
-  border-radius: 0.9rem;
-  background: #fffdfa;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
 }
 
 .service-card__header,
@@ -84,134 +114,23 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
   margin: 0;
-
-  div {
-    min-width: 0;
-  }
-
-  dt {
-    color: var(--app-stone-500);
-    font-size: 0.72rem;
-    font-weight: 600;
-  }
-
-  dd {
-    margin: 0.15rem 0 0;
-    color: var(--app-stone-800);
-    font-size: 0.82rem;
-    overflow-wrap: anywhere;
-  }
 }
 
-.code-cell {
-  font-size: 0.8rem;
-  color: var(--app-amber-800);
-  font-weight: 700;
+.service-card__details div {
+  min-width: 0;
 }
 
-.service-name-cell {
-  display: grid;
-  gap: 0.15rem;
+.service-card__details dt {
+  color: var(--ib-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
-.service-name {
-  font-weight: 700;
-  color: var(--app-stone-900);
+.service-card__details dd {
+  margin: 0.15rem 0 0;
+  color: var(--ib-ink);
+  font-size: 0.84rem;
   overflow-wrap: anywhere;
-}
-
-.service-description {
-  color: var(--app-stone-500);
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-.tax-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.action-buttons {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-}
-
-.empty-state {
-  padding: 3rem 1.5rem;
-  text-align: center;
-
-  h2 {
-    margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--app-stone-700);
-  }
-
-  p {
-    margin: 0.4rem 0 0;
-    font-size: 0.9rem;
-    color: var(--app-stone-500);
-  }
-}
-
-:host ::ng-deep {
-  .p-tag {
-    padding: 0.15rem 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: 4px;
-    max-width: 11rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .p-datatable {
-    .p-datatable-thead > tr > th {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      background: var(--app-stone-50) !important;
-      color: var(--app-stone-600) !important;
-      font-weight: 600 !important;
-      font-size: 0.85rem !important;
-      border-bottom: 2px solid #f1f0ee !important;
-      padding: 0.75rem 1rem !important;
-    }
-
-    .p-datatable-tbody > tr {
-      background-color: #ffffff;
-      color: var(--app-stone-800);
-      transition: background-color 0.2s ease;
-
-      &:hover {
-        background-color: var(--app-amber-50) !important; /* warm highlight */
-      }
-
-      > td {
-        padding: 0.85rem 1rem !important;
-        border-bottom: 1px solid #f1f0ee !important;
-        font-size: 0.875rem;
-      }
-    }
-
-    /* Keep the Actions column off the table's right edge */
-    .p-datatable-thead > tr > th:last-child,
-    .p-datatable-tbody > tr > td:last-child {
-      padding-right: 1.75rem !important;
-    }
-  }
-
-  .p-paginator {
-    background: #ffffff !important;
-    border: 1px solid #f1f0ee !important;
-    padding: 0.5rem !important;
-    border-radius: 8px;
-  }
 }
 
 @media (max-width: 640px) {

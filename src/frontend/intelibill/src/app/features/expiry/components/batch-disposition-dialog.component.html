@@ -1,22 +1,12 @@
-<p-dialog
-  [visible]="true"
-  [modal]="true"
-  [header]="'expiry.historyTitle' | transloco"
-  styleClass="product-form-dialog disposition-dialog"
-  [style]="{ width: 'min(640px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  [draggable]="false"
-  [resizable]="false"
-  (onHide)="closed.emit()"
+<ib-dialog
+  [open]="true"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'expiry.historyTitle' | transloco"
+  [subtitle]="canSeeDetails() ? batch.itemName + ' · ' + batch.batchNumber : ''"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  (closed)="closed.emit()"
 >
-  <ng-template #header let-titleId="ariaLabelledBy">
-    <div class="dialog-header">
-      <p class="eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 [id]="titleId">{{ 'expiry.historyTitle' | transloco }}</h2>
-      @if (canSeeDetails()) {
-        <p class="subtitle">{{ batch.itemName }} · {{ batch.batchNumber }}</p>
-      }
-    </div>
-  </ng-template>
   <div class="disposition-content">
     @if (message()) {
       <p role="alert" class="feedback-banner">{{ message() | transloco }}</p>
@@ -26,95 +16,96 @@
         <p role="alert" class="feedback-banner">{{ security | transloco }}</p>
       }
     }
+
     @if (canSeeDetails()) {
-      <section class="form-section">
+      <section class="ib-form-section">
         <div class="stock-summary">
-          <div>
-            <span>{{ 'expiry.physical' | transloco }}</span
-            ><strong>{{ current?.quantity ?? batch.quantity }}</strong>
+          <div class="stock-summary__item">
+            <span>{{ 'expiry.physical' | transloco }}</span>
+            <strong class="ib-num">{{ current?.quantity ?? batch.quantity }}</strong>
           </div>
-          <div>
-            <span>{{ 'expiry.quarantine' | transloco }}</span
-            ><strong>{{ current?.quarantinedQuantity ?? batch.quarantinedQuantity ?? 0 }}</strong>
+          <div class="stock-summary__item">
+            <span>{{ 'expiry.quarantine' | transloco }}</span>
+            <strong class="ib-num">{{ current?.quarantinedQuantity ?? batch.quarantinedQuantity ?? 0 }}</strong>
           </div>
-          <div>
-            <span>{{ 'expiry.available' | transloco }}</span
-            ><strong>{{ current?.availableQuantity ?? batch.availableQuantity ?? 0 }}</strong>
+          <div class="stock-summary__item">
+            <span>{{ 'expiry.available' | transloco }}</span>
+            <strong class="ib-num">{{ current?.availableQuantity ?? batch.availableQuantity ?? 0 }}</strong>
           </div>
         </div>
-        <p class="field-hint">{{ 'expiry.valuationNote' | transloco }}</p>
+        <p class="ib-field__hint">{{ 'expiry.valuationNote' | transloco }}</p>
       </section>
+
       @if (!busy() && current && !roots().length && !pending().length && !message()) {
-        <section class="form-section" role="status">
-          <p class="field-hint">{{ 'expiry.noActiveHolds' | transloco }}</p>
+        <section class="ib-form-section" role="status">
+          <p class="ib-field__hint">{{ 'expiry.noActiveHolds' | transloco }}</p>
         </section>
       }
+
       @for (record of pending(); track record.targetId) {
-        <section class="form-section pending-section">
+        <section class="ib-form-section pending-section">
           <p>{{ 'expiry.pending' | transloco }}</p>
           <p>
             {{ 'expiry.action.' + record.pending!.payload['action'] | transloco }} ·
             {{ record.pending!.payload['quantity'] }} · {{ record.pending!.payload['reason'] }}
           </p>
           @if (policies.role() === 'owner') {
-            <button
-              pButton
-              type="button"
-              icon="pi pi-refresh"
-              [disabled]="busy()"
-              (click)="submit(recoverPayload(record.pending!.payload))"
-            >
-              {{ 'expiry.retryOriginal' | transloco }}
-            </button>
+            <div>
+              <button
+                type="button"
+                ibButton
+                variant="primary"
+                size="sm"
+                [disabled]="busy()"
+                (click)="submit(recoverPayload(record.pending!.payload))"
+              >
+                <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+                <span>{{ 'expiry.retryOriginal' | transloco }}</span>
+              </button>
+            </div>
           }
         </section>
       }
+
       @if (policies.role() === 'owner' && roots().length > 0 && !pending().length) {
-        <fieldset class="form-section disposition-fields" [disabled]="busy()">
-          <div class="field">
+        <fieldset class="ib-form-section disposition-fields" [disabled]="busy()">
+          <div class="ib-field">
             <label for="disposition-root">{{ 'expiry.sourceHold' | transloco }}</label>
-            <p-select
-              inputId="disposition-root"
-              [options]="rootOptions()"
-              optionLabel="label"
-              optionValue="value"
+            <select
+              id="disposition-root"
+              class="ib-select"
               [ngModel]="selectedRoot"
               (ngModelChange)="selectRoot($event)"
-              [placeholder]="'expiry.selectHold' | transloco"
-              [ariaLabel]="'expiry.sourceHold' | transloco"
+              [attr.aria-label]="'expiry.sourceHold' | transloco"
               [disabled]="busy()"
-              [fluid]="true"
-              appendTo="body"
-            />
+            >
+              <option value="">{{ 'expiry.selectHold' | transloco }}</option>
+              @for (option of rootOptions(); track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
           </div>
-          <div class="editor-grid">
-            <div class="field">
+
+          <div class="ib-form-grid">
+            <div class="ib-field">
               <label for="disposition-action">{{ 'expiry.actionLabel' | transloco }}</label>
-              <p-select
-                inputId="disposition-action"
-                [options]="[
-                  {
-                    label: ('expiry.action.Dispose' | transloco),
-                    value: 'Dispose',
-                    disabled: !canDispose(),
-                  },
-                  {
-                    label: ('expiry.action.Release' | transloco),
-                    value: 'Release',
-                    disabled: !canRelease(),
-                  },
-                ]"
-                optionLabel="label"
-                optionValue="value"
-                optionDisabled="disabled"
+              <select
+                id="disposition-action"
+                class="ib-select"
                 [(ngModel)]="action"
-                [ariaLabel]="'expiry.actionLabel' | transloco"
+                [attr.aria-label]="'expiry.actionLabel' | transloco"
                 [disabled]="busy()"
-                [fluid]="true"
-                appendTo="body"
-              />
+              >
+                <option value="Dispose" [disabled]="!canDispose()">
+                  {{ 'expiry.action.Dispose' | transloco }}
+                </option>
+                <option value="Release" [disabled]="!canRelease()">
+                  {{ 'expiry.action.Release' | transloco }}
+                </option>
+              </select>
             </div>
-            <div class="field">
+
+            <div class="ib-field">
               <label for="disposition-quantity">{{ 'expiry.quantity' | transloco }}</label>
               <app-quantity-field
                 inputId="disposition-quantity"
@@ -126,17 +117,19 @@
               />
             </div>
           </div>
-          <p class="field-hint">{{ 'expiry.releaseRule' | transloco }}</p>
+
+          <p class="ib-field__hint">{{ 'expiry.releaseRule' | transloco }}</p>
           @if (releaseDenial(); as denial) {
             @if (denial !== message()) {
-              <p class="field-hint" role="status">{{ denial | transloco }}</p>
+              <p class="ib-field__hint" role="status">{{ denial | transloco }}</p>
             }
           }
-          <div class="field">
+
+          <div class="ib-field">
             <label for="disposition-reason">{{ 'expiry.auditReason' | transloco }}</label>
             <textarea
-              pTextarea
               id="disposition-reason"
+              class="ib-textarea"
               maxlength="500"
               rows="3"
               [(ngModel)]="reason"
@@ -144,15 +137,16 @@
           </div>
         </fieldset>
       }
+
       @if (history().length) {
-        <section class="form-section history-section">
-          <h3 class="section-label">{{ 'expiry.historyTitle' | transloco }}</h3>
+        <section class="ib-form-section">
+          <h3 class="ib-section-label">{{ 'expiry.historyTitle' | transloco }}</h3>
           <ol class="history-list">
             @for (event of history(); track event.id) {
               <li>
-                <strong
-                  >{{ 'expiry.action.' + event.action | transloco }} · {{ event.quantity }}</strong
-                >
+                <strong>
+                  {{ 'expiry.action.' + event.action | transloco }} · {{ event.quantity }}
+                </strong>
                 <p>
                   {{ event.businessDate }} · {{ 'expiry.source.' + event.sourceKind | transloco }} ·
                   {{ event.expiryDate || ('expiry.undated' | transloco) }}
@@ -181,33 +175,32 @@
       }
     }
   </div>
-  <ng-template #footer>
-    <div class="dialog-actions">
+
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      [disabled]="busy()"
+      (click)="load()"
+    >
+      <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+      <span>{{ 'expiry.refresh' | transloco }}</span>
+    </button>
+    @if (policies.role() === 'owner' && roots().length > 0 && !pending().length) {
       <button
-        pButton
         type="button"
-        severity="secondary"
-        [outlined]="true"
-        icon="pi pi-refresh"
-        [disabled]="busy()"
-        (click)="load()"
+        ibButton
+        variant="primary"
+        [disabled]="
+          busy() || !reason.trim() || (action === 'Release' ? !canRelease() : !canDispose())
+        "
+        [loading]="busy()"
+        (click)="submit()"
       >
-        {{ 'expiry.refresh' | transloco }}
+        <svg lucideCheck [size]="15" aria-hidden="true" />
+        <span>{{ 'expiry.postDisposition' | transloco }}</span>
       </button>
-      @if (policies.role() === 'owner' && roots().length > 0 && !pending().length) {
-        <button
-          pButton
-          type="button"
-          icon="pi pi-check"
-          [disabled]="
-            busy() || !reason.trim() || (action === 'Release' ? !canRelease() : !canDispose())
-          "
-          [loading]="busy()"
-          (click)="submit()"
-        >
-          {{ 'expiry.postDisposition' | transloco }}
-        </button>
-      }
-    </div>
-  </ng-template>
-</p-dialog>
+    }
+  </ng-container>
+</ib-dialog>

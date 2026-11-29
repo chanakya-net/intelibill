@@ -1,37 +1,46 @@
-<p-toast></p-toast>
-
 <section class="inventory-batch-page">
-  <header class="inventory-header">
-    <div class="inventory-header__copy">
-      <p class="eyebrow">{{ 'inventory.directory' | transloco }}</p>
-      <h1>{{ 'inventory.batchInboundTitle' | transloco }}</h1>
-      <p class="subtitle">{{ 'inventory.batchInboundSubtitle' | transloco }}</p>
-    </div>
-  </header>
+  <ib-page-header
+    [eyebrow]="'inventory.directory' | transloco"
+    [title]="'inventory.batchInboundTitle' | transloco"
+    [subtitle]="'inventory.batchInboundSubtitle' | transloco"
+  />
 
   @if (access.blockingMessage(); as message) {
-    <section role="status" class="inventory-access-notice">
+    <section role="status" class="inventory-notice">
       <p>{{ message | transloco }}</p>
-      <p-button
-        size="small"
-        [label]="'billing.checkout.payment.checkAgain' | transloco"
-        [loading]="access.checking()"
-        (onClick)="access.refresh()"
-      />
+      <div>
+        <button
+          type="button"
+          ibButton
+          variant="outline"
+          size="sm"
+          [loading]="access.checking()"
+          [disabled]="access.checking()"
+          (click)="access.refresh()"
+        >
+          {{ 'billing.checkout.payment.checkAgain' | transloco }}
+        </button>
+      </div>
     </section>
   }
 
   @if (draftRoleDenied()) {
-    <section role="status" class="inventory-role-notice">
+    <section role="status" class="inventory-notice">
       <p>{{ 'shopSetup.catalogRole' | transloco }}</p>
       @if (roleRefused()) {
-        <p-button
-          size="small"
-          [label]="'billing.checkout.payment.checkAgain' | transloco"
-          [loading]="roleRefusal.checking()"
-          [disabled]="roleRefusal.checking()"
-          (onClick)="onRecheckRole()"
-        />
+        <div>
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="sm"
+            [loading]="roleRefusal.checking()"
+            [disabled]="roleRefusal.checking()"
+            (click)="onRecheckRole()"
+          >
+            {{ 'billing.checkout.payment.checkAgain' | transloco }}
+          </button>
+        </div>
       }
     </section>
   }
@@ -44,20 +53,30 @@
     />
 
     @if (hasInterruptedSubmission()) {
-      <section class="inventory-interrupted-save" role="status" aria-labelledby="inventory-interrupted-save-title">
+      <section
+        class="inventory-notice inventory-interrupted-save"
+        role="status"
+        aria-labelledby="inventory-interrupted-save-title"
+      >
         <h2 id="inventory-interrupted-save-title" class="inventory-interrupted-save__title">
-          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-          {{ 'inventory.saveInterruptedTitle' | transloco }}
+          <svg lucideAlertTriangle [size]="17" aria-hidden="true" />
+          <span>{{ 'inventory.saveInterruptedTitle' | transloco }}</span>
         </h2>
-        <p class="inventory-interrupted-save__hint">{{ 'inventory.saveInterruptedHint' | transloco }}</p>
+        <p class="inventory-interrupted-save__hint">
+          {{ 'inventory.saveInterruptedHint' | transloco }}
+        </p>
         <div>
-          <p-button
-            size="small"
-            [label]="'inventory.saveInterruptedResend' | transloco"
+          <button
+            type="button"
+            ibButton
+            variant="primary"
+            size="sm"
             [loading]="isSaving()"
             [disabled]="isSaving()"
-            (onClick)="onSaveAll(true)"
-          />
+            (click)="onSaveAll(true)"
+          >
+            {{ 'inventory.saveInterruptedResend' | transloco }}
+          </button>
         </div>
       </section>
     }

@@ -17,16 +17,19 @@
 .summary-card__value {
   max-width: 100%;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.ib-kpi--positive .summary-card__value {
+  color: var(--ib-success);
+}
+
+.ib-kpi--negative .summary-card__value {
+  color: var(--ib-danger);
 }
 
 .summary-loading {
   display: flex;
   justify-content: center;
   padding: 1rem 0;
-}
-
-@media (max-width: 720px) {
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
 }

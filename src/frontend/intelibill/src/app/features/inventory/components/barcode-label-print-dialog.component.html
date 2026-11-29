@@ -1,26 +1,16 @@
-<p-dialog
-  [visible]="visible"
-  [header]="'inventory.barcodeLabels.title' | transloco"
-  [modal]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="editor-dialog barcode-label-print-dialog-panel"
-  [style]="{ width: 'min(640px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  (visibleChange)="onVisibleChange($event)"
+<ib-dialog
+  [open]="visible"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.barcodeLabels.title' | transloco"
+  [subtitle]="'inventory.barcodeLabels.subtitle' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="lg"
+  (closed)="onVisibleChange(false)"
 >
-  <ng-template pTemplate="header" let-titleId="ariaLabelledBy">
-    <div class="editor-dialog-header ib-editor-dialog-header">
-      <p class="ib-editor-dialog-header__eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2 class="ib-editor-dialog-header__title" [id]="titleId">{{ 'inventory.barcodeLabels.title' | transloco }}</h2>
-      <p class="ib-editor-dialog-header__subtitle">{{ 'inventory.barcodeLabels.subtitle' | transloco }}</p>
-    </div>
-  </ng-template>
-
   @if (rows().length === 0) {
-    <p class="editor-dialog-hint ib-editor-dialog-hint">{{ 'inventory.barcodeLabels.noItems' | transloco }}</p>
+    <p class="ib-field__hint">{{ 'inventory.barcodeLabels.noItems' | transloco }}</p>
   } @else {
-    <section class="editor-dialog-section ib-editor-dialog-section barcode-label-print-dialog__table">
+    <section class="ib-form-section barcode-label-print-dialog__table">
       <div class="barcode-label-print-dialog__header">
         <span>{{ 'inventory.barcodeLabels.table.item' | transloco }}</span>
         <span>{{ 'inventory.barcodeLabels.table.barcode' | transloco }}</span>
@@ -35,53 +25,76 @@
             <label
               class="barcode-label-print-dialog__mobile-label"
               [for]="'barcode-quantity-' + $index"
-              >{{ 'inventory.barcodeLabels.table.quantity' | transloco }}</label
             >
-            <p-inputNumber
-              [inputId]="'barcode-quantity-' + $index"
-              [ariaLabel]="
-                ('inventory.barcodeLabels.table.quantity' | transloco) + ': ' + line.itemName
-              "
-              styleClass="barcode-label-print-dialog__quantity-input"
-              [ngModel]="line.quantity"
-              [showButtons]="true"
-              buttonLayout="horizontal"
-              incrementButtonIcon="pi pi-plus"
-              decrementButtonIcon="pi pi-minus"
-              [min]="1"
-              [step]="1"
-              (ngModelChange)="onQuantityChange($index, $event)"
-            />
+              {{ 'inventory.barcodeLabels.table.quantity' | transloco }}
+            </label>
+            <div class="quantity-stepper">
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="icon"
+                class="quantity-stepper__btn"
+                [disabled]="line.quantity <= 1"
+                [attr.aria-label]="'common.remove' | transloco"
+                (click)="stepQuantity($index, -1)"
+              >
+                <svg lucideMinus [size]="15" aria-hidden="true" />
+              </button>
+              <input
+                [id]="'barcode-quantity-' + $index"
+                type="number"
+                class="ib-input ib-num quantity-stepper__input"
+                min="1"
+                step="1"
+                [attr.aria-label]="
+                  ('inventory.barcodeLabels.table.quantity' | transloco) + ': ' + line.itemName
+                "
+                [ngModel]="line.quantity"
+                (ngModelChange)="onQuantityChange($index, $event)"
+              />
+              <button
+                type="button"
+                ibButton
+                variant="outline"
+                size="icon"
+                class="quantity-stepper__btn"
+                [attr.aria-label]="'inventory.addRow' | transloco"
+                (click)="stepQuantity($index, 1)"
+              >
+                <svg lucidePlus [size]="15" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
       }
     </section>
-    <p class="barcode-label-print-dialog__total">
+
+    <p class="barcode-label-print-dialog__total ib-num">
       {{ 'inventory.barcodeLabels.totalQuantity' | transloco: { total: getTotalQuantity() } }}
     </p>
   }
 
   @if (validationMessage()) {
-    <p class="barcode-label-print-dialog__validation" role="alert">
-      {{ validationMessage() | transloco }}
-    </p>
+    <div class="barcode-label-print-dialog__validation">
+      <ib-error-banner [message]="validationMessage() | transloco" />
+    </div>
   }
 
-  <ng-template pTemplate="footer">
-    <div class="editor-dialog-actions ib-editor-dialog-actions">
-      <p-button
-        [label]="'inventory.barcodeLabels.actions.cancel' | transloco"
-        severity="secondary"
-        [outlined]="true"
-        (click)="onClose()"
-      />
-      <p-button
-        [label]="'inventory.barcodeLabels.actions.print' | transloco"
-        [ariaLabel]="'inventory.barcodeLabels.actions.print' | transloco"
-        icon="pi pi-print"
-        [disabled]="!canPrint"
-        (click)="onPrint()"
-      />
-    </div>
-  </ng-template>
-</p-dialog>
+  <ng-container ibDialogFooter>
+    <button type="button" ibButton variant="outline" (click)="onClose()">
+      {{ 'inventory.barcodeLabels.actions.cancel' | transloco }}
+    </button>
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      [attr.aria-label]="'inventory.barcodeLabels.actions.print' | transloco"
+      [disabled]="!canPrint"
+      (click)="onPrint()"
+    >
+      <svg lucidePrinter [size]="16" aria-hidden="true" />
+      <span>{{ 'inventory.barcodeLabels.actions.print' | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>

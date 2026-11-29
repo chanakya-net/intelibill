@@ -1,29 +1,31 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { Table, TableModule } from 'primeng/table';
+import { IbButtonDirective } from '@intelibill/ui';
+import { LucideFunnelX, LucideSearch, LucideX } from '@lucide/angular';
+
+export interface FilterableTable {
+  filterGlobal(value: string, matchMode: string): void;
+  clear(): void;
+}
 
 @Component({
   selector: 'app-table-filter-bar',
   standalone: true,
   imports: [
     FormsModule,
-    ButtonModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    TableModule,
+    IbButtonDirective,
+    LucideFunnelX,
+    LucideSearch,
+    LucideX,
     TranslocoPipe,
   ],
   templateUrl: './table-filter-bar.component.html',
   styleUrl: './table-filter-bar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TableFilterBarComponent {
-  @Input({ required: true }) table!: Table;
+  @Input({ required: true }) table!: FilterableTable;
   @Input() placeholder = '';
   @Input() searchValue = '';
   @Output() searchValueChange = new EventEmitter<string>();

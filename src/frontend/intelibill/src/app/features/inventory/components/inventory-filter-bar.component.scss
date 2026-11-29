@@ -1,7 +1,5 @@
 :host {
   display: block;
-  margin-bottom: 1.25rem;
-  overflow: hidden;
 }
 
 .inventory-filter-bar {
@@ -10,19 +8,55 @@
   gap: 0.75rem;
   width: 100%;
   align-items: stretch;
-
-  @media (min-width: 768px) {
-    flex-direction: row;
-    align-items: center;
-    gap: 1rem;
-  }
 }
 
-.mobile-search-bar {
-  flex: 1;
+.inventory-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 18rem;
+  min-width: 0;
 }
 
-.mobile-search-field {
+.inventory-search__icon {
+  position: absolute;
+  left: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
+}
+
+.inventory-search__input {
+  padding-left: 2.35rem;
+  padding-right: 2.65rem;
+}
+
+.inventory-search__kbd {
+  position: absolute;
+  right: 0.65rem;
+  pointer-events: none;
+}
+
+.inventory-search__clear {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-muted);
+  cursor: pointer;
+}
+
+.inventory-search__clear:hover {
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+}
+
+.inventory-status-select {
   width: 100%;
 }
 
@@ -37,38 +71,14 @@
   border: 0;
 }
 
-:host ::ng-deep {
-  .p-iconfield {
-    width: 100%;
-  }
-
-  .p-inputtext {
-    width: 100%;
-    border-radius: 8px !important; /* 8px or below under app control */
-    border-color: var(--app-stone-200);
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-
-    &:focus {
-      border-color: var(--app-orange-500) !important; /* warm orange */
-      box-shadow: 0 0 0 2px var(--app-orange-100) !important;
-    }
-  }
-
-  .p-select {
-    width: 100%;
-    border-radius: 8px !important;
-    border-color: var(--app-stone-200);
-    height: 38px;
+@media (min-width: 768px) {
+  .inventory-filter-bar {
+    flex-direction: row;
     align-items: center;
+  }
 
-    @media (min-width: 768px) {
-      width: 14rem;
-    }
-
-    &:focus-within {
-      border-color: var(--app-orange-500) !important;
-      box-shadow: 0 0 0 2px var(--app-orange-100) !important;
-    }
+  .inventory-status-select {
+    width: 14rem;
+    flex-shrink: 0;
   }
 }

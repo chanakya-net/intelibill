@@ -1,7 +1,6 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
 import {
   AdjustmentRowDto,
@@ -11,15 +10,16 @@ import {
 @Component({
   selector: 'app-adjustment-summary',
   standalone: true,
-  imports: [DecimalPipe, TranslocoPipe, ProgressSpinnerModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DecimalPipe, TranslocoPipe],
   templateUrl: './adjustment-summary.component.html',
   styleUrl: './adjustment-summary.component.scss',
 })
 export class AdjustmentSummaryComponent {
+  private readonly translocoService = inject(TranslocoService);
+
   @Input() rows: AdjustmentRowDto[] = [];
   @Input() loading = false;
-
-  constructor(private readonly translocoService: TranslocoService) {}
 
   get totalRows(): number {
     return this.rows.length;

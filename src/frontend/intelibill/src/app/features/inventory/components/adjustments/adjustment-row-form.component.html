@@ -1,169 +1,173 @@
-<p-dialog
-  [visible]="true"
-  [modal]="true"
-  [dismissableMask]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="product-form-dialog"
-  [style]="{ width: 'min(560px, 92vw)' }"
-  (onHide)="onCancel()"
-  [attr.aria-label]="'inventory.newAdjustment' | transloco"
+<ib-dialog
+  [open]="true"
+  [eyebrow]="'inventory.adjustmentLedger' | transloco"
+  [title]="'inventory.newAdjustment' | transloco"
+  [subtitle]="'inventory.adjustmentsSubtitle' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  size="md"
+  [dismissible]="!saving"
+  (closed)="onCancel()"
 >
-  <ng-template pTemplate="header">
-    <div class="dialog-header">
-      <p class="eyebrow">{{ 'inventory.adjustmentLedger' | transloco }}</p>
-      <h2>{{ 'inventory.newAdjustment' | transloco }}</h2>
-      <p class="subtitle">{{ 'inventory.adjustmentsSubtitle' | transloco }}</p>
-    </div>
-  </ng-template>
+  <form
+    id="adjustment-row-form"
+    [formGroup]="adjustmentForm"
+    class="adjustment-form"
+    (ngSubmit)="onSave()"
+  >
+    <section class="ib-form-section">
+      <p class="ib-section-label">{{ 'inventory.selectBatch' | transloco }}</p>
 
-  <form [formGroup]="adjustmentForm" class="product-form" (ngSubmit)="onSave()">
-    <section class="form-section ib-form-section">
-      <p class="section-label ib-section-label">{{ 'inventory.selectBatch' | transloco }}</p>
-
-      <div class="field ib-field wide ib-form-grid__wide">
+      <div class="ib-field batch-autocomplete">
         <label for="adjustment-batch">{{ 'inventory.selectBatch' | transloco }}</label>
-        <p-autocomplete
-          inputId="adjustment-batch"
-          [ngModel]="selectedBatch()"
-          (ngModelChange)="onBatchModelChange($event)"
-          [ngModelOptions]="{ standalone: true }"
-          [suggestions]="batchSuggestions()"
-          (completeMethod)="onBatchSearch($event)"
-          (onSelect)="onSelectBatch($event.value)"
-          optionLabel="label"
-          [dropdown]="true"
-          [forceSelection]="true"
-          [placeholder]="'inventory.searchBatchPlaceholder' | transloco"
-          [panelStyle]="{ width: 'min(34rem, calc(100vw - 1rem))', maxWidth: 'calc(100vw - 1rem)' }"
-          appendTo="body"
-          [fluid]="true"
-          styleClass="editor-control"
-        >
-          <ng-template let-batch pTemplate="item">
-            <div class="batch-option">
-              <strong>{{ batch.itemName }}</strong>
-              <span>{{ batch.batchNumber }} · {{ batch.barcode }} · {{ 'inventory.quantity' | transloco }}: {{ batch.quantity }}</span>
-            </div>
-          </ng-template>
-        </p-autocomplete>
+        <div class="batch-autocomplete__control">
+          <svg lucideSearch [size]="16" class="batch-autocomplete__icon" aria-hidden="true" />
+          <input
+            id="adjustment-batch"
+            type="text"
+            class="ib-input batch-autocomplete__input"
+            role="combobox"
+            [attr.aria-expanded]="batchMenuOpen()"
+            aria-autocomplete="list"
+            autocomplete="off"
+            [value]="batchQuery()"
+            [placeholder]="'inventory.searchBatchPlaceholder' | transloco"
+            (input)="onBatchInput($any($event.target).value)"
+            (focus)="onBatchFocus()"
+            (blur)="onBatchBlur()"
+          />
+          @if (selectedBatch() || batchQuery()) {
+            <button
+              type="button"
+              ibButton
+              variant="ghost"
+              size="icon"
+              class="batch-autocomplete__clear"
+              [attr.aria-label]="'common.clear' | transloco"
+              (mousedown)="$event.preventDefault()"
+              (click)="onClearBatch()"
+            >
+              <svg lucideX [size]="14" aria-hidden="true" />
+            </button>
+          }
+        </div>
+
+        @if (batchMenuOpen() && batchSuggestions().length > 0) {
+          <ul class="batch-autocomplete__menu" role="listbox">
+            @for (batch of batchSuggestions(); track batch.id) {
+              <li role="option">
+                <button
+                  type="button"
+                  class="batch-option"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="onSelectBatch(batch)"
+                >
+                  <strong>{{ batch.itemName }}</strong>
+                  <span>
+                    {{ batch.batchNumber }} · {{ batch.barcode }} ·
+                    {{ 'inventory.quantity' | transloco }}: {{ batch.quantity }}
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
       </div>
     </section>
 
-    <section class="form-section ib-form-section">
-      <p class="section-label ib-section-label">{{ 'inventory.adjustmentSummary' | transloco }}</p>
+    <section class="ib-form-section">
+      <p class="ib-section-label">{{ 'inventory.adjustmentSummary' | transloco }}</p>
 
-      <div class="editor-grid ib-form-grid">
-        <div class="field ib-field">
+      <div class="ib-form-grid">
+        <div class="ib-field">
           <label for="adjustment-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
-          <p-select
-            inputId="adjustment-direction"
-            formControlName="direction"
-            [options]="directionOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [panelStyle]="{ maxWidth: 'calc(100vw - 1rem)' }"
-            appendTo="body"
-            [fluid]="true"
-            styleClass="editor-control"
-          ></p-select>
+          <select id="adjustment-direction" class="ib-select" formControlName="direction">
+            @for (option of directionOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
         </div>
-        <div class="field ib-field">
+
+        <div class="ib-field">
           <label for="adjustment-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
-          <p-select
-            inputId="adjustment-reason"
-            formControlName="reason"
-            [options]="adjustmentReasonOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [panelStyle]="{ maxWidth: 'calc(100vw - 1rem)' }"
-            appendTo="body"
-            [fluid]="true"
-            styleClass="editor-control"
-          ></p-select>
+          <select id="adjustment-reason" class="ib-select" formControlName="reason">
+            @for (option of adjustmentReasonOptions(); track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
         </div>
       </div>
 
       @if (selectedBatchDecreaseBlocked()) {
-        <p class="validation-message" data-testid="adjustment-validation">
+        <p class="validation-message" role="alert" data-testid="adjustment-validation">
           {{ 'inventory.decreaseBlockedForEmptyBatch' | transloco }}
         </p>
       }
 
-      <div class="editor-grid ib-form-grid">
-        <div class="field ib-field">
+      <div class="ib-form-grid">
+        <div class="ib-field">
           <label for="adjustment-quantity">{{ 'inventory.quantity' | transloco }}</label>
-          <p-inputNumber
-            inputId="adjustment-quantity"
+          <input
+            id="adjustment-quantity"
+            type="number"
+            class="ib-input"
             formControlName="quantity"
-            [min]="0.001"
-            mode="decimal"
-            [maxFractionDigits]="3"
-            [fluid]="true"
-            styleClass="editor-control"
-          ></p-inputNumber>
+            min="0.001"
+            step="any"
+          />
           @if (quantityPrecisionError(); as precision) {
-            <small class="validation-message" role="alert" data-testid="adjustment-quantity-precision">{{
-              precision.key | transloco: precision.params
-            }}</small>
+            <small class="validation-message" role="alert" data-testid="adjustment-quantity-precision">
+              {{ precision.key | transloco: precision.params }}
+            </small>
           }
         </div>
-        <div class="field ib-field">
+
+        <div class="ib-field">
           <label for="adjustment-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
-          <p-datepicker
-            ngSkipHydration
-            inputId="adjustment-performed-at"
-            formControlName="performedAt"
-            dateFormat="dd/mm/yy"
-            [showTime]="true"
-            hourFormat="24"
-            [showIcon]="true"
-            iconDisplay="input"
-            [showButtonBar]="true"
-            [panelStyle]="{ maxWidth: 'calc(100vw - 1rem)' }"
-            appendTo="body"
-            [fluid]="true"
-            styleClass="editor-control"
-          ></p-datepicker>
+          <input
+            id="adjustment-performed-at"
+            type="datetime-local"
+            class="ib-input"
+            [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
+            (input)="onPerformedAtInput($any($event.target).value)"
+          />
         </div>
       </div>
 
-      <div class="field ib-field wide ib-form-grid__wide">
+      <div class="ib-field">
         <label for="adjustment-notes">{{ 'inventory.notes' | transloco }}</label>
         <textarea
           id="adjustment-notes"
-          pInputTextarea
+          class="ib-textarea"
           formControlName="notes"
           rows="3"
-          class="w-full"
           [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
         ></textarea>
       </div>
     </section>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="dialog-actions">
-      <button
-        pButton
-        type="button"
-        data-testid="cancel-adjustment-action"
-        severity="secondary"
-        [outlined]="true"
-        [label]="'common.cancel' | transloco"
-        [disabled]="saving"
-        (click)="onCancel()"
-      ></button>
-      <button
-        pButton
-        type="button"
-        data-testid="submit-adjustment-action"
-        [label]="'inventory.submitAdjustment' | transloco"
-        [loading]="saving"
-        [disabled]="!selectedBatch() || adjustmentForm.invalid || saving"
-        (click)="onSave()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <div ibDialogFooter class="dialog-actions">
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      data-testid="cancel-adjustment-action"
+      [disabled]="saving"
+      (click)="onCancel()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      type="button"
+      variant="primary"
+      data-testid="submit-adjustment-action"
+      [loading]="saving"
+      [disabled]="!selectedBatch() || adjustmentForm.invalid || saving"
+      (click)="onSave()"
+    >
+      <svg lucideCheck [size]="16" aria-hidden="true" />
+      {{ 'inventory.submitAdjustment' | transloco }}
+    </button>
+  </div>
+</ib-dialog>

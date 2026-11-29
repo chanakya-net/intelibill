@@ -1,20 +1,27 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 import {
+  ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ViewChild,
-  ViewEncapsulation,
   computed,
   effect,
   inject,
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { ToastModule } from 'primeng/toast';
+import {
+  IbButtonDirective,
+  IbPageHeaderComponent,
+  IbToastService,
+  type IbToastTone,
+} from '@intelibill/ui';
+import { LucideAlertTriangle } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
+
+import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { assertCurrentScope, isScopeChangeError, ScopeMismatchError } from '../../../core/context/scoped-request';
@@ -57,18 +64,19 @@ import { BatchSaveResultsComponent } from '../components/batch-page/batch-save-r
   selector: 'app-inventory-batch-page',
   standalone: true,
   imports: [
-    ButtonModule,
-    ToastModule,
+    IbButtonDirective,
+    IbPageHeaderComponent,
+    LucideAlertTriangle,
     TranslocoPipe,
     BarcodeScannerDialogComponent,
     BarcodeLabelPrintDialogComponent,
     BatchRowFormComponent,
     BatchSaveResultsComponent,
   ],
-  providers: [MessageService, BatchRowFormStateService, BatchDraftStateService],
+  providers: [BatchRowFormStateService, BatchDraftStateService],
   templateUrl: './inventory-batch-page.component.html',
   styleUrl: './inventory-batch-page.component.scss',
-  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InventoryBatchPageComponent {
   @ViewChild(BatchRowFormComponent) batchRowForm!: BatchRowFormComponent;
@@ -82,9 +90,10 @@ export class InventoryBatchPageComponent {
   private readonly audioService = inject(AudioService);
   private readonly draftState = inject(BatchDraftStateService);
   private readonly inventoryService = inject(InventoryService);
-  private readonly messageService = inject(MessageService);
+  private readonly toastService = inject(IbToastService);
   private readonly rowFormState = inject(BatchRowFormStateService);
   private readonly translocoService = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly savingScope = signal<ShopScope | null>(null);
   readonly isSaving = computed(() => this.savingScope() === this.shopContext.scope() && this.savingScope() !== null);
@@ -196,7 +205,10 @@ export class InventoryBatchPageComponent {
   }
 
   onBarcodeLabelPrintRequested(request: BarcodeLabelPrintRequest): void {
-    this.inventoryService.printBarcodeLabels(request).subscribe({
+    this.inventoryService
+      .printBarcodeLabels(request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (response) => {
         const blob = response.body;
         if (!blob) {
@@ -528,12 +540,8 @@ export class InventoryBatchPageComponent {
     life: number,
     detail?: string,
   ): void {
-    this.messageService.add({
-      severity,
-      summary: this.translocoService.translate(key),
-      detail,
-      life,
-    });
+    const tone: IbToastTone = severity === 'error' ? 'danger' : severity;
+    this.toastService.show(tone, this.translocoService.translate(key), detail, life);
   }
 
   private extractApiErrors(error: unknown): readonly Record<string, unknown>[] {

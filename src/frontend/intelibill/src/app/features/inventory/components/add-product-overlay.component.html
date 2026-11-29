@@ -1,52 +1,58 @@
-<p-dialog
-  [visible]="true"
-  [modal]="true"
-  [dismissableMask]="true"
-  [closable]="true"
-  [draggable]="false"
-  [resizable]="false"
-  styleClass="product-form-dialog"
-  [style]="{ width: 'min(640px, 96vw)', maxHeight: 'calc(100dvh - 1rem)' }"
-  (onHide)="onClose()"
-  [attr.aria-label]="'inventory.productForm' | transloco"
+<ib-dialog
+  class="product-form-dialog"
+  [open]="true"
+  [eyebrow]="'inventory.title' | transloco"
+  [title]="'inventory.addNewProduct' | transloco"
+  [subtitle]="'inventory.addNewProductDescription' | transloco"
+  [closeLabel]="'common.close' | transloco"
+  [dismissible]="!isSubmitting()"
+  [busy]="isSubmitting()"
+  size="lg"
+  (closed)="onClose()"
 >
-  <ng-template pTemplate="header">
-    <div class="dialog-header">
-      <p class="eyebrow">{{ 'inventory.title' | transloco }}</p>
-      <h2>{{ 'inventory.addNewProduct' | transloco }}</h2>
-      <p class="subtitle">{{ 'inventory.addNewProductDescription' | transloco }}</p>
-    </div>
-  </ng-template>
-
   <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">
     <app-definition-access-notice />
     @if (serverError()) {
-      <div class="error-banner ib-error-banner" role="alert">{{ serverError() | transloco }}</div>
+      <ib-error-banner [message]="serverError() | transloco" />
     }
 
-    <section class="form-section ib-form-section">
-      <p class="section-label ib-section-label">{{ 'inventory.productFormSections.details' | transloco }}</p>
+    <section class="ib-form-section">
+      <p class="ib-section-label">{{ 'inventory.productFormSections.details' | transloco }}</p>
 
-      <div class="editor-grid ib-form-grid">
-        <div class="field ib-field wide ib-form-grid__wide">
+      <div class="ib-form-grid">
+        <div class="ib-field ib-form-grid__wide name-autocomplete">
           <label for="add-product-name">{{ 'inventory.name' | transloco }}</label>
-          <p-autocomplete
-            inputId="add-product-name"
+          <input
+            id="add-product-name"
+            type="text"
+            class="ib-input"
+            autocomplete="off"
             formControlName="name"
-            [suggestions]="nameSuggestions()"
-            (completeMethod)="onFilterName($event)"
-            (onSelect)="onNameSelected($event.value)"
-            (onBlur)="onNameBlur()"
-            appendTo="body"
-            [fluid]="true"
-            styleClass="editor-control"
+            (input)="onNameInput($event)"
+            (focus)="onNameFocus()"
+            (blur)="onNameFieldBlur()"
           />
+          @if (nameSuggestionsOpen() && nameSuggestions().length > 0) {
+            <ul class="autocomplete-list" role="listbox">
+              @for (suggestion of nameSuggestions(); track suggestion) {
+                <li>
+                  <button
+                    type="button"
+                    class="autocomplete-list__item"
+                    (mousedown)="onNameSuggestionPick(suggestion)"
+                  >
+                    {{ suggestion }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
           @if (form.controls.name.invalid && form.controls.name.touched) {
-            <small class="validation-message">{{ 'errors.items.nameRequired' | transloco }}</small>
+            <small class="ib-field__error">{{ 'errors.items.nameRequired' | transloco }}</small>
           }
         </div>
 
-        <div class="field ib-field wide ib-form-grid__wide">
+        <div class="ib-field ib-form-grid__wide">
           <app-inventory-barcode-field
             [control]="form.controls.barcode"
             [suggestions]="barcodeSuggestions()"
@@ -61,42 +67,43 @@
             (cancelReplace)="cancelBarcodeReplace()"
           />
           @if (form.controls.barcode.invalid && form.controls.barcode.touched) {
-            <small class="validation-message">{{
+            <small class="ib-field__error">{{
               'errors.items.barcodeRequired' | transloco
             }}</small>
           }
         </div>
 
-        <div class="field ib-field wide ib-form-grid__wide">
+        <div class="ib-field ib-form-grid__wide">
           <label for="add-product-description">{{ 'inventory.description' | transloco }}</label>
           <textarea
             id="add-product-description"
-            pInputTextarea
+            class="ib-textarea"
             rows="3"
-            class="w-full"
             formControlName="description"
           ></textarea>
         </div>
       </div>
     </section>
 
-    <section class="form-section ib-form-section">
-      <p class="section-label ib-section-label">{{ 'inventory.productFormSections.classification' | transloco }}</p>
+    <section class="ib-form-section">
+      <p class="ib-section-label">
+        {{ 'inventory.productFormSections.classification' | transloco }}
+      </p>
 
-      <div class="editor-grid ib-form-grid">
-        <div class="field ib-field">
+      <div class="ib-form-grid">
+        <div class="ib-field">
           <label for="add-product-uom">{{ 'inventory.uom' | transloco }}</label>
-          <input id="add-product-uom" pInputText type="text" class="w-full" formControlName="uom" />
+          <input id="add-product-uom" type="text" class="ib-input" formControlName="uom" />
           @if (form.controls.uom.invalid && form.controls.uom.touched) {
-            <small class="validation-message">{{ 'errors.items.uomRequired' | transloco }}</small>
+            <small class="ib-field__error">{{ 'errors.items.uomRequired' | transloco }}</small>
           }
         </div>
 
-        <div class="field ib-field">
+        <div class="ib-field">
           <label for="add-product-scale">{{ 'inventory.quantityScale.label' | transloco }}</label>
           <select
             id="add-product-scale"
-            class="w-full p-inputtext"
+            class="ib-select"
             formControlName="quantityScale"
             [attr.aria-describedby]="'add-product-scale-hint'"
           >
@@ -104,28 +111,27 @@
               <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
             }
           </select>
-          <small id="add-product-scale-hint" class="field-hint">{{
-            (form.controls.quantityScale.disabled
-              ? 'inventory.quantityScale.catalogHint'
-              : 'inventory.quantityScale.customHint'
-            ) | transloco
-          }}</small>
+          <small id="add-product-scale-hint" class="ib-field__hint">
+            {{
+              (form.controls.quantityScale.disabled
+                ? 'inventory.quantityScale.catalogHint'
+                : 'inventory.quantityScale.customHint'
+              ) | transloco
+            }}
+          </small>
         </div>
 
-        <div class="field ib-field">
+        <div class="ib-field">
           <label for="add-product-hsn">{{ 'hsn.hsnCode' | transloco }}</label>
-          <input
-            id="add-product-hsn"
-            pInputText
-            type="text"
-            class="w-full"
-            formControlName="hsnCode"
-          />
+          <input id="add-product-hsn" type="text" class="ib-input" formControlName="hsnCode" />
           @if (suggestedHsnCodes().length > 0) {
             <div class="suggestion-list" [attr.aria-label]="'hsn.hsnSuggestions' | transloco">
               @for (hsnCode of suggestedHsnCodes(); track hsnCode) {
                 <button
                   type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
                   class="suggestion-chip"
                   (click)="selectSuggestedHsnCode(hsnCode)"
                 >
@@ -136,24 +142,25 @@
           }
         </div>
 
-        <div class="field ib-field">
+        <div class="ib-field">
           <label for="add-product-tax">{{ 'inventory.taxRatePercent' | transloco }}</label>
-          <p-inputNumber
-            inputId="add-product-tax"
+          <input
+            id="add-product-tax"
+            type="number"
+            class="ib-input ib-num"
+            min="0"
+            max="100"
+            step="0.01"
             formControlName="defaultTaxRatePercent"
-            mode="decimal"
-            [min]="0"
-            [max]="100"
-            [maxFractionDigits]="2"
-            suffix="%"
-            [fluid]="true"
-            styleClass="editor-control"
           />
           @if (suggestedTaxSlabs().length > 0) {
             <div class="suggestion-list" [attr.aria-label]="'hsn.taxSuggestions' | transloco">
               @for (taxPercentage of suggestedTaxSlabs(); track taxPercentage) {
                 <button
                   type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
                   class="suggestion-chip"
                   (click)="selectSuggestedTaxSlab(taxPercentage)"
                 >
@@ -166,40 +173,41 @@
       </div>
     </section>
 
-    <section class="form-section ib-form-section">
-      <p class="section-label ib-section-label">{{ 'inventory.productFormSections.status' | transloco }}</p>
+    <section class="ib-form-section">
+      <p class="ib-section-label">{{ 'inventory.productFormSections.status' | transloco }}</p>
 
-      <div class="field ib-field checkbox-field ib-checkbox-field">
-        <p-checkbox inputId="isActive" formControlName="isActive" [binary]="true" />
+      <div class="ib-field ib-checkbox-field">
+        <input id="isActive" type="checkbox" class="product-checkbox" formControlName="isActive" />
         <label for="isActive">{{ 'inventory.isActive' | transloco }}</label>
       </div>
     </section>
-    <p class="field-hint expiry-inheritance-note">{{ 'expiry.newItemInherits' | transloco }}</p>
+
+    <p class="ib-field__hint expiry-inheritance-note">{{ 'expiry.newItemInherits' | transloco }}</p>
   </form>
 
-  <ng-template pTemplate="footer">
-    <div class="dialog-actions">
-      <button
-        pButton
-        type="button"
-        severity="secondary"
-        [outlined]="true"
-        [label]="'common.cancel' | transloco"
-        [disabled]="isSubmitting()"
-        (click)="onClose()"
-      ></button>
-      <button
-        pButton
-        type="button"
-        icon="pi pi-plus"
-        [label]="'inventory.addNewProduct' | transloco"
-        [disabled]="!!definitionAccess.blockingMessage()"
-        [loading]="isSubmitting()"
-        (click)="onSubmit()"
-      ></button>
-    </div>
-  </ng-template>
-</p-dialog>
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      type="button"
+      ibButton
+      variant="primary"
+      [disabled]="!!definitionAccess.blockingMessage()"
+      [loading]="isSubmitting()"
+      (click)="onSubmit()"
+    >
+      <svg lucidePlus [size]="15" aria-hidden="true" />
+      <span>{{ 'inventory.addNewProduct' | transloco }}</span>
+    </button>
+  </ng-container>
+</ib-dialog>
 
 <app-barcode-scanner-dialog
   [visible]="isScannerOpen()"

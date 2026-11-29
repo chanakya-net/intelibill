@@ -1,20 +1,31 @@
-import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { CommonModule, DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  type IbKpiItem,
+  IbKpiStripComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+} from '@intelibill/ui';
+import { LucidePlus, LucideRefreshCw, LucideSearch } from '@lucide/angular';
 import { merge, startWith } from 'rxjs';
 
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { SkeletonModule } from 'primeng/skeleton';
-
+import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import type { Service, ServiceStatusFilter, ServiceSummary } from '../services/service.models';
 import { ServiceService } from '../services/service.service';
@@ -33,36 +44,45 @@ const STATUS_FILTER_KEYS: readonly { labelKey: string; value: ServiceStatusFilte
   { labelKey: 'services.inactive', value: 'inactive' },
 ];
 
+const rupeeFormatter = new Intl.NumberFormat('en-IN', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 @Component({
   selector: 'app-services-page',
   standalone: true,
   imports: [
     DefinitionAccessNoticeComponent,
-    CommonModule,
     FormsModule,
-    ButtonModule,
-    CardModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    SelectModule,
-    SkeletonModule,
+    IbButtonDirective,
+    IbCardComponent,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbKpiStripComponent,
+    IbPageHeaderComponent,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideSearch,
     AddServiceOverlayComponent,
     EditServiceOverlayComponent,
     ServicesTableComponent,
     TranslocoPipe,
-    DecimalPipe,
   ],
   templateUrl: './services-page.component.html',
   styleUrl: './services-page.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ServicesPageComponent {
   readonly definitionAccess = inject(OperatingAccessHintService);
   private readonly serviceService = inject(ServiceService);
   private readonly permissions = inject(ShopPermissionsService);
   private readonly transloco = inject(TranslocoService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  /** Recomputes translated labels when the language changes or a translation bundle loads. */
+  readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
   private readonly translationsChanged = toSignal(
     merge(this.transloco.langChanges$, this.transloco.events$).pipe(startWith(null)),
     { initialValue: null },
@@ -82,11 +102,6 @@ export class ServicesPageComponent {
 
   readonly canManageServices = this.permissions.canManageServices;
 
-  /**
-   * PrimeNG derives each option's accessible name from `optionLabel`, so the labels must be
-   * resolved here instead of translated in the template — otherwise assistive technology
-   * announces the raw translation keys.
-   */
   readonly statusOptions = computed<StatusOption[]>(() => {
     this.translationsChanged();
     return STATUS_FILTER_KEYS.map(({ labelKey, value }) => ({
@@ -101,11 +116,9 @@ export class ServicesPageComponent {
     if (filter === 'active') {
       return services.filter((service) => service.isActive);
     }
-
     if (filter === 'inactive') {
       return services.filter((service) => !service.isActive);
     }
-
     return services;
   });
 
@@ -124,12 +137,43 @@ export class ServicesPageComponent {
     };
   });
 
+  readonly kpiItems = computed<readonly IbKpiItem[]>(() => {
+    this.translationsChanged();
+    const s = this.summary();
+    const currency = this.transloco.translate('common.currencySymbol');
+    return [
+      {
+        id: 'total',
+        label: this.transloco.translate('services.totalServices'),
+        value: String(s.totalServices),
+        tone: 'primary',
+      },
+      {
+        id: 'active',
+        label: this.transloco.translate('services.activeServices'),
+        value: String(s.activeServices),
+        tone: 'success',
+      },
+      {
+        id: 'inactive',
+        label: this.transloco.translate('services.inactiveServices'),
+        value: String(s.inactiveServices),
+        tone: s.inactiveServices > 0 ? 'warn' : 'neutral',
+      },
+      {
+        id: 'value',
+        label: this.transloco.translate('services.totalValue'),
+        value: `${currency}${rupeeFormatter.format(s.totalValue)}`,
+        tone: 'neutral',
+      },
+    ];
+  });
+
   readonly footerStart = computed(() => {
     const total = this.filteredServices().length;
     if (total === 0) {
       return 0;
     }
-
     return (this.pageNumber() - 1) * this.pageSize() + 1;
   });
 
@@ -138,7 +182,6 @@ export class ServicesPageComponent {
     if (total === 0) {
       return 0;
     }
-
     const end = this.pageNumber() * this.pageSize();
     return end > total ? total : end;
   });
@@ -146,6 +189,12 @@ export class ServicesPageComponent {
   private searchTimeout: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.registerShortcuts();
+    this.destroyRef.onDestroy(() => {
+      if (this.searchTimeout) {
+        clearTimeout(this.searchTimeout);
+      }
+    });
     this.loadServices();
   }
 
@@ -158,6 +207,7 @@ export class ServicesPageComponent {
         search: this.searchValue(),
         includeInactive: this.statusFilter() !== 'active',
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (services) => {
           this.services.set(services);
@@ -169,6 +219,11 @@ export class ServicesPageComponent {
           this.isLoading.set(false);
         },
       });
+  }
+
+  onSearchInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.onSearchChange(target?.value ?? '');
   }
 
   onSearchChange(value: string): void {
@@ -198,7 +253,6 @@ export class ServicesPageComponent {
     if (!this.canManageServices() || this.definitionAccess.blockingMessage()) {
       return;
     }
-
     this.actionErrorMessage.set('');
     this.showAddOverlay.set(true);
   }
@@ -211,7 +265,6 @@ export class ServicesPageComponent {
     if (!this.canManageServices()) {
       return;
     }
-
     this.actionErrorMessage.set('');
     this.editingService.set(service);
   }
@@ -238,7 +291,7 @@ export class ServicesPageComponent {
       ? this.serviceService.deactivateService(service.serviceId)
       : this.serviceService.activateService(service.serviceId);
 
-    request.subscribe({
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.isMutating.set(false);
         this.loadServices();
@@ -248,5 +301,39 @@ export class ServicesPageComponent {
         this.isMutating.set(false);
       },
     });
+  }
+
+  private registerShortcuts(): void {
+    const group = this.transloco.translate('shell.shortcutGroups.screen');
+    this.shortcuts.registerMany(
+      [
+        {
+          id: 'services-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('common.search'),
+          group,
+          run: () => this.searchInput()?.nativeElement.focus(),
+        },
+        {
+          id: 'services-add',
+          keys: 'n',
+          displayKeys: ['N'],
+          label: this.transloco.translate('services.addService'),
+          group,
+          enabled: () => this.canManageServices() && !this.definitionAccess.blockingMessage(),
+          run: () => this.onOpenAddService(),
+        },
+        {
+          id: 'services-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('sales.offlineReconciliation.refresh'),
+          group,
+          run: () => this.loadServices(),
+        },
+      ],
+      this.destroyRef,
+    );
   }
 }

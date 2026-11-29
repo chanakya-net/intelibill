@@ -77,10 +77,10 @@ describe('AddServiceOverlayComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('p-dialog')).toBeTruthy();
+    expect(host.querySelector('ib-dialog')).toBeTruthy();
     expect(host.querySelector('.overlay')).toBeFalsy();
-    expect(host.querySelectorAll('p-inputnumber')).toHaveLength(2);
-    expect(host.querySelectorAll('button[pbutton].suggestion-chip')).toHaveLength(2);
+    expect(host.querySelectorAll('input[type="number"]')).toHaveLength(2);
+    expect(host.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
   });
 
   it('submits a create payload without a service code', async () => {

@@ -80,7 +80,7 @@ describe('InventoryTableComponent', () => {
     component.pageSize = 10;
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const paginator = host.querySelector('.mobile-grid-container p-paginator');
+    const paginator = host.querySelector('.mobile-grid-container ib-pagination');
     expect(paginator).not.toBeNull();
   });
 

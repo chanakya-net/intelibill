@@ -1,6 +1,6 @@
-<section class="policy-card" aria-labelledby="expiry-policy-title">
+<section class="ib-panel policy-card" aria-labelledby="expiry-policy-title">
   <header class="policy-header">
-    <h3 id="expiry-policy-title">{{ 'expiry.policyTitle' | transloco }}</h3>
+    <h3 id="expiry-policy-title" class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h3>
     @if (state(); as current) {
       <p class="policy-meta">
         {{
@@ -12,18 +12,19 @@
       </p>
     }
   </header>
+
   @if (state()) {
     @if (readinessBusy()) {
-      <p role="status" class="policy-hint">{{ 'expiry.readinessLoading' | transloco }}</p>
+      <p role="status" class="ib-field__hint">{{ 'expiry.readinessLoading' | transloco }}</p>
     }
     @if (readinessError()) {
       <div class="policy-feedback">
         <p role="alert">{{ readinessError() | transloco }}</p>
         <button
-          pButton
           type="button"
-          severity="secondary"
-          [text]="true"
+          ibButton
+          variant="ghost"
+          size="sm"
           (click)="refreshReadiness()"
         >
           {{ 'expiry.retryReadiness' | transloco }}
@@ -33,7 +34,7 @@
     @if (readiness(); as ready) {
       <details class="policy-readiness">
         <summary>{{ 'expiry.affectedLots' | transloco }}</summary>
-        <p class="policy-hint">
+        <p class="ib-field__hint policy-readiness__hint">
           {{
             'expiry.readiness'
               | transloco
@@ -55,94 +56,101 @@
         </ul>
       </details>
     }
-    <fieldset [disabled]="!canEdit || busy() || service.role() !== 'owner'" class="policy-fields">
+
+    <fieldset [disabled]="!canEdit || busy() || service.role() !== 'owner'" class="policy-fields ib-form-grid">
       @if (itemId) {
-        <div class="policy-check wide">
-          <p-checkbox
-            inputId="expiry-inherit"
+        <div class="ib-field ib-checkbox-field ib-form-grid__wide">
+          <input
+            id="expiry-inherit"
+            type="checkbox"
+            class="policy-checkbox"
             [(ngModel)]="inherit"
-            [binary]="true"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
           />
           <label for="expiry-inherit">{{ 'expiry.inherit' | transloco }}</label>
         </div>
       }
+
       @if (!itemId || !inherit) {
-        <div class="policy-field">
+        <div class="ib-field">
           <label for="expiry-mode">{{ 'expiry.modeLabel' | transloco }}</label>
-          <p-select
-            inputId="expiry-mode"
-            [options]="[
-              { label: ('expiry.mode.Ignore' | transloco), value: 'Ignore' },
-              { label: ('expiry.mode.Warn' | transloco), value: 'Warn' },
-              { label: ('expiry.mode.Block' | transloco), value: 'Block' },
-            ]"
-            optionLabel="label"
-            optionValue="value"
+          <select
+            id="expiry-mode"
+            class="ib-select"
             [(ngModel)]="policy.mode"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
-            appendTo="body"
-            [fluid]="true"
-            [ariaLabel]="'expiry.modeLabel' | transloco"
-          />
+            [attr.aria-label]="'expiry.modeLabel' | transloco"
+          >
+            <option value="Ignore">{{ 'expiry.mode.Ignore' | transloco }}</option>
+            <option value="Warn">{{ 'expiry.mode.Warn' | transloco }}</option>
+            <option value="Block">{{ 'expiry.mode.Block' | transloco }}</option>
+          </select>
         </div>
-        <div class="policy-field">
+
+        <div class="ib-field">
           <label for="expiry-warning-days">{{ 'expiry.warningDays' | transloco }}</label>
-          <p-inputNumber
-            inputId="expiry-warning-days"
+          <input
+            id="expiry-warning-days"
+            type="number"
+            class="ib-input ib-num"
+            min="0"
+            max="365"
+            step="1"
             [(ngModel)]="policy.warningDays"
-            [min]="0"
-            [max]="365"
-            [maxFractionDigits]="0"
-            [useGrouping]="false"
-            [fluid]="true"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
           />
         </div>
-        <div class="policy-check wide">
-          <p-checkbox
-            inputId="expiry-required"
+
+        <div class="ib-field ib-checkbox-field ib-form-grid__wide">
+          <input
+            id="expiry-required"
+            type="checkbox"
+            class="policy-checkbox"
             [(ngModel)]="policy.expiryRequired"
-            [binary]="true"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
           />
           <label for="expiry-required">{{ 'expiry.requiredDate' | transloco }}</label>
         </div>
-        <div class="policy-check wide">
-          <p-checkbox
-            inputId="expiry-sell-through"
+
+        <div class="ib-field ib-checkbox-field ib-form-grid__wide">
+          <input
+            id="expiry-sell-through"
+            type="checkbox"
+            class="policy-checkbox"
             [(ngModel)]="policy.sellThroughExpiryDate"
-            [binary]="true"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
           />
           <label for="expiry-sell-through">{{ 'expiry.sellThrough' | transloco }}</label>
         </div>
-        <div class="policy-check wide">
-          <p-checkbox
-            inputId="expiry-approval"
+
+        <div class="ib-field ib-checkbox-field ib-form-grid__wide">
+          <input
+            id="expiry-approval"
+            type="checkbox"
+            class="policy-checkbox"
             [(ngModel)]="policy.overrideAllowed"
-            [binary]="true"
             [disabled]="!canEdit || busy() || service.role() !== 'owner'"
           />
           <label for="expiry-approval">{{ 'expiry.allowApproval' | transloco }}</label>
         </div>
       }
+
       @if (canEdit && service.role() === 'owner') {
-        <div class="policy-field wide">
+        <div class="ib-field ib-form-grid__wide">
           <label for="expiry-reason">{{ 'expiry.auditReason' | transloco }}</label>
           <textarea
-            pTextarea
             id="expiry-reason"
+            class="ib-textarea"
             maxlength="500"
             rows="3"
             [(ngModel)]="reason"
           ></textarea>
         </div>
-        <div class="policy-actions wide">
+        <div class="policy-actions ib-form-grid__wide">
           <button
-            pButton
             type="button"
-            class="save-button"
+            ibButton
+            variant="primary"
             [disabled]="busy() || !reason.trim()"
             [loading]="busy()"
             (click)="save()"
@@ -152,24 +160,27 @@
         </div>
       }
     </fieldset>
+
     @if (!canEdit || service.role() !== 'owner') {
-      <p class="policy-hint">{{ 'expiry.ownerOnly' | transloco }}</p>
+      <p class="ib-field__hint">{{ 'expiry.ownerOnly' | transloco }}</p>
     }
   }
+
   @if (message()) {
     <p role="status" class="policy-feedback">{{ message() | transloco }}</p>
   }
+
   @if (!busy()) {
     <div class="policy-refresh">
       <button
-        pButton
         type="button"
-        severity="secondary"
-        [text]="true"
-        icon="pi pi-refresh"
+        ibButton
+        variant="ghost"
+        size="sm"
         (click)="load()"
       >
-        {{ 'expiry.refresh' | transloco }}
+        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+        <span>{{ 'expiry.refresh' | transloco }}</span>
       </button>
     </div>
   }

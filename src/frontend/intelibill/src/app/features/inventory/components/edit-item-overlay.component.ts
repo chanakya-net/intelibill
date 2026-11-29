@@ -1,23 +1,33 @@
-import { ExpiryPolicyFormComponent } from '../../expiry/components/expiry-policy-form.component';
-import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  OnInit,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  IbButtonDirective,
+  IbDialogComponent,
+  IbErrorBannerComponent,
+  IbTagComponent,
+} from '@intelibill/ui';
+import { LucideCheck } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
-import { BadgeModule } from 'primeng/badge';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-
-import { InventoryBarcodeFieldComponent } from './barcode-field.component';
+import { ExpiryPolicyFormComponent } from '../../expiry/components/expiry-policy-form.component';
+import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
+import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
-
 import { RootState } from '../../../core/state/app.state';
 import { InventoryActions } from '../state/inventory.actions';
 import {
@@ -38,27 +48,28 @@ import {
   selector: 'app-edit-item-overlay',
   standalone: true,
   imports: [
-    CommonModule,
+    DecimalPipe,
     ExpiryPolicyFormComponent,
     ReactiveFormsModule,
-    DialogModule,
-    InputNumberModule,
-    InputTextModule,
-    TextareaModule,
-    BadgeModule,
-    ButtonModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    IbTagComponent,
+    LucideCheck,
     InventoryBarcodeFieldComponent,
     BarcodeScannerDialogComponent,
     TranslocoPipe,
   ],
   templateUrl: './edit-item-overlay.component.html',
   styleUrl: './edit-item-overlay.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditItemOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
   private readonly inventoryService = inject(InventoryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly expiryPolicies = inject(ExpiryPolicyService);
   readonly scaleOptions = ITEM_QUANTITY_SCALE_OPTIONS;
 
@@ -85,6 +96,12 @@ export class EditItemOverlayComponent implements OnInit {
     defaultTaxRatePercent: [0, InputValidators.percentage()],
   });
 
+  constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cdr.markForCheck();
+    });
+  }
+
   ngOnInit(): void {
     this.store.dispatch(InventoryActions.clearError());
     this.store.dispatch(InventoryActions.clearMutationStatus());
@@ -94,12 +111,16 @@ export class EditItemOverlayComponent implements OnInit {
     this.form.controls.description.setValue(this.item.description ?? '');
     this.form.controls.uom.setValue(this.item.uom);
     this.form.controls.quantityScale.setValue(this.item.quantityScale);
-    bindQuantityScaleToUnit(this.form.controls.uom, this.form.controls.quantityScale, this.destroyRef);
+    bindQuantityScaleToUnit(
+      this.form.controls.uom,
+      this.form.controls.quantityScale,
+      this.destroyRef,
+    );
     this.form.controls.hsnCode.setValue(this.item.hsnCode ?? '');
     this.form.controls.defaultTaxRatePercent.setValue(this.item.defaultTaxRatePercent);
   }
 
-  onFilterBarcode(_event: AutoCompleteCompleteEvent): void {
+  onFilterBarcode(_event: BarcodeFilterEvent): void {
     // Edit form uses free-text barcode entry without catalog suggestions.
   }
 
@@ -147,7 +168,6 @@ export class EditItemOverlayComponent implements OnInit {
     if (!barcode) {
       return;
     }
-
     this.form.controls.barcode.setValue(barcode);
     this.form.controls.barcode.markAsTouched();
     this.isScannerOpen.set(false);
@@ -157,7 +177,6 @@ export class EditItemOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -189,7 +208,6 @@ export class EditItemOverlayComponent implements OnInit {
     );
   }
 
-  /** Only a custom label sends its precision; omitted keeps the catalog's (or the current) one. */
   private scalePayload(): { quantityScale?: number } {
     const scale = quantityScaleToSend(
       this.form.controls.uom.value,
@@ -205,8 +223,12 @@ export class EditItemOverlayComponent implements OnInit {
 
   getStockSeverity(): 'danger' | 'warn' | 'success' {
     const stock = this.item.currentStock;
-    if (stock <= 5) return 'danger';
-    if (stock < 50) return 'warn';
+    if (stock <= 5) {
+      return 'danger';
+    }
+    if (stock < 50) {
+      return 'warn';
+    }
     return 'success';
   }
 }

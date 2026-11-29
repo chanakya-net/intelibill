@@ -171,7 +171,7 @@ describe('BatchSaveResultsComponent', () => {
     const printed: any[] = [];
     component.printSuccessfulRows.subscribe((value) => printed.push(...value));
 
-    const printButton = fixture.debugElement.query(By.css('.table-actions button[icon=\"pi pi-print\"]'));
+    const printButton = fixture.debugElement.query(By.css('.table-actions button[data-testid="print-successful-rows"]'));
     expect(printButton).not.toBeNull();
     printButton.triggerEventHandler('click');
 

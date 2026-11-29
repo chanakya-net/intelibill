@@ -1,31 +1,46 @@
-<div class="form-card">
+<section class="ib-panel form-card">
   <form class="row-form" [formGroup]="state.form" (ngSubmit)="submit()">
-    <label class="item-name-field">
+    <div class="ib-field item-name-field">
       <div class="item-name-label-row">
-        <span>{{ 'inventory.name' | transloco }}</span>
+        <label for="batch-item-name">{{ 'inventory.name' | transloco }}</label>
         @if (state.isLoadingHsn()) {
           <div class="hsn-loading">
-            <p-progressSpinner
-              [style]="{ width: '1.25rem', height: '1.25rem' }"
-              strokeWidth="6"
-            ></p-progressSpinner>
+            <span class="ib-spinner hsn-loading__spinner" aria-hidden="true"></span>
             <span>{{ 'hsn.loading' | transloco }}</span>
           </div>
         }
       </div>
-      <p-autocomplete
-        class="item-name-autocomplete"
-        formControlName="itemName"
-        [suggestions]="state.nameSuggestions()"
-        (completeMethod)="onNameFilter($event)"
-        (onSelect)="state.onNameSelected($event.value)"
-        (focusout)="state.onItemNameBlur()"
-        appendTo="body"
-        [fluid]="true"
-      ></p-autocomplete>
-    </label>
+      <div class="autocomplete-wrap">
+        <input
+          id="batch-item-name"
+          type="text"
+          class="ib-input"
+          autocomplete="off"
+          formControlName="itemName"
+          (input)="onNameInput($event)"
+          (focus)="onNameFocus()"
+          (blur)="onNameBlur()"
+        />
+        @if (nameSuggestionsOpen() && state.nameSuggestions().length > 0) {
+          <ul class="autocomplete-list" role="listbox">
+            @for (suggestion of state.nameSuggestions(); track suggestion) {
+              <li>
+                <button
+                  type="button"
+                  class="autocomplete-list__item"
+                  (mousedown)="onNameSuggestionPick(suggestion)"
+                >
+                  {{ suggestion }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
 
     <app-inventory-barcode-field
+      class="barcode-col"
       [control]="state.form.controls.barcode"
       [suggestions]="state.barcodeSuggestions()"
       [loadingProduct]="state.loadingProduct()"
@@ -42,21 +57,22 @@
       (cancelReplace)="cancelBarcodeReplace()"
     />
 
-    <label>
-      <span>{{ 'inventory.quantity' | transloco }}</span>
-      <p-inputNumber
+    <div class="ib-field">
+      <label for="batch-quantity">{{ 'inventory.quantity' | transloco }}</label>
+      <input
+        id="batch-quantity"
+        type="number"
+        class="ib-input ib-num"
+        min="0.0001"
+        step="any"
         formControlName="quantity"
-        [min]="0.0001"
-        mode="decimal"
-        [maxFractionDigits]="3"
-        [fluid]="true"
-      ></p-inputNumber>
-    </label>
+      />
+    </div>
 
-    <label>
-      <span>{{ 'inventory.uom' | transloco }}</span>
-      <input pInputText type="text" formControlName="uom" />
-    </label>
+    <div class="ib-field">
+      <label for="batch-uom">{{ 'inventory.uom' | transloco }}</label>
+      <input id="batch-uom" type="text" class="ib-input" formControlName="uom" />
+    </div>
 
     <div class="optional-details-toggle-row">
       <div class="optional-details-toggle-text">
@@ -68,13 +84,11 @@
         </div>
       </div>
       <button
-        pButton
         type="button"
-        text
-        severity="secondary"
+        ibButton
+        variant="outline"
+        size="icon"
         class="optional-details-toggle"
-        [icon]="optionalDetailsExpanded() ? 'pi pi-minus' : 'pi pi-plus'"
-        (click)="toggleOptionalDetails()"
         [attr.aria-expanded]="optionalDetailsExpanded()"
         [attr.aria-controls]="'batch-row-form-optional-details'"
         [attr.aria-label]="
@@ -83,7 +97,14 @@
             : 'inventory.optionalDetailsExpandLabel'
           ) | transloco
         "
-      ></button>
+        (click)="toggleOptionalDetails()"
+      >
+        @if (optionalDetailsExpanded()) {
+          <svg lucideMinus [size]="16" aria-hidden="true" />
+        } @else {
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+        }
+      </button>
     </div>
 
     @if (optionalDetailsExpanded()) {
@@ -95,183 +116,218 @@
       >
         <app-batch-hsn-picker-dialog />
 
-        <label>
-          <span>{{ 'inventory.supplierIdOptional' | transloco }}</span>
-          <p-autocomplete
-            formControlName="supplierName"
-            [suggestions]="state.supplierSuggestions()"
-            [delay]="0"
-            [maxlength]="200"
-            (completeMethod)="onSupplierFilter($event)"
-            (onSelect)="state.onSupplierSelected($event.value)"
-            appendTo="body"
-            [fluid]="true"
-          ></p-autocomplete>
-        </label>
-        <p class="text-xs text-slate-500">{{ 'partyDirectory.searchHint' | transloco }}</p>
-        @if (state.supplierSearchLoading()) {
-          <p role="status">{{ 'common.loading' | transloco }}</p>
-        }
-        @if (state.supplierSearchError()) {
-          <p role="status">{{ 'errors.suppliers.unableToLoadSuppliers' | transloco }}</p>
-        }
+        <div class="ib-field supplier-field">
+          <label for="batch-supplier">{{ 'inventory.supplierIdOptional' | transloco }}</label>
+          <div class="autocomplete-wrap">
+            <input
+              id="batch-supplier"
+              type="text"
+              class="ib-input"
+              maxlength="200"
+              autocomplete="off"
+              formControlName="supplierName"
+              (input)="onSupplierInput($event)"
+              (focus)="onSupplierFocus()"
+              (blur)="onSupplierBlur()"
+            />
+            @if (supplierSuggestionsOpen() && state.supplierSuggestions().length > 0) {
+              <ul class="autocomplete-list" role="listbox">
+                @for (supplier of state.supplierSuggestions(); track supplier) {
+                  <li>
+                    <button
+                      type="button"
+                      class="autocomplete-list__item"
+                      (mousedown)="onSupplierSuggestionPick(supplier)"
+                    >
+                      {{ supplier }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+          <p class="ib-field__hint">{{ 'partyDirectory.searchHint' | transloco }}</p>
+          @if (state.supplierSearchLoading()) {
+            <p class="ib-field__hint" role="status">{{ 'common.loading' | transloco }}</p>
+          }
+          @if (state.supplierSearchError()) {
+            <p class="ib-field__error" role="status">
+              {{ 'errors.suppliers.unableToLoadSuppliers' | transloco }}
+            </p>
+          }
+        </div>
 
-        <label>
-          <span>{{ 'inventory.description' | transloco }}</span>
-          <input pInputText type="text" formControlName="itemDescription" />
-        </label>
+        <div class="ib-field">
+          <label for="batch-description">{{ 'inventory.description' | transloco }}</label>
+          <input
+            id="batch-description"
+            type="text"
+            class="ib-input"
+            formControlName="itemDescription"
+          />
+        </div>
 
-        <label>
-          <span>{{ 'inventory.batchNumber' | transloco }}</span>
-          <input pInputText type="text" formControlName="batchNumber" />
-        </label>
+        <div class="ib-field">
+          <label for="batch-number">{{ 'inventory.batchNumber' | transloco }}</label>
+          <input id="batch-number" type="text" class="ib-input" formControlName="batchNumber" />
+        </div>
 
-        <label>
-          <span>{{ 'inventory.totalPurchaseCost' | transloco }}</span>
-          <p-inputgroup>
-            <p-inputgroup-addon>{{ 'common.currencySymbol' | transloco }}</p-inputgroup-addon>
-            <p-inputNumber
+        <div class="ib-field">
+          <label for="batch-purchase-cost">{{ 'inventory.totalPurchaseCost' | transloco }}</label>
+          <div class="currency-group">
+            <span class="currency-prefix">{{ 'common.currencySymbol' | transloco }}</span>
+            <input
+              id="batch-purchase-cost"
+              type="number"
+              class="ib-input ib-num currency-input"
+              min="0"
+              step="0.01"
               formControlName="totalPurchaseCost"
-              [min]="0"
-              mode="decimal"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-            ></p-inputNumber>
-          </p-inputgroup>
-        </label>
+            />
+          </div>
+        </div>
 
-        <label>
-          <span>{{ 'inventory.mrp' | transloco }}</span>
-          <p-inputgroup>
-            <p-inputgroup-addon>{{ 'common.currencySymbol' | transloco }}</p-inputgroup-addon>
-            <p-inputNumber
+        <div class="ib-field">
+          <label for="batch-mrp">{{ 'inventory.mrp' | transloco }}</label>
+          <div class="currency-group">
+            <span class="currency-prefix">{{ 'common.currencySymbol' | transloco }}</span>
+            <input
+              id="batch-mrp"
+              type="number"
+              class="ib-input ib-num currency-input"
+              min="0"
+              step="0.01"
               formControlName="mrp"
-              [min]="0"
-              mode="decimal"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-            ></p-inputNumber>
-          </p-inputgroup>
-        </label>
+            />
+          </div>
+        </div>
 
-        <label class="sales-price-field">
-          <span>{{ 'inventory.perUnitSalesPrice' | transloco }}</span>
-          <p-inputgroup>
-            <p-inputgroup-addon>{{ 'common.currencySymbol' | transloco }}</p-inputgroup-addon>
-            <p-inputNumber
-              formControlName="salesPrice"
-              [min]="0"
-              mode="decimal"
-              [maxFractionDigits]="2"
-              [fluid]="true"
-              [placeholder]="'inventory.quantityPlaceholder' | transloco"
-              [minFractionDigits]="2"
-            ></p-inputNumber>
-            <p-select
+        <div class="ib-field sales-price-field">
+          <label for="batch-sales-price">{{ 'inventory.perUnitSalesPrice' | transloco }}</label>
+          <div class="sales-price-group">
+            <div class="currency-group">
+              <span class="currency-prefix">{{ 'common.currencySymbol' | transloco }}</span>
+              <input
+                id="batch-sales-price"
+                type="number"
+                class="ib-input ib-num currency-input"
+                min="0"
+                step="0.01"
+                formControlName="salesPrice"
+                [placeholder]="'inventory.quantityPlaceholder' | transloco"
+              />
+            </div>
+            <select
+              class="ib-select tax-mode-select"
               formControlName="taxIncluded"
-              [options]="state.taxModeOptions()"
-              optionLabel="labelKey"
-              optionValue="value"
-              [fluid]="true"
-              appendTo="body"
+              [attr.aria-label]="'inventory.taxRatePercent' | transloco"
             >
-              <ng-template pTemplate="selectedItem" let-option>
-                {{ option?.labelKey | transloco }}
-              </ng-template>
-              <ng-template pTemplate="item" let-option>
-                {{ option.labelKey | transloco }}
-              </ng-template>
-            </p-select>
-          </p-inputgroup>
-        </label>
+              @for (option of state.taxModeOptions(); track option.value) {
+                <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+              }
+            </select>
+          </div>
+        </div>
 
-        <label class="purchase-tax-field">
-          <span>{{ 'inventory.purchaseTaxMode' | transloco }}</span>
-          <p-select
+        <div class="ib-field purchase-tax-field">
+          <label for="batch-purchase-tax-mode">{{ 'inventory.purchaseTaxMode' | transloco }}</label>
+          <select
+            id="batch-purchase-tax-mode"
+            class="ib-select"
             formControlName="purchaseTaxIncluded"
-            [options]="state.taxModeOptions()"
-            optionLabel="labelKey"
-            optionValue="value"
-            [placeholder]="'inventory.purchaseTaxModePlaceholder' | transloco"
-            [fluid]="true"
-            appendTo="body"
             data-testid="purchase-tax-mode"
           >
-            <ng-template pTemplate="selectedItem" let-option>
-              {{ option?.labelKey | transloco }}
-            </ng-template>
-            <ng-template pTemplate="item" let-option>
-              {{ option.labelKey | transloco }}
-            </ng-template>
-          </p-select>
+            <option [ngValue]="null">
+              {{ 'inventory.purchaseTaxModePlaceholder' | transloco }}
+            </option>
+            @for (option of state.taxModeOptions(); track option.value) {
+              <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+            }
+          </select>
           @if (form.controls.purchaseTaxIncluded.value === null) {
             <small class="pricing-guard">{{
               'inventory.purchaseTaxModeRequired' | transloco
             }}</small>
           }
-        </label>
+        </div>
 
         @if (pricingGuardVisible()) {
-          <p class="pricing-guard">{{ 'inventory.pricingGuard' | transloco }}</p>
+          <p class="pricing-guard pricing-guard--wide">
+            {{ 'inventory.pricingGuard' | transloco }}
+          </p>
         }
 
-        <label>
-          <span>{{ 'inventory.taxRatePercent' | transloco }}</span>
-          <p-inputNumber
+        <div class="ib-field">
+          <label for="batch-tax-rate">{{ 'inventory.taxRatePercent' | transloco }}</label>
+          <input
+            id="batch-tax-rate"
+            type="number"
+            class="ib-input ib-num"
+            min="0"
+            max="100"
+            step="0.01"
             formControlName="taxRatePercent"
-            [min]="0"
-            mode="decimal"
-            [maxFractionDigits]="2"
-            [fluid]="true"
-          ></p-inputNumber>
-        </label>
+          />
+        </div>
 
-        <label>
-          <span
-            >{{ 'inventory.expiryDate' | transloco }}
+        <div class="ib-field">
+          <label for="batch-expiry-date">
+            {{ 'inventory.expiryDate' | transloco }}
             @if (state.expiryPolicy()?.expiryRequired) {
               *
             }
-          </span>
+          </label>
           <input
-            pInputText
+            id="batch-expiry-date"
             type="date"
+            class="ib-input"
             formControlName="expiryDate"
             [required]="state.expiryPolicy()?.expiryRequired ?? false"
-            [attr.aria-invalid]="!!state.expiryDateError()"
+            [attr.aria-invalid]="state.expiryDateError() ? 'true' : null"
           />
-        </label>
+        </div>
 
-        <label>
-          <span>{{ 'inventory.manufacturingDate' | transloco }}</span>
-          <input pInputText type="date" formControlName="manufacturingDate" />
-        </label>
+        <div class="ib-field">
+          <label for="batch-mfg-date">{{ 'inventory.manufacturingDate' | transloco }}</label>
+          <input
+            id="batch-mfg-date"
+            type="date"
+            class="ib-input"
+            formControlName="manufacturingDate"
+          />
+        </div>
 
-        <label>
-          <span>{{ 'inventory.referenceNumber' | transloco }}</span>
-          <input pInputText type="text" formControlName="referenceNumber" />
-        </label>
+        <div class="ib-field">
+          <label for="batch-ref">{{ 'inventory.referenceNumber' | transloco }}</label>
+          <input id="batch-ref" type="text" class="ib-input" formControlName="referenceNumber" />
+        </div>
 
-        <label class="notes-field">
-          <span>{{ 'inventory.notes' | transloco }}</span>
-          <textarea pInputTextarea rows="2" formControlName="notes"></textarea>
-        </label>
+        <div class="ib-field notes-field">
+          <label for="batch-notes">{{ 'inventory.notes' | transloco }}</label>
+          <textarea
+            id="batch-notes"
+            class="ib-textarea"
+            rows="2"
+            formControlName="notes"
+          ></textarea>
+        </div>
       </div>
     }
 
     <div class="form-actions">
       <button
-        pButton
         type="submit"
-        [label]="'inventory.addRow' | transloco"
-        icon="pi pi-plus"
-        severity="success"
+        ibButton
+        variant="primary"
         [disabled]="state.form.invalid || !canSubmit()"
-      ></button>
+      >
+        <svg lucidePlus [size]="15" aria-hidden="true" />
+        <span>{{ 'inventory.addRow' | transloco }}</span>
+      </button>
     </div>
   </form>
-</div>
+</section>
 
 @if (state.expiryDateError()) {
-  <p role="alert" class="text-red-700 text-sm">{{ state.expiryDateError() | transloco }}</p>
+  <p role="alert" class="ib-field__error expiry-alert">{{ state.expiryDateError() | transloco }}</p>
 }

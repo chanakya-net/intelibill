@@ -1,12 +1,28 @@
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  inject,
+} from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { TableModule } from 'primeng/table';
+import { IbButtonDirective, IbEmptyStateComponent, IbTagComponent } from '@intelibill/ui';
+import {
+  LucideAlertTriangle,
+  LucideCheck,
+  LucidePencil,
+  LucidePrinter,
+  LucideTrash,
+  LucideX,
+} from '@lucide/angular';
 
 import { OPERATING_ACCESS_ERROR_KEYS } from '../../../billing/status/operating-access-hint.service';
 import { BatchDraftStateService } from '../../services/batch-draft-state.service';
-import type { AddInventoryBatchResponse, AddInventoryBatchSucceededRow } from '../../services/inventory.models';
+import type {
+  AddInventoryBatchResponse,
+  AddInventoryBatchSucceededRow,
+} from '../../services/inventory.models';
 import {
   InventoryInboundDraftRow,
   isPurchaseTaxModeConfirmed,
@@ -15,8 +31,21 @@ import {
 @Component({
   selector: 'app-batch-save-results',
   standalone: true,
-  imports: [TranslocoPipe, ButtonModule, ProgressSpinnerModule, TableModule],
+  imports: [
+    IbButtonDirective,
+    IbEmptyStateComponent,
+    IbTagComponent,
+    LucideAlertTriangle,
+    LucideCheck,
+    LucidePencil,
+    LucidePrinter,
+    LucideTrash,
+    LucideX,
+    TranslocoPipe,
+  ],
   templateUrl: './batch-save-results.component.html',
+  styleUrl: './batch-save-results.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BatchSaveResultsComponent {
   private readonly draftState = inject(BatchDraftStateService);
@@ -31,7 +60,9 @@ export class BatchSaveResultsComponent {
   @Output() readonly removeRow = new EventEmitter<string>();
   @Output() readonly clearAll = new EventEmitter<void>();
   @Output() readonly saveAll = new EventEmitter<void>();
-  @Output() readonly printSuccessfulRows = new EventEmitter<readonly AddInventoryBatchSucceededRow[]>();
+  @Output() readonly printSuccessfulRows = new EventEmitter<
+    readonly AddInventoryBatchSucceededRow[]
+  >();
 
   recoveryRequired(): boolean {
     return this.draftState.hasInterruptedSubmission();
@@ -41,7 +72,6 @@ export class BatchSaveResultsComponent {
     if (!this.saveSummary) {
       return new Set<string>();
     }
-
     return new Set(this.saveSummary.failed.map((row) => row.clientRowId));
   }
 
@@ -49,25 +79,21 @@ export class BatchSaveResultsComponent {
     if (!this.saveSummary) {
       return new Map<string, string>();
     }
-
-    const entries = this.saveSummary.failed.map((row) => [
-      row.clientRowId,
-      row.errors.map((error) => this.rowErrorText(error)).join(', '),
-    ] as const);
-
+    const entries = this.saveSummary.failed.map(
+      (row) => [row.clientRowId, row.errors.map((error) => this.rowErrorText(error)).join(', ')] as const,
+    );
     return new Map<string, string>(entries);
   }
 
-  /** The server's own text is English; a precision refusal is shown in the person's language. */
   private rowErrorText(error: { code: string; description: string }): string {
-    if (Object.hasOwn(OPERATING_ACCESS_ERROR_KEYS, error.code))
+    if (Object.hasOwn(OPERATING_ACCESS_ERROR_KEYS, error.code)) {
       return this.transloco.translate(OPERATING_ACCESS_ERROR_KEYS[error.code]);
+    }
     return error.code === 'Inventory.QuantityPrecisionExceeded'
       ? this.transloco.translate('inventory.quantityPrecisionExceeded')
       : error.description;
   }
 
-  /** Draft rows whose purchase tax mode the user still has to choose (kept by an earlier release). */
   needsPurchaseTaxConfirmation(row: InventoryInboundDraftRow): boolean {
     return !isPurchaseTaxModeConfirmed(row);
   }
@@ -77,17 +103,24 @@ export class BatchSaveResultsComponent {
     if (words.length === 1) {
       return words[0].substring(0, 2).toUpperCase();
     }
-
     return (words[0][0] + words[1][0]).toUpperCase();
   }
 
   pendingRowAvatarColor(name: string): string {
-    const colors = ['#b45309', '#0369a1', '#15803d', '#7c3aed', '#be185d', '#c2410c', '#0f766e', '#1d4ed8'];
+    const colors = [
+      '#b45309',
+      '#0369a1',
+      '#047857',
+      '#7c3aed',
+      '#be123c',
+      '#c2410c',
+      '#0f766e',
+      '#1d4ed8',
+    ];
     let hash = 0;
     for (let index = 0; index < name.length; index += 1) {
       hash = name.charCodeAt(index) + ((hash << 5) - hash);
     }
-
     return colors[Math.abs(hash) % colors.length];
   }
 
@@ -107,7 +140,6 @@ export class BatchSaveResultsComponent {
     if (!this.saveSummary || this.saveSummary.succeeded.length === 0) {
       return;
     }
-
     this.printSuccessfulRows.emit(this.saveSummary.succeeded);
   }
 }

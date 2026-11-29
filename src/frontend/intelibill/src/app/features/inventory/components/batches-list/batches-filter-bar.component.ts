@@ -1,35 +1,35 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  Output,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
-import { DatePickerModule } from 'primeng/datepicker';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { inject } from '@angular/core';
+import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
+import { LucideFunnelX, LucideSearch } from '@lucide/angular';
 
 import type { BatchFilters } from '../../services/inventory.models';
-import { formatLocalIsoDate, parseDateOnlyAsLocalDate } from '../../../../shared/utils/date-time.util';
+import {
+  formatLocalIsoDate,
+  parseDateOnlyAsLocalDate,
+} from '../../../../shared/utils/date-time.util';
 
 @Component({
   selector: 'app-batches-filter-bar',
   standalone: true,
-  imports: [
-    FormsModule,
-    ButtonModule,
-    DatePickerModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    SelectModule,
-    TranslocoPipe,
-  ],
+  imports: [FormsModule, IbButtonDirective, IbKbdComponent, LucideFunnelX, LucideSearch, TranslocoPipe],
   templateUrl: './batches-filter-bar.component.html',
   styleUrl: './batches-filter-bar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BatchesFilterBarComponent {
   private readonly translocoService = inject(TranslocoService);
+  readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
   private _filters: BatchFilters = { search: '', status: 'all', fromDate: '', toDate: '' };
 
@@ -54,12 +54,24 @@ export class BatchesFilterBarComponent {
     { label: this.translocoService.translate('inventory.voided'), value: 'voided' },
   ];
 
+  focusSearch(): void {
+    this.searchInput()?.nativeElement.focus();
+  }
+
   onSearchChange(value: string): void {
     this.emitFilters({ ...this.filters, search: value ?? '' });
   }
 
   onStatusChange(status: 'all' | 'active' | 'voided'): void {
     this.emitFilters({ ...this.filters, status });
+  }
+
+  onFromDateIsoChange(value: string): void {
+    this.emitFilters({ ...this.filters, fromDate: value ?? '' });
+  }
+
+  onToDateIsoChange(value: string): void {
+    this.emitFilters({ ...this.filters, toDate: value ?? '' });
   }
 
   onDateFromChange(value: Date | null): void {
@@ -75,7 +87,6 @@ export class BatchesFilterBarComponent {
     if (!normalized) {
       return null;
     }
-
     const parsed = parseDateOnlyAsLocalDate(normalized);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }

@@ -1,5 +1,5 @@
-import { DialogFocusDirective } from '../accessibility/dialog-focus';
 import {
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   EventEmitter,
@@ -13,8 +13,7 @@ import {
   signal,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { DialogModule } from 'primeng/dialog';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { IbDialogComponent } from '@intelibill/ui';
 
 import {
   BarcodeDetection,
@@ -25,93 +24,10 @@ import { CameraStreamService } from '../../core/services/camera-stream.service';
 @Component({
   selector: 'app-barcode-scanner-dialog',
   standalone: true,
-  imports: [DialogFocusDirective, DialogModule, ProgressSpinnerModule, TranslocoPipe],
-  template: `
-    <p-dialog
-      [appDialogFocus]="visible"
-      [focusOnShow]="false"
-      [visible]="visible"
-      (visibleChange)="onVisibleChange($event)"
-      [header]="headerKey | transloco"
-      [modal]="true"
-      [draggable]="false"
-      [style]="{ width: '100%', maxWidth: '42rem' }"
-    >
-      <div class="scanner-dialog-content">
-        <p class="scanner-subtitle" tabindex="-1" data-dialog-initial-focus>{{ subtitleKey | transloco }}</p>
-
-        <div class="scanner-preview-shell">
-          <video #scannerVideo class="scanner-video" autoplay muted playsinline></video>
-          <div class="scanner-guides"></div>
-          @if (scannerInitializing()) {
-            <div class="scanner-loading">
-              <p-progressSpinner styleClass="h-8 w-8" strokeWidth="6"></p-progressSpinner>
-            </div>
-          }
-        </div>
-
-        <p class="scanner-error" role="status" aria-live="polite" aria-atomic="true">
-          @if (scannerError()) {
-            {{ (scannerError() === 'inventory.scannerDetectionError' ? 'inventory.scannerDetectionError' : 'inventory.scannerOpenError') | transloco }}
-          } @else if (scannerInitializing()) {
-            {{ 'inventory.scannerStarting' | transloco }}
-          }
-        </p>
-      </div>
-    </p-dialog>
-  `,
-  styles: `
-    .scanner-dialog-content {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
-    .scanner-subtitle {
-      margin: 0;
-      color: #475569;
-      font-size: 0.875rem;
-    }
-
-    .scanner-preview-shell {
-      position: relative;
-      border-radius: 0.75rem;
-      overflow: hidden;
-      background: #020617;
-      border: 1px solid #334155;
-      min-height: 240px;
-    }
-
-    .scanner-video {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
-    .scanner-guides {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      border: 2px dashed rgba(248, 250, 252, 0.7);
-      border-radius: 0.75rem;
-      margin: 1.25rem;
-    }
-
-    .scanner-loading {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(2, 6, 23, 0.45);
-    }
-
-    .scanner-error {
-      margin: 0;
-      color: #dc2626;
-      font-size: 0.875rem;
-    }
-  `,
+  imports: [IbDialogComponent, TranslocoPipe],
+  templateUrl: './barcode-scanner-dialog.component.html',
+  styleUrl: './barcode-scanner-dialog.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
   private readonly barcodeDetectorService = inject(BarcodeDetectorService);

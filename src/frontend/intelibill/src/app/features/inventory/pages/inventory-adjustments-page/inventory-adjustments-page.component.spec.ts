@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
-import { MessageService } from 'primeng/api';
+import { IbToastService } from '@intelibill/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -343,8 +343,8 @@ describe('InventoryAdjustmentsPageComponent', () => {
   it('shows backend detail when voiding an adjustment fails', () => {
     fixture.detectChanges();
     flushInitialLoad();
-    const messageService = fixture.debugElement.injector.get(MessageService);
-    const addSpy = vi.spyOn(messageService, 'add');
+    const toastService = TestBed.inject(IbToastService);
+    const showSpy = vi.spyOn(toastService, 'show');
 
     component.onOpenVoidAdjustment(adjustment);
     component.voidForm.controls.reason.setValue('Duplicate stock count');
@@ -358,11 +358,10 @@ describe('InventoryAdjustmentsPageComponent', () => {
 
     expect(component.isVoidDialogOpen()).toBe(true);
     expect(component.voidSaving()).toBe(false);
-    expect(addSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        severity: 'error',
-        detail: 'Adjustment has already been voided.',
-      }),
+    expect(showSpy).toHaveBeenCalledWith(
+      'danger',
+      expect.any(String),
+      'Adjustment has already been voided.',
     );
   });
 
@@ -515,7 +514,7 @@ describe('InventoryAdjustmentsPageComponent', () => {
   it('shows the localized precision refusal instead of the English server detail', () => {
     fixture.detectChanges();
     flushInitialLoad();
-    const add = vi.spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+    const showSpy = vi.spyOn(TestBed.inject(IbToastService), 'show');
 
     component.onSaveAdjustment({
       batchId: 'batch-1',
@@ -532,7 +531,7 @@ describe('InventoryAdjustmentsPageComponent', () => {
         { status: 400, statusText: 'Bad Request' },
       );
 
-    const shown = add.mock.calls.map(([message]) => JSON.stringify(message)).join();
+    const shown = showSpy.mock.calls.map((args) => JSON.stringify(args)).join();
     expect(shown).toContain('inventory.quantityPrecisionExceeded');
     expect(shown).not.toContain('English server sentence');
   });
