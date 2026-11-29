@@ -1,30 +1,31 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnDestroy, Output, inject, signal } from '@angular/core';
-import { ReactiveFormsModule, Validators, FormBuilder } from '@angular/forms';
-import { catchError, finalize, Subject, debounceTime, EMPTY, of, switchMap, takeUntil } from 'rxjs';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  EventEmitter,
+  Input,
+  OnDestroy,
+  Output,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ButtonModule } from 'primeng/button';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
+import { LucideSearch, LucideX } from '@lucide/angular';
+import { EMPTY, Subject, catchError, debounceTime, finalize, of, switchMap, takeUntil } from 'rxjs';
 
-import { InventoryService } from '../../../inventory/services/inventory.service';
-import { AvailableBatchDto } from '../../../inventory/services/inventory.models';
 import { DateOnlyPipe } from '../../../../shared/pipes/date-only.pipe';
+import { AvailableBatchDto } from '../../../inventory/services/inventory.models';
+import { InventoryService } from '../../../inventory/services/inventory.service';
 
 @Component({
   selector: 'app-discount-target-items',
   standalone: true,
-  imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    TranslocoPipe,
-    ButtonModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    DateOnlyPipe,
-  ],
+  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, LucideSearch, LucideX, DateOnlyPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discount-target-items.component.html',
   styleUrl: './discount-target-items.component.scss',
 })
@@ -33,6 +34,8 @@ export class DiscountTargetItemsComponent implements OnDestroy {
   private readonly batchSearch$ = new Subject<string>();
   private readonly formBuilder = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @Input() set selectedItemIds(value: readonly string[]) {
     const selectedId = value[0] ?? '';
@@ -57,13 +60,12 @@ export class DiscountTargetItemsComponent implements OnDestroy {
   readonly batchSearchMinCharsRequired = signal(true);
 
   readonly form = this.formBuilder.nonNullable.group({
-    inventoryBatchId: this.formBuilder.nonNullable.control('', [
-      Validators.required,
-      Validators.maxLength(64),
-    ]),
+    inventoryBatchId: this.formBuilder.nonNullable.control('', [Validators.required, Validators.maxLength(64)]),
   });
 
   constructor() {
+    this.form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
+
     this.batchSearch$
       .pipe(
         debounceTime(300),
@@ -97,7 +99,9 @@ export class DiscountTargetItemsComponent implements OnDestroy {
       )
       .subscribe({
         next: (batches) => {
-          if (batches === null) return;
+          if (batches === null) {
+            return;
+          }
           if (batches.length === 1) {
             this.batchSearchResults.set([]);
             this.batchSearchNoResults.set(false);
@@ -126,11 +130,19 @@ export class DiscountTargetItemsComponent implements OnDestroy {
 
   markAllAsTouched(): void {
     this.form.markAllAsTouched();
+    this.cdr.markForCheck();
   }
 
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  onBatchSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    if (input) {
+      this.onBatchSearchTermChange(input.value);
+    }
   }
 
   onBatchSearchTermChange(rawValue: string): void {

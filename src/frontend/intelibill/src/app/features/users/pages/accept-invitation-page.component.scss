@@ -1,31 +1,17 @@
-.accept-invitation {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  max-width: 32rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+.invite-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--ib-primary-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
 
-  .eyebrow {
-    margin: 0;
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  &__notice,
-  &__result p {
-    margin: 0;
-  }
-
-  &__result {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .error-message {
-    margin: 0;
-    color: var(--p-red-600, #dc2626);
-  }
+.invite-badge--success {
+  border: 1px solid var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
 }

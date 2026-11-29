@@ -1,20 +1,40 @@
-import { CommonModule } from '@angular/common';
-import { Component, ViewChild, computed, effect, inject, signal } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { SkeletonModule } from 'primeng/skeleton';
-import { TagModule } from 'primeng/tag';
-
+import { DecimalPipe } from '@angular/common';
 import {
-  DiscountStatusFilter,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ViewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  IbButtonDirective,
+  IbCardComponent,
+  IbEmptyStateComponent,
+  IbErrorBannerComponent,
+  IbKbdComponent,
+  IbKpiStripComponent,
+  IbPageHeaderComponent,
+  IbShortcutRegistryService,
+  IbTagComponent,
+  type IbKpiItem,
+  type IbTagTone,
+} from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideBan, LucidePencil, LucidePlus, LucideRefreshCw, LucideTag } from '@lucide/angular';
+
+import { DiscountRuleEditorDialogComponent } from '../components/discount-rule-editor-dialog.component';
+import { DiscountsDisableDialogComponent } from '../components/discounts-disable-dialog.component';
+import {
   DiscountSortOption,
+  DiscountStatusFilter,
   DiscountsFilterBarComponent,
 } from '../components/discounts-filter-bar.component';
-import { DiscountRuleEditorDialogComponent } from '../components/discount-rule-editor-dialog.component';
 import { DiscountsTableComponent } from '../components/discounts-table.component';
-import { DiscountsDisableDialogComponent } from '../components/discounts-disable-dialog.component';
 import {
   DiscountRuleDto,
   DiscountRuleListItemDto,
@@ -38,25 +58,44 @@ type DiscountDirectoryMetric = {
   selector: 'app-discounts-page',
   standalone: true,
   imports: [
-    CommonModule,
+    DecimalPipe,
     TranslocoPipe,
-    ButtonModule,
-    ProgressSpinnerModule,
-    SkeletonModule,
-    TagModule,
+    IbButtonDirective,
+    IbCardComponent,
+    IbEmptyStateComponent,
+    IbErrorBannerComponent,
+    IbKbdComponent,
+    IbKpiStripComponent,
+    IbPageHeaderComponent,
+    IbTagComponent,
+    LucideBan,
+    LucidePencil,
+    LucidePlus,
+    LucideRefreshCw,
     DiscountsFilterBarComponent,
     DiscountsTableComponent,
     DiscountRuleEditorDialogComponent,
     DiscountsDisableDialogComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-page.component.html',
   styleUrl: './discounts-page.component.scss',
 })
 export class DiscountsPageComponent {
   private readonly discountService = inject(DiscountService);
+  private readonly shortcuts = inject(IbShortcutRegistryService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly activeLang = toSignal(this.transloco.langChanges$, {
+    initialValue: this.transloco.getActiveLang(),
+  });
+  private readonly filterBar = viewChild(DiscountsFilterBarComponent);
+  private cleanupShortcuts?: () => void;
+
   @ViewChild(DiscountRuleEditorDialogComponent)
   private editorDialog?: DiscountRuleEditorDialogComponent;
 
+  readonly emptyIcon = LucideTag.icon;
   readonly statusFilter = signal<DiscountStatusFilter>('active');
   readonly ruleTypeFilter = signal<DiscountRuleType | ''>('');
   readonly searchValue = signal('');
@@ -88,49 +127,52 @@ export class DiscountsPageComponent {
   readonly activeOnPageCount = computed(
     () => this.listItems().filter((item) => item.isActive && !this.isExpired(item.endsAt)).length,
   );
-  readonly disabledOnPageCount = computed(
-    () => this.listItems().filter((item) => !item.isActive).length,
-  );
+  readonly disabledOnPageCount = computed(() => this.listItems().filter((item) => !item.isActive).length);
   readonly expiredOnPageCount = computed(
     () => this.listItems().filter((item) => item.isActive && this.isExpired(item.endsAt)).length,
   );
 
   readonly summaryCards = computed<DiscountSummaryCard[]>(() => [
-    {
-      labelKey: 'discounts.summary.totalRules',
-      value: this.totalCount(),
-      tone: 'amber',
-    },
-    {
-      labelKey: 'discounts.summary.activeOnPage',
-      value: this.activeOnPageCount(),
-      tone: 'sage',
-    },
-    {
-      labelKey: 'discounts.summary.disabledOnPage',
-      value: this.disabledOnPageCount(),
-      tone: 'terracotta',
-    },
-    {
-      labelKey: 'discounts.summary.expiredOnPage',
-      value: this.expiredOnPageCount(),
-      tone: 'ink',
-    },
+    { labelKey: 'discounts.summary.totalRules', value: this.totalCount(), tone: 'amber' },
+    { labelKey: 'discounts.summary.activeOnPage', value: this.activeOnPageCount(), tone: 'sage' },
+    { labelKey: 'discounts.summary.disabledOnPage', value: this.disabledOnPageCount(), tone: 'terracotta' },
+    { labelKey: 'discounts.summary.expiredOnPage', value: this.expiredOnPageCount(), tone: 'ink' },
   ]);
 
+  readonly kpiItems = computed<readonly IbKpiItem[]>(() => {
+    this.activeLang();
+    return [
+      {
+        id: 'total',
+        label: this.transloco.translate('discounts.summary.totalRules'),
+        value: `${this.totalCount()}`,
+        tone: 'primary',
+      },
+      {
+        id: 'active',
+        label: this.transloco.translate('discounts.summary.activeOnPage'),
+        value: `${this.activeOnPageCount()}`,
+        tone: 'success',
+      },
+      {
+        id: 'disabled',
+        label: this.transloco.translate('discounts.summary.disabledOnPage'),
+        value: `${this.disabledOnPageCount()}`,
+        tone: 'neutral',
+      },
+      {
+        id: 'expired',
+        label: this.transloco.translate('discounts.summary.expiredOnPage'),
+        value: `${this.expiredOnPageCount()}`,
+        tone: 'danger',
+      },
+    ];
+  });
+
   readonly directoryMetrics = computed<DiscountDirectoryMetric[]>(() => [
-    {
-      labelKey: 'discounts.summary.totalRules',
-      value: this.totalCount(),
-    },
-    {
-      labelKey: 'discounts.summary.activeOnPage',
-      value: this.activeOnPageCount(),
-    },
-    {
-      labelKey: 'discounts.summary.onThisPage',
-      value: this.listItems().length,
-    },
+    { labelKey: 'discounts.summary.totalRules', value: this.totalCount() },
+    { labelKey: 'discounts.summary.activeOnPage', value: this.activeOnPageCount() },
+    { labelKey: 'discounts.summary.onThisPage', value: this.listItems().length },
   ]);
 
   constructor() {
@@ -148,9 +190,52 @@ export class DiscountsPageComponent {
 
     effect(() => {
       const id = this.selectedRuleId();
-      if (!id) return;
+      if (!id) {
+        return;
+      }
       this.loadDetail(id);
     });
+
+    effect(() => {
+      this.activeLang();
+      this.cleanupShortcuts?.();
+      const group = this.transloco.translate('shell.shortcutGroups.screen');
+      const noDialog = () => !this.showDisableDialog() && !this.editorDialog?.visible();
+      this.cleanupShortcuts = this.shortcuts.registerMany([
+        {
+          id: 'discounts-focus-search',
+          keys: '/',
+          displayKeys: ['/'],
+          label: this.transloco.translate('discounts.filters.search.label'),
+          group,
+          enabled: noDialog,
+          run: () => this.filterBar()?.focusSearch(),
+        },
+        {
+          id: 'discounts-create',
+          keys: 'n',
+          displayKeys: ['N'],
+          label: this.transloco.translate('discounts.editor.actions.createRule'),
+          group,
+          enabled: noDialog,
+          run: () => this.onOpenCreateRule(),
+        },
+        {
+          id: 'discounts-refresh',
+          keys: 'r',
+          displayKeys: ['R'],
+          label: this.transloco.translate('shopSetup.refresh'),
+          group,
+          enabled: () => noDialog() && !this.listLoading(),
+          run: () => this.onRefresh(),
+        },
+      ]);
+    });
+    this.destroyRef.onDestroy(() => this.cleanupShortcuts?.());
+  }
+
+  onRefresh(): void {
+    this.refreshList(true);
   }
 
   onSearchChange(value: string): void {
@@ -174,18 +259,24 @@ export class DiscountsPageComponent {
   }
 
   onSelectRule(id: string): void {
-    if (this.selectedRuleId() === id) return;
+    if (this.selectedRuleId() === id) {
+      return;
+    }
     this.selectedRuleId.set(id);
   }
 
   onNavigateRule(id: string | null): void {
-    if (!id) return;
+    if (!id) {
+      return;
+    }
     this.selectedRuleId.set(id);
   }
 
   onOpenDisableDialog(): void {
     const rule = this.selectedRule();
-    if (!rule || !rule.isActive) return;
+    if (!rule || !rule.isActive) {
+      return;
+    }
     this.disableReason.set('');
     this.disableError.set('');
     this.showDisableDialog.set(true);
@@ -197,7 +288,9 @@ export class DiscountsPageComponent {
 
   onOpenEditRule(): void {
     const rule = this.selectedRule();
-    if (!rule || !rule.isActive) return;
+    if (!rule || !rule.isActive) {
+      return;
+    }
     this.editorDialog?.open('edit', rule);
   }
 
@@ -208,7 +301,9 @@ export class DiscountsPageComponent {
   }
 
   onCloseDisableDialog(): void {
-    if (this.disableSubmitting()) return;
+    if (this.disableSubmitting()) {
+      return;
+    }
     this.showDisableDialog.set(false);
     this.disableReason.set('');
     this.disableError.set('');
@@ -216,28 +311,35 @@ export class DiscountsPageComponent {
 
   onConfirmDisable(): void {
     const id = this.selectedRuleId();
-    if (!id || this.disableSubmitting()) return;
+    if (!id || this.disableSubmitting()) {
+      return;
+    }
 
     this.disableSubmitting.set(true);
     this.disableError.set('');
     const reason = this.disableReason().trim();
 
-    this.discountService.disableDiscountRule(id, reason ? reason : null).subscribe({
-      next: (rule) => {
-        this.selectedRule.set(rule);
-        this.disableSubmitting.set(false);
-        this.showDisableDialog.set(false);
-        this.refreshList(true);
-      },
-      error: () => {
-        this.disableSubmitting.set(false);
-        this.disableError.set('discounts.errors.disableFailed');
-      },
-    });
+    this.discountService
+      .disableDiscountRule(id, reason ? reason : null)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rule) => {
+          this.selectedRule.set(rule);
+          this.disableSubmitting.set(false);
+          this.showDisableDialog.set(false);
+          this.refreshList(true);
+        },
+        error: () => {
+          this.disableSubmitting.set(false);
+          this.disableError.set('discounts.errors.disableFailed');
+        },
+      });
   }
 
   formatDate(value: string | null): string {
-    if (!value) return '-';
+    if (!value) {
+      return '-';
+    }
     try {
       return new Date(value).toLocaleString();
     } catch {
@@ -246,22 +348,38 @@ export class DiscountsPageComponent {
   }
 
   listStatusKey(item: DiscountRuleListItemDto): string {
-    if (!item.isActive) return 'discounts.status.disabled';
-    if (this.isExpired(item.endsAt)) return 'discounts.status.expired';
+    if (!item.isActive) {
+      return 'discounts.status.disabled';
+    }
+    if (this.isExpired(item.endsAt)) {
+      return 'discounts.status.expired';
+    }
     return 'discounts.status.active';
   }
 
   listStatusSeverity(item: DiscountRuleListItemDto): 'success' | 'secondary' | 'danger' {
-    if (!item.isActive) return 'secondary';
-    if (this.isExpired(item.endsAt)) return 'danger';
+    if (!item.isActive) {
+      return 'secondary';
+    }
+    if (this.isExpired(item.endsAt)) {
+      return 'danger';
+    }
     return 'success';
   }
 
   detailStatusSeverity(rule: DiscountRuleDto | null): 'success' | 'secondary' | 'danger' {
-    if (!rule) return 'secondary';
-    if (!rule.isActive) return 'secondary';
-    if (this.isExpired(rule.endsAt)) return 'danger';
+    if (!rule || !rule.isActive) {
+      return 'secondary';
+    }
+    if (this.isExpired(rule.endsAt)) {
+      return 'danger';
+    }
     return 'success';
+  }
+
+  detailStatusTone(rule: DiscountRuleDto | null): IbTagTone {
+    const severity = this.detailStatusSeverity(rule);
+    return severity === 'secondary' ? 'neutral' : severity;
   }
 
   private refreshList(retainSelectedDetail = false): void {
@@ -281,42 +399,51 @@ export class DiscountsPageComponent {
     this.listLoading.set(true);
     this.listError.set('');
 
-    this.discountService.getDiscountRules(params).subscribe({
-      next: (result) => {
-        if (requestId !== this.listRequestId) return;
-        this.listItems.set(result.items);
-        this.totalCount.set(result.totalCount);
-        this.pageNumber.set(result.pageNumber);
-        this.pageSize.set(result.pageSize);
-        this.listLoading.set(false);
+    this.discountService
+      .getDiscountRules(params)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          if (requestId !== this.listRequestId) {
+            return;
+          }
+          this.listItems.set(result.items);
+          this.totalCount.set(result.totalCount);
+          this.pageNumber.set(result.pageNumber);
+          this.pageSize.set(result.pageSize);
+          this.listLoading.set(false);
 
-        const selectedId = this.selectedRuleId();
-        const selectionStillVisible = result.items.some((item) => item.id === selectedId);
-        if (retainSelectedDetail && selectedId) {
-          return;
-        }
+          const selectedId = this.selectedRuleId();
+          const selectionStillVisible = result.items.some((item) => item.id === selectedId);
+          if (retainSelectedDetail && selectedId) {
+            return;
+          }
 
-        const nextId = selectionStillVisible ? selectedId : (result.items[0]?.id ?? null);
-        if (nextId === selectedId) return;
+          const nextId = selectionStillVisible ? selectedId : (result.items[0]?.id ?? null);
+          if (nextId === selectedId) {
+            return;
+          }
 
-        this.detailRequestId += 1;
-        this.detailLoading.set(false);
-        this.selectedRule.set(null);
-        this.detailError.set('');
-        this.selectedRuleId.set(nextId);
-      },
-      error: () => {
-        if (requestId !== this.listRequestId) return;
-        this.listLoading.set(false);
-        this.listError.set('discounts.errors.listFailed');
-        this.listItems.set([]);
-        this.totalCount.set(0);
-        this.detailRequestId += 1;
-        this.detailLoading.set(false);
-        this.selectedRuleId.set(null);
-        this.selectedRule.set(null);
-      },
-    });
+          this.detailRequestId += 1;
+          this.detailLoading.set(false);
+          this.selectedRule.set(null);
+          this.detailError.set('');
+          this.selectedRuleId.set(nextId);
+        },
+        error: () => {
+          if (requestId !== this.listRequestId) {
+            return;
+          }
+          this.listLoading.set(false);
+          this.listError.set('discounts.errors.listFailed');
+          this.listItems.set([]);
+          this.totalCount.set(0);
+          this.detailRequestId += 1;
+          this.detailLoading.set(false);
+          this.selectedRuleId.set(null);
+          this.selectedRule.set(null);
+        },
+      });
   }
 
   private loadDetail(id: string): void {
@@ -324,32 +451,49 @@ export class DiscountsPageComponent {
     this.detailLoading.set(true);
     this.detailError.set('');
 
-    this.discountService.getDiscountRule(id).subscribe({
-      next: (rule) => {
-        if (requestId !== this.detailRequestId || this.selectedRuleId() !== id) return;
-        this.selectedRule.set(rule);
-        this.detailLoading.set(false);
-      },
-      error: () => {
-        if (requestId !== this.detailRequestId || this.selectedRuleId() !== id) return;
-        this.detailLoading.set(false);
-        this.selectedRule.set(null);
-        this.detailError.set('discounts.errors.detailFailed');
-      },
-    });
+    this.discountService
+      .getDiscountRule(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rule) => {
+          if (requestId !== this.detailRequestId || this.selectedRuleId() !== id) {
+            return;
+          }
+          this.selectedRule.set(rule);
+          this.detailLoading.set(false);
+        },
+        error: () => {
+          if (requestId !== this.detailRequestId || this.selectedRuleId() !== id) {
+            return;
+          }
+          this.detailLoading.set(false);
+          this.selectedRule.set(null);
+          this.detailError.set('discounts.errors.detailFailed');
+        },
+      });
   }
 
   private isExpired(endsAt: string | null): boolean {
-    if (!endsAt) return false;
+    if (!endsAt) {
+      return false;
+    }
     const endMs = Date.parse(endsAt);
-    if (!Number.isFinite(endMs)) return false;
+    if (!Number.isFinite(endMs)) {
+      return false;
+    }
     return endMs < Date.now();
   }
 
   private getRuleStatusKey(rule: DiscountRuleDto | null): string {
-    if (!rule) return 'discounts.status.unknown';
-    if (!rule.isActive) return 'discounts.status.disabled';
-    if (this.isExpired(rule.endsAt)) return 'discounts.status.expired';
+    if (!rule) {
+      return 'discounts.status.unknown';
+    }
+    if (!rule.isActive) {
+      return 'discounts.status.disabled';
+    }
+    if (this.isExpired(rule.endsAt)) {
+      return 'discounts.status.expired';
+    }
     return 'discounts.status.active';
   }
 }

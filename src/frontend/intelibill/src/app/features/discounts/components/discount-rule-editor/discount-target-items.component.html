@@ -1,21 +1,16 @@
-<section class="target-items">
-  <p class="section-label ib-section-label">{{ 'discounts.editor.sections.targetBatch' | transloco }}</p>
+<section class="ib-form-section target-items">
+  <p class="ib-section-label">{{ 'discounts.editor.sections.targetBatch' | transloco }}</p>
 
-  <div class="field wide">
-    <label for="discount-rule-batch-search">{{
-      'discounts.editor.fields.batchSearch' | transloco
-    }}</label>
-    <p-iconfield iconPosition="left" class="batch-search-field">
-      <p-inputicon>
-        <i class="pi pi-search" aria-hidden="true"></i>
-      </p-inputicon>
+  <div class="ib-field">
+    <label for="discount-rule-batch-search">{{ 'discounts.editor.fields.batchSearch' | transloco }}</label>
+    <div class="batch-search-wrap">
+      <svg lucideSearch [size]="16" class="batch-search-icon" aria-hidden="true" />
       <input
         id="discount-rule-batch-search"
-        pInputText
         type="text"
-        class="w-full"
+        class="ib-input batch-search-input"
         [value]="batchSearchTerm()"
-        (input)="onBatchSearchTermChange($any($event.target).value)"
+        (input)="onBatchSearchInput($event)"
         [placeholder]="'discounts.editor.fields.batchSearch' | transloco"
         [attr.aria-invalid]="isControlInvalid() || !!batchSearchError()"
         [attr.aria-describedby]="
@@ -29,37 +24,36 @@
       @if (batchSearchTerm()) {
         <button
           type="button"
-          class="clear-icon"
+          class="batch-clear-btn"
           [attr.aria-label]="'common.clear' | transloco"
           (click)="clearBatchSearch()"
         >
-          <i class="pi pi-times" aria-hidden="true"></i>
+          <svg lucideX [size]="15" />
         </button>
       }
-    </p-iconfield>
+    </div>
 
     <p class="selected-batch">
-      <span class="selected-batch__label"
-        >{{ 'discounts.editor.fields.selectedBatch' | transloco }}:</span
-      >
+      <span class="selected-batch__label">{{ 'discounts.editor.fields.selectedBatch' | transloco }}:</span>
       <span class="selected-batch__value">
         {{ selectedBatchLabel() || ('discounts.editor.fields.noneSelected' | transloco) }}
       </span>
     </p>
 
     @if (searchLoading()) {
-      <p class="hint">{{ 'discounts.editor.batchSearch.loading' | transloco }}</p>
+      <p class="ib-field__hint">{{ 'discounts.editor.batchSearch.loading' | transloco }}</p>
     } @else if (batchSearchTerm().trim().length > 0 && batchSearchMinCharsRequired()) {
-      <p class="hint">{{ 'discounts.editor.batchSearch.minChars' | transloco }}</p>
+      <p class="ib-field__hint">{{ 'discounts.editor.batchSearch.minChars' | transloco }}</p>
     } @else if (batchSearchNoResults()) {
-      <p class="hint hint--warning">{{ 'discounts.editor.batchSearch.noResults' | transloco }}</p>
+      <p class="hint--warning">{{ 'discounts.editor.batchSearch.noResults' | transloco }}</p>
     }
+
     @if (batchSearchError()) {
-      <p id="discount-batch-search-error" class="hint hint--error" role="alert">
+      <p id="discount-batch-search-error" class="ib-field__error" role="alert">
         {{ batchSearchError() | transloco }}
       </p>
     } @else if (isControlInvalid()) {
-      <p id="discount-batch-selection-error" class="hint hint--error" role="alert">
+      <p id="discount-batch-selection-error" class="ib-field__error" role="alert">
         {{ 'discounts.editor.errors.fixValidation' | transloco }}
       </p>
     }
@@ -67,20 +61,10 @@
     @if (batchSearchResults().length > 0) {
       <div class="batch-results">
         @for (batch of batchSearchResults(); track batch.inventoryBatchId) {
-          <button
-            pButton
-            type="button"
-            severity="secondary"
-            [outlined]="true"
-            class="batch-result"
-            (click)="onSelectBatch(batch)"
-          >
+          <button ibButton variant="secondary" type="button" class="batch-result" (click)="onSelectBatch(batch)">
             <span class="batch-result-primary">{{ batch.itemName }} · {{ batch.batchNumber }}</span>
             <span class="batch-result-metric">
-              {{
-                'discounts.editor.batchSearch.quantityAvailable'
-                  | transloco: { quantity: batch.quantity }
-              }}
+              {{ 'discounts.editor.batchSearch.quantityAvailable' | transloco: { quantity: batch.quantity } }}
             </span>
             <span class="batch-result-metric">
               {{ 'discounts.editor.batchSearch.price' | transloco: { price: batch.salesPrice } }}

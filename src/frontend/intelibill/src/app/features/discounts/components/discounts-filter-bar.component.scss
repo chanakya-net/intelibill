@@ -4,54 +4,75 @@
 
 .discounts-filter-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(10rem, 1fr));
-  gap: 0.55rem;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(9.5rem, 1fr));
+  gap: 0.6rem;
 }
 
-.search-field {
-  width: 100%;
+.discounts-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
-.clear-search {
+.discounts-search-icon {
   position: absolute;
-  top: 50%;
-  right: 0.25rem;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--app-radius-pill);
-  background: transparent;
-  color: #8a7564;
-  cursor: pointer;
-  transform: translateY(-50%);
+  left: 0.8rem;
+  color: var(--ib-muted);
+  pointer-events: none;
 }
 
-.clear-search:focus-visible {
-  outline: 2px solid var(--app-amber-600);
-  outline-offset: 1px;
+.discounts-search-input {
+  padding-left: 2.35rem;
+  padding-right: 2.75rem;
+}
+
+.discounts-search-clear,
+.discounts-search-kbd {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.discounts-search-clear {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--ib-radius-sm);
+  background: transparent;
+  color: var(--ib-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ib-ink);
+  }
+}
+
+.discounts-search-kbd {
+  right: 0.65rem;
+  pointer-events: none;
 }
 
 :host ::ng-deep {
   .p-select {
     width: 100%;
     min-width: 0;
-    min-height: 3.15rem;
-    border-radius: var(--app-radius-md);
-  }
-
-  .p-iconfield .p-inputtext {
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    min-height: 2.35rem;
-    padding-left: 2rem;
-    padding-right: 2.5rem;
+    min-height: var(--ib-touch-min);
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
   }
 
   .p-select-label {
+    color: var(--ib-ink);
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .p-select-dropdown {
+    color: var(--ib-muted);
   }
 }
 
@@ -60,7 +81,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .ib-search-shell {
+  .discounts-search-wrap {
     grid-column: 1 / -1;
   }
 }

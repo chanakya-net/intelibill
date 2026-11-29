@@ -3,14 +3,10 @@
   min-width: 0;
 }
 
-.loading {
+.discounts-table-loading {
   display: flex;
   justify-content: center;
-  padding: 1.25rem 0;
-}
-
-.row-click {
-  cursor: pointer;
+  padding: 1.5rem 0;
 }
 
 .table-scroll {
@@ -18,14 +14,8 @@
   overflow-x: auto;
 }
 
-:host ::ng-deep {
-  .p-datatable-table-container {
-    overflow-x: auto;
-  }
-
-  .p-datatable-table {
-    min-width: 46rem;
-  }
+.discounts-table {
+  min-width: 46rem;
 
   td,
   th {
@@ -34,29 +24,43 @@
   }
 }
 
-.empty-state {
+.discounts-table__name {
+  font-weight: 600;
+  color: var(--ib-ink);
+}
+
+.discounts-table tbody tr.row-selected td {
+  background: var(--ib-primary-soft);
+}
+
+.discounts-empty {
   padding: 2rem 1rem;
-  color: var(--app-brown-500);
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+  color: var(--ib-muted);
   text-align: center;
+
+  p {
+    margin: 0;
+  }
 }
 
-.empty-state p {
-  margin: 0;
-}
-
-.pagination {
+.discounts-pagination {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.65rem 0.8rem;
-  border-top: 1px solid var(--app-sand-300);
-  background: #fff5e7;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  margin-top: 0.5rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
 }
 
 .page-info {
   margin: 0;
-  color: var(--app-brown-500);
-  font-size: 0.82rem;
-  font-weight: 700;
+  color: var(--ib-muted);
+  font-size: 0.825rem;
+  font-weight: 600;
 }

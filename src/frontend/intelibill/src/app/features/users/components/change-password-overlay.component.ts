@@ -1,13 +1,23 @@
-import { Component, EventEmitter, OnInit, Output, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { Store } from '@ngrx/store';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-
-import { ButtonModule } from 'primeng/button';
-import { PasswordModule } from 'primeng/password';
-import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { LucideCheck, LucideEye, LucideEyeOff } from '@lucide/angular';
+import { Store } from '@ngrx/store';
 
 import { RootState } from '../../../core/state/app.state';
+import { InputValidators } from '../../../shared/forms/input-validation';
 import { UsersActions } from '../state/users.actions';
 import {
   selectUsersErrorMessage,
@@ -15,30 +25,38 @@ import {
   selectUsersLastMutationType,
   selectUsersSubmitting,
 } from '../state/users.selectors';
-import { InputValidators } from '../../../shared/forms/input-validation';
 
 @Component({
   selector: 'app-change-password-overlay',
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    ButtonModule,
-    PasswordModule,
-    ProgressSpinnerModule,
+    IbButtonDirective,
+    IbDialogComponent,
+    IbErrorBannerComponent,
+    LucideCheck,
+    LucideEye,
+    LucideEyeOff,
     TranslocoPipe,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './change-password-overlay.component.html',
   styleUrl: './change-password-overlay.component.scss',
 })
 export class ChangePasswordOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly store = inject(Store<RootState>);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = this.store.selectSignal(selectUsersSubmitting);
   readonly serverError = this.store.selectSignal(selectUsersErrorMessage);
   readonly lastMutationType = this.store.selectSignal(selectUsersLastMutationType);
   readonly lastMutationSucceeded = this.store.selectSignal(selectUsersLastMutationSucceeded);
   readonly isChangePasswordPending = signal(false);
+
+  readonly showCurrent = signal(false);
+  readonly showNew = signal(false);
+  readonly showConfirm = signal(false);
 
   @Output() readonly closeRequested = new EventEmitter<void>();
 
@@ -56,11 +74,8 @@ export class ChangePasswordOverlayComponent implements OnInit {
     },
   );
 
-  readonly progressSpinnerPt = {
-    root: { class: 'change-password-spinner-root' },
-  };
-
   constructor() {
+    this.form.events.pipe(takeUntilDestroyed()).subscribe(() => this.cdr.markForCheck());
     effect(() => {
       const isChangePasswordSuccess =
         this.lastMutationType() === 'change-password' && this.lastMutationSucceeded();
@@ -83,7 +98,6 @@ export class ChangePasswordOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     this.closeRequested.emit();
   }
 
@@ -91,7 +105,6 @@ export class ChangePasswordOverlayComponent implements OnInit {
     if (this.isSubmitting()) {
       return;
     }
-
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

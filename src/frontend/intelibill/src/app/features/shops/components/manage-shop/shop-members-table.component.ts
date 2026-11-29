@@ -1,16 +1,17 @@
-import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-
-import { ButtonModule } from 'primeng/button';
+import { LucideTrash2 } from '@lucide/angular';
 
 import { ShopMemberDto, ShopRole } from '../../services/shop.service';
 
 @Component({
   selector: 'app-shop-members-table',
   standalone: true,
-  imports: [CommonModule, ButtonModule, TranslocoPipe],
+  imports: [IbButtonDirective, LucideTrash2, TranslocoPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-members-table.component.html',
+  styleUrl: './shop-members-table.component.scss',
 })
 export class ShopMembersTableComponent {
   @Input({ required: true }) members: readonly ShopMemberDto[] = [];
@@ -37,12 +38,13 @@ export class ShopMembersTableComponent {
 
   roleLabelKey(role: string): string {
     const normalized = role.toLowerCase();
-    return ['owner', 'manager', 'staff'].includes(normalized)
-      ? `users.${normalized}`
-      : 'shops.unknown';
+    return ['owner', 'manager', 'staff'].includes(normalized) ? `users.${normalized}` : 'shops.unknown';
   }
 
-  onRoleChanged(userId: string, role: string): void {
-    this.roleChanged.emit({ userId, role });
+  onRoleChanged(userId: string, event: Event): void {
+    const select = event.target as HTMLSelectElement | null;
+    if (select) {
+      this.roleChanged.emit({ userId, role: select.value });
+    }
   }
 }

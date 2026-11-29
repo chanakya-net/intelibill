@@ -7,74 +7,62 @@
   gap: 1rem;
 }
 
-.editor-grid {
-  @media (max-width: 760px) {
-    grid-template-columns: 1fr;
-  }
+.conditions-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 
-.field {
-  label {
-    color: var(--app-brown-700);
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
+.conditions-input--icon {
+  padding-right: 2.5rem;
 }
 
-.editor-iconfield {
-  width: 100%;
+.conditions-input-icon {
+  position: absolute;
+  right: 0.75rem;
+  color: var(--ib-muted);
+  pointer-events: none;
 }
 
-.field-error {
-  color: var(--app-red-700);
-  font-size: 0.78rem;
-  line-height: 1.3;
-}
+.conditions-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-height: var(--ib-touch-min);
+  padding-top: 0.25rem;
+  color: var(--ib-ink);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
 
-.checkbox-field {
-  label {
-    margin: 0;
-    color: var(--app-brown-900);
-    font-size: 0.92rem;
-    font-weight: 500;
-    line-height: 1.35;
+  input {
+    margin-top: 0.2rem;
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: var(--ib-primary);
   }
 }
 
 :host ::ng-deep {
-  .editor-control,
-  .p-inputtext,
-  .p-textarea {
+  .p-select,
+  .p-datepicker {
     width: 100%;
-    min-height: 2.75rem;
-    border-radius: var(--app-radius-md);
-    border-color: #e7d6c3;
-    background: rgba(255, 255, 255, 0.92);
-  }
-
-  .p-textarea {
-    min-height: 5.5rem;
-    padding-top: 0.65rem;
   }
 
   .p-select,
-  .p-datepicker,
-  .p-inputnumber {
-    width: 100%;
+  .p-datepicker-input {
+    min-height: var(--ib-touch-min);
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
   }
 
-  .p-select-label,
-  .p-datepicker-input,
-  .p-inputnumber-input {
-    min-height: 2.75rem;
+  .p-select-label {
+    color: var(--ib-ink);
   }
 
-  .p-inputtext:enabled:focus,
-  .p-textarea:enabled:focus,
-  .p-select:not(.p-disabled).p-focus,
-  .p-datepicker:not(.p-disabled).p-focus .p-datepicker-input,
-  .p-inputnumber:not(.p-disabled).p-focus .p-inputnumber-input {
-    border-color: var(--app-amber-600);
-    box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.18);
+  .p-select-dropdown {
+    color: var(--ib-muted);
   }
 }
