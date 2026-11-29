@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Intelibill.Licensing.Api.Bootstrap;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Notifications;
 using Intelibill.Shared.Contracts.V1;
@@ -14,7 +15,7 @@ internal static class BillingContactVerificationEndpoints
     internal static void MapBillingContactVerification(this WebApplication app)
     {
         app.MapGet(Path, Show).AllowAnonymous();
-        app.MapPost(Path, ConfirmAsync).AllowAnonymous().RequireRateLimiting("contact-proof");
+        app.MapPost(Path, ConfirmAsync).AllowAnonymous();
     }
 
     private static IResult Show(HttpContext http, BillingContactVerificationPage page, string? lang)
@@ -29,10 +30,17 @@ internal static class BillingContactVerificationEndpoints
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
-    private static async Task<IResult> ConfirmAsync(
-        HttpContext http, BillingContactVerificationPage page, BillingContactConsentHandler handler, CancellationToken ct)
+    private static async Task<IResult> ConfirmAsync(HttpContext http, BillingContactVerificationPage page,
+        BillingContactConsentHandler handler, IContactProofBudget budget, TimeProvider clock, CancellationToken ct)
     {
         ProtectResponse(http);
+        var now = clock.GetUtcNow();
+        if (await budget.TakeAsync(now, ct) is { } retryAt)
+        {
+            // The page renders every refusal itself, so a throttled confirmation keeps the empty body.
+            BootstrapHttp.SetRetryAfter(http, retryAt, now);
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+        }
         var request = http.Request;
         if (!page.Permits($"{request.Scheme}://{request.Host}") || !page.Permits(request.Headers.Origin.ToString()))
             return Results.StatusCode(StatusCodes.Status403Forbidden);

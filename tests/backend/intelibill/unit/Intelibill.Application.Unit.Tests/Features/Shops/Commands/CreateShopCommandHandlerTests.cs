@@ -103,7 +103,7 @@ public class CreateShopCommandHandlerTests
     }
 
     /// <summary>
-    /// P04-11: shop creation seats only its initial Owner. It is the bootstrap seat of a shop that
+    /// MemberSeatCapacity: shop creation seats only its initial Owner. It is the bootstrap seat of a shop that
     /// has no licence projection yet, so it is never counted against a member allowance.
     /// </summary>
     [Fact]

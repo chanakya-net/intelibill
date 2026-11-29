@@ -6,7 +6,7 @@ public sealed class LicensingPostgreSqlFixtureTests(LicensingPostgreSqlFixture d
     [Fact]
     public async Task MigratedDatabaseCopiesStartCleanAndKeepTheTemplateClosed()
     {
-        var fixtures = new P0108Tests(database);
+        var fixtures = new MfaEnrollmentTests(database);
         var first = await fixtures.SignInDatabaseAsync();
         var firstOwner = database.Login(first.Database!, LicensingPostgreSqlFixture.MigratorRole);
         await LicensingPostgreSqlFixture.ExecuteAsync(firstOwner, "CREATE TABLE public.fixture_probe (value integer)");

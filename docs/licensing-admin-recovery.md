@@ -1,4 +1,4 @@
-# Licensing administrator recovery (P01-12)
+# Licensing administrator recovery (AdminRecovery)
 
 Provider administrators recover access through one of two audited paths. Neither path bypasses MFA:
 both end every session of the account, retire its authenticator and leave only a 15-minute
@@ -73,7 +73,7 @@ launch inputs and are **not** established by this change. Before production acce
   `ActiveKeyId`. Pending setup uses the active key for the new authenticator while keeping the previous
   code key association. Successful MFA verification retires those codes and issues new codes under the
   new authenticator key. Remove a prior key only after administrators no longer depend on it.
-- Name at least two platform owners once capability delegation (P01-13) is available, so a reviewed reset is
+- Name at least two platform owners once capability delegation (CapabilityDelegation) is available, so a reviewed reset is
   possible for any owner. Until then the sole bootstrapped owner recovers only with their own codes.
 - If every platform owner loses both authenticator and codes, recovery requires the documented out-of-band
   operator procedure (database-level action under change control with audit), never a UI or unaudited edit.
@@ -89,4 +89,4 @@ launch inputs and are **not** established by this change. Before production acce
    accounts, and retired authenticator ciphertext is erased when recovery commits.
 3. Both migrations refuse Down after recovery evidence exists (SQLSTATE 55000). Use the existing
    schema and recover forward. Reproduce the local cutover, rollback and browser paths with
-   `bash tests/backend/licensing/acceptance/run-p0112-browser.sh`.
+   `bash tests/backend/licensing/acceptance/run-admin-recovery-browser.sh`.

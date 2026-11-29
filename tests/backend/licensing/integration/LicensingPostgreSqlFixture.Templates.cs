@@ -106,14 +106,14 @@ public partial class LicensingPostgreSqlFixture
         runtime.Username = RuntimeRole;
         var mfaKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var clock = new P0106Tests.TestClock();
+        var clock = new OwnerBootstrapTests.TestClock();
         var settings = BuildTemplateProviderSettings(mfaKey, signingKey);
 
         string password;
         string seed;
         await using (var api = new LicensingApiFactory(runtime, clock: clock, settings: settings))
         {
-            (password, seed, _) = await P0108Tests.EnrollOwnerWithCodesAsync(api, clock);
+            (password, seed, _) = await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock);
         }
 
         await FreezeTemplateDatabaseAsync(admin, OwnerTemplate);
@@ -138,14 +138,14 @@ public partial class LicensingPostgreSqlFixture
 
         var migrator = Bootstrap(container, TrialTemplate);
         migrator.Username = MigratorRole;
-        await ExecuteAsync(migrator, P0302Fixture.RuntimeGrant);
+        await ExecuteAsync(migrator, SimulatorPurchaseFixture.RuntimeGrant);
 
         var runtime = Bootstrap(container, TrialTemplate);
         runtime.Username = RuntimeRole;
-        var clock = new P0106Tests.TestClock(owner.ReadyClockUtc);
-        var mailer = new P0114Tests.FixtureMailer();
+        var clock = new OwnerBootstrapTests.TestClock(owner.ReadyClockUtc);
+        var mailer = new AuditHistoryTests.FixtureMailer();
         var settings = BuildTemplateProviderSettings(owner.MfaKey, owner.SessionSigningKey);
-        foreach (var (key, value) in P0207Tests.LocalSettings())
+        foreach (var (key, value) in CataloguePublicationTests.LocalSettings())
             settings[key] = value;
 
         string managerSeed;
@@ -160,43 +160,43 @@ public partial class LicensingPostgreSqlFixture
             configure: services => services.AddSingleton<Application.AdminIdentities.IAdminInvitationMailer>(mailer)))
         {
             clock.Advance(TimeSpan.FromSeconds(30));
-            using var ownerBrowser = await P0114Tests.SignInAsync(
+            using var ownerBrowser = await AuditHistoryTests.SignInAsync(
                 api,
                 clock,
-                P0112Tests.OwnerEmail,
+                AdminRecoveryTests.OwnerEmail,
                 owner.OwnerPassword,
                 owner.OwnerSeed);
 
-            await P0114Tests.IssueAsync(ownerBrowser, P0114Tests.Invitee);
-            using var enrollment = P0114Tests.EnrollmentClient(api);
-            using var accepted = await P0206Fixture.PostEnrollmentAsync(
+            await AuditHistoryTests.IssueAsync(ownerBrowser, AuditHistoryTests.Invitee);
+            using var enrollment = AuditHistoryTests.EnrollmentClient(api);
+            using var accepted = await CatalogueAdminFixture.PostEnrollmentAsync(
                 enrollment,
                 "/api/admin/auth/invitation/context",
                 "/api/admin/auth/invitation/accept",
-                new { invitationToken = mailer.Token, email = P0114Tests.Invitee, password = P0114Tests.InviteePassword });
+                new { invitationToken = mailer.Token, email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword });
             Assert.Equal(System.Net.HttpStatusCode.OK, accepted.StatusCode);
-            managerSeed = await P0114Tests.CompleteEnrollmentAsync(enrollment, clock);
+            managerSeed = await AuditHistoryTests.CompleteEnrollmentAsync(enrollment, clock);
 
             clock.Advance(TimeSpan.FromSeconds(30));
-            using (var grantor = await P0114Tests.SignInAsync(
+            using (var grantor = await AuditHistoryTests.SignInAsync(
                 api,
                 clock,
-                P0112Tests.OwnerEmail,
+                AdminRecoveryTests.OwnerEmail,
                 owner.OwnerPassword,
                 owner.OwnerSeed))
             {
-                await P0206Fixture.GrantAsync(grantor, P0114Tests.Invitee, P0206Fixture.Manager);
+                await CatalogueAdminFixture.GrantAsync(grantor, AuditHistoryTests.Invitee, CatalogueAdminFixture.Manager);
             }
 
             clock.Advance(TimeSpan.FromSeconds(30));
-            using var managerBrowser = await P0114Tests.SignInAsync(
+            using var managerBrowser = await AuditHistoryTests.SignInAsync(
                 api,
                 clock,
-                P0114Tests.Invitee,
-                P0114Tests.InviteePassword,
+                AuditHistoryTests.Invitee,
+                AuditHistoryTests.InviteePassword,
                 managerSeed);
 
-            policyId = await P0207Tests.PublishTrialAsync(managerBrowser, 1);
+            policyId = await CataloguePublicationTests.PublishTrialAsync(managerBrowser, 1);
             policyRevision = (int)(await ReadScalarAsync(
                 Bootstrap(container, TrialTemplate),
                 $"SELECT revision FROM trial_policy_versions WHERE id = '{policyId:D}'"))!;
@@ -223,9 +223,9 @@ public partial class LicensingPostgreSqlFixture
         ["AdminMfa:Keys:fixture"] = mfaKey,
         ["AdminSessions:SigningKey"] = signingKey,
         ["AdminFixtures:AdminId"] = "11111111-1111-1111-1111-111111111111",
-        ["AdminFixtures:Capabilities"] = P0206Fixture.Manager,
+        ["AdminFixtures:Capabilities"] = CatalogueAdminFixture.Manager,
         ["AdminFixtures:SessionDigest"] = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(P0206Fixture.FixtureToken))),
+            SHA256.HashData(Encoding.UTF8.GetBytes(CatalogueAdminFixture.FixtureToken))),
     };
 
     private static async Task FreezeTemplateDatabaseAsync(NpgsqlConnectionStringBuilder admin, string templateName)

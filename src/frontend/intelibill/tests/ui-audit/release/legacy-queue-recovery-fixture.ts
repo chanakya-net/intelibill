@@ -17,7 +17,7 @@ import {
 import { startReleaseServer, type ReleaseServer } from './release-server';
 
 export const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
-const VECTORS_PATH = resolve(__dirname, '../../../../../../tests/contracts/licensing/p05-06-legacy-queue-vectors.json');
+const VECTORS_PATH = resolve(__dirname, '../../../../../../tests/contracts/licensing/legacy-queue-recovery-vectors.json');
 
 export interface LegacyVectorEntry {
   readonly producerCommit: string;
@@ -75,7 +75,7 @@ export function buildSession(role: 'Owner' | 'Staff', userId: string, expiredAcc
     user: { id: userId, email: `${role.toLowerCase()}@legacy-demo.test`, phoneNumber: null, firstName: role, lastName: 'Demo' },
     activeShopId: SHOP_ID,
     shops: [{ shopId: SHOP_ID, shopName: 'Live Changed Shop Name', role, isDefault: true, lastUsedAt: null }],
-    sessionId: 'fixture-session-p0506',
+    sessionId: 'fixture-session-legacy-queue-recovery',
   };
 }
 
@@ -151,8 +151,8 @@ function handleShopAndSnapshotApi(req: http.IncomingMessage, res: http.ServerRes
   if (path === '/api/sales/offline-snapshot/stream') {
     const now = new Date().toISOString();
     const lines = [
-      { type: 'metadata', metadata: { snapshotId: 'snap-legacy-p0506', shopId: SHOP_ID, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: now } },
-      { type: 'complete', complete: { snapshotId: 'snap-legacy-p0506', completedAt: now, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } },
+      { type: 'metadata', metadata: { snapshotId: 'snap-legacy-legacy-queue-recovery', shopId: SHOP_ID, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: now } },
+      { type: 'complete', complete: { snapshotId: 'snap-legacy-legacy-queue-recovery', completedAt: now, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } },
     ];
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
     res.end(`${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
@@ -258,7 +258,7 @@ export function buildSignedPreUpgradeRow(): Record<string, unknown> {
       licenceEvidence: {
         version: 1, permitId: '00000000-0000-4000-8000-000000000003', grantId: '00000000-0000-4000-8000-000000000013',
         grantSha256: 'a'.repeat(64), leaseId: '11111111-1111-4111-8111-111111111111',
-        snapshotId: '22222222-2222-4222-8222-222222222222', keyId: 'p0506-old-key', signedPermit: OLD_SIGNED_TOKEN,
+        snapshotId: '22222222-2222-4222-8222-222222222222', keyId: 'legacy-queue-recovery-old-key', signedPermit: OLD_SIGNED_TOKEN,
       },
     },
   };
@@ -364,7 +364,7 @@ async function seedLegacyLeaseIdb(page: Page): Promise<void> {
           offlinePermit: {
             version: 1, permitId: '00000000-0000-4000-8000-000000000099', grantId: '00000000-0000-4000-8000-000000000098',
             grantSha256: 'b'.repeat(64), leaseId: '11111111-1111-4111-8111-111111111111', snapshotId: '99999999-9999-4999-8999-999999999999',
-            keyId: 'p0506-current-key', signedPermit: currentPermitToken, notBefore: '2027-01-20T11:58:00.000Z',
+            keyId: 'legacy-queue-recovery-current-key', signedPermit: currentPermitToken, notBefore: '2027-01-20T11:58:00.000Z',
             validUntil: '2027-01-22T11:58:00.000Z', limitingReason: 'AuthorityFreshness',
           },
         },

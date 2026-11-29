@@ -23,11 +23,11 @@ interface LiveConfig {
 
 export function readLiveConfig(): LiveConfig {
   return {
-    origin: process.env['P0509_ORIGIN']!,
-    email: process.env['P0509_EMAIL']!,
-    password: process.env['P0509_PASSWORD']!,
-    barcode: process.env['P0509_BARCODE']!,
-    evidence: process.env['P0509_EVIDENCE']!,
+    origin: process.env['BOUNDED_OFFLINE_ACCEPTANCE_ORIGIN']!,
+    email: process.env['BOUNDED_OFFLINE_ACCEPTANCE_EMAIL']!,
+    password: process.env['BOUNDED_OFFLINE_ACCEPTANCE_PASSWORD']!,
+    barcode: process.env['BOUNDED_OFFLINE_ACCEPTANCE_BARCODE']!,
+    evidence: process.env['BOUNDED_OFFLINE_ACCEPTANCE_EVIDENCE']!,
   };
 }
 

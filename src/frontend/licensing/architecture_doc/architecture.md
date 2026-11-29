@@ -307,7 +307,7 @@ Browser side:
   with one worker, no retries, locale `en-IN`, time zone `Asia/Kolkata`, traces kept on failure.
   `static-server.ts` serves `dist/ADMIN/browser`, answers `404` for `/api` and `/hubs`, and records
   every requested path; specs stub `/api/admin/**` with `page.route`. Suites: `admin-landing`,
-  `billing-money-report`, `device-permits`, `finance-attention`, `p07-08-billing-navigation`, `reopening`,
+  `billing-money-report`, `device-permits`, `finance-attention`, `billing-navigation`, `reopening`,
   `shop-closure`, `suspensions`, several across narrow (320/390 px) and desktop (1440 px) viewports.
 
 ## Build output

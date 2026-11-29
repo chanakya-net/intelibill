@@ -100,7 +100,7 @@ export async function expectQueuePreservedWhenUploadBarred(page: Page, origin: s
       contentType: 'application/problem+json',
       body: JSON.stringify({
         type: 'https://tools.ietf.org/html/rfc9110#section-15.5.4', title: 'Forbidden', status: 403,
-        code: 'Licence.SecuritySuspended', traceId: '00-p0509-security-suspended-00',
+        code: 'Licence.SecuritySuspended', traceId: '00-bounded-offline-acceptance-security-suspended-00',
       }),
     });
   });

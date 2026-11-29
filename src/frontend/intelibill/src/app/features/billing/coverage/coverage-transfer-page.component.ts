@@ -18,7 +18,7 @@ import {
 const ACKS = ['ackShop', 'ackTreatment', 'ackPermits', 'ackUnknown', 'ackBills'] as const;
 
 /**
- * P06-07a: request a coverage transfer of one named shop to another billing account and collect the three owner
+ * CoverageTransferConsent: request a coverage transfer of one named shop to another billing account and collect the three owner
  * consents. Nothing on this page changes coverage, access or bills; a fully consented request awaits provider review.
  */
 @Component({

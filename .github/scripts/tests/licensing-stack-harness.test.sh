@@ -6,8 +6,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "${scratch}"' EXIT
 export REAL_DOCKER="$(command -v docker)" RECORDS="${scratch}/mutations"
-export P0105_PROJECT=intelibill-p01-05-harness-contract
-export P0105_ARTIFACTS="${P0105_HARNESS_TEST_ARTIFACTS:-${scratch}/evidence}"
+export LICENSING_STACK_PROJECT=intelibill-licensing-stack-harness-contract
+export LICENSING_STACK_ARTIFACTS="${LICENSING_STACK_HARNESS_TEST_ARTIFACTS:-${scratch}/evidence}"
 fixture="${scratch}/fixture"
 mkdir -p "${scratch}/bin" "${fixture}/scripts/dev"
 cp "${root}/scripts/dev/"*licensing-stack*.sh "${fixture}/scripts/dev/"
@@ -21,7 +21,7 @@ case "$1" in
   ps|network) exit 0 ;;
   volume)
     if [[ -n "${FOREIGN_LABEL:-}" ]]; then
-      printf '%s|foreign\n' "${P0105_PROJECT}_${FOREIGN_LABEL}"
+      printf '%s|foreign\n' "${LICENSING_STACK_PROJECT}_${FOREIGN_LABEL}"
     fi
     exit 0
     ;;
@@ -55,7 +55,7 @@ done
 
 case_status() {
   local status=0
-  rm -f "${P0105_ARTIFACTS}/run.log"
+  rm -f "${LICENSING_STACK_ARTIFACTS}/run.log"
   bash "${fixture}/scripts/dev/test-licensing-stack.sh" --case "$1" >"${scratch}/case.log" 2>&1 || status=$?
   return "${status}"
 }
@@ -87,7 +87,7 @@ assert_isolated_or_refused() {
   local verb="$1"
   if [[ -e "${RECORDS}" ]]; then
     [[ "$(sort -u "${RECORDS}")" == "${verb}" ]]
-    jq -e --arg project "${P0105_PROJECT}" '
+    jq -e --arg project "${LICENSING_STACK_PROJECT}" '
       .name == $project and
       .networks.default.name == ($project + "_default") and
       .volumes.postgres_data.name == ($project + "_postgres_data") and
@@ -98,7 +98,7 @@ assert_isolated_or_refused() {
       exit 1
     }
   else
-    grep -q 'FAIL:' "${P0105_ARTIFACTS}/run.log"
+    grep -q 'FAIL:' "${LICENSING_STACK_ARTIFACTS}/run.log"
   fi
 }
 
@@ -111,7 +111,7 @@ foreign_resources() {
       printf 'FAIL: %s allowed a foreign volume in the resolved base model\n' "${case_name}" >&2
       exit 1
     fi
-    grep -q 'resolved Compose model targets non-fixture' "${P0105_ARTIFACTS}/run.log"
+    grep -q 'resolved Compose model targets non-fixture' "${LICENSING_STACK_ARTIFACTS}/run.log"
   done
   cp "${root}/docker-compose.yml" "${fixture}/docker-compose.yml"
   for case_name in fresh cleanup; do
@@ -120,7 +120,7 @@ foreign_resources() {
         printf 'FAIL: %s allowed a foreign label on %s\n' "${case_name}" "$volume" >&2
         exit 1
       fi
-      grep -q 'owned by another project' "${P0105_ARTIFACTS}/run.log"
+      grep -q 'owned by another project' "${LICENSING_STACK_ARTIFACTS}/run.log"
     done
   done
   printf 'Foreign resolved volumes and ownership labels block startup and cleanup before mutation.\n'
@@ -128,8 +128,8 @@ foreign_resources() {
 
 failed_build() (
   source "${root}/scripts/dev/licensing-stack-lib.sh"
-  evidence="${P0105_ARTIFACTS}"
-  project="${P0105_PROJECT}"
+  evidence="${LICENSING_STACK_ARTIFACTS}"
+  project="${LICENSING_STACK_PROJECT}"
   mkdir -p "${evidence}"
   compose() { printf 'simulated compose build failure\n' >&2; return 17; }
   wait_stack() { touch "${scratch}/waited"; return 0; }

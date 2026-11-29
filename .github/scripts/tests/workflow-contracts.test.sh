@@ -359,7 +359,7 @@ assert(
   "a backend suite must test only its own test roots",
 )
 
-# P01-05: both consumers of shared code are validated together. A change to
+# LicensingStack: both consumers of shared code are validated together. A change to
 # src/backend/shared (or the root workspace) must build and test the merchant
 # and licensing backends, and a shared web change both web apps, each exactly
 # once.
@@ -410,7 +410,7 @@ assert(
 )
 assert(
   deploy_triggers.dig("push", "paths") == pre_835_release_paths + [documentation_exclusion],
-  "main pushes must keep the pre-P01-05 release trigger set; licensing-only changes validate on pull requests without publishing merchant images",
+  "main pushes must keep the pre-LicensingStack release trigger set; licensing-only changes validate on pull requests without publishing merchant images",
 )
 assert(
   backend_commands.include?("dotnet restore Intelibill.slnx") &&
@@ -522,7 +522,7 @@ deploy_jobs.each do |job_name, job|
   %w[src/backend/licensing src/frontend/licensing licensing-api licensing-migrate admin-web].each do |marker|
     assert(
       !job_text.include?(marker),
-      "#{job_name} publishes or deploys licensing/admin output (#{marker}); P01-05 adds validation only",
+      "#{job_name} publishes or deploys licensing/admin output (#{marker}); LicensingStack adds validation only",
     )
   end
 end

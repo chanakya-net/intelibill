@@ -179,7 +179,7 @@ test.describe('licence refusals reach what is already on screen', () => {
         fixture.refusals[key] = 'Licence.SecuritySuspended';
         fixture.authority[SHOP_A] = 'SecuritySuspended';
         await save(dialog);
-        // P04-15 withdraws the manage-shop overlay and displays the shell-level security restriction alert.
+        // ProtectedHistoryAccess withdraws the manage-shop overlay and displays the shell-level security restriction alert.
         await expect(page.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('#shop-contact-person')).toHaveCount(0);
@@ -220,7 +220,7 @@ test.describe('licence refusals reach what is already on screen', () => {
       try {
         fixture.refusals[read] = 'Licence.SecuritySuspended';
         const dialog = await openManageShop(page, server.origin);
-        // P04-15 withdraws the manage-shop overlay and displays the shell-level security restriction alert.
+        // ProtectedHistoryAccess withdraws the manage-shop overlay and displays the shell-level security restriction alert.
         await expect(page.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
         await expect(dialog).toHaveCount(0);
         await expect(page.locator('#shop-contact-person')).toHaveCount(0);
@@ -349,7 +349,7 @@ for (const [view, route, content, action] of [
           await dialog.locator('#manage-shop-id').selectOption(SHOP_B);
           await expect(dialog.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
         } else {
-          // P04-15 withdraws the manage-shop overlay and the mounted view for the restricted active shop.
+          // ProtectedHistoryAccess withdraws the manage-shop overlay and the mounted view for the restricted active shop.
           await expect(page.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
           await expect(dialog).toHaveCount(0);
         }

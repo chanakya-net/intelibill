@@ -6,8 +6,8 @@ using Intelibill.Licensing.Application.Refunds;
 namespace Intelibill.Licensing.Api.Refunds;
 
 /// <summary>
-/// Per-account provider view of customer refund requests: read-only intake (P06-08) and the Billing approval of one
-/// request with its reserved amount and explicit access treatment (P06-09). Every answer is no-store.
+/// Per-account provider view of customer refund requests: read-only intake (RefundRequest) and the Billing approval of one
+/// request with its reserved amount and explicit access treatment (RefundApproval). Every answer is no-store.
 /// </summary>
 internal static class AdminRefundRequestEndpoints
 {

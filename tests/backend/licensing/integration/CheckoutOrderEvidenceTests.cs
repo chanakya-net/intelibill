@@ -9,7 +9,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// </summary>
 public sealed class CheckoutOrderEvidenceTests
 {
-    private static readonly DateTimeOffset Now = P0210Fixture.Start;
+    private static readonly DateTimeOffset Now = ShopTrialFixture.Start;
     private static readonly Guid Account = Guid.Parse("10000000-0000-4000-8000-000000000001");
     private static readonly Guid ShopA = Guid.Parse("20000000-0000-4000-8000-000000000001");
     private static readonly Guid ShopB = Guid.Parse("20000000-0000-4000-8000-000000000002");

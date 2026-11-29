@@ -30,19 +30,19 @@ using Xunit.Abstractions;
 namespace Intelibill.Integration.Tests;
 
 /// <summary>
-/// P05-02: HTTP reservation and bound offline-snapshot permit delivery on real PostgreSQL under
+/// PermitLeaseBinding: HTTP reservation and bound offline-snapshot permit delivery on real PostgreSQL under
 /// the restricted runtime role and a fixed clock. Entitlement projections use a synthetic verified
 /// assertion applied through the production projection store (HTTP entitlement signature verification
-/// is covered by P0402LicensingTests); grants and permits are signed with locally generated RSA keys.
+/// is covered by VerifiedTradingAuthorityLicensingTests); grants and permits are signed with locally generated RSA keys.
 /// No live licensing provider or Azure Key Vault is contacted.
 /// </summary>
 public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, ITestOutputHelper output) : IDisposable
 {
-    private protected const string Device = "p0502-device";
+    private protected const string Device = "permit-lease-binding-device";
     private protected const string OwnerPassword = "Pass123!Aa";
     private protected readonly ITestOutputHelper _output = output;
     private protected readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
-    private protected readonly PermitKey _keyA = new("p0502-key-a", RSA.Create(2048));
+    private protected readonly PermitKey _keyA = new("permit-lease-binding-key-a", RSA.Create(2048));
     private protected string Migrator => fixture.MigratorConnectionString;
     private protected static CancellationToken Ct => CancellationToken.None;
 
@@ -81,12 +81,12 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         Guid? account = null, bool licensed = true)
     {
         _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System);
-        var email = $"p0502-{Guid.NewGuid():N}@fixture.test";
+        var email = $"permit-lease-binding-{Guid.NewGuid():N}@fixture.test";
         using var enroll = await client.EnrollAsync(new { email, password = OwnerPassword, firstName = "Test", lastName = "Owner" });
         client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
-            name = "P05-02 merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name = "PermitLeaseBinding merchant", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
@@ -134,7 +134,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             var client = CreateClient(host);
             using var enroll = await client.EnrollAsync(new
             {
-                email = $"p0502-staff-{Guid.NewGuid():N}@fixture.test", password = OwnerPassword, firstName = "Shop", lastName = "Staff",
+                email = $"permit-lease-binding-staff-{Guid.NewGuid():N}@fixture.test", password = OwnerPassword, firstName = "Shop", lastName = "Staff",
             });
             var enrollToken = (await ReadSuccessAsync(enroll)).GetProperty("accessToken").GetString()!;
             var userId = Guid.Parse(new JwtSecurityToken(enrollToken).Claims.Single(x => x.Type == "sub").Value);
@@ -191,7 +191,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
                     shop_name, owner_name, request_expires_at)
                 VALUES ({Guid.NewGuid()}, {shop}, {binding.Account}, {binding.Request},
                     {membership.UserId}, {membership.Id}, {membership.AuthorityVersion}, {Guid.NewGuid()}, {kind}, {now},
-                    {binding.Term}, {"P05-02 merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
+                    {binding.Term}, {"PermitLeaseBinding merchant"}, {"Fixture Owner"}, {now.AddDays(15)})
                 """, Ct);
         return binding;
     }

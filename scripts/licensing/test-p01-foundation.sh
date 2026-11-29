@@ -10,13 +10,13 @@ unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 cd "$repository_root"
 stage=preflight
-project="${P0115_PROJECT:-}"
-destination="${P0115_ARTIFACTS:-}"
+project="${FOUNDATION_AUTHORITY_PROJECT:-}"
+destination="${FOUNDATION_AUTHORITY_ARTIFACTS:-}"
 scratch=
 cleanup() {
   local status=$?
   [[ -z "$scratch" ]] || rm -r -- "$scratch"
-  if ((status != 0)); then printf 'P01-15 failed at %s (exit %s)\n' "$stage" "$status" >&2; fi
+  if ((status != 0)); then printf 'FoundationAuthority failed at %s (exit %s)\n' "$stage" "$status" >&2; fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -24,13 +24,13 @@ trap 'exit 143' TERM
 refuse() { printf '%s\n' "$1" >&2; exit 1; }
 
 validate_input() {
-  [[ "$project" =~ ^intelibill-p01-05-845-[a-z0-9]+$ ]] || refuse 'Set a unique P0115_PROJECT beginning with intelibill-p01-05-845-.'
-  [[ "$destination" = /* && -d "$destination" && -O "$destination" ]] || refuse 'Use an existing, owned absolute P0115_ARTIFACTS directory.'
+  [[ "$project" =~ ^intelibill-licensing-stack-845-[a-z0-9]+$ ]] || refuse 'Set a unique FOUNDATION_AUTHORITY_PROJECT beginning with intelibill-licensing-stack-845-.'
+  [[ "$destination" = /* && -d "$destination" && -O "$destination" ]] || refuse 'Use an existing, owned absolute FOUNDATION_AUTHORITY_ARTIFACTS directory.'
   destination="$(cd "$destination" && pwd -P)"
   [[ "$destination" != "$repository_root" && "$destination" != "$repository_root/"* ]] || refuse 'Use an evidence directory outside the worktree.'
   local permissions environment
   permissions="$(ls -ld "$destination" | cut -c5-10)"
-  [[ "$permissions" == '------' ]] || refuse 'Make P0115_ARTIFACTS private (chmod 700).'
+  [[ "$permissions" == '------' ]] || refuse 'Make FOUNDATION_AUTHORITY_ARTIFACTS private (chmod 700).'
   for environment in "${DOTNET_ENVIRONMENT:-Development}" "${ASPNETCORE_ENVIRONMENT:-Development}"; do
     [[ "$environment" =~ ^(Development|Testing)$ ]] || refuse 'Use Development or Testing.'
   done
@@ -72,7 +72,7 @@ assert_checked_source() {
 }
 
 run_stack_case() {
-  P0105_PROJECT="$project" P0105_ARTIFACTS="$evidence" \
+  LICENSING_STACK_PROJECT="$project" LICENSING_STACK_ARTIFACTS="$evidence" \
     bash scripts/dev/test-licensing-stack.sh --case "$1" >"$scratch/stack-$1.log" 2>&1
 }
 
@@ -106,8 +106,8 @@ prepare_proof() {
     -e LicensingMigrationDatabase__Database=intelibill_licensing_dev \
     -e LicensingMigrationDatabase__Username=intelibill_licensing_migrator \
     -e LicensingMigrationDatabase__Password=intelibill_licensing_migrator_password \
-    licensing-api bootstrap-admin prepare --verified-email p0115-owner@example.test \
-    --verification-reference p0115-local-fixture --admin-origin "$admin_web"
+    licensing-api bootstrap-admin prepare --verified-email foundation-authority-owner@example.test \
+    --verification-reference foundation-authority-local-fixture --admin-origin "$admin_web"
 }
 
 assert_bootstrap_closed() {
@@ -120,11 +120,11 @@ assert_bootstrap_closed() {
 browser_phase() (
   cd src/frontend/licensing
   export NODE_PATH="$PWD/node_modules"
-  export P0115_ADMIN_WEB="$admin_web" P0115_MERCHANT_WEB="$merchant_web" P0115_MAILPIT="$mailpit_ui"
-  export P0115_PROOF_FILE="$scratch/proof" P0115_SCRATCH="$scratch" P0115_PHASE="$1"
-  export P0115_MERCHANT_CREDENTIALS="$evidence/.fixture-credentials.json"
-  export P0115_MERCHANT_STATE="$evidence/browser-state.json"
-  bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.p0115.config.ts
+  export FOUNDATION_AUTHORITY_ADMIN_WEB="$admin_web" FOUNDATION_AUTHORITY_MERCHANT_WEB="$merchant_web" FOUNDATION_AUTHORITY_MAILPIT="$mailpit_ui"
+  export FOUNDATION_AUTHORITY_PROOF_FILE="$scratch/proof" FOUNDATION_AUTHORITY_SCRATCH="$scratch" FOUNDATION_AUTHORITY_PHASE="$1"
+  export FOUNDATION_AUTHORITY_MERCHANT_CREDENTIALS="$evidence/.fixture-credentials.json"
+  export FOUNDATION_AUTHORITY_MERCHANT_STATE="$evidence/browser-state.json"
+  bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.foundation-authority.config.ts
 )
 
 run_browser() {
@@ -183,7 +183,7 @@ write_summary() {
     printf 'source_base=%s\nrun_utc=%s\nproject=%s\n' "$source_sha" "$run_utc" "$project"
     printf 'Primary Compose build: docker compose --env-file /dev/null -f "%s/docker-compose.yml" -p %s --profile full up -d --build\n' "$repository_root" "$project"
     printf '%s\n' \
-      'PASS existing P01-05 all cases (fresh, reused, migration failures, browser)' \
+      'PASS existing LicensingStack all cases (fresh, reused, migration failures, browser)' \
       'PASS bootstrap CLI refused another proof after consumption (exit 2)' \
       'PASS all five jobs, restricted runtime logins, RLS, retained volumes and independent branches' \
       'PASS Chromium merchant Mailpit enrollment and sign-in after restart (2 + 2 tests)' \
@@ -192,7 +192,7 @@ write_summary() {
       'PASS original developer Compose resource identities unchanged' \
       'LIVE UNVERIFIED'
     printf 'Chromium command (admin workspace, private fixture variables): %s\n' \
-      'NODE_PATH="$PWD/node_modules" bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.p0115.config.ts'
+      'NODE_PATH="$PWD/node_modules" bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.foundation-authority.config.ts'
     printf 'PostgreSQL counts (consumed bootstrap|enrolled identities|accepted invitations|revoked sessions|audit events): %s\n' "$(cat "$scratch/database-counts")"
     printf '%s\n' 'PASS provider Chromium enroll and restart (1 + 1 tests)'
     cat "$scratch/observed-enroll" "$scratch/observed-restart"
@@ -211,7 +211,7 @@ run_all() {
   stage=combined-stack
   run_stack_case all
   assert_checked_source
-  grep -q 'case all complete' "$evidence/run.log" || refuse 'Missing P01-05 completion evidence.'
+  grep -q 'case all complete' "$evidence/run.log" || refuse 'Missing LicensingStack completion evidence.'
   require_pass_count "$evidence/browser-enroll.log" 2 &&
     require_pass_count "$evidence/browser-restart.log" 2 || refuse 'Missing merchant Chromium pass counts.'
   stage=provider-inputs
@@ -234,8 +234,8 @@ run_all() {
 
 [[ "$#" = 2 && "$1" = --case && "$2" =~ ^(all|cleanup)$ ]] || refuse 'Usage: test-p01-foundation.sh --case all|cleanup'
 validate_input
-scratch="$(mktemp -d "$destination/.p0115.XXXXXX")"
-evidence="$scratch/p0105"
+scratch="$(mktemp -d "$destination/.foundation-authority.XXXXXX")"
+evidence="$scratch/licensing-stack"
 mkdir "$evidence"
 source scripts/dev/licensing-stack-lib.sh
 source scripts/licensing/p01-foundation-evidence.sh

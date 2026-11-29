@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Intelibill.Shared.Contracts.V1;
 
 /// <summary>
-/// Account-scoped refund request evidence (P06-08). A request records the customer's stated amount and reason against
+/// Account-scoped refund request evidence (RefundRequest). A request records the customer's stated amount and reason against
 /// a verified payment confirmation without approving the refund, moving money or changing term/shop access.
 /// </summary>
 public static class RefundRequestsV1

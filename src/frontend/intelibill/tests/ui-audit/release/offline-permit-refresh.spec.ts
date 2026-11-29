@@ -6,7 +6,7 @@ import { BARCODE, DEVICE_ID, LEASE_ID, PINNED_BUILD,
 import { SHOP_A, USER, startPurchaseReceivingServer } from './purchase-receiving-server';
 
 import { renewalRoutes, renewedLease } from './offline-permit-renewal-routes';
-const signer = createFixtureSigner('p0508-browser');
+const signer = createFixtureSigner('permit-reconnect-refresh-browser');
 let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
 
 test.use({ actionTimeout: 12_000 });

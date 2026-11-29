@@ -98,7 +98,7 @@ test.afterEach(async ({ page, browser }, info) => {
 
 const record = (page: Page) => page.getByRole('button', { name: /Record Expense$/ });
 
-test('P04-09 expired shop disables Record expense but keeps correction available', async ({ page }, info) => {
+test('ExpenseRecordingGate expired shop disables Record expense but keeps correction available', async ({ page }, info) => {
   fixture.state.phase = 'expired';
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/expenses');
@@ -109,7 +109,7 @@ test('P04-09 expired shop disables Record expense but keeps correction available
   await page.screenshot({ path: info.outputPath('expired-expenses-desktop.png') });
 });
 
-test('P04-09 refused larger correction explains the conflict and an eligible one posts', async ({ page }, info) => {
+test('ExpenseRecordingGate refused larger correction explains the conflict and an eligible one posts', async ({ page }, info) => {
   await page.setViewportSize(MOBILE);
   await page.goto(server.origin + '/expenses');
   await expect(record(page)).toBeEnabled();
@@ -133,7 +133,7 @@ test('P04-09 refused larger correction explains the conflict and an eligible one
   ]);
 });
 
-test('P04-09 stale form keeps its draft when the server refuses a new expense at expiry', async ({ page }, info) => {
+test('ExpenseRecordingGate stale form keeps its draft when the server refuses a new expense at expiry', async ({ page }, info) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(server.origin + '/expenses');
   await record(page).click();
@@ -172,7 +172,7 @@ test('authority refresh keeps security suspension in force until release', async
 
   fixture.state.phase = 'security';
   await submit.click();
-  // P04-15 immediately hides shop data (including the expenses page and correction dialog) on security suspension.
+  // ProtectedHistoryAccess immediately hides shop data (including the expenses page and correction dialog) on security suspension.
   await expect(restricted).toHaveText(SECURITY);
   await expect(dialog).toHaveCount(0);
   await expect(eligibility).toHaveCount(0);

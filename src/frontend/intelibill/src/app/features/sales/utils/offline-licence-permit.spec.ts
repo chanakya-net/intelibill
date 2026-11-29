@@ -79,7 +79,7 @@ describe('offline-licence-permit utils', () => {
     expect(isValidLeaseLicenceEvidence(null)).toBe(false);
   });
 
-  it('decodes P05-01 real signed permit vector and rejects grant tokens and malformed headers', () => {
+  it('decodes OfflinePermitIssuance real signed permit vector and rejects grant tokens and malformed headers', () => {
     const decoded = decodeOfflineLicencePermitToken(permitFixture.permit.token);
     expect(decoded).not.toBeNull();
     expect(decoded!.keyId).toBe(deliveryFixture.leaseEvidence.keyId);

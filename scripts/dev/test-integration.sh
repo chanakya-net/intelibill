@@ -15,7 +15,7 @@
 # Usage: scripts/dev/test-integration.sh [--licensing] [test runner options]
 # This script builds Debug binaries. Pass test filters, loggers or xUnit settings here.
 #   scripts/dev/test-integration.sh --filter "FullyQualifiedName~SalesControllerTests"
-#   scripts/dev/test-integration.sh --licensing --filter "FullyQualifiedName~P0217Tests"
+#   scripts/dev/test-integration.sh --licensing --filter "FullyQualifiedName~CommerceContinuityTests"
 #   INTEGRATION_TEST_PARALLELISM=2 scripts/dev/test-integration.sh
 set -euo pipefail
 

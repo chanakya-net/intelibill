@@ -6,7 +6,7 @@ using static Intelibill.Licensing.Api.Billing.ShopAffiliationEndpoints;
 namespace Intelibill.Licensing.Api.Billing;
 
 /// <summary>
-/// P06-07a customer routes. Every route is bound to one signed action, method, path and body; preview and create are
+/// CoverageTransferConsent customer routes. Every route is bound to one signed action, method, path and body; preview and create are
 /// distinct actions, and each consent route names exactly one account, transfer, purpose and decision.
 /// </summary>
 internal static class CustomerCoverageTransferEndpoints

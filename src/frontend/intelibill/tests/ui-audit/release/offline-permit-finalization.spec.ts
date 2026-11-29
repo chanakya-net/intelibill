@@ -29,7 +29,7 @@ import {
 import { SHOP_A, USER, startPurchaseReceivingServer } from './purchase-receiving-server';
 
 /**
- * Browser release proof for P05-03: offline finalization verifies the stored signed permit before it takes an invoice
+ * Browser release proof for OfflineFinalizationGuard: offline finalization verifies the stored signed permit before it takes an invoice
  * number and again before it writes the queue row.
  *
  * What is real here: the production build (built once below with only the public pin of a throwaway key), the
@@ -52,7 +52,7 @@ test.describe.configure({ timeout: 300_000 });
 
 test.beforeAll(() => {
   test.setTimeout(300_000);
-  signer = createFixtureSigner('p0503-browser-key-1');
+  signer = createFixtureSigner('offline-finalization-guard-browser-key-1');
   buildPinnedApp({ [signer.keyId]: signer.publicKeySpki });
 });
 
@@ -212,7 +212,7 @@ test('forged, untrusted, out-of-scope, edited and missing permits take no number
     syncAttemptCount: 0, lastSyncAttemptAt: null, syncAttempts: [],
   });
 
-  const stranger = createFixtureSigner('p0503-untrusted-key');
+  const stranger = createFixtureSigner('offline-finalization-guard-untrusted-key');
   const otherDevice: PermitFields = { ...genuine.fields, deviceId: 'device-someone-else' };
   const [h, p, s] = genuine.token.split('.');
   const forgedToken = `${h}.${p}.${s[0] === 'A' ? 'B' : 'A'}${s.slice(1)}`;

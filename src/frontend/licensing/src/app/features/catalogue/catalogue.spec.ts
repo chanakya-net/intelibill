@@ -11,7 +11,7 @@ import { formatInr, invalid, paiseToRupees, parseCount, rupeesToPaise } from './
 import type { PlanRetirement, PlanRetirementTarget, PublishedVersion } from './catalogue-publication.models';
 import { CataloguePageComponent } from './catalogue-page.component';
 
-// Browser-only fixtures: every API answer below is mocked. The real licensing API is exercised by P0206BrowserTests.
+// Browser-only fixtures: every API answer below is mocked. The real licensing API is exercised by CatalogueAdminBrowserTests.
 const incomplete: PlanItem = {
   planId: 'plan-1', kind: 'multi-shop',
   draft: {

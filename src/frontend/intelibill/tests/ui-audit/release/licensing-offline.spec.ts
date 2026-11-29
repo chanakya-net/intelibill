@@ -36,15 +36,15 @@ import {
 import { renewalRoutes, renewedLease } from './offline-permit-renewal-routes';
 import { startPurchaseReceivingServer } from './purchase-receiving-server';
 
-const liveScenario = process.env['P0509_LIVE_SCENARIO'];
+const liveScenario = process.env['BOUNDED_OFFLINE_ACCEPTANCE_LIVE_SCENARIO'];
 test.describe.configure({ timeout: 240_000 });
 
 if (liveScenario === 'ordinary-expiry') {
-  test('P05-09 live browser sale recovers after ordinary expiry', async ({ page, context }) => {
+  test('BoundedOfflineAcceptance live browser sale recovers after ordinary expiry', async ({ page, context }) => {
     await runLiveOrdinaryExpiryScenario(page, context);
   });
 } else if (liveScenario === 'missed-suspension') {
-  test('P05-09 live browser missed suspension retains one review', async ({ page, context }) => {
+  test('BoundedOfflineAcceptance live browser missed suspension retains one review', async ({ page, context }) => {
     await runLiveMissedSuspensionScenario(page, context);
   });
 } else {
@@ -54,7 +54,7 @@ if (liveScenario === 'ordinary-expiry') {
 
   test.beforeAll(() => {
     test.setTimeout(300_000);
-    signer = createFixtureSigner('p0509-release-key-1');
+    signer = createFixtureSigner('bounded-offline-acceptance-release-key-1');
     buildPinnedApp({ [signer.keyId]: signer.publicKeySpki });
     for (const file of ['ngsw-worker.js', 'ngsw-angular-worker.js', 'ngsw.json', 'ngsw-lite.json']) {
       if (!existsSync(join(BUILD, file))) {
@@ -64,7 +64,7 @@ if (liveScenario === 'ordinary-expiry') {
   });
 
   test.afterAll(() => {
-    const dir = process.env['P0509_EVIDENCE_DIR'];
+    const dir = process.env['BOUNDED_OFFLINE_ACCEPTANCE_EVIDENCE_DIR'];
     if (dir && existsSync(dir)) {
       writeFileSync(join(dir, 'browser-fixture-evidence.json'), JSON.stringify(evidenceLog, null, 2));
     }

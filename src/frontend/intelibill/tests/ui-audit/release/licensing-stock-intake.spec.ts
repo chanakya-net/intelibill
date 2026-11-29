@@ -29,7 +29,7 @@ function differentOwner() {
 }
 
 for (const width of [1440, 390]) {
-  test(`P04-06 recovers the original stock manifest at ${width}px`, async ({ page, browser }, info) => {
+  test(`StockIntakeGate recovers the original stock manifest at ${width}px`, async ({ page, browser }, info) => {
     const server = await startPurchaseReceivingServer(BUILD);
     const requests: { hash: string; key: string; status: number }[] = [];
     const committed = new Map<string, object>();
@@ -167,7 +167,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('P04-06 blocks fresh intake during an enforced outage and allows an observe-only shop', async ({ page }, info) => {
+test('StockIntakeGate blocks fresh intake during an enforced outage and allows an observe-only shop', async ({ page }, info) => {
   const server = await startPurchaseReceivingServer(BUILD);
   let enforced = true;
   let checks = 0;

@@ -15,7 +15,7 @@ case_reused() {
   wait_for postgres healthy
   compose run --rm --no-deps merchant-migrate >>"${evidence}/${project}-compose.log" 2>&1
   compose run --rm --no-deps db-runtime-role >>"${evidence}/${project}-compose.log" 2>&1
-  sql intelibill_dev -c "create table p0105_sentinel(note text primary key); insert into p0105_sentinel values ('merchant-before-licensing')" >/dev/null
+  sql intelibill_dev -c "create table licensing_stack_sentinel(note text primary key); insert into licensing_stack_sentinel values ('merchant-before-licensing')" >/dev/null
   local history
   history="$(sql intelibill_dev -c 'select count(*) from "__EFMigrationsHistory"')"
 
@@ -40,11 +40,11 @@ case_reused() {
 
   stack_up
   check_probes
-  [[ "$(sql intelibill_dev -c 'select note from p0105_sentinel')" == merchant-before-licensing ]] || fail "merchant data lost"
+  [[ "$(sql intelibill_dev -c 'select note from licensing_stack_sentinel')" == merchant-before-licensing ]] || fail "merchant data lost"
   [[ "$(sql intelibill_dev -c 'select count(*) from "__EFMigrationsHistory"')" == "${history}" ]] || fail "merchant history changed"
   [[ "$(sql postgres -c "select pg_get_userbyid(datdba) from pg_database where datname = 'intelibill_dev'")" == intelibill ]] \
     || fail "merchant database ownership changed"
-  sql_as intelibill_app intelibill_app_password intelibill_dev 'select note from p0105_sentinel' | grep -q merchant-before-licensing \
+  sql_as intelibill_app intelibill_app_password intelibill_dev 'select note from licensing_stack_sentinel' | grep -q merchant-before-licensing \
     || fail "merchant runtime lost access to existing data"
   pass "existing merchant volume kept its data (${history} migrations), owner and runtime access; licensing added beside it"
   discard_project
@@ -103,8 +103,8 @@ case_failure() {
 browser_phase() {
   (
     cd src/frontend/licensing
-    NODE_PATH="${PWD}/node_modules" P0105_PHASE="$1" P0105_MERCHANT_WEB="${merchant_web}" \
-      P0105_ADMIN_WEB="${admin_web}" P0105_MAILPIT="${mailpit_ui}" P0105_ARTIFACTS="${evidence}" \
+    NODE_PATH="${PWD}/node_modules" LICENSING_STACK_PHASE="$1" LICENSING_STACK_MERCHANT_WEB="${merchant_web}" \
+      LICENSING_STACK_ADMIN_WEB="${admin_web}" LICENSING_STACK_MAILPIT="${mailpit_ui}" LICENSING_STACK_ARTIFACTS="${evidence}" \
       bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.config.ts
   ) 2>&1 | tee "${evidence}/browser-$1.log" >&2
   return "${PIPESTATUS[0]}"

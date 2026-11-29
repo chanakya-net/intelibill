@@ -8,19 +8,19 @@ import { accessibilityFixtures } from './accessibility-localization-fixtures';
 import { SHOP_A, USER, session, startPurchaseReceivingServer } from './purchase-receiving-server';
 
 /**
- * Browser release proof for P05-02 against the built app, real protected service worker, offline
+ * Browser release proof for PermitLeaseBinding against the built app, real protected service worker, offline
  * pack, and real IndexedDB (`intelibill-invoice-leases`).
  *
  * Evidence boundary: API answers and compact permit tokens below are local fixtures matching
  * `tests/contracts/licensing/offline-permit-delivery-v1.json`; they exercise client decoding,
  * binding checks, IndexedDB persistence, stale-snapshot preservation, and offline reload display,
- * not server cryptographic signing (proved on real PostgreSQL by `P0502LicensingTests`). No live
+ * not server cryptographic signing (proved on real PostgreSQL by `PermitLeaseBindingLicensingTests`). No live
  * licensing provider or Azure Key Vault is contacted.
  */
 
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
 const DELIVERY_FIXTURE_PATH = resolve(__dirname, '../../../../../../tests/contracts/licensing/offline-permit-delivery-v1.json');
-const DEVICE_ID = 'device-p0502-browser';
+const DEVICE_ID = 'device-permit-lease-binding-browser';
 const LEASE_ID = '11111111-1111-4111-8111-111111111111';
 const GRANT_ID = '22222222-2222-4222-8222-222222222222';
 const PERMIT_ID = '33333333-3333-4333-8333-333333333333';

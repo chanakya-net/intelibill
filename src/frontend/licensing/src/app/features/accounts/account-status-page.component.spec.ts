@@ -23,7 +23,7 @@ const term: TermStatus = {
   billingPeriod: 'Month', timeZone: 'Asia/Kolkata', startsAt: '2027-01-31T04:30:00Z', paidThrough: '2027-02-28T04:30:00Z',
   graceEndsAt: '2027-03-07T04:30:00Z', accessEndsAt: '2027-03-07T04:30:00Z', nextDeadline: '2027-03-07T04:30:00Z',
   nextPeriodEndsAt: '2027-03-31T04:30:00Z', coverageMode: 'Independent', purchasedCapacity: 1, memberAllowance: 5,
-  sourceReference: 'local-fixture-p0209', developmentFixture: true, commercial: null,
+  sourceReference: 'local-fixture-access-status', developmentFixture: true, commercial: null,
 };
 const status = (commercial = false): AccountStatus => ({
   evaluatedAt: '2027-03-01T00:00:00Z',

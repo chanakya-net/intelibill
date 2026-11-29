@@ -6,11 +6,11 @@ import { defineConfig } from '@playwright/test';
  * the merchant web proxies to the merchant API and PostgreSQL, identity mail lands in the
  * stack's own Mailpit, and the admin web is served by its shipping runtime server.
  */
-const artifacts = process.env['P0105_ARTIFACTS'] ?? '/tmp/intelibill-p01-05-browser';
+const artifacts = process.env['LICENSING_STACK_ARTIFACTS'] ?? '/tmp/intelibill-licensing-stack-browser';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['p01-05-stack.spec.ts'],
+  testMatch: ['licensing-stack.spec.ts'],
   outputDir: `${artifacts}/playwright`,
   fullyParallel: false,
   workers: 1,
