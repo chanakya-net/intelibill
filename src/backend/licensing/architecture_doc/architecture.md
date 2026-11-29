@@ -135,6 +135,13 @@ exceptions, and transfer coverage between accounts (customer request, shop conse
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.
 Operations are keyed by an operation key and can be re-read (`/api/admin/catalogue/operations/{key}`,
 `/catalogue/history`). The merchant side reads the published catalogue through the delegated surface.
+`PlanVersion` and `TrialPolicyVersion` own the lifecycle (Draft to Published to Retired, one revision per
+change, never dated earlier than the last), build a successor from its published source, and build the
+publication and retirement evidence from the version itself. The publish and retire handlers write a
+public plan's offer and its withdrawal, and retire a predecessor only for the successor they publish, all
+under the catalogue fences (`catalogue:plan:{id}`, `catalogue:trial`, `catalogue:operation:…`). The
+database keeps only `refuse_catalogue_evidence_loss`, which refuses deleting versions and changing or
+deleting plans, draft changes, preparations, publications, offers, retirements and withdrawals.
 
 ### Trials, grants and status (`Trials`, `Grants`, `Status`)
 

@@ -35,10 +35,10 @@ public sealed class PublishPlanVersionHandler(ICatalogueDraftStore drafts, ICata
         var snapshot = Snapshot(prepared, plan, draft, trial);
         if (snapshot.IsError || snapshot.Value.Json != prepared.Snapshot) return CataloguePublicationErrors.Conflict;
         var now = clock.GetUtcNow();
-        previous?.Retire(caller.AdminId, now);
-        drafts.Add(new CataloguePublication(prepared.VersionId, caller.AdminId, prepared.OperationKey, now));
+        previous?.RetireFor(draft!, caller.AdminId, now);
         await store.FlushAsync(token);
-        draft!.Publish(caller.AdminId, now);
+        drafts.Add(draft!.Publish(prepared, trial!, now));
+        // A public plan is never published without its offer; the offer may be written only once the version is published.
         if (plan!.Kind != PlanKind.Custom)
         {
             await store.FlushAsync(token);

@@ -31,11 +31,9 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
                 return CatalogueRetirementErrors.Conflict;
 
             var now = clock.GetUtcNow();
-            published.Retire(caller.AdminId, now);
-            await store.FlushAsync(ct);
-            var evidence = new CatalogueRetirement(versionId, planId, caller.AdminId, request.OperationKey,
-                request.ExpectedVersion, reason, now);
+            var evidence = published.Retire(caller.AdminId, request.OperationKey, reason, now);
             drafts.Add(evidence);
+            // Only a public plan has an offer, and a retired public plan never keeps it listed.
             if (plan.Kind != PlanKind.Custom)
             {
                 await store.FlushAsync(ct);
