@@ -1,10 +1,11 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideCheck, LucideRefreshCw } from '@lucide/angular';
+import { LocalizationService } from '../../../core/i18n/localization.service';
+import { formatBillingInstant } from '../status/subscription-status.models';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { AffiliationApi, type AffiliationConsent, type ConsentDecision, affiliationError } from './affiliation-api';
 import { AffiliationOperation } from './affiliation-operation';
@@ -13,7 +14,6 @@ import { AffiliationOperation } from './affiliation-operation';
   selector: 'app-owner-consent',
   standalone: true,
   imports: [
-    DatePipe,
     RouterLink,
     TranslocoPipe,
     IbButtonDirective,
@@ -29,6 +29,7 @@ import { AffiliationOperation } from './affiliation-operation';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OwnerConsentComponent {
+  private readonly locale = inject(LocalizationService);
   private readonly api = inject(AffiliationApi);
   private readonly context = inject(ShopContextService);
   private readonly destroyRef = inject(DestroyRef);
@@ -75,6 +76,10 @@ export class OwnerConsentComponent {
         });
       cleanup(() => request.unsubscribe());
     });
+  }
+
+  instant(value: string): string | null {
+    return formatBillingInstant(value, this.locale.currentLanguage(), true);
   }
 
   reload(): void {

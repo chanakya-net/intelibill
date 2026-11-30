@@ -15,7 +15,7 @@ import { confirmations, type PaymentConfirmation } from './payment-confirmation.
 const account = '00000000-0000-4000-8000-000000000001';
 const order = '00000000-0000-4000-8000-000000000002';
 const id = '00000000-0000-4000-8000-000000000003';
-const row = { confirmationId: id, accountId: account, orderId: order, source: 'Online' as const,
+const row = { confirmationId: id, reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2', accountId: account, orderId: order, source: 'Online' as const,
   amountPaise: 12000, currency: 'INR' as const, verifiedAt: '2027-02-10T00:00:01Z', issuedAt: '2027-02-10T00:00:01Z', issuanceBasis: 'Verification' as const };
 afterEach(() => TestBed.resetTestingModule());
 
@@ -43,14 +43,14 @@ function setup(document: () => Promise<Blob>,
 }
 
 describe('immutable confirmation downloads', () => {
-  it('downloads authenticated bytes with a fixed safe filename', async () => {
+  it('downloads authenticated bytes under the receipt reference filename', async () => {
     const blob = new Blob(['PAYMENT CONFIRMATION'], { type: 'text/plain' });
     const page = setup(async () => blob);
     page.click('confirmation-list');
     await page.settle();
     page.click('confirmation-download');
     await page.settle();
-    expect(page.download).toHaveBeenCalledExactlyOnceWith(blob, `payment-confirmation-${id}.txt`);
+    expect(page.download).toHaveBeenCalledExactlyOnceWith(blob, `payment-confirmation-${row.reference}.txt`);
   });
 
   it('traverses bounded pages without hiding earlier downloads', async () => {
@@ -73,7 +73,7 @@ describe('immutable confirmation downloads', () => {
     expect(page.fixture.nativeElement.querySelector('[data-testid="confirmation-more"]')).toBeNull();
     page.click('confirmation-download');
     await page.settle();
-    expect(page.download).toHaveBeenCalledWith(expect.any(Blob), `payment-confirmation-${rows[0].confirmationId}.txt`);
+    expect(page.download).toHaveBeenCalledWith(expect.any(Blob), `payment-confirmation-${rows[0].reference}.txt`);
   });
 
   it('drops a download that completes after the owner scope changes', async () => {
@@ -104,7 +104,7 @@ describe('immutable confirmation downloads', () => {
   });
 
   it('announces load outcomes and distinguishes receipts by their reference', async () => {
-    const manual = { ...row, confirmationId: '00000000-0000-4000-8000-000000000004', source: 'Manual' as const };
+    const manual = { ...row, reference: 'RCT-7K3M-P9X2', paymentReference: 'MAN-7K3M-P9X2', confirmationId: '00000000-0000-4000-8000-000000000004', source: 'Manual' as const };
     const page = setup(async () => new Blob(['receipt']), async () => [row, manual]);
     const el = page.fixture.nativeElement as HTMLElement;
     page.click('confirmation-list');
@@ -113,14 +113,36 @@ describe('immutable confirmation downloads', () => {
     expect(status.getAttribute('role')).toBe('status');
     expect(status.textContent?.trim()).toBe('2 verified payment confirmations shown.');
     const names = Array.from(el.querySelectorAll('[data-testid="confirmation-download"]')).map(b => b.getAttribute('aria-label'));
-    expect(names).toEqual([`Download payment confirmation ${id}`, `Download payment confirmation ${manual.confirmationId}`]);
+    expect(names).toEqual([
+      'Download payment confirmation RCT-8M7P-K9V2', 'Download payment confirmation RCT-7K3M-P9X2',
+    ]);
+    expect(el.textContent).toContain('PAY-8M7P-K9V2');
+    expect(el.textContent).toContain('MAN-7K3M-P9X2');
+    expect(el.textContent).toContain('₹120');
+    expect(el.textContent).toContain('IST');
+    expect(el.textContent).not.toContain(id);
     expect(el.textContent).toContain('Online payment');
     expect(el.textContent).toContain('Manual payment');
 
     page.click('confirmation-download');
     await page.settle();
-    expect(status.textContent?.trim()).toBe(`Download of payment confirmation ${id} started.`);
+    expect(status.textContent?.trim()).toBe(`Download of payment confirmation RCT-8M7P-K9V2 started.`);
     expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps fully reserved receipts downloadable and leaves only the eligible refundable target', async () => {
+    const second = { ...row, confirmationId: '00000000-0000-4000-8000-000000000004', reference: 'RCT-7K3M-P9X2',
+      refundableAmountPaise: 4500 };
+    const page = setup(async () => new Blob(['receipt']), async () => [{ ...row, refundableAmountPaise: 0 }, second]);
+    page.click('confirmation-list');
+    await page.settle();
+
+    const root = page.fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(2);
+    const links = [...root.querySelectorAll('[data-testid="confirmation-request-refund"]')];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toContain(second.confirmationId);
+    expect(root.textContent).toContain('₹45.00');
   });
 
   it('says an empty list and a failed list or download apart, never announcing a failed download as started', async () => {
@@ -229,7 +251,7 @@ describe('immutable confirmation downloads', () => {
     await page.settle();
     expect(el.querySelectorAll('[data-testid="confirmation-download"]')).toHaveLength(1);
     expect(el.textContent).toContain('Online payment');
-    expect(el.textContent).toContain(id);
+    expect(el.textContent).toContain(row.reference);
 
     denyList = true;
     page.click('confirmation-list');
@@ -238,7 +260,7 @@ describe('immutable confirmation downloads', () => {
     expect(el.querySelectorAll('[data-testid="confirmation-request-refund"]')).toHaveLength(0);
     expect(el.querySelector('[data-testid="confirmation-more"]')).toBeNull();
     expect(el.textContent).not.toContain('Online payment');
-    expect(el.textContent).not.toContain(id);
+    expect(el.textContent).not.toContain(row.reference);
     expect(el.querySelector('[data-testid="confirmation-status"]')?.textContent?.trim()).toBe('');
     expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(en.billing.checkout.payment.errors.denied);
     TestBed.resetTestingModule();

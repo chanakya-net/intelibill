@@ -50,7 +50,7 @@ async function download(page: Page, testId: string, file: string) {
   const downloaded = page.waitForEvent('download');
   await page.getByTestId(testId).click();
   const attachment = await downloaded;
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-[\da-f-]+\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
   await attachment.saveAs(join(evidence, file));
   const received = await response;
   expect(received.status()).toBe(200);
@@ -70,7 +70,12 @@ test('authenticated immutable confirmation from simulator fixture through real s
   await login.close();
   const customer = await browser.newContext({ storageState: state, recordVideo: { dir: join(evidence, 'demo-merchant') } });
   const payer = await customer.newPage();
-  await payer.goto(checkout);
+  await payer.goto(merchant + '/billing/accounts/' + account + '/orders');
+  await payer.getByRole('button', { name: 'Choose an order' }).click();
+  await payer.getByRole('button', { name: /Payment verified.*ORD-/ }).click();
+  const open = payer.getByTestId('billing-open-order');
+  await expect(open).toHaveAttribute('href', new URL(checkout).pathname + new URL(checkout).search);
+  await open.click();
   await expect(payer.getByTestId('payment-confirmed')).toBeVisible();
   await payer.getByTestId('confirmation-list').click();
   await expect(payer.getByTestId('confirmation-download')).toBeVisible();

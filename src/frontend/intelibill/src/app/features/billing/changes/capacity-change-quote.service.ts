@@ -22,6 +22,7 @@ export interface CapacityChangeQuote {
   readonly schemaVersion: 1;
   readonly accountId: string;
   readonly quoteId: string;
+  readonly reference?: string;
   readonly termId: string;
   readonly outcome: CapacityChangeOutcome;
   readonly reason: string | null;

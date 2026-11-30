@@ -2,6 +2,16 @@ import { Routes } from '@angular/router';
 
 export const billingRoutes: Routes = [
   {
+    path: 'share/shop/:targetId',
+    data: { kind: 'shop' },
+    loadComponent: () => import('./pages/coverage-share.component').then(m => m.CoverageShareComponent),
+  },
+  {
+    path: 'share/account/:targetId',
+    data: { kind: 'account' },
+    loadComponent: () => import('./pages/coverage-share.component').then(m => m.CoverageShareComponent),
+  },
+  {
     path: 'accounts/:accountId/subscriptions/:termId/transfers',
     loadComponent: () => import('./coverage/coverage-transfer-page.component').then(m => m.CoverageTransferPageComponent),
   },
@@ -36,6 +46,10 @@ export const billingRoutes: Routes = [
   {
     path: 'slot-consent/:accountId/:shopId/:assignmentId',
     loadComponent: () => import('./coverage/coverage-slot-page.component').then(m => m.CoverageSlotPageComponent),
+  },
+  {
+    path: 'accounts/:accountId/orders',
+    loadComponent: () => import('./pages/order-history.component').then(m => m.OrderHistoryComponent),
   },
   {
     path: 'accounts/:accountId/checkout',

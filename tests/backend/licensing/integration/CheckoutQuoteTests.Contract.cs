@@ -45,8 +45,12 @@ public sealed partial class CheckoutQuoteTests
     public void MaximumSizeShopPageFitsRelayLimit()
     {
         var escaped = string.Concat(Enumerable.Repeat("\u2603", CheckoutOrdersV1.MaxShopName));
+        var city = new string('雪', CheckoutOrdersV1.MaxShopCity);
+        var starts = DateTimeOffset.Parse("2026-11-30T10:00:00+00:00", System.Globalization.CultureInfo.InvariantCulture);
         var shops = Enumerable.Range(0, CheckoutOrdersV1.PageSize)
-            .Select(_ => new CheckoutShopV1(Guid.NewGuid(), escaped, Guid.NewGuid())).OrderBy(x => x.ShopId).ToArray();
+            .Select(_ => new CheckoutShopV1(Guid.NewGuid(), escaped, Guid.NewGuid(), city,
+                "SHP-8M7P-K9V2", "TRM-8M7P-K9V2", starts, starts.AddMonths(1)))
+            .OrderBy(x => x.ShopId).ToArray();
         var page = new CheckoutShopPageV1(Guid.NewGuid(), Guid.NewGuid(), shops, shops[^1].ShopId);
         var data = JsonSerializer.SerializeToUtf8Bytes(page, CheckoutJson);
         Assert.InRange(data.Length, CheckoutOrdersV1.PageSize * CheckoutOrdersV1.MaxShopName * 6, CheckoutOrdersV1.MaxPageBytes);

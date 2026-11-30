@@ -84,7 +84,7 @@ async function removeThroughRoster(owner: Page, members: string, removal: string
 }
 
 async function preparePendingCoverage(page: Page, path: string) {
-  await page.locator('#affiliation-shop').fill(setting('SHOP'));
+  await expect(page.locator('#affiliation-shop option:checked')).toHaveText('Shared shop');
   await page.locator('#affiliation-term').selectOption('none');
   await page.route('**' + path, async route => {
     if (route.request().method() === 'POST') await route.abort('failed');
@@ -139,7 +139,7 @@ test('live manager loses protected account views while their shop and other acco
   const coveragePage = await manager.newPage();
   const account = setting('ACCOUNT');
   const roster = '/billing/accounts/' + account + '/members';
-  const coverage = '/billing/accounts/' + account + '/coverage';
+  const coverage = '/billing/accounts/' + account + '/coverage?sharedShop=' + setting('SHOP');
   const route = '/api/billing/accounts/' + account;
   const affiliations = route + '/affiliations';
 

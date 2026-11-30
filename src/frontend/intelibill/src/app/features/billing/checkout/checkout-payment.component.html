@@ -198,7 +198,9 @@
           <div class="grid gap-1">
             <p class="ib-num">{{ 'billing.checkout.payment.restorationAdjustment' | transloco: { count: adjustment.count } }}</p>
             <p class="ib-num">{{ instant(adjustment.startsAt) }} – {{ instant(adjustment.endsAt) }} · {{ quote().billingTimeZone }}</p>
-            <small class="font-mono">{{ 'billing.checkout.payment.restorationReference' | transloco }} {{ adjustment.grantId }}</small>
+            @if (adjustment.reference) {
+              <small>{{ 'billing.checkout.payment.restorationReference' | transloco }} · {{ adjustment.reference }}</small>
+            }
           </div>
         </div>
       }

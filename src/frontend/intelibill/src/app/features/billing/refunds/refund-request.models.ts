@@ -1,4 +1,5 @@
 import { validRefundOutcome, type RefundOutcome } from '@intelibill/api';
+import { isBillingReference } from '../services/billing-references';
 import { isUuid } from '../checkout/checkout.models';
 
 export type RefundRequestStatus = 'Requested' | 'Pending' | 'Confirmed' | 'Failed' | 'Unknown';
@@ -22,6 +23,8 @@ export interface CreateRefundRequest {
 export interface RefundRequestItem extends RefundOutcome {
   readonly schemaVersion: 1;
   readonly refundRequestId: string;
+  readonly reference: string;
+  readonly confirmationReference: string;
   readonly accountId: string;
   readonly orderId: string;
   readonly confirmationId: string;
@@ -119,7 +122,8 @@ export function isValidRefundRequest(value: unknown, account: string): value is 
   const r = value as Record<string, unknown>;
   return r['schemaVersion'] === 1 &&
     typeof r['refundRequestId'] === 'string' && isUuid(r['refundRequestId']) &&
-    r['accountId'] === account &&
+    r['accountId'] === account && isBillingReference(r['reference'], 'REF') &&
+    isBillingReference(r['confirmationReference'], 'RCT') &&
     typeof r['orderId'] === 'string' && isUuid(r['orderId']) &&
     typeof r['confirmationId'] === 'string' && isUuid(r['confirmationId']) &&
     typeof r['status'] === 'string' && (REFUND_STATUSES as readonly string[]).includes(r['status']) &&

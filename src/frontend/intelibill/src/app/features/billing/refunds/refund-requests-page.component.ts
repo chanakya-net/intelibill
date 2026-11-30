@@ -171,7 +171,7 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     if (!payment) return false;
     const paise = parseInrToPaise(this.amountInput());
-    return paise !== null && paise <= payment.amountPaise && normalizeRefundReason(this.reasonInput()) !== null;
+    return paise !== null && paise <= (payment.refundableAmountPaise ?? payment.amountPaise) && normalizeRefundReason(this.reasonInput()) !== null;
   }
 
   protected async submit() {
@@ -179,7 +179,7 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     const paise = parseInrToPaise(this.amountInput());
     const reason = normalizeRefundReason(this.reasonInput());
-    if (!scope || !payment || paise === null || paise > payment.amountPaise || !reason || this.formLocked()) {
+    if (!scope || !payment || paise === null || paise > (payment.refundableAmountPaise ?? payment.amountPaise) || !reason || this.formLocked()) {
       this.errorKey.set('billing.refunds.errors.invalid');
       return;
     }
@@ -287,7 +287,7 @@ export class RefundRequestsPageComponent {
     this.payment.set(payment);
     const saved = this.drafts.read(scope, payment.confirmationId, payment.orderId);
     if (!saved) {
-      this.amountInput.set(formatPaiseAsInput(payment.amountPaise));
+      this.amountInput.set(formatPaiseAsInput(payment.refundableAmountPaise ?? payment.amountPaise));
       return null;
     }
     this.bindPendingDraft(saved.command, false);

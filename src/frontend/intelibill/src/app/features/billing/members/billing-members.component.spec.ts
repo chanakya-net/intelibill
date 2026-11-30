@@ -13,6 +13,10 @@ import { BillingMembersComponent } from './billing-members.component';
 
 describe('BillingMembersComponent', () => {
   const accountId = 'billing-fixture';
+  const manager = {
+    memberId: 'member-b', role: 'Manager', revision: 2, isCurrent: false,
+    reference: 'MEM-7K3M-P9X2', displayName: 'Shared manager name',
+  };
   const accountUrl = `${API_BASE_URL}/billing/accounts/${accountId}`;
   let http: HttpTestingController;
 
@@ -43,7 +47,7 @@ describe('BillingMembersComponent', () => {
       accountName: 'Fixture billing account',
       members: [
         { memberId: 'member-a', role: ownerRevision ? 'Owner' : 'Manager', revision: 1, isCurrent: true },
-        ...(ownerRevision ? [{ memberId: 'member-b', role: 'Manager', revision: 2, isCurrent: false }] : []),
+        ...(ownerRevision ? [manager] : []),
       ],
       ownerRevision,
       nextCursor: null,
@@ -58,12 +62,32 @@ describe('BillingMembersComponent', () => {
     expect(root.querySelector('[data-testid="billing-invite-submit"]')).toBeNull();
   });
 
+  it('uses a private exact address to identify an existing manager before opening the removal review', () => {
+    const fixture = render(3);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[data-testid="billing-member-row"]')[1].textContent).toContain('Shared manager name');
+    expect(root.querySelectorAll('[data-testid="billing-member-row"]')[1].textContent).toContain('MEM-7K3M-P9X2');
+    const form = root.querySelector<HTMLFormElement>('[data-testid="billing-find-member"]')!;
+    form.querySelector('input')!.value = 'verified-fixture@example.test';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    const request = http.expectOne({ method: 'POST', url: `${accountUrl}/members/lookup` });
+    expect(request.request.body).toEqual({ recipientKind: 'email', recipient: 'verified-fixture@example.test' });
+    request.flush({ member: manager });
+    fixture.detectChanges();
+    const result = root.querySelector<HTMLButtonElement>('[data-testid="billing-found-member"]')!;
+    expect(result.parentElement?.textContent).toContain('MEM-7K3M-P9X2');
+    result.click();
+    fixture.detectChanges();
+    expect(document.querySelector('[data-testid="billing-remove-form"]')?.textContent).toContain('Shared manager name');
+    http.expectNone(`${accountUrl}/members/member-b/remove`);
+  });
+
   it('repeats the same issue request after an unknown outcome', () => {
     const fixture = render(3);
     const root = fixture.nativeElement as HTMLElement;
     const input = root.querySelector<HTMLInputElement>('[data-testid="billing-invite-recipient"]')!;
     input.value = 'verified-fixture@example.test';
-    const form = root.querySelector('form')!;
+    const form = input.form!;
     form.dispatchEvent(new Event('submit'));
     const first = http.expectOne({ method: 'POST', url: `${accountUrl}/invitations` });
     expect(first.request.body).toMatchObject({ expectedOwnerRevision: 3, recipientKind: 'email', recipient: input.value });

@@ -31,6 +31,7 @@ const now = '2028-01-31T04:30:00Z';
 function makeConfirmation(id: string, acc: string, ord: string, amountPaise: number): PaymentConfirmation {
   return {
     confirmationId: id, accountId: acc, orderId: ord, source: 'Online',
+    reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
     amountPaise, currency: 'INR', verifiedAt: now, issuedAt: now, issuanceBasis: 'Verification',
   };
 }
@@ -39,6 +40,7 @@ function makeRow(status: RefundRequestItem['status'], index: number, acc = accou
   return {
     schemaVersion: 1,
     refundRequestId: `55555555-5555-4555-8555-${String(index + 1).padStart(12, '0')}`,
+    reference: 'REF-8M7P-K9V2', confirmationReference: 'RCT-8M7P-K9V2',
     accountId: acc,
     orderId: order,
     confirmationId: confirmation,
@@ -134,6 +136,17 @@ describe('merchant refund requests page', () => {
     for (const change of [{ approvedAmountPaise: 4501 }, { accessDisposition: 'AwaitingConfirmation' }, { providerState: 'Failed' }]) {
       expect(() => validateRefundPage({ ...response, items: [legacy, { ...settled, ...change }] }, account)).toThrow();
     }
+  });
+
+  it('links the refund request to its receipt by support reference', async () => {
+    const row = { ...makeRow('Requested', 0), reference: 'REF-8M7P-K9V2', confirmationReference: 'RCT-7K3M-P9X2' };
+    const { page, settle } = setup({ items: [row] });
+    await settle();
+
+    const item = page.querySelector('[data-testid="refund-request-row"]');
+    expect(item?.textContent).toContain('REF-8M7P-K9V2');
+    expect(item?.textContent).toContain('RCT-7K3M-P9X2');
+    expect(item?.textContent).not.toContain(row.confirmationId);
   });
 
   it('renders distinct copy for all five refund statuses and states no approval or access change', async () => {

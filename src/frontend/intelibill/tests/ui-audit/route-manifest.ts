@@ -57,6 +57,15 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('billing/plans'),
   shellRoute('billing/trial', ['owner']),
   shellRoute('billing/status'),
+  shellRoute('billing/accounts/:accountId/orders', ALL_ROLES, () => ({
+    accountId: '00000000-0000-4000-8000-000000000001',
+  })),
+  shellRoute('billing/share/shop/:targetId', ALL_ROLES, () => ({
+    targetId: '00000000-0000-4000-8000-000000000002',
+  })),
+  shellRoute('billing/share/account/:targetId', ALL_ROLES, () => ({
+    targetId: '00000000-0000-4000-8000-000000000003',
+  })),
   shellRoute('billing/accounts/:accountId/checkout', ALL_ROLES, () => ({
     accountId: '00000000-0000-4000-8000-000000000001',
   })),

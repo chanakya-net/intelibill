@@ -5,6 +5,8 @@ interface Draft {
   readonly shopId?: string;
   readonly termId?: string | null;
   readonly withoutCoverage?: boolean;
+  readonly shopLabel?: string;
+  readonly termReference?: string;
   readonly decision?: 'grant' | 'revoke' | 'accept';
 }
 

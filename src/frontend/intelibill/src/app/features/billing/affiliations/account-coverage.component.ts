@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -6,17 +5,23 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw, LucideSend } from '@lucide/angular';
-import { tap } from 'rxjs';
+import { catchError, forkJoin, of, tap } from 'rxjs';
+import type { UserShop } from '../../../core/auth/auth.models';
+import { LocalizationService } from '../../../core/i18n/localization.service';
+import { formatBillingInstant } from '../status/subscription-status.models';
 import { ShopContextService } from '../../../core/context/shop-context.service';
+import { ShopService } from '../../shops/services/shop.service';
+import { isUuid } from '../checkout/checkout.models';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { AffiliationApi, AffiliationList, affiliationError } from './affiliation-api';
 import { AffiliationOperation } from './affiliation-operation';
+
+type NamedShop = UserShop & { readonly city?: string | null; readonly shopReference?: string | null };
 
 @Component({
   selector: 'app-account-coverage',
   standalone: true,
   imports: [
-    DatePipe,
     FormsModule,
     RouterLink,
     TranslocoPipe,
@@ -38,11 +43,19 @@ import { AffiliationOperation } from './affiliation-operation';
   },
 })
 export class AccountCoverageComponent {
+  private readonly locale = inject(LocalizationService);
   private readonly api = inject(AffiliationApi);
+  private readonly shops = inject(ShopService);
   private readonly authority = inject(BillingAccountAuthority);
   private readonly context = inject(ShopContextService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly params = toSignal(inject(ActivatedRoute).paramMap);
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = toSignal(this.route.paramMap);
+  private readonly query = toSignal(this.route.queryParamMap);
+  readonly sharedShop = computed(() => {
+    const id = this.query()?.get('sharedShop')?.toLowerCase();
+    return isUuid(id) ? id : '';
+  });
   private readonly refresh = signal(0);
   private readonly accountId = computed(() => this.params()?.get('accountId') ?? '');
   private readonly draftKey = computed(() => [this.context.scope()?.userId ?? '', this.accountId(), 'request']);
@@ -52,25 +65,37 @@ export class AccountCoverageComponent {
   readonly loading = signal(false);
   readonly readError = signal('');
   readonly shop = signal('');
+  readonly ownedShops = signal<readonly NamedShop[]>([]);
+  readonly shopsUnavailable = signal(false);
+  readonly selectedShopLabel = computed(() => {
+    const shop = this.ownedShops().find(row => row.shopId === this.shop());
+    return shop ? this.shopLabel(shop) : null;
+  });
+  readonly shownSharedShop = computed(() => {
+    const id = this.sharedShop();
+    return id && !this.ownedShops().some(row => row.shopId === id) ? id : '';
+  });
   readonly selection = signal('');
+  readonly eligibleTerms = computed(() => this.data()?.terms.filter(term => term.isEligible === true) ?? []);
   readonly canSubmit = computed(
     () =>
       !this.operation.saving() &&
       this.operation.pending() === null &&
       this.data() !== null &&
       this.selection() !== '' &&
-      /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(this.shop().trim()),
+      (this.selection() === 'none' || this.eligibleTerms().some(row => row.termId === this.selection())) &&
+      (!!this.selectedShopLabel() || (this.shop() !== '' && this.shop() === this.sharedShop())),
   );
   readonly unlistedPendingTerm = computed(() => {
     const termId = this.operation.pending()?.termId;
-    return termId && !this.data()?.terms.some((term) => term.termId === termId) ? termId : null;
+    return termId && !this.eligibleTerms().some((term) => term.termId === termId) ? termId : null;
   });
 
   constructor() {
     effect(() => {
       this.draftKey();
       this.operation.suspend();
-      this.shop.set('');
+      this.shop.set(this.sharedShop());
       this.selection.set('');
     });
     effect((cleanup) => {
@@ -79,6 +104,8 @@ export class AccountCoverageComponent {
       const scope = this.context.scope();
       const key = this.draftKey();
       this.data.set(null);
+      this.ownedShops.set([]);
+      this.shopsUnavailable.set(false);
       this.readError.set('');
       if (!scope || !account) {
         return;
@@ -94,14 +121,23 @@ export class AccountCoverageComponent {
     });
   }
 
-  onShopInput(event: Event): void {
-    this.shop.set((event.target as HTMLInputElement).value);
+  chooseShop(id: string): void {
+    this.shop.set(id);
+    this.selection.set('');
+  }
+
+  shopLabel(shop: NamedShop): string {
+    return [shop.shopName, shop.city, shop.shopReference].filter(Boolean).join(' · ');
   }
 
   revalidate(): void {
     if (!document.hidden && !this.loading() && !this.operation.saving()) {
       this.reload();
     }
+  }
+
+  instant(value: string): string | null {
+    return formatBillingInstant(value, this.locale.currentLanguage(), true);
   }
 
   reload(): void {
@@ -113,11 +149,13 @@ export class AccountCoverageComponent {
     const refresh = this.refresh();
     const current = () => this.isCurrent(key, user, account, revision) && refresh === this.refresh();
     this.loading.set(true);
-    return this.api
-      .list(account)
+    return forkJoin({
+      data: this.api.list(account),
+      shops: this.shops.getMyShops().pipe(catchError(() => of(null))),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (data) => {
+        next: ({ data, shops }) => {
           if (!current()) {
             return;
           }
@@ -126,6 +164,9 @@ export class AccountCoverageComponent {
             this.operation.restore(key);
           }
           this.data.set(data);
+          this.ownedShops.set((shops ?? []).filter(row => row.role === 'Owner'));
+          this.shopsUnavailable.set(shops === null);
+          if (!this.selectedShopLabel() && this.shop() !== this.sharedShop()) this.chooseShop('');
           this.loading.set(false);
         },
         error: (failure: unknown) => {
@@ -144,6 +185,7 @@ export class AccountCoverageComponent {
 
   private clearAccount(): void {
     this.data.set(null);
+    this.ownedShops.set([]);
     this.operation.suspend();
     this.shop.set('');
     this.selection.set('');
@@ -171,7 +213,11 @@ export class AccountCoverageComponent {
     const intent = retryKey
       ? { retryKey }
       : {
-          newDraft: { shopId: this.shop().trim(), termId, withoutCoverage: termId === null },
+          newDraft: {
+            shopId: this.shop(), termId, withoutCoverage: termId === null,
+            shopLabel: this.selectedShopLabel() ?? undefined,
+            termReference: this.data()?.terms.find(row => row.termId === termId)?.reference,
+          },
         };
     this.operation.submit(
       scope,

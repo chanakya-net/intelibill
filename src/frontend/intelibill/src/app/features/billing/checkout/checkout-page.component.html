@@ -33,6 +33,7 @@
           <h2 class="ib-panel__title" id="quote-heading">
             {{ review.planName }} · {{ 'billing.checkout.planVersion' | transloco: { version: review.planVersion } }}
           </h2>
+          <p class="billing-muted" data-testid="checkout-reference">{{ review.reference }}</p>
         </div>
         @if (review.developmentFixture) {
           <ib-tag tone="warn">{{ 'billing.plans.fixture' | transloco }}</ib-tag>
@@ -98,8 +99,7 @@
           <ul class="checkout-shops">
             @for (shop of shops; track shop.shopId) {
               <li class="checkout-shops__item" data-testid="checkout-covered-shop">
-                <span class="checkout-shops__name">{{ shop.name }}</span>
-                <small class="checkout-shops__id">{{ shop.shopId }}</small>
+                <span class="checkout-shops__name">{{ shopLabel(shop) }}</span>
               </li>
             }
           </ul>
@@ -149,7 +149,7 @@
           <select class="ib-select" id="checkout-plan" [value]="planId()" (change)="choose($event, 'plan')">
             <option value="">{{ 'billing.checkout.selectPlan' | transloco }}</option>
             @for (plan of plans(); track plan.versionId) {
-              <option [value]="plan.versionId">{{ plan.name }}</option>
+              <option [value]="plan.versionId">{{ plan.name }} · {{ 'billing.checkout.planVersion' | transloco: { version: plan.versionNumber } }}</option>
             }
           </select>
         </div>
@@ -166,7 +166,7 @@
             <select class="ib-select" id="checkout-renewal" [value]="term()" (change)="choose($event, 'term')">
               <option value="">{{ 'billing.checkout.newPackage' | transloco }}</option>
               @for (package of renewals() | keyvalue; track package.key) {
-                <option [value]="package.key">{{ package.value.join(', ') }}</option>
+                <option [value]="package.key">{{ renewalLabel(package.value) }}</option>
               }
             </select>
           </div>
@@ -181,7 +181,7 @@
                   [checked]="selected().has(shop.shopId)"
                   (change)="toggle(shop.shopId, $event)"
                 />
-                <span>{{ shop.name }}</span>
+                <span>{{ shopLabel(shop) }}</span>
               </label>
             }
           </fieldset>

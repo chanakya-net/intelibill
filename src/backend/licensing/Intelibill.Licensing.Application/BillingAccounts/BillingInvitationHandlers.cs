@@ -32,6 +32,22 @@ public sealed class BillingInvitationHandlers(IBillingDelegationAccess access, I
         CancellationToken cancellationToken) => access.ExecuteAsync<BillingRosterV1>(delegation,
         async (scope, ct) => await store.RosterAsync(delegation.AccountId!.Value, scope.ActorId, after, ct), cancellationToken);
 
+    public Task<ErrorOr<BillingMemberV1>> EditNameAsync(VerifiedBillingDelegation delegation, EditBillingMemberNameV1 request,
+        CancellationToken cancellationToken)
+    {
+        if (!BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
+            return Task.FromResult<ErrorOr<BillingMemberV1>>(BillingDelegationErrors.Invalid);
+
+        return access.ExecuteAsync<BillingMemberV1>(delegation, async (scope, ct) =>
+            await store.EditOwnNameAsync(delegation.AccountId!.Value, scope.ActorId, name, ct) is { } row
+                ? row : BillingDelegationErrors.Denied, cancellationToken);
+    }
+
+    public Task<ErrorOr<BillingMemberLookupV1>> LookupAsync(VerifiedBillingDelegation delegation, LookupBillingMemberV1 request,
+        CancellationToken cancellationToken) => access.ExecuteAsync<BillingMemberLookupV1>(delegation, async (_, ct) =>
+            new BillingMemberLookupV1(request.ActorId is { } actor && actor != Guid.Empty
+                ? await store.FindManagerAsync(actor, ct) : null), cancellationToken);
+
     public Task<ErrorOr<BillingInvitationProofV1>> ProofAsync(VerifiedBillingDelegation delegation, Guid invitationId,
         CancellationToken cancellationToken) => access.ExecuteAsync(delegation,
         (scope, ct) => store.ProofAsync(scope, invitationId, delegation.ExpiresAt, ct), cancellationToken);
@@ -40,10 +56,11 @@ public sealed class BillingInvitationHandlers(IBillingDelegationAccess access, I
         AcceptBillingInvitationV1 request, CancellationToken cancellationToken)
     {
         if (request.ExpectedInvitationRevision != 1 || request.Token is not { Length: BillingInvitationsV1.TokenLength }
-            || !request.Token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            || !request.Token.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+            || !BillingInvitationsV1.TryNormalizeDisplayName(request.DisplayName, out var name))
             return Task.FromResult<ErrorOr<BillingAccountV1>>(BillingInvitationErrors.Unavailable);
 
         return access.ExecuteAsync(delegation, (scope, ct) => store.AcceptAsync(scope, invitationId, delegation.RequestId,
-            request, delegation.ExpiresAt, ct), cancellationToken);
+            request with { DisplayName = name }, delegation.ExpiresAt, ct), cancellationToken);
     }
 }

@@ -42,7 +42,7 @@ const authority = {
   schemaVersion: 1, shopId: SHOP_A, authorityVerifiedAt: '2028-02-20T04:30:00Z', validUntil: '2028-02-22T04:30:00Z', enforced: false,
 };
 const acceptedQuote = {
-  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, revision: 1, planVersionId: '54000000-0000-4000-8000-000000000004',
+  schemaVersion: 1, accountId: ACCOUNT, orderId: ORDER, reference: 'ORD-8M7P-K9V2', revision: 1, planVersionId: '54000000-0000-4000-8000-000000000004',
   planName: 'Starter Monthly', planVersion: 1, period: 'Month', termId: null, amountPaise: 12000, currency: 'INR',
   priceBasis: 'TaxInclusiveFinal', capacity: 1, membersPerShop: 5, shopCount: 1, shopHash: SHOP_HASH,
   snapshotHash: 'a'.repeat(64), customerTermsVersion: 'terms-v1', refundPolicyVersion: 'refund-v1',
@@ -56,10 +56,14 @@ const verifiedPendingAccess = {
   termId: term.termId, termStartsAt: '2028-02-20T04:32:00Z', termEndsAt: '2028-03-20T04:32:00Z',
   shopsTotal: 1, shopsApplied: 0, canStart: false, launch: null,
 };
+const ONLINE_REFERENCE = 'RCT-8M7P-K9V2';
+const MANUAL_REFERENCE = 'RCT-7K3M-P9X2';
 const receiptRows = [
   { confirmationId: CONF_ONLINE, accountId: ACCOUNT, orderId: ORDER, source: 'Online', amountPaise: 12000, currency: 'INR',
+    reference: ONLINE_REFERENCE, paymentReference: 'PAY-8M7P-K9V2', refundableAmountPaise: 12000,
     verifiedAt: '2028-02-20T04:32:00Z', issuedAt: '2028-02-20T04:32:01Z', issuanceBasis: 'Verification' },
   { confirmationId: CONF_MANUAL, accountId: ACCOUNT, orderId: ORDER, source: 'Manual', amountPaise: 12000, currency: 'INR',
+    reference: MANUAL_REFERENCE, paymentReference: 'MAN-7K3M-P9X2', refundableAmountPaise: 4500,
     verifiedAt: '2028-02-20T04:33:00Z', issuedAt: '2028-02-20T04:33:01Z', issuanceBasis: 'Verification' },
 ];
 const allowedStaffLicensing = new Set([
@@ -70,9 +74,10 @@ const allowedStaffLicensing = new Set([
 
 /** Independently computed day/month/year and clock in Kolkata for the locale, with the source fraction appended. */
 function exactIst(lang: string, instant: string, fraction: string) {
+  const numberingSystem = lang === 'bn-IN' ? 'beng' : undefined;
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(lang, { timeZone: 'Asia/Kolkata', ...options }).format(new Date(instant));
-  const numerals = new Intl.NumberFormat(lang, { useGrouping: false });
+    new Intl.DateTimeFormat(lang, { timeZone: 'Asia/Kolkata', numberingSystem, ...options }).format(new Date(instant));
+  const numerals = new Intl.NumberFormat(lang, { numberingSystem, useGrouping: false });
   const digits = [...fraction].map(digit => numerals.format(Number(digit))).join('');
   const clock = part({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   return { day: part({ day: 'numeric' }), clock: `${clock}.${digits} IST` };
@@ -300,16 +305,16 @@ test.describe('BillingNavigation merchant billing navigation matrix', () => {
           .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.shown', { count: '2' }));
         await expect(receiptSection).toContainText(tr(dict, 'billing.checkout.payment.confirmation.sources.Online'));
         await expect(receiptSection).toContainText(tr(dict, 'billing.checkout.payment.confirmation.sources.Manual'));
-        const refCode = receiptSection.locator('code').first();
-        await expect(refCode).toHaveText(CONF_ONLINE);
+        const refCode = receiptSection.getByTestId('confirmation-reference').first();
+        await expect(refCode).toHaveText(ONLINE_REFERENCE);
         const refBox = await refCode.boundingBox();
         expect(refBox && refBox.x >= 0 && refBox.x + refBox.width <= width).toBe(true);
 
         const firstDownload = page.getByRole('button', {
-          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: CONF_ONLINE }),
+          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: ONLINE_REFERENCE }),
         });
         const secondDownload = page.getByRole('button', {
-          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: CONF_MANUAL }),
+          name: tr(dict, 'billing.checkout.payment.confirmation.downloadReference', { reference: MANUAL_REFERENCE }),
         });
         await expect(secondDownload).toBeVisible();
         await press(page, firstDownload);
@@ -321,7 +326,7 @@ test.describe('BillingNavigation merchant billing navigation matrix', () => {
 
         await page.keyboard.press('Enter');
         await expect(page.getByTestId('confirmation-status'))
-          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.downloadStarted', { reference: CONF_ONLINE }));
+          .toHaveText(tr(dict, 'billing.checkout.payment.confirmation.downloadStarted', { reference: ONLINE_REFERENCE }));
         await expect(receiptSection.getByRole('alert')).toHaveCount(0);
         await expect(firstDownload).toBeFocused();
         await noOverflow(page, width);

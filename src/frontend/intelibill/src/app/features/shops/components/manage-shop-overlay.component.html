@@ -60,6 +60,12 @@
             </select>
           </div>
 
+          @if (isSelectedShopOwner() && selectedShopId()) {
+            <a class="manage-link" [routerLink]="['/billing/share/shop', selectedShopId()]" (click)="onClose()">
+              {{ 'billing.labels.shareAction' | transloco }}
+            </a>
+          }
+
           @if (!isSelectedShopOwner()) {
             <p class="manage-notice">
               {{ 'shops.selectedShopRoleIs' | transloco }} {{ roleLabelKey(selectedShopRole()) | transloco }}.

@@ -14,7 +14,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideCreditCard, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
@@ -58,6 +58,7 @@ export class CheckoutPageComponent {
   private readonly drafts = inject(CheckoutDrafts);
   private readonly review = inject(CheckoutReview);
   private readonly locale = inject(LocalizationService);
+  private readonly transloco = inject(TranslocoService);
   private readonly scope = computed(() => {
     const account = this.params()?.get('accountId')?.toLowerCase();
     const owner = this.context.scope();
@@ -89,14 +90,12 @@ export class CheckoutPageComponent {
   protected readonly problem = this.review.problem;
   protected readonly openShops = computed(() => this.candidates().filter((shop) => shop.termId === null));
   protected readonly renewals = computed(() => {
-    const groups = new Map<string, string[]>();
-    for (const { termId, name } of this.candidates()) {
-      if (!termId) {
-        continue;
-      }
-      const names = groups.get(termId) ?? [];
-      names.push(name);
-      groups.set(termId, names);
+    const groups = new Map<string, { readonly term: CheckoutShop; readonly shops: string[] }>();
+    for (const shop of this.candidates()) {
+      if (!shop.termId) continue;
+      const group = groups.get(shop.termId) ?? { term: shop, shops: [] };
+      group.shops.push(this.shopLabel(shop));
+      groups.set(shop.termId, group);
     }
     return groups;
   });
@@ -232,6 +231,20 @@ export class CheckoutPageComponent {
 
   protected reload() {
     void this.load(this.orderParam()?.get('order'));
+  }
+
+  protected shopLabel(shop: CheckoutShop): string {
+    return [shop.name, shop.city, shop.shopReference].filter(Boolean).join(' · ');
+  }
+
+  protected renewalLabel(group: { readonly term: CheckoutShop; readonly shops: readonly string[] }): string {
+    const { term, shops } = group;
+    const dates = term.termStartsAt && term.termEndsAt
+      ? this.transloco.translate('billing.affiliation.termDates', {
+        from: this.instant(term.termStartsAt), until: this.instant(term.termEndsAt),
+      }, this.locale.currentLanguage())
+      : '';
+    return [shops.join(', '), dates, term.termReference].filter(Boolean).join(' · ');
   }
 
   protected instant(value: string) {

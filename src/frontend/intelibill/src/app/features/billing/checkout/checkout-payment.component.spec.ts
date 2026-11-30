@@ -162,13 +162,14 @@ describe('CheckoutPaymentComponent', () => {
     page.click('payment-check-restoration');
     http.expectOne({ method: 'POST', url: path + '/attempts/' + attempt + '/verify' }).flush({
       ...verified('Applying', 0),
-      serviceRestoration: { count: 1, grantId: id(8), startsAt: '2026-12-16T12:02:00Z', endsAt: '2026-12-17T12:02:00Z' },
+      serviceRestoration: { count: 1, grantId: id(8), reference: 'GRT-8M7P-K9V2', startsAt: '2026-12-16T12:02:00Z', endsAt: '2026-12-17T12:02:00Z' },
     });
     await page.update();
     expect(page.text('payment-applying')).toContain('0');
     expect(page.text('payment-term')).not.toContain('17 Dec 2026');
     expect(page.text('payment-restoration-adjustment')).toContain('17 Dec 2026');
-    expect(page.text('payment-restoration-adjustment')).toContain(id(8));
+    expect(page.text('payment-restoration-adjustment')).toContain('GRT-8M7P-K9V2');
+    expect(page.text('payment-restoration-adjustment')).not.toContain(id(8));
   });
 
   it('shows a manual settlement while retaining an uncertain online operation', async () => {
@@ -916,6 +917,7 @@ describe('payment confirmation availability', () => {
     const confirmationRow = {
       confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
       amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
       issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
     };
     const invoiceRow: BillingDocument = {
@@ -987,9 +989,11 @@ describe('payment confirmation availability', () => {
     const firstReceipt = {
       confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
       amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
       issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
     };
-    const secondReceipt = { ...firstReceipt, confirmationId: '00000000-0000-4000-8000-00000000000a', source: 'Manual' as const };
+    const secondReceipt = { ...firstReceipt, confirmationId: '00000000-0000-4000-8000-00000000000a',
+      source: 'Manual' as const, reference: 'RCT-7K3M-P9X2', paymentReference: 'MAN-7K3M-P9X2' };
     const invoiceRow: BillingDocument = {
       accountId: account, orderId: order, documentId: id(8), versionId: id(7), version: 1,
       supersedesVersionId: null, kind: 'AccountingInvoice', mediaType: 'application/pdf', byteLength: 512,
@@ -1047,6 +1051,7 @@ describe('payment confirmation availability', () => {
     const receiptRow = {
       confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
       amountPaise: 27000, currency: 'INR' as const, verifiedAt: '2026-11-16T12:02:00Z',
+      reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
       issuedAt: '2026-11-16T12:02:01Z', issuanceBasis: 'Verification' as const,
     };
     const docsApi = TestBed.inject(BillingDocumentService) as unknown as { list: ReturnType<typeof vi.fn> };

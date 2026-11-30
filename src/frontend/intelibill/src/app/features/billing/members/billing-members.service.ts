@@ -14,9 +14,15 @@ export interface BillingInvitation {
 
 export interface BillingMember {
   readonly memberId: string;
+  readonly reference: string;
+  readonly displayName: string | null;
   readonly role: BillingAccountRole;
   readonly isCurrent: boolean;
   readonly revision: number;
+}
+
+export function billingMemberLabel(member: BillingMember): string {
+  return [member.displayName, member.reference].filter(Boolean).join(' · ');
 }
 
 export interface BillingRoster {
@@ -69,10 +75,22 @@ export class BillingMembersService {
     );
   }
 
-  accept(invitation: BillingInvitation) {
+  editName(accountId: string, displayName: string | null) {
+    return this.http.post<BillingMember>(
+      `${billing}/accounts/${encodeURIComponent(accountId)}/members/me/name`, { displayName },
+    );
+  }
+
+  lookup(accountId: string, recipientKind: 'email' | 'phone', recipient: string) {
+    return this.http.post<{ readonly member: BillingMember | null }>(
+      `${billing}/accounts/${encodeURIComponent(accountId)}/members/lookup`, { recipientKind, recipient },
+    );
+  }
+
+  accept(invitation: BillingInvitation, displayName: string | null) {
     return this.http.post<BillingAccount>(
       `${billing}/invitations/${encodeURIComponent(invitation.invitationId)}/accept`,
-      { expectedInvitationRevision: invitation.revision },
+      { expectedInvitationRevision: invitation.revision, displayName },
     );
   }
 }

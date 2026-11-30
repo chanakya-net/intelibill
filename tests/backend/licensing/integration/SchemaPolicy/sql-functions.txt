@@ -8,6 +8,7 @@ public.access_attention_facts
 public.account_notification_billing_members
 public.apply_confirmed_refund
 public.billing_inviter_is_current
+public.billing_member_descriptors
 public.billing_money_fact_rows
 public.billing_money_facts
 public.billing_removal_owner

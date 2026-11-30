@@ -46,6 +46,7 @@ internal sealed partial class MerchantBillingClient : IMerchantRefundRequests
     /// <summary>Structural trust boundary for a relayed refund request: must belong to this account and stay valid.</summary>
     internal static bool IsRefundRequestValid(RefundRequestV1? r, Guid account) =>
         r is not null && r.SchemaVersion == 1 && r.RefundRequestId != Guid.Empty && r.AccountId == account &&
+        BusinessReferences.IsValid(r.Reference, "REF") && BusinessReferences.IsValid(r.ConfirmationReference, "RCT") &&
         r.OrderId != Guid.Empty && r.ConfirmationId != Guid.Empty && RefundRequestsV1.States.Contains(r.Status) &&
         r.PaymentAmountPaise is > 0 and <= CheckoutOrdersV1.MaxPaise &&
         r.AmountPaise is > 0 && r.AmountPaise <= r.PaymentAmountPaise &&
@@ -94,7 +95,7 @@ internal sealed partial class MerchantBillingClient : IMerchantRefundRequests
     {
         (HttpStatusCode.BadRequest, RefundRequestsV1.Invalid) => InvalidRefundRequestError(),
         (HttpStatusCode.BadRequest, RefundRequestsV1.AmountInvalid) => Error.Validation(code,
-            "Enter a positive whole-paise refund amount up to the verified payment amount."),
+            "Enter a positive whole-paise refund amount up to the remaining refundable amount."),
         (HttpStatusCode.NotFound, RefundRequestsV1.PaymentNotFound) => Error.NotFound(code,
             "The verified payment confirmation was not found for this billing account."),
         (HttpStatusCode.Conflict, "Billing.OperationPayloadMismatch") => MerchantBillingErrors.PayloadMismatch,

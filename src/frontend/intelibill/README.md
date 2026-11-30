@@ -2,6 +2,11 @@
 
 The merchant web app of intelibill: point of sale, inventory, purchasing, customers and suppliers, tills, billing and offline selling for shop owners and staff. It is a client-rendered Angular PWA that talks to the merchant API ([`src/backend/intelibill`](../../backend/intelibill/README.md)).
 
+In Billing, open an account's **Orders and payments** to find quotes and orders by plan, amount, date
+and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
+refund requests. Shop and billing account owners can share a coverage link from their authorized
+page. The requester selects a billing account and continues to the consent workflow.
+
 ## Stack
 
 Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`), NgRx 22.0, **Spartan/UI (`@spartan-ng/brain` 1.11)**, `@angular/cdk` 22.3, Tailwind CSS 4.3, `@lucide/angular` 1.84, `Chart.js` 4.6, `@jsverse/transloco` 8.4 (9 locales in `public/assets/i18n/`), TypeScript 6.0, Angular service worker wrapped by a protected API worker, IndexedDB for offline data, SignalR client, Vitest, Playwright. Shared workspace packages `@intelibill/ui` (Bazaar Ledger Helm · Palette A5 design system over `@spartan-ng/brain` 1.11, Light/Dark themes, keyboard shortcuts, and UI kit primitives backed by `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, `BrnToggleGroup`; app shells and pages also use `BrnCollapsible`, `BrnSheet`, `BrnPopover`, `BrnTabs`) and `@intelibill/api` come from [`src/frontend/shared`](../shared/README.md). PrimeNG, `@primeuix/themes`, and PrimeIcons have been completely removed (PrimeNG 22+ moved to the commercial PrimeUI License, incompatible with `AGPL-3.0-only`).

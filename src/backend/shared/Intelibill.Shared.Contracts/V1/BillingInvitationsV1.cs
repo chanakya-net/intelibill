@@ -10,6 +10,9 @@ public static class BillingInvitationsV1
     public const string Proof = "billing.invitation.proof";
     public const string Accept = "billing.invitation.accept";
     public const string Roster = "billing.member.list";
+    public const string EditMemberName = "billing.member.name";
+    public const string LookupMember = "billing.member.lookup";
+    public const int MaximumDisplayNameLength = 80;
     public const string RemoveMember = "billing.member.remove";
     public const int MaximumRemovalBodyBytes = 4096;
     public const int MaximumRemovalReasonLength = 500;
@@ -25,6 +28,16 @@ public static class BillingInvitationsV1
     public static string Members(Guid accountId, Guid? after) => after is { } cursor
         ? $"{MerchantBillingDelegationV1.AccountsPath}/{accountId:D}/members/after/{cursor:D}"
         : $"{MerchantBillingDelegationV1.AccountsPath}/{accountId:D}/members";
+    public static string MemberName(Guid accountId) => Members(accountId, null) + "/me/name";
+    public static string MemberLookup(Guid accountId) => Members(accountId, null) + "/lookup";
+
+    public static bool TryNormalizeDisplayName(string? value, out string? displayName)
+    {
+        displayName = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        return displayName is null ||
+            displayName.Length <= MaximumDisplayNameLength && MerchantBillingDelegationV1.NormalizeAccountName(displayName) == displayName;
+    }
+
     public static string MemberRemoval(Guid accountId, Guid memberId) => $"{Members(accountId, null)}/{memberId:D}/remove";
     public static string Invitation(Guid invitationId, string action) => $"{InboxPath}/{invitationId:D}/{action}";
     public static string InboxPage(Guid? after) => after is { } cursor ? $"{InboxPath}/after/{cursor:D}" : InboxPath;
@@ -51,12 +64,24 @@ public sealed record BillingInvitationProofV1(string Token, int Revision)
 
 public sealed record AcceptBillingInvitationV1(
     [property: JsonPropertyName("token")] string Token,
-    [property: JsonPropertyName("expectedInvitationRevision")] int ExpectedInvitationRevision)
+    [property: JsonPropertyName("expectedInvitationRevision")] int ExpectedInvitationRevision,
+    [property: JsonPropertyName("displayName")] string? DisplayName = null)
 {
     public override string ToString() => "[REDACTED]";
 }
 
-public sealed record BillingMemberV1(Guid MemberId, string Role, int Revision, bool IsCurrent);
+public sealed record BillingMemberV1(Guid MemberId, string Role, int Revision, bool IsCurrent, string Reference, string? DisplayName);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record EditBillingMemberNameV1([property: JsonPropertyName("displayName")] string? DisplayName)
+{
+    public override string ToString() => "[REDACTED]";
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record LookupBillingMemberV1([property: JsonPropertyName("actorId")] Guid? ActorId);
+
+public sealed record BillingMemberLookupV1(BillingMemberV1? Member);
 public sealed record BillingRosterV1(string AccountName, BillingMemberV1[] Members, Guid? NextCursor, int? OwnerRevision);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

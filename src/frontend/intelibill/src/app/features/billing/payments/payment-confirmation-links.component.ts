@@ -22,6 +22,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { BlobDownloadService } from '../../../shared/utils/blob-download.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { CONFIRMATION_PAGE_SIZE, type PaymentConfirmation } from './payment-confirmation.models';
+import { formatBillingInstant } from '../status/subscription-status.models';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 
 type Announcement =
@@ -164,6 +165,14 @@ export class PaymentConfirmationLinksComponent {
     });
   }
 
+  protected amount(paise: number, currency: string): string {
+    return new Intl.NumberFormat(this.language(), { style: 'currency', currency }).format(paise / 100);
+  }
+
+  protected verifiedAt(row: PaymentConfirmation): string | null {
+    return formatBillingInstant(row.verifiedAt, this.language(), true);
+  }
+
   protected download(row: PaymentConfirmation, trigger?: HTMLElement) {
     void this.run('error', trigger, async (scope, current) => {
       const blob = await this.api.document(scope, scope.order, row.confirmationId);
@@ -171,8 +180,8 @@ export class PaymentConfirmationLinksComponent {
         return;
       }
       this.confirmAuthority(scope);
-      this.blobs.download(blob, `payment-confirmation-${row.confirmationId}.txt`);
-      this.status.set({ kind: 'started', reference: row.confirmationId });
+      this.blobs.download(blob, `payment-confirmation-${row.reference}.txt`);
+      this.status.set({ kind: 'started', reference: row.reference });
       return undefined;
     });
   }

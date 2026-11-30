@@ -263,7 +263,7 @@ describe('capacity change outcomes and draft recovery', () => {
     const reloaded = render('Owner', async () => quote());
     await settle(reloaded.fixture);
     expect(reloaded.api.create).not.toHaveBeenCalled();
-    expect(reloaded.page.querySelector('[data-testid="capacity-order"]')?.textContent).toContain(original.quoteId);
+    expect(reloaded.page.querySelector('[data-testid="capacity-order"]')?.getAttribute('href')).toContain(original.quoteId);
     expect(reloaded.page.querySelector('[data-testid="capacity-purchase"]')).toBeNull();
     (reloaded.page.querySelector('section button') as HTMLButtonElement).click();
     await settle(reloaded.fixture);
@@ -279,7 +279,7 @@ describe('capacity change outcomes and draft recovery', () => {
     else result.api.status.mockResolvedValue({ payment, fulfilment, attemptId: crypto.randomUUID(), manualPayment: false });
     await settle(result.fixture);
     expect(result.api.status).toHaveBeenCalledWith(ownerScope, original.quoteId);
-    expect(result.page.querySelector('[data-testid="capacity-order"]')?.textContent).toContain(original.quoteId);
+    expect(result.page.querySelector('[data-testid="capacity-order"]')?.getAttribute('href')).toContain(original.quoteId);
     const restart = [...result.page.querySelectorAll('button')].find(button => button.textContent.includes(en.billing.changes.again));
     return { ...result, drafts, restart, original };
   }

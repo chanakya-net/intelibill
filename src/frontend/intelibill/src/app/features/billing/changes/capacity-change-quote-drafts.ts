@@ -9,7 +9,7 @@ import type { CreateCapacityChangeQuote } from './capacity-change-quote.service'
 export interface CapacityChangeDraft {
   readonly schemaVersion: 1;
   readonly command: CreateCapacityChangeQuote;
-  readonly purchase?: { readonly quoteId: string; readonly snapshotHash: string; readonly operationKey: string };
+  readonly purchase?: { readonly quoteId: string; readonly snapshotHash: string; readonly operationKey: string; readonly reference?: string };
 }
 
 export class InvalidCapacityChangeDraft extends Error {}
@@ -53,13 +53,13 @@ export class CapacityChangeQuoteDrafts {
     });
   }
 
-  purchase(scope: CheckoutScope, term: string, previewKey: string, quoteId: string, snapshotHash: string) {
+  purchase(scope: CheckoutScope, term: string, previewKey: string, quoteId: string, snapshotHash: string, reference?: string) {
     const key = this.key(scope, term);
     return navigator.locks.request(key, () => {
       const saved = this.read(scope, term);
       if (!saved || saved.command.operationKey !== previewKey) throw new InvalidCapacityChangeDraft();
       if (saved.purchase) return saved.purchase;
-      const purchase = { quoteId, snapshotHash, operationKey: crypto.randomUUID() };
+      const purchase = { quoteId, snapshotHash, reference, operationKey: crypto.randomUUID() };
       localStorage.setItem(key, JSON.stringify({ ...saved, purchase }));
       return purchase;
     });

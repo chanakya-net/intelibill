@@ -241,6 +241,7 @@
                   variant="secondary"
                   size="sm"
                   [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'transfers']"
+                  queryParamsHandling="preserve"
                   data-testid="transfer-open"
                 >
                   {{ 'billing.coverageTransfer.open' | transloco }}

@@ -141,7 +141,8 @@ public sealed record ManualCheckoutPaymentV1(
     [property: JsonPropertyName("verifiedAt")] DateTimeOffset VerifiedAt);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ServiceRestorationAdjustmentV1(int Count, Guid GrantId, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+public sealed record ServiceRestorationAdjustmentV1(int Count, Guid GrantId, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
+    string? Reference = null);
 
 public sealed record CheckoutPaymentV1(
     [property: JsonPropertyName("accountId")] Guid AccountId,

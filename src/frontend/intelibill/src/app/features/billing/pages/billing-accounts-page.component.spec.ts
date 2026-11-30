@@ -19,6 +19,7 @@ describe('BillingAccountsPageComponent', () => {
   const account: BillingAccount = {
     accountId: '4b3a2a46-5f3b-8c1f-9d64-6b0a2b1c3d4e',
     name: 'Acme Billing',
+    reference: 'ACC-8M7P-K9V2',
     role: 'Owner',
     createdAt: '2026-11-15T10:00:00+00:00',
   };
@@ -116,6 +117,19 @@ describe('BillingAccountsPageComponent', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Acme Billing');
     expect(rows[0].textContent).toContain('billing.roles.Owner');
+  });
+
+  it('distinguishes equal account names and opens the selected account order history', () => {
+    const root = render([
+      account,
+      { ...second, reference: 'ACC-7K3M-P9X2', name: account.name },
+    ]);
+
+    const rows = root.querySelectorAll('[data-testid="billing-account-row"]');
+    expect(rows[0].textContent).toContain('ACC-8M7P-K9V2');
+    expect(rows[1].textContent).toContain('ACC-7K3M-P9X2');
+    const history = rows[1].querySelector<HTMLAnchorElement>('[data-testid="billing-orders-link"]');
+    expect(history?.getAttribute('href')).toBe(`/billing/accounts/${second.accountId}/orders`);
   });
 
   it('creates explicitly with a key frozen before the request', () => {

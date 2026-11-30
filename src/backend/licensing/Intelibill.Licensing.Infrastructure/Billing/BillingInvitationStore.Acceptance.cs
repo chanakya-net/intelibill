@@ -3,6 +3,7 @@ using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Shared.Contracts.V1;
+using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Billing;
@@ -39,7 +40,7 @@ internal sealed partial class BillingInvitationStore
                 BillingInvitationSecrets.Hash(row.AccountId, invitationId, scope.ActorId, request.Token)))
             return BillingInvitationErrors.Unavailable;
 
-        return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, ct);
+        return await GrantManagerAsync(invitationId, row, scope.ActorId, requestId, now, request.DisplayName, ct);
     }
 
     private async Task<PendingRow?> AuthorizeInviteeAsync(IBillingDelegationScope scope, Guid invitationId,
@@ -76,7 +77,7 @@ internal sealed partial class BillingInvitationStore
     }
 
     private async Task<ErrorOr<BillingAccountV1>> GrantManagerAsync(Guid invitationId, PendingRow row,
-        Guid actor, Guid requestId, DateTimeOffset now, CancellationToken ct)
+        Guid actor, Guid requestId, DateTimeOffset now, string? displayName, CancellationToken ct)
     {
         var member = Guid.CreateVersion7(now);
         var changed = await db.Database.ExecuteSqlAsync($"""
@@ -86,19 +87,22 @@ internal sealed partial class BillingInvitationStore
         if (changed != 1)
             return BillingInvitationErrors.Unavailable;
 
-        var created = await db.Database.ExecuteSqlAsync($"""
+        var created = await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
                 (id, account_id, merchant_user_id, role, status, revision, created_at)
             VALUES ({member}, {row.AccountId}, {actor}, 2, 1, 1, {now})
             ON CONFLICT (account_id, merchant_user_id) WHERE status = 1 DO NOTHING
-            """, ct);
+            """, ct), ct);
         if (created != 1)
             return BillingInvitationErrors.Unavailable;
+
+        if (displayName is not null)
+            await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
 
         await AuditAsync(invitationId, row.AccountId, actor, requestId, now, "Accepted", 2, member, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);
         return account is null ? BillingDelegationErrors.StorageUnavailable
-            : new BillingAccountV1(row.AccountId, account.Name, MerchantBillingDelegationV1.ManagerRole, account.CreatedAt);
+            : new BillingAccountV1(row.AccountId, account.Name, MerchantBillingDelegationV1.ManagerRole, account.CreatedAt, account.Reference);
     }
 
     private sealed record PendingRow(Guid AccountId, int Revision, byte[] ProofHash, string? SealedProof,

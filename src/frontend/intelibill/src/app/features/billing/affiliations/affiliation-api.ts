@@ -7,6 +7,9 @@ import type { ScopeOwner } from '../../../core/context/shop-scope';
 
 export interface CoverageTerm {
   readonly termId: string;
+  readonly reference?: string;
+  readonly planName?: string;
+  readonly isEligible?: boolean | null;
   readonly mode: 'Grouped' | 'Independent';
   readonly capacity: number;
   readonly startsAt: string;
@@ -65,8 +68,12 @@ export class AffiliationApi {
     return this.http.get<AffiliationList>(this.path(account));
   }
 
-  request(account: string, body: unknown, owner: ScopeOwner) {
-    return this.http.post<AffiliationRequest>(this.path(account), body, { context: scopedRequestContext(owner) });
+  request(account: string, draft: {
+    readonly operationKey: string; readonly shopId?: string; readonly termId?: string | null; readonly withoutCoverage?: boolean;
+  }, owner: ScopeOwner) {
+    const { operationKey, shopId, termId, withoutCoverage } = draft;
+    return this.http.post<AffiliationRequest>(this.path(account), { operationKey, shopId, termId, withoutCoverage },
+      { context: scopedRequestContext(owner) });
   }
 
   readConsent(account: string, shop: string, id: string) {

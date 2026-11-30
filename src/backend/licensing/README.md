@@ -16,6 +16,10 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
   [admin web](../../frontend/licensing/architecture_doc/architecture.md),
   [infrastructure](../../../.tofu/architecture_doc/architecture.md).
 
+The customer billing API returns account-local manager names and business references for account
+orders, payment confirmations, refund requests, terms, capacity quotes and grants through delegated
+merchant routes.
+
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.

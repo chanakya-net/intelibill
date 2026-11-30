@@ -621,6 +621,15 @@ measurements, regression evidence and remaining limitations.
   panels (`PaymentConfirmationLinksComponent`, `BillingDocumentLinksComponent`) share
   `BillingAccountAuthority` so an account-wide `403` clears private rows and fences late responses across
   both panels.
+- **Billing history and shared coverage**: the merchant order picker opens a scoped page of recent orders
+  with an optional filter and cursor. It passes the selected canonical ID to the existing checkout
+  route. Order, confirmation and refund references are display fields. Affiliation starts from the
+  actor's current owner shop list or a purpose-specific link from a shop owner. Account links carry
+  a proposed destination through billing status to coverage transfer. Canonical targets remain subject
+  to the current affiliation and named owner consents. Frozen drafts keep the original target and any
+  visible label recorded with it. Billing roster names belong to the selected account and a member
+  edits only their own name.
+
 
 ## Shop registration directory
 

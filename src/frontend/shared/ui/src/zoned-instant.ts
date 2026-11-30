@@ -27,22 +27,25 @@ export function formatZonedInstant(value: string | null | undefined, options: Zo
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   const precision = options.precision ?? 'minute';
+  // Some CLDR releases default bn-IN to Latin numerals. Billing consistently uses Bengali glyphs.
+  const numberingSystem = options.locale === 'bn-IN' ? 'beng' : undefined;
   const formatter = new Intl.DateTimeFormat(options.locale, {
-    timeZone: options.timeZone, day: 'numeric', month: 'short', year: 'numeric',
+    timeZone: options.timeZone, numberingSystem, day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit', second: precision === 'minute' ? undefined : '2-digit', hourCycle: 'h23',
   });
   const parts = formatter.formatToParts(parsed);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value ?? '';
-  const seconds = precision === 'minute' ? '' : `:${part('second')}${exactFraction(value, precision, options)}`;
+  const seconds = precision === 'minute' ? '' : `:${part('second')}${exactFraction(value, precision, options, numberingSystem)}`;
   return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')}${seconds} ${options.zoneLabel}`;
 }
 
-function exactFraction(value: string, precision: ZonedInstantPrecision, options: ZonedInstantOptions): string {
+function exactFraction(value: string, precision: ZonedInstantPrecision, options: ZonedInstantOptions,
+  numberingSystem: string | undefined): string {
   if (precision !== 'exact') return '';
   const raw = sourceFraction.exec(value)?.[1] ?? '';
   const digits = options.trimFraction ? raw.replace(/0+$/, '') : raw;
   if (!digits) return '';
-  const numerals = new Intl.NumberFormat(options.locale, { useGrouping: false });
+  const numerals = new Intl.NumberFormat(options.locale, { numberingSystem, useGrouping: false });
   return `.${[...digits].map(digit => numerals.format(Number(digit))).join('')}`;
 }
 

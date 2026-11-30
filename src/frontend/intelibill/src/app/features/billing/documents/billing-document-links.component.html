@@ -63,7 +63,7 @@
         @if (doc.supersedesVersionId) {
           <dt>{{ 'billing.documents.supersedes' | transloco }}</dt>
           <dd class="min-w-0" data-testid="billing-document-supersedes">
-            <code class="font-mono text-xs break-all">{{ doc.supersedesVersionId }}</code>
+            {{ doc.version - 1 }}
           </dd>
         }
         <dt>{{ 'billing.documents.hash' | transloco }}</dt>
@@ -78,6 +78,8 @@
           size="sm"
           type="button"
           data-testid="billing-document-download"
+          [attr.aria-label]="('billing.documents.download' | transloco) + ' · ' + doc.issuerReference + ' · ' +
+            ('billing.documents.version' | transloco) + ' ' + doc.version"
           [disabled]="busy()"
           (click)="download(doc)"
         >

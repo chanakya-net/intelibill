@@ -159,13 +159,13 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
                 UPDATE public.complimentary_grant_scopes SET revision = {version}
                 WHERE account_id = {grant.AccountId} AND revision = {grant.ExpectedVersion}
                 """, ct);
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "complimentary_grants", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.complimentary_grants (grant_id, account_id, term_id, basis, starts_at, ends_at, coverage_mode,
                 shop_capacity, member_allowance, policy_version, granted_version, recorded_at)
             VALUES ({grant.GrantId}, {grant.AccountId}, {grant.TermId}, 'Complimentary', {facts.StartsAt}, {facts.EndsAt},
                 {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.MemberAllowance},
                 {Domain.Policies.ComplimentaryAccessPolicy.Version}, {version}, {grant.RecordedAt})
-            """, ct);
+            """, ct), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({grant.TermId}, {grant.AccountId}, {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.StartsAt}, {facts.EndsAt})

@@ -134,6 +134,12 @@ Membership, coverage, slot and affiliation rules run in the application writers 
 lock, plus the shop's coverage lock when a shop is involved. The database backs them only with keys and
 constraints (for example at most one active owner per account).
 
+A billing member may share a name on invitation acceptance and update their own display name.
+The roster includes an account-local business reference for each active membership. The owner-only
+exact-recipient lookup rechecks the live account role and returns an active manager descriptor.
+Checkout freezes shop labels and references in the order transaction when directory data is available.
+Merchant refunds project a stable request reference and the original payment confirmation reference.
+
 ### Catalogue (`Catalogue`)
 
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.

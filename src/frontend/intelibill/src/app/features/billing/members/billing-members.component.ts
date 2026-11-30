@@ -10,14 +10,18 @@ import { map } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
+import { BillingMemberLookupComponent } from './billing-member-lookup.component';
+import { BillingMemberNameComponent } from './billing-member-name.component';
 import { BillingMemberRemovalDrafts, RemovalDraft } from './billing-member-removal-drafts';
-import { BillingMember, BillingMembersService, BillingRoster, IssueInvitation } from './billing-members.service';
+import { BillingMember, BillingMembersService, BillingRoster, IssueInvitation, billingMemberLabel } from './billing-members.service';
 
 @Component({
   selector: 'app-billing-members',
   standalone: true,
   imports: [
     RouterLink,
+    BillingMemberLookupComponent,
+    BillingMemberNameComponent,
     TranslocoPipe,
     IbButtonDirective,
     IbDialogComponent,
@@ -43,10 +47,11 @@ export class BillingMembersComponent {
   private readonly auth = inject(AuthService);
   private readonly authority = inject(BillingAccountAuthority);
   private readonly drafts = inject(BillingMemberRemovalDrafts);
-  private readonly accountId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('accountId'))));
+  protected readonly accountId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('accountId'))));
   private readonly user = computed(() => this.auth.session()?.user.id ?? '');
   private view = 0;
 
+  protected readonly memberLabel = billingMemberLabel;
   protected readonly roster = signal<BillingRoster | null>(null);
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
@@ -176,6 +181,7 @@ export class BillingMembersComponent {
       } else {
         const draft = {
           memberId: member.memberId,
+          memberLabel: billingMemberLabel(member),
           expectedVersion: member.revision,
           reason,
           operationKey: crypto.randomUUID(),

@@ -66,14 +66,14 @@ export class BillingInboxComponent implements OnInit {
       });
   }
 
-  protected accept(invitation: BillingInvitation): void {
+  protected accept(invitation: BillingInvitation, name: string): void {
     if (this.loading() || this.accepting()) {
       return;
     }
     this.accepting.set(invitation.invitationId);
     this.error.set('');
     this.api
-      .accept(invitation)
+      .accept(invitation, name.trim().normalize('NFC') || null)
       .pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (account) => {

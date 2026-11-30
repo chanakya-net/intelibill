@@ -78,3 +78,11 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 ## Shop registration directory
 
 The shop create and setup handlers queue name and city snapshots for Licensing. The owner can read delivery status in My Shops. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
+
+
+## Billing discovery and member names
+
+The merchant API relays account order history, display-name edits and owner-only manager lookup to
+Licensing. Manager lookup resolves a single exact verified email or phone, then asks Licensing if
+the resulting actor is an active manager of the selected account. The roster reply carries the
+shared display name and member reference.

@@ -1,0 +1,50 @@
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+    <ib-page-header
+      [title]="(kind === 'shop' ? 'billing.labels.shareShopTitle' : 'billing.labels.shareAccountTitle') | transloco"
+      [subtitle]="mine()"
+    />
+  </div>
+
+  @if (error()) {
+    <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
+  } @else if (loading()) {
+    <p class="billing-status-line" role="status">{{ 'billing.loading' | transloco }}</p>
+  } @else {
+    @if (mine()) {
+      <section class="ib-panel">
+        <p class="billing-muted">{{ 'billing.labels.shareHelp' | transloco }}</p>
+        <div class="ib-field">
+          <input class="ib-input" [attr.aria-label]="'billing.labels.shareAction' | transloco" #link [value]="shareUrl()" readonly />
+          <button type="button" ibButton variant="secondary" (click)="copy(link)">{{ 'billing.labels.shareCopy' | transloco }}</button>
+          @if (copied()) { <span role="status">{{ 'billing.labels.shareCopied' | transloco }}</span> }
+        </div>
+      </section>
+    }
+    @if (accounts().length) {
+      <section class="ib-panel">
+        <div class="ib-field">
+          <label for="shared-coverage-account">{{ 'billing.labels.chooseAccount' | transloco }}</label>
+          <select class="ib-select" id="shared-coverage-account" #select [value]="choice()" (change)="choose(select.value)">
+            <option value="">{{ 'billing.labels.chooseAccount' | transloco }}</option>
+            @for (account of accounts(); track account.accountId) {
+              <option [value]="account.accountId">{{ accountLabel(account) }}</option>
+            }
+          </select>
+        </div>
+        @if (choice()) {
+          <div class="billing-actions">
+            <a ibButton variant="primary" data-testid="continue-shared-coverage"
+              [routerLink]="['/billing/accounts', choice(), kind === 'shop' ? 'coverage' : 'status']"
+              [queryParams]="kind === 'shop' ? { sharedShop: target() } : { sharedAccount: target() }">
+              {{ 'billing.labels.continue' | transloco }}
+            </a>
+          </div>
+        }
+      </section>
+    } @else if (!mine()) {
+      <p class="billing-muted">{{ 'billing.empty' | transloco }}</p>
+    }
+  }
+</section>

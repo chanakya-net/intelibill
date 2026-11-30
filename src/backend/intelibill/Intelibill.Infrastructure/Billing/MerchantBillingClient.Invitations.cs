@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Application.Features.Billing;
+using Intelibill.Application.Common.Errors;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -88,17 +89,18 @@ internal sealed partial class MerchantBillingClient
         CancellationToken cancellationToken) => ReadInvitationAsync<BillingRosterV1>(caller,
         new(BillingInvitationsV1.Roster, HttpMethod.Get, BillingInvitationsV1.Members(accountId, after), accountId, []),
         result => result.Members is { Length: <= BillingInvitationsV1.PageSize } items &&
-            items.All(item => item is { Revision: > 0, Role: MerchantBillingDelegationV1.OwnerRole
-                or MerchantBillingDelegationV1.ManagerRole } && item.MemberId != Guid.Empty) &&
+            items.All(IsValidMember) &&
             result.OwnerRevision is null or > 0 && result.AccountName is not null &&
             MerchantBillingDelegationV1.NormalizeAccountName(result.AccountName) == result.AccountName, cancellationToken);
 
     // The browser expresses consent for one revision. Only the merchant server sees the opaque proof.
     public async Task<ErrorOr<BillingAccountV1>> AcceptAsync(MerchantBillingCaller caller, Guid invitationId,
-        int revision, CancellationToken cancellationToken)
+        int revision, string? displayName, CancellationToken cancellationToken)
     {
         if (revision < 1)
             return MerchantBillingInvitationErrors.UnavailableInvitation;
+        if (!BillingInvitationsV1.TryNormalizeDisplayName(displayName, out var name))
+            return Errors.Billing.MemberDisplayNameInvalid;
 
         var proof = await ReadInvitationAsync<BillingInvitationProofV1>(caller,
             new(BillingInvitationsV1.Proof, HttpMethod.Post, BillingInvitationsV1.Invitation(invitationId, "proof"), null, []),
@@ -108,7 +110,7 @@ internal sealed partial class MerchantBillingClient
         if (proof.Value.Revision != revision)
             return MerchantBillingInvitationErrors.UnavailableInvitation;
 
-        var body = JsonSerializer.SerializeToUtf8Bytes(new AcceptBillingInvitationV1(proof.Value.Token, revision));
+        var body = JsonSerializer.SerializeToUtf8Bytes(new AcceptBillingInvitationV1(proof.Value.Token, revision, name));
         return await ReadInvitationAsync<BillingAccountV1>(caller,
             new(BillingInvitationsV1.Accept, HttpMethod.Post, BillingInvitationsV1.Invitation(invitationId, "accept"), null, body),
             result => IsValidAccount(result) && result.Role == MerchantBillingDelegationV1.ManagerRole, cancellationToken);

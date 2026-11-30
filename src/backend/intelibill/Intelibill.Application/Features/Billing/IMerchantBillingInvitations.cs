@@ -9,6 +9,11 @@ public sealed record MerchantBillingInvitation(Guid OperationKey, int ExpectedOw
     public override string ToString() => "[REDACTED]";
 }
 
+public sealed record MerchantBillingMemberLookup(string? RecipientKind, string? Recipient)
+{
+    public override string ToString() => "[REDACTED]";
+}
+
 public interface IMerchantBillingInvitations
 {
     Task<ErrorOr<BillingInvitationAcknowledgementV1>> IssueAsync(MerchantBillingCaller caller, Guid accountId,
@@ -17,7 +22,11 @@ public interface IMerchantBillingInvitations
     Task<ErrorOr<BillingRosterV1>> RosterAsync(MerchantBillingCaller caller, Guid accountId, Guid? after, CancellationToken cancellationToken);
     Task<ErrorOr<BillingManagerRemovalV1>> RemoveManagerAsync(MerchantBillingCaller caller, Guid accountId,
         Guid memberId, RemoveBillingManagerV1 request, CancellationToken cancellationToken);
-    Task<ErrorOr<BillingAccountV1>> AcceptAsync(MerchantBillingCaller caller, Guid invitationId, int revision,
+    Task<ErrorOr<BillingMemberV1>> EditOwnMemberNameAsync(MerchantBillingCaller caller, Guid accountId,
+        EditBillingMemberNameV1 request, CancellationToken cancellationToken);
+    Task<ErrorOr<BillingMemberLookupV1>> LookupMemberAsync(MerchantBillingCaller caller, Guid accountId,
+        MerchantBillingMemberLookup request, CancellationToken cancellationToken);
+    Task<ErrorOr<BillingAccountV1>> AcceptAsync(MerchantBillingCaller caller, Guid invitationId, int revision, string? displayName,
         CancellationToken cancellationToken);
 }
 

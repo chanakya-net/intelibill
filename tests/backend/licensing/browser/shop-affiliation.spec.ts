@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 function setting(name: string): string {
-  const value = process.env['ShopAffiliation_' + name];
+  const value = process.env['SHOP_AFFILIATION_' + name];
   if (!value) throw new Error('Missing ShopAffiliation fixture setting: ' + name);
   return value;
 }
@@ -48,7 +48,7 @@ const consentLink = (id: string) => '/billing/consent/' + account + '/' + shop +
 const consentApi = (id: string) => accountApi + '/' + shop + '/' + id + '/consent';
 
 async function request(page: Page, label: 'Grouped' | 'Affiliation without coverage') {
-  await page.locator('#affiliation-shop').fill(shop);
+  await expect(page.locator('#affiliation-shop option:checked')).toHaveText('Shared shop');
   const term = page.locator('#affiliation-term option').filter({ hasText: label });
   await page.locator('#affiliation-term').selectOption(await term.getAttribute('value') ?? '');
   const response = await respond(page, accountApi, () => page.getByRole('button', { name: 'Request affiliation' }).click());
@@ -127,9 +127,14 @@ test('explicit coverage, named owner consent and payer shop isolation', async ({
   const payerToken = await signIn(payer, 'PAYER');
   const ownerToken = await signIn(owner, 'OWNER');
   const before = await api(payer, payerToken, '/api/shops/me');
-  await payer.getByRole('dialog').getByRole('button', { name: 'Billing accounts' }).click();
-  const accountRow = payer.getByTestId('billing-account-row').filter({ hasText: 'Fixture Payer Account' });
-  await accountRow.getByRole('link', { name: 'Shop coverage' }).click();
+  await owner.goto(web.origin + '/billing/share/shop/' + shop);
+  const link = owner.getByRole('textbox', { name: 'Share for coverage' });
+  await expect(link).toBeVisible();
+  await payer.goto(await link.inputValue());
+  const choice = payer.getByRole('option').filter({ hasText: /Fixture Payer Account · ACC-/ });
+  await expect(choice).toHaveCount(1);
+  await payer.getByLabel('Choose a billing account').selectOption(await choice.getAttribute('value') ?? '');
+  await payer.getByTestId('continue-shared-coverage').click();
   await expect(payer.locator('#affiliation-term option').filter({ hasText: 'Independent' })).toHaveCount(2);
   const independentBefore = await payer.locator('#affiliation-term option').filter({ hasText: 'Independent' }).allTextContents();
   expect(independentBefore).toHaveLength(2);

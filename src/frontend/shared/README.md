@@ -46,6 +46,8 @@ The packages have no `scripts`, no tests and no `tsconfig` of their own. They ar
 
 The merchant full test run also executes `src/frontend/intelibill/scripts/tests/web-workspace.spec.ts`, which enforces the dependency rules for these packages. To run it alone: `(cd src/frontend/intelibill && bun run test --run scripts/tests/web-workspace.spec.ts)`.
 
+The zoned instant formatter consistently uses Bengali digits for the supported `bn-IN` locale.
+
 ## Rules for changing them
 
 - A change here changes both apps: build and test both before merging. The merchant release workflow (`.github/workflows/deploy.yml`) is triggered by `src/frontend/shared/**`.

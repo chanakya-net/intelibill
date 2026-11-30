@@ -90,11 +90,10 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     public async Task<BillingRosterV1> RosterAsync(Guid accountId, Guid actorId, Guid? after, CancellationToken ct)
     {
         var rows = await db.Database.SqlQuery<RosterRow>($"""
-            SELECT member_id, role, revision, is_current
-            FROM public.billing_roster({after ?? Guid.Empty}, NULL) ORDER BY member_id
+            SELECT member_id, role, revision, is_current, reference, display_name
+            FROM public.billing_member_descriptors({after ?? Guid.Empty}, NULL) ORDER BY member_id
             """).ToListAsync(ct);
-        var items = rows.Take(BillingInvitationsV1.PageSize).Select(row => new BillingMemberV1(row.MemberId,
-            BillingAccountRules.RoleName((Domain.Entities.BillingAccountRole)row.Role), row.Revision, row.IsCurrent)).ToArray();
+        var items = rows.Take(BillingInvitationsV1.PageSize).Select(row => row.ToContract()).ToArray();
         var revision = await OwnerRevisionAsync(accountId, actorId, ct);
         var name = await db.Database.SqlQuery<string>($"""
             SELECT name AS "Value" FROM public.billing_accounts WHERE id = {accountId}
@@ -110,5 +109,9 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
         """, ct);
 
     private DateTimeOffset Now() => BillingAccountRules.StorageInstant(clock.GetUtcNow());
-    private sealed record RosterRow(Guid MemberId, int Role, int Revision, bool IsCurrent);
+    private sealed record RosterRow(Guid MemberId, int Role, int Revision, bool IsCurrent, string Reference, string? DisplayName)
+    {
+        internal BillingMemberV1 ToContract() => new(
+            MemberId, BillingAccountRules.RoleName((Domain.Entities.BillingAccountRole)Role), Revision, IsCurrent, Reference, DisplayName);
+    }
 }

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
@@ -43,8 +44,11 @@ export class CoverageTransferPageComponent {
   private readonly storage = inject(CoverageTransferDrafts);
   private readonly context = inject(ShopContextService);
   private readonly locale = inject(LocalizationService);
+  private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+
+  private readonly query = toSignal(this.route.queryParamMap);
 
   protected readonly acks = ACKS;
   protected readonly scope = computed<TransferScope | null>(() => {
@@ -62,7 +66,10 @@ export class CoverageTransferPageComponent {
   protected readonly owner = signal<TransferShopView | null>(null);
   protected readonly review = signal<TransferPreview | null>(null);
   protected readonly shopId = signal('');
-  protected readonly destination = signal('');
+  protected readonly destination = computed(() => {
+    const id = this.query()?.get('sharedAccount')?.toLowerCase();
+    return isUuid(id) && id !== this.scope()?.account ? id : '';
+  });
   protected readonly treatment = signal<TransferTreatment>('RetainUntilPaidThrough');
   protected readonly cutover = signal('');
   protected readonly reason = signal('');
@@ -78,6 +85,7 @@ export class CoverageTransferPageComponent {
   constructor() {
     effect(() => {
       const s = this.scope();
+      this.destination();
       untracked(() => {
         this.items.set(null); this.owner.set(null); this.shops.set([]); this.draft.set(null); this.resetForm();
         if (s) void this.load(s);
@@ -112,7 +120,9 @@ export class CoverageTransferPageComponent {
         destinationAccountId: this.destination().trim(), shopId: this.shopId(),
         treatment: this.treatment(), cutoverAt: reviewed ? this.cutover().trim() : null,
       });
-      if (s === this.scope() && row.shopId === this.shopId()) this.review.set(row);
+      if (s === this.scope() && row.shopId === this.shopId() && row.destinationAccountId === this.destination()) {
+        this.review.set(row);
+      }
     } catch { if (s === this.scope()) this.error.set('billing.coverageTransfer.previewFailed'); }
     finally { if (s === this.scope()) this.busy.set(false); }
   }
@@ -125,7 +135,6 @@ export class CoverageTransferPageComponent {
   }
 
   protected setShop(value: string) { return () => this.shopId.set(value); }
-  protected setDestination(value: string) { return () => this.destination.set(value); }
   protected setCutover(value: string) { return () => this.cutover.set(value); }
   protected setTreatment(value: string) {
     return () => this.treatment.set(value === 'ReviewedAllocation' ? 'ReviewedAllocation' : 'RetainUntilPaidThrough');
@@ -159,7 +168,7 @@ export class CoverageTransferPageComponent {
     const p = this.review();
     if (!p || !this.ready()) return;
     void this.dispatch({
-      action: 'request', label: `${p.shopName} → ${p.destinationAccountId}`,
+      action: 'request', label: p.shopName + ' → ' + this.transloco.translate('billing.labels.destinationConsent'),
       body: {
         operationKey: crypto.randomUUID(), destinationAccountId: p.destinationAccountId, shopId: p.shopId,
         treatment: p.treatment, cutoverAt: p.cutoverAt, reason: this.reason().trim(),
@@ -210,7 +219,7 @@ export class CoverageTransferPageComponent {
   }
 
   private resetForm() {
-    this.review.set(null); this.shopId.set(''); this.destination.set(''); this.cutover.set('');
+    this.review.set(null); this.shopId.set(''); this.cutover.set('');
     this.treatment.set('RetainUntilPaidThrough'); this.reason.set('');
     this.confirms.set(ACKS.map(() => false));
   }

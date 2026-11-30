@@ -1354,3 +1354,12 @@ membership before and after delegated `MerchantBillingClient` reads.
 ## Shop registration directory
 
 Shop creation saves the shop, first membership, stable SHP reference, revision 1 and registration outbox row before committing and rescoping. Setup writes compare the previous name and city under the shop lock. Every changed display snapshot gets the next revision. The worker leases one immutable snapshot at a time and matches its acknowledgement by event, shop, revision and digest. My Shops reads the references in one membership-scoped batch and returns synchronization state only for active Owners.
+
+
+### Billing member identity
+
+The merchant billing relay verifies the active session before signing account-scoped actions.
+Manager lookup checks the caller's live Billing Owner role before resolving a verified contact to
+an actor. It sends only that actor to Licensing and returns the account-local member descriptor.
+Licensing checks live ownership again during the lookup and checks the selected member revision
+during removal. The member edits their own optional display name in the billing account.

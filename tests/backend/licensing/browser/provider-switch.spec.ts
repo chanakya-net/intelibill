@@ -91,7 +91,7 @@ async function confirmation(page: Page, adminView: boolean, name: string) {
   expect(received.headers()['cache-control']).toContain('no-store');
   expect(received.headers()['content-disposition']).toContain('attachment');
   expect(received.headers()['x-content-type-options'].split(',').map(v => v.trim()).every(v => v === 'nosniff')).toBe(true);
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-[\da-f-]+\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
   await attachment.saveAs(join(evidence, name + '.txt'));
   const bytes = readFileSync(join(evidence, name + '.txt'));
   const text = bytes.toString('utf8');

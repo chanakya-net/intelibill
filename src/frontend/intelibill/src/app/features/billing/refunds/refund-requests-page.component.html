@@ -70,7 +70,7 @@
       </p>
       <dl class="billing-dl">
         <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-        <dd class="font-mono text-xs" data-testid="refund-pending-confirmation">{{ draft.confirmationId }}</dd>
+        <dd class="font-mono text-xs" data-testid="refund-pending-confirmation">{{ payment()?.reference }}</dd>
         <dt>{{ 'billing.refunds.requestedAmountLabel' | transloco }}</dt>
         <dd class="ib-num" data-testid="refund-pending-amount">{{ rupees(draft.amountPaise) | localeMoney }}</dd>
         <dt>{{ 'billing.refunds.reasonLabel' | transloco }}</dt>
@@ -106,11 +106,15 @@
       <div class="billing-subcard">
         <dl class="billing-dl">
           <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-          <dd class="font-mono text-xs" data-testid="refund-target-confirmation">{{ verified.confirmationId }}</dd>
+          <dd class="font-mono text-xs" data-testid="refund-target-confirmation">{{ verified.reference }}</dd>
           <dt>{{ 'billing.refunds.verifiedAmountLabel' | transloco }}</dt>
           <dd class="ib-num font-semibold" data-testid="refund-target-amount">
             {{ rupees(verified.amountPaise) | localeMoney }}
           </dd>
+          @if (verified.refundableAmountPaise !== undefined) {
+            <dt>{{ 'billing.labels.refundable' | transloco }}</dt>
+            <dd class="ib-num">{{ rupees(verified.refundableAmountPaise) | localeMoney }}</dd>
+          }
         </dl>
       </div>
 
@@ -186,7 +190,7 @@
               <ib-tag [tone]="statusTone(item)" [dot]="true">
                 <strong data-testid="refund-request-status">{{ statusLabel(item) | transloco }}</strong>
               </ib-tag>
-              <span class="billing-muted ib-num">{{ instant(item.requestedAt) }}</span>
+              <span class="billing-muted ib-num">{{ item.reference }}</span>
             </div>
             <p class="text-sm" data-testid="refund-request-status-detail">{{ statusDetail(item) | transloco }}</p>
             <dl class="billing-dl">
@@ -207,7 +211,7 @@
               <dt>{{ 'billing.refunds.reasonLabel' | transloco }}</dt>
               <dd data-testid="refund-request-row-reason">{{ item.reason }}</dd>
               <dt>{{ 'billing.refunds.confirmationLabel' | transloco }}</dt>
-              <dd class="font-mono text-xs">{{ item.confirmationId }}</dd>
+              <dd class="font-mono text-xs">{{ item.confirmationReference }}</dd>
               <dt>{{ 'billing.refunds.requestedAtLabel' | transloco }}</dt>
               <dd class="ib-num">{{ instant(item.requestedAt) }}</dd>
             </dl>

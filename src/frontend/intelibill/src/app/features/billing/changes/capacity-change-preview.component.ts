@@ -21,7 +21,14 @@ import {
 type PreviewView =
   | { readonly kind: 'hidden' | 'closed' | 'loading' }
   | { readonly kind: 'form'; readonly plans: readonly PublishedPlan[] }
-  | { readonly kind: 'purchase'; readonly quoteId: string; readonly canReplace: boolean; readonly unavailable?: boolean; readonly awaitingPayment?: boolean }
+  | {
+      readonly kind: 'purchase';
+      readonly quoteId: string;
+      readonly reference?: string;
+      readonly canReplace: boolean;
+      readonly unavailable?: boolean;
+      readonly awaitingPayment?: boolean;
+    }
   | { readonly kind: 'quote'; readonly previewKey: string; readonly quote: CapacityChangeQuote; readonly shops: readonly CapacityChangeShop[] }
   | { readonly kind: 'failed'; readonly code: string };
 
@@ -86,7 +93,7 @@ export class CapacityChangePreviewComponent {
       if (!current() || listed.find(item => item.accountId === scope.account)?.role !== 'Owner') return;
       const draft = this.drafts.read(scope, term.termId);
       if (draft?.purchase) {
-        this.view.set({ kind: 'purchase', quoteId: draft.purchase.quoteId, canReplace: false });
+        this.view.set({ kind: 'purchase', quoteId: draft.purchase.quoteId, reference: draft.purchase.reference, canReplace: false });
         const payment = await this.api.status(scope, draft.purchase.quoteId).catch(() => null);
         if (!current()) return;
         const unused = payment?.payment === 'NotStarted' && !payment.attemptId && !payment.manualPayment &&
@@ -94,7 +101,7 @@ export class CapacityChangePreviewComponent {
         const order = unused ? await this.checkout.read(scope, draft.purchase.quoteId).catch(() => null) : null;
         const expiredUnused = order?.orderId === draft.purchase.quoteId && Date.now() >= Date.parse(order.expiresAt);
         const failed = payment?.payment === 'Failed' && payment.fulfilment === 'NotFulfilled' && !payment.manualPayment;
-        if (current()) this.view.set({ kind: 'purchase', quoteId: draft.purchase.quoteId,
+        if (current()) this.view.set({ kind: 'purchase', quoteId: draft.purchase.quoteId, reference: draft.purchase.reference,
           canReplace: failed || payment?.fulfilment === 'Fulfilled' || expiredUnused,
           awaitingPayment: payment?.payment === 'AwaitingPayment' });
       } else if (draft) await this.send(scope, term, draft.command, current);
@@ -163,9 +170,9 @@ export class CapacityChangePreviewComponent {
     const generation = ++this.generation;
     try {
       const purchase = view.kind === 'purchase' ? this.drafts.read(scope, term)?.purchase :
-        await this.drafts.purchase(scope, term, view.previewKey, view.quote.quoteId, view.quote.snapshotHash);
+        await this.drafts.purchase(scope, term, view.previewKey, view.quote.quoteId, view.quote.snapshotHash, view.quote.reference);
       if (!purchase || generation !== this.generation) return;
-      this.view.set({ kind: 'purchase', quoteId: purchase.quoteId, canReplace: false });
+      this.view.set({ kind: 'purchase', quoteId: purchase.quoteId, reference: purchase.reference, canReplace: false });
       const order = await this.api.convert(scope, term, purchase.quoteId, purchase.operationKey, purchase.snapshotHash);
       if (order.accountId !== scope.account || order.termId !== term || order.orderId !== purchase.quoteId ||
         order.startRule !== 'CapacityIncrease') throw new Error('Unexpected capacity order');
@@ -177,7 +184,7 @@ export class CapacityChangePreviewComponent {
       if (saved) {
         const refused = error instanceof HttpErrorResponse && error.status === 409 &&
           ['Billing.CheckoutExpired', 'Billing.CheckoutSourceChanged'].includes(error.error?.code);
-        this.view.set({ kind: 'purchase', quoteId: saved.quoteId, canReplace: refused, unavailable: true });
+        this.view.set({ kind: 'purchase', quoteId: saved.quoteId, reference: saved.reference, canReplace: refused, unavailable: true });
       }
       else this.fail(error);
     }

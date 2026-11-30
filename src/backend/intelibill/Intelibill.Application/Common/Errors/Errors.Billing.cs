@@ -39,6 +39,9 @@ public static partial class Errors
         public static Error InvitationUnavailable =>
             Error.NotFound("Billing.InvitationUnavailable", "This billing invitation is unavailable.");
 
+        public static Error MemberDisplayNameInvalid =>
+            Error.Validation("Billing.MemberDisplayNameInvalid", "Enter a valid display name up to 80 characters.");
+
         public static Error MemberRemovalInvalid =>
             Error.Validation("Billing.MemberRemovalInvalid", "Enter valid removal details and a reason.");
 

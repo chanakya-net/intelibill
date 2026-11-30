@@ -39,11 +39,12 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
     public async Task<StoredCapacityChangeQuote?> FindAsync(Guid account, Guid operationKey, CancellationToken ct)
     {
         var row = await db.Database.SqlQuery<QuoteRow>($"""
-            SELECT snapshot::text AS snapshot, actor_id AS actor_id, request_hash AS request_hash
+            SELECT snapshot::text AS snapshot, actor_id, request_hash, business_reference AS reference
             FROM public.capacity_change_quotes WHERE account_id = {account} AND operation_key = {operationKey}
             """).SingleOrDefaultAsync(ct);
         return row is null ? null
-            : new(JsonSerializer.Deserialize<CapacityChangeQuoteV1>(row.Snapshot, Json)!, row.ActorId, row.RequestHash);
+            : new(JsonSerializer.Deserialize<CapacityChangeQuoteV1>(row.Snapshot, Json)! with { Reference = row.Reference },
+                row.ActorId, row.RequestHash);
     }
 
     public async Task<CapacityChangeSource?> SourceAsync(Guid account, Guid term, DateTimeOffset now, CancellationToken ct)
@@ -113,7 +114,7 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
         // header written with the same delegation use, which only this transaction consumed.
         if (await SaveShopsAsync(q, source.Shops, replay, ct) != source.Shops.Length)
             return false;
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "capacity_change_quotes", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.capacity_change_quotes (account_id, quote_id, term_id, actor_id, operation_key, request_hash,
                 replay_id, outcome, reason, source_plan_version_id, target_plan_version_id, prior_capacity, target_capacity,
                 prior_member_allowance, target_member_allowance, shop_count, shop_hash, source_hash, purchased_gross_paise,
@@ -127,7 +128,7 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
                 {q.PaidThrough}, {q.TotalSeconds}, {q.RemainingSeconds}, {q.ProrationVersion}, {pin?.ProviderId},
                 {pin?.ProviderAccountId}, {pin?.Environment}, {pin?.ConfigurationVersion}, {routingRevision},
                 {q.CreatedAt}, {q.ExpiresAt}, {q.SnapshotHash}, {JsonSerializer.Serialize(q, Json)}::jsonb)
-            """, ct);
+            """, ct), ct);
         return true;
     }
 
@@ -160,5 +161,5 @@ internal sealed class CapacityChangeQuoteStore(LicensingDbContext db, Subscripti
         return new(account, quote, items, rows.Count > items.Length ? items[^1].ShopId : null);
     }
 
-    private sealed record QuoteRow(string Snapshot, Guid ActorId, string RequestHash);
+    private sealed record QuoteRow(string Snapshot, Guid ActorId, string RequestHash, string Reference);
 }

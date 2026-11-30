@@ -28,6 +28,7 @@ export interface AcceptQuote {
 export interface Quote {
   readonly accountId: string;
   readonly orderId: string;
+  readonly reference: string;
   readonly revision: number;
   readonly schemaVersion: 1;
   readonly planVersionId: string;
@@ -61,6 +62,11 @@ export interface Quote {
 export interface CheckoutShop {
   readonly shopId: string;
   readonly name: string;
+  readonly city?: string | null;
+  readonly shopReference?: string | null;
+  readonly termReference?: string | null;
+  readonly termStartsAt?: string | null;
+  readonly termEndsAt?: string | null;
   readonly termId: string | null;
 }
 

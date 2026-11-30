@@ -54,15 +54,17 @@
           <li class="billing-list-row" data-testid="billing-member-row">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-semibold text-sm">
-                {{
-                  (member.isCurrent ? 'billing.invitations.you' : 'billing.invitations.memberReference')
-                    | transloco: { id: member.memberId.slice(-8) }
-                }}
+                @if (member.isCurrent) { {{ 'billing.invitations.you' | transloco }} · }
+                {{ memberLabel(member) }}
               </span>
               <ib-tag [tone]="member.role === 'Owner' ? 'primary' : 'neutral'">
                 {{ 'billing.roles.' + member.role | transloco }}
               </ib-tag>
             </div>
+            @if (member.isCurrent) {
+              <app-billing-member-name [member]="member" [account]="accountId() ?? ''"
+                [disabled]="submitting() || loading()" (saved)="load()" />
+            }
             @if (account.ownerRevision && member.role === 'Manager') {
               <button
                 ibButton
@@ -97,10 +99,12 @@
     </section>
 
     @if (account.ownerRevision) {
+      <app-billing-member-lookup [account]="accountId() ?? ''" [disabled]="submitting() || loading() || !!removalDraft()"
+        (selected)="removing.set($event)" />
       @if (removalDraft(); as draft) {
         <section class="ib-panel">
           <p class="billing-banner billing-banner--warn">
-            {{ 'billing.removal.pending' | transloco: { id: draft.memberId.slice(-8) } }}
+            {{ 'billing.removal.pending' | transloco: { id: draft.memberLabel ?? ('billing.roles.Manager' | transloco) } }}
           </p>
           <div class="billing-actions">
             <button
@@ -182,8 +186,9 @@
   @if (removing(); as member) {
     <form class="billing-form-stack" data-testid="billing-remove-form" (submit)="confirmRemoval($event, reason.value)">
       <p class="text-sm">
-        {{ 'billing.removal.confirm' | transloco: { account: roster()?.accountName, id: member.memberId.slice(-8) } }}
+        {{ 'billing.removal.confirm' | transloco: { account: roster()?.accountName, id: memberLabel(member) } }}
       </p>
+      <p class="billing-muted">{{ memberLabel(member) }}</p>
       <div class="ib-field">
         <label for="billing-removal-reason">{{ 'billing.removal.reason' | transloco }}</label>
         <textarea
