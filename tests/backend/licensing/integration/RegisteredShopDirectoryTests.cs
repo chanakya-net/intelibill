@@ -7,6 +7,7 @@ using Intelibill.Infrastructure.Licensing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -16,6 +17,30 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
 {
     private static readonly string[] ExpectedNames = ["Sunrise", "Sunrise Central"];
     private const string Lookup = "/api/admin/lookups/registered-shops";
+
+    [Fact]
+    public async Task DirectoryReadFinishingAfterTheAccessDeadlineReturnsNoRows()
+    {
+        await using var fixture = await CatalogueAdminFixture.StartAsync(database);
+        using var owner = await fixture.SignInOwnerAsync();
+        var seed = await fixture.EnrollOperatorAsync(owner);
+        await fixture.GrantAsync(AuditHistoryTests.Invitee, "shop-registrations.read");
+        using var reader = await fixture.SignInOperatorAsync(seed);
+        await using var gate = new NpgsqlConnection(fixture.Superuser.ConnectionString);
+        await gate.OpenAsync();
+        await using var transaction = await gate.BeginTransactionAsync();
+        await using var fence = new NpgsqlCommand("LOCK TABLE public.registered_shops IN ACCESS EXCLUSIVE MODE", gate, transaction);
+        await fence.ExecuteNonQueryAsync();
+        await using var monitor = new NpgsqlConnection(fixture.Superuser.ConnectionString);
+        await monitor.OpenAsync();
+        var search = SearchAsync(reader);
+        await AccessStatusTests.WaitForStatusLocksAsync(monitor, "%registered_shops%", search);
+        fixture.Clock.Advance(TimeSpan.FromHours(1));
+        await transaction.CommitAsync();
+        using var result = await search;
+        Assert.Equal(HttpStatusCode.Unauthorized, result.StatusCode);
+        Assert.DoesNotContain("items", await result.Content.ReadAsStringAsync());
+    }
 
     [Fact]
     public async Task OutageDuplicatesReverseDeliveryAndLiveOnboardingPermission()

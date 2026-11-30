@@ -38,7 +38,9 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
                 SELECT set_config('app.registration_reader',{caller.AdminId.ToString("D")},true),
                     set_config('app.registration_session',{caller.SessionId.ToString("D")},true)
                 """, token);
-            return await FetchAsync(caller, filter, cursor, token);
+            var page = await FetchAsync(caller, filter, cursor, token);
+            var finishedAt = clock.GetUtcNow();
+            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? page : AdminRefreshErrors.SessionEnded;
         }, ct);
 
     private async Task<RegisteredShopPage> FetchAsync(AdminSessionCaller caller, string filter, Cursor? after, CancellationToken ct)
