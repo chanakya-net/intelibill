@@ -161,7 +161,7 @@ function adminTarget(rawPath, requestUrl, apiOrigin) {
 export function createAdminServer({ root, apiOrigin }) {
   const webRoot = resolve(root);
   const upstream = parseApiOrigin(typeof apiOrigin === 'string' ? apiOrigin : apiOrigin?.origin);
-  return http.createServer((request, response) => {
+  const server = http.createServer((request, response) => {
     const rawPath = (request.url ?? '/').split('?')[0];
     if (!rawPath.startsWith('/')) {
       plain(response, 400);
@@ -180,6 +180,47 @@ export function createAdminServer({ root, apiOrigin }) {
       if (!response.headersSent) plain(response, 500);
     });
   });
+  server.on('upgrade', (request, socket, head) => forwardLiveSocket(upstream, request, socket, head));
+  return server;
+}
+
+const LIVE_PATHS = new Set(['/api/admin/live/registered-shops', '/api/admin/live/finance']);
+
+function forwardLiveSocket(upstream, request, socket, head) {
+  // Preserve the browser-facing host and exact Origin for provider session validation in Licensing.
+  if (!LIVE_PATHS.has(request.url) || request.method !== 'GET' || request.headers.upgrade?.toLowerCase() !== 'websocket') {
+    socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  const target = new URL(request.url, upstream);
+  const client = upstream.protocol === 'https:' ? https : http;
+  const headers = { host: request.headers.host, upgrade: 'websocket', connection: 'Upgrade' };
+  for (const name of ['cookie', 'origin', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol', 'sec-websocket-extensions']) {
+    if (request.headers[name]) headers[name] = request.headers[name];
+  }
+  const outgoing = client.request(target, { headers, timeout: PROXY_TIMEOUT_MS });
+  socket.on('error', () => outgoing.destroy());
+  socket.on('close', () => outgoing.destroy());
+  outgoing.on('timeout', () => outgoing.destroy());
+  outgoing.on('error', () => socket.destroy());
+  outgoing.on('response', response => {
+    response.resume();
+    socket.end(`HTTP/1.1 ${response.statusCode} Rejected\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n`);
+  });
+  outgoing.on('upgrade', (answer, peer, upstreamHead) => {
+    peer.setTimeout(0);
+    peer.on('error', () => socket.destroy());
+    peer.on('close', () => socket.destroy());
+    socket.on('close', () => peer.destroy());
+    const response = ['HTTP/1.1 101 Switching Protocols'];
+    for (let i = 0; i < answer.rawHeaders.length; i += 2)
+      response.push(answer.rawHeaders[i] + ': ' + answer.rawHeaders[i + 1]);
+    socket.write(response.join('\r\n') + '\r\n\r\n');
+    if (head.length) peer.write(head);
+    if (upstreamHead.length) socket.write(upstreamHead);
+    socket.pipe(peer).pipe(socket);
+  });
+  outgoing.end();
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -36,11 +36,14 @@ public sealed class ShopRegistrationInbox(LicensingDbContext db)
             VALUES ({shop.EventId},{shop.ShopId},{shop.Revision},{digest})
             """, ct);
         if (current.Count == 0 || shop.Revision > current[0].Revision)
+        {
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
                 VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
-                ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city
+                ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
+                UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
                 """, ct);
+        }
         await transaction.CommitAsync(ct);
         return receipt;
     }

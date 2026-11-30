@@ -2,6 +2,8 @@ using System.Text.Json;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Catalogue;
 using Intelibill.Licensing.Api.Payments;
+using Intelibill.Licensing.Api.Realtime;
+using Microsoft.AspNetCore.Http.Connections;
 using Intelibill.Licensing.Infrastructure.Entitlements;
 using Intelibill.Licensing.Infrastructure.Registrations;
 using Intelibill.Shared.Contracts.V1;
@@ -14,6 +16,12 @@ internal static class ShopRegistrationEndpoints
 {
     internal static void MapShopRegistrations(this WebApplication app)
     {
+        app.MapHub<RegisteredShopHub>("/api/admin/live/registered-shops", options =>
+        {
+            options.Transports = HttpTransportType.WebSockets;
+            options.CloseOnAuthenticationExpiration = true;
+        }).RequireAuthorization(ProviderSessions.StatusPolicy)
+            .RequireAuthorization(policy => policy.RequireClaim(ProviderSessions.CapabilityClaim, "shop-registrations.read"));
         app.MapPost(ShopRegistrationV1.Path, ReceiveAsync).AllowAnonymous();
         app.MapPost("/api/admin/lookups/registered-shops", SearchAsync).RequireAuthorization(ProviderSessions.StatusPolicy)
             .RequireAuthorization(policy => policy.RequireClaim(ProviderSessions.CapabilityClaim, "shop-registrations.read"));

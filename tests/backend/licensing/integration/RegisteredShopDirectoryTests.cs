@@ -94,6 +94,7 @@ public sealed class RegisteredShopDirectoryTests(LicensingPostgreSqlFixture data
         Assert.Equal(0L, await f.SourceScalarAsync("SELECT count(*) FROM current_shop_affiliations"));
         Assert.Equal(0L, await f.SourceScalarAsync("SELECT count(*) FROM trial_history"));
         Assert.Equal(3L, await f.SourceScalarAsync("SELECT count(*) FROM shop_registration_inbox"));
+        Assert.Equal(2L, await f.SourceScalarAsync("SELECT revision FROM shop_directory_cursor"));
         await catalogue.GrantAsync(AuditHistoryTests.Invitee, "billing");
         using var revoked = await SearchAsync(reader);
         Assert.True(revoked.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized);

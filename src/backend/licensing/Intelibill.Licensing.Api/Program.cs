@@ -56,6 +56,7 @@ public sealed class Program
         builder.Services.AddLicensingApplication();
         builder.Services.AddLicensingInfrastructure(builder.Configuration);
 
+        builder.Services.AddSignalR();
         builder.Services.AddBootstrapAuthorization();
         builder.Services.AddScoped<BootstrapRequestGate>();
         builder.Services.AddProviderSessions(builder.Environment);

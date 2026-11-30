@@ -681,6 +681,8 @@ The operator signs in after the grant changes and opens **Registered shops**. Op
 first 25 rows ordered by shop name and ID. A name prefix or an exact shop reference narrows the choices.
 The merchant owner can reopen the shop switcher to see whether Licensing acknowledged the latest name and city.
 
+The open directory receives live updates through a same-origin WebSocket at `/api/admin/live/registered-shops`. Enable WebSocket upgrades on the provider frontend and Licensing API ingress. The admin proxy preserves the browser Origin and Host. Each connection rechecks the registered provider origin, current session and explicit read grant. Replica routing requires no connection affinity because the browser connects directly over WebSockets and the commit-ordered revision lives in PostgreSQL. A reconnect triggers a fresh authorized snapshot.
+
 ### Diagnose and replay a retained registration
 
 A delayed worker logs `Shop registration delivery delayed` when a retry is at least a minute behind or a

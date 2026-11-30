@@ -6,7 +6,7 @@
     <section class="ib-panel">
       <div class="adm-field">
         <label for="registered-shop">{{ t('recordPicker.shops') }}</label>
-        <ib-record-picker controlId="registered-shop" [load]="load" [scope]="session"
+        <ib-record-picker controlId="registered-shop" [load]="load" [scope]="session" [refreshVersion]="refreshVersion()"
           [value]="selected()?.id ?? null" [valueLabel]="selected()?.label ?? ''"
           [labels]="{choose: t('recordPicker.shops'), filter: t('recordPicker.filter'), more: t('recordPicker.more'),
             empty: t('recordPicker.empty'), retry: t('recordPicker.retry'), clear: t('recordPicker.clear')}"

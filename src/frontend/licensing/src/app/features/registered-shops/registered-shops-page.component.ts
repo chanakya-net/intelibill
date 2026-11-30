@@ -1,8 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { IbRecordPickerComponent, type IbRecordChoice } from '@intelibill/ui';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { catchError, map, switchMap, throwError } from 'rxjs';
+import { catchError, firstValueFrom, map, switchMap, throwError } from 'rxjs';
+import { connectAdminLive } from '../../core/live/admin-live';
 import { AdminSessionService } from '../auth/admin-session.service';
 
 interface RegisteredShop {
@@ -35,6 +36,33 @@ export class RegisteredShopsPageComponent {
     source: this.scope, computation: () => null,
   });
 
+  protected readonly refreshVersion = signal(0);
+
+  constructor() {
+    effect(cleanup => {
+      const id = this.scope();
+      if (!id) return;
+      cleanup(connectAdminLive('/api/admin/live/registered-shops', id, () => void this.changed(id), () => {
+        if (this.scope() === id) this.session.settle('ended');
+      }));
+    });
+  }
+
+  private async changed(session: string): Promise<void> {
+    if (this.scope() !== session) return;
+    this.refreshVersion.update(n => n + 1);
+    const version = this.refreshVersion();
+    const selected = this.selected();
+    if (!selected) return;
+    try {
+      const page = await firstValueFrom(this.load(selected.shop.shopReference, null));
+      if (version === this.refreshVersion() && this.scope() === session && this.selected()?.id === selected.id)
+        this.selected.set(page.items.find(row => row.id === selected.id) ?? null);
+    } catch {
+      // A future catch-up retries this label. The HTTP read clears it immediately when authority ends.
+    }
+  }
+
   protected select(choice: IbRecordChoice | null) {
     this.selected.set(isRegisteredChoice(choice) ? choice : null);
   }
@@ -51,7 +79,10 @@ export class RegisteredShopsPageComponent {
         nextCursor: page.nextCursor,
       })),
       catchError((error: unknown) => {
-        if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) this.selected.set(null);
+        if (this.scope() === session && error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
+          this.selected.set(null);
+          this.session.settle('ended');
+        }
         return throwError(() => error);
       }),
     );

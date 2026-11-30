@@ -322,6 +322,8 @@ Browser side:
 
 The registered-shop page uses the shared record picker and the CSRF-protected provider lookup. It binds requests and selections to the current reader session. Removing the registration-read capability clears the page’s selection. The selected canonical ID stays separate from the displayed name, city and stable shop reference.
 
+The admin runtime forwards WebSocket upgrades only on the explicit registered-shop and finance SignalR routes under `/api/admin/live/`. The browser uses the provider cookie and session ID. A reconnect triggers the same bounded HTTP read as a new change, preserving the active filter and the selected record ID. Session revocation clears protected selections.
+
 ## Billing record selection
 
 The provider picker submits the selected record ID to the existing action or router. Account and order labels come from purpose-scoped POST lookups using the current administrator session and CSRF token. Filtering, paging and resolving a preselected route use the same API. Parent, session or grant changes invalidate outstanding responses. The receiving action still authorizes the submitted account and child record.

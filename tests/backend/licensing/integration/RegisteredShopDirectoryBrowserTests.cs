@@ -1,3 +1,5 @@
+using System.Net;
+using Intelibill.Shared.Contracts.V1;
 using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -12,9 +14,21 @@ public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixtu
         var evidence = Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")!;
         Directory.CreateDirectory(evidence);
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, browser: true, liveDelivery: true);
+        // Accept signatures on a separate Kestrel replica. The reader's WebSocket stays on the original host.
+        var settings = new Dictionary<string, string?>();
+        fixture.Transport.AddSettings(settings, licensing: true);
+        await using var receiver = new LicensingApiFactory(fixture.Trial.Catalogue.Runtime, clock: TimeProvider.System, settings: settings);
+        receiver.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        using var replica = receiver.CreateClient();
+        Assert.NotEqual(fixture.LicensingApi.BaseAddress, replica.BaseAddress);
+        fixture.Transport.BeforeSend = request =>
+        {
+            if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
+                request.RequestUri = new Uri(replica.BaseAddress!, ShopRegistrationV1.Path);
+        };
         fixture.Transport.AfterCommit = (request, response, _) =>
         {
-            if (request.RequestUri!.AbsolutePath == Intelibill.Shared.Contracts.V1.ShopRegistrationV1.Path)
+            if (request.RequestUri!.AbsolutePath == ShopRegistrationV1.Path)
                 output.WriteLine($"Registration delivery HTTP {(int)response.StatusCode}");
             return Task.CompletedTask;
         };

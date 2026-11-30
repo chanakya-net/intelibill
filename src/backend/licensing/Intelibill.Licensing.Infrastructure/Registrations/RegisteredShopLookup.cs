@@ -21,7 +21,23 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
     private static readonly Error Invalid = Error.Validation("ShopRegistration.InvalidLookup", "Refresh the registered shop search.");
 
     public Task<ErrorOr<RegisteredShopPage>> ReadAsync(AdminSessionCaller caller, RegisteredShopRequest? request, CancellationToken ct) =>
-        authority.InProviderTransactionAsync<RegisteredShopPage>(async token =>
+        WithReaderAsync<RegisteredShopPage>(caller, async token =>
+        {
+            if (request is null || request.Query?.Length > 100 || request.Query?.Any(char.IsControl) == true
+                || request.After is { Length: 0 or > 2048 }) return Invalid;
+            var filter = request.Query?.Trim() ?? "";
+            var cursor = Decode(caller, filter, request.After);
+            if (request.After is not null && cursor is null) return Invalid;
+            return await FetchAsync(caller, filter, cursor, token);
+        }, ct);
+
+    public Task<ErrorOr<long>> RevisionAsync(AdminSessionCaller caller, CancellationToken ct) =>
+        WithReaderAsync<long>(caller, async token => await db.Database.SqlQueryRaw<long>(
+            """SELECT revision AS "Value" FROM public.shop_directory_cursor WHERE singleton""").SingleAsync(token), ct);
+
+    private Task<ErrorOr<T>> WithReaderAsync<T>(AdminSessionCaller caller, Func<CancellationToken, Task<ErrorOr<T>>> read,
+        CancellationToken ct) =>
+        authority.InProviderTransactionAsync<T>(async token =>
         {
             var (actor, session) = await authority.LockProviderAsync(caller, token);
             var now = clock.GetUtcNow();
@@ -29,18 +45,13 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
                 || !session.IsLiveAt(now) || caller.AccessExpiresAt <= now)
                 return AdminRefreshErrors.SessionEnded;
             if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return Denied;
-            if (request is null || request.Query?.Length > 100 || request.Query?.Any(char.IsControl) == true
-                || request.After is { Length: 0 or > 2048 }) return Invalid;
-            var filter = request.Query?.Trim() ?? "";
-            var cursor = Decode(caller, filter, request.After);
-            if (request.After is not null && cursor is null) return Invalid;
             await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.registration_reader',{caller.AdminId.ToString("D")},true),
                     set_config('app.registration_session',{caller.SessionId.ToString("D")},true)
                 """, token);
-            var page = await FetchAsync(caller, filter, cursor, token);
+            var result = await read(token);
             var finishedAt = clock.GetUtcNow();
-            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? page : AdminRefreshErrors.SessionEnded;
+            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : AdminRefreshErrors.SessionEnded;
         }, ct);
 
     private async Task<RegisteredShopPage> FetchAsync(AdminSessionCaller caller, string filter, Cursor? after, CancellationToken ct)

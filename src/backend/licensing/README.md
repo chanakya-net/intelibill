@@ -333,6 +333,8 @@ The payment status distinguishes recorded funds, paid term fulfilment and mercha
 
 The Registered shops page uses the explicitly assigned `shop-registrations.read` grant. The merchant supplies a signed, account-independent directory feed. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
 
+Open provider directories receive SignalR change hints after the signed snapshot commits. A reconnect catches up on any Licensing replica.
+
 ## Billing references and scoped lookup
 
 Billing accounts and checkout orders receive permanent ACC and ORD references. Provider billing lookups require a live session and a workflow purpose. Order and shop options are scoped to the selected account. Signed merchant order history supports exact amount, billing date, state and reference filters. A Licensing Manager can select a named owner-issued CNS reference when reviewing a reopening.

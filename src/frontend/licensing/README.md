@@ -114,6 +114,8 @@ is healthy.
 
 Operators with the **Registered shops reader** grant can select a shop by name, city and reference at `/registered-shops`. The picker accepts an empty search and paginates longer lists.
 
+Leave the picker open to see newly registered or renamed shops. It keeps the current name filter and refreshes the selected shop after reconnection.
+
 ## Selecting billing records
 
 In Manual payments and Billing documents, choose a billing account, then choose one of its orders. The list opens without a search term. An optional filter and **Load more** help with larger accounts. An account or order reference distinguishes otherwise identical choices. A queue link opens the same order directly.

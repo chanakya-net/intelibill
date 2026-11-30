@@ -404,6 +404,8 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 
 The private registered-shop receiver verifies the merchant registration purpose, canonical path and exact request digest. A transaction serializes each event, shop and reference, retains the receipt, and applies the newest full snapshot. Event or revision conflicts are quarantined. Registration readers require an explicit grant and a live provider session at lookup time. Other workflows can read labels only for their own eligible shops. Discovery creates no affiliation, consent, trial or paid access.
 
+When a newer shop snapshot changes the projection, the receiver advances the single-row `shop_directory_cursor` in that transaction. Its row lock orders committed revisions across writers. A duplicate, stale or quarantined snapshot leaves the cursor unchanged. Each subscribed provider WebSocket samples this cursor under the same live authority checks as a directory lookup every two seconds. The hub emits an empty change hint on connection and when the committed revision changes.
+
 ## Billing discovery and owner consent
 
 Account and order creation allocate stable references under database uniqueness constraints and retry a collision behind a savepoint. Provider lookups check live capabilities and workflow eligibility before matching names, references or canonical IDs. A batch descriptor read resolves at most 100 account/order pairs under the same scope. Lookup continuations bind the actor, session, purpose, parent account and filters. Verified payments and manual receipts freeze their PAY or MAN reference alongside the ACC, ORD and RCT references at issuance.
