@@ -14,15 +14,9 @@
       <p class="ib-error-banner" role="alert">{{ 'resolution.paymentReview.denied' | transloco }}</p>
     </section>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountInput.value)">
-      <div class="adm-lookup-bar">
-        <div class="adm-field">
-          <label for="review-account">{{ 'resolution.common.accountId' | transloco }}</label>
-          <input id="review-account" #accountInput [value]="account()" placeholder="00000000-0000-0000-0000-000000000000" required />
-        </div>
-        <button ibButton variant="primary" type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
-      </div>
-    </form>
+    <section class="ib-panel">
+      <adm-record-picker controlId="review-account" purpose="manual-payment" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+    </section>
 
     @if (errorText()) { <p role="alert" class="ib-error-banner">{{ errorText() }}</p> }
     @if (reauthenticate()) {
@@ -85,7 +79,8 @@
           <p class="adm-pill adm-pill--warn" data-testid="review-classification">{{ label(view.case.classification) }}</p>
         </div>
         <dl>
-          <dt>Accepted order</dt><dd>{{ view.case.orderId }} · {{ view.order.planName }} · {{ view.order.period }}</dd>
+          <dt>Accepted order</dt><dd>{{ view.order.planName }} · {{ view.order.period }}
+            <details><summary>{{ 'recordPicker.details' | transloco }}</summary><code>{{ view.case.orderId }}</code></details></dd>
           <dt>Expected amount</dt><dd>{{ money(view.case.expectedAmountPaise, view.case.expectedCurrency) }}</dd>
           <dt>Observed amount</dt><dd>{{ money(view.case.observedAmountPaise, view.case.observedCurrency) }}</dd>
           <dt>Expected receiving account</dt><dd>{{ view.expectedReceivingAccount }} · {{ view.expectedEnvironment }} · {{ view.expectedConfigurationVersion }}</dd>
@@ -104,7 +99,7 @@
           @if (view.case.attemptId; as attempt) { <dt>Original attempt</dt><dd>{{ attempt }}</dd> }
           @if (view.case.manualReceiptId; as receipt) {
             <dt>Original manual receipt</dt>
-            <dd><a routerLink="/payments" [queryParams]="{ account: account(), order: view.case.orderId }">{{ receipt }}</a></dd>
+            <dd><a routerLink="/payments" [queryParams]="{ account: account(), order: view.case.orderId }">{{ view.order.planName }} · {{ instant(view.case.observedAt) }}</a></dd>
           }
         </dl>
         <div class="adm-subcard">

@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -334,7 +335,7 @@ test('ProviderPreviewUsesLiveCapabilityAndShowsScheduledState', async ({ browser
     const supportReply = page.waitForResponse(
       (r) => r.url().includes(`/api/admin/accounts/${cfg.accountA}/notifications`) && r.request().method() === 'GET',
     );
-    await page.getByLabel('Billing account ID').fill(cfg.accountA);
+    await chooseRecord(page.locator('#status-account'), cfg.accountA);
     await page.getByRole('button', { name: 'Read access status' }).click();
     const supportBody = await (await supportReply).text();
     expect(supportBody).not.toContain('12000');

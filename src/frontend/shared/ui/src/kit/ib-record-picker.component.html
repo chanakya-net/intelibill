@@ -1,0 +1,28 @@
+<div class="ib-field" (keydown.escape)="dismiss($event)">
+  <button #trigger type="button" class="ib-select" [attr.id]="controlId()" [attr.data-testid]="controlId()" [value]="value() ?? ''" [disabled]="disabled()"
+    [attr.aria-expanded]="open()" (click)="toggle()">
+    {{ selection()?.label || valueLabel() || labels().choose }}
+  </button>
+  @if (open()) {
+    <div class="ib-field" [attr.aria-busy]="pending()">
+      <input #filterBox type="search" class="ib-input" [attr.aria-label]="labels().filter" [placeholder]="labels().filter"
+        maxlength="100" autocomplete="off" [value]="query()" (input)="filter(filterBox.value)" />
+      @for (item of rows(); track item.id) {
+        <button type="button" class="ib-button" [attr.data-record-id]="item.id" [attr.aria-pressed]="value() === item.id" (click)="select(item)">
+          {{ item.label }}
+        </button>
+      } @empty {
+        @if (!pending() && !failed()) { <p role="status">{{ labels().empty }}</p> }
+      }
+      @if (pending()) { <span role="status" class="ib-spinner" [attr.aria-label]="labels().filter"></span> }
+      @if (failed()) {
+        <button type="button" class="ib-button" (click)="fetch()">{{ labels().retry }}</button>
+      } @else if (after()) {
+        <button type="button" class="ib-button" [disabled]="pending()" (click)="fetch()">{{ labels().more }}</button>
+      }
+      @if (clearable() && value()) {
+        <button type="button" class="ib-button" (click)="select(null)">{{ labels().clear }}</button>
+      }
+    </div>
+  }
+</div>

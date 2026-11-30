@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -55,6 +56,7 @@ for (const width of [1440, 390]) {
     };
     try {
       await serveFixtures(page, fixture, width);
+      await serveChoices(page, [refundAttention.accountId], [], true);
       await page.goto(server.origin + '/');
       await openAttentionViaKeyboard(page, server.origin, width);
 
@@ -90,7 +92,7 @@ for (const width of [1440, 390]) {
       // Filter by kind and account.
       await page.getByTestId('attention-kind-RefundAttention').click();
       await expect(page.getByTestId('attention-row')).toHaveCount(1);
-      await page.getByLabel('Account (optional)').fill(refundAttention.accountId);
+      await selectFixture(page.getByLabel('Account (optional)'), refundAttention.accountId);
       await page.getByTestId('attention-apply').click();
       await expect(page.getByTestId('attention-row')).toHaveCount(1);
       expect(fixture.pages.at(-1)!.url.searchParams.get('accountId')).toBe(refundAttention.accountId);

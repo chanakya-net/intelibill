@@ -16,6 +16,7 @@ import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { map, Subscription } from 'rxjs';
 import { CapacityChangePreviewComponent } from '../changes/capacity-change-preview.component';
 import { CapacityReductionPreviewComponent } from '../changes/capacity-reduction-preview.component';
+import { OwnerReopeningComponent } from '../closure/owner-reopening.component';
 import { AccountClosureComponent } from '../closure/account-closure.component';
 import { ClosureConfirmationComponent } from '../closure/closure-confirmation.component';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -68,6 +69,7 @@ type TradingAuthorityView =
     SubscriptionCancellationWithdrawalComponent,
     ClosureConfirmationComponent,
     AccountClosureComponent,
+    OwnerReopeningComponent,
     CapacityChangePreviewComponent,
     CapacityReductionPreviewComponent,
     ZonedInstantComponent,

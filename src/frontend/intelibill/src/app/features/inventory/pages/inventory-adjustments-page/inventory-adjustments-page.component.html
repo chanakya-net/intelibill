@@ -225,10 +225,10 @@
                             <span>{{ 'inventory.voidedAt' | transloco }}: {{ adjustment.voidedAt | date: 'medium' }}</span>
                             <span>{{ 'inventory.voidedBy' | transloco }}: {{ adjustment.voidedByDisplayName || '-' }}</span>
                             <span>{{ 'inventory.voidReason' | transloco }}: {{ adjustment.voidReason || '-' }}</span>
-                            <span>
+                            <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span>
                               {{ 'inventory.reversalStockTransactionId' | transloco }}:
                               {{ adjustment.reversalStockTransactionId || '-' }}
-                            </span>
+                            </span></details>
                           </div>
                         } @else {
                           <span class="muted">-</span>
@@ -315,10 +315,10 @@
                       <span>{{ 'inventory.voidedAt' | transloco }}: {{ adjustment.voidedAt | date: 'medium' }}</span>
                       <span>{{ 'inventory.voidedBy' | transloco }}: {{ adjustment.voidedByDisplayName || '-' }}</span>
                       <span>{{ 'inventory.voidReason' | transloco }}: {{ adjustment.voidReason || '-' }}</span>
-                      <span>
+                      <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span>
                         {{ 'inventory.reversalStockTransactionId' | transloco }}:
                         {{ adjustment.reversalStockTransactionId || '-' }}
-                      </span>
+                      </span></details>
                     </div>
                   }
                 </article>

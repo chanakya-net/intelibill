@@ -1,3 +1,5 @@
+import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
+import { chooseAdminRecord } from '../../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -58,7 +60,7 @@ function setup(options: {
     nextCursor: null,
   })));
 
-  TestBed.configureTestingModule({
+  TestBed.configureTestingModule({ imports: [adminTestI18n()],
     providers: [
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap } },
@@ -125,9 +127,7 @@ describe('admin refund intake page', () => {
 
     const searched = setup({ initialAccount: null, items: [row] });
     await searched.settle();
-    const input = searched.page.querySelector('[data-testid="refund-intake-account"]') as HTMLInputElement;
-    input.value = `  ${mixedCaseAccount}  `;
-    (searched.page.querySelector('[data-testid="refund-intake-search"]') as HTMLButtonElement).click();
+    chooseAdminRecord(searched.page, 'refund-intake-account', mixedCaseAccount);
     await searched.settle();
 
     expect(searched.navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { account } }));
@@ -206,7 +206,7 @@ describe('admin refund intake page', () => {
 
 describe('RefundIntakeApi canonical GUID validation', () => {
   it('accepts lowercase server responses for mixed-case account IDs and rejects cross-account payloads', async () => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [provideHttpClient(), provideHttpClientTesting()] });
     const api = TestBed.inject(RefundIntakeApi);
     const http = TestBed.inject(HttpTestingController);
 

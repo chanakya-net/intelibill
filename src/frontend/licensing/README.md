@@ -113,3 +113,9 @@ is healthy.
 ## Shop registration directory
 
 Operators with the **Registered shops reader** grant can select a shop by name, city and reference at `/registered-shops`. The picker accepts an empty search and paginates longer lists.
+
+## Selecting billing records
+
+In Manual payments and Billing documents, choose a billing account, then choose one of its orders. The list opens without a search term. An optional filter and **Load more** help with larger accounts. An account or order reference distinguishes otherwise identical choices. A queue link opens the same order directly.
+
+The account-status, restriction, grant, refund and reporting pages use choices scoped to their own permission. For reopening, the shop owner requests reopening from the shop’s subscription status in Intelibill. A Licensing Manager selects that named consent during review.

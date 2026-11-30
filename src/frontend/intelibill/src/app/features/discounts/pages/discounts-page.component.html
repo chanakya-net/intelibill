@@ -195,7 +195,11 @@
                         data-testid="discounts-link-replaces"
                         (click)="onNavigateRule(rule.replacesRuleId)"
                       >
-                        {{ rule.replacesRuleId }}
+                        @if (linkedRules().get(rule.replacesRuleId); as linked) {
+                          {{ linked.name }} · {{ formatDate(linked.createdAt) }}
+                        } @else {
+                          {{ 'recordReferences.previous' | transloco }}
+                        }
                       </button>
                     } @else {
                       <span class="detail-hint">-</span>
@@ -213,7 +217,11 @@
                         data-testid="discounts-link-replacedBy"
                         (click)="onNavigateRule(rule.replacedByRuleId)"
                       >
-                        {{ rule.replacedByRuleId }}
+                        @if (linkedRules().get(rule.replacedByRuleId); as linked) {
+                          {{ linked.name }} · {{ formatDate(linked.createdAt) }}
+                        } @else {
+                          {{ 'recordReferences.following' | transloco }}
+                        }
                       </button>
                     } @else {
                       <span class="detail-hint">-</span>

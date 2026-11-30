@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "సాంకేతిక సూచనలు",
+    "consent": "మళ్లీ తెరవడానికి యజమాని సమ్మతి",
+    "request": "మళ్లీ తెరవమని అభ్యర్థించండి",
+    "previous": "మునుపటి సంస్కరణ",
+    "following": "తదుపరి సంస్కరణ"
+  },
   "shopRegistration": {
     "Pending": "నమోదు పెండింగ్‌లో ఉంది",
     "Acknowledged": "నమోదు నిర్ధారించబడింది"

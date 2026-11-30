@@ -105,12 +105,14 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         var auth = fixture.Hosts.Fixture.Clock;
         var normalFixtureTime = auth.Now;
         auth.Now = normalFixtureTime.AddMinutes(-5);
+        RefundApprovalTests.SetCredentialTime(fixture.Hosts.LicensingOwner, auth.Now);
         async Task SignalAsync(string marker) => await File.WriteAllTextAsync(Path.Combine(temporary, marker),
             auth.Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ct);
 
         await SignalAsync("clock-initial");
         if (!await AwaitMarkerAsync(process, temporary, "age", ct)) return;
         auth.Now = normalFixtureTime;
+        RefundApprovalTests.SetCredentialTime(fixture.Hosts.LicensingOwner, auth.Now);
         await SignalAsync("clock-aged");
         if (!await AwaitMarkerAsync(process, temporary, "applying", ct)) return;
         await fixture.Delivery.DrainAsync(source: true);

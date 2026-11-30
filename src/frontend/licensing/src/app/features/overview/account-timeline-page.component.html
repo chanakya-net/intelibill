@@ -84,11 +84,13 @@
                 <dd data-testid="access-evidence"><code>{{ label(access.evidenceState) }}</code></dd>
                 @if (access.revision; as revision) {
                   <dt>{{ 'reporting.revision' | transloco }}</dt>
-                  <dd data-testid="access-revision"><code>{{ label(revision.source) }} {{ revision.termId }}</code>
+                  <dd data-testid="access-revision">
+                    {{ label(revision.source) }}
+                    <details><summary>{{ 'recordPicker.details' | transloco }}</summary><code>{{ label(revision.source) }} {{ revision.termId }}</code>
                     @for (decision of revision.decisions; track decision.id) {
                       · {{ label(decision.source) }} <code>{{ decision.id }} v{{ decision.revision }}</code>
                     }
-                    @if (revision.cancellationRevision) { · <code>v{{ revision.cancellationRevision }}</code> }</dd>
+                    @if (revision.cancellationRevision) { · <code>v{{ revision.cancellationRevision }}</code> }</details></dd>
                 }
                 @if (access.commercial; as commercial) {
                   <dt>{{ 'reporting.price' | transloco }}</dt>
@@ -195,7 +197,7 @@
         @for (row of items(); track row.sourceId + row.kind) {
           <li class="timeline-row" data-testid="timeline-row" [attr.data-kind]="row.kind" [attr.data-source-id]="row.sourceId">
             <span class="timeline-row__kind"><code>{{ label(row.family) }} · {{ label(row.kind) }}</code></span>
-            <code>{{ row.sourceId }}</code>
+            <details><summary>{{ 'recordPicker.details' | transloco }}</summary><code>{{ row.sourceId }}</code></details>
             <span>{{ 'reporting.recordedAt' | transloco }}: <time [attr.datetime]="row.recordedAt">{{ utc(row.recordedAt) }}</time></span>
             @if (row.effectiveAt) { <span>{{ 'reporting.effectiveAt' | transloco }}: {{ utc(row.effectiveAt) }}</span> }
             @if (row.endsAt) { <span data-testid="timeline-ends">{{ 'reporting.endsAt' | transloco }}: {{ utc(row.endsAt) }}</span> }

@@ -21,7 +21,6 @@
         <p class="close-print__eyebrow">{{ 'tills.frozenReference' | transloco }}</p>
         <h1>{{ c.tillName }}</h1>
         <p class="close-print__meta">{{ c.cashierName }} · {{ c.businessDate }}</p>
-        <code class="close-print__id">{{ c.id }}</code>
       </header>
 
       @if (c.isOverdue) {
@@ -31,10 +30,6 @@
       <dl class="close-print__dl">
         <dt>{{ 'tills.closed' | transloco }}</dt>
         <dd>{{ c.closedAt | date: 'medium' }}</dd>
-        <dt>{{ 'tills.cashierId' | transloco }}</dt>
-        <dd class="close-print__mono">{{ c.cashierId }}</dd>
-        <dt>{{ 'tills.closedBy' | transloco }}</dt>
-        <dd class="close-print__mono">{{ c.closedBy }}</dd>
         <dt>{{ 'tills.boundary' | transloco }}</dt>
         <dd class="ib-num">#{{ c.lastMovementSequence }} · {{ c.totals.movementCount }}</dd>
         <dt>{{ 'tills.openingFloat' | transloco }}</dt>
@@ -46,6 +41,16 @@
         <dt>{{ 'tills.variance' | transloco }}</dt>
         <dd class="ib-num">{{ c.variance | currency: 'INR' }}</dd>
       </dl>
+      <details>
+        <summary>{{ 'recordReferences.details' | transloco }}</summary>
+        <code class="close-print__id">{{ c.id }}</code>
+        <dl>
+        <dt>{{ 'tills.cashierId' | transloco }}</dt>
+        <dd class="close-print__mono">{{ c.cashierId }}</dd>
+        <dt>{{ 'tills.closedBy' | transloco }}</dt>
+        <dd class="close-print__mono">{{ c.closedBy }}</dd>
+        </dl>
+      </details>
 
       <div class="close-print__block">
         <h2>{{ 'tills.recordedTotals' | transloco }}</h2>
@@ -82,8 +87,9 @@
         @if (s.review; as r) {
           <p>
             {{ 'tills.reviewed' | transloco }}: {{ r.reviewedAt | date: 'medium' }} ·
-            {{ r.reviewedBy }} · {{ r.reason }}
+            {{ r.reason }}
           </p>
+          <details><summary>{{ 'recordReferences.details' | transloco }}</summary><code>{{ r.reviewedBy }}</code></details>
         }
       </div>
 
@@ -104,7 +110,10 @@
               }}
             </p>
             <p>{{ late.managerReason }} · {{ late.evidenceReason }}</p>
-            <code>{{ late.saleId }} · {{ late.caseId }}</code>
+            <details>
+              <summary>{{ 'recordReferences.details' | transloco }}</summary>
+              <code>{{ late.saleId }} · {{ late.caseId }}</code>
+            </details>
           </section>
         }
       </div>

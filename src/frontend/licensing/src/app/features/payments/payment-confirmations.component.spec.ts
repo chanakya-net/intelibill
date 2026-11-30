@@ -1,3 +1,4 @@
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,12 +10,12 @@ afterEach(() => TestBed.resetTestingModule());
 
 describe('provider confirmation scope', () => {
   it('loads every page and retains the oldest download link', async () => {
-    const rows = Array.from({ length: 51 }, (_, i) => ({ confirmationId: `receipt-${i}`, source: 'Manual' }));
+    const rows = Array.from({ length: 51 }, (_, i) => ({ confirmationId: `receipt-${i}`, reference: `RCT-TEST-${i}`, source: 'Manual' }));
     const list = vi.fn(async (_scope: unknown, _session: string, after?: string) => {
       const start = after ? rows.findIndex(row => row.confirmationId === after) + 1 : 0;
       return rows.slice(start, start + 25);
     });
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       { provide: AdminSessionService, useValue: { adminId: signal('admin'), sessionId: signal('session'), capabilities: signal(['billing']) } },
       { provide: ManualPaymentApi, useValue: { confirmations: list } },
     ] });
@@ -30,7 +31,7 @@ describe('provider confirmation scope', () => {
     expect(fixture.nativeElement.querySelectorAll('[data-testid="admin-confirmation-download"]')).toHaveLength(51);
     expect(list.mock.calls.map(call => call[2])).toEqual([undefined, 'receipt-24', 'receipt-49']);
     expect(fixture.nativeElement.querySelector('[data-testid="admin-confirmation-more"]')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('receipt-0');
+    expect(fixture.nativeElement.textContent).toContain('RCT-TEST-0');
   });
 
   it('uses the live admin session and discards an attachment after it changes', async () => {
@@ -39,7 +40,7 @@ describe('provider confirmation scope', () => {
     const document = vi.fn(() => new Promise<Blob>(resolve => { complete = resolve; }));
     const list = vi.fn(async () => [{ confirmationId: 'receipt', source: 'Manual' }]);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    TestBed.configureTestingModule({ providers: [
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
       { provide: AdminSessionService, useValue: { adminId: signal('admin'), sessionId: session, capabilities: signal(['billing']) } },
       { provide: ManualPaymentApi, useValue: { confirmations: list, confirmationDocument: document } },
     ] });

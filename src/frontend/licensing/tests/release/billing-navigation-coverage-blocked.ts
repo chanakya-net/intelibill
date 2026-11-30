@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { type Page, expect } from '@playwright/test';
 
 type Dictionary = Record<string, Record<string, unknown>>;
@@ -200,6 +201,7 @@ export async function verifyBlockedCoveragePagesAt320px(
 ) {
   await page.setViewportSize({ width: 320, height: 900 });
   const fx = await serveBlockedCoverageFixtures(page);
+  await serveChoices(page, [fx.accountId]);
   await page.goto(`${origin}/`);
   await page.getByTestId('console-language').selectOption(locale);
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
@@ -209,7 +211,7 @@ export async function verifyBlockedCoveragePagesAt320px(
   await page.getByRole('navigation', { name: dictText(dict, 'console.shell.sections') })
     .getByRole('link', { name: dictText(dict, 'console.nav.accounts') }).click();
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.locator('#status-account').fill(fx.accountId);
+  await selectFixture(page.locator('#status-account'), fx.accountId);
   await page.getByRole('button', { name: dictText(dict, 'resolution.account.readStatus') }).click();
 
   const excLink = page.getByTestId('provider-coverage-exceptions-link');
@@ -247,7 +249,7 @@ export async function verifyBlockedCoveragePagesAt320px(
   // Navigate back to /accounts and open the sibling coverage-transfers destination with OutstandingPermit.
   await page.goBack();
   await expect(page).toHaveURL(/\/accounts$/);
-  await page.locator('#status-account').fill(fx.accountId);
+  await selectFixture(page.locator('#status-account'), fx.accountId);
   await page.getByRole('button', { name: dictText(dict, 'resolution.account.readStatus') }).click();
   const transferLink = page.getByTestId('provider-coverage-transfers-link');
   await expect(transferLink).toHaveText(dictText(dict, 'resolution.coverageTransfers.title'));

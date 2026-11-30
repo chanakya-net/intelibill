@@ -14,13 +14,17 @@
   } @else if (!allowed()) {
     <p class="ib-error-banner" role="alert">{{ 'resolution.common.billingRequired' | transloco }}</p>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountId.value, orderId.value)">
-      <div class="adm-grid-2">
-        <label>{{ 'resolution.common.accountId' | transloco }} <input #accountId required [value]="account()"></label>
-        <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
-      </div>
-      <div class="adm-actions"><button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button></div>
-    </form>
+    <section class="ib-panel adm-grid-2">
+      <adm-record-picker controlId="billing-account-choice" purpose="documents" [value]="account()" [disabled]="busy()"
+        (picked)="selectAccount($event?.id ?? '')" />
+      <adm-record-picker controlId="billing-order-choice" purpose="documents" kind="orders" [parent]="account()" [value]="order()" [disabled]="busy()"
+        (picked)="search(account(), $event?.id ?? '')" />
+      @if (account() && order() && errorText()) {
+        <button type="button" ibButton variant="secondary" [disabled]="busy()" (click)="search(account(), order())">
+          {{ 'resolution.common.loadOrder' | transloco }}
+        </button>
+      }
+    </section>
 
     @if (errorText()) {
       <p role="alert" class="ib-error-banner">{{ errorText() }}</p>

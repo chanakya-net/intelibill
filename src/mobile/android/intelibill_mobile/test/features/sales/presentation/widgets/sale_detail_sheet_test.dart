@@ -238,10 +238,30 @@ void main() {
     expect(find.text('Redemptions'), findsOneWidget);
     expect(find.text('Warnings'), findsOneWidget);
     expect(find.text('Notebook'), findsOneWidget);
-    expect(find.textContaining('1.0 returned of item-1'), findsOneWidget);
+    expect(find.textContaining('1.0 returned of Notebook'), findsOneWidget);
     expect(find.text('Low stock detected'), findsOneWidget);
     expect(find.text('INV-2026-001'), findsOneWidget);
   });
+
+  testWidgets(
+    'identifies an unavailable original line by its return number and position',
+    (tester) async {
+      final detail = _saleDetail(items: const []);
+      when(() => getSaleDetail(any())).thenAnswer((_) async => detail);
+      await tester.pumpWidget(
+        _buildApp(
+          getSaleDetail: getSaleDetail,
+          voidSaleReturn: voidSaleReturn,
+          role: 'Owner',
+          detail: detail,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('RET-001 · #1'), findsOneWidget);
+      expect(find.textContaining('returned of item-1'), findsNothing);
+    },
+  );
 
   testWidgets('shows receipt action on sale detail', (tester) async {
     final detail = _saleDetail();

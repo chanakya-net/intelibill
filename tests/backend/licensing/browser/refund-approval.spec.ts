@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -102,7 +103,7 @@ async function recoverInSecondTab(context: BrowserContext, key: string, saved: R
   const second = await context.newPage();
   await second.goto(admin);
   await second.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await second.getByTestId('refund-intake-account').fill(account);
+  await chooseRecord(second.getByTestId('refund-intake-account'), account);
   await second.getByTestId('refund-intake-search').click();
   await second.locator(`[data-refund-id="${request}"]`).getByTestId('refund-intake-view').click();
   await expect(second.getByTestId('refund-approval-operation')).toHaveText(key);
@@ -149,7 +150,7 @@ test('@approve finance previews, approves, loses the response and recovers the a
   await operator.goto(admin + '/auth/sign-in');
   await submitSignIn(operator, secrets);
   await operator.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await operator.getByTestId('refund-intake-account').fill(account);
+  await chooseRecord(operator.getByTestId('refund-intake-account'), account);
   await operator.getByTestId('refund-intake-search').click();
   const row = operator.locator(`[data-testid="refund-intake-row"][data-refund-id="${request}"]`);
   await expect(row.getByTestId('refund-intake-status')).toHaveText('Requested');

@@ -198,3 +198,5 @@ src/mobile/android/intelibill_mobile/
 - [`AGENTS.md`](../../../../../AGENTS.md) — repository-wide build commands and conventions
 - [Merchant backend architecture](../../../../backend/intelibill/architecture_doc/architecture.md) — the API this app calls
 - [Merchant web architecture](../../../../frontend/intelibill/architecture_doc/architecture.md)
+
+Sale detail matches a return line to its recorded sale line by `saleItemId` within the loaded sale. The historical return number and position identify a line whose name is unavailable.

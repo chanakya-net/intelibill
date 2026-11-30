@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { PaymentConfirmationsComponent } from './payment-confirmations.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -25,7 +26,7 @@ interface Invocation {
 
 @Component({
   selector: 'adm-manual-payment-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
   templateUrl: './manual-payment-page.component.html',
   styleUrls: ['../form-page.css', './manual-payment-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,8 +80,13 @@ export class ManualPaymentPageComponent {
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
-  protected search(event: Event, account: string, order: string) {
-    event.preventDefault();
+  protected selectAccount(account: string): void {
+    if (account !== this.account()) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { account } });
+    }
+  }
+
+  protected search(account: string, order: string) {
     if (!identifier.test(account.trim()) || !identifier.test(order.trim())) {
       this.error.set('resolution.payments.errors.idsInvalid');
       return;

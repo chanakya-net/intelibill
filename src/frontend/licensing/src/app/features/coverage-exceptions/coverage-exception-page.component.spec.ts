@@ -1,3 +1,4 @@
+import { chooseAdminRecord, emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -93,7 +94,7 @@ function mount(capabilities: string[] = ['licensing-manager'], drafts = new Memo
   TestBed.configureTestingModule({
     imports: [adminTestI18n(), CoverageExceptionPageComponent],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      emptyAdminLookups, provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: CoverageExceptionDrafts, useValue: drafts },
       { provide: AdminSessionService, useValue: { adminId: signal(adminId), sessionId: signal('sess-1'), capabilities: signal(capabilities) } },
       { provide: ActivatedRoute, useValue: { paramMap: paramMap.asObservable(), queryParamMap: queryParamMap.asObservable(),
@@ -113,6 +114,22 @@ describe('CoverageExceptionPageComponent', () => {
   it('denies non-Licensing-Manager operators without loading requests', () => {
     const { fixture, http } = mount(['support']);
     expect(fixture.nativeElement.querySelector('[data-testid="exception-denied"]')).not.toBeNull();
+    http.verify();
+  });
+
+  it('invalidates the first account and its outstanding preview immediately when a new account is picked', async () => {
+    const { fixture, http } = mount();
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush(sampleList);
+    await flush(fixture);
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf' });
+    await flush(fixture);
+    const preview = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/preview'));
+    chooseAdminRecord(fixture.nativeElement, 'exception-account', '77777777-7777-4777-8777-777777777777');
+    fixture.detectChanges();
+    preview.flush(samplePreview);
+    await flush(fixture);
+    expect(fixture.nativeElement.querySelector('[data-testid="exception-preview"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="exception-approve"]')).toBeNull();
     http.verify();
   });
 

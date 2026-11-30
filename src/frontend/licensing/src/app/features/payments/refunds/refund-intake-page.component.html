@@ -19,16 +19,9 @@
       </p>
     </section>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountInput.value)">
-      <div class="adm-lookup-bar">
-        <div class="adm-field">
-          <label for="refund-intake-account">Billing account ID</label>
-          <input id="refund-intake-account" data-testid="refund-intake-account" #accountInput [value]="account()"
-            placeholder="00000000-0000-0000-0000-000000000000" required />
-        </div>
-        <button ibButton variant="primary" type="submit" data-testid="refund-intake-search">Load refund requests</button>
-      </div>
-    </form>
+    <section class="ib-panel">
+      <adm-record-picker controlId="refund-intake-account" purpose="refund" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+    </section>
 
     @if (error()) {
       <p role="alert" class="ib-error-banner" data-testid="refund-intake-error">{{ error() }}</p>
@@ -74,17 +67,27 @@
                   <dt>Access decision</dt>
                   <dd data-testid="refund-intake-access">{{ accessLabel(item.accessDisposition) }}</dd>
                 }
-                <dt>Request ID</dt><dd>{{ item.refundRequestId }}</dd>
-                <dt>Order</dt><dd>{{ item.orderId }}</dd>
-                <dt>Payment confirmation</dt><dd>{{ item.confirmationId }}</dd>
+                @if (item.reference) { <dt>Refund reference</dt><dd>{{ item.reference }}</dd> }
+                @if (item.confirmationReference) { <dt>Payment confirmation</dt><dd>{{ item.confirmationReference }}</dd> }
+                @if (descriptor(item); as current) {
+                  <dt>Order</dt><dd>{{ current.orderName }} · {{ current.orderReference }}</dd>
+                  <dt>Billing account</dt><dd>{{ current.accountName }} · {{ current.accountReference }}</dd>
+                }
                 <dt>Payment source</dt><dd>{{ item.paymentSource }}</dd>
-                <dt>Requested by actor</dt><dd data-testid="refund-intake-actor">{{ item.actorId }}</dd>
                 <dt>Reason</dt><dd data-testid="refund-intake-reason">{{ item.reason }}</dd>
                 <dt>Frozen provider pin</dt>
                 <dd data-testid="refund-intake-provider">
                   {{ item.providerId }} · {{ item.providerAccountId }} · {{ item.environment }} · {{ item.configurationVersion }}
                 </dd>
               </dl>
+              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
+                <dl>
+                <dt>Request ID</dt><dd>{{ item.refundRequestId }}</dd>
+                <dt>Order</dt><dd>{{ item.orderId }}</dd>
+                <dt>Payment confirmation</dt><dd>{{ item.confirmationId }}</dd>
+                  <dt>Requested by actor</dt><dd data-testid="refund-intake-actor">{{ item.actorId }}</dd>
+                </dl>
+              </details>
               @if (item.status === 'Requested') {
                 <div class="adm-actions">
                   <a ibButton variant="primary" size="sm" data-testid="refund-intake-approve"

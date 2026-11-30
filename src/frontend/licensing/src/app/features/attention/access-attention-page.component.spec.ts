@@ -366,7 +366,7 @@ async function setupAccountStatus(
       { provide: SESSION_PORT, useValue: { state, capabilities: signal(grants) } },
       { provide: AccountStatusApi, useValue: { read: readStatus, closures: () => of([]) } },
       { provide: AccessAttentionApi, useValue: { readItem } },
-      { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
+      { provide: AdminSessionService, useValue: { capabilities: signal(grants), adminId: signal('admin-1'), sessionId: signal('session-1') } },
       { provide: ComplimentaryGrantApi, useValue: {} },
       { provide: DevicePermitApi, useValue: { read: () => NEVER } },
       { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },

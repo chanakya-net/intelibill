@@ -27,18 +27,8 @@
         <span>{{ t('account') }}</span>
         <ib-kbd [keys]="['/']" />
       </label>
-      <input
-        #accountField
-        id="attention-account"
-        type="text"
-        inputmode="text"
-        autocomplete="off"
-        data-testid="attention-account"
-        [value]="accountInput()"
-        (input)="onAccountInput($event)"
-        [attr.aria-describedby]="'attention-account-hint'"
-      />
-      <small id="attention-account-hint">{{ t('accountHint') }}</small>
+      <adm-record-picker #accountField controlId="attention-account" purpose="finance-attention" [clearable]="true"
+            [value]="accountInput()" (picked)="accountInput.set($event?.id ?? '')" />
     </div>
 
     <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
@@ -211,6 +201,11 @@
             </div>
 
             <div class="attention-row__ids">
+              @if (descriptor(item); as current) {
+                <span>{{ current.accountName }} · {{ current.accountReference }}</span>
+                @if (current.orderReference) { <span> · {{ current.orderName }} · {{ current.orderReference }}</span> }
+              }
+              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
               <span>{{ t('accountLabel') }} <code data-testid="attention-row-account">{{ item.accountId }}</code></span>
               <span>
                 {{ t('orderLabel') }}
@@ -231,6 +226,8 @@
                   <code data-testid="attention-row-attempt">{{ item.attemptId }}</code>
                 </span>
               }
+
+              </details>
             </div>
           </li>
         } @empty {

@@ -1,3 +1,4 @@
+import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -142,7 +143,7 @@ export async function open(
       }),
     ],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      emptyAdminLookups, provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: AdminSessionService, useValue: sessionStub },
     ],

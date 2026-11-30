@@ -97,7 +97,8 @@ export function accessDispositionLabel(disposition: RefundOutcome['accessDisposi
 }
 
 export interface RefundIntakeItem extends RefundOutcome {
-  readonly refundReference?: string | null;
+  readonly confirmationReference?: string | null;
+  readonly reference?: string | null;
   readonly observationReason?: string | null;
   readonly lastCheckedAt?: string | null;
   readonly refundRequestId: string;
@@ -163,7 +164,8 @@ function isValidItem(value: unknown, account: string): value is RefundIntakeItem
     r['paymentAmountPaise'] > 0 &&
     typeof r['amountPaise'] === 'number' && Number.isSafeInteger(r['amountPaise']) &&
     r['amountPaise'] > 0 && r['amountPaise'] <= (r['paymentAmountPaise'] as number) &&
-    (r['refundReference'] == null || typeof r['refundReference'] === 'string' && r['refundReference'].length <= 120) &&
+    (r['reference'] == null || typeof r['reference'] === 'string' && r['reference'].length <= 120) &&
+    (r['confirmationReference'] == null || typeof r['confirmationReference'] === 'string' && r['confirmationReference'].length <= 120) &&
     (r['observationReason'] == null || typeof r['observationReason'] === 'string' && r['observationReason'].length <= 80) &&
     (r['lastCheckedAt'] == null || typeof r['lastCheckedAt'] === 'string' && Number.isFinite(Date.parse(r['lastCheckedAt']))) &&
     validRefundOutcome(r) && r['currency'] === 'INR' &&

@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -21,7 +22,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Component({
   selector: 'adm-suspension-page',
-  imports: [ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, TranslocoPipe],
+  imports: [AdminRecordPickerComponent, ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, TranslocoPipe],
   templateUrl: './suspension-page.component.html',
   styleUrls: ['../form-page.css', './suspension-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +80,7 @@ export class SuspensionPageComponent {
       control.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => this.impact.set(null));
     }
     controls.accountId.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
+      controls.shopId.setValue('');
       this.form.patchValue({ shopId: '', customerExplanation: '', internalReason: '', reviewReference: '' });
       this.clearResults();
     });

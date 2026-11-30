@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -95,7 +96,7 @@ test('member requests refund without changing access and billing operator sees i
   const operator = await adminContext.newPage();
   await signInAdmin(operator);
   await operator.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await operator.getByTestId('refund-intake-account').fill(account);
+  await chooseRecord(operator.getByTestId('refund-intake-account'), account);
   const intakeResponse = operator.waitForResponse(
     r => r.request().method() === 'GET' && r.url().includes(`/api/admin/accounts/${account}/refund-requests`),
   );

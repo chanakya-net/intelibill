@@ -18,6 +18,7 @@ export interface ReopeningImpact {
   readonly impactDigest: string;
   readonly coverage: TermStatus | null;
   readonly coverageAdequate: boolean;
+  readonly ownerConsents: readonly { readonly reference: string; readonly displayName: string; readonly consentedAt: string }[];
   readonly otherActiveClosures: number;
   readonly survivingSuspension: { readonly mode: string; readonly effectiveAt: string | null } | null;
 }
@@ -28,8 +29,6 @@ export interface ReopeningCommand {
   readonly impactDigest: string;
   readonly reason: string;
   readonly ownerConsentReference: string;
-  readonly ownerConsentUserId: string;
-  readonly ownerConsentAt: string;
   readonly ownerConsentEvidence: string;
   readonly ownerConsentConfirmed: boolean;
 }

@@ -120,3 +120,7 @@ CI: `.github/workflows/deploy.yml` lists `src/frontend/shared/**` among its trig
 
 - [README](../README.md)
 - [Merchant web architecture](../../intelibill/architecture_doc/architecture.md) — § Shared Styles describes the merchant UI kit delivery.
+
+## Record picker
+
+Opening the control loads the first page with an empty query. Changing the query cancels the previous read. Continuations preserve earlier options and deduplicate by ID. The consumer supplies its authorization and parent scope. A scope change closes the picker and discards the cached label and rows. Enabling exact-value resolution lets a route populated with an ID obtain its authorized label through the same lookup. The component retains state in memory for its lifetime.

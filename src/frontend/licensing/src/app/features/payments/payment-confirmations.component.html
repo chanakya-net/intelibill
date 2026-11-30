@@ -22,7 +22,10 @@
     <div class="confirmation-list">
       @for (row of rows(); track row.confirmationId) {
         <div class="confirmation-row">
-          <small>{{ row.source }} · <code>{{ row.confirmationId }}</code></small>
+          <small>
+            {{ row.source }} @if (row.reference) { · {{ row.reference }} }
+            @if (row.currency) { · {{ amount(row) }} } @if (row.issuedAt) { · {{ issued(row.issuedAt) }} }
+          </small>
           <button
             ibButton
             variant="secondary"

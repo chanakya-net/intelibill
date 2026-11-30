@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -31,7 +32,7 @@ async function signIn(page: Page, role: string) {
 async function openPreview(page: Page) {
   await page.goto(origin + '/accounts');
   const read = page.waitForResponse(r => r.url().endsWith(path));
-  await page.getByLabel('Billing account ID').fill(fixture.account);
+  await chooseRecord(page.locator('#status-account'), fixture.account);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const response = await read;
   expect(response.status()).toBe(200);

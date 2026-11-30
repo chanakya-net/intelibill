@@ -34,18 +34,11 @@
       <div class="adm-lookup-bar">
         <div class="adm-field">
           <label class="status-label-row" for="status-account">
-            <span>{{ 'resolution.common.accountId' | transloco }}</span>
+            <span>{{ 'recordPicker.billing-accounts' | transloco }}</span>
             <ib-kbd [keys]="['/']" />
           </label>
-          <input
-            #accountInputEl
-            id="status-account"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="00000000-0000-0000-0000-000000000000"
-            [value]="accountId()"
-            (input)="accountId.set($any($event.target).value)"
-          />
+          <adm-record-picker #accountInputEl controlId="status-account" [purpose]="mayRead() ? 'account-status' : 'device-permits'"
+            [value]="accountId()" (picked)="changeAccount($event?.id ?? '')" />
         </div>
         <button ibButton variant="primary" type="submit" [disabled]="outcome() === 'loading'">
           {{ (mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco }}

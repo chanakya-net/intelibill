@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "Technical references",
+    "consent": "Owner consent to reopen",
+    "request": "Request reopening",
+    "previous": "Previous version",
+    "following": "Next version"
+  },
   "shopRegistration": {
     "Pending": "Pending registration",
     "Acknowledged": "Registration acknowledged"

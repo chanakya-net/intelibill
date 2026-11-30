@@ -1,3 +1,5 @@
+import { injectRowDescriptors } from '../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -54,7 +56,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-access-attention-page',
-  imports: [
+  imports: [AdminRecordPickerComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbTagComponent,
@@ -79,7 +81,7 @@ export class AccessAttentionPageComponent {
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountField = viewChild<ElementRef<HTMLInputElement>>('accountField');
+  private readonly accountField = viewChild<AdminRecordPickerComponent>('accountField');
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = injectAdminLanguage();
@@ -90,6 +92,7 @@ export class AccessAttentionPageComponent {
   protected readonly activeFilter = signal<AccessAttentionFilter | null>(null);
   protected readonly response = signal<AccessAttentionResponse | null>(null);
   protected readonly items = signal<readonly AccessAttentionItem[]>([]);
+  protected readonly descriptor = injectRowDescriptors('access-attention', this.items);
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
 
@@ -133,7 +136,7 @@ export class AccessAttentionPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('accessAttention.account'),
           group: this.transloco.translate('accessAttention.title'),
-          run: () => this.accountField()?.nativeElement.focus(),
+          run: () => this.accountField()?.focus(),
         },
         {
           id: 'access-attention-refresh',
@@ -151,10 +154,6 @@ export class AccessAttentionPageComponent {
 
   protected onLanguageChange(event: Event): void {
     this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
-  }
-
-  protected onAccountInput(event: Event): void {
-    this.accountInput.set((event.target as HTMLInputElement).value);
   }
 
   protected onEndingWindowChange(event: Event): void {

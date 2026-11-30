@@ -1,3 +1,6 @@
+import { TranslocoPipe } from '@jsverse/transloco';
+import type { IbRecordChoice } from '@intelibill/ui';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { problemCode } from '@intelibill/api';
@@ -20,7 +23,7 @@ type Phase = 'edit' | 'previewing' | 'sending' | 'unknown' | 'done';
  */
 @Component({
   selector: 'adm-complimentary-grant',
-  imports: [IbButtonDirective],
+  imports: [TranslocoPipe, AdminRecordPickerComponent, IbButtonDirective],
   templateUrl: './complimentary-grant.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,12 +34,13 @@ export class ComplimentaryGrantComponent {
   readonly accountId = input.required<string>();
   readonly granted = output<void>();
 
-  protected readonly shopIds = signal('');
+  protected readonly selectedShops = signal<readonly IbRecordChoice[]>([]);
   protected readonly startsAt = signal('');
   protected readonly endsAt = signal('');
   protected readonly memberAllowance = signal('');
   protected readonly reason = signal('');
   protected readonly paymentOrderId = signal('');
+  protected readonly paymentOrderLabel = signal('');
   protected readonly confirmed = signal(false);
   protected readonly preview = signal<GrantPreview | null>(null);
   protected readonly pending = signal<PendingGrant | null>(null);
@@ -59,7 +63,23 @@ export class ComplimentaryGrantComponent {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
   }
 
-  protected edit(field: 'shopIds' | 'startsAt' | 'endsAt' | 'memberAllowance' | 'reason' | 'paymentOrderId', value: string) {
+  protected chooseOrder(order: IbRecordChoice | null): void {
+    this.paymentOrderLabel.set(order?.label ?? '');
+    this.edit('paymentOrderId', order?.id ?? '');
+  }
+
+  protected addShop(choice: IbRecordChoice | null): void {
+    if (!choice || this.selectedShops().some(shop => shop.id === choice.id)) return;
+    this.selectedShops.update(shops => [...shops, choice]);
+    this.invalidate();
+  }
+
+  protected removeShop(id: string): void {
+    this.selectedShops.update(shops => shops.filter(shop => shop.id !== id));
+    this.invalidate();
+  }
+
+  protected edit(field: 'startsAt' | 'endsAt' | 'memberAllowance' | 'reason' | 'paymentOrderId', value: string) {
     this[field].set(value);
     // A preview still in flight describes the old values: drop it too, so its late answer is never confirmable.
     if (this.phase() === 'edit' || this.phase() === 'previewing') this.invalidate();
@@ -70,7 +90,7 @@ export class ComplimentaryGrantComponent {
     const draft = this.draft();
     const sessionId = this.session.sessionId();
     if (!draft || !sessionId || this.busy() || this.pending()) {
-      if (!draft) this.error.set('Enter shop IDs, an IST start before an IST end, members (1 to 100000) and a reason.');
+      if (!draft) this.error.set('Select shops, an IST start before an IST end, members (1 to 100000) and a reason.');
       return;
     }
     this.invalidate();
@@ -185,7 +205,7 @@ export class ComplimentaryGrantComponent {
   }
 
   private draft(): GrantDraft | null {
-    const shopIds = this.shopIds().split(/[\s,]+/).map(item => item.trim().toLowerCase()).filter(Boolean);
+    const shopIds = this.selectedShops().map(shop => shop.id);
     const startsAt = istInstant(this.startsAt());
     const endsAt = istInstant(this.endsAt());
     const members = Number(this.memberAllowance());
@@ -219,7 +239,9 @@ export class ComplimentaryGrantComponent {
   private restart(account: string, admin: string | null) {
     this.request?.unsubscribe();
     this.generation++;
-    for (const field of [this.shopIds, this.startsAt, this.endsAt, this.memberAllowance, this.reason, this.paymentOrderId]) field.set('');
+    this.selectedShops.set([]);
+    this.paymentOrderLabel.set('');
+    for (const field of [ this.startsAt, this.endsAt, this.memberAllowance, this.reason, this.paymentOrderId]) field.set('');
     this.preview.set(null);
     this.result.set(null);
     this.confirmed.set(false);

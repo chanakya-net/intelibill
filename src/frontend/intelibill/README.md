@@ -73,3 +73,5 @@ bun run build && bun run audit:ui:release
 ## Shop registration directory
 
 The shop switcher lists each shop’s name, city and stable reference. Owners see whether the latest registration has reached Licensing.
+
+Receiving history identifies a lot by its receipt and batch. Till printouts lead with the recorded cashier, till name and business date. Expand the technical references on these screens to correlate a transaction with its stored evidence. A shop owner can request reopening from subscription status and receive a reference for the provider review.

@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "ತಾಂತ್ರಿಕ ಉಲ್ಲೇಖಗಳು",
+    "consent": "ಮರುತೆರೆಯಲು ಮಾಲೀಕರ ಒಪ್ಪಿಗೆ",
+    "request": "ಮರುತೆರೆಯಲು ವಿನಂತಿಸಿ",
+    "previous": "ಹಿಂದಿನ ಆವೃತ್ತಿ",
+    "following": "ಮುಂದಿನ ಆವೃತ್ತಿ"
+  },
   "shopRegistration": {
     "Pending": "ನೋಂದಣಿ ಬಾಕಿ ಇದೆ",
     "Acknowledged": "ನೋಂದಣಿ ದೃಢಪಟ್ಟಿದೆ"

@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -57,7 +58,7 @@ type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denie
  */
 @Component({
   selector: 'adm-account-status-page',
-  imports: [
+  imports: [AdminRecordPickerComponent,
     TranslocoPipe,
     ZonedInstantComponent,
     IbButtonDirective,
@@ -87,7 +88,7 @@ export class AccountStatusPageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
+  private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
   protected readonly language = injectAdminLanguage();
   protected readonly mayRead = computed(
@@ -175,7 +176,7 @@ export class AccountStatusPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('resolution.common.accountId'),
           group: this.transloco.translate('resolution.account.title'),
-          run: () => this.accountInputEl()?.nativeElement.focus(),
+          run: () => this.accountInputEl()?.focus(),
         },
       ],
       this.destroyRef,
@@ -185,6 +186,15 @@ export class AccountStatusPageComponent {
       this.closureRequest?.unsubscribe();
       this.linkGeneration++;
     });
+  }
+
+  protected changeAccount(id: string): void {
+    if (id === this.accountId()) return;
+    this.reset();
+    this.clearLink();
+    this.selectedAccount = undefined;
+    this.selected.set(null);
+    this.accountId.set(id);
   }
 
   protected lookup(event: Event): void {

@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -26,7 +27,7 @@ type Invocation = InvoiceScope & { current: () => boolean };
 
 @Component({
   selector: 'adm-billing-document-page',
-  imports: [IbButtonDirective, LucideArrowLeft, NgTemplateOutlet, RouterLink, TranslocoPipe],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, NgTemplateOutlet, RouterLink, TranslocoPipe],
   templateUrl: './billing-document-page.component.html',
   styleUrls: ['../form-page.css', './billing-document-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,8 +89,13 @@ export class BillingDocumentPageComponent {
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
-  protected search(event: Event, accountInput: string, orderInput: string) {
-    event.preventDefault();
+  protected selectAccount(account: string): void {
+    if (account !== this.account()) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { account } });
+    }
+  }
+
+  protected search(accountInput: string, orderInput: string) {
     const account = invoiceScopeId(accountInput), order = invoiceScopeId(orderInput);
     if (!account || !order) {
       this.error.set('resolution.documents.errors.idsInvalid');

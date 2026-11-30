@@ -1,3 +1,5 @@
+import { injectRowDescriptors } from '../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -55,7 +57,7 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
  */
 @Component({
   selector: 'adm-billing-money-report-page',
-  imports: [IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
   templateUrl: './billing-money-report-page.component.html',
   styleUrls: ['../form-page.css', './billing-money-report-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,7 +69,7 @@ export class BillingMoneyReportPageComponent {
   private readonly tasks = inject(PendingTasks);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
+  private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly currencies = moneyReportCurrencies;
@@ -80,6 +82,7 @@ export class BillingMoneyReportPageComponent {
   protected readonly filter = signal<MoneyReportFilter | null>(null);
   protected readonly report = signal<BillingMoneyReport | null>(null);
   protected readonly items = signal<readonly MoneyFact[]>([]);
+  protected readonly descriptor = injectRowDescriptors('money-report', this.items);
   protected readonly view = signal<View>('All');
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
@@ -115,7 +118,7 @@ export class BillingMoneyReportPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('moneyReport.account'),
           group: this.transloco.translate('moneyReport.title'),
-          run: () => this.accountInputEl()?.nativeElement.focus(),
+          run: () => this.accountInputEl()?.focus(),
         },
         {
           id: 'money-report-refresh',

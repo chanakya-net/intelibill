@@ -29,7 +29,10 @@
         <p class="till-ref-page__desc">{{ e.description }}</p>
       }
 
-      <code class="till-ref-page__code">{{ e.id }}</code>
+      <details>
+        <summary>{{ 'recordReferences.details' | transloco }}</summary>
+        <code class="till-ref-page__code">{{ e.id }}</code>
+      </details>
 
       <div class="till-ref-page__evidence">
         @if (e.settlementEvidence; as evidence) {

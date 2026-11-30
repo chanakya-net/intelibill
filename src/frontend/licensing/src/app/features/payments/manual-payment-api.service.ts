@@ -103,6 +103,10 @@ export interface PaymentRoutingDetail {
 }
 
 export interface ConfirmationReference {
+  readonly reference?: string;
+  readonly amountPaise: number;
+  readonly currency: string;
+  readonly issuedAt: string;
   readonly confirmationId: string;
   readonly accountId: string;
   readonly orderId: string;
@@ -147,7 +151,8 @@ export class ManualPaymentApi {
     const rows = await firstValueFrom(this.http.get<readonly ConfirmationReference[]>(this.confirmationsPath(scope) + (after ? '/after/' + encodeURIComponent(after) : ''),
       { headers: { 'X-Admin-Session': session } }));
     if (!Array.isArray(rows) || rows.length > 25 || !rows.every(row => row.accountId === scope.account && row.orderId === scope.order &&
-        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(row.confirmationId) && ['Online', 'Manual'].includes(row.source)))
+        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(row.confirmationId) && ['Online', 'Manual'].includes(row.source) &&
+        (row.reference == null || /^RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/.test(row.reference))))
       throw new Error('Invalid confirmation identity');
     return rows;
   }

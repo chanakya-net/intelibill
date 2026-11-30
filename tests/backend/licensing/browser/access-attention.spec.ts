@@ -91,7 +91,7 @@ async function checkSecurityOperator(page: Page) {
   await expect(page).toHaveURL(
     origin + '/restrictions?account=' + fixture.staleAccount + '&shop=' + fixture.observedShop,
   );
-  await expect(page.locator('#restriction-account')).toHaveValue(fixture.staleAccount);
+  await expect(page.locator('#restriction-account')).toHaveAttribute('value', fixture.staleAccount);
 
   writeFileSync(join(scratch, 'ack.req'), 'deliver');
   await expect.poll(() => existsSync(join(scratch, 'ack.ack')), { timeout: 60_000 }).toBe(true);

@@ -17,7 +17,10 @@
       <div class="transfer-list">
         @for (item of items(); track item.transferId) {
           <a class="transfer-item-link" [routerLink]="['/accounts', account(), 'coverage-transfers']" [queryParams]="{ transfer: item.transferId }">
-            {{ item.shopName }} → {{ item.destinationAccountId }}
+            {{ item.shopName }}
+            @if (item.createdAt) {
+              · <ib-zoned-instant [value]="item.createdAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" />
+            }
           </a>
         } @empty {
           @if (!busy()) {
@@ -29,7 +32,8 @@
     @if (review(); as p) {
       <section class="ib-panel" data-testid="transfer-allocation">
         <h2>{{ p.shopName }}</h2>
-        <p>{{ p.sourceAccountName }} (<code>{{ p.sourceAccountId }}</code>) → {{ p.destinationAccountName ?? p.destinationAccountId }} (<code>{{ p.destinationAccountId }}</code>)</p>
+        <p>{{ p.sourceAccountName }} → {{ p.destinationAccountName ?? ('resolution.account.notRecorded' | transloco) }}</p>
+        <details><summary>{{ 'recordPicker.details' | transloco }}</summary>{{ p.sourceAccountId }} → {{ p.destinationAccountId }}</details>
         <h3>{{ 'resolution.coverageTransfers.sourcePeriodsHeading' | transloco }}</h3>
         @for (term of p.sourceTerms; track term.termId) {
           <p>

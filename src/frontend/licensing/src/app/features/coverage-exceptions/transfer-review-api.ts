@@ -4,6 +4,7 @@ import { firstValueFrom, switchMap } from 'rxjs';
 import { PaymentDraftStore } from '../payments/manual-payment-drafts';
 
 export interface TransferSummary {
+  createdAt?: string;
   transferId: string;
   shopName: string;
   destinationAccountId: string;

@@ -1,3 +1,4 @@
+import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -46,7 +47,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
       provideRouter([]),
       { provide: SESSION_PORT, useValue: { state, capabilities } },
       { provide: AccountStatusApi, useValue: { read, closures: () => of([]) } },
-      { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
+      { provide: AdminSessionService, useValue: { capabilities, adminId: signal('admin-1'), sessionId: signal('session-1') } },
       { provide: ComplimentaryGrantApi, useValue: {} },
       { provide: DevicePermitApi, useValue: { read: () => NEVER } },
       { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
@@ -58,9 +59,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
   view.detectChanges();
   const page = view.nativeElement as HTMLElement;
   const lookup = (id = account) => {
-    const input = page.querySelector<HTMLInputElement>('#status-account')!;
-    input.value = id;
-    input.dispatchEvent(new Event('input'));
+    chooseAdminRecord(page, 'status-account', id);
     page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
   };
@@ -313,7 +312,7 @@ describe('provider account access status', () => {
         provideRouter([]),
         { provide: SESSION_PORT, useValue: { state, capabilities } },
         { provide: AccountStatusApi, useValue: { read, closures } },
-        { provide: AdminSessionService, useValue: { adminId: signal('admin-1'), sessionId: signal('session-1') } },
+        { provide: AdminSessionService, useValue: { capabilities, adminId: signal('admin-1'), sessionId: signal('session-1') } },
         { provide: ComplimentaryGrantApi, useValue: {} },
         { provide: DevicePermitApi, useValue: { read: readPermits } },
         { provide: TrialExtensionApi, useValue: {} },
@@ -325,8 +324,7 @@ describe('provider account access status', () => {
     const page = view.nativeElement as HTMLElement;
     const input = page.querySelector<HTMLInputElement>('#status-account');
     expect(input).not.toBeNull();
-    input!.value = account;
-    input!.dispatchEvent(new Event('input'));
+    chooseAdminRecord(page, 'status-account', account);
     page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
 

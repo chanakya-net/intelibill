@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { startStaticServer } from './static-server';
@@ -39,10 +40,11 @@ for (const width of [1440, 390]) {
           internalReason: 'private-fixture', sourceCount: 100005, deviceId: 'private-device',
         }] }).catch(() => {});
       });
+      await serveChoices(page, [account, other], [], true);
       await page.goto(server.origin + '/accounts');
-      const entry = page.getByLabel('Billing account ID');
+      const entry = page.locator('#status-account');
       const read = page.getByRole('button', { name: 'Read access status' });
-      await entry.fill(account);
+      await selectFixture(entry, account);
       await read.click();
       const detail = page.getByTestId('provider-closure-detail');
       await expect(detail.getByText('Termless Shop')).toBeVisible();
@@ -66,7 +68,7 @@ for (const width of [1440, 390]) {
       hold = true;
       await read.click();
       await expect(page.getByText('This account has no subscription terms.')).toBeVisible();
-      await entry.fill(other);
+      await selectFixture(entry, other);
       await read.click();
       await expect(detail).toContainText('No operational closures are recorded');
       release();

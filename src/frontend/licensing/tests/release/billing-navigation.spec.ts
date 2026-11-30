@@ -1,3 +1,4 @@
+import { serveChoices } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Locator, type Page, expect, test } from '@playwright/test';
@@ -323,6 +324,7 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
         const dict = dictionary(locale);
         const narrow = width <= 960;
         const ledger = await serve(page, width);
+        await serveChoices(page, finance.items.map(row => row.accountId));
         await page.goto(server.origin + '/');
         await page.getByTestId('console-language').selectOption(locale);
         await expect(page.locator('html')).toHaveAttribute('lang', locale);

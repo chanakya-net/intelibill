@@ -321,3 +321,9 @@ Browser side:
 ## Shop registration directory
 
 The registered-shop page uses the shared record picker and the CSRF-protected provider lookup. It binds requests and selections to the current reader session. Removing the registration-read capability clears the page’s selection. The selected canonical ID stays separate from the displayed name, city and stable shop reference.
+
+## Billing record selection
+
+The provider picker submits the selected record ID to the existing action or router. Account and order labels come from purpose-scoped POST lookups using the current administrator session and CSRF token. Filtering, paging and resolving a preselected route use the same API. Parent, session or grant changes invalidate outstanding responses. The receiving action still authorizes the submitted account and child record.
+
+Finance and access queues resolve labels for their loaded rows in bounded batches. Historical amounts, dates and states come from the original facts. Technical references remain available to the authorized reader. Reopening binds a shop-owner-issued consent reference to a specific shop and closure through the existing reviewed decision and retry workflow.

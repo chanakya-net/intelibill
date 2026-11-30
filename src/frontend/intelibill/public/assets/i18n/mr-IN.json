@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "तांत्रिक संदर्भ",
+    "consent": "पुन्हा उघडण्यासाठी मालकाची संमती",
+    "request": "पुन्हा उघडण्याची विनंती करा",
+    "previous": "मागील आवृत्ती",
+    "following": "पुढील आवृत्ती"
+  },
   "shopRegistration": {
     "Pending": "नोंदणी प्रलंबित",
     "Acknowledged": "नोंदणीची पुष्टी झाली"

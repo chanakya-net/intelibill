@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { IbButtonDirective } from '@intelibill/ui';
 import { LucideDownload } from '@lucide/angular';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ManualPaymentApi, type ConfirmationReference } from './manual-payment-api.service';
 
@@ -14,6 +16,11 @@ import { ManualPaymentApi, type ConfirmationReference } from './manual-payment-a
 export class PaymentConfirmationsComponent {
   readonly account = input.required<string>();
   readonly order = input.required<string>();
+  private readonly locale = injectAdminLanguage();
+  protected readonly issued = formatIstExact;
+  protected readonly amount = (row: ConfirmationReference) => new Intl.NumberFormat(this.locale(), {
+    style: 'currency', currency: row.currency,
+  }).format(row.amountPaise / 100);
   private readonly api = inject(ManualPaymentApi);
   private readonly session = inject(AdminSessionService);
   private readonly scope = computed(() => ({
@@ -21,6 +28,7 @@ export class PaymentConfirmationsComponent {
     order: this.order(),
     admin: this.session.adminId() ?? '',
     session: this.session.sessionId() ?? '',
+    grants: this.session.capabilities(),
   }));
   protected readonly rows = signal<readonly ConfirmationReference[]>([]);
   protected readonly busy = signal(false);
@@ -62,7 +70,7 @@ export class PaymentConfirmationsComponent {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `payment-confirmation-${row.confirmationId}.txt`;
+      link.download = row.reference ? `payment-confirmation-${row.reference}.txt` : 'payment-confirmation.txt';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });

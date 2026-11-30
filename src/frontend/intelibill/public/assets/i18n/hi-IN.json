@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "तकनीकी संदर्भ",
+    "consent": "दोबारा खोलने के लिए मालिक की सहमति",
+    "request": "दोबारा खोलने का अनुरोध करें",
+    "previous": "पिछला संस्करण",
+    "following": "अगला संस्करण"
+  },
   "shopRegistration": {
     "Pending": "पंजीकरण लंबित",
     "Acknowledged": "पंजीकरण की पुष्टि हुई"

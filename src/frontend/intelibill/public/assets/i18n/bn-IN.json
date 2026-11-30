@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "প্রযুক্তিগত রেফারেন্স",
+    "consent": "পুনরায় খোলার জন্য মালিকের সম্মতি",
+    "request": "পুনরায় খোলার অনুরোধ করুন",
+    "previous": "আগের সংস্করণ",
+    "following": "পরবর্তী সংস্করণ"
+  },
   "shopRegistration": {
     "Pending": "নিবন্ধন মুলতুবি",
     "Acknowledged": "নিবন্ধন নিশ্চিত হয়েছে"

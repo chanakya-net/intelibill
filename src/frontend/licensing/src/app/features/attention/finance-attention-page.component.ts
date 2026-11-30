@@ -1,3 +1,5 @@
+import { injectRowDescriptors } from '../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -52,7 +54,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-finance-attention-page',
-  imports: [
+  imports: [AdminRecordPickerComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbTagComponent,
@@ -75,7 +77,7 @@ export class FinanceAttentionPageComponent {
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountField = viewChild<ElementRef<HTMLInputElement>>('accountField');
+  private readonly accountField = viewChild<AdminRecordPickerComponent>('accountField');
 
   protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly kindOptions: readonly KindOption[] = ['All', ...financeAttentionKinds];
@@ -85,6 +87,7 @@ export class FinanceAttentionPageComponent {
   protected readonly activeFilter = signal<FinanceAttentionFilter | null>(null);
   protected readonly response = signal<FinanceAttentionResponse | null>(null);
   protected readonly items = signal<readonly FinanceAttentionItem[]>([]);
+  protected readonly descriptor = injectRowDescriptors('finance-attention', this.items);
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
 
@@ -116,7 +119,7 @@ export class FinanceAttentionPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('financeAttention.account'),
           group: this.transloco.translate('financeAttention.title'),
-          run: () => this.accountField()?.nativeElement.focus(),
+          run: () => this.accountField()?.focus(),
         },
         {
           id: 'finance-attention-refresh',
@@ -135,10 +138,6 @@ export class FinanceAttentionPageComponent {
   protected onLanguageChange(event: Event): void {
     const code = (event.target as HTMLSelectElement).value;
     this.transloco.setActiveLang(code);
-  }
-
-  protected onAccountInput(event: Event): void {
-    this.accountInput.set((event.target as HTMLInputElement).value);
   }
 
   protected selectKind(option: KindOption): void {

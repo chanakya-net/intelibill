@@ -1,4 +1,11 @@
 {
+  "recordReferences": {
+    "details": "તકનીકી સંદર્ભો",
+    "consent": "ફરી ખોલવા માટે માલિકની સંમતિ",
+    "request": "ફરી ખોલવાની વિનંતી કરો",
+    "previous": "અગાઉનું સંસ્કરણ",
+    "following": "આગલું સંસ્કરણ"
+  },
   "shopRegistration": {
     "Pending": "નોંધણી બાકી છે",
     "Acknowledged": "નોંધણીની પુષ્ટિ થઈ"

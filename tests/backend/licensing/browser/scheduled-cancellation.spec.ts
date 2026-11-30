@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -159,7 +160,7 @@ async function assertRecoveryScope(owner: Page, otherTab: Page, staff: Page) {
 async function readProvider(page: Page, phase: string, expected: { effectiveAt: string; affectedShops: unknown },
   commercial = true) {
   await page.goto(admin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const panel = page.getByRole('region', { name: 'Term ' + fixture.term, exact: true });
   const matching = page.waitForResponse(r => new URL(r.url()).pathname === cancellationPath.replace('/api/billing/', '/api/admin/'));

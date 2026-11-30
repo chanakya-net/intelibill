@@ -1,3 +1,4 @@
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -17,13 +18,14 @@ const at = '2026-11-21T04:00:00Z';
 async function render(capabilities = ['licensing-manager'], coverageAdequate = true) {
   const impact: ReopeningImpact = {
     closureId, shopId, shopName: 'Lake Shop', closedAt: at, version: 1, impactDigest: 'a'.repeat(64),
+    ownerConsents: [{ reference: 'REVIEW-898', displayName: 'Lake Owner', consentedAt: at }],
     coverage: null, coverageAdequate, otherActiveClosures: 0, survivingSuspension: null,
   };
   const preview = vi.fn(() => of(impact));
   const save = vi.fn(() => of({ id: closureId, closureId, shopId, reopenedAt: at }));
   const list = vi.fn(() => of([{ id: closureId, scope: 'Shop', savedAt: at, shops: [{ shopId, shopName: 'Lake Shop' }] }]));
   const claim = vi.fn(async (draft: PendingReopening) => draft);
-  TestBed.configureTestingModule({ providers: [
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideRouter([]),
     { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
     { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ account }) } } },
@@ -43,7 +45,7 @@ async function render(capabilities = ['licensing-manager'], coverageAdequate = t
   const input = (id: string, value: string) => {
     const field = page.querySelector<HTMLInputElement>(`#reopening-${id}`)!;
     field.value = value;
-    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input'));
     fixture.detectChanges();
   };
   const button = (text: string) => [...page.querySelectorAll('button')].find(item => item.textContent?.trim() === text);
@@ -65,8 +67,8 @@ async function review(evidence: string) {
   view.button('Review reopening')!.click();
   await view.until(() => expect(view.button('Confirm reopening')).toBeDefined());
   view.input('reason', 'Coverage reviewed');
-  view.input('owner', ownerId);
-  view.input('consent-at', '2026-11-21T10:00');
+
+
   view.input('reference', 'REVIEW-898');
   view.input('evidence', evidence);
   view.page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
@@ -85,8 +87,8 @@ describe('shop reopening review', () => {
     const confirm = view.button('Confirm reopening')!;
     expect(confirm.disabled).toBe(true);
     view.input('reason', 'Coverage reviewed');
-    view.input('owner', ownerId);
-    view.input('consent-at', '2026-11-21T10:00');
+
+
     view.input('reference', 'REVIEW-898');
     view.input('evidence', 'The verified owner requested reopening of Lake Shop.');
     expect(confirm.disabled).toBe(true);
@@ -98,7 +100,7 @@ describe('shop reopening review', () => {
     expect(view.claim).toHaveBeenCalledOnce();
     const draft = view.claim.mock.calls[0][0];
     expect(draft).toMatchObject({ accountId: account, closureId, shopId, command: {
-      ownerConsentConfirmed: true, ownerConsentUserId: ownerId, ownerConsentAt: '2026-11-21T04:30:00.000Z',
+      ownerConsentConfirmed: true,
       ownerConsentReference: 'REVIEW-898', expectedVersion: 1, impactDigest: 'a'.repeat(64),
     } });
     expect(view.save).toHaveBeenCalledWith(draft, draft.command, 'session');
@@ -138,7 +140,7 @@ describe('shop reopening review', () => {
 
   it('refuses a new command with unsupported text before it reaches IndexedDB', () => {
     const command = { operationKey: closureId, expectedVersion: 1, impactDigest: 'a'.repeat(64), reason: 'Reviewed',
-      ownerConsentReference: 'REVIEW-898', ownerConsentUserId: ownerId, ownerConsentAt: at,
+      ownerConsentReference: 'REVIEW-898',
       ownerConsentEvidence: 'Owner\tcall', ownerConsentConfirmed: true };
     expect(() => new ReopeningDrafts().claim({ adminId: ownerId, accountId: account, closureId, shopId, command }))
       .toThrow(InvalidReopeningInput);

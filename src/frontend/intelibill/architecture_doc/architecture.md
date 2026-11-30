@@ -634,3 +634,5 @@ measurements, regression evidence and remaining limitations.
 ## Shop registration directory
 
 The shop switcher refreshes `GET /api/shops/me` on open. Shop choices carry their canonical ID, city and stable reference. An Owner also sees the source-side Pending or Acknowledged state for the current registration revision.
+
+Operational views use recorded sale, receipt, batch and till facts for their primary labels. Underlying links continue to identify the original record. A historical till close uses its recorded names and business date. The owner reopening control reads the current shop’s active closures and submits the chosen closure with explicit consent. Changing shop or signed-in owner discards its choices and receipt.

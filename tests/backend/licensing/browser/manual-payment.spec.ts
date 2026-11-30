@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -41,7 +42,9 @@ test('Billing reauthenticates, settles one full receipt and recovers the same op
   await page.goto(origin + '/auth/sign-in');
   await signIn(page, 'clock-initial');
   await expect(page.getByRole('link', { name: 'Manual payments' })).toBeVisible();
-  await page.goto(payments);
+  await page.goto(origin + '/payments');
+  await chooseRecord(page.locator('#billing-account-choice'), account, true);
+  await chooseRecord(page.locator('#billing-order-choice'), order, true);
   await preview(page);
   writeFileSync(scratch + '/age', '');
   await expect.poll(() => existsSync(scratch + '/clock-aged')).toBe(true);

@@ -1,3 +1,4 @@
+import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -80,9 +81,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const late = new Subject<BillingMoneyReport>();
     const read = vi.fn((filter: MoneyReportFilter) => filter.accountId === null && read.mock.calls.length === 1 ? late : of(sample));
     const { fixture, el, capabilities } = setup(read);
-    const account = el.querySelector<HTMLInputElement>('[data-testid="money-account"]')!;
-    account.value = sample.items[0].accountId;
-    account.dispatchEvent(new Event('input'));
+    chooseAdminRecord(el, 'money-account', sample.items[0].accountId);
     el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
     fixture.detectChanges();
     late.next({ ...sample, summary: { ...sample.summary, verifiedGross: { amountPaise: '999900', count: 9 } } });
@@ -122,9 +121,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const rows = el.querySelectorAll('[data-testid="money-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute('data-status')).toBe('Unknown');
-    const account = el.querySelector<HTMLInputElement>('[data-testid="money-account"]')!;
-    account.value = 'not-an-account';
-    account.dispatchEvent(new Event('input'));
+    chooseAdminRecord(el, 'money-account', 'not-an-account');
     el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
     await settle(fixture);
     expect(read).toHaveBeenCalledTimes(1);

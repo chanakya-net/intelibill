@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -132,7 +133,7 @@ test('@withdraw explicit confirmation, storage failure and same-key recovery acr
 
 async function readProvider(page: Page, phase: string) {
   await page.goto(admin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const withdrawn = page.getByRole('region', { name: 'Term ' + fixture.term, exact: true });
   const cancelled = page.getByRole('region', { name: 'Term ' + fixture.otherTerm, exact: true });

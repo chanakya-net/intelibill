@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -46,6 +47,7 @@ for (const width of [1440, 390]) {
     const fixture: Fixture = { capabilities: ['billing'], pages: [], problems: [] };
     try {
       await serveFixtures(page, fixture, width);
+      await serveChoices(page, [account], [], true);
       await page.goto(server.origin + '/');
       await openReport(page, server.origin, width);
       await assertProviderSummary(page, fixture);
@@ -284,8 +286,8 @@ async function filterToAccount(page: Page, fixture: Fixture, width: number) {
   await page.getByLabel('From (first day)').fill('2028-01-31');
   await page.getByLabel('To (last day)').fill('2028-02-01');
   await page.getByLabel('Currency').selectOption('INR');
-  await page.getByLabel('Account (optional)').fill(account);
-  await page.getByLabel('Account (optional)').press('Enter');
+  await selectFixture(page.getByLabel('Account (optional)'), account);
+  await page.getByTestId('money-apply').click();
   await expect(page.getByTestId('money-gross')).toContainText('₹120.00 · 1 recorded');
   await expect(page.getByTestId('money-net')).toContainText('₹75.00');
   await expect(page.getByTestId('money-refunds')).toContainText('₹45.00 · 1 recorded');

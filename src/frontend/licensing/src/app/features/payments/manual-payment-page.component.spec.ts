@@ -106,7 +106,7 @@ describe('manual payment restoration', () => {
       fixture.detectChanges();
       expect(page.querySelector('#pending-heading')).not.toBeNull();
     });
-    const retryBtn = [...page.querySelectorAll('button')][2]!;
+    const retryBtn = page.querySelector<HTMLButtonElement>('[aria-labelledby="pending-heading"] button[variant="primary"]')!;
     retryBtn.click();
     await vi.waitFor(() => {
       fixture.detectChanges();

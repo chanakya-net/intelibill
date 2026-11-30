@@ -1,3 +1,6 @@
+import { TranslocoPipe } from '@jsverse/transloco';
+import { injectRowDescriptors } from '../../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../../lookups/admin-record-picker.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,7 +15,7 @@ import {
 
 @Component({
   selector: 'adm-refund-intake-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink],
+  imports: [TranslocoPipe, AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink],
   templateUrl: './refund-intake-page.component.html',
   styleUrl: '../../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,6 +30,7 @@ export class RefundIntakePageComponent {
   protected readonly account = computed(() => canonicalAccountId(this.params()?.get('account') ?? '') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
   protected readonly items = signal<readonly RefundIntakeItem[]>([]);
+  protected readonly descriptor = injectRowDescriptors('refund', this.items);
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
@@ -52,8 +56,7 @@ export class RefundIntakePageComponent {
   protected readonly approvedLabel = (item: RefundIntakeItem) => approvedAmountLabel(item);
   protected readonly accessLabel = (disposition: RefundIntakeItem['accessDisposition']) => accessDispositionLabel(disposition);
 
-  protected search(event: Event, account: string) {
-    event.preventDefault();
+  protected search(account: string) {
     const canonical = canonicalAccountId(account);
     if (!canonical) {
       this.error.set('Enter a valid billing account ID.');

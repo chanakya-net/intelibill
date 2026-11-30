@@ -35,7 +35,7 @@
           @if (shown.approvedAmountPaise != null) {
             <dt>{{ approvedLabel(shown) }}</dt><dd data-testid="refund-approval-approved-amount">{{ money(shown.approvedAmountPaise) }}</dd>
             <dt>Provider outcome</dt><dd data-testid="refund-provider-outcome">{{ providerLabel(shown) }}</dd>
-            @if (shown.refundReference) { <dt>Original refund reference</dt><dd>{{ shown.refundReference }}</dd> }
+            @if (shown.reference) { <dt>Original refund reference</dt><dd>{{ shown.reference }}</dd> }
             @if (shown.lastCheckedAt) { <dt>Last checked</dt><dd>{{ instant(shown.lastCheckedAt) }}</dd> }
             @if (shown.observationReason) { <dt>Observation</dt><dd>{{ shown.observationReason }}</dd> }
             <dt>Access decision</dt><dd>{{ accessLabel(shown.accessDisposition) }}</dd>
