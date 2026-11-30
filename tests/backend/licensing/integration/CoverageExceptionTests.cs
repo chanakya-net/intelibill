@@ -164,8 +164,12 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
             f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             await f.Checkout.Delivery.ScanAsync(true);
             await f.Checkout.Delivery.DrainAsync(true);
+            // The delivery poll moved one second beyond the invoice's authority instant to claim queued snapshots.
+            // Issue the lease and its permission at the same instant before advancing the transport for the observation.
+            f.Checkout.Delivery.Transport.LeaseClock.Now = at;
             await SignInAtAsync(shop);
             var permit = await DevicePermitObservationTests.Run.IssuePermitAsync(shop, device);
+            f.Checkout.Delivery.Transport.LeaseClock.Now = at.AddSeconds(1);
             if (deliverObservation)
                 await f.Checkout.Delivery.DrainAsync(false);
             return permit;
