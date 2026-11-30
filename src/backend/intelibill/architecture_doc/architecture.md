@@ -6,12 +6,12 @@
 
 | Concern | Choice |
 |---|---|
-| Platform | .NET 10, ASP.NET Core, C# latest |
+| Platform | .NET 11, ASP.NET Core, C# latest |
 | Architecture | Clean Architecture / Onion (`Domain → Application → Infrastructure → Api`) |
-| Request handling | Wolverine 5.24 message bus — command/query handlers in Application |
+| Request handling | Wolverine 6.66.1 message bus — command/query handlers in Application |
 | Validation | FluentValidation 12 — validators auto-discovered from Application assembly |
-| Data access | EF Core 10 + PostgreSQL (snake_case), repository + unit-of-work abstractions |
-| Error flow | ErrorOr 2.0 result pattern mapped to HTTP ProblemDetails at API boundary |
+| Data access | EF Core 11 + PostgreSQL (snake_case), repository + unit-of-work abstractions |
+| Error flow | ErrorOr 2.1.1 result pattern mapped to HTTP ProblemDetails at API boundary |
 | Tenancy | Multi-shop isolation: JWT `active_shop_id` + PostgreSQL RLS session context |
 | Testing | xUnit 2.9 + coverlet; integration via Testcontainers (real PostgreSQL) |
 
@@ -41,6 +41,7 @@ For authenticated requests, `active_shop_id` is extracted from JWT and set as a 
 
 - **Auth**: verified email enrollment, phone registration, password reset, token refresh/revoke. There is no external identity provider: an account is created only by proving ownership of its own email address or phone number.
 - **Shops**: create/update shop, list memberships, switch active shop, set default shop; `GET /api/shops/me`
+  User lookups load memberships and their shops in one PostgreSQL statement so the returned records share a snapshot.
 - **Items**: catalog CRUD + SSE streaming endpoint (`GET /api/items/stream`)
 - **Inventory**: inbound stock (single + batch), batch management, void/reassign
 - **Sales**: record sale, list/detail, profit-loss report, cost tracking per batch at sale time. `POST /api/sales` replays an identical request under the caller's `(shop, actor, idempotencyKey)` and answers 409 `Sale.IdempotencyConflict` for changed content; `GET /api/sales/by-idempotency-key/{key}` is the read-only reconciliation for a checkout whose response was lost (404 `Sale.IdempotencyKeyNotFound` only means nothing committed is visible yet — re-sending the identical request is what converges)
@@ -533,6 +534,9 @@ check) from queueing behind it. The void reads only the return's immutable sale 
 inventory batch and aggregate rows (locked by their `UPDATE` at save, `xmin`-checked). Redemption at
 checkout locks credit notes and then batches and never waits on the parent sale; `VoidCreditNote`
 locks only its note. Nothing locks a return or credit note and then waits on its sale.
+
+The financial report reads posted returns, items and settlements in one PostgreSQL statement.
+Separate branches load the two child collections in the same snapshot, and EF identity resolution attaches each child to its return.
 
 **Stale joins.** A `FOR UPDATE` that waited returns the locked row as the holder left it but evaluates
 anything joined in the same statement against the snapshot it started with, so redemptions the holder
@@ -1076,7 +1080,8 @@ Tests inside a class still run one at a time, and `ApiWebApplicationFactory.Init
 replaces the class's database with a fresh copy before each of them.
 
 Every test starts its own API host. A plain `dotnet test` lets each host compile its Wolverine
-handlers at run time. `scripts/dev/test-integration.sh` and CI instead run `codegen write`,
+handlers at run time using `WolverineFx.RuntimeCompilation`. The host allows scoped service resolution for internal validators and repositories.
+`scripts/dev/test-integration.sh` and CI instead run `codegen write`,
 build, and set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1`, so hosts load the pre-built handler
 classes in `Static` mode, as the deployed image does: roughly half the time and a quarter of
 the memory. The switch is only ever set right after the handlers are put in place, and the

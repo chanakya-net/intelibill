@@ -108,10 +108,9 @@ public sealed class AtomicRateLimitTests(PostgreSqlTestFixture fixture) : IAsync
         }).ToArray();
         release.SetResult();
         var all = Task.WhenAll(attempts);
-        var finished = await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(30)));
+        var decisions = await all.WaitAsync(TimeSpan.FromSeconds(30));
 
-        Assert.Same(all, finished);
-        Assert.All(await all, d => Assert.True(d.Allowed));
+        Assert.All(decisions, d => Assert.True(d.Allowed));
         Assert.Equal(50, await PersistedCountAsync("test:order-a", "k"));
         Assert.Equal(50, await PersistedCountAsync("test:order-b", "k"));
     }

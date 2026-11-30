@@ -42,7 +42,7 @@ internal sealed partial class PaymentStore
         string? acceptedSourceHash, string? recoveryPolicy, CancellationToken ct)
     {
         var protectedPayload = ReviewProtector(account, decision.CaseId, decision.OperationKey).Protect(Canonical(command));
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_review_decisions (account_id, case_id, operation_key, admin_id, session_id, action, disposition,
                 mfa_verified_at, decided_at, protected_payload, term_id, accepted_source_hash, reviewed_source_hash, recovery_policy)
             VALUES ({account}, {decision.CaseId}, {decision.OperationKey}, {caller.AdminId}, {caller.SessionId},

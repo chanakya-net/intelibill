@@ -67,9 +67,9 @@ public sealed class SalesControllerTests : IDisposable
         var body = ReadBody();
         var lines = body.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, lines.Length);
-        Assert.Equal("metadata", JsonDocument.Parse(lines[0]).RootElement.GetProperty("type").GetString());
+        Assert.Equal("metadata", JsonElement.Parse(lines[0]).GetProperty("type").GetString());
 
-        var record = JsonDocument.Parse(lines[1]).RootElement;
+        var record = JsonElement.Parse(lines[1]);
         Assert.Equal("error", record.GetProperty("type").GetString());
         var error = record.GetProperty("error");
         Assert.Equal("OfflineSnapshot.StreamFailed", error.GetProperty("code").GetString());
@@ -79,7 +79,7 @@ public sealed class SalesControllerTests : IDisposable
 
         Assert.DoesNotContain(
             lines,
-            line => JsonDocument.Parse(line).RootElement.GetProperty("type").GetString() == "complete");
+            line => JsonElement.Parse(line).GetProperty("type").GetString() == "complete");
         Assert.DoesNotContain("snapshot-sentinel", body, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(InvalidOperationException), body, StringComparison.Ordinal);
 

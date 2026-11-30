@@ -86,7 +86,7 @@ public static class OpenTelemetryServiceCollectionExtensions
             .WithTracing(builder => builder
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation(options => options.FilterHttpRequestMessage = request => !ContainsIdentitySecret(request.RequestUri))
-                .AddEntityFrameworkCoreInstrumentation(o => o.SetDbStatementForText = false)
+                .AddEntityFrameworkCoreInstrumentation()
                 .AddSource("Wolverine")
                 .SetSampler(new ParentBasedSampler(
                     new TraceIdRatioBasedSampler(tracingOpts.SamplingRatio)))

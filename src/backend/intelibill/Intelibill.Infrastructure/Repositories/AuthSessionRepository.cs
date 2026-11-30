@@ -93,7 +93,7 @@ internal sealed class AuthSessionRepository(ApplicationDbContext db, IUnitOfWork
             await unitOfWork.CommitTransactionAsync(ct);
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex) when (unitOfWork.IsConcurrencyConflict(ex))
         {
             await unitOfWork.RollbackTransactionAsync(ct);
             return false;

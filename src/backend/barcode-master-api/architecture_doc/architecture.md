@@ -1,6 +1,6 @@
 # Barcode Master API Architecture
 
-Barcode Master API is an ASP.NET Core service for creating and querying product records by barcode. The codebase follows a layered architecture with the HTTP boundary, domain model, and persistence concerns separated into different projects. For setup, configuration keys and commands see [../README.md](../README.md).
+Barcode Master API is an ASP.NET Core 11 service for creating and querying product records by barcode. The codebase follows a layered architecture with the HTTP boundary, domain model, and persistence concerns separated into different projects. For setup, configuration keys and commands see [../README.md](../README.md).
 
 ## Solution Layout
 
@@ -79,7 +79,7 @@ At startup, `Program.cs` wires the system together:
 3. Binds `OpenFoodFactsOptions` from the `OpenFoodFacts` section and registers a typed `HttpClient` for `IOpenFoodFactsClient` with that base URL and timeout.
 4. Configures JWT Bearer and API key authentication.
 5. Configures the `DualAuth` authorization policy.
-6. Registers Wolverine (`UseWolverine()`).
+6. Registers Wolverine 6 and explicitly includes the Application assembly for command and query handler discovery.
 7. Registers MVC controllers and OpenAPI.
 8. Maps the OpenAPI document in the Development environment only.
 9. Adds authentication and authorization middleware.

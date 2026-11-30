@@ -32,7 +32,7 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
             """).SingleOrDefaultAsync(ct);
 
     public Task LockReceiptAsync(Guid confirmation, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"SELECT public.lock_refund_receipt({confirmation})", ct);
+        db.Database.ExecuteSqlAsync($"SELECT public.lock_refund_receipt({confirmation})", ct);
 
     public Task<RefundReceiptLedger> LedgerAsync(Guid account, Guid confirmation, CancellationToken ct) =>
         db.Database.SqlQuery<RefundReceiptLedger>($"""
@@ -92,7 +92,7 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
     public async Task<bool> SaveAsync(NewRefundApproval approval, CancellationToken ct)
     {
         var (source, receipt, access) = (approval.Source, approval.Receipt, approval.Receipt.Access);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_approvals (account_id, approval_id, reservation_id, refund_request_id, order_id,
                 confirmation_id, attempt_id, manual_receipt_id, operation_key, payload_hash, impact_digest, admin_id,
                 session_id, mfa_verified_at, authorized_at, decided_at, provider_id, provider_account_id, environment,
@@ -107,7 +107,7 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
                 {receipt.ApprovedAmountPaise}, {receipt.RemainingBeforePaise}, {receipt.RemainingAfterPaise},
                 {receipt.ReceiptVersion}, {receipt.Currency}, {receipt.Reason})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_access_decisions (account_id, decision_id, approval_id, refund_request_id, treatment,
                 term_id, term_revision, effective_at, previous_paid_through, previous_access_ends_at, new_paid_through,
                 new_access_ends_at, shop_count, shops, decided_at)
@@ -119,14 +119,14 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
             """, ct);
         if (source.AttemptId is null)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.refund_applications (account_id, decision_id, disposition, observed_at)
                 VALUES ({receipt.AccountId}, {receipt.AccessDecisionId}, 'Applied', {receipt.DecidedAt})
                 """, ct);
             return true;
         }
         if (await InsertAttemptAsync(receipt, access, source.AttemptId.Value, ct) != 1) return false;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_work (reservation_id, due_at) VALUES ({receipt.ReservationId}, {receipt.DecidedAt})
             """, ct);
         return true;
@@ -138,7 +138,7 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
     /// </summary>
     private Task<int> InsertAttemptAsync(RefundApprovalReceipt receipt, RefundAccessImpact access, Guid attempt,
         CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_attempts (reservation_id, account_id, approval_id, decision_id, refund_request_id,
                 confirmation_id, order_id, attempt_id, provider_id, provider_account_id, environment,
                 configuration_version, order_reference, payment_reference, affiliations, predecessor, capacity_revision,

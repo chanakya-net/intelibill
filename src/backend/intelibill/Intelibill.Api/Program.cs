@@ -22,6 +22,7 @@ using Intelibill.Infrastructure.Services.Auth;
 using Intelibill.Shared.Web;
 using Intelibill.Shared.Web.Middleware;
 using JasperFx;
+using JasperFx.CodeGeneration.Model;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -182,6 +183,9 @@ builder.Services.AddAuthorization(options =>
 // behaviour.
 builder.Services.AddWolverine(ExtensionDiscovery.ManualOnly, opts =>
 {
+    // Keep resolving internal validators and repositories from the request scope.
+    opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
+    opts.UseRuntimeCompilation();
     opts.Discovery.IncludeAssembly(typeof(Intelibill.Application.DependencyInjection).Assembly);
     opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
     // ErrorOrResultMiddleware: IErrorOr-typed After() params are not resolvable in

@@ -178,7 +178,7 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
         var fractionalSheet = fractionalBook.Worksheet("Profit & Loss");
         var fractionalHeader = fractionalSheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Reference").RowNumber();
         Assert.Equal(fractionalSale.GetProperty("invoiceNumber").GetString(), fractionalSheet.Cell(fractionalHeader + 1, 1).GetString());
-        Assert.Equal(150.08m, fractionalSheet.Cell(fractionalHeader + 1, 5).GetValue<decimal>());
+        Assert.Equal(150.08d, fractionalSheet.Cell(fractionalHeader + 1, 5).GetDouble());
         Assert.Equal("Not available", fractionalSheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Operating expenses").Cell(2).GetString());
 
     }

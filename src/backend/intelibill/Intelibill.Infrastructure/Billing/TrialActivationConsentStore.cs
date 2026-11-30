@@ -66,7 +66,7 @@ internal sealed class TrialActivationConsentStore(ApplicationDbContext db, ShopA
         var members = await CountAsync(shop, ct);
         var consent = new ShopTrialConsentV1(Guid.NewGuid(), shop, owner.ActorId, owner.MembershipId, owner.Version,
             members, at, accepted);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_trial_consents
                 (event_id, shop_id, actor_id, membership_id, authority_version, operation_key, accepted_at, active_members, payload)
             VALUES ({consent.EventId}, {shop}, {owner.ActorId}, {owner.MembershipId}, {owner.Version}, {accepted.OperationKey},

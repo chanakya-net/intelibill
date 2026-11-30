@@ -232,7 +232,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         {
             var body = await closed.Content.ReadAsStringAsync();
             Assert.True(closed.StatusCode == HttpStatusCode.OK, body);
-            var json = JsonDocument.Parse(body).RootElement;
+            var json = JsonElement.Parse(body);
             Assert.Equal("Closed", json.GetProperty("state").GetString());
             Assert.Equal("2026-06-01", json.GetProperty("startDate").GetString());
             Assert.Equal("2026-06-30", json.GetProperty("endDate").GetString());
@@ -259,7 +259,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         {
             var body = await reopened.Content.ReadAsStringAsync();
             Assert.True(reopened.StatusCode == HttpStatusCode.OK, body);
-            var json = JsonDocument.Parse(body).RootElement;
+            var json = JsonElement.Parse(body);
             Assert.Equal("Open", json.GetProperty("state").GetString());
             Assert.Equal(["Closed", "Reopened"], json.GetProperty("events").EnumerateArray().Select(e => e.GetProperty("action").GetString()!).ToArray());
         }
@@ -268,7 +268,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         using (var replay = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/reopen", Transition("  Missed invoice ", "reopen-1")))
         {
             Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
-            Assert.Equal(2, JsonDocument.Parse(await replay.Content.ReadAsStringAsync()).RootElement.GetProperty("events").GetArrayLength());
+            Assert.Equal(2, JsonElement.Parse(await replay.Content.ReadAsStringAsync()).GetProperty("events").GetArrayLength());
         }
 
         using (var mismatch = await SendAsync(shop, HttpMethod.Post, "/api/posting-periods/2026-06/reopen", Transition("A different reason", "reopen-1")))
@@ -459,7 +459,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         {
             var body = await adjust.Content.ReadAsStringAsync();
             Assert.True(adjust.StatusCode == HttpStatusCode.OK, body);
-            adjustmentId = JsonDocument.Parse(body).RootElement.GetProperty("adjustmentId").GetGuid();
+            adjustmentId = JsonElement.Parse(body).GetProperty("adjustmentId").GetGuid();
         }
 
         Clock.Set(Utc(2026, 7, 2, 6, 0));
@@ -546,7 +546,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
                 new { categoryName = "Rent", amount = 500m, paidTo = "Landlord", description = (string?)null, expenseDate = date });
             var body = await response.Content.ReadAsStringAsync();
             Assert.True(response.StatusCode == HttpStatusCode.Created, body);
-            return JsonDocument.Parse(body).RootElement.GetProperty("id").GetGuid();
+            return JsonElement.Parse(body).GetProperty("id").GetGuid();
         }
 
         Task<HttpResponseMessage> CorrectAsync(Guid id, string date) =>
@@ -617,7 +617,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         {
             var body = await bulk.Content.ReadAsStringAsync();
             Assert.True(bulk.IsSuccessStatusCode, body); // 207 when only some rows commit
-            var json = JsonDocument.Parse(body).RootElement;
+            var json = JsonElement.Parse(body);
             Assert.Equal(1, json.GetProperty("successCount").GetInt32());
             Assert.Equal("july", json.GetProperty("succeeded")[0].GetProperty("clientRowId").GetString());
             Assert.Contains("PostingPeriod.Closed", json.GetProperty("failed").GetRawText(), StringComparison.Ordinal);
@@ -930,7 +930,7 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         using var response = await SendAsync(shop, HttpMethod.Post, "/api/sales/offline-sync", new { deviceId = "till-1", sales = new[] { sale } });
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, content);
-        return JsonDocument.Parse(content).RootElement.GetProperty("results")[0].Clone();
+        return JsonElement.Parse(content).GetProperty("results")[0].Clone();
     }
 
     private static Task<HttpResponseMessage> ResolveRetryAsync(Shop shop, Guid caseId, uint version, string operationId) =>
@@ -954,12 +954,12 @@ public sealed class BusinessPostingPeriodTests(PostgreSqlTestFixture fixture) : 
         using var login = await shop.Client.PostAsJsonAsync("/api/auth/login", new { identifier = shop.Email, password = "Pass123!Aa" });
         var loginBody = await login.Content.ReadAsStringAsync();
         Assert.True(login.StatusCode == HttpStatusCode.OK, loginBody);
-        var signedIn = shop with { Token = JsonDocument.Parse(loginBody).RootElement.GetProperty("accessToken").GetString()! };
+        var signedIn = shop with { Token = JsonElement.Parse(loginBody).GetProperty("accessToken").GetString()! };
 
         using var response = await SendAsync(signedIn, HttpMethod.Post, "/api/shops/switch", new { shopId = shop.ShopId });
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode} {content}");
-        return shop with { Token = JsonDocument.Parse(content).RootElement.GetProperty("accessToken").GetString()! };
+        return shop with { Token = JsonElement.Parse(content).GetProperty("accessToken").GetString()! };
     }
 
     private async Task SetRoleAsync(Shop shop, string role)

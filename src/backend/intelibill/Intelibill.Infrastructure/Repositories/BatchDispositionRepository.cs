@@ -37,7 +37,7 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         foreach (var stockId in stockIds.Order())
         {
             var stockEntry = db.ChangeTracker.Entries<Inventory>().SingleOrDefault(x => x.Entity.Id == stockId);
-            var stocks = await db.Inventory.FromSqlInterpolated($"SELECT *, xmin FROM inventory WHERE shop_id = {shopId} AND id = {stockId} FOR NO KEY UPDATE").ToListAsync(ct);
+            var stocks = await db.Inventory.FromSql($"SELECT *, xmin FROM inventory WHERE shop_id = {shopId} AND id = {stockId} FOR NO KEY UPDATE").ToListAsync(ct);
             if (stockEntry is not null && stockEntry.State != EntityState.Modified && stocks.Count > 0) await stockEntry.ReloadAsync(ct);
         }
 
@@ -46,7 +46,7 @@ internal sealed class BatchDispositionRepository(ApplicationDbContext db) : IBat
         {
             var tracked = db.ChangeTracker.Entries<InventoryBatch>().SingleOrDefault(x => x.Entity.Id == batchId);
             var changed = tracked?.State == EntityState.Modified;
-            var rows = await db.InventoryBatches.FromSqlInterpolated($"SELECT *, xmin FROM inventory_batches WHERE shop_id = {shopId} AND id = {batchId} FOR NO KEY UPDATE").ToListAsync(ct);
+            var rows = await db.InventoryBatches.FromSql($"SELECT *, xmin FROM inventory_batches WHERE shop_id = {shopId} AND id = {batchId} FOR NO KEY UPDATE").ToListAsync(ct);
             var batch = rows.SingleOrDefault();
             if (batch is not null && tracked is not null && !changed) await db.Entry(batch).ReloadAsync(ct);
             if (batch is not null) locked.Add(batch);

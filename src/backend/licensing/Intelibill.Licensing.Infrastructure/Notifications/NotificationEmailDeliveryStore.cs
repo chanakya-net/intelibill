@@ -64,7 +64,7 @@ internal sealed class NotificationEmailDeliveryStore(
     }
 
     internal Task<int> EnterAsync(Guid? account, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.notification_planner','on',true), set_config('app.notice_email_worker','on',true),
                 set_config('app.billing_account_id',{account?.ToString("D") ?? ""},true)
             """, ct);
@@ -133,7 +133,7 @@ internal sealed class NotificationEmailDeliveryStore(
             """).ToListAsync(ct);
 
     private async Task<bool> WriteClaimAsync(DeliveryRow due, NotificationEmailDeliveryState next, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             UPDATE public.notification_email_deliveries
             SET state = {next.State}, attempts = {next.Attempts}, lease_token = {next.LeaseToken},
                 lease_expires_at = {next.LeaseExpiresAt}, next_attempt_at = {next.NextAttemptAt},
@@ -147,7 +147,7 @@ internal sealed class NotificationEmailDeliveryStore(
         NotificationEmailDeliveryState next,
         DateTimeOffset now,
         CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             UPDATE public.notification_email_deliveries
             SET state = {next.State}, lease_token = {next.LeaseToken}, lease_expires_at = {next.LeaseExpiresAt},
                 next_attempt_at = {next.NextAttemptAt}, outcome_at = {next.OutcomeAt}
@@ -156,7 +156,7 @@ internal sealed class NotificationEmailDeliveryStore(
             """, ct) == 1;
 
     private Task<int> RecordAsync(DeliveryRow delivery, NotificationEmailEvent change, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_email_events (id, delivery_id, account_id, attempt, state, reason, recorded_at)
             VALUES ({Guid.NewGuid()}, {delivery.Id}, {delivery.AccountId}, {change.Attempt}, {change.State}, {change.Reason},
                 {change.RecordedAt})

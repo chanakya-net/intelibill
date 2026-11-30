@@ -34,7 +34,7 @@ internal sealed partial class NotificationPlanStore
         var validContacts = await LockEligibleContactsAsync(accountId, writes, ct);
         var sourceIds = writes.Select(write => write.SourceId).Distinct().ToArray();
         // Serialize alias resolution across replicas after shared authority locks, including the first channel addition.
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({"notice:" + accountId.ToString("D")}, 0))", ct);
         var decisionAt = SubscriptionStatusProjection.EvaluationInstant(decisionClock);
         var liveFacts = await LoadLiveCommitPreconditionsAsync(accountId, sourceIds, decisionAt, plannedAt, ct);
@@ -124,7 +124,7 @@ internal sealed partial class NotificationPlanStore
             write.AccountId, write.ScopeKind, write.ScopeId, job.RecipientKey, write.EmailDestination!) : null;
         var hash = email ? write.EmailDestinationHash : null;
         var hint = email ? write.DestinationHint : null;
-        var rows = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_channel_additions
                 (account_id, job_id, channel, recipient_user_id, authority_revision, destination_hash,
                     protected_destination, destination_hint, recorded_at)
@@ -158,7 +158,7 @@ internal sealed partial class NotificationPlanStore
                 write.EmailDestination)
             : null;
         var jobId = Guid.CreateVersion7(plannedAt);
-        var rows = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_jobs (
                 id, account_id, scope_kind, scope_id, recipient_key, recipient_user_id, contact_id,
                 audience, purpose, source_kind, source_id, source_revision, threshold,
@@ -183,7 +183,7 @@ internal sealed partial class NotificationPlanStore
     }
 
     private Task<int> EnqueueEmailAsync(Guid jobId, PlannedNotificationWrite write, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_email_deliveries
                 (id, account_id, job_id, affiliation_request_id, due_at, state, attempts, next_attempt_at)
             VALUES ({Guid.NewGuid()}, {write.AccountId}, {jobId}, {write.ExpectedAffiliationRequestId},

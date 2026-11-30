@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { access } from 'node:fs/promises';
+import { access, cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -8,8 +9,8 @@ import { test as base } from '@playwright/test';
 const run = promisify(execFile);
 const repo = resolve(process.cwd(), '../../..');
 const fixtureProject = resolve(repo, 'tests/release/Intelibill.Onboarding.Fixture');
-const fixtureBin = resolve(fixtureProject, 'bin/Debug/net10.0');
-const frontendServer = resolve(process.cwd(), 'dist/INVENTORY/server/server.mjs');
+const fixtureBin = resolve(fixtureProject, 'bin/Debug/net11.0');
+const frontendDist = resolve(process.cwd(), 'dist/INVENTORY');
 
 interface Snapshot {
   readonly sales: number;
@@ -80,7 +81,7 @@ async function stop(child: ChildProcessWithoutNullStreams, message?: string): Pr
 }
 
 async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promise<void>): Promise<void> {
-  await access(frontendServer).catch(() => {
+  await access(resolve(frontendDist, 'server/server.mjs')).catch(() => {
     throw new Error('The production bundle is missing. Run bun run build before audit:ui:onboarding.');
   });
   await run('docker', ['info', '--format', '{{.ServerVersion}}']).catch(() => {
@@ -88,6 +89,8 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
   });
   await run('dotnet', ['build', fixtureProject, '--nologo'], { cwd: repo, timeout: 120_000 });
 
+  // Express rejects sendFile paths containing hidden directories, including a .codex worktree.
+  const webRoot = await mkdtemp(resolve(tmpdir(), 'intelibill-onboarding-web-'));
   const api = launch('dotnet', ['Intelibill.Onboarding.Fixture.dll'], process.env, fixtureBin);
   let web: ReturnType<typeof launch> | undefined;
   const reply = async <T>(request?: object): Promise<T> => {
@@ -98,7 +101,8 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
 
   try {
     const { origin: apiOrigin } = await reply<{ origin: string }>();
-    web = launch(process.execPath, [frontendServer], {
+    await cp(frontendDist, webRoot, { recursive: true });
+    web = launch(process.execPath, [resolve(webRoot, 'server/server.mjs')], {
       ...process.env, API_ORIGIN: apiOrigin, PORT: '0', WEB_BIND_HOST: '127.0.0.1',
     });
     const port = await web.next(/^Web server listening on http:\/\/localhost:(\d+)$/, 10_000);
@@ -110,6 +114,7 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
   } finally {
     if (web) await stop(web.child);
     await stop(api.child, '{"command":"stop"}\n');
+    await rm(webRoot, { recursive: true, force: true });
   }
 }
 

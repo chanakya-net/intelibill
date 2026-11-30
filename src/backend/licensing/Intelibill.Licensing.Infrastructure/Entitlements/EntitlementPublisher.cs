@@ -51,7 +51,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
     {
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Entitlement publication requires the owning transaction.");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)
             """, ct);
         var now = evaluatedAt is { } at ? new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero) : Now;
@@ -99,7 +99,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
         DateTimeOffset now, CancellationToken ct)
     {
         // Refresh verification without replacing the restriction set by the provider writer.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_account_heads (account_id, revision, upstream_verified_at, restriction)
             VALUES ({account}, 1, {now}, 'Unrestricted')
             ON CONFLICT (account_id) DO UPDATE SET revision = entitlement_account_heads.revision + 1,
@@ -135,7 +135,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(snapshot.EventId, snapshot.AccountId, snapshot.ShopId, "Snapshot",
             bytes, SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(deliveryClock), ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_snapshots
                 (event_id, account_id, shop_id, affiliation_request_id, account_revision, shop_revision,
                  closure_revision, publisher_protocol)

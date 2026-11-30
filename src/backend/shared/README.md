@@ -1,6 +1,6 @@
 # Shared Backend Libraries
 
-Three class libraries (`net10.0`) that hold the code the merchant API and the licensing service must
+Three class libraries (`net11.0`) that hold the code the merchant API and the licensing service must
 run identically: the wire contracts between the two services, the credential and service-assertion
 primitives, and the web-host building blocks for safe errors, logging, tracing and outbox delivery.
 

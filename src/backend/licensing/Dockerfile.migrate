@@ -1,7 +1,7 @@
 # Licensing migration bundle. EF design-time code runs on the native build host
 # while the bundle is published for the requested target architecture, exactly
 # as the merchant migration image does.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:fe0fd4e93bd2fbb47c883b7a6369e5c8d3db8bf01cdc5981f6ee35fbdf3ff4fb AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
 WORKDIR /src
 
 COPY ["global.json", "./"]
@@ -29,7 +29,7 @@ ENV LicensingMigrationDatabase__Host=localhost \
     LicensingMigrationDatabase__Username=intelibill_licensing_build
 
 ARG TARGETARCH
-RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.4 \
+RUN dotnet tool install --tool-path /tools dotnet-ef --version 11.0.0 \
     && case "${TARGETARCH}" in \
        amd64) runtime_id="linux-x64" ;; \
        arm64) runtime_id="linux-arm64" ;; \
@@ -45,7 +45,7 @@ RUN dotnet tool install --tool-path /tools dotnet-ef --version 10.0.4 \
          --target-runtime "${runtime_id}" \
          --output /out/efbundle
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ca396ece3f2a2e62c7a03f1d7d710b8bc7e8c9dea5597d091178d9f5bfca13f0 AS runtime
 WORKDIR /app
 
 # libgssapi is loaded by Npgsql's integrated-authentication dependencies.

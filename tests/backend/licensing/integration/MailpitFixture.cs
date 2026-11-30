@@ -13,8 +13,7 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// </summary>
 public sealed class MailpitFixture : IAsyncLifetime
 {
-    private static readonly IContainer Container = new ContainerBuilder()
-        .WithImage("axllent/mailpit:v1.33")
+    private static readonly IContainer Container = new ContainerBuilder("axllent/mailpit:v1.33")
         .WithPortBinding(1025, true)
         .WithPortBinding(8025, true)
         // A shared capture holds the whole run's mail; Mailpit would otherwise prune past 500 messages.

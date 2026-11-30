@@ -24,7 +24,7 @@ internal sealed class PendingPaymentAttemptStore(LicensingDbContext db) : IPendi
         db.Database.ExecuteSqlRawAsync("SELECT public.complete_pending_payment()", ct);
 
     public Task FinishAsync(PendingPaymentLease lease, DateTimeOffset now, bool terminal, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"SELECT public.finish_pending_payment({lease.Token}, {now}, {terminal})", ct);
+        db.Database.ExecuteSqlAsync($"SELECT public.finish_pending_payment({lease.Token}, {now}, {terminal})", ct);
 
     private sealed record Claimed(Guid AccountId, Guid AttemptId);
 }

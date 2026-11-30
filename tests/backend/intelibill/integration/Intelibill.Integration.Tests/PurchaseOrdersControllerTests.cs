@@ -1059,7 +1059,7 @@ public sealed class PurchaseOrdersControllerTests(PostgreSqlTestFixture fixture)
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE purchase_order_lines SET item_id = {foreignItem} WHERE id = {lineId}");
+            await db.Database.ExecuteSqlAsync($"UPDATE purchase_order_lines SET item_id = {foreignItem} WHERE id = {lineId}");
         }
         var lot = Lot(lineId, "A", 10, 130);
         var response = await PostLotsAsync(client, token, poId, [lot], Guid.NewGuid());

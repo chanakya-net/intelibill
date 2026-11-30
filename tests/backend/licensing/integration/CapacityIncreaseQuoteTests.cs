@@ -38,13 +38,13 @@ public sealed partial class CapacityIncreaseQuoteTests(LicensingPostgreSqlFixtur
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {body}");
         Assert.True(response.Headers.CacheControl?.NoStore);
-        var quote = JsonDocument.Parse(body).RootElement.Clone();
+        var quote = JsonElement.Parse(body);
         AssertLeapQuote(quote, term, successor);
 
         var shops = await ShopsAsync(package, term, quote.GetProperty("quoteId").GetGuid());
         Assert.Equal(ShopNames.Order(), shops.Order());
         using var replay = await PostQuoteAsync(package, term, request);
-        var replayed = JsonDocument.Parse(await replay.Content.ReadAsStringAsync()).RootElement;
+        var replayed = JsonElement.Parse(await replay.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(quote.GetProperty("quoteId").GetGuid(), replayed.GetProperty("quoteId").GetGuid());
         Assert.Equal(quote.GetProperty("snapshotHash").GetString(), replayed.GetProperty("snapshotHash").GetString());

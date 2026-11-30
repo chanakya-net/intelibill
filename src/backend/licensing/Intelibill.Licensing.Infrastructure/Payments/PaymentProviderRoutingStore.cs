@@ -27,7 +27,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
                 """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (Authority(caller, actor, session, selection) is { } denied) return denied;
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.provider_admin_id', {caller.AdminId.ToString("D")}, true),
                     set_config('app.provider_session_id', {caller.SessionId.ToString("D")}, true)
                 """, ct);
@@ -56,7 +56,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
             ? PaymentProviderErrors.RecentMfa : null;
     }
 
-    public Task ScopeOrderAsync(Guid account, Guid order, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task ScopeOrderAsync(Guid account, Guid order, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         SELECT set_config('app.billing_account_id', {account.ToString("D")}, true),
             set_config('app.manual_order_id', {order.ToString("D")}, true),
             set_config('app.manual_admin_id', current_setting('app.provider_admin_id', true), true),
@@ -106,7 +106,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         foreach (var profile in registry.Profiles.Where(p => gateways.ForPin(p.Pin) is not null))
             await bindings.RetainAsync(profile, ct, bootstrap: true);
         var pin = JsonSerializer.Serialize(bootstrap.Pin);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_provider_selections (revision, profile_id, pin, provenance, reason, selected_at)
             VALUES (1, {bootstrap.ProfileId}, {pin}::jsonb, 'DeploymentConfiguration', 'Legacy configuration bootstrap',
                 {clock.GetUtcNow()})
@@ -122,7 +122,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
     {
         if (to != from + 1)
             throw new InvalidOperationException("A provider selection must advance the routing revision by one.");
-        var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var updated = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.payment_provider_routing SET revision = {to}, profile_id = {profileId}, pin = {pin}::jsonb
             WHERE id = 1 AND revision = {from}
             """, ct);
@@ -146,7 +146,7 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         foreach (var retained in registry.Profiles.Where(p => p.Id != receipt.ProfileId && gateways.ForPin(p.Pin) is not null))
             await bindings.RetainAsync(retained, ct);
         var pin = JsonSerializer.Serialize(receipt.Pin);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_provider_selections (revision, profile_id, pin, previous_pin, provenance, admin_id,
                 session_id, mfa_verified_at, operation_key, request_hash, reason, selected_at, receipt)
             VALUES ({receipt.Revision}, {receipt.ProfileId}, {pin}::jsonb, {JsonSerializer.Serialize(previous.Pin)}::jsonb,

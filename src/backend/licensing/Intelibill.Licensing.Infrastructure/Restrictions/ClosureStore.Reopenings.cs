@@ -45,7 +45,7 @@ internal sealed partial class ClosureStore
         var command = reopening.Command;
         var coverage = reopening.Coverage;
         var publication = Guid.NewGuid();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closure_reopenings
                 (id, closure_id, account_id, shop_id, affiliation_request_id, version, prior_revision, opens_shop, term_id, basis,
                  starts_at, paid_through, access_ends_at, impact_digest, owner_consent_action, owner_consent_user_id, owner_consent_at,

@@ -59,7 +59,7 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         SELECT set_config('app.grant_admin_id', {adminId.ToString("D")}, true),
             set_config('app.billing_account_id', {account.ToString("D")}, true)
         """, ct);
@@ -152,32 +152,32 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
         var facts = grant.Facts;
         var version = grant.ExpectedVersion + 1;
         if (grant.ExpectedVersion == 0)
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"INSERT INTO public.complimentary_grant_scopes (account_id, revision) VALUES ({grant.AccountId}, 1)", ct);
         else
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.complimentary_grant_scopes SET revision = {version}
                 WHERE account_id = {grant.AccountId} AND revision = {grant.ExpectedVersion}
                 """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.complimentary_grants (grant_id, account_id, term_id, basis, starts_at, ends_at, coverage_mode,
                 shop_capacity, member_allowance, policy_version, granted_version, recorded_at)
             VALUES ({grant.GrantId}, {grant.AccountId}, {grant.TermId}, 'Complimentary', {facts.StartsAt}, {facts.EndsAt},
                 {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.MemberAllowance},
                 {Domain.Policies.ComplimentaryAccessPolicy.Version}, {version}, {grant.RecordedAt})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({grant.TermId}, {grant.AccountId}, {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.StartsAt}, {facts.EndsAt})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.complimentary_grant_receipts (grant_id, account_id, operation_key, admin_id, session_id, reason,
                 payload_digest, source_hash, expected_version, recorded_at, payment_order_id)
             VALUES ({grant.GrantId}, {grant.AccountId}, {grant.OperationKey}, {grant.AdminId}, {grant.SessionId}, {facts.Reason},
                 {grant.PayloadDigest}, {grant.SourceHash}, {grant.ExpectedVersion}, {grant.RecordedAt}, {facts.PaymentOrderId})
             """, ct);
         foreach (var shop in grant.Shops)
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.complimentary_grant_shops (grant_id, account_id, term_id, shop_id, affiliation_request_id,
                     starts_at, ends_at)
                 VALUES ({grant.GrantId}, {grant.AccountId}, {grant.TermId}, {shop.ShopId}, {shop.AffiliationRequestId},

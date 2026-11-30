@@ -197,7 +197,7 @@ public sealed class ExpensesControllerTests(PostgreSqlTestFixture fixture) : IAs
             if (i < 26) ids.Add(expense.Id);
         }
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
+        await db.Database.ExecuteSqlAsync($"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
         return ids;
     }
 

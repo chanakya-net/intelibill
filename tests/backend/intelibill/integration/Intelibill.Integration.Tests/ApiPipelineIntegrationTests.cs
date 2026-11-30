@@ -23,6 +23,9 @@ public class ApiPipelineIntegrationTests(PostgreSqlTestFixture fixture)
         var response = await client.GetAsync("/openapi/v1.json");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("3.2.0", document.GetProperty("openapi").GetString());
+        Assert.True(document.GetProperty("paths").TryGetProperty("/api/shops/me", out _));
     }
 
     [Fact]

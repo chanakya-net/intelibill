@@ -18,7 +18,7 @@ internal sealed class TrialPolicyReader(LicensingDbContext db, ICataloguePublica
     {
         if (previewReplayId is { } replay)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.trial_preview_replay', {replay.ToString("D")}, true)
                 """, ct);
         }

@@ -82,8 +82,7 @@ internal static class SharedPostgres
     // Durability is switched off and the data directory lives in memory: nothing in
     // this server outlives the run, and creating or dropping a database is the most
     // frequent thing the suite asks of it.
-    public static PostgreSqlContainer Container { get; } = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+    public static PostgreSqlContainer Container { get; } = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("integration")
         .WithUsername("integration")
         .WithPassword("integration")

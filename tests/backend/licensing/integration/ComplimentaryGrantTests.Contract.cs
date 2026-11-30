@@ -11,8 +11,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class ComplimentaryGrantTests
 {
-    private static readonly JsonElement GrantContract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
-        "tests/contracts/licensing/complimentary-grant-v1.json"))).RootElement;
+    private static readonly JsonElement GrantContract = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
+        "tests/contracts/licensing/complimentary-grant-v1.json")));
 
     [Fact]
     public void ContractSelectionVectorsChooseTheDocumentedSourceAtEachInstant()
@@ -64,8 +64,8 @@ public sealed partial class ComplimentaryGrantTests
         Assert.Equal(ComplimentaryAccessPolicy.Version, GrantContract.GetProperty("policyVersion").GetString());
         Assert.Equal(ComplimentaryAccessPolicy.MaximumShops, GrantContract.GetProperty("limits").GetProperty("maximumShops").GetInt32());
 
-        var status = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
-            "tests/contracts/licensing/subscription-status-v1.json"))).RootElement;
+        var status = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
+            "tests/contracts/licensing/subscription-status-v1.json")));
         var example = status.GetProperty("complimentaryExample").Deserialize<SubscriptionTermStatusV1>()!;
         var projected = SubscriptionStatusProjection.Project(GrantRow() with { TermId = example.TermId },
             Instant(status.GetProperty("example").GetProperty("evaluatedAt")).AddDays(28), commercial: true);

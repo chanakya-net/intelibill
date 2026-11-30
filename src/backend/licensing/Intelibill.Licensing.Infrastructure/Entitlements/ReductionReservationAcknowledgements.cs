@@ -140,7 +140,7 @@ internal sealed class ReductionReservationAcknowledgements(
             """, ct);
         if (updated != 1) throw new InvalidOperationException("Reduction schedule could not transition to Applied.");
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilments
                 (account_id, order_id, attempt_id, manual_receipt_id, term_id, policy_version, fulfilled_at,
                  predecessor_term_id, payment_effective_at, grace_days_included, renewal_policy_version)
@@ -148,12 +148,12 @@ internal sealed class ReductionReservationAcknowledgements(
                 {PaymentFulfilmentPolicy.Version}, {now}, {c.TermId}, {row.PaymentEffectiveAt},
                 {row.GraceDaysIncluded}, {RenewalPolicy.Version})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({c.SuccessorTermId}, {c.AccountId}, {row.TargetMode}, {row.TargetCapacity},
                 {c.PriorPaidThrough}, {c.SuccessorEndsAt})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_term_facts
                 (term_id, account_id, basis, billing_period, anchor_local, time_zone, period_ordinal,
                  calendar_version, access_policy_version, member_allowance, price_paise, currency,
@@ -166,7 +166,7 @@ internal sealed class ReductionReservationAcknowledgements(
         if (!await LinkRetainedShopsAsync(c, ct))
             return false;
         if (row.AttemptId is { } attemptId)
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, recorded_at)
                 VALUES ({Guid.NewGuid()}, {c.AccountId}, {attemptId}, {c.OrderId}, {PaymentEventKinds.OrderFulfilled}, {now})
                 """, ct);
@@ -196,7 +196,7 @@ internal sealed class ReductionReservationAcknowledgements(
             await publisher.PublishAsync(c.AccountId, shop.ShopId, ct, evaluatedAt: now);
 
         var retainedIds = allShops.Where(s => s.Retained).Select(s => s.ShopId).ToArray();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilment_deliveries (account_id, order_id, shop_id, shop_revision)
             SELECT account_id, {c.OrderId}, shop_id, revision FROM public.entitlement_shop_heads
             WHERE account_id = {c.AccountId} AND shop_id = ANY({retainedIds})

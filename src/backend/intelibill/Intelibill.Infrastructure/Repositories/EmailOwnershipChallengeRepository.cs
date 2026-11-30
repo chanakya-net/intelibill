@@ -36,7 +36,7 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     {
         // Keep the row lock until proof issuance/redemption commits. Password changes
         // outside the identity advisory lock must serialize on this row too.
-        var current = await db.Users.FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
+        var current = await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleOrDefaultAsync(ct);
         return current is { IsEmailVerified: true, IsLoginEnabled: true, PasswordHash: not null }
             && current.SecurityVersion == version && string.Equals(current.Email, destination, StringComparison.OrdinalIgnoreCase);
     }
@@ -44,7 +44,7 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     {
         // Serialize the eligibility decision with the durable membership-insert marker.
         // AsNoTracking avoids an earlier identity lookup hiding a concurrently committed marker.
-        var user = await db.Users.FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleAsync(ct);
+        var user = await db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").AsNoTracking().SingleAsync(ct);
         return user.RequiresOperatorRecovery;
     }
     public async Task InvalidateCredentialsAsync(Guid userId, CancellationToken ct)
@@ -65,9 +65,21 @@ internal sealed class EmailOwnershipChallengeRepository(ApplicationDbContext db,
     public void AddMail(IdentityMail mail) => db.Add(mail);
     public async Task<bool> CommitAsync(CancellationToken ct)
     {
-        try { await unitOfWork.SaveChangesAsync(ct); await unitOfWork.CommitTransactionAsync(ct); return true; }
-        catch (DbUpdateConcurrencyException) { await unitOfWork.RollbackTransactionAsync(ct); return false; }
+        try
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            await unitOfWork.CommitTransactionAsync(ct);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException ex) when (unitOfWork.IsConcurrencyConflict(ex))
+        {
+            await unitOfWork.RollbackTransactionAsync(ct);
+            return false;
+        }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        { await unitOfWork.RollbackTransactionAsync(ct); return false; }
+        {
+            await unitOfWork.RollbackTransactionAsync(ct);
+            return false;
+        }
     }
 }

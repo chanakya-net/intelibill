@@ -55,7 +55,7 @@ internal sealed partial class CoverageReplacementExceptionStore
     }
 
     public Task EnterAdminAsync(Guid adminId, Guid sessionId, Guid account, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.exception_admin_id', {adminId.ToString("D")}, true),
                 set_config('app.exception_session_id', {sessionId.ToString("D")}, true),
                 set_config('app.grant_admin_id', {adminId.ToString("D")}, true),

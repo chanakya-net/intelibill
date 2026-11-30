@@ -124,9 +124,9 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         response.EnsureSuccessStatusCode();
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE customers SET name = 'Changed customer' WHERE id = {seed.CustomerId}");
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inventory_batches SET cost_price = 999 WHERE id = {seed.BatchId}");
-        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE shops SET name = 'Changed shop' WHERE id = {seed.ShopId}");
+        await db.Database.ExecuteSqlAsync($"UPDATE customers SET name = 'Changed customer' WHERE id = {seed.CustomerId}");
+        await db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET cost_price = 999 WHERE id = {seed.BatchId}");
+        await db.Database.ExecuteSqlAsync($"UPDATE shops SET name = 'Changed shop' WHERE id = {seed.ShopId}");
         var repository = scope.ServiceProvider.GetRequiredService<ISaleRepository>();
         var start = new DateOnly(2026, 11, from);
         var end = new DateOnly(2026, 11, to);

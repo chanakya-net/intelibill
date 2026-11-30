@@ -9,7 +9,7 @@ artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-admin-recovery.XXXXXX")"
 artifacts="$(cd "$artifacts" && pwd -P)"
 project="intelibill-admin-recovery-${artifacts##*.}"
 image="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')-migrate:local"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261114225609_AddAdminSessionRevocationAudit
 migration=20261115002745_ProtectAdminRecovery
 predecessor_ref=be9e347661f70672b5d7ec3467ae36a569b38677
@@ -68,12 +68,36 @@ predecessor_facts() {
     (SELECT row_to_json(e)::text FROM provider_audit_events e WHERE id='00000000-0000-0000-0000-000000008421')))"
 }
 
+# The archived API resolves its own SDK pin and needs an ASP.NET Core 10 runtime.
+select_predecessor_host() (
+  cd "$predecessor_src"
+  local host sdk
+  while IFS= read -r host; do
+    [[ -x "$host" ]] || continue
+    sdk="$("$host" --version 2>/dev/null)" || continue
+    [[ "$sdk" == 10.* ]] || continue
+    if "$host" --list-runtimes | grep -E '^Microsoft\.AspNetCore\.App 10\.' >/dev/null; then
+      printf '%s\n' "$host"
+      return 0
+    fi
+  done < <(
+    if [[ -n "${PREDECESSOR_DOTNET:-}" ]]; then
+      printf '%s\n' "$PREDECESSOR_DOTNET"
+    else
+      type -ap dotnet
+    fi
+  )
+  printf 'Set PREDECESSOR_DOTNET to a dotnet executable with the archived SDK and ASP.NET Core 10.\n' >&2
+  return 1
+)
+
 printf 'AdminRecovery fixture output in %s\n' "$artifacts"
 mkdir "$predecessor_src"
 git archive "$predecessor_ref" global.json Directory.Build.props Directory.Packages.props src/licensing src/shared/backend \
   | tar -x -C "$predecessor_src"
 predecessor_api="$predecessor_src/src/licensing/Intelibill.Licensing.Api"
-dotnet build "$predecessor_api" -warnaserror >"$artifacts/predecessor-build.log"
+predecessor_host="$(select_predecessor_host)"
+(cd "$predecessor_src" && "$predecessor_host" build "$predecessor_api" -warnaserror) >"$artifacts/predecessor-build.log"
 dotnet build src/backend/licensing/Intelibill.Licensing.Api -warnaserror >"$artifacts/api-build.log"
 (cd src/frontend/licensing && bun run build --output-path "$artifacts/admin") >"$artifacts/web-build.log"
 docker build -f src/backend/licensing/Dockerfile.migrate -t "$image" . >"$artifacts/bundle-build.log" 2>&1
@@ -139,7 +163,7 @@ SQL
 before="$(predecessor_facts)"
 
 start_api() {
-  local dll="$1" origin="$2"
+  local dll="$1" origin="$2" host="${3:-dotnet}"
   cd "$(dirname "$dll")"
   export ASPNETCORE_ENVIRONMENT=Development
   export LicensingDatabase__Host=127.0.0.1 LicensingDatabase__Port="$db_port"
@@ -150,12 +174,13 @@ start_api() {
   export AdminBootstrap__DataProtectionKeyDirectory="$artifacts/keyring"
   export AdminMfa__ActiveKeyId=fixture AdminMfa__Keys__fixture="$fixture_mfa_key"
   export AdminSessions__SigningKey="$fixture_signing_key"
-  exec dotnet "$dll" --urls "$origin"
+  exec "$host" "$dll" --urls "$origin"
 }
 
 fixture_mfa_key="$(openssl rand -base64 32)"
 fixture_signing_key="$(openssl rand -base64 32)"
-start_api "$predecessor_api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll" "$old_api" >"$artifacts/predecessor-api.log" 2>&1 &
+start_api "$predecessor_api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll" "$old_api" "$predecessor_host" \
+  >"$artifacts/predecessor-api.log" 2>&1 &
 predecessor_pid=$!
 wait_http "$old_api/health/ready"
 start_api "$api_dll" "$api" >"$artifacts/api.log" 2>&1 &

@@ -193,7 +193,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     }
 
     private static string? BuildIdentity(string ngsw) => File.Exists(ngsw)
-        ? JsonDocument.Parse(File.ReadAllText(ngsw)).RootElement.TryGetProperty("appData", out var data)
+        ? JsonElement.Parse(File.ReadAllText(ngsw)).TryGetProperty("appData", out var data)
           && data.TryGetProperty("buildId", out var id) ? id.ToString() : null
         : null;
 

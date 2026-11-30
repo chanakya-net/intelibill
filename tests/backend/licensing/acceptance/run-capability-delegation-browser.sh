@@ -9,7 +9,7 @@ artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-capability-delegation.XXXXXX"
 artifacts="$(cd "$artifacts" && pwd -P)"
 project="intelibill-capability-delegation-${artifacts##*.}"
 image="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')-migrate:local"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261115002745_ProtectAdminRecovery
 migration=20261115010116_AddAdminCapabilities
 api_pid= web_pid=

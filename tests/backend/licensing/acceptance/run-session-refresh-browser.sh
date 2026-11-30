@@ -8,7 +8,7 @@ cd "$root"
 artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-session-refresh.XXXXXX")"
 project="intelibill-session-refresh-${artifacts##*.}"
 image="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')-migrate:local"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261114194123_AddAdminSignInSessions
 migration=20261114202808_AddAdminRefreshCredentials
 api_pid= web_pid= writer_pid= down_pid=

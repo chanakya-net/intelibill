@@ -33,7 +33,7 @@ internal sealed partial class SuspensionStore
     public async Task ReleaseAsync(SavedSuspension saved, SavedRelease release, IReadOnlyList<ReleaseShopImpact> shops,
         CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_restriction_releases
                 (id, restriction_id, account_id, version, prior_revision, released_at, released_by, session_id,
                  mfa_verified_at, reason, operation_key, payload_digest)
@@ -47,7 +47,7 @@ internal sealed partial class SuspensionStore
             """, ct);
 
         if (saved.ShopId is null)
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.entitlement_account_heads SET revision = revision + 1, released_revision = revision,
                     previous_release_revision = NULL, restriction = 'Unrestricted', upstream_verified_at = greatest(upstream_verified_at, {release.ReleasedAt})
                 WHERE account_id = {saved.AccountId}
@@ -56,7 +56,7 @@ internal sealed partial class SuspensionStore
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, release.ReleasedAt, ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.operational_restriction_release_deliveries (release_id, account_id, shop_id, event_id)
                 VALUES ({release.Id}, {saved.AccountId}, {shop.ShopId}, {snapshot.EventId})
                 """, ct);

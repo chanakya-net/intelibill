@@ -176,7 +176,7 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
                 $"/api/sales/offline-snapshot/stream?leaseId={lease:D}&grantId={grant:D}&deviceId={Uri.EscapeDataString(device)}");
             var text = await stream.Content.ReadAsStringAsync();
             Assert.True(stream.StatusCode == HttpStatusCode.OK, text);
-            return text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonDocument.Parse(line).RootElement)
+            return text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => JsonElement.Parse(line))
                 .Single(line => line.GetProperty("type").GetString() == "licencePermit").GetProperty("licencePermit").Clone();
         }
 

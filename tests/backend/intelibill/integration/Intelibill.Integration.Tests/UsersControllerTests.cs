@@ -148,7 +148,7 @@ public sealed class UsersControllerTests(PostgreSqlTestFixture fixture) : IAsync
         var payload = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("accessToken", payload, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("refreshToken", payload, StringComparison.OrdinalIgnoreCase);
-        var body = JsonDocument.Parse(payload).RootElement;
+        var body = JsonElement.Parse(payload);
         Assert.Equal("Updated", body.GetProperty("firstName").GetString());
     }
 

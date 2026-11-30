@@ -32,7 +32,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             return ShopAffiliationPolicy.Conflict;
 
         var id = Guid.NewGuid();
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_requests
                 (request_id, account_id, account_name, shop_id, requester_id, requester_revision,
                  operation_key, term_id, created_at, expires_at, reviewed_refund_paid_through)
@@ -75,7 +75,7 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
 
     public async Task<ErrorOr<ShopAffiliationRequestV1>> ReadForOwnerAsync(Guid account, Guid shop, Guid request, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.affiliation_shop_id', {shop.ToString("D")}, true),
                    set_config('app.affiliation_request_id', {request.ToString("D")}, true)
             """, ct);

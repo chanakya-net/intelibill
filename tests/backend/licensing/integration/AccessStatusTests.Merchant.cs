@@ -131,7 +131,7 @@ public sealed partial class AccessStatusTests
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(transport.ObservedSuccess);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("Licensing.ShopScopeRequired", JsonDocument.Parse(body).RootElement.GetProperty("code").GetString());
+        Assert.Equal("Licensing.ShopScopeRequired", JsonElement.Parse(body).GetProperty("code").GetString());
         Assert.DoesNotContain("paidThrough", body);
     }
 

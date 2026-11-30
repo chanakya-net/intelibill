@@ -13,11 +13,11 @@ AI-powered inventory management and billing for multi-shop merchants: a merchant
 
 | Layer | Technology |
 |---|---|
-| Backend | ASP.NET Core 10, C# latest, .NET 10.0.105 |
-| Database | PostgreSQL via Npgsql + EF Core 10 |
-| Messaging / CQRS | Wolverine 5.24 |
-| Validation | FluentValidation 12 |
-| Error handling | ErrorOr 2.0 |
+| Backend | ASP.NET Core 11, C# latest, .NET 11.0.100 |
+| Database | PostgreSQL via Npgsql + EF Core 11 |
+| Messaging / CQRS | Wolverine 6.66.1 |
+| Validation | FluentValidation 12.2 |
+| Error handling | ErrorOr 2.1.1 |
 | Frontend | Angular 21 (client-rendered), PWA, Tailwind CSS 4, PrimeNG 21, NgRx 21, Transloco, Bun 1.3.11 |
 | Infrastructure | OpenTofu on Azure, GitHub Actions |
 | Mobile | Flutter 3.44.2, Android only (Riverpod, GoRouter, Dio, Freezed) |
@@ -81,7 +81,8 @@ Notes that span projects (auth setup, rollouts, operations, security) are in [do
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (10.0.105+)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (11.0.100 or a later stable 11.x SDK)
+- EF Core CLI 11.0.0 for host-managed migrations (`dotnet tool install --global dotnet-ef --version 11.0.0`)
 - PostgreSQL running locally (`docker compose up -d` starts one)
 - [Bun](https://bun.sh/) 1.3.11 (never `npm` or `yarn`)
 - Docker, for the local database, the full stack and integration tests
@@ -200,6 +201,12 @@ docker compose --profile full down
 ```
 
 ## Deployment
+
+The .NET 11 release uses SDK 11.0.100 and ASP.NET Core 11.0.0 images pinned by manifest digest.
+Build the API images and both EF 11 migration bundles from the same revision. For a rollout, retain the previous
+image digests, run the migration jobs, and check the API readiness endpoints before switching traffic.
+A runtime-only rollback can redeploy the previous images against the existing schema.
+See the [upgrade verification and rollback guide](docs/dotnet-11-upgrade.md).
 
 Infrastructure is defined with OpenTofu under [.tofu](.tofu/README.md) and targets Azure Container Apps. See the [infrastructure architecture](.tofu/architecture_doc/architecture.md) and the [implementation guide](docs/infrastructure-implementation-guide.md) for the current status.
 

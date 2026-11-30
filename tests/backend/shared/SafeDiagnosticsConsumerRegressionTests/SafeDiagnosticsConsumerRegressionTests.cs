@@ -34,7 +34,7 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
                 Assert.Equal(HttpStatusCode.InternalServerError, status);
                 Assert.Equal("application/problem+json", mediaType);
                 Sentinels.AssertNone(body);
-                var problem = JsonDocument.Parse(body).RootElement.Clone();
+                var problem = JsonElement.Parse(body);
                 Assert.Equal(EnvelopeProperties, problem.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
                 Assert.Equal("Internal.Unexpected", problem.GetProperty("code").GetString());
                 Assert.Matches("^[0-9a-f]{32}$", problem.GetProperty("traceId").GetString());
@@ -53,7 +53,7 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
             using (host)
             {
                 var (_, _, body) = await ThrowAsync(host);
-                var traceId = JsonDocument.Parse(body).RootElement.GetProperty("traceId").GetString();
+                var traceId = JsonElement.Parse(body).GetProperty("traceId").GetString();
                 var diagnostic = await host.Sink.WaitForAsync(
                     e => CapturingSink.Scalar(e, "TraceId") == traceId && CapturingSink.Scalar(e, "ErrorCode") == "Internal.Unexpected",
                     $"{host.Name} request diagnostic");
@@ -218,7 +218,7 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
             using (host)
             {
                 var (_, _, body) = await ThrowAsync(host);
-                var traceId = JsonDocument.Parse(body).RootElement.GetProperty("traceId").GetString()!;
+                var traceId = JsonElement.Parse(body).GetProperty("traceId").GetString()!;
                 var span = await host.Spans.WaitForServerSpanAsync(traceId);
                 output.WriteLine($"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags {string.Join(',', span.Tags.Keys)}");
 

@@ -42,7 +42,7 @@ public sealed partial class CancellationWithdrawalTests(LicensingPostgreSqlFixtu
             var (at, state) = instants[i];
             var (accountTerm, shopTerm) = await ReadBothAsync(fixture, payer, shop, account, term, at);
             Assert.Equal(original[i], (accountTerm, shopTerm));
-            foreach (var saved in new[] { JsonDocument.Parse(accountTerm).RootElement, JsonDocument.Parse(shopTerm).RootElement })
+            foreach (var saved in new[] { JsonElement.Parse(accountTerm), JsonElement.Parse(shopTerm) })
             {
                 Assert.Equal(state, saved.GetProperty("state").GetString());
                 Assert.Equal("Paid", saved.GetProperty("basis").GetString());

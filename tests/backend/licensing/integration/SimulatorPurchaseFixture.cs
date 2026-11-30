@@ -154,7 +154,7 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == expected, $"{(int)response.StatusCode}: {body}");
         Assert.True(response.Headers.CacheControl?.NoStore);
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return JsonElement.Parse(body);
     }
 
     internal static Task<JsonElement> CaptureAsync(HttpClient client, CheckoutQuoteV1 quote, Guid attempt) =>

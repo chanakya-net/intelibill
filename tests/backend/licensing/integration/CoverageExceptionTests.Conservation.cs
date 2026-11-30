@@ -128,7 +128,7 @@ public sealed partial class CoverageExceptionTests
             var db = scope.ServiceProvider.GetRequiredService<Intelibill.Infrastructure.Data.ApplicationDbContext>();
             var fence = scope.ServiceProvider.GetRequiredService<Intelibill.Application.Common.Licensing.IShopLicenceFence>();
             await using var tx = await db.Database.BeginTransactionAsync();
-            await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolatedAsync(
+            await Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlAsync(
                 db.Database, $"SELECT set_config('app.active_shop_id', {shopId.ToString("D")}, true)");
             var res = await fence.EnterAsync(shopId, Intelibill.Application.Common.Licensing.LicenceAction.History, CancellationToken.None);
             return res.IsError ? res.FirstError.Code : res.Value.Decision.Denial?.Code ?? "Allowed";

@@ -169,7 +169,7 @@ public static class LicenseNoticesV1
         {
             if (sb.Length + rune.Utf16SequenceLength > limit)
                 break;
-            sb.Append(rune.ToString());
+            sb.Append(rune);
         }
 
         sb.Append('…');

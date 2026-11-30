@@ -36,7 +36,8 @@ internal sealed class AdminRequestBoundary(RequestDelegate next)
         }
     }
 
+    // Under EF 10, the execution strategy wrapped transient write failures and the shared handler returned 500.
     private static bool IsDatabaseUnavailable(Exception exception) =>
         exception is NpgsqlException or TimeoutException
-        || (exception is DbUpdateException && exception.InnerException is NpgsqlException);
+        || exception is DbUpdateException { InnerException: NpgsqlException { IsTransient: false } };
 }

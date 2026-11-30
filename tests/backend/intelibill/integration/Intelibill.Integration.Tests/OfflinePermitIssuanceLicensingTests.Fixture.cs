@@ -278,7 +278,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     {
         var text = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {text}");
-        return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
+        return string.IsNullOrWhiteSpace(text) ? default : JsonElement.Parse(text);
     }
 
     private static ApplicationDbContext Open(string connection) => new(new DbContextOptionsBuilder<ApplicationDbContext>()

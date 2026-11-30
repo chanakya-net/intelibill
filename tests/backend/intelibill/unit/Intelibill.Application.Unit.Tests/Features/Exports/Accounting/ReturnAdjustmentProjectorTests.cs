@@ -184,9 +184,9 @@ public class ReturnAdjustmentProjectorTests
     }
 
     [Theory]
-    [InlineData("33", new[] { TaxComponentKind.Igst }, new[] { 7.63 })]
-    [InlineData(null, new[] { TaxComponentKind.Cgst, TaxComponentKind.Sgst }, new[] { 3.82, 3.81 })]
-    public void Project_DocumentedSale_SplitsReturnedTaxTheWayItsDocumentDid(string? placeOfSupply, TaxComponentKind[] kinds, double[] amounts)
+    [InlineData("33", new[] { TaxComponentKind.Igst }, new[] { 763 })]
+    [InlineData(null, new[] { TaxComponentKind.Cgst, TaxComponentKind.Sgst }, new[] { 382, 381 })]
+    public void Project_DocumentedSale_SplitsReturnedTaxTheWayItsDocumentDid(string? placeOfSupply, TaxComponentKind[] kinds, int[] paise)
     {
         var sale = Sale(ShopId);
         AttachDocument(sale, placeOfSupply);
@@ -195,7 +195,7 @@ public class ReturnAdjustmentProjectorTests
         var entry = Assert.Single(Project([saleReturn], sale, June1, June30));
 
         Assert.Equal(kinds, entry.DocumentTaxComponents!.Select(c => c.Kind));
-        Assert.Equal(amounts.Select(a => (decimal)a), entry.DocumentTaxComponents!.Select(c => c.Amount));
+        Assert.Equal(paise.Select(amount => amount / 100m), entry.DocumentTaxComponents!.Select(c => c.Amount));
         Assert.All(entry.DocumentTaxComponents!, c => Assert.Equal(42.37m, c.TaxableBase));
         Assert.Equal(7.63m, entry.DocumentTaxComponents!.Sum(c => c.Amount));
     }

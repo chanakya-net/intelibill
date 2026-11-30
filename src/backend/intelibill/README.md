@@ -4,7 +4,9 @@ The merchant API of intelibill: multi-shop inventory, billing, purchasing, credi
 
 ## Stack
 
-ASP.NET Core 10 (controllers + SignalR hubs), C# latest, EF Core 10 on PostgreSQL (Npgsql, row-level security), Wolverine 5.24 handlers, FluentValidation 12, ErrorOr 2.0, Serilog. The .NET SDK is pinned in the repo-root `global.json`; package versions live in the repo-root `Directory.Packages.props` (Central Package Management).
+ASP.NET Core 11 (controllers + SignalR hubs), C# latest, EF Core 11 on PostgreSQL (Npgsql, row-level security), Wolverine 6.66.1 handlers, FluentValidation 12.2, ErrorOr 2.1.1, Serilog. The .NET SDK is pinned in the repo-root `global.json`; package versions live in the repo-root `Directory.Packages.props` (Central Package Management).
+
+EF Core tracing uses `OpenTelemetry.Instrumentation.EntityFrameworkCore` 1.21.0-beta.2, the latest published version at the .NET 11 upgrade. The package has no stable release.
 
 ## Layout
 

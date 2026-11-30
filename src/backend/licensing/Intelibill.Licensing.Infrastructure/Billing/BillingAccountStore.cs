@@ -14,7 +14,7 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
     public async Task<bool> TryCreateAsync(BillingAccount account, BillingAccountMember owner,
         CancellationToken cancellationToken)
     {
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_accounts
                 (id, name, created_by_merchant_user_id, creation_key, creation_request_hash, created_at)
             VALUES ({account.Id}, {account.Name}, {account.CreatedByMerchantUserId}, {account.CreationKey},
@@ -24,7 +24,7 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
         if (inserted != 1)
             return false;
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
                 (id, account_id, merchant_user_id, role, status, revision, created_at)
             VALUES ({owner.Id}, {owner.AccountId}, {owner.MerchantUserId}, {(int)owner.Role}, {(int)owner.Status},

@@ -49,7 +49,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
 
         await using (var transaction = await context.Database.BeginTransactionAsync(cancellationToken))
         {
-            var reserved = await context.Database.ExecuteSqlInterpolatedAsync(
+            var reserved = await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO operation_receipts
                     (id, shop_id, operation_type, operation_key, request_hash, hash_version,
@@ -85,7 +85,7 @@ internal sealed class FinancialOperationExecutor(ApplicationDbContext context, I
                 }
 
                 var responseBody = JsonSerializer.Serialize(result.Value, ResponseSerializerOptions);
-                await context.Database.ExecuteSqlInterpolatedAsync(
+                await context.Database.ExecuteSqlAsync(
                     $"""
                     UPDATE operation_receipts
                     SET status = {(int)OperationReceiptStatus.Completed},

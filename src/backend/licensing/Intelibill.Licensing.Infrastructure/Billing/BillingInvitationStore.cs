@@ -38,7 +38,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
         if (previous is not null)
             return CryptographicOperations.FixedTimeEquals(previous, hash) ? acknowledgement : BillingAccountErrors.PayloadMismatch;
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_invitation_issue_receipts (account_id, actor_id, operation_key, request_hash)
             VALUES ({account}, {actor}, {request.OperationKey}, {hash})
             """, ct);
@@ -64,7 +64,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     {
         var id = Guid.CreateVersion7(now);
         var (hash, sealedProof) = secrets.Create(account, id, recipient);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_invitations
                 (id, account_id, invited_actor_id, issuer_actor_id, issuer_revision, account_name,
                     proof_hash, sealed_proof, created_at, expires_at)
@@ -103,7 +103,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
     }
 
     private Task<int> AuditAsync(Guid invitation, Guid account, Guid actor, Guid requestId, DateTimeOffset at,
-        string action, int revision, Guid? member, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+        string action, int revision, Guid? member, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.billing_invitation_audit
             (invitation_id, account_id, actor_id, request_id, occurred_at, action, invitation_revision, member_id)
         VALUES ({invitation}, {account}, {actor}, {requestId}, {at}, {action}, {revision}, {member})

@@ -16,14 +16,14 @@ public interface IUnitOfWork
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="exception"/> is the persistence layer's
     /// optimistic-concurrency failure: a save affected fewer rows than expected because a concurrency
-    /// token changed. Only the exception itself is classified; inner and aggregate exceptions are not unwrapped.
+    /// token changed. Provider transaction failures require the caller to retry the transaction.
     /// </summary>
     bool IsConcurrencyConflict(Exception exception);
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="exception"/> is a persistence-layer failure to write
-    /// changes to the database. A concurrency conflict is also a write failure. Only the exception itself is
-    /// classified; inner and aggregate exceptions are not unwrapped.
+    /// changes that can be handled for this write. This includes stale rows and constraint failures.
+    /// A transient provider failure or timeout escapes to the transaction boundary.
     /// </summary>
     bool IsWriteFailure(Exception exception);
 

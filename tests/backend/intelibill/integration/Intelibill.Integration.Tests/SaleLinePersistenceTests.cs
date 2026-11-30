@@ -171,7 +171,7 @@ public sealed class SaleLinePersistenceTests(PostgreSqlTestFixture fixture) : IA
 
         var ex = await Assert.ThrowsAnyAsync<Exception>(async () =>
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO sale_items
                     (id, sale_id, shop_id, line_type, item_id, inventory_batch_id, service_id, line_name, line_code, quantity, cost_price, sales_price, mrp, tax_rate_percent, is_price_including_tax, has_price_mismatch, original_sales_price, final_sales_price, pre_tax_amount_before_discount, item_discount_amount, sale_discount_amount, taxable_amount, tax_amount, total_amount, item_discount_override_type, item_discount_override_value, created_at)
                 VALUES

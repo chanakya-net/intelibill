@@ -78,7 +78,7 @@ Read `.agents/rules/maintainability.md` (rules and checklist) before writing or 
 
 ## Environment & Tech Stack
 
-- **.NET**: SDK pinned in `global.json` (`10.0.105`, `latestMinor` roll-forward); ASP.NET Core 10, C# latest, EF Core 10, Npgsql, Wolverine 5.24, FluentValidation 12, ErrorOr 2.0, xUnit 2.9.
+- **.NET**: SDK pinned in `global.json` (`11.0.100`, `latestMinor` roll-forward); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit 2.9.
 - **Database**: PostgreSQL (`src/backend/intelibill/Intelibill.Api/appsettings.Development.json` or `docker compose up -d`; `DatabaseOptions` in `Intelibill.Infrastructure/Options/`). `appsettings.json` is intentionally empty.
 - **Web tests**: Vitest + Playwright.
 

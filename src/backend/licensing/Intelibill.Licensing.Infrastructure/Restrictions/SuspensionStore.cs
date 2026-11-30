@@ -25,7 +25,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     public async Task<string?> ReadAccountNameAsync(Guid account, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.restriction_account_id', {account.ToString("D")}, true)
             """, ct);
         return await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM public.billing_accounts WHERE id = {account}")
@@ -70,7 +70,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     public async Task SaveAsync(SavedSuspension saved, IReadOnlyList<SuspensionShop> shops, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_restrictions
                 (id, account_id, shop_id, version, mode, effective_at, customer_explanation, internal_reason,
                  review_reference, actor_id, session_id, recorded_at, operation_key, payload_digest)
@@ -84,7 +84,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
         foreach (var shop in shops)
         {
             var snapshot = await publisher.PublishSuspensionAsync(saved.AccountId, shop.ShopId, saved.RecordedAt, ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.operational_restriction_deliveries
                     (restriction_id, account_id, shop_id, shop_name, event_id)
                 VALUES ({saved.Id}, {saved.AccountId}, {shop.ShopId}, {shop.ShopName}, {snapshot.EventId})
@@ -145,7 +145,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     private sealed record ScopeVersion(long Version, bool Active);
 
-    private Task<int> AdvanceAccountAsync(SavedSuspension saved, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    private Task<int> AdvanceAccountAsync(SavedSuspension saved, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.entitlement_account_heads (account_id, revision, upstream_verified_at, restriction)
         VALUES ({saved.AccountId}, 1, {saved.RecordedAt}, {saved.Mode})
         ON CONFLICT (account_id) DO UPDATE SET revision = entitlement_account_heads.revision + 1,

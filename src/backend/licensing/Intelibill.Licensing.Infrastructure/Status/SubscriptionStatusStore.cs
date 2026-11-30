@@ -19,10 +19,10 @@ namespace Intelibill.Licensing.Infrastructure.Status;
 internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILogger<SubscriptionStatusStore> logger)
     : ISubscriptionStatusStore
 {
-    public Task UseShopAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync(
+    public Task UseShopAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlAsync(
         $"SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)", ct);
 
-    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync(
+    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync(
         $"SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)", ct);
 
     public async Task<bool> HoldsCommercialRoleAsync(Guid account, Guid actor, CancellationToken ct)

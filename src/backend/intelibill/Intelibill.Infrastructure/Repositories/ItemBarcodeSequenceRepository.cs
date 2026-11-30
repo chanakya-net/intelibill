@@ -19,7 +19,7 @@ internal sealed class ItemBarcodeSequenceRepository(ApplicationDbContext context
             """, cancellationToken);
 
         var sequence = await context.ItemBarcodeSequences
-            .FromSqlInterpolated($"SELECT * FROM item_barcode_sequences WHERE shop_id = {shopId} FOR UPDATE")
+            .FromSql($"SELECT * FROM item_barcode_sequences WHERE shop_id = {shopId} FOR UPDATE")
             .SingleAsync(cancellationToken);
         var code = sequence.NextCode();
         await context.SaveChangesAsync(cancellationToken);

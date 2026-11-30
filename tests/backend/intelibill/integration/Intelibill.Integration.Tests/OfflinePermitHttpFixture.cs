@@ -389,7 +389,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var text = await response.Content.ReadAsStringAsync(Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var records = text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => JsonDocument.Parse(line).RootElement.Clone()).ToArray();
+            .Select(line => JsonElement.Parse(line)).ToArray();
         return new SnapshotStreamResponse(records);
     }
 
@@ -435,7 +435,7 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     {
         var text = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {text}");
-        return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
+        return string.IsNullOrWhiteSpace(text) ? default : JsonElement.Parse(text);
     }
 
     private protected static JsonElement RequireLicenceEvidence(JsonElement lease)

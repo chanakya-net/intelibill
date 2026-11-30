@@ -16,6 +16,8 @@ public class SafeSpanProcessorTests
         activity.SetTag("exception.message", Sentinel);
         activity.SetTag("exception.stacktrace", $"at Npgsql... {Sentinel}");
         activity.SetTag("exception.type", "Npgsql.PostgresException");
+        activity.SetTag("db.statement", Sentinel);
+        activity.SetTag("db.query.text", Sentinel);
         activity.SetTag("db.system", "postgresql");
 
         new SafeSpanProcessor().OnEnd(activity);
@@ -25,7 +27,24 @@ public class SafeSpanProcessorTests
         Assert.Null(activity.GetTagItem("exception.message"));
         Assert.Null(activity.GetTagItem("exception.stacktrace"));
         Assert.Equal("Npgsql.PostgresException", activity.GetTagItem("exception.type"));
+        Assert.Null(activity.GetTagItem("db.statement"));
+        Assert.Null(activity.GetTagItem("db.query.text"));
         Assert.Equal("postgresql", activity.GetTagItem("db.system"));
+    }
+
+    [Fact]
+    public void BoundDatabaseValues_AreClearedBeforeExport()
+    {
+        using var activity = new Activity("db.query").Start();
+        activity.SetTag("db.query.parameter.customer", Sentinel);
+        activity.SetTag("db.query.parameter.p0", Sentinel);
+        activity.SetTag("db.system.name", "postgresql");
+
+        new SafeSpanProcessor().OnEnd(activity);
+
+        Assert.Null(activity.GetTagItem("db.query.parameter.customer"));
+        Assert.Null(activity.GetTagItem("db.query.parameter.p0"));
+        Assert.Equal("postgresql", activity.GetTagItem("db.system.name"));
     }
 
     [Fact]

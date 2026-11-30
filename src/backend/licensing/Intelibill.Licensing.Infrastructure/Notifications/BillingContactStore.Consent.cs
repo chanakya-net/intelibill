@@ -224,7 +224,7 @@ internal sealed partial class BillingContactStore
 
         if (changed)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 UPDATE public.billing_notice_contacts
                 SET verified_at = {verifiedAt},
                     opted_in_at = {optedInAt},
@@ -295,7 +295,7 @@ internal sealed partial class BillingContactStore
         }
 
         var nextRevision = row.Revision + 1;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             UPDATE public.billing_notice_contacts
             SET revoked_at = {now},
                 revoked_by_actor_id = {actorId},
@@ -333,7 +333,7 @@ internal sealed partial class BillingContactStore
 
     private async Task EnterAccountLockAsync(Guid accountId, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)",
             ct);
         await BillingAccountLock.TakeAsync(db, accountId, ct);

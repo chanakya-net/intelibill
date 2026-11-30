@@ -112,7 +112,7 @@ public sealed partial class AccessAttentionTests
         {
             var ext2Body = await ext2Res.Content.ReadAsStringAsync();
             Assert.True(ext2Res.StatusCode == HttpStatusCode.Created, ext2Body);
-            latestExtensionId = JsonDocument.Parse(ext2Body).RootElement.GetProperty("extensionId").GetGuid();
+            latestExtensionId = JsonElement.Parse(ext2Body).GetProperty("extensionId").GetGuid();
         }
 
         // 5. Pending capacity: seed scheduled reduction first (PrepareAsync drains outbox), then fund capacity increase last

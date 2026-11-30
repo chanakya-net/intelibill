@@ -8,7 +8,7 @@ namespace Intelibill.Licensing.Infrastructure.Payments;
 internal sealed partial class PaymentStore
 {
     public Task RecordCaptureAsync(StoredPaymentAttempt attempt, PaymentObservation payment, string classification,
-        DateTimeOffset observedAt, Guid? inboxId, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+        DateTimeOffset observedAt, Guid? inboxId, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.unmatched_payments (case_id, account_id, order_id, attempt_id, inbox_id, classification,
             expected_amount_paise, expected_currency, observed_amount_paise, observed_currency, provider_id,
             receiving_account_id, environment, configuration_version, provider_order_reference, provider_payment_reference,
@@ -21,7 +21,7 @@ internal sealed partial class PaymentStore
         """, ct);
 
     public Task RecordManualAsync(Guid account, Guid order, ManualPaymentReceipt receipt, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.unmatched_payments (case_id, account_id, order_id, manual_receipt_id, classification,
                 expected_amount_paise, expected_currency, observed_amount_paise, observed_currency, provider_id,
                 receiving_account_id, environment, configuration_version, observed_at, captured_at)

@@ -64,7 +64,7 @@ public sealed partial class ReviewedShopReopeningTests
         var closures = scope.ServiceProvider.GetRequiredService<IClosureStore>();
         var ct = CancellationToken.None;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.billing_account_id', {open.AccountId.ToString("D")}, true)", ct);
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_account_id', {open.AccountId.ToString("D")}, true)", ct);
         await closures.LockAccountAsync(open.AccountId, ct);
         var target = Assert.Single(await closures.TargetsAsync(open.AccountId, owner.ShopId, ct));
         Assert.Equal(open.Shop!.ClosureRevision, target.ClosureVersion);

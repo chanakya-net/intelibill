@@ -6,7 +6,7 @@ It is a separately deployable service inside the [intelibill monorepo](../../../
 
 ## Stack
 
-- .NET 10 (`net10.0`), ASP.NET Core MVC controllers; SDK pinned by the root `global.json`
+- .NET 11 (`net11.0`), ASP.NET Core MVC controllers; SDK pinned by the root `global.json`
 - `Microsoft.Extensions.AI` (`IChatClient`) + `Microsoft.Extensions.AI.OpenAI` (over the official `OpenAI` SDK) for the model call
 - `Microsoft.Extensions.Resilience` (Polly retry), `IMemoryCache`, ASP.NET Core rate limiter
 - `ErrorOr` for service results
@@ -104,7 +104,7 @@ dotnet build src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 dotnet run --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj
 ```
 
-Launch profiles listen on `http://localhost:5000` (and `https://localhost:5001` for the `https` profile). The OpenAPI document (`/openapi/v1.json`) and the Scalar UI (`/scalar/v1`) are served in every environment and do not require the API key.
+Launch profiles listen on `http://localhost:5000` (and `https://localhost:5001` for the `https` profile). The OpenAPI 3.2 document (`/openapi/v1.json`) and the Scalar UI (`/scalar/v1`) are served in every environment and do not require the API key.
 
 ## Tests
 

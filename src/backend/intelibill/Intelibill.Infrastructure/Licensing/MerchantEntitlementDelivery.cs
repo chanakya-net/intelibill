@@ -76,7 +76,7 @@ internal sealed class MerchantEntitlementDelivery(ApplicationDbContext db, Entit
         var bytes = JsonSerializer.SerializeToUtf8Bytes(request, EntitlementSnapshotsV1.Json);
         await outbox.AppendAsync(request.EventId, binding.AccountId, binding.ShopId, "Reconciliation",
             bytes, SignedServiceAssertion.Digest(bytes), now, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_reconciliation_requests (shop_id, event_id, last_queued_at, next_check_at)
             VALUES ({binding.ShopId}, {request.EventId}, {now}, {NextCheckAt(binding.ShopId, now)})
             ON CONFLICT (shop_id) DO UPDATE SET event_id = EXCLUDED.event_id,

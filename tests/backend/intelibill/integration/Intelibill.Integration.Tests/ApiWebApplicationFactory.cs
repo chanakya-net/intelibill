@@ -65,8 +65,7 @@ public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = nu
             return;
         }
 
-        _localContainer = new PostgreSqlBuilder()
-            .WithImage("postgres:17-alpine")
+        _localContainer = new PostgreSqlBuilder("postgres:17-alpine")
             .WithDatabase("integration")
             .WithUsername("integration")
             .WithPassword("integration")

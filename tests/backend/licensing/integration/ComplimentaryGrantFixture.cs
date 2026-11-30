@@ -109,7 +109,7 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {body}");
         Assert.True(response.Headers.CacheControl?.NoStore);
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return JsonElement.Parse(body);
     }
 
     internal static async Task<JsonElement> ShopStatusAsync(SessionRefreshCookieBrowser reader, Guid account, Guid shop)

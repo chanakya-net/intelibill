@@ -74,7 +74,7 @@ internal sealed partial class NotificationPlanStore(
     }
 
     private Task<int> EnterAccountAsync(Guid accountId, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync(
+        db.Database.ExecuteSqlAsync(
             $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true), set_config('app.notification_planner', 'on', true)",
             ct);
 

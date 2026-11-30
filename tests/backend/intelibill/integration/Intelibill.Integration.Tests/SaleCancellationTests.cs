@@ -251,12 +251,12 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            if (variant == "no-document") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set invoice_document=null where id={s.Sale.Id}");
-            if (variant == "tax") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set invoice_document=jsonb_set(invoice_document,'{{documentType}}','\"TaxInvoice\"') where id={s.Sale.Id}");
-            if (variant == "offline") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set source=2 where id={s.Sale.Id}");
-            if (variant == "old-month") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set business_date=business_date - interval '1 month' where id={s.Sale.Id}");
-            if (variant == "credit") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set credit_note_applied_amount=10 where id={s.Sale.Id}");
-            if (variant == "mismatch") await db.Database.ExecuteSqlInterpolatedAsync($"update sales set total_amount=201 where id={s.Sale.Id}");
+            if (variant == "no-document") await db.Database.ExecuteSqlAsync($"update sales set invoice_document=null where id={s.Sale.Id}");
+            if (variant == "tax") await db.Database.ExecuteSqlAsync($"update sales set invoice_document=jsonb_set(invoice_document,'{{documentType}}','\"TaxInvoice\"') where id={s.Sale.Id}");
+            if (variant == "offline") await db.Database.ExecuteSqlAsync($"update sales set source=2 where id={s.Sale.Id}");
+            if (variant == "old-month") await db.Database.ExecuteSqlAsync($"update sales set business_date=business_date - interval '1 month' where id={s.Sale.Id}");
+            if (variant == "credit") await db.Database.ExecuteSqlAsync($"update sales set credit_note_applied_amount=10 where id={s.Sale.Id}");
+            if (variant == "mismatch") await db.Database.ExecuteSqlAsync($"update sales set total_amount=201 where id={s.Sale.Id}");
             if (variant == "voided-batch") { var b = await db.InventoryBatches.SingleAsync(); b.Void(s.ActorId); await db.SaveChangesAsync(); }
             if (variant == "closed") { var p = PostingPeriod.Open(s.ShopId, s.Sale.BusinessDate); p.Close(s.ActorId, DateTimeOffset.UtcNow, p.EndDate.AddDays(1), "Closed test"); db.Add(p); await db.SaveChangesAsync(); }
         }
@@ -570,7 +570,7 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             // Cancellation of offline origin is forbidden; this defensive historical fixture proves
             // dedup never turns a terminal record back into a fresh posting.
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE sales SET source=2, client_sale_id={payload.ClientSaleId}, device_id={device}, request_hash={hash} WHERE id={original.Id}");
+            await db.Database.ExecuteSqlAsync($"UPDATE sales SET source=2, client_sale_id={payload.ClientSaleId}, device_id={device}, request_hash={hash} WHERE id={original.Id}");
         }
         var response = await s.Client.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId = device, sales = new[] { payload } });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -612,7 +612,7 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
             db.Add(other);
             noteId = note.Id; redemptionId = redemption.Id;
             db.AddRange(returned, note); await db.SaveChangesAsync();
-            if (applied) await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE sales SET credit_note_applied_amount=20 WHERE id={s.Sale.Id}");
+            if (applied) await db.Database.ExecuteSqlAsync($"UPDATE sales SET credit_note_applied_amount=20 WHERE id={s.Sale.Id}");
         }
         uint version;
         await using (var scope = factory.Services.CreateAsyncScope()) version = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Sales.SingleAsync(x => x.Id == s.Sale.Id)).Version;

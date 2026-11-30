@@ -61,6 +61,23 @@ public sealed class HsnEndpointTests
         return client;
     }
 
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public async Task ApiReference_ExposesLookupWithoutApiKey(string environment)
+    {
+        await using var baseFactory = CreateFactory(FakeChatClient.Returning(RiceJson));
+        await using var factory = baseFactory.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
+        using var client = CreateClient(factory, withKey: false);
+
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+        var scalar = await client.GetStringAsync("/scalar/v1");
+
+        Assert.Equal("3.2.0", document.RootElement.GetProperty("openapi").GetString());
+        Assert.True(document.RootElement.GetProperty("paths").GetProperty("/api/Hsn").TryGetProperty("post", out _));
+        Assert.Contains("openapi/v1.json", scalar);
+    }
+
     [Fact]
     public async Task Post_WithoutApiKeyHeader_Returns401()
     {

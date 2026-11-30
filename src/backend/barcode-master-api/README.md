@@ -6,11 +6,11 @@ It is a separately deployable service inside the [intelibill monorepo](../../../
 
 ## Stack
 
-- .NET 10 (`net10.0`), ASP.NET Core MVC controllers; SDK pinned by the root `global.json`
-- PostgreSQL via EF Core 10 + Npgsql (writes, migrations) and Dapper (read and batch SQL)
+- .NET 11 (`net11.0`), ASP.NET Core MVC controllers; SDK pinned by the root `global.json`
+- PostgreSQL via EF Core 11 + Npgsql (writes, migrations) and Dapper (read and batch SQL)
 - JWT Bearer and API key authentication behind one `DualAuth` policy
 - Typed `HttpClient` for Open Food Facts
-- Wolverine host integration (`UseWolverine()`), `Microsoft.AspNetCore.OpenApi`
+- Wolverine 6 with explicit Application handler discovery, `Microsoft.AspNetCore.OpenApi`
 - xUnit for tests
 
 Package versions are pinned in each `.csproj`. The local `Directory.Build.props` / `Directory.Packages.props` (here and in `tests/backend/barcode-master-api/`) stop the root build settings and Central Package Management from applying; keep those copies identical and never add this service's packages to the root `Directory.Packages.props`.

@@ -369,11 +369,11 @@ public class ItemsControllerTests
         Assert.Equal(2, lines.Length);
         Assert.Equal("application/x-ndjson; charset=utf-8", _controller.Response.ContentType);
 
-        var first = JsonDocument.Parse(lines[0]).RootElement;
+        var first = JsonElement.Parse(lines[0]);
         Assert.Equal("Milk", first.GetProperty("name").GetString());
         Assert.Equal("B001", first.GetProperty("barcode").GetString());
 
-        var second = JsonDocument.Parse(lines[1]).RootElement;
+        var second = JsonElement.Parse(lines[1]);
         Assert.Equal("Rice", second.GetProperty("name").GetString());
         Assert.Equal("B002", second.GetProperty("barcode").GetString());
 

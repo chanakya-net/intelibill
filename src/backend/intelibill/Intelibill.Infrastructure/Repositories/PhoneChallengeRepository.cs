@@ -21,7 +21,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
 
     public Task<PhoneChallenge?> FindForUpdateAsync(Guid id, CancellationToken ct) =>
         db.LockTrackedAsync(
-            db.Set<PhoneChallenge>().FromSqlInterpolated($"SELECT * FROM phone_challenges WHERE id = {id} FOR UPDATE"),
+            db.Set<PhoneChallenge>().FromSql($"SELECT * FROM phone_challenges WHERE id = {id} FOR UPDATE"),
             id,
             ct);
 
@@ -51,7 +51,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
     {
         // At most one row: phone_number carries a unique index filtered on NOT NULL.
         var holder = await db.Users
-            .FromSqlInterpolated($"SELECT * FROM users WHERE phone_number = {destination} FOR UPDATE")
+            .FromSql($"SELECT * FROM users WHERE phone_number = {destination} FOR UPDATE")
             .AsNoTracking()
             .SingleOrDefaultAsync(ct);
 
@@ -77,7 +77,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
         // Held until the transition commits, so a password change or a concurrent phone change
         // serializes on this row rather than overtaking the decision made from it.
         var current = await db.Users
-            .FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
+            .FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
             .AsNoTracking()
             .SingleOrDefaultAsync(ct);
 
@@ -91,7 +91,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
         // Serialized with the durable membership-insert marker, and read past the change tracker so
         // an earlier lookup cannot hide a concurrently committed one.
         var user = await db.Users
-            .FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
+            .FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
             .AsNoTracking()
             .SingleAsync(ct);
 
@@ -126,7 +126,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
             await unitOfWork.CommitTransactionAsync(ct);
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex) when (unitOfWork.IsConcurrencyConflict(ex))
         {
             await unitOfWork.RollbackTransactionAsync(ct);
             return false;

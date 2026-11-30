@@ -96,7 +96,7 @@ public sealed partial class MoneyReportingTests(LicensingPostgreSqlFixture datab
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {body}");
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return JsonElement.Parse(body);
     }
 
     internal static string Paise(JsonElement summary, string section) =>

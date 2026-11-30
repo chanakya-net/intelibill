@@ -82,7 +82,7 @@ public sealed partial class SlotAssignmentTests
         await using var scope = fixture.Hosts.Merchant.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        await db.Database.ExecuteSqlAsync(
             $"SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true)");
         var lease = await scope.ServiceProvider.GetRequiredService<IShopLicenceFence>()
             .EnterAsync(shop, LicenceAction.NewTrading, CancellationToken.None);

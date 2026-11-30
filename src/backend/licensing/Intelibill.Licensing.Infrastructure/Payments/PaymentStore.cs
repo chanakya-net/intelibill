@@ -28,7 +28,7 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.billing_account_id', {account.ToString("D")}, true),
                        set_config('app.payment_attempt_id', {attempt.ToString("D")}, true)
                 """, ct);
@@ -52,7 +52,7 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         }
     }
 
-    public Task UseAttemptAsync(Guid attempt, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync(
+    public Task UseAttemptAsync(Guid attempt, CancellationToken ct) => db.Database.ExecuteSqlAsync(
         $"SELECT set_config('app.payment_attempt_id', {attempt.ToString("D")}, true)", ct);
 
     public async Task<StoredPaymentAttempt?> FindAttemptAsync(Guid account, Guid id, bool byOperation, CancellationToken ct) =>
@@ -103,7 +103,7 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
     /// </summary>
     public async Task InsertAttemptAsync(NewPaymentAttempt a, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_attempts (attempt_id, account_id, order_id, operation_key, actor_id, request_hash,
                 replay_id, provider_id, provider_account_id, environment, configuration_version, amount_paise, currency,
                 snapshot_hash, created_at, selection_revision)
@@ -112,21 +112,21 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
                 {a.Pin.ProviderId}, {a.Pin.ProviderAccountId}, {a.Pin.Environment}, {a.Pin.ConfigurationVersion},
                 {a.AmountPaise}, {a.Currency}, {a.SnapshotHash}, {a.CreatedAt}, {a.SelectionRevision}
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.pending_payment_attempts (attempt_id, account_id, next_attempt_at)
             VALUES ({a.AttemptId}, {a.AccountId}, {a.FirstCheckAt})
             """, ct);
     }
 
     public async Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_attempt_sessions (attempt_id, account_id, provider_order_reference, launcher_flow, recorded_at)
             VALUES ({attempt.AttemptId}, {attempt.AccountId}, {session.ProviderOrderReference}, {session.LauncherFlow}, {at})
             ON CONFLICT (attempt_id) DO NOTHING
             """, ct) == 1;
 
     public Task AppendEventAsync(StoredPaymentAttempt attempt, string kind, Guid? actor, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, actor_id, recorded_at)
             VALUES ({Guid.NewGuid()}, {attempt.AccountId}, {attempt.AttemptId}, {attempt.OrderId}, {kind}, {actor}, {at})
             """, ct);

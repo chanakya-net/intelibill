@@ -12,7 +12,7 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
     public Task IssueAsync(Guid account, Guid order, Guid? attempt, Guid? manualReceipt, DateTimeOffset issuedAt, CancellationToken ct)
     {
         var id = Guid.NewGuid();
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_confirmations (confirmation_id, account_id, order_id, attempt_id, manual_receipt_id, issued_at, facts)
             VALUES ({id}, {account}, {order}, {attempt}, {manualReceipt}, {issuedAt},
                 public.payment_confirmation_snapshot({id}, {account}, {order}, {attempt}, {manualReceipt}, {issuedAt}, 'Verification'))

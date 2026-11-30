@@ -64,7 +64,7 @@ internal sealed class MerchantNoticeRecipientReader(
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
         if (request.ShopId is { } shopId)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.active_shop_id', {shopId.ToString("D")}, true),
                        set_config('app.entitlement_account_id', {request.AccountId.ToString("D")}, true)
                 """, ct);

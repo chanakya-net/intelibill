@@ -42,7 +42,7 @@ internal sealed class RefundRequestStore(LicensingDbContext db) : IRefundRequest
 
     public Task SaveAsync(RefundRequestV1 request, RefundablePayment payment, Guid actor, Guid operationKey,
         string requestHash, Guid replay, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_requests (account_id, refund_request_id, order_id, confirmation_id,
                 attempt_id, manual_receipt_id, actor_id, operation_key, request_hash, replay_id,
                 provider_id, provider_account_id, environment, configuration_version,

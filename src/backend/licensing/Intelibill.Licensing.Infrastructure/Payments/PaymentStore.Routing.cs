@@ -9,7 +9,7 @@ internal sealed partial class PaymentStore
     public Task RecordRoutingAsync(StoredPaymentAttempt attempt, string? blocker, DateTimeOffset at, CancellationToken ct)
     {
         var kind = blocker is null ? "Restored" : "Unavailable";
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_routing_events (account_id, attempt_id, kind, reason, recorded_at)
             SELECT {attempt.AccountId}, {attempt.AttemptId}, {kind}, {blocker}, {at}
             WHERE coalesce((SELECT kind FROM public.payment_routing_events WHERE attempt_id = {attempt.AttemptId}

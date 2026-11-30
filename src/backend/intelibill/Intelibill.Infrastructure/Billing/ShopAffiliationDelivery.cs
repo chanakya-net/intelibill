@@ -75,7 +75,7 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         var result = await SendAsync(client, origin, key, item, ct);
         if (result is null)
             return;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_delivery_receipts (event_id, shop_id, status)
             VALUES ({result.EventId}, {item.ShopId}, {result.Status})
             ON CONFLICT (event_id) DO NOTHING
@@ -85,7 +85,7 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
 
     private async Task<bool> LockPendingAsync(ShopAffiliationDecisionV1 item, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.active_shop_id', {item.ShopId.ToString("D")}, true)
             """, ct);
         var locked = await db.Database.SqlQuery<bool>($"""

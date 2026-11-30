@@ -21,9 +21,9 @@ public sealed class ProfitLossExcelExportRendererTests
         var sheet = workbook.Worksheet("Profit & Loss");
         var row = sheet.CellsUsed().Single(c => c.GetString() == "ORIGINAL / SC-1").Address.RowNumber;
         Assert.Equal("saleCancellation", sheet.Cell(row, 3).GetString());
-        Assert.Equal(-.68m, sheet.Cell(row, 5).GetValue<decimal>());
+        Assert.Equal(-.68d, sheet.Cell(row, 5).GetDouble());
         Assert.Equal(0m, sheet.Cell(row, 6).GetValue<decimal>());
-        Assert.Equal(-66.6m, sheet.Cell(row, 7).GetValue<decimal>());
+        Assert.Equal(-66.6d, sheet.Cell(row, 7).GetDouble());
         Assert.Equal(1m, sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Cancellation Count").Cell(2).GetValue<decimal>());
         Assert.Equal(0m, sheet.RowsUsed().Single(r => r.Cell(1).GetString() == "Return Count").Cell(2).GetValue<decimal>());
     }
