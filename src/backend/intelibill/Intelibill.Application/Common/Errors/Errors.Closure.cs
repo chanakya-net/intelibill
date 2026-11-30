@@ -18,6 +18,9 @@ public static partial class Errors
         public static Error ProposalUnavailable =>
             Error.NotFound("Closure.ProposalUnavailable", "No current closure proposal is available.");
 
+        public static Error OwnerProfileChanged =>
+            Error.Conflict("Closure.OwnerProfileChanged", "Review the current shop owner name and confirm the request again.");
+
         public static Error ReviewChanged =>
             Error.Conflict("Closure.ReviewChanged", "The account closure proposal changed.");
 

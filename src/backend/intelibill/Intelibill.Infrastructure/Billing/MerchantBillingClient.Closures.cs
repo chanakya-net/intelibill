@@ -25,7 +25,10 @@ internal sealed partial class MerchantBillingClient
         var review = await closures.PreviewAsync(caller, shop, ct);
         if (review.IsError)
             return review.Errors;
-        var body = new ReopeningOwnerRequestV1(review.Value.AccountId, review.Value.AffiliationRequestId, input,
+        var name = MerchantBillingDelegationV1.NormalizeAccountName(review.Value.OwnerName);
+        if (name is null || name != MerchantBillingDelegationV1.NormalizeAccountName(input.DisplayName))
+            return Intelibill.Application.Common.Errors.Errors.Closure.OwnerProfileChanged;
+        var body = new ReopeningOwnerRequestV1(review.Value.AccountId, review.Value.AffiliationRequestId, input with { DisplayName = name },
             new(review.Value.MembershipId, review.Value.OwnerVersion));
         return await ReadClosureAsync<ReopeningConsentV1>(caller, new(ReopeningRequestsV1.Consent, HttpMethod.Post,
             $"{ReopeningRequestsV1.Path(shop)}/{closure:D}", null, JsonSerializer.SerializeToUtf8Bytes(body, Json)),

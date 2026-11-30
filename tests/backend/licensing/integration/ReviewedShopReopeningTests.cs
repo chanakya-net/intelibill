@@ -142,7 +142,7 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         Assert.Contains(available.EnumerateArray(), item => item.GetProperty("closureId").GetGuid() == closure);
         using var issued = await owner.Client.PostAsJsonAsync($"{path}/{closure:D}", new
         {
-            operationKey = Guid.NewGuid(), displayName = "Fixture Shop Owner", confirmed = true,
+            operationKey = Guid.NewGuid(), displayName = "Billing Fixture", confirmed = true,
         });
         Assert.True(issued.IsSuccessStatusCode, await issued.Content.ReadAsStringAsync());
         var receipt = await issued.Content.ReadFromJsonAsync<JsonElement>();

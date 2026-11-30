@@ -33,6 +33,7 @@ public sealed record ShopClosureReviewV1(Guid ShopId, string ShopName, Guid Acco
     int UnreadableIntakes, int ObservedDevices, ClosureDeviceV1[] Devices,
     bool DisconnectedQueuesUnknown = true, string FinancialTreatment = ShopClosuresV1.FinancialTreatment)
 {
+    [JsonIgnore] public string OwnerName { get; init; } = string.Empty;
     [JsonIgnore] public Guid MembershipId { get; init; }
     public bool DevicesTruncated => ObservedDevices > Devices.Length;
 }

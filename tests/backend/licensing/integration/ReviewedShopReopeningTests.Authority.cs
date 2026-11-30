@@ -18,6 +18,10 @@ public sealed partial class ReviewedShopReopeningTests
         var (owner, _, route) = await CloseAsync(fixture, clock.Now);
         using var admin = await SignInAsync(fixture);
         var command = await CommandAsync(await PreviewAsync(admin, route), owner);
+        var closure = (await PreviewAsync(admin, route)).GetProperty("closureId").GetGuid();
+        using var forged = await owner.Client.PostAsJsonAsync($"/api/licensing/shops/{owner.ShopId:D}/reopening-requests/{closure:D}",
+            new { operationKey = Guid.NewGuid(), displayName = "Another owner", confirmed = true });
+        Assert.Equal("Closure.OwnerProfileChanged", await CatalogueAdminFixture.CodeAsync(forged));
         if (committed)
         {
             using var created = await ComplimentaryGrantFixture.PostAsync(admin, route, command);
