@@ -53,8 +53,8 @@ internal abstract class AdminLiveHub(AdminSignInHttp http, IServiceScopeFactory 
             var result = await ReadRevisionAsync(scope.ServiceProvider, caller, ct);
             if (result.IsError)
             {
-                if (result.Errors.Any(error => error.Type is ErrorType.Unauthorized or ErrorType.Forbidden))
-                    await Clients.Caller.SendAsync("AccessEnded", ct);
+                if (result.FirstError.Type is ErrorType.Unauthorized or ErrorType.Forbidden)
+                    await Clients.Caller.SendAsync("AccessEnded", result.FirstError.Type == ErrorType.Forbidden ? "grant" : "session", ct);
                 return;
             }
             if (previous != result.Value)

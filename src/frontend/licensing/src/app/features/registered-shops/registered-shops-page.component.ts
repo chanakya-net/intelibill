@@ -30,8 +30,9 @@ function isRegisteredChoice(choice: IbRecordChoice | null): choice is Registered
 export class RegisteredShopsPageComponent {
   private readonly http = inject(HttpClient);
   private readonly session = inject(AdminSessionService);
+  private readonly deniedSession = signal<string | null>(null);
   protected readonly scope = computed(() => this.session.state() === 'authenticated'
-    && this.session.capabilities().includes('shop-registrations.read') ? this.session.sessionId() : null);
+    && this.session.sessionId() !== this.deniedSession() && this.session.capabilities().includes('shop-registrations.read') ? this.session.sessionId() : null);
   protected readonly selected = linkedSignal<string | null, RegisteredChoice | null>({
     source: this.scope, computation: () => null,
   });
@@ -42,8 +43,10 @@ export class RegisteredShopsPageComponent {
     effect(cleanup => {
       const id = this.scope();
       if (!id) return;
-      cleanup(connectAdminLive('/api/admin/live/registered-shops', id, () => void this.changed(id), () => {
-        if (this.scope() === id) this.session.settle('ended');
+      cleanup(connectAdminLive('/api/admin/live/registered-shops', id, () => void this.changed(id), loss => {
+        if (this.scope() !== id) return;
+        if (loss === 'session') this.session.settle('ended');
+        else this.deniedSession.set(id);
       }));
     });
   }
@@ -81,7 +84,8 @@ export class RegisteredShopsPageComponent {
       catchError((error: unknown) => {
         if (this.scope() === session && error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
           this.selected.set(null);
-          this.session.settle('ended');
+          if (error.status === 401) this.session.settle('ended');
+          else this.deniedSession.set(session);
         }
         return throwError(() => error);
       }),
