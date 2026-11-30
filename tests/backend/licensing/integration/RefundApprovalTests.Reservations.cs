@@ -57,6 +57,7 @@ public sealed partial class RefundApprovalTests
         var confirmation = await RefundRequestTests.ConfirmationIdAsync(package.Payer.Client, package.Account, purchase.OrderId);
         var first = await RequestRefundAsync(package, purchase.OrderId, confirmation, 8000L);
         var second = await RequestRefundAsync(package, purchase.OrderId, confirmation, 7000L);
+        var third = await RequestRefundAsync(package, purchase.OrderId, confirmation, 1L);
         var (alpha, beta) = await TwoSessionsAsync(fixture);
         using var sessions = new Disposables(alpha, beta);
 
@@ -100,9 +101,11 @@ public sealed partial class RefundApprovalTests
         var exhausted = await ReadAsync(await ApproveAsync(loserSession, package.Account, loserRequest,
             Command(exact, remaining, "Preserve")), HttpStatusCode.Created);
         Assert.Equal(0L, exhausted.GetProperty("remainingAfterPaise").GetInt64());
-        var third = await RequestRefundAsync(package, purchase.OrderId, confirmation, 1L);
         await AssertCodeAsync(await TryPreviewAsync(alpha, package.Account, third, 1L, "Preserve"),
             HttpStatusCode.Conflict, "Refund.AmountExceedsRemaining");
+        await AssertCodeAsync(await RefundRequestTests.PostRefundAsync(package.Payer.Client, package.Account,
+                RefundRequestTests.RequestBody(purchase.OrderId, confirmation, 1L, "A new request after exhaustion")),
+            HttpStatusCode.BadRequest, "Billing.RefundAmountInvalid");
         Assert.Equal(12000L, (decimal)(await fixture.ScalarAsync("SELECT sum(amount_paise) FROM public.refund_approvals"))!);
         await RecordAsync("concurrent-approvals", new
         {
@@ -121,6 +124,7 @@ public sealed partial class RefundApprovalTests
         var (purchase, term) = await PurchaseAsync(package, "Month");
         var confirmation = await RefundRequestTests.ConfirmationIdAsync(package.Payer.Client, package.Account, purchase.OrderId);
         var whole = await RequestRefundAsync(package, purchase.OrderId, confirmation, 12000L);
+        var again = await RequestRefundAsync(package, purchase.OrderId, confirmation, 1L);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var full = await PreviewAsync(billing, package.Account, whole, 12000L, "Preserve");
         await ReadAsync(await ApproveAsync(billing, package.Account, whole, Command(full, 12000L, "Preserve")), HttpStatusCode.Created);
@@ -133,7 +137,6 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(12000L, separate.GetProperty("remainingAmountPaise").GetInt64());
         Assert.Equal(0L, separate.GetProperty("receiptVersion").GetInt64());
         // The exhausted first receipt stays exhausted.
-        var again = await RequestRefundAsync(package, purchase.OrderId, confirmation, 1L);
         await AssertCodeAsync(await TryPreviewAsync(billing, package.Account, again, 1L, "Preserve"),
             HttpStatusCode.Conflict, "Refund.AmountExceedsRemaining");
     }
