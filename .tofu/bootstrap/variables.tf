@@ -1,16 +1,16 @@
 variable "subscription_id" {
-  description = "Azure subscription that holds shared infrastructure"
+  description = "Azure subscription that hosts Intelibill dev"
   type        = string
 }
 
 variable "location" {
-  description = "Azure region for all shared resources"
+  description = "Azure region for the dev resource group"
   type        = string
-  default     = "eastus"
+  default     = "centralindia"
 }
 
 variable "resource_group_name" {
-  description = "Resource group that holds shared infrastructure"
+  description = "Resource group that hosts Intelibill dev"
   type        = string
 }
 

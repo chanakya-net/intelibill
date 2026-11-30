@@ -48,10 +48,12 @@ WORKDIR /app
 # Azure.Identity needs the system CA bundle; Npgsql's integrated authentication
 # dependencies load libgssapi even though production uses Entra access tokens.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 \
+    && apt-get install -y --no-install-recommends ca-certificates curl jq libgssapi-krb5-2 postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build --chown=$APP_UID:$APP_UID /out/efbundle /app/efbundle
+COPY --chmod=0555 scripts/db/apply-dev-migration.sh /app/apply-dev-migration.sh
+COPY scripts/db/post-migration-runtime-grants.sql /app/post-migration-runtime-grants.sql
 
 USER $APP_UID
 

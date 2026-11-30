@@ -12,7 +12,7 @@ terraform {
 # ([decision §7]).
 
 resource "azurerm_key_vault" "main" {
-  name                = "intelibill-${var.env}-kv"
+  name                = var.name
   resource_group_name = var.resource_group_name
   location            = var.location
   tenant_id           = var.tenant_id
@@ -49,8 +49,8 @@ resource "azurerm_role_assignment" "app_secrets_user" {
 # validate a token, and nothing that would let it read the private material.
 # There is no operation that exports it: that is the point of signing here
 # rather than holding a secret.
-resource "azurerm_role_assignment" "app_crypto_user" {
-  scope                = azurerm_key_vault.main.id
+resource "azurerm_role_assignment" "app_jwt_crypto_user" {
+  scope                = "${azurerm_key_vault.main.id}/keys/${azurerm_key_vault_key.jwt_signing.name}"
   role_definition_name = "Key Vault Crypto User"
   principal_id         = var.app_principal_id
 }

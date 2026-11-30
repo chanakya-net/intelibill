@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+export GITHUB_REPOSITORY=chanakya-net/intelibill GITHUB_RUN_ATTEMPT=2 GITHUB_SHA=abcdef
+
+reject() {
+  if "$@" >"$work/unexpected" 2>/dev/null; then
+    printf 'Expected rejection: %s\n' "$*" >&2
+    exit 1
+  fi
+}
+
+jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '{
+  head_repository: {full_name: $repo}, repository: {full_name: $repo}, head_sha: $sha,
+  head_branch: "main", path: ".github/workflows/deploy.yml@main",
+  event: "workflow_dispatch", status: "completed", conclusion: "success", run_attempt: 2
+}' >"$work/run.json"
+manifest="$scripts/dev-release-manifest.sh"
+[[ "$(bash "$manifest" verify-run "$work/run.json")" == 2 ]]
+for changed_field in '.head_branch = "feature"' '.event = "pull_request"' '.conclusion = "failure"' \
+  '.status = "in_progress"' '.path = ".github/workflows/other.yml"' \
+  '.head_repository.full_name = "fork/intelibill"' '.head_sha = "different"'; do
+  jq "$changed_field" "$work/run.json" >"$work/other.json"
+  reject bash "$manifest" verify-run "$work/other.json"
+done
+
+digest="$(printf '%064d' 1)"
+image_files=()
+for image in api web migrate licensing-api licensing-web licensing-migrate; do
+  image_files+=("$work/$image.json")
+  jq -n --arg key "$image" --arg ref "ghcr.io/$GITHUB_REPOSITORY/$image@sha256:$digest" \
+    '{($key): $ref}' >"$work/$image.json"
+done
+bash "$manifest" write "$work/release.json" "${image_files[@]}"
+both="$(bash "$manifest" select "$work/release.json" both 2)"
+merchant="$(bash "$manifest" select "$work/release.json" merchant 2)"
+licensing="$(bash "$manifest" select "$work/release.json" licensing 2)"
+jq -e 'keys == ["api","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null
+jq -e 'keys == ["api","migrate","web"]' <<<"$merchant" >/dev/null
+jq -e 'keys == ["licensing-api","licensing-migrate","licensing-web"]' <<<"$licensing" >/dev/null
+reject bash "$manifest" select "$work/release.json" both 1
+for invalid_manifest in '.commit = "old"' '.images.api = "ghcr.io/other/app:tag"' \
+  '.images.api = .images.web' 'del(.images.migrate)' '.images.other = .images.api'; do
+  jq "$invalid_manifest" "$work/release.json" >"$work/other.json"
+  reject bash "$manifest" select "$work/other.json" both 2
+done
+bash "$manifest" write "$work/merchant.json" "${image_files[@]:0:3}"
+[[ "$(bash "$manifest" select "$work/merchant.json" merchant 2)" == "$merchant" ]]
+reject bash "$manifest" select "$work/merchant.json" licensing 2
+reject bash "$manifest" select "$work/merchant.json" both 2
+
+mkdir "$work/bin"
+export RELEASE_TEST_WORK="$work"
+cat >"$work/bin/az" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+operation="$2"
+[[ "$operation" != job && "$operation" != revision ]] || operation+=" $3"
+while (($# > 0)); do
+  case "$1" in
+    --name) name="$2"; shift ;;
+    --query) query="$2"; shift ;;
+    --image) image="$2"; shift ;;
+    --yaml) template="$2"; shift ;;
+  esac
+  shift
+done
+case "$operation" in
+  "job show") printf '{"containers":[{"name":"migrate","env":[{"name":"auth","value":"kept"}]}]}\n' ;;
+  "job start")
+    jq -e '.containers[0] | .env[0].value == "kept" and .command == ["/app/apply-dev-migration.sh"]
+      and (.image | contains("@sha256:"))' "$template" >/dev/null
+    printf 'start %s\n' "$name" >>"$RELEASE_TEST_WORK/events"
+    printf '%s-execution\n' "$name"
+    ;;
+  "job execution")
+    printf 'complete %s\n' "$name" >>"$RELEASE_TEST_WORK/events"
+    printf '%s\n' "${EXECUTION_STATUS:-Succeeded}"
+    ;;
+  show)
+    if [[ "$query" == properties.configuration.ingress.fqdn ]]; then
+      printf '%s.example.test\n' "$name"
+    else
+      printf 'previous\n'
+    fi
+    ;;
+  update)
+    printf '%s' "$image" >"$RELEASE_TEST_WORK/$name"
+    printf 'update %s %s\n' "$name" "$image" >>"$RELEASE_TEST_WORK/events"
+    ;;
+  "revision list")
+    if [[ "$query" == '[?properties.active].properties.template.containers[0].image' ]]; then
+      printf '["previous"]\n'
+      exit
+    fi
+    image="$(cat "$RELEASE_TEST_WORK/$name")"
+    jq -n --arg image "$image" '[{name:"revision",health:"Healthy",running:"Running",image:$image}]'
+    ;;
+  *) exit 97 ;;
+esac
+SH
+cat >"$work/bin/curl" <<'SH'
+#!/usr/bin/env bash
+case "${!#}" in
+  */api/admin/auth/bootstrap/context) printf '{"available":false,"canResume":false}' ;;
+  */api/ping) printf '%s' "${SMOKE_STATUS:-200}" ;;
+  */) printf 200 ;;
+  *) exit 98 ;;
+esac
+SH
+chmod +x "$work/bin/"*
+export PATH="$work/bin:$PATH" RESOURCE_GROUP=test GITHUB_STEP_SUMMARY="$work/summary" MAX_POLLS=1 POLL_INTERVAL_SECONDS=0
+deploy="$scripts/deploy-dev-release.sh"
+
+export IMAGES="$both"
+bash "$deploy" >/dev/null
+sed -E 's/ ghcr.io\/[^ ]+//' "$work/events" >"$work/order"
+cat >"$work/expected" <<'TXT'
+start intelibill-dev-licensing-migrate
+complete intelibill-dev-licensing-migrate
+start intelibill-dev-migrate
+complete intelibill-dev-migrate
+update intelibill-dev-licensing-api
+update intelibill-dev-api
+update intelibill-dev-licensing-web
+update intelibill-dev-web
+TXT
+diff -u "$work/expected" "$work/order"
+
+: >"$work/events"
+EXECUTION_STATUS=Failed reject bash "$deploy"
+[[ "$(wc -l <"$work/events" | tr -d ' ')" == 2 ]]
+
+: >"$work/events"
+export IMAGES="$merchant"
+SMOKE_STATUS=503 reject bash "$deploy"
+[[ "$(tail -n 2 "$work/events")" == $'update intelibill-dev-web previous\nupdate intelibill-dev-api previous' ]]
+if grep -q licensing "$work/events"; then
+  printf 'Merchant-only release touched Licensing.\n' >&2
+  exit 1
+fi
+
+printf 'Dev release manifest, rollout order and rollback passed.\n'

@@ -1,11 +1,11 @@
-output "server_id" {
-  description = "Resource ID, for role assignments and diagnostic settings"
-  value       = azurerm_postgresql_flexible_server.main.id
-}
-
 output "server_name" {
   description = "Server name, for az postgres commands in Phase 7"
   value       = azurerm_postgresql_flexible_server.main.name
+}
+
+output "server_id" {
+  description = "Resource ID of the PostgreSQL flexible server"
+  value       = azurerm_postgresql_flexible_server.main.id
 }
 
 output "fqdn" {

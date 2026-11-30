@@ -32,8 +32,7 @@ public static class DependencyInjection
         services.AddDatabaseLockTimeouts(configuration);
 
         services.AddSingleton(provider =>
-            NpgsqlDataSource.Create(provider.GetRequiredService<IOptions<LicensingDatabaseOptions>>()
-                .Value.ToConnectionString()));
+            LicensingDataSourceFactory.Create(provider.GetRequiredService<IOptions<LicensingDatabaseOptions>>().Value));
         services.AddDbContext<LicensingDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(),
                 npgsql => npgsql.MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))

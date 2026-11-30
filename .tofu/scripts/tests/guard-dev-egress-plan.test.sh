@@ -2,9 +2,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-GUARD="${SCRIPT_DIR}/../guard-shared-egress-plan.sh"
+GUARD="${SCRIPT_DIR}/../guard-dev-egress-plan.sh"
 FIXTURES="${SCRIPT_DIR}/fixtures"
-SHARED_ROOT="$(cd "${SCRIPT_DIR}/../../envs/shared" && pwd)"
+DEV_ROOT="$(cd "${SCRIPT_DIR}/../../envs/dev" && pwd)"
 TEST_TMP="$(mktemp -d)"
 trap 'rm -rf -- "${TEST_TMP}"' EXIT
 
@@ -73,7 +73,7 @@ if [[ "${TOFU_SHOW_MODE:-success}" == "failure" ]]; then
 fi
 
 if (($# == 4)) &&
-  [[ "$1" == "-chdir=${EXPECTED_SHARED_ROOT:?}" ]] &&
+  [[ "$1" == "-chdir=${EXPECTED_DEV_ROOT:?}" ]] &&
   [[ "$2" == "show" && "$3" == "-json" && "$4" == "${EXPECTED_PLAN_FILE:?}" ]]; then
   /bin/cat "${TOFU_PLAN_JSON_FILE:?}"
 else
@@ -90,11 +90,11 @@ set -euo pipefail
 if (($# == 10)) &&
   [[ "$1" == "containerapp" && "$2" == "show" ]] &&
   [[ "$3" == "--name" ]] &&
-  [[ "$5" == "--resource-group" && "$6" == "intelibill-shared" ]] &&
+  [[ "$5" == "--resource-group" && "$6" == "intellibill-close-ring1" ]] &&
   [[ "$7" == "--query" && "$8" == "properties.outboundIpAddresses" ]] &&
   [[ "$9" == "--output" && "${10}" == "json" ]]; then
   case "$4" in
-    intelibill-dev-api) printf '["20.10.0.1"]\n' ;;
+    intelibill-dev-api|intelibill-dev-licensing-api) printf '["20.10.0.1"]\n' ;;
     intelibill-dev-web) printf '["20.10.0.2"]\n' ;;
     intelibill-prod-api|intelibill-prod-web) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
@@ -102,11 +102,11 @@ if (($# == 10)) &&
 elif (($# == 11)) &&
   [[ "$1" == "containerapp" && "$2" == "job" && "$3" == "show" ]] &&
   [[ "$4" == "--name" ]] &&
-  [[ "$6" == "--resource-group" && "$7" == "intelibill-shared" ]] &&
+  [[ "$6" == "--resource-group" && "$7" == "intellibill-close-ring1" ]] &&
   [[ "$8" == "--query" && "$9" == "properties.outboundIpAddresses" ]] &&
   [[ "${10}" == "--output" && "${11}" == "json" ]]; then
   case "$5" in
-    intelibill-dev-migrate) printf '["20.10.0.3"]\n' ;;
+    intelibill-dev-migrate|intelibill-dev-licensing-migrate) printf '["20.10.0.3"]\n' ;;
     intelibill-prod-migrate) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
   esac
@@ -117,7 +117,7 @@ fi
 SH
 chmod +x "${TEST_TMP}/fake-bin/az"
 
-plan_file="${TEST_TMP}/shared.tfplan"
+plan_file="${TEST_TMP}/dev.tfplan"
 : >"${plan_file}"
 
 cat >"${TEST_TMP}/plan-ok.json" <<'JSON'
@@ -226,7 +226,7 @@ run_guard() {
   shift
   env \
     EXPECTED_PLAN_FILE="${plan_file}" \
-    EXPECTED_SHARED_ROOT="${SHARED_ROOT}" \
+    EXPECTED_DEV_ROOT="${DEV_ROOT}" \
     TOFU_CALL_LOG="${tofu_call_log}" \
     TOFU_PLAN_JSON_FILE="${plan_json}" \
     PATH="${TEST_TMP}/fake-bin:${PATH}" \
@@ -239,7 +239,7 @@ run_guard() {
 expect_success \
   "matching final saved-plan firewall inventory passes" \
   run_guard "${TEST_TMP}/plan-ok.json"
-[[ "$(<"${tofu_call_log}")" == "-chdir=${SHARED_ROOT}"$'\tshow\t-json\t'"${plan_file}" ]] ||
+[[ "$(<"${tofu_call_log}")" == "-chdir=${DEV_ROOT}"$'\tshow\t-json\t'"${plan_file}" ]] ||
   fail "guard invokes only the exact OpenTofu show command"
 pass "guard invokes only the exact OpenTofu show command"
 
@@ -266,7 +266,7 @@ expect_failure \
 
 : >"${tofu_call_log}"
 expect_failure \
-  "normal plan guard cannot narrow live discovery to one environment" \
+  "plan guard only uses its configured dev environment" \
   run_guard "${TEST_TMP}/plan-ok.json" \
   --environment dev
 
@@ -281,7 +281,7 @@ expect_failure \
   "OpenTofu show failure fails closed" \
   env \
     EXPECTED_PLAN_FILE="${plan_file}" \
-    EXPECTED_SHARED_ROOT="${SHARED_ROOT}" \
+    EXPECTED_DEV_ROOT="${DEV_ROOT}" \
     TOFU_CALL_LOG="${tofu_call_log}" \
     TOFU_PLAN_JSON_FILE="${TEST_TMP}/plan-ok.json" \
     TOFU_SHOW_MODE=failure \

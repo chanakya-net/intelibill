@@ -60,6 +60,18 @@ expect 'admin web' merchant_web false "${admin_web_change}"
 expect 'admin web' backend_suites '[]' "${admin_web_change}"
 expect 'admin web' images "[${admin_image}]" "${admin_web_change}"
 
+# Publication keeps the three images for a service together.
+merchant_release='[{"name":"api","dockerfile":"src/backend/intelibill/Dockerfile"},'
+merchant_release+='{"name":"migrate","dockerfile":"src/backend/intelibill/Dockerfile.migrate"},'
+merchant_release+='{"name":"web","dockerfile":"src/frontend/intelibill/Dockerfile"}]'
+licensing_release='[{"name":"licensing-api","dockerfile":"src/backend/licensing/Dockerfile"},'
+licensing_release+='{"name":"licensing-migrate","dockerfile":"src/backend/licensing/Dockerfile.migrate"},'
+licensing_release+='{"name":"licensing-web","dockerfile":"src/frontend/licensing/Dockerfile"}]'
+expect 'Merchant API publication' release_images "$merchant_release" "$merchant_change"
+expect 'Merchant web publication' release_images "$merchant_release" "$merchant_web_change"
+expect 'Licensing API publication' release_images "$licensing_release" "$licensing_change"
+expect 'Licensing web publication' release_images "$licensing_release" "$admin_web_change"
+
 # Shared code reaches every consumer.
 expect 'shared backend library' backend_suites "${all_suites}" \
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
@@ -118,7 +130,7 @@ done
 
 # No changed paths at all is valid and selects nothing.
 empty_outputs="$("${script}" </dev/null)"
-for line in 'backend_suites=[]' 'images=[]' merchant_web=false admin_web=false; do
+for line in 'backend_suites=[]' 'images=[]' 'release_images=[]' merchant_web=false admin_web=false; do
   if ! grep -Fqx -- "${line}" <<<"${empty_outputs}"; then
     printf 'FAIL: no changes\n  missing: %s\n' "${line}" >&2
     failures=$((failures + 1))

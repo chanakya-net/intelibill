@@ -39,3 +39,22 @@ output "container_apps" {
     observability_secret_configured = module.environment_infrastructure.observability_secret_configured
   }
 }
+
+output "postgres" {
+  description = "Dev PostgreSQL server and database names"
+  value = {
+    server_name = module.database.server_name
+    fqdn        = module.database.fqdn
+    databases   = module.database.database_names
+  }
+}
+
+output "retained_container_apps_outbound_ips" {
+  description = "Previously advertised addresses retained during a transition"
+  value       = { dev = var.retained_container_apps_outbound_ips }
+}
+
+output "dns_name_servers" {
+  description = "Authoritative nameservers when the dev root manages DNS"
+  value       = var.domain_name == null ? null : module.dns[0].name_servers
+}

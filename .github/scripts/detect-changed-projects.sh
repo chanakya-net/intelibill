@@ -8,6 +8,7 @@
 #   admin_web=true|false
 #   backend_suites=[{"name":"merchant","roots":"tests/backend/intelibill ..."}]
 #   images=[{"name":"api","dockerfile":"...","tag":"intelibill-api-pr"}]
+#   release_images=[{"name":"api","dockerfile":"..."}]
 #
 # Run with --all to select everything (manual runs, or when the changed range
 # cannot be determined).
@@ -110,23 +111,31 @@ if [ -n "${shared_roots}" ] && [ "${shared_regressions}" = true ]; then
 fi
 
 images=()
+release_images=()
+merchant_release=false
+licensing_release=false
+if [ "$merchant_backend" = true ] || [ "$merchant_web" = true ]; then
+  merchant_release=true
+fi
+if [ "$licensing_backend" = true ] || [ "$admin_web" = true ]; then
+  licensing_release=true
+fi
+
 image() {
-  images+=("{\"name\":\"$1\",\"dockerfile\":\"$2\",\"tag\":\"$3\"}")
+  local name="$1" dockerfile="$2" tag="$3" validate="$4" release="$5" package="${6:-$1}"
+  if [ "$validate" = true ]; then
+    images+=("{\"name\":\"$name\",\"dockerfile\":\"$dockerfile\",\"tag\":\"$tag\"}")
+  fi
+  if [ "$release" = true ]; then
+    release_images+=("{\"name\":\"$package\",\"dockerfile\":\"$dockerfile\"}")
+  fi
 }
-if [ "${merchant_backend}" = true ]; then
-  image api src/backend/intelibill/Dockerfile intelibill-api-pr
-  image migrate src/backend/intelibill/Dockerfile.migrate intelibill-migrate-pr
-fi
-if [ "${licensing_backend}" = true ]; then
-  image licensing-api src/backend/licensing/Dockerfile intelibill-licensing-api-pr
-  image licensing-migrate src/backend/licensing/Dockerfile.migrate intelibill-licensing-migrate-pr
-fi
-if [ "${merchant_web}" = true ]; then
-  image web src/frontend/intelibill/Dockerfile intelibill-web-pr
-fi
-if [ "${admin_web}" = true ]; then
-  image admin-web src/frontend/licensing/Dockerfile intelibill-admin-web-pr
-fi
+image api src/backend/intelibill/Dockerfile intelibill-api-pr "$merchant_backend" "$merchant_release"
+image migrate src/backend/intelibill/Dockerfile.migrate intelibill-migrate-pr "$merchant_backend" "$merchant_release"
+image licensing-api src/backend/licensing/Dockerfile intelibill-licensing-api-pr "$licensing_backend" "$licensing_release"
+image licensing-migrate src/backend/licensing/Dockerfile.migrate intelibill-licensing-migrate-pr "$licensing_backend" "$licensing_release"
+image web src/frontend/intelibill/Dockerfile intelibill-web-pr "$merchant_web" "$merchant_release"
+image admin-web src/frontend/licensing/Dockerfile intelibill-admin-web-pr "$admin_web" "$licensing_release" licensing-web
 
 join() {
   local IFS=,
@@ -137,3 +146,4 @@ printf 'merchant_web=%s\n' "${merchant_web}"
 printf 'admin_web=%s\n' "${admin_web}"
 printf 'backend_suites=%s\n' "$(join "${suites[@]+"${suites[@]}"}")"
 printf 'images=%s\n' "$(join "${images[@]+"${images[@]}"}")"
+printf 'release_images=%s\n' "$(join "${release_images[@]+"${release_images[@]}"}")"

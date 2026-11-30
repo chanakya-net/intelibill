@@ -47,6 +47,19 @@ apply = load_workflow(workflow_dir, "infra-apply.yml")
 deploy = load_workflow(workflow_dir, "deploy.yml")
 oidc_smoke = load_workflow(workflow_dir, "oidc-smoke-test.yml")
 
+tofu_version_path = ".tofu/.opentofu-version"
+assert(File.read(File.join(root, tofu_version_path)).strip.match?(/\A\d+\.\d+\.\d+\z/),
+       "Dev must pin a specific OpenTofu release")
+assert(triggers(plan).dig("pull_request", "paths").include?(tofu_version_path),
+       "Changing the OpenTofu pin must trigger the PR plan")
+[plan, apply].each do |workflow|
+  setup_steps = workflow.fetch("jobs").values.flat_map { |job| Array(job["steps"]) }.select do |step|
+    step.fetch("uses", "").start_with?("opentofu/setup-opentofu@")
+  end
+  assert(!setup_steps.empty? && setup_steps.all? { |step| step.dig("with", "tofu_version_file") == tofu_version_path },
+         "Dev plans and applies must install the same pinned OpenTofu version")
+end
+
 %w[
   backend-pr-ci.yml
   backend-main-ci.yml
@@ -76,14 +89,6 @@ end
       step.is_a?(Hash) && step.fetch("uses", "").start_with?("actions/checkout@")
     end
     checkout_steps.each do |step|
-      if workflow.equal?(deploy) && job_name == "badges"
-        assert(
-          step.dig("with", "persist-credentials") == true,
-          "badge publication must explicitly opt into push credentials",
-        )
-        next
-      end
-
       assert(
         step.dig("with", "persist-credentials") == false,
         "checkout must not persist a workflow token into the build context",
@@ -92,24 +97,13 @@ end
   end
 end
 
-deploy_confinement_steps = oidc_smoke
-  .fetch("jobs")
-  .fetch("deploy_is_confined")
-  .fetch("steps")
-[
-  "Cannot read state",
-  "Cannot create resources",
-  "Cannot modify the database server",
-].each do |step_name|
-  denial_step = deploy_confinement_steps.find do |step|
-    step.fetch("name", "") == step_name
-  end
-  assert(!denial_step.nil?, "OIDC smoke test is missing '#{step_name}'")
-  assert(
-    denial_step.fetch("run", "").include?("required permissions"),
-    "#{step_name} does not recognize Azure CLI's generic RBAC denial",
-  )
-end
+smoke_jobs = oidc_smoke.fetch("jobs")
+assert(smoke_jobs.keys == ["plan_identity"], "OIDC smoke must use only the read-only identity")
+smoke_commands = commands(smoke_jobs.fetch("plan_identity"))
+assert(smoke_commands.include?("vars.AZURE_CLIENT_ID_PLAN"), "OIDC smoke must verify the plan identity")
+assert(smoke_commands.include?("az storage blob show"), "OIDC smoke must verify Dev state access")
+assert(!smoke_commands.match?(/az (group create|postgres flexible-server update|containerapp update)/),
+       "OIDC smoke must use read-only commands")
 
 plan_triggers = triggers(plan)
 assert(plan_triggers.key?("pull_request"), "plan must run for pull requests")
@@ -136,8 +130,8 @@ assert(
 plan_job = plan.fetch("jobs").fetch("plan")
 assert(!plan_job.key?("environment"), "plan must not enter a GitHub environment")
 assert(
-  plan_job.dig("strategy", "matrix", "layer") == %w[shared dev prod],
-  "plan matrix must cover shared, dev, and prod",
+  !plan_job.key?("strategy") && commands(plan_job).include?(".tofu/envs/dev"),
+  "infra plans must target the single dev root",
 )
 plan_commands = commands(plan_job)
 assert(plan_commands.include?("vars.AZURE_CLIENT_ID_PLAN"), "plan identity missing")
@@ -167,38 +161,33 @@ assert(
 )
 
 apply_jobs = apply.fetch("jobs")
-apply_paths = triggers(apply).dig("push", "paths")
-assert(
-  apply_paths.include?(".tofu/envs/**") &&
-    apply_paths.include?(".tofu/modules/**") &&
-    apply_paths.include?(".tofu/scripts/**"),
-  "apply paths must cover automatically managed OpenTofu",
-)
-assert(
-  !apply_paths.include?(".tofu/**"),
-  "manual bootstrap changes must not imply an automatic apply",
-)
-assert(apply_jobs.dig("dev", "needs") == "shared", "dev apply must follow shared")
-assert(apply_jobs.dig("prod", "needs") == "dev", "prod apply must follow dev")
-%w[shared dev prod].each do |environment|
+assert(triggers(apply).keys == ["workflow_call"], "infrastructure approval must run inside the release")
+assert(apply_jobs.keys == %w[plan apply ready], "infrastructure must plan, conditionally apply, then report readiness")
+assert(!apply_jobs.fetch("plan").key?("environment"), "the plan must run before approvals")
+assert(apply_jobs.dig("apply", "environment") == "dev-infra", "changed infrastructure needs its own approval")
+assert(apply_jobs.dig("apply", "needs") == "plan", "approval must follow the plan")
+assert(apply_jobs.dig("apply", "if").include?("needs.plan.outputs.has_changes == 'true'"),
+       "a no-change plan must never request infrastructure approval")
+assert(apply_jobs.dig("ready", "needs") == %w[plan apply], "readiness must evaluate both plan and apply")
+ready_condition = apply_jobs.dig("ready", "if")
+assert(ready_condition.include?("needs.plan.result == 'success'") &&
+       ready_condition.include?("needs.plan.outputs.has_changes == 'false' && needs.apply.result == 'skipped'") &&
+       ready_condition.include?("needs.plan.outputs.has_changes == 'true' && needs.apply.result == 'success'"),
+       "rejected, missing or failed infrastructure approval must block deployment")
+assert(triggers(apply).dig("workflow_call", "outputs", "ready", "value") == '${{ jobs.ready.outputs.ready }}',
+       "the caller must receive a positive readiness result")
+apply_commands = apply_jobs.values.map { |job| commands(job) }.join("\n")
+assert(commands(apply_jobs.fetch("plan")).include?("vars.AZURE_CLIENT_ID_PLAN"), "infra plan identity missing")
+assert(commands(apply_jobs.fetch("apply")).include?("vars.AZURE_CLIENT_ID_INFRA"), "infra apply identity missing")
+assert(!apply_commands.include?("vars.AZURE_CLIENT_ID_DEPLOY"), "apply uses deploy identity")
+assert(commands(apply_jobs.fetch("apply")).include?("needs.plan.outputs.digest"), "apply must bind to the reviewed plan")
+
+[plan, apply].each do |workflow|
   assert(
-    apply_jobs.dig(environment, "environment") == environment,
-    "#{environment} apply must enter its environment",
+    !workflow.to_s.include?("TOFU_DEV_MAIL_DELIVERY"),
+    "infrastructure workflows must use the Dev root's mail references without a mail settings variable",
   )
 end
-assert(apply.dig("concurrency", "group") == "infra-apply-main", "apply concurrency missing")
-apply_commands = apply_jobs.values.map { |job| commands(job) }.join("\n")
-assert(apply_commands.include?("vars.AZURE_CLIENT_ID_INFRA"), "infra identity missing")
-assert(!apply_commands.include?("vars.AZURE_CLIENT_ID_PLAN"), "apply uses plan identity")
-assert(!apply_commands.include?("vars.AZURE_CLIENT_ID_DEPLOY"), "apply uses deploy identity")
-assert(
-  commands(apply_jobs.fetch("shared")).include?("guard-shared-egress-plan.sh"),
-  "shared apply must guard the saved plan",
-)
-assert(
-  commands(apply_jobs.fetch("shared")).include?("check-container-app-egress.sh"),
-  "shared apply must verify the live firewall inventory",
-)
 
 deploy_jobs = deploy.fetch("jobs")
 deploy_triggers = triggers(deploy)
@@ -206,83 +195,34 @@ assert(
   deploy_triggers.key?("pull_request"),
   "release workflow must validate changed images before merge",
 )
-release_images = {
-  "build_api" => {
-    "dockerfile" => "src/backend/intelibill/Dockerfile",
-    "repository" => "${{ env.API_IMAGE }}",
-    "consumer" => "needs.build_api.outputs.image",
-  },
-  "build_web" => {
-    "dockerfile" => "src/frontend/intelibill/Dockerfile",
-    "repository" => "${{ env.WEB_IMAGE }}",
-    "consumer" => "needs.build_web.outputs.image",
-  },
-  "build_migrate" => {
-    "dockerfile" => "src/backend/intelibill/Dockerfile.migrate",
-    "repository" => "${{ env.MIGRATE_IMAGE }}",
-    "consumer" => "needs.build_migrate.outputs.image",
-  },
-}
-release_images.each_key do |job_name|
-  assert(
-    deploy_jobs.key?(job_name),
-    "#{job_name} must be an independent release-image job",
-  )
-end
-release_images.each do |job_name, image|
-  release_build = deploy_jobs.fetch(job_name)
-  assert(
-    release_build["needs"] == "validate",
-    "#{job_name} must depend only on validation so image builds can run in parallel",
-  )
-  # validate follows jobs that are skipped for unchanged projects. Without an
-  # explicit status check a skipped ancestor would skip the release as well.
-  assert(
-    release_build.fetch("if").include?("!cancelled()") &&
-      release_build.fetch("if").include?("needs.validate.result == 'success'"),
-    "#{job_name} must run only after a successful validation gate",
-  )
-  assert(
-    release_build.fetch("if").include?("github.event_name != 'pull_request'"),
-    "#{job_name} must reject pull-request package writes",
-  )
-  assert(
-    release_build.dig("permissions", "packages") == "write",
-    "#{job_name} requires package write permission",
-  )
-  assert(
-    release_build.dig("outputs", "image").to_s.include?("steps.reference.outputs.image"),
-    "#{job_name} immutable image output missing",
-  )
-  build_step = release_build.fetch("steps").find do |step|
-    step.fetch("uses", "").start_with?("docker/build-push-action@")
-  end
-  assert(!build_step.nil?, "#{job_name} image build missing")
-  assert(
-    build_step.dig("with", "file") == image.fetch("dockerfile"),
-    "#{job_name} does not build #{image.fetch("dockerfile")}",
-  )
-  assert(
-    build_step.dig("with", "push") == true,
-    "#{job_name} does not publish its image",
-  )
-  assert(
-    build_step.dig("with", "tags").to_s.include?(image.fetch("repository")),
-    "#{job_name} does not publish to #{image.fetch("repository")}",
-  )
-  login_step = release_build.fetch("steps").find do |step|
-    step.fetch("name", "") == "Login to GHCR"
-  end
-  assert(!login_step.nil?, "#{job_name} GHCR login step missing")
-  scan_step = release_build.fetch("steps").find do |step|
-    step.fetch("uses", "").start_with?("aquasecurity/trivy-action@")
-  end
-  assert(!scan_step.nil?, "#{job_name} image scan missing")
-  assert(
-    scan_step.dig("with", "image-ref").to_s.include?("steps.reference.outputs.image"),
-    "#{job_name} does not scan its immutable image",
-  )
-end
+publish = deploy_jobs.fetch("publish_images")
+publish_condition = publish.fetch("if")
+assert(
+  publish.fetch("needs") == %w[changes validate] &&
+    publish_condition.include?("needs.validate.result == 'success'") &&
+    publish_condition.include?("github.ref == 'refs/heads/main'") &&
+    publish_condition.include?("github.event_name == 'push'") &&
+    publish_condition.include?("inputs.target == 'publish'") &&
+    !publish_condition.include?("inputs.target == 'dev'"),
+  "Only main publication can push images after validation",
+)
+writers = deploy_jobs.select { |_, job| job.dig("permissions", "packages") == "write" }
+assert(writers.keys == ["publish_images"], "Registry write must be scoped to publication")
+assert(
+  publish.dig("strategy", "matrix", "image") == "${{ fromJSON(needs.changes.outputs.release_images) }}",
+  "Publish the release set selected by change detection",
+)
+publisher_steps = publish.fetch("steps")
+build = publisher_steps.find { |step| step.fetch("uses", "").start_with?("docker/build-push-action@") }
+scan = publisher_steps.find { |step| step.fetch("uses", "").start_with?("aquasecurity/trivy-action@") }
+record = publisher_steps.find { |step| step.fetch("uses", "").start_with?("actions/upload-artifact@") }
+assert(build.dig("with", "push") == true && build.dig("with", "file").include?("matrix.image.dockerfile"),
+       "Published images must use the selected Dockerfile")
+assert(scan.dig("with", "image-ref").include?("steps.reference.outputs.image") && scan.dig("with", "exit-code") == "1",
+       "Scan the published digest and fail on findings before recording it")
+assert(publisher_steps.index(scan) < publisher_steps.index(record), "Only record scanned digests")
+assert(deploy_jobs.dig("publish_manifest", "needs") == "publish_images", "Manifest follows the entire publish matrix")
+assert(!deploy_jobs.fetch("publish_manifest").key?("environment"), "Publishing cannot request deployment approval")
 # Validation is scoped: each project is built and tested by its own job, and
 # only when a change can affect it. detect-changed-projects.sh owns the mapping
 # from changed paths to projects (its own test covers the mapping itself).
@@ -331,7 +271,7 @@ assert(
   changes_commands.include?("--all"),
   "change detection must validate everything when no base commit is comparable",
 )
-%w[backend_suites images merchant_web admin_web].each do |output|
+%w[backend_suites images release_images merchant_web admin_web].each do |output|
   assert(
     changes_job.dig("outputs", output).to_s.include?("steps.detect.outputs.#{output}"),
     "change detection does not publish #{output}",
@@ -363,7 +303,7 @@ assert(
 # src/backend/shared (or the root workspace) must build and test the merchant
 # and licensing backends, and a shared web change both web apps, each exactly
 # once.
-pre_835_release_paths = %w[
+merchant_paths = %w[
   .github/scripts/**
   .github/workflows/deploy.yml
   src/backend/intelibill/**
@@ -375,7 +315,7 @@ pre_835_release_paths = %w[
   Directory.Packages.props
   global.json
 ]
-validation_only_paths = %w[
+licensing_and_shared_paths = %w[
   src/backend/licensing/**
   src/frontend/licensing/**
   tests/backend/licensing/**
@@ -391,7 +331,7 @@ validation_only_paths = %w[
 ]
 documentation_exclusion = "!**/*.md"
 pull_request_paths = deploy_triggers.dig("pull_request", "paths")
-(pre_835_release_paths + validation_only_paths).each do |path|
+(merchant_paths + licensing_and_shared_paths).each do |path|
   assert(
     pull_request_paths.include?(path),
     "pull-request validation does not watch #{path}",
@@ -409,8 +349,8 @@ assert(
   "documentation alone must not start pull-request validation",
 )
 assert(
-  deploy_triggers.dig("push", "paths") == pre_835_release_paths + [documentation_exclusion],
-  "main pushes must keep the pre-LicensingStack release trigger set; licensing-only changes validate on pull requests without publishing merchant images",
+  deploy_triggers.dig("push", "paths") == pull_request_paths,
+  "main publishes both application stacks using the validation change filters",
 )
 assert(
   backend_commands.include?("dotnet restore Intelibill.slnx") &&
@@ -515,55 +455,26 @@ assert(
   "pull-request validation does not scan the image it built",
 )
 assert(image_scan.dig("with", "exit-code") == "1", "pull-request image scan must fail the run")
-deploy_jobs.each do |job_name, job|
-  next if validation_job_names.include?(job_name) || job_name == "validate"
-
-  job_text = commands(job)
-  %w[src/backend/licensing src/frontend/licensing licensing-api licensing-migrate admin-web].each do |marker|
-    assert(
-      !job_text.include?(marker),
-      "#{job_name} publishes or deploys licensing/admin output (#{marker}); LicensingStack adds validation only",
-    )
-  end
+assert(
+  deploy_jobs.values.none? { |job| job.dig("permissions", "contents") == "write" || commands(job).include?("git push") },
+  "Application delivery jobs must leave main under pull request protection",
+)
+assert(deploy_jobs.dig("dev", "needs") == %w[prepare_dev infra], "Dev consumes a previously published release")
+assert(deploy_jobs.dig("infra", "uses") == "./.github/workflows/infra-apply.yml", "Release must call the infrastructure gate")
+assert(deploy_jobs.dig("infra", "needs") == %w[contracts prepare_dev], "Check the artifact before requesting approval")
+assert(deploy_jobs.dig("infra", "if").include?("needs.prepare_dev.result == 'success'"), "Invalid promotion must block infra")
+assert(deploy_jobs.dig("dev", "if").include?("needs.infra.outputs.ready == 'true'"), "Image approval requires infra readiness")
+%w[prepare_dev infra dev].each do |job|
+  condition = deploy_jobs.dig(job, "if")
+  assert(condition.include?("github.ref == 'refs/heads/main'") && condition.include?("github.event_name == 'workflow_dispatch'"),
+         "#{job} must only run in a main dispatch")
 end
-assert(
-  (deploy.fetch("env", {}) || {}).keys.none? { |key| key.match?(/LICENSING|ADMIN/) },
-  "release workflow must not declare licensing/admin registry images",
-)
-badges_job = deploy_jobs.fetch("badges")
-assert(badges_job["needs"] == "validate", "badge publication must follow validation")
-assert(
-  badges_job.fetch("if").include?("github.event_name == 'push'"),
-  "badge publication must run only for main pushes",
-)
-assert(
-  badges_job.fetch("if").include?("needs.validate.result == 'success'"),
-  "badge publication must follow a successful validation gate",
-)
-assert(
-  commands(badges_job).include?("backend-projects.json"),
-  "the backend badge must keep counts for suites a scoped run did not test",
-)
-assert(
-  badges_job.dig("permissions", "contents") == "write",
-  "badge publication requires narrowly scoped contents write permission",
-)
-assert(
-  deploy_jobs.dig("dev", "needs") == release_images.keys,
-  "dev release must follow all parallel image builds",
-)
-assert(
-  deploy_jobs.dig("prod", "needs") == [*release_images.keys, "dev"],
-  "prod release must follow the same image builds and dev",
-)
-%w[dev prod].each do |environment|
-  assert(
-    deploy_jobs.fetch(environment).fetch("if").include?("!cancelled()"),
-    "#{environment} release must not be skipped because an unchanged project was not validated",
-  )
-end
-assert(deploy_jobs.dig("dev", "environment") == "dev", "dev environment missing")
-assert(deploy_jobs.dig("prod", "environment") == "prod", "prod gate missing")
+deployment_environments = deploy_jobs.values.map { |job| job["environment"] }.compact
+assert(deployment_environments == ["dev"], "Application deployment must use only Dev")
+inputs = triggers(deploy).dig("workflow_dispatch", "inputs")
+assert(inputs.dig("target", "options") == %w[publish dev infra], "Manual targets cover publish, Dev release and infrastructure")
+assert(inputs.dig("publish_run_id", "type") == "string", "Dev must select a specific prior publish run")
+assert(inputs.dig("scope", "options") == %w[both merchant licensing], "Dev must support each stack")
 release_group = deploy.dig("concurrency", "group").to_s
 assert(
   release_group.include?("application-release") &&
@@ -572,35 +483,20 @@ assert(
 )
 assert(
   deploy.dig("concurrency", "cancel-in-progress") == false,
-  "production releases must not cancel in progress",
+  "dev deployments must not cancel in progress",
 )
 deploy_commands = deploy_jobs.values.map { |job| commands(job) }.join("\n")
 assert(deploy_commands.include?("vars.AZURE_CLIENT_ID_DEPLOY"), "deploy identity missing")
 assert(!deploy_commands.include?("vars.AZURE_CLIENT_ID_INFRA"), "release uses infra identity")
 assert(deploy_jobs.to_s.include?("GHCR_PUBLIC"), "public-package deployment gate missing")
 
-%w[dev prod].each do |environment|
-  job_commands = commands(deploy_jobs.fetch(environment))
-  migration_index = job_commands.index("containerapp job start")
-  api_update_index = job_commands.index("containerapp update")
-  assert(!migration_index.nil?, "#{environment} migration command missing")
-  assert(!api_update_index.nil?, "#{environment} API update missing")
-  assert(migration_index < api_update_index, "#{environment} deploys before migration")
-  release_images.each_value do |image|
-    assert(
-      job_commands.include?(image.fetch("consumer")),
-      "#{environment} does not consume #{image.fetch("consumer")}",
-    )
-  end
-  assert(
-    job_commands.include?("wait-for-container-app-job.sh"),
-    "#{environment} does not wait for migration",
-  )
-  assert(
-    job_commands.include?("wait-for-container-app-revisions.sh"),
-    "#{environment} does not smoke revisions",
-  )
-end
+prepare = deploy_jobs.fetch("prepare_dev")
+assert(prepare.dig("permissions", "actions") == "read", "Read Actions artifacts with a scoped job token")
+assert(commands(prepare).include?("verify-run publish-run.json"), "Validate the source run before downloading")
+assert(commands(prepare).include?("docker pull --platform linux/amd64"), "Check anonymous pulls before approvals")
+dev_commands = commands(deploy_jobs.fetch("dev"))
+assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
+assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
 
 puts "Workflow contracts passed."
 RUBY

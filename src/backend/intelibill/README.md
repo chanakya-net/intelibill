@@ -47,7 +47,10 @@ scripts/dev/test-integration.sh [--filter "..."]
 
 ## Migrations
 
-The API never applies migrations at startup. Apply them yourself locally; deployed environments use the migration job.
+The API never applies migrations at startup. In Dev, the migration job runs
+the EF bundle and reconciles the runtime role before starting the new API
+revision. See the [Dev release procedure](../../../.tofu/README.md#publish-and-deploy-the-applications).
+For local development, run the migration explicitly.
 
 ```bash
 dotnet ef migrations add <MigrationName> \

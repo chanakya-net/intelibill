@@ -284,8 +284,12 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
 
 ## Persistence
 
-- **Context**: `LicensingDbContext` (`Infrastructure/Data`), snake_case naming, one pooled
-  `NpgsqlDataSource` built from `LicensingDatabaseOptions` (section `LicensingDatabase`).
+- **Context**: `LicensingDbContext` (`Infrastructure/Data`) uses snake_case
+  naming. The API owns one pooled data source configured by `LicensingDatabase`.
+  The EF migration bundle and owner bootstrap CLI use `LicensingMigrationDatabase`
+  and own their data source for the context lifetime. Both use the same data source
+  factory for password and Entra authentication. In Entra mode, the Azure SDK
+  caches and refreshes PostgreSQL access tokens, and connections verify TLS.
 - **Mappings**: `IEntityTypeConfiguration<T>` classes in `Data/Configurations` and beside their stores
   (`*Mapping(s).cs`). The EF model covers identity, audit, billing accounts and catalogue tables. Most
   other stores use interpolated SQL through `db.Database` against tables and SQL functions that exist only
@@ -296,7 +300,11 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
   database instead of reverting.
 - **The API never migrates.** `LicensingDbContextFactory` (design time, bundle and the `bootstrap-admin`
   CLI) reads `LicensingMigrationDatabase__*` from environment variables. `Dockerfile.migrate` builds a
-  self-contained EF migration bundle image.
+  self-contained EF migration bundle image. The tooling context gives each command five minutes to
+  accommodate the single-command baseline and longer migrations. The runtime API keeps its configured
+  command timeout. The Dev job also reconciles and verifies runtime grants
+  under the migrator's identity. It checks read-only migration history and denial of access to the
+  private finance sequence and Merchant database.
 - **Roles**: the migrator login owns the database and schema; the API uses a separate restricted runtime
   login. `/health/ready` runs `LicensingRuntimeRolePolicy.Query` and reports ready only when the session
   role is not superuser, has no `BYPASSRLS`, `CREATEDB`, `CREATEROLE` or `REPLICATION`, holds no predefined

@@ -6,18 +6,19 @@ fail() {
   exit 1
 }
 
-[[ "$#" -eq 3 ]] ||
-  fail "usage: wait-for-container-app-revisions.sh RESOURCE_GROUP API_NAME WEB_NAME"
+[[ "$#" -eq 2 || "$#" -eq 3 ]] ||
+  fail "usage: wait-for-container-app-revisions.sh RESOURCE_GROUP API_NAME [WEB_NAME]"
 
 resource_group="$1"
 api_name="$2"
-web_name="$3"
+web_name="${3:-}"
+web_smoke_path="${WEB_SMOKE_PATH:-/api/ping}"
 max_polls="${MAX_POLLS:-60}"
 poll_interval_seconds="${POLL_INTERVAL_SECONDS:-5}"
 
 [[ -n "${resource_group}" ]] || fail "resource group must not be empty"
 [[ -n "${api_name}" ]] || fail "API app name must not be empty"
-[[ -n "${web_name}" ]] || fail "web app name must not be empty"
+[[ "$#" -eq 2 || -n "${web_name}" ]] || fail "web app name must not be empty"
 [[ "${max_polls}" =~ ^[1-9][0-9]*$ ]] || fail "MAX_POLLS must be a positive integer"
 [[ "${poll_interval_seconds}" =~ ^[0-9]+$ ]] ||
   fail "POLL_INTERVAL_SECONDS must be a non-negative integer"
@@ -25,13 +26,16 @@ command -v az >/dev/null 2>&1 || fail "Azure CLI is required"
 command -v curl >/dev/null 2>&1 || fail "curl is required"
 command -v jq >/dev/null 2>&1 || fail "jq is required"
 
-revision_query='[?properties.active].{name:name,health:properties.healthState,running:properties.runningState}'
+revision_query='[?properties.active].{
+  name:name,health:properties.healthState,running:properties.runningState,image:properties.template.containers[0].image
+}'
 
 healthy_revision() {
-  jq -e '
+  jq -e --arg image "$1" '
     type == "array" and
     length == 1 and
     .[0].name != null and
+    ($image == "" or .[0].image == $image) and
     .[0].health == "Healthy" and
     (
       .[0].running == "Running" or
@@ -41,57 +45,41 @@ healthy_revision() {
   ' >/dev/null 2>&1
 }
 
+revisions() {
+  az containerapp revision list \
+    --resource-group "${resource_group}" --name "$1" \
+    --query "${revision_query}" --output json 2>/dev/null || true
+}
+
+web_routes_are_ready() {
+  local web_fqdn root_status smoke_status
+  web_fqdn="$(
+    az containerapp show --resource-group "${resource_group}" --name "${web_name}" \
+      --query properties.configuration.ingress.fqdn --output tsv 2>/dev/null || true
+  )"
+  [[ -n "${web_fqdn}" ]] || return 1
+
+  root_status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' "https://${web_fqdn}/")"
+  [[ "${root_status}" == 200 ]] || return 1
+  if [[ "$web_smoke_path" == /api/admin/auth/bootstrap/context ]]; then
+    curl --silent --fail --max-time 15 "https://${web_fqdn}${web_smoke_path}" |
+      jq -e '(.available | type == "boolean") and (.canResume | type == "boolean")' >/dev/null 2>&1 || return 1
+  else
+    smoke_status="$(curl --silent --max-time 15 --output /dev/null --write-out '%{http_code}' \
+      "https://${web_fqdn}${web_smoke_path}")"
+    [[ "${smoke_status}" == 200 ]] || return 1
+  fi
+  printf 'Healthy API/web revisions and public routes verified at https://%s.\n' "${web_fqdn}"
+}
+
 for ((poll = 1; poll <= max_polls; poll++)); do
-  api_revisions="$(
-    az containerapp revision list \
-      --resource-group "${resource_group}" \
-      --name "${api_name}" \
-      --query "${revision_query}" \
-      --output json 2>/dev/null || true
-  )"
-  web_revisions="$(
-    az containerapp revision list \
-      --resource-group "${resource_group}" \
-      --name "${web_name}" \
-      --query "${revision_query}" \
-      --output json 2>/dev/null || true
-  )"
-
-  if healthy_revision <<<"${api_revisions}" &&
-    healthy_revision <<<"${web_revisions}"; then
-    web_fqdn="$(
-      az containerapp show \
-        --resource-group "${resource_group}" \
-        --name "${web_name}" \
-        --query properties.configuration.ingress.fqdn \
-        --output tsv 2>/dev/null || true
-    )"
-
-    if [[ -n "${web_fqdn}" ]]; then
-      root_status="$(
-        curl \
-          --silent \
-          --show-error \
-          --max-time 15 \
-          --output /dev/null \
-          --write-out '%{http_code}' \
-          "https://${web_fqdn}/" 2>/dev/null || true
-      )"
-      ping_status="$(
-        curl \
-          --silent \
-          --show-error \
-          --max-time 15 \
-          --output /dev/null \
-          --write-out '%{http_code}' \
-          "https://${web_fqdn}/api/ping" 2>/dev/null || true
-      )"
-
-      if [[ "${root_status}" == "200" && "${ping_status}" == "200" ]]; then
-        printf 'Healthy API/web revisions and public routes verified at https://%s.\n' \
-          "${web_fqdn}"
-        exit 0
-      fi
+  if healthy_revision "${EXPECTED_API_IMAGE:-}" <<<"$(revisions "$api_name")"; then
+    if [[ -z "$web_name" ]]; then
+      printf 'Healthy revision verified for %s.\n' "$api_name"
+      exit 0
+    fi
+    if healthy_revision "${EXPECTED_WEB_IMAGE:-}" <<<"$(revisions "$web_name")" && web_routes_are_ready; then
+      exit 0
     fi
   fi
 
@@ -100,4 +88,4 @@ for ((poll = 1; poll <= max_polls; poll++)); do
   fi
 done
 
-fail "API/web revisions or public routes did not become healthy within ${max_polls} polls"
+fail "Expected revisions or public routes did not become healthy within ${max_polls} polls"

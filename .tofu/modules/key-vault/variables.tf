@@ -1,11 +1,6 @@
-variable "env" {
-  description = "Environment this vault serves"
+variable "name" {
+  description = "Globally unique Key Vault name"
   type        = string
-
-  validation {
-    condition     = contains(["dev", "prod"], var.env)
-    error_message = "Must be dev or prod."
-  }
 }
 
 variable "resource_group_name" {

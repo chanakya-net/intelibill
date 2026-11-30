@@ -18,11 +18,6 @@ variable "location" {
   type        = string
 }
 
-variable "log_analytics_id" {
-  description = "Shared Log Analytics workspace resource ID"
-  type        = string
-}
-
 variable "deploy_principal_id" {
   description = "Object ID of the environment deployment principal"
   type        = string
@@ -72,6 +67,19 @@ variable "database" {
   })
 }
 
+variable "peer_environment" {
+  description = "Internal HTTPS origins, versioned signing key IDs, and peer public keys for the application"
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}
+
+variable "enable_environment_identity" {
+  description = "Enable the Container Apps environment identity for mounting Azure Files"
+  type        = bool
+  default     = false
+}
+
 variable "new_relic_otlp_endpoint" {
   description = "New Relic OTLP HTTP/protobuf base endpoint"
   type        = string
@@ -107,13 +115,13 @@ variable "mail_delivery" {
   description = "Optional authenticated STARTTLS mail transport. Supply only Key Vault secret names; values are entered out of band."
   type = object({
     enabled                = optional(bool, false)
-    host                   = optional(string, "")
     port                   = optional(number, 587)
     use_start_tls          = optional(bool, true)
-    username               = optional(string, "")
-    from_email             = optional(string, "")
     from_name              = optional(string, "Intelibill")
+    host_secret_name       = optional(string)
+    username_secret_name   = optional(string)
     password_secret_name   = optional(string)
+    from_email_secret_name = optional(string)
     outbox_key_secret_name = optional(string)
   })
   default  = {}
@@ -121,7 +129,13 @@ variable "mail_delivery" {
 
   validation {
     condition = alltrue([
-      for name in [var.mail_delivery.password_secret_name, var.mail_delivery.outbox_key_secret_name] :
+      for name in [
+        var.mail_delivery.host_secret_name,
+        var.mail_delivery.username_secret_name,
+        var.mail_delivery.password_secret_name,
+        var.mail_delivery.from_email_secret_name,
+        var.mail_delivery.outbox_key_secret_name,
+      ] :
       name == null ? true : can(regex("^[0-9A-Za-z-]{1,127}$", name))
     ])
     error_message = "Mail secret names must be null or a single 1-127 character Key Vault name containing only letters, numbers, and hyphens."
@@ -138,11 +152,14 @@ variable "mail_delivery" {
   validation {
     condition = !var.mail_delivery.enabled || (
       var.mail_delivery.use_start_tls &&
-      alltrue([for value in [var.mail_delivery.host, var.mail_delivery.username, var.mail_delivery.from_email, var.mail_delivery.from_name] : length(trimspace(value)) > 0]) &&
+      length(trimspace(var.mail_delivery.from_name)) > 0 &&
+      var.mail_delivery.host_secret_name != null &&
+      var.mail_delivery.username_secret_name != null &&
       var.mail_delivery.password_secret_name != null &&
+      var.mail_delivery.from_email_secret_name != null &&
       var.mail_delivery.outbox_key_secret_name != null
     )
-    error_message = "Enabled mail requires STARTTLS, host, username, sender email/name, SMTP password secret name, and persistent outbox key secret name."
+    error_message = "Enabled mail requires STARTTLS, a sender display name, four SMTP secret names, and a persistent outbox key secret name."
   }
 }
 

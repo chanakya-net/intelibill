@@ -17,4 +17,17 @@ The source worker scans existing affiliations and due selection boundaries. Merc
 
 `EnforcementActivatedAt` is merchant-owned and remains null for newly applied projections. Snapshot delivery never gates commerce. [SynchronizationStatus](licensing-synchronization-status.md) shows when the merchant confirmed the saved revisions. Retain both schemas and their evidence on application rollback. The migrations refuse downgrade after delivery facts exist.
 
+## Azure Dev trust
+
+The [Dev root](../.tofu/envs/dev/peer-signing.tf) configures both directions
+using internal HTTPS. Each API signs through its own versioned Key Vault key
+and trusts the peer's public PEM under `EntitlementDelivery:PublicKeys`. Key
+Vault signs under the runtime managed identity, and the checker validates the
+configured issuer, audience, purpose, path and body digest. Signing and
+receiver trust must be updated together when switching versions. Load the new
+public PEM into the receiver before switching the sender, then retire the old
+version after in-flight assertions expire. Use the deployed APIs to prove an
+authorized request and acknowledgement pass and an altered body or an
+untrusted signing version is refused.
+
 The versioned wire fields are recorded in [the contract fixture](../tests/contracts/licensing/entitlement-snapshot-v1.json). `EntitlementDeliveryTests` runs against real PostgreSQL with fixed lifecycle and lease clocks. The opt-in `EntitlementDeliveryBrowserTests` uses the shipping merchant and provider builds, real sign-in, local signed transport and sanitized browser and persistence evidence.

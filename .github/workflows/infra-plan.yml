@@ -7,6 +7,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - main
     paths:
       - .github/workflows/infra-plan.yml
+      - .tofu/.opentofu-version
       - .tofu/envs/**
       - .tofu/modules/**
       - .tofu/scripts/**
@@ -24,24 +25,21 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
   TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-  TF_VAR_tenant_id: ${{ vars.AZURE_TENANT_ID }}
+  TF_VAR_resource_group_name: ${{ vars.AZURE_RESOURCE_GROUP }}
+  TF_VAR_postgres_server_name: ${{ vars.TOFU_DEV_POSTGRES_SERVER_NAME }}
+  TF_VAR_key_vault_name: ${{ vars.TOFU_DEV_KEY_VAULT_NAME }}
+  STATE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT_NAME }}
   TF_VAR_admin_object_id: ${{ vars.TOFU_ADMIN_OBJECT_ID }}
   TF_VAR_admin_principal_name: ${{ vars.TOFU_ADMIN_PRINCIPAL_NAME }}
   TF_VAR_secret_officer_object_ids: ${{ vars.TOFU_SECRET_OFFICER_OBJECT_IDS }}
 
 jobs:
   plan:
-    name: Plan ${{ matrix.layer }}
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    name: Plan dev
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.AZURE_STATE_STORAGE_ACCOUNT_NAME != ''
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        layer:
-          - shared
-          - dev
-          - prod
-
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -51,7 +49,7 @@ jobs:
       - name: Setup OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.12.5
+          tofu_version_file: .tofu/.opentofu-version
           tofu_wrapper: false
 
       - name: Validate required identifiers
@@ -62,7 +60,10 @@ jobs:
           required_variables=(
             AZURE_CLIENT_ID_PLAN
             TF_VAR_subscription_id
-            TF_VAR_tenant_id
+            TF_VAR_resource_group_name
+            TF_VAR_postgres_server_name
+            TF_VAR_key_vault_name
+            STATE_ACCOUNT
             TF_VAR_admin_object_id
             TF_VAR_admin_principal_name
             TF_VAR_secret_officer_object_ids
@@ -81,25 +82,30 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Initialize ${{ matrix.layer }}
+      - name: Initialize dev
         run: |
-          tofu -chdir=".tofu/envs/${{ matrix.layer }}" init \
-            -input=false \
-            -lockfile=readonly
+          tofu -chdir=.tofu/envs/dev init -input=false -lockfile=readonly \
+            -backend-config="subscription_id=${TF_VAR_subscription_id}" \
+            -backend-config="resource_group_name=${TF_VAR_resource_group_name}" \
+            -backend-config="storage_account_name=${STATE_ACCOUNT}"
 
-      - name: Validate ${{ matrix.layer }}
-        run: tofu -chdir=".tofu/envs/${{ matrix.layer }}" validate
+      - name: Validate dev
+        run: tofu -chdir=".tofu/envs/dev" validate
 
-      - name: Plan ${{ matrix.layer }}
+      - name: Plan dev
         id: plan
         env:
-          PLAN_FILE: ${{ runner.temp }}/${{ matrix.layer }}.tfplan
-          PLAN_LOG: ${{ runner.temp }}/${{ matrix.layer }}-plan.log
-          PLAN_TEXT: ${{ runner.temp }}/${{ matrix.layer }}-plan.txt
+          PLAN_FILE: ${{ runner.temp }}/dev.tfplan
+          PLAN_LOG: ${{ runner.temp }}/dev-plan.log
+          PLAN_TEXT: ${{ runner.temp }}/dev-plan.txt
         run: |
           set -euo pipefail
+          advertised="$(.tofu/scripts/check-container-app-egress.sh --list-advertised \
+            --environment dev --resource-group "${TF_VAR_resource_group_name}")"
+          export TF_VAR_container_apps_outbound_ips
+          TF_VAR_container_apps_outbound_ips="$(jq -c '.dev' <<<"${advertised}")"
           set +e
-          tofu -chdir=".tofu/envs/${{ matrix.layer }}" plan \
+          tofu -chdir=".tofu/envs/dev" plan \
             -input=false \
             -lock=false \
             -no-color \
@@ -112,7 +118,7 @@ jobs:
 
           case "${plan_exit}" in
             0|2)
-              tofu -chdir=".tofu/envs/${{ matrix.layer }}" show \
+              tofu -chdir=".tofu/envs/dev" show \
                 -no-color "${PLAN_FILE}" >"${PLAN_TEXT}"
               ;;
             *)
@@ -126,9 +132,9 @@ jobs:
         if: always()
         uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
         env:
-          LAYER: ${{ matrix.layer }}
+          LAYER: dev
           PLAN_EXITCODE: ${{ steps.plan.outputs.exitcode }}
-          PLAN_TEXT: ${{ runner.temp }}/${{ matrix.layer }}-plan.txt
+          PLAN_TEXT: ${{ runner.temp }}/dev-plan.txt
         with:
           script: |
             const fs = require("fs");

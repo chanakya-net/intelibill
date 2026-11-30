@@ -1,5 +1,8 @@
 # Infrastructure Implementation Guide
 
+> This records the previous Azure deployment. For the current Dev-only layout
+> and first deployment sequence, use the [Dev runbook](../.tofu/README.md).
+
 Step-by-step runbook for building the infrastructure described in [the infrastructure architecture](../.tofu/architecture_doc/architecture.md). Rationale for every choice lives in [infrastructure-decisions.md](infrastructure-decisions.md).
 
 Each step states what it does, why it exists, how to verify it worked, and how it typically fails. **Verify before moving on.** Several steps fail silently, and the symptom appears three phases later.
@@ -1036,7 +1039,12 @@ export PATH="$(brew --prefix libpq)/bin:$PATH"   # keg-only; not linked by defau
 psql --version
 ```
 
-**The whole phase is scripted** in [`scripts/db/bootstrap-environment-databases.sql`](../scripts/db/bootstrap-environment-databases.sql), which takes the object IDs as psql variables rather than hardcoding them. The sections below explain what it does and why; run the script rather than retyping the statements.
+For the current Dev deployment, run the [database bootstrap](../scripts/db/bootstrap-environment-databases.sql)
+on `postgres` as the Entra administrator with all four identity object IDs.
+Run it once before migrations and again with `-v post_migration=true` after both migration jobs.
+This second stage checks private routine signatures and runtime grants on the migrated schemas.
+The [Dev deployment instructions](../.tofu/README.md) cover identity inputs and the runtime sign-in checks.
+The original shared Dev/Prod examples below describe the earlier topology.
 
 ### 7.1 Make yourself an Entra admin
 

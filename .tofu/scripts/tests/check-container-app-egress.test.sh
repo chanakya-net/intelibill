@@ -105,7 +105,7 @@ cat >"${TEST_TMP}/firewall-prod-only.json" <<'JSON'
 JSON
 expect_failure \
   "combined selection rejects an empty dev advertised set" \
-  "${CHECKER}" \
+  "${CHECKER}" --environment dev --environment prod \
   --advertised-file "${TEST_TMP}/advertised-dev-empty.json" \
   --firewall-file "${TEST_TMP}/firewall-prod-only.json"
 
@@ -147,7 +147,7 @@ cat >"${TEST_TMP}/firewall-dev-only.json" <<'JSON'
 JSON
 expect_failure \
   "combined selection rejects an empty prod advertised set" \
-  "${CHECKER}" \
+  "${CHECKER}" --environment dev --environment prod \
   --advertised-file "${TEST_TMP}/advertised-prod-empty.json" \
   --firewall-file "${TEST_TMP}/firewall-dev-only.json"
 
@@ -238,7 +238,7 @@ expect_success \
 
 expect_failure \
   "full selection rejects unrelated managed prefixes" \
-  "${CHECKER}" \
+  "${CHECKER}" --environment dev --environment prod \
   --advertised-file "${FIXTURES}/advertised-ok.json" \
   --firewall-file "${TEST_TMP}/firewall-unrelated-managed-prefix.json"
 
@@ -395,7 +395,7 @@ if (($# == 10)) &&
   [[ "$1" == "containerapp" ]] &&
   [[ "$2" == "show" ]] &&
   [[ "$3" == "--name" ]] &&
-  [[ "$5" == "--resource-group" && "$6" == "intelibill-shared" ]] &&
+  [[ "$5" == "--resource-group" && "$6" == "intellibill-close-ring1" ]] &&
   [[ "$7" == "--query" && "$8" == "properties.outboundIpAddresses" ]] &&
   [[ "$9" == "--output" && "${10}" == "json" ]]; then
   if [[ "${mode}" == "lookup-failure" && "$4" == "intelibill-dev-api" ]]; then
@@ -405,6 +405,7 @@ if (($# == 10)) &&
   case "$4" in
     intelibill-dev-api) printf '["20.10.0.1"]\n' ;;
     intelibill-dev-web) printf '["20.10.0.2"]\n' ;;
+    intelibill-dev-licensing-api) printf '["20.10.0.4"]\n' ;;
     intelibill-prod-api|intelibill-prod-web) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
   esac
@@ -412,7 +413,7 @@ elif (($# == 11)) &&
   [[ "$1" == "containerapp" ]] &&
   [[ "$2" == "job" && "$3" == "show" ]] &&
   [[ "$4" == "--name" ]] &&
-  [[ "$6" == "--resource-group" && "$7" == "intelibill-shared" ]] &&
+  [[ "$6" == "--resource-group" && "$7" == "intellibill-close-ring1" ]] &&
   [[ "$8" == "--query" && "$9" == "properties.outboundIpAddresses" ]] &&
   [[ "${10}" == "--output" && "${11}" == "json" ]]; then
   if [[ "${mode}" == "non-array" && "$5" == "intelibill-dev-migrate" ]]; then
@@ -425,14 +426,15 @@ elif (($# == 11)) &&
   fi
   case "$5" in
     intelibill-dev-migrate) printf '["20.10.0.3"]\n' ;;
+    intelibill-dev-licensing-migrate) printf '["20.10.0.5"]\n' ;;
     intelibill-prod-migrate) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
   esac
 elif (($# == 10)) &&
   [[ "$1" == "postgres" ]] &&
   [[ "$2" == "flexible-server" && "$3" == "firewall-rule" && "$4" == "list" ]] &&
-  [[ "$5" == "--resource-group" && "$6" == "intelibill-shared" ]] &&
-  [[ "$7" == "--server-name" && "$8" == "intelibill-pg-01" ]] &&
+  [[ "$5" == "--resource-group" && "$6" == "intellibill-close-ring1" ]] &&
+  [[ "$7" == "--server-name" && "$8" == "intellibill-close-ring1-pg-hyd" ]] &&
   [[ "$9" == "--output" && "${10}" == "json" ]]; then
   if [[ "${mode}" == "firewall-failure" ]]; then
     printf 'sensitive firewall detail must not escape\n' >&2
@@ -442,8 +444,11 @@ elif (($# == 10)) &&
     printf '{"unexpected":"shape"}\n'
     exit 0
   fi
-  printf '%s\n' \
-    '[{"name":"container-apps-dev-20-10-0-1","startIpAddress":"20.10.0.1","endIpAddress":"20.10.0.1"},{"name":"container-apps-dev-20-10-0-2","startIpAddress":"20.10.0.2","endIpAddress":"20.10.0.2"},{"name":"container-apps-dev-20-10-0-3","startIpAddress":"20.10.0.3","endIpAddress":"20.10.0.3"},{"name":"container-apps-prod-20-20-0-1","startIpAddress":"20.20.0.1","endIpAddress":"20.20.0.1"}]'
+  jq -n '[
+    (range(1; 6) | "20.10.0.\(.)" as $ip |
+      {name: "container-apps-dev-20-10-0-\(.)", startIpAddress: $ip, endIpAddress: $ip}),
+    {name: "container-apps-prod-20-20-0-1", startIpAddress: "20.20.0.1", endIpAddress: "20.20.0.1"}
+  ]'
   if [[ "${mode}" == "firewall-multiple-docs" ]]; then
     printf '%s\n' \
       '[{"name":"operator-anywhere","startIpAddress":"0.0.0.0","endIpAddress":"255.255.255.255"},{"name":"container-apps-legacy-198-51-100-7","startIpAddress":"198.51.100.7","endIpAddress":"198.51.100.7"}]'
@@ -472,7 +477,7 @@ append_expected_app_call() {
   append_expected_az_call \
     containerapp show \
     --name "$1" \
-    --resource-group intelibill-shared \
+    --resource-group intellibill-close-ring1 \
     --query properties.outboundIpAddresses \
     --output json
 }
@@ -481,7 +486,7 @@ append_expected_job_call() {
   append_expected_az_call \
     containerapp job show \
     --name "$1" \
-    --resource-group intelibill-shared \
+    --resource-group intellibill-close-ring1 \
     --query properties.outboundIpAddresses \
     --output json
 }
@@ -489,9 +494,17 @@ append_expected_job_call() {
 append_expected_firewall_call() {
   append_expected_az_call \
     postgres flexible-server firewall-rule list \
-    --resource-group intelibill-shared \
-    --server-name intelibill-pg-01 \
+    --resource-group intellibill-close-ring1 \
+    --server-name intellibill-close-ring1-pg-hyd \
     --output json
+}
+
+append_expected_dev_calls() {
+  append_expected_app_call intelibill-dev-api
+  append_expected_app_call intelibill-dev-web
+  append_expected_job_call intelibill-dev-migrate
+  append_expected_app_call intelibill-dev-licensing-api
+  append_expected_job_call intelibill-dev-licensing-migrate
 }
 
 expect_az_call_sequence() {
@@ -502,21 +515,20 @@ expect_az_call_sequence() {
     first-dev-app)
       append_expected_app_call intelibill-dev-api
       ;;
-    dev-workloads)
+    merchant-dev-workloads)
       append_expected_app_call intelibill-dev-api
       append_expected_app_call intelibill-dev-web
       append_expected_job_call intelibill-dev-migrate
       ;;
+    dev-workloads)
+      append_expected_dev_calls
+      ;;
     dev-full)
-      append_expected_app_call intelibill-dev-api
-      append_expected_app_call intelibill-dev-web
-      append_expected_job_call intelibill-dev-migrate
+      append_expected_dev_calls
       append_expected_firewall_call
       ;;
     all-full)
-      append_expected_app_call intelibill-dev-api
-      append_expected_app_call intelibill-dev-web
-      append_expected_job_call intelibill-dev-migrate
+      append_expected_dev_calls
       append_expected_app_call intelibill-prod-api
       append_expected_app_call intelibill-prod-web
       append_expected_job_call intelibill-prod-migrate
@@ -536,8 +548,8 @@ expect_az_call_sequence() {
 
 : >"${AZ_CALL_LOG}"
 expect_success \
-  "live discovery unions api web and migration arrays" \
-  env AZ_CALL_LOG="${AZ_CALL_LOG}" PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
+  "live discovery unions Merchant and Licensing addresses" \
+  env AZ_CALL_LOG="${AZ_CALL_LOG}" PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}" --environment dev --environment prod
 expect_az_call_sequence \
   all-full \
   "full live discovery invokes each exact Azure CLI call once"
@@ -550,6 +562,17 @@ expect_success \
 expect_az_call_sequence \
   dev-full \
   "dev-only live discovery invokes each exact Azure CLI call once"
+
+: >"${AZ_CALL_LOG}"
+expect_success \
+  "outbound discovery returns dev addresses without querying PostgreSQL" \
+  env AZ_CALL_LOG="${AZ_CALL_LOG}" PATH="${TEST_TMP}/fake-bin:${PATH}" \
+  "${CHECKER}" --list-advertised
+jq -e '. == {dev: ["20.10.0.1", "20.10.0.2", "20.10.0.3", "20.10.0.4", "20.10.0.5"]}' \
+  "${TEST_TMP}/stdout" >/dev/null ||
+  fail "outbound discovery emits a clean dev-only address map"
+pass "outbound discovery emits a clean dev-only address map"
+expect_az_call_sequence dev-workloads "outbound discovery queries the intended dev workloads"
 
 : >"${AZ_CALL_LOG}"
 expect_failure \
@@ -570,8 +593,8 @@ expect_failure \
   env AZ_TEST_MODE=non-array AZ_CALL_LOG="${AZ_CALL_LOG}" \
   PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
 expect_az_call_sequence \
-  dev-workloads \
-  "non-array migration response records each exact dev workload call once"
+  merchant-dev-workloads \
+  "non-array migration response fails before Licensing workload lookups"
 
 : >"${AZ_CALL_LOG}"
 expect_failure \
@@ -579,14 +602,14 @@ expect_failure \
   env AZ_TEST_MODE=workload-multiple-docs AZ_CALL_LOG="${AZ_CALL_LOG}" \
   PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
 expect_az_call_sequence \
-  dev-workloads \
-  "multiple-document migration response records each exact dev workload call once"
+  merchant-dev-workloads \
+  "multiple-document migration response fails before Licensing workload lookups"
 
 : >"${AZ_CALL_LOG}"
 expect_failure \
   "live firewall lookup failure fails closed" \
   env AZ_TEST_MODE=firewall-failure AZ_CALL_LOG="${AZ_CALL_LOG}" \
-  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
+  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}" --environment dev --environment prod
 expect_az_call_sequence \
   all-full \
   "firewall failure follows each exact workload call once"
@@ -599,7 +622,7 @@ pass "live firewall failure redacts Azure CLI diagnostics"
 expect_failure \
   "live firewall non-array response fails closed" \
   env AZ_TEST_MODE=firewall-non-array AZ_CALL_LOG="${AZ_CALL_LOG}" \
-  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
+  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}" --environment dev --environment prod
 expect_az_call_sequence \
   all-full \
   "firewall non-array response follows each exact workload call once"
@@ -608,7 +631,7 @@ expect_az_call_sequence \
 expect_failure \
   "live firewall multiple JSON documents fail closed" \
   env AZ_TEST_MODE=firewall-multiple-docs AZ_CALL_LOG="${AZ_CALL_LOG}" \
-  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}"
+  PATH="${TEST_TMP}/fake-bin:${PATH}" "${CHECKER}" --environment dev --environment prod
 expect_az_call_sequence \
   all-full \
   "firewall multiple documents follow each exact workload call once"

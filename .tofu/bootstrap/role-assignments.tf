@@ -23,7 +23,7 @@ resource "azurerm_role_assignment" "infra_apply_rbac" {
   principal_id         = azurerm_user_assigned_identity.infra_apply.principal_id
 }
 
-# Dev and prod state own their Key Vault signing keys and rotation policies.
+# Dev state owns the Key Vault signing key and rotation policy.
 # Contributor and RBAC Administrator have no Key Vault data actions, so the
 # apply identity needs key management without any access to secret values.
 resource "azurerm_role_assignment" "infra_apply_key_vault_crypto_officer" {
@@ -32,10 +32,7 @@ resource "azurerm_role_assignment" "infra_apply_key_vault_crypto_officer" {
   principal_id         = azurerm_user_assigned_identity.infra_apply.principal_id
 }
 
-# One identity applies all three layers, so it needs write on all three state
-# containers. The containers remain separate to keep a mistaken backend `key`
-# from landing in the wrong layer, but they no longer isolate dev from prod:
-# that isolation left with the per-environment identities.
+# CI operates on the dev state container. Bootstrap state requires a separate operator grant.
 resource "azurerm_role_assignment" "infra_apply_state" {
   for_each             = local.state_layers
   scope                = azurerm_storage_container.state[each.key].id

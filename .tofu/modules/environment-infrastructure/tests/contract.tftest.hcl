@@ -23,7 +23,6 @@ variables {
   env                       = "dev"
   resource_group_name       = "intelibill-shared"
   location                  = "centralindia"
-  log_analytics_id          = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/intelibill-shared/providers/Microsoft.OperationalInsights/workspaces/intelibill-logs"
   deploy_principal_id       = "10000000-0000-0000-0000-000000000001"
   deploy_role_definition_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/10000000-0000-0000-0000-000000000002"
 
@@ -95,12 +94,19 @@ run "dev_contract" {
   assert {
     condition = (
       azurerm_container_app_environment.main.name == "intelibill-dev-env" &&
-      azurerm_container_app_environment.main.logs_destination == "azure-monitor" &&
       length(azurerm_container_app_environment.main.workload_profile) == 1 &&
       one(azurerm_container_app_environment.main.workload_profile).name == "Consumption" &&
       one(azurerm_container_app_environment.main.workload_profile).workload_profile_type == "Consumption"
     )
     error_message = "The dev Container Apps environment contract changed."
+  }
+
+  assert {
+    condition = !can(regex(
+      "(?m)^\\s*(logs_destination|log_analytics_workspace_id)\\s*=",
+      file("${path.root}/main.tf"),
+    ))
+    error_message = "Dev Container Apps must stream logs without configuring a storage destination."
   }
 
   assert {
@@ -157,16 +163,16 @@ run "dev_contract" {
     condition = (
       azurerm_container_app.api.template[0].min_replicas == 0 &&
       azurerm_container_app.api.template[0].max_replicas == 1 &&
-      azurerm_container_app.api.template[0].cooldown_period_in_seconds == 1800 &&
+      azurerm_container_app.api.template[0].cooldown_period_in_seconds == 3600 &&
       azurerm_container_app.api.template[0].http_scale_rule[0].name == "http-concurrency" &&
       azurerm_container_app.api.template[0].http_scale_rule[0].concurrent_requests == "50" &&
       azurerm_container_app.web.template[0].min_replicas == 0 &&
       azurerm_container_app.web.template[0].max_replicas == 1 &&
-      azurerm_container_app.web.template[0].cooldown_period_in_seconds == 1800 &&
+      azurerm_container_app.web.template[0].cooldown_period_in_seconds == 3600 &&
       azurerm_container_app.web.template[0].http_scale_rule[0].name == "http-concurrency" &&
       azurerm_container_app.web.template[0].http_scale_rule[0].concurrent_requests == "50"
     )
-    error_message = "Both dev apps must scale from zero to one on HTTP concurrency 50 and wait 1,800 seconds before returning to zero."
+    error_message = "Both dev apps must scale from zero to one on HTTP concurrency 50 and wait 3,600 seconds before returning to zero."
   }
 
   assert {
@@ -297,36 +303,6 @@ run "dev_contract" {
       ])
     )
     error_message = "Secret values and CORS origins must be absent, with New Relic disabled by default."
-  }
-
-  assert {
-    condition = (
-      toset([
-        for setting in azurerm_monitor_diagnostic_setting.container_apps.enabled_log :
-        setting.category
-      ]) == toset(["ContainerAppConsoleLogs", "ContainerAppSystemLogs", "ContainerAppHTTPLogs"]) &&
-      toset([
-        for setting in azurerm_monitor_diagnostic_setting.container_apps.enabled_metric :
-        setting.category
-      ]) == toset(["AllMetrics"]) &&
-      azurerm_monitor_diagnostic_setting.container_apps.log_analytics_workspace_id == var.log_analytics_id
-    )
-    error_message = "Container Apps diagnostics must export the exact approved categories."
-  }
-
-  assert {
-    condition = (
-      toset([
-        for setting in azurerm_monitor_diagnostic_setting.key_vault.enabled_log :
-        setting.category
-      ]) == toset(["AuditEvent"]) &&
-      toset([
-        for setting in azurerm_monitor_diagnostic_setting.key_vault.enabled_metric :
-        setting.category
-      ]) == toset(["AllMetrics"]) &&
-      azurerm_monitor_diagnostic_setting.key_vault.log_analytics_workspace_id == var.log_analytics_id
-    )
-    error_message = "Key Vault diagnostics must export only audit events and metrics."
   }
 
   assert {
@@ -469,7 +445,7 @@ run "prod_excludes_local_stack_settings" {
     condition = alltrue([
       for setting in azurerm_container_app.api.template[0].container[0].env :
       setting.value == "Production" if setting.name == "ASPNETCORE_ENVIRONMENT"
-    ]) && length([
+      ]) && length([
       for setting in azurerm_container_app.api.template[0].container[0].env : setting
       if setting.name == "ASPNETCORE_ENVIRONMENT"
     ]) == 1
@@ -612,12 +588,12 @@ run "mail_delivery_key_vault_contract" {
     new_relic_api_key_secret_name = "new-relic-api-key"
     mail_delivery = {
       enabled                = true
-      host                   = "smtp.resend.com"
+      host_secret_name       = "smtp-host"
       port                   = 587
-      username               = "resend"
-      from_email             = "security@example.com"
+      username_secret_name   = "smtp-user"
+      from_email_secret_name = "smtp-from"
       from_name              = "Intelibill security"
-      password_secret_name   = "resend-smtp-key"
+      password_secret_name   = "smtp-pass"
       outbox_key_secret_name = "identity-mail-aes-key"
     }
   }
@@ -629,11 +605,8 @@ run "mail_delivery_key_vault_contract" {
       } == {
       Email__Enabled      = "true"
       Email__LocalCapture = "false"
-      Email__Host         = "smtp.resend.com"
       Email__Port         = "587"
       Email__UseStartTls  = "true"
-      Email__Username     = "resend"
-      Email__FromEmail    = "security@example.com"
       Email__FromName     = "Intelibill security"
     }
     error_message = "Enabled deployment mail must receive SMTP sender settings with local capture disabled."
@@ -643,32 +616,32 @@ run "mail_delivery_key_vault_contract" {
     condition = {
       for setting in azurerm_container_app.api.template[0].container[0].env :
       setting.name => { secret_name = setting.secret_name, literal_absent = setting.value == null }
-      if contains(["Email__Password", "Identity__OutboxKey"], setting.name)
+      if contains(["Email__Host", "Email__Username", "Email__Password", "Email__FromEmail", "Identity__OutboxKey"], setting.name)
       } == {
-      Email__Password     = { secret_name = "email-password", literal_absent = true }
+      Email__Host         = { secret_name = "dotplus-smtp-host", literal_absent = true }
+      Email__Username     = { secret_name = "dotplus-smtp-user", literal_absent = true }
+      Email__Password     = { secret_name = "dotplus-smtp-pass", literal_absent = true }
+      Email__FromEmail    = { secret_name = "dotplus-smtp-from", literal_absent = true }
       Identity__OutboxKey = { secret_name = "identity-outbox-key", literal_absent = true }
     }
-    error_message = "SMTP password and outbox key must be secret references without literal environment values."
+    error_message = "SMTP credentials, sender, host and outbox key must be secret references without literal environment values."
   }
 
   assert {
-    condition = length(azurerm_container_app.api.secret) == 3 && {
-      for secret in azurerm_container_app.api.secret : secret.name => {
-        identity = secret.identity, uri = secret.key_vault_secret_id, literal_absent = secret.value == null
-      } if secret.name != "new-relic-api-key"
+    condition = length(azurerm_container_app.api.secret) == 6 && {
+      for secret in azurerm_container_app.api.secret :
+      secret.name => secret.key_vault_secret_id if secret.name != "new-relic-api-key"
       } == {
-      email-password = {
-        identity       = var.app_identity.id
-        uri            = "https://intelibill-dev-kv.vault.azure.net/secrets/resend-smtp-key"
-        literal_absent = true
-      }
-      identity-outbox-key = {
-        identity       = var.app_identity.id
-        uri            = "https://intelibill-dev-kv.vault.azure.net/secrets/identity-mail-aes-key"
-        literal_absent = true
-      }
-    }
-    error_message = "Mail references must coexist with observability using versionless vault URIs and app identity, never secret values."
+      dotplus-smtp-host   = "https://intelibill-dev-kv.vault.azure.net/secrets/smtp-host"
+      dotplus-smtp-user   = "https://intelibill-dev-kv.vault.azure.net/secrets/smtp-user"
+      dotplus-smtp-pass   = "https://intelibill-dev-kv.vault.azure.net/secrets/smtp-pass"
+      dotplus-smtp-from   = "https://intelibill-dev-kv.vault.azure.net/secrets/smtp-from"
+      identity-outbox-key = "https://intelibill-dev-kv.vault.azure.net/secrets/identity-mail-aes-key"
+      } && alltrue([
+        for secret in azurerm_container_app.api.secret :
+        secret.identity == var.app_identity.id && secret.value == null
+    ])
+    error_message = "All mail references must use versionless vault URIs and the app identity, without storing secret values."
   }
 }
 
@@ -693,7 +666,7 @@ run "disabled_mail_retains_outbox_key_reference" {
 run "reject_mail_missing_password_reference" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, host = "smtp.resend.com", username = "resend", from_email = "security@example.com", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, host_secret_name = "smtp-host", username_secret_name = "smtp-user", from_email_secret_name = "smtp-from", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -701,7 +674,7 @@ run "reject_mail_missing_password_reference" {
 run "reject_mail_missing_outbox_reference" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, host = "smtp.resend.com", username = "resend", from_email = "security@example.com", password_secret_name = "resend-smtp-key" }
+    mail_delivery = { enabled = true, host_secret_name = "smtp-host", username_secret_name = "smtp-user", from_email_secret_name = "smtp-from", password_secret_name = "smtp-pass" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -709,7 +682,7 @@ run "reject_mail_missing_outbox_reference" {
 run "reject_mail_missing_smtp_host" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, username = "resend", from_email = "security@example.com", password_secret_name = "resend-smtp-key", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, username_secret_name = "smtp-user", from_email_secret_name = "smtp-from", password_secret_name = "smtp-pass", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -717,7 +690,7 @@ run "reject_mail_missing_smtp_host" {
 run "reject_mail_missing_smtp_username" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, host = "smtp.resend.com", from_email = "security@example.com", password_secret_name = "resend-smtp-key", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, host_secret_name = "smtp-host", from_email_secret_name = "smtp-from", password_secret_name = "smtp-pass", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -725,7 +698,7 @@ run "reject_mail_missing_smtp_username" {
 run "reject_mail_missing_sender" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, host = "smtp.resend.com", username = "resend", password_secret_name = "resend-smtp-key", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, host_secret_name = "smtp-host", username_secret_name = "smtp-user", password_secret_name = "smtp-pass", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -733,7 +706,7 @@ run "reject_mail_missing_sender" {
 run "reject_mail_empty_sender_name" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, host = "smtp.resend.com", username = "resend", from_email = "security@example.com", from_name = " ", password_secret_name = "resend-smtp-key", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, host_secret_name = "smtp-host", username_secret_name = "smtp-user", from_email_secret_name = "smtp-from", from_name = " ", password_secret_name = "smtp-pass", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }
@@ -741,7 +714,7 @@ run "reject_mail_empty_sender_name" {
 run "reject_mail_disabled_starttls" {
   command = plan
   variables {
-    mail_delivery = { enabled = true, use_start_tls = false, host = "smtp.resend.com", username = "resend", from_email = "security@example.com", password_secret_name = "resend-smtp-key", outbox_key_secret_name = "identity-mail-aes-key" }
+    mail_delivery = { enabled = true, use_start_tls = false, host_secret_name = "smtp-host", username_secret_name = "smtp-user", from_email_secret_name = "smtp-from", password_secret_name = "smtp-pass", outbox_key_secret_name = "identity-mail-aes-key" }
   }
   expect_failures = [var.mail_delivery]
 }

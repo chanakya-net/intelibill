@@ -1,5 +1,8 @@
 # Infrastructure Decisions
 
+> This records the previous Azure deployment. For the current Dev-only layout
+> and first deployment sequence, use the [Dev runbook](../.tofu/README.md).
+
 Rationale behind [the infrastructure architecture](../.tofu/architecture_doc/architecture.md). Each decision records what was chosen, what was rejected, why, what it costs, and how to reverse it.
 
 Read this when you disagree with something in the architecture document, or before changing it.

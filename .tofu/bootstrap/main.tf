@@ -6,7 +6,8 @@ terraform {
 
 provider "azurerm" {
   features {}
-  subscription_id = var.subscription_id
+  subscription_id                 = var.subscription_id
+  resource_provider_registrations = "none"
 
   # The state account disables shared keys, so every data-plane call
   # (blob availability poll, container ops) must use Entra ID instead.
@@ -42,9 +43,7 @@ resource "azurerm_storage_container" "tfstate" {
   container_access_type = "private"
 }
 
-# One container per state layer. Azure RBAC cannot scope blob data access below a
-# container, so a single shared container would let the dev apply identity rewrite
-# prod state. Bootstrap state stays in the container above.
+# Dev CI writes its own state. Keep bootstrap state in a separate RBAC scope.
 resource "azurerm_storage_container" "state" {
   for_each              = local.state_layers
   name                  = "tfstate-${each.key}"

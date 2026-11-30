@@ -1,9 +1,33 @@
-mock_provider "azurerm" {}
+mock_provider "azapi" {}
+
+mock_provider "azurerm" {
+  mock_resource "azurerm_automation_account" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Automation/automationAccounts/intelibill-dev-postgres"
+    }
+  }
+
+  mock_resource "azurerm_postgresql_flexible_server" {
+    defaults = {
+      id   = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.DBforPostgreSQL/flexibleServers/intellibill-close-ring1-pg-hyd"
+      fqdn = "intellibill-close-ring1-pg-hyd.postgres.database.azure.com"
+    }
+  }
+}
+
+variables {
+  resource_group_name  = "intellibill-close-ring1"
+  postgres_server_name = "intellibill-close-ring1-pg-hyd"
+  key_vault_name       = "intellibill-ring1-dev-kv"
+  enable_mail_delivery = false
+  admin_object_id      = "00000000-0000-0000-0000-000000000009"
+  admin_principal_name = "operator@example.com"
+}
 
 override_data {
   target = data.azurerm_resource_group.main
   values = {
-    id       = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared"
+    id       = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1"
     location = "centralindia"
   }
 }
@@ -16,16 +40,9 @@ override_data {
 }
 
 override_data {
-  target = data.azurerm_log_analytics_workspace.shared
-  values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.OperationalInsights/workspaces/intelibill-logs"
-  }
-}
-
-override_data {
   target = data.azurerm_user_assigned_identity.deploy
   values = {
-    id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-gha-deploy-dev"
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-gha-deploy-dev"
     principal_id = "00000000-0000-0000-0000-000000000003"
   }
 }
@@ -45,18 +62,55 @@ override_data {
   }
 }
 
+override_data {
+  target = data.azurerm_role_definition.postgres_scheduler
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000010"
+  }
+}
+
+run "schedules_only_dev_postgres_compute" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = alltrue([
+      for action, utc_time in { stop = "20:00", start = "04:30" } :
+      azurerm_automation_schedule.postgres[action].frequency == "Day" &&
+      azurerm_automation_schedule.postgres[action].interval == 1 &&
+      azurerm_automation_schedule.postgres[action].timezone == "Etc/UTC" &&
+      formatdate("hh:mm", azurerm_automation_schedule.postgres[action].start_time) == utc_time &&
+      azurerm_automation_job_schedule.postgres[action].parameters.action == action &&
+      azurerm_automation_job_schedule.postgres[action].parameters.serverresourceid == module.database.server_id
+    ])
+    error_message = "Dev PostgreSQL must stop daily at 01:30 IST and start daily at 10:00 IST."
+  }
+
+  assert {
+    condition = (
+      azurerm_automation_account.postgres.location == "centralindia" &&
+      !azurerm_automation_account.postgres.local_authentication_enabled &&
+      azurerm_role_assignment.postgres_scheduler.scope == module.database.server_id
+    )
+    error_message = "The scheduler must use Entra authentication and RBAC scoped to the Dev database server."
+  }
+}
+
 override_module {
   target = module.workload_identities
   outputs = {
     identities = {
       app = {
-        id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
+        id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
         name         = "id-intelibill-app-dev"
         client_id    = "00000000-0000-0000-0000-000000000005"
         principal_id = "00000000-0000-0000-0000-000000000006"
       }
       migrator = {
-        id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-migrator-dev"
+        id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-migrator-dev"
         name         = "id-intelibill-migrator-dev"
         client_id    = "00000000-0000-0000-0000-000000000007"
         principal_id = "00000000-0000-0000-0000-000000000008"
@@ -69,7 +123,7 @@ override_module {
   target = module.key_vault
   outputs = {
     name               = "kv-intelibill-dev"
-    id                 = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
+    id                 = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
     vault_uri          = "https://kv-intelibill-dev.vault.azure.net/"
     jwt_signing_key_id = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
   }
@@ -78,15 +132,33 @@ override_module {
 override_resource {
   target = module.environment_infrastructure.azurerm_container_app_environment.main
   values = {
-    id             = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.App/managedEnvironments/cae-intelibill-dev"
+    id             = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/managedEnvironments/cae-intelibill-dev"
     default_domain = "cae-intelibill-dev.centralindia.azurecontainerapps.io"
+    identity = {
+      principal_id = "00000000-0000-0000-0000-000000000013"
+    }
+  }
+}
+
+override_resource {
+  target = azapi_resource.licensing_key_ring_account
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Storage/storageAccounts/intelibilldevdpkeys"
+  }
+}
+
+override_resource {
+  target = azurerm_key_vault.licensing_console
+  values = {
+    id        = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/intellibill-ring1-lic-kv"
+    vault_uri = "https://intellibill-ring1-lic-kv.vault.azure.net/"
   }
 }
 
 override_resource {
   target = module.environment_infrastructure.azurerm_container_app.api
   values = {
-    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.App/containerApps/ca-intelibill-api-dev"
+    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/containerApps/ca-intelibill-api-dev"
     outbound_ip_addresses = ["192.0.2.10"]
   }
 }
@@ -94,7 +166,7 @@ override_resource {
 override_resource {
   target = module.environment_infrastructure.azurerm_container_app.web
   values = {
-    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.App/containerApps/ca-intelibill-web-dev"
+    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/containerApps/ca-intelibill-web-dev"
     outbound_ip_addresses = ["192.0.2.11"]
   }
 }
@@ -102,27 +174,227 @@ override_resource {
 override_resource {
   target = module.environment_infrastructure.azurerm_container_app_job.migrate
   values = {
-    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.App/jobs/caj-intelibill-migrate-dev"
+    id                    = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/jobs/caj-intelibill-migrate-dev"
     outbound_ip_addresses = ["192.0.2.12"]
   }
 }
 
-run "wires_existing_foundations_into_dev_workloads" {
+override_resource {
+  target = module.licensing_identities.azurerm_user_assigned_identity.app
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-licensing-app-dev"
+    principal_id = "00000000-0000-0000-0000-000000000012"
+  }
+}
+
+override_resource {
+  target = module.licensing_identities.azurerm_user_assigned_identity.migrator
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-licensing-migrator-dev"
+  }
+}
+
+override_resource {
+  target = azurerm_container_app.licensing["api"]
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/containerApps/intelibill-dev-licensing-api"
+  }
+}
+
+override_resource {
+  target = azurerm_container_app.licensing["web"]
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/containerApps/intelibill-dev-licensing-web"
+  }
+}
+
+override_resource {
+  target = azurerm_container_app_job.licensing_migrate
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/jobs/intelibill-dev-licensing-migrate"
+  }
+}
+
+run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
   command = plan
 
   variables {
     subscription_id = "00000000-0000-0000-0000-000000000001"
-    bootstrap_image = "ghcr.io/mendhak/http-https-echo@sha256:0fefe04350131d7bb28355e3bf037062643e45f4a8a32f23679529e1b09d8ce4"
+  }
+
+  override_resource {
+    target = azurerm_key_vault_key.peer_signing["merchant-entitlement-signing"]
+    values = {
+      id             = "https://kv-intelibill-dev.vault.azure.net/keys/merchant-entitlement-signing/merchant-version"
+      version        = "merchant-version"
+      public_key_pem = "merchant-public-key"
+    }
+  }
+
+  override_resource {
+    target = azurerm_key_vault_key.peer_signing["licensing-entitlement-signing"]
+    values = {
+      id             = "https://kv-intelibill-dev.vault.azure.net/keys/licensing-entitlement-signing/licensing-version"
+      version        = "licensing-version"
+      public_key_pem = "licensing-public-key"
+    }
+  }
+
+  assert {
+    condition = alltrue([
+      for name, key in azurerm_key_vault_key.peer_signing :
+      key.key_type == "RSA" && key.key_size == 2048 && toset(key.key_opts) == toset(["sign", "verify"]) &&
+      azurerm_role_assignment.peer_signing[name].scope == "${module.key_vault.id}/keys/${name}" &&
+      azurerm_role_assignment.peer_signing[name].principal_id == (
+        startswith(name, "merchant-") ? module.workload_identities.identities.app.principal_id :
+        module.licensing_identities.identities.app.principal_id
+      )
+    ]) && length(azurerm_key_vault_key.peer_signing) == 5
+    error_message = "Each purpose must have its own RSA signing key and key-scoped sender identity."
   }
 
   assert {
     condition = (
-      data.azurerm_resource_group.main.name == "intelibill-shared" &&
-      data.azurerm_log_analytics_workspace.shared.name == "intelibill-logs" &&
+      local.merchant_peer_environment["EntitlementDelivery__KeyVaultKeyId"] == local.merchant_entitlement_key.id &&
+      local.licensing_peer_environment["EntitlementDelivery__KeyVaultKeyId"] == local.licensing_entitlement_key.id &&
+      local.merchant_peer_environment["EntitlementDelivery__PublicKeys__licensing-version"] == "licensing-public-key" &&
+      local.licensing_peer_environment["EntitlementDelivery__PublicKeys__merchant-version"] == "merchant-public-key" &&
+      local.licensing_peer_environment["MerchantBillingVerification__PublicKeys__${local.merchant_billing_key.version}"] ==
+      local.merchant_billing_key.public_key_pem &&
+      local.licensing_peer_environment["ShopAffiliationDelivery__PublicKeys__${local.merchant_affiliation_key.version}"] ==
+      local.merchant_affiliation_key.public_key_pem &&
+      local.licensing_peer_environment["ShopTrialDelivery__PublicKeys__${local.merchant_trial_key.version}"] ==
+      local.merchant_trial_key.public_key_pem
+    )
+    error_message = "Each receiver must trust its peer's exact key version for the intended purpose."
+  }
+
+  assert {
+    condition = (
+      { for env in module.environment_infrastructure.resolved_contract.api.env : env.name => env.value }[
+        "EntitlementDelivery__PeerOrigin"
+      ] == "https://intelibill-dev-licensing-api.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io" &&
+      { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[
+        "EntitlementDelivery__PeerOrigin"
+      ] == "https://intelibill-dev-api.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io"
+    )
+    error_message = "The API containers must use each other's internal HTTPS origins."
+  }
+}
+
+run "console_keys_and_persistent_storage_belong_to_licensing_api" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.secret_name if startswith(setting.name, "Admin") && setting.secret_name != null
+        } == {
+        AdminMfa__Keys__dev-v1    = "console-mfa-v1"
+        AdminSessions__SigningKey = "console-session-signing"
+      } && length(azurerm_container_app.licensing["web"].secret) == 0 &&
+      alltrue([
+        for name, assignment in azurerm_role_assignment.licensing_console_secret :
+        assignment.scope == "${azurerm_key_vault.licensing_console.id}/secrets/${name}" &&
+        assignment.principal_id == module.licensing_identities.identities.app.principal_id
+      ])
+    )
+    error_message = "The Licensing API alone must reference and read the two named Console secrets."
+  }
+
+  assert {
+    condition = (
+      one(azurerm_container_app.licensing["api"].template[0].volume).storage_name == azapi_resource.licensing_keys_mount.name &&
+      one(azurerm_container_app.licensing["api"].template[0].container[0].volume_mounts).path == local.console_key_ring_directory &&
+      length(azurerm_container_app.licensing["web"].template[0].volume) == 0 &&
+      azapi_resource.licensing_keys_mount.body.properties.azureFile.identity == "system" &&
+      azapi_resource.licensing_key_ring_account.body.properties.allowSharedKeyAccess == false &&
+      azurerm_role_assignment.licensing_keys_smb.principal_id == module.environment_infrastructure.environment_principal_id
+    )
+    error_message = "The Licensing API must mount its persistent key ring through the environment's managed identity."
+  }
+}
+
+run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      output.licensing.database == "intelibill_licensing_dev" &&
+      output.licensing.identities.app.name == "id-licensing-app-dev" &&
+      output.licensing.identities.migrator.name == "id-licensing-migrator-dev" &&
+      azurerm_container_app.licensing["api"].identity[0].identity_ids == toset([output.licensing.identities.app.id]) &&
+      azurerm_container_app_job.licensing_migrate.identity[0].identity_ids == toset([output.licensing.identities.migrator.id])
+    )
+    error_message = "Licensing must attach its own runtime and migration identities."
+  }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "LicensingDatabase__")
+        } == {
+        LicensingDatabase__Host         = module.database.fqdn
+        LicensingDatabase__Database     = "intelibill_licensing_dev"
+        LicensingDatabase__Username     = "id-licensing-app-dev"
+        LicensingDatabase__UseEntraAuth = "true"
+      } &&
+      { for setting in azurerm_container_app_job.licensing_migrate.template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "LicensingMigrationDatabase__")
+        } == {
+        LicensingMigrationDatabase__Host         = module.database.fqdn
+        LicensingMigrationDatabase__Database     = "intelibill_licensing_dev"
+        LicensingMigrationDatabase__Username     = "id-licensing-migrator-dev"
+        LicensingMigrationDatabase__UseEntraAuth = "true"
+      }
+    )
+    error_message = "The API and migration job must each get their own Entra database settings without passwords."
+  }
+
+  assert {
+    condition = (
+      alltrue([
+        for app in values(azurerm_container_app.licensing) :
+        app.container_app_environment_id == module.environment_infrastructure.environment_id &&
+        !app.ingress[0].allow_insecure_connections &&
+        app.template[0].min_replicas == 0 &&
+        app.template[0].max_replicas == 1 &&
+        app.template[0].cooldown_period_in_seconds == 3600 &&
+        app.template[0].container[0].image == var.bootstrap_image
+      ]) &&
+      !azurerm_container_app.licensing["api"].ingress[0].external_enabled &&
+      azurerm_container_app.licensing["web"].ingress[0].external_enabled &&
+      azurerm_container_app_job.licensing_migrate.container_app_environment_id == module.environment_infrastructure.environment_id &&
+      length(azurerm_container_app_job.licensing_migrate.manual_trigger_config) == 1
+    )
+    error_message = "Licensing must use the Dev environment with an internal API, HTTPS Console and manual migrator."
+  }
+}
+
+run "owns_foundation_and_wires_dev_workloads" {
+  command = plan
+
+  variables {
+    subscription_id               = "00000000-0000-0000-0000-000000000001"
+    new_relic_api_key_secret_name = "new-relic-api-key"
+    bootstrap_image               = "ghcr.io/mendhak/http-https-echo@sha256:0fefe04350131d7bb28355e3bf037062643e45f4a8a32f23679529e1b09d8ce4"
+  }
+
+  assert {
+    condition = (
+      data.azurerm_resource_group.main.name == "intellibill-close-ring1" &&
       data.azurerm_user_assigned_identity.deploy.name == "id-gha-deploy-dev" &&
       data.azurerm_role_definition.container_app_deployer.name == "Intelibill Container App Deployer"
     )
-    error_message = "Dev shared infrastructure and deploy authority must be discovered by deterministic name."
+    error_message = "Dev must discover its bootstrap resource group and deploy authority."
   }
 
   assert {
@@ -132,6 +404,29 @@ run "wires_existing_foundations_into_dev_workloads" {
       var.bootstrap_image == "ghcr.io/mendhak/http-https-echo@sha256:0fefe04350131d7bb28355e3bf037062643e45f4a8a32f23679529e1b09d8ce4"
     )
     error_message = "Dev must retain its explicit database name and immutable bootstrap image."
+  }
+
+  assert {
+    condition = (
+      output.postgres.server_name == "intellibill-close-ring1-pg-hyd" &&
+      toset(output.postgres.databases) == toset(["intelibill_dev", "intelibill_licensing_dev"]) &&
+      module.environment_infrastructure.resolved_contract.api.env != null
+    )
+    error_message = "Merchant and Licensing must have separate databases on the Dev PostgreSQL server."
+  }
+
+  assert {
+    condition = alltrue([
+      for setting in [
+        "location\\s*=\\s*var\\.postgres_location",
+        "postgres_version\\s*=\\s*\"17\"",
+        "postgres_sku\\s*=\\s*\"B_Standard_B2s\"",
+        "storage_mb\\s*=\\s*32768",
+        "storage_tier\\s*=\\s*\"P4\"",
+        "backup_retention_days\\s*=\\s*7",
+      ] : can(regex("(?m)^\\s*${setting}\\s*$", file("${path.root}/foundation.tf")))
+    ])
+    error_message = "Dev must pin the approved PostgreSQL 17 B2s profile and use its database-specific region."
   }
 
   assert {
@@ -182,10 +477,10 @@ run "wires_existing_foundations_into_dev_workloads" {
   assert {
     condition = (
       module.environment_infrastructure.resolved_contract.api.identity_ids == toset([
-        "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev",
+        "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev",
       ]) &&
       module.environment_infrastructure.resolved_contract.migration_job.identity_ids == toset([
-        "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-migrator-dev",
+        "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-migrator-dev",
       ])
     )
     error_message = "API and migration workloads must retain their distinct existing identity resource IDs."
@@ -232,7 +527,7 @@ run "wires_existing_foundations_into_dev_workloads" {
       if startswith(setting.name, "Database__") && setting.name != "Database__Username"
       } == {
       Database__Database     = "intelibill_dev"
-      Database__Host         = "intelibill-pg-01.postgres.database.azure.com"
+      Database__Host         = "intellibill-close-ring1-pg-hyd.postgres.database.azure.com"
       Database__MaxPoolSize  = "12"
       Database__Port         = "5432"
       Database__UseEntraAuth = "true"
@@ -247,7 +542,7 @@ run "wires_existing_foundations_into_dev_workloads" {
       if startswith(setting.name, "Database__") && setting.name != "Database__Username"
       } == {
       Database__Database     = "intelibill_dev"
-      Database__Host         = "intelibill-pg-01.postgres.database.azure.com"
+      Database__Host         = "intellibill-close-ring1-pg-hyd.postgres.database.azure.com"
       Database__MaxPoolSize  = "12"
       Database__Port         = "5432"
       Database__UseEntraAuth = "true"
@@ -257,7 +552,6 @@ run "wires_existing_foundations_into_dev_workloads" {
 
   assert {
     condition = (
-      module.environment_infrastructure.resolved_contract.key_vault_diagnostic_target_id == "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev" &&
       {
         for setting in module.environment_infrastructure.resolved_contract.api.env :
         setting.name => setting.value
@@ -266,7 +560,7 @@ run "wires_existing_foundations_into_dev_workloads" {
         Jwt__KeyVaultKeyId = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
       }
     )
-    error_message = "The API and diagnostics must receive the existing dev Key Vault outputs."
+    error_message = "The API must receive the existing dev Key Vault signing key."
   }
 
   assert {
@@ -286,7 +580,7 @@ run "wires_existing_foundations_into_dev_workloads" {
         }
         } == {
         new-relic-api-key = {
-          identity            = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
+          identity            = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
           key_vault_secret_id = "https://kv-intelibill-dev.vault.azure.net/secrets/new-relic-api-key"
         }
       }
@@ -307,7 +601,7 @@ run "wires_existing_foundations_into_dev_workloads" {
   }
 }
 
-run "mail_delivery_disabled_by_default" {
+run "placeholder_mail_delivery_can_be_disabled" {
   command = plan
   variables {
     subscription_id               = "00000000-0000-0000-0000-000000000001"
@@ -320,26 +614,20 @@ run "mail_delivery_disabled_by_default" {
       } == {
       Email__Enabled      = "false"
       Email__LocalCapture = "false"
-    } && length(module.environment_infrastructure.resolved_contract.api.secret_references) == 0
-    error_message = "Root defaults must disable delivery and capture without mail secret references."
+      } && length(module.environment_infrastructure.resolved_contract.api.secret_references) == 0 && length([
+        for secret in azurerm_container_app.licensing["api"].secret : secret
+        if startswith(secret.name, "admin-mail-")
+    ]) == 0
+    error_message = "The placeholder configuration must omit SMTP references from both APIs."
   }
 }
 
-run "mail_delivery_references_reach_api" {
+run "mail_delivery_references_reach_both_apis" {
   command = plan
   variables {
     subscription_id               = "00000000-0000-0000-0000-000000000001"
     new_relic_api_key_secret_name = null
-    mail_delivery = {
-      enabled                = true
-      host                   = "smtp.resend.com"
-      port                   = 2587
-      username               = "resend"
-      from_email             = "security@example.com"
-      from_name              = "Intelibill dev"
-      password_secret_name   = "resend-smtp-key"
-      outbox_key_secret_name = "identity-mail-aes-key"
-    }
+    enable_mail_delivery          = true
   }
   assert {
     condition = {
@@ -348,33 +636,82 @@ run "mail_delivery_references_reach_api" {
       } == {
       Email__Enabled      = "true"
       Email__LocalCapture = "false"
-      Email__Host         = "smtp.resend.com"
-      Email__Port         = "2587"
+      Email__Host         = "dotplus-smtp-host"
+      Email__Port         = "587"
       Email__UseStartTls  = "true"
-      Email__Username     = "resend"
-      Email__FromEmail    = "security@example.com"
-      Email__FromName     = "Intelibill dev"
-      Email__Password     = "email-password"
+      Email__Username     = "dotplus-smtp-user"
+      Email__FromEmail    = "dotplus-smtp-from"
+      Email__FromName     = "Intelibill Dev"
+      Email__Password     = "dotplus-smtp-pass"
       Identity__OutboxKey = "identity-outbox-key"
     }
-    error_message = "Mail configuration must pass through the environment root to the real API resource."
+    error_message = "Merchant must keep its live mail settings and outbox reference."
   }
   assert {
     condition = {
-      for secret in module.environment_infrastructure.resolved_contract.api.secret_references : secret.name => {
-        identity = secret.identity
-        uri      = secret.key_vault_secret_id
-      }
+      for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
+      secret.name => secret.key_vault_secret_id
       } == {
-      email-password = {
-        identity = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
-        uri      = "https://kv-intelibill-dev.vault.azure.net/secrets/resend-smtp-key"
-      }
-      identity-outbox-key = {
-        identity = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intelibill-shared/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
-        uri      = "https://kv-intelibill-dev.vault.azure.net/secrets/identity-mail-aes-key"
-      }
+      dotplus-smtp-host   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-host"
+      dotplus-smtp-user   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-username"
+      dotplus-smtp-pass   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-password"
+      dotplus-smtp-from   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-from-email"
+      identity-outbox-key = "https://kv-intelibill-dev.vault.azure.net/secrets/identity-mail-aes-key"
+      } && alltrue([
+        for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
+        secret.identity == module.workload_identities.identities.app.id
+    ])
+    error_message = "Merchant must resolve the existing vault references using its own identity."
+  }
+  assert {
+    condition = {
+      for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+      setting.name => coalesce(setting.value, setting.secret_name) if startswith(setting.name, "AdminMail__")
+      } == {
+      AdminMail__Host         = "admin-mail-host"
+      AdminMail__Username     = "admin-mail-user"
+      AdminMail__Password     = "admin-mail-pass"
+      AdminMail__FromEmail    = "admin-mail-from"
+      AdminMail__Port         = "587"
+      AdminMail__UseStartTls  = "true"
+      AdminMail__LocalCapture = "false"
+      AdminMail__FromName     = "InteliBill Provider Console"
     }
-    error_message = "Mail references must use this environment's vault and managed identity."
+    error_message = "Licensing must retain its SMTP settings and reference aliases."
+  }
+  assert {
+    condition = {
+      for secret in azurerm_container_app.licensing["api"].secret : secret.name => secret.key_vault_secret_id
+      if startswith(secret.name, "admin-mail-")
+      } == {
+      admin-mail-host = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-host"
+      admin-mail-user = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-username"
+      admin-mail-pass = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-password"
+      admin-mail-from = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-from-email"
+      } && alltrue([
+        for secret in azurerm_container_app.licensing["api"].secret :
+        secret.identity == module.licensing_identities.identities.app.id && secret.value == null
+        if startswith(secret.name, "admin-mail-")
+    ])
+    error_message = "Licensing must resolve the same SMTP secrets with its own identity and no literal values."
+  }
+}
+
+run "plans_exact_dev_firewall_rules_from_known_inputs" {
+  command = plan
+
+  variables {
+    subscription_id                      = "00000000-0000-0000-0000-000000000001"
+    container_apps_outbound_ips          = ["192.0.2.10", "192.0.2.11"]
+    retained_container_apps_outbound_ips = ["192.0.2.12"]
+  }
+
+  assert {
+    condition = toset(keys(module.container_apps_egress.allowed_ip_rules)) == toset([
+      "container-apps-dev-192-0-2-10",
+      "container-apps-dev-192-0-2-11",
+      "container-apps-dev-192-0-2-12",
+    ])
+    error_message = "Dev must plan exact firewall rules for new and retained addresses."
   }
 }

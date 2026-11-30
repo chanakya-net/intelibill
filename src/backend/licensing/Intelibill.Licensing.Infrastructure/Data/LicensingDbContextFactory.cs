@@ -7,6 +7,8 @@ namespace Intelibill.Licensing.Infrastructure.Data;
 
 public sealed class LicensingDbContextFactory : IDesignTimeDbContextFactory<LicensingDbContext>
 {
+    private const int MigrationCommandTimeoutSeconds = 300;
+
     public LicensingDbContext CreateDbContext(string[] args)
     {
         const string section = LicensingMigrationDatabaseOptions.MigrationSectionName;
@@ -16,10 +18,20 @@ public sealed class LicensingDbContextFactory : IDesignTimeDbContextFactory<Lice
         if (settings is null || !settings.IsValid())
             throw new InvalidOperationException($"{section} settings are missing or invalid.");
 
-        var options = new DbContextOptionsBuilder<LicensingDbContext>()
-            .UseNpgsql(settings.ToConnectionString(),
-                npgsql => npgsql.MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))
-            .UseSnakeCaseNamingConvention();
-        return new LicensingDbContext(options.Options);
+        var dataSource = LicensingDataSourceFactory.Create(settings);
+        try
+        {
+            var options = new DbContextOptionsBuilder<LicensingDbContext>()
+                .UseNpgsql(dataSource, npgsql => npgsql
+                    .CommandTimeout(MigrationCommandTimeoutSeconds)
+                    .MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))
+                .UseSnakeCaseNamingConvention();
+            return new LicensingDbContext(options.Options, dataSource);
+        }
+        catch
+        {
+            dataSource.Dispose();
+            throw;
+        }
     }
 }
