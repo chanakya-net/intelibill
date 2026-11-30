@@ -139,6 +139,8 @@ describe('original payment routing', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       const routing = fixture.nativeElement.querySelector('[data-testid="payment-routing"]') as HTMLElement | null;
+      const attempt = [...routing!.querySelectorAll('code')].find(node => node.textContent === 'original-attempt');
+      expect(attempt?.closest('details')?.open).toBe(false);
       expect(routing?.textContent).toContain('simulator-a');
       expect(routing?.textContent).toContain('simulator-b');
       expect(routing?.textContent).toContain('a/1');

@@ -1,4 +1,5 @@
 import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
+import { readInvoicePreview, watchInvoiceHistory } from './billing-document-history';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -14,9 +15,9 @@ import {
 } from './billing-document-api.service';
 import { BillingDocumentDrafts, type CleanupState } from './billing-document-drafts';
 import {
-  CLEANUP_FAILED_KEY, assertOrderSnapshotUnchanged, authorityLossKey, classifyAuthorityLoss,
+  CLEANUP_FAILED_KEY, authorityLossKey, classifyAuthorityLoss,
   definiteRefusalCodes, errorCode, formatHistoryRefreshKey, formatInvoiceMoney, formatRefusalKey,
-  isRecentMfaRequired, isReloadRefusal, reloadCodes, type AuthorityLoss,
+  isRecentMfaRequired, reloadCodes, type AuthorityLoss,
 } from './billing-document-errors';
 import {
   buildSupersedeIntent, buildUploadIntent, isSupersedeIntent,
@@ -48,6 +49,7 @@ export class BillingDocumentPageComponent {
   protected readonly authorityLost = signal<'none' | AuthorityLoss>('none');
   protected readonly allowed = computed(() => this.sessionHasBilling() && this.authorityLost() === 'none');
   protected readonly view = signal<InvoiceList | null>(null);
+  protected readonly versionReferences = computed(() => new Map(this.view()?.documents.map(row => [row.versionId, row.issuerReference])));
   protected readonly currentDocument = computed(() => this.view()?.documents[0] ?? null);
   protected readonly nextBeforeVersion = computed(() => {
     const docs = this.view()?.documents ?? [];
@@ -56,7 +58,9 @@ export class BillingDocumentPageComponent {
   });
   protected readonly preview = signal<InvoicePreview | null>(null);
   protected readonly correctionPreview = signal<InvoiceSupersessionPreview | null>(null);
-  protected readonly correcting = signal(false);
+  protected readonly draftStarted = signal(false);
+  protected readonly correctionDefaults = signal<InvoiceVersion | null>(null);
+  protected readonly correcting = computed(() => this.correctionDefaults() !== null);
   protected readonly pending = signal<InvoiceIntent | null>(null);
   protected readonly busy = signal(false);
   protected readonly confirmed = signal(false);
@@ -86,6 +90,8 @@ export class BillingDocumentPageComponent {
       this.order();
       untracked(() => this.syncScope(identity, Boolean(admin && sid && hasBilling), Boolean(!admin && !sid)));
     });
+    watchInvoiceHistory(this.account, this.order, this.busy, this.allowed, this.view, () => this.clearPreview(),
+      () => this.loseAuthority('capability'), error => this.applyAuthorityLoss(error));
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
@@ -117,23 +123,26 @@ export class BillingDocumentPageComponent {
     if (!this.currentDocument() || this.pending()) return;
     this.clearPreview();
     this.savedMessage.set('');
-    this.correcting.set(true);
+    this.correctionDefaults.set(this.currentDocument());
   }
   protected cancelCorrection() {
     this.clearPreview();
-    this.correcting.set(false);
+    this.correctionDefaults.set(null);
+    this.draftStarted.set(false);
   }
   protected review(event: Event, file: File | null) {
     event.preventDefault();
+    this.draftStarted.set(true);
+    if (this.currentDocument()) return this.reviewCorrection(event, file);
     if (!this.attachable()) return;
     const form = event.target as HTMLFormElement;
     this.clearPreview();
     void this.run(async scope => {
       const { bytes, metadata } = await prepareInvoice(file, form);
-      await this.requestPreview(scope, () => this.api.preview(scope, metadata), result => {
+      await readInvoicePreview(scope.current, this.view, () => this.api.preview(scope, metadata), result => {
         this.reviewedBytes = bytes;
         this.preview.set(result);
-      });
+      }, () => this.reloadAfterConflict(scope));
     });
   }
   protected reviewCorrection(event: Event, file: File | null) {
@@ -144,10 +153,10 @@ export class BillingDocumentPageComponent {
     this.clearPreview();
     void this.run(async scope => {
       const { bytes, metadata, reason } = await prepareCorrection(file, form);
-      await this.requestPreview(scope, () => this.api.previewSupersede(scope, target.versionId, metadata, reason), result => {
+      await readInvoicePreview(scope.current, this.view, () => this.api.previewSupersede(scope, target.versionId, metadata, reason), result => {
         this.reviewedBytes = bytes;
         this.correctionPreview.set(result);
-      });
+      }, () => this.reloadAfterConflict(scope));
     });
   }
   protected attach() {
@@ -183,23 +192,6 @@ export class BillingDocumentPageComponent {
       }
       if (scope.current()) await this.refreshCanonicalHistory(scope);
     });
-  }
-
-  private async requestPreview<T extends { readonly order: InvoiceList['order'] }>(
-    scope: Invocation,
-    fetch: () => Promise<T>,
-    apply: (value: T) => void,
-  ) {
-    if (!scope.current()) return;
-    try {
-      const result = await fetch();
-      if (!scope.current()) return;
-      assertOrderSnapshotUnchanged(this.view()?.order, result.order);
-      apply(result);
-    } catch (error) {
-      if (scope.current() && isReloadRefusal(error) && await this.reloadAfterConflict(scope)) return;
-      throw error;
-    }
   }
 
   private syncScope(identity: string, hasLiveBilling: boolean, signedOut: boolean) {
@@ -316,7 +308,8 @@ export class BillingDocumentPageComponent {
 
   private invalidateView() {
     this.clearPreview();
-    this.correcting.set(false);
+    this.correctionDefaults.set(null);
+    this.draftStarted.set(false);
     this.savedMessage.set('');
     this.confirmedVersion.set(null);
     this.view.set(null);
@@ -364,6 +357,11 @@ export class BillingDocumentPageComponent {
   private applyAuthorityLoss(error: unknown) {
     const loss = classifyAuthorityLoss(error);
     if (!loss) return false;
+    this.loseAuthority(loss);
+    return true;
+  }
+
+  private loseAuthority(loss: AuthorityLoss) {
     this.generation++;
     this.clearProtectedDisplay();
     this.busy.set(false);
@@ -371,7 +369,6 @@ export class BillingDocumentPageComponent {
     this.reauthenticate.set(loss === 'session');
     this.error.set(authorityLossKey(loss));
     if (loss === 'session' && typeof this.session.settle === 'function') this.session.settle('ended');
-    return true;
   }
 
   private async run(work: (scope: Invocation) => Promise<void>) {

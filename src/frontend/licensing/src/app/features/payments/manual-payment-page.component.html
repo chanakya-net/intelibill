@@ -46,7 +46,10 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="pending-heading">{{ 'resolution.payments.pendingHeading' | transloco }}</h2>
-            <p class="adm-panel-sub">Operation <code>{{ saved.operationKey }}</code></p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p class="adm-panel-sub">Operation <code>{{ saved.operationKey }}</code></p>
+            </details>
           </div>
           <span class="adm-pill adm-pill--warn">Awaiting confirmation</span>
         </div>
@@ -61,7 +64,10 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="routing-heading">Original payment routing</h2>
-            <p class="adm-panel-sub">Attempt · <code>{{ route.attemptId }}</code></p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p class="adm-panel-sub">Attempt · <code>{{ route.attemptId }}</code></p>
+            </details>
           </div>
           @if (route.recoveryAvailable) {
             <span class="adm-pill adm-pill--success">Recovery available</span>
@@ -133,7 +139,10 @@
                 <p><strong>{{ record.source }} · {{ record.payment }} · {{ money(record.amountPaise) }} · {{ record.fulfilment }}</strong>
                   @if (record.reviewReason) { · {{ record.reviewReason }} }</p>
                 <div class="adm-panel-sub">Received {{ instant(record.receivedAt) }} · Verified {{ instant(record.verifiedAt) }}</div>
-                <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
+                <details>
+                  <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                  <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
+                </details>
                 <div class="adm-panel-sub">MFA {{ instant(record.mfaVerifiedAt) }} · Policy {{ record.evidencePolicyVersion }} · Configuration {{ record.configurationVersion }}</div>
                 <div class="adm-actions">
                   <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="inspect(record.receiptId)">

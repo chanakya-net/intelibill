@@ -45,6 +45,8 @@ describe('approvalPreviewAndScopedRecovery', () => {
   it('requires a treatment, a reason and a matching preview before the approval can be sent', async () => {
     const harness = await open();
     await harness.shown('refund-approval-form');
+    const technical = [...harness.page.querySelectorAll('dd')].find(el => el.textContent?.trim() === request);
+    expect(technical?.closest('details')?.open).toBe(false);
     const previewButton = harness.find<HTMLButtonElement>('refund-approval-preview')!;
     // No treatment is preselected and nothing can be previewed or approved yet.
     expect(harness.page.querySelectorAll('input[name="treatment"]:checked').length).toBe(0);
