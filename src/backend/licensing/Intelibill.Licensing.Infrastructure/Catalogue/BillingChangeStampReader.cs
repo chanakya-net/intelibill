@@ -16,7 +16,8 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
     {
         var now = clock.GetUtcNow();
         if (proof.ActorId == Guid.Empty || proof.AccountId == Guid.Empty || proof.Method != "GET" ||
-            proof.BodySha256 != MerchantBillingDelegationV1.EmptyBodySha256 || proof.Action != BillingChangeStampsV1.Action(proof.AccountId) ||
+            proof.BodySha256 != MerchantBillingDelegationV1.EmptyBodySha256 ||
+            proof.Action != BillingChangeStampsV1.Action(proof.AccountId) ||
             proof.Path != BillingChangeStampsV1.Path(proof.AccountId) || now < proof.IssuedAt || now >= proof.ExpiresAt ||
             proof.ExpiresAt - proof.IssuedAt > TimeSpan.FromSeconds(BillingChangeStampsV1.LifetimeSeconds))
             return BillingDelegationErrors.Invalid;
@@ -53,9 +54,12 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
 
     private Task<Guid?> ReadAccountAsync(Guid account, Guid actor, CancellationToken ct) =>
         db.Database.SqlQuery<Guid?>($"""
-            SELECT coalesce(CASE WHEN m.role=1 THEN v.owner_stamp ELSE v.account_stamp END,
+            SELECT coalesce(CASE WHEN m.role=1 THEN md5(coalesce(v.stamp::text,'') || '/' || coalesce(private.stamp::text,''))::uuid
+                ELSE v.stamp END,
                 '00000000-0000-0000-0000-000000000000'::uuid) AS "Value"
-            FROM public.billing_account_members m LEFT JOIN public.billing_change_versions v ON v.account_id=m.account_id
+            FROM public.billing_account_members m
+            LEFT JOIN public.billing_change_versions v ON v.account_id=m.account_id AND v.owner_only=(m.role=1)
+            LEFT JOIN public.billing_order_actor_stamps private ON private.account_id=m.account_id AND private.actor_id=m.merchant_user_id
             WHERE m.account_id={account} AND m.merchant_user_id={actor} AND m.status=1 AND m.role IN (1,2)
             """).SingleOrDefaultAsync(ct);
 }

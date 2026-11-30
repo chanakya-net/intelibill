@@ -60,6 +60,44 @@ public sealed partial class PaidCapacityIncreaseTests
     }
 
     [Fact]
+    public async Task PrivateIncreaseOnlyChangesTheCreatingOwnersObservation()
+    {
+        await using var fixture = await StartAsync(database, January31);
+        var (package, _, path, request) = await PreviewAsync(fixture);
+        var creator = package.Payer.UserId;
+        var successor = package.Shops[1].UserId;
+        Task Swap(Guid from, Guid to) => CoverageTransferConsentTests.SwapBillingOwnerAsync(fixture, package.Account, from, to);
+        Task<string?> Stamp(Guid actor) => AccountStampAsync(fixture, package.Account, actor);
+        await Swap(creator, successor);
+        var successorBefore = await Stamp(successor);
+        await Swap(successor, creator);
+        var ownerBefore = await Stamp(creator);
+        var managerBefore = await Stamp(successor);
+        using var created = await package.Payer.Client.PostAsJsonAsync(path, request);
+        created.EnsureSuccessStatusCode();
+        Assert.NotEqual(ownerBefore, await Stamp(creator));
+        Assert.Equal(managerBefore, await Stamp(successor));
+        await Swap(creator, successor);
+        Assert.Equal(successorBefore, await Stamp(successor));
+    }
+
+    private static async Task<string?> AccountStampAsync(SubscriptionRenewalFixture fixture, Guid account, Guid actor)
+    {
+        var issuer = fixture.Hosts.Fixture;
+        var path = BillingChangeStampsV1.Path(account);
+        var assertion = BillingAccountsFixture.Sign(issuer, actor, BillingChangeStampsV1.AccountAction, [], claims =>
+        {
+            claims["exp"] = issuer.Clock.Now.ToUnixTimeSeconds() + BillingChangeStampsV1.LifetimeSeconds;
+            claims["account_id"] = account;
+            claims["path"] = path;
+        });
+        using var client = fixture.Hosts.Licensing.CreateClient();
+        using var response = await BillingAccountsFixture.SendAsync(client, assertion, path: path);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<BillingChangeStampsV1>())!.Account;
+    }
+
+    [Fact]
     public async Task ManagerAndUnrelatedOwnerCannotReplayOrStartAnIncrease()
     {
         await using var fixture = await StartAsync(database, January31);

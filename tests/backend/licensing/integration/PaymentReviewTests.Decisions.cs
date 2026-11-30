@@ -56,7 +56,7 @@ public sealed partial class PaymentReviewTests
         Assert.Equal(HttpStatusCode.NotFound, crossAccount.StatusCode);
         using var noCsrf = await finance.SendAsync(HttpMethod.Post, path + "/decisions", command);
         Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
-        Task<object?> Revision() => rig.Fixture.Delivery.SourceScalarAsync($"SELECT public.billing_account_change_revision('{account:D}')");
+        Task<object?> Revision() => rig.Fixture.Delivery.SourceScalarAsync("SELECT revision FROM public.billing_finance_cursor WHERE singleton");
         var before = (long)(await Revision())!;
         using var first = await RaceDecisionsAsync(rig.Fixture, finance, path + "/decisions", command,
             command with { operationKey = Guid.NewGuid() });

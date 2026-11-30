@@ -108,6 +108,17 @@ public sealed partial class MoneyReportingTests
                 + (SELECT count(*) FROM refund_requests) + (SELECT count(*) FROM payment_events)
             """, connection);
         Assert.Equal(0L, (long)(await forged.ExecuteScalarAsync())!);
+        await using (var forgeWriter = new NpgsqlCommand("SELECT set_config('app.billing_change_writer', 'on', false)", connection))
+            await forgeWriter.ExecuteScalarAsync();
+        await using (var cursor = new NpgsqlCommand("""
+            SELECT (SELECT count(*) FROM public.billing_finance_cursor) + (SELECT count(*) FROM public.billing_change_versions)
+                + (SELECT count(*) FROM public.billing_actor_change_versions) + (SELECT count(*) FROM public.billing_order_actor_stamps)
+            """, connection))
+            Assert.Equal(0L, (long)(await cursor.ExecuteScalarAsync())!);
+        await using (var sequence = new NpgsqlCommand("""
+            SELECT has_sequence_privilege('public.billing_finance_cursor_revision_seq','SELECT, USAGE, UPDATE')
+            """, connection))
+            Assert.False((bool)(await sequence.ExecuteScalarAsync())!);
         await using var privileges = new NpgsqlCommand("""
             SELECT array[
                 has_function_privilege('billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)', 'EXECUTE'),
@@ -130,10 +141,13 @@ public sealed partial class MoneyReportingTests
         var admin = (Guid)(await fixture.ScalarAsync($"SELECT {billing}"))!;
         var session = (Guid)(await fixture.ScalarAsync($"SELECT id FROM admin_sessions WHERE admin_id = {billing} LIMIT 1"))!;
         await using var facts = Facts(runtime, admin, session);
+        await using var revision = new NpgsqlCommand($"SELECT public.billing_finance_change_revision('{admin:D}','{session:D}')", runtime);
+        Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => revision.ExecuteScalarAsync())).SqlState);
         // Narrowed to Support during the race above.
         Assert.Equal("42501", (await Assert.ThrowsAsync<PostgresException>(() => facts.ExecuteScalarAsync())).SqlState);
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner,
             $"UPDATE admin_identities SET capabilities = 2 WHERE id = '{admin:D}'");
+        Assert.IsType<long>(await revision.ExecuteScalarAsync());
         await AssertSessionLifetimeAsync(fixture, runtime, admin, session);
         await AssertForeignContextsAsync(runtime, admin, session);
     }

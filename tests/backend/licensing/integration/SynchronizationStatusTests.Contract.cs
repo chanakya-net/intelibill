@@ -19,7 +19,7 @@ public sealed partial class SynchronizationStatusTests
         await SaveGrantAsync(fixture, manager, account, owner.ShopId);
         var snapshot = await fixture.LatestSnapshotAsync(owner.ShopId);
         var ack = await SendReceiptAsync(fixture, snapshot);
-        Task<object?> Revision() => fixture.SourceScalarAsync($"SELECT public.billing_account_change_revision('{account:D}')");
+        Task<object?> Revision() => fixture.SourceScalarAsync("SELECT revision FROM public.billing_finance_cursor WHERE singleton");
         var before = (long)(await Revision())!;
         var writes = Enumerable.Range(0, 3).Select(_ => SendAcknowledgementAsync(fixture, ack));
         fixture.Hosts.StatusClock.Now += TimeSpan.FromHours(47);

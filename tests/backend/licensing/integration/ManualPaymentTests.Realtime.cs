@@ -79,7 +79,9 @@ public sealed partial class ManualPaymentTests
         CheckoutQuoteV1 order, object command)
     {
         var owner = fixture.Hosts.LicensingOwner;
-        Task<object?> Revision() => fixture.Delivery.SourceScalarAsync($"SELECT public.billing_account_change_revision('{order.AccountId:D}')");
+        Task<object?> Revision() => fixture.Delivery.SourceScalarAsync($"""
+            SELECT stamp FROM public.billing_change_versions WHERE account_id='{order.AccountId:D}' AND NOT owner_only
+            """);
         var before = await Revision();
         await LicensingPostgreSqlFixture.ExecuteAsync(owner, """
             CREATE TRIGGER fixture_refuse_change BEFORE UPDATE ON public.billing_finance_cursor
@@ -102,17 +104,25 @@ public sealed partial class ManualPaymentTests
     {
         var issuer = fixture.Hosts.Fixture;
         using var client = fixture.Hosts.Licensing.CreateClient();
-        BillingAccountsFixture.ActorAssertion Sign(int lifetime) =>
+        BillingAccountsFixture.ActorAssertion Sign(int lifetime, int offset = 0) =>
             BillingAccountsFixture.Sign(issuer, actor, BillingChangeStampsV1.CatalogueAction, [], claims =>
             {
-                claims["exp"] = issuer.Clock.Now.ToUnixTimeSeconds() + lifetime;
+                var issued = issuer.Clock.Now.ToUnixTimeSeconds() + offset;
+                claims["iat"] = issued;
+                claims["nbf"] = issued;
+                claims["exp"] = issued + lifetime;
                 claims["path"] = BillingChangeStampsV1.Root;
             });
-        using var tooLong = await BillingAccountsFixture.SendAsync(client, Sign(60), path: BillingChangeStampsV1.Root);
-        Assert.Equal(HttpStatusCode.Unauthorized, tooLong.StatusCode);
+        foreach (var invalid in new[] { Sign(60), Sign(5, -5), Sign(5, 1) })
+        {
+            using var denied = await BillingAccountsFixture.SendAsync(client, invalid, path: BillingChangeStampsV1.Root);
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        }
         var observed = Sign(BillingChangeStampsV1.LifetimeSeconds);
         using var wrongPath = await BillingAccountsFixture.SendAsync(client, observed, path: MerchantBillingDelegationV1.AccountsPath);
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPath.StatusCode);
+        using var unexpectedBody = await BillingAccountsFixture.SendAsync(client, observed, [1], BillingChangeStampsV1.Root);
+        Assert.Equal(HttpStatusCode.Unauthorized, unexpectedBody.StatusCode);
         using var valid = await BillingAccountsFixture.SendAsync(client, observed, path: BillingChangeStampsV1.Root);
         Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
         using var repeated = await BillingAccountsFixture.SendAsync(client, observed, path: BillingChangeStampsV1.Root);

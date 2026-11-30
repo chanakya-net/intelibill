@@ -23,7 +23,8 @@ internal static class CustomerCatalogueEndpoints
         CancellationToken ct, Guid? account = null)
     {
         var proof = context.Features.Get<VerifiedBillingDelegation>();
-        if (proof is null || proof.AccountId != account || !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
+        if (proof is null || proof.AccountId != account || !HasEmptyBody(context) ||
+            !CustomerBillingEndpoints.MatchesBinding(context.Request, proof,
             BillingChangeStampsV1.Action(account), HttpMethods.Get, BillingChangeStampsV1.Path(account))) return Invalid(context);
         context.Response.Headers.CacheControl = "no-store";
         var result = await reader.ReadAsync(proof, ct);
@@ -56,10 +57,13 @@ internal static class CustomerCatalogueEndpoints
         var delegation = context.Features.Get<VerifiedBillingDelegation>();
         return delegation is { AccountId: null } &&
             CustomerBillingEndpoints.MatchesBinding(request, delegation, PublishedCatalogueV1.Read, HttpMethods.Get, path) &&
-            context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true &&
-            request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding") &&
+            HasEmptyBody(context) &&
             delegation.BodySha256 == MerchantBillingDelegationV1.EmptyBodySha256 ? delegation : null;
     }
+
+    private static bool HasEmptyBody(HttpContext context) =>
+        context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody != true &&
+        context.Request.ContentLength is null or 0 && !context.Request.Headers.ContainsKey("Transfer-Encoding");
 
     private static IResult Invalid(HttpContext context) =>
         CustomerBillingEndpoints.Problem(context, StatusCodes.Status401Unauthorized, BillingDelegationErrors.Invalid);

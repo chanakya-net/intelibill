@@ -65,6 +65,7 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         GRANT SELECT, INSERT ON public.operational_closure_reopenings TO licensing_runtime;
         GRANT SELECT ON public.active_operational_closure_targets, public.applied_entitlement_shop_receipts TO licensing_runtime;
         GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO licensing_runtime;
+        REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.receive_gateway_inbox_event(uuid,text,text,text,text,text,text,text,text,bytea,bytea,timestamptz) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.claim_gateway_inbox_event(timestamptz,uuid) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.lock_gateway_inbox_event(uuid,uuid,timestamptz) TO licensing_runtime;

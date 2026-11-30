@@ -254,7 +254,10 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
 
     /// <summary>The production ownership swap: both rows change role and each takes a new membership revision.</summary>
     internal static Task SwapBillingOwnerAsync(Scenario s, Guid account, Guid from, Guid to) =>
-        LicensingPostgreSqlFixture.ExecuteAsync(s.F.Hosts.LicensingOwner, $"""
+        SwapBillingOwnerAsync(s.F, account, from, to);
+
+    internal static Task SwapBillingOwnerAsync(SubscriptionRenewalFixture fixture, Guid account, Guid from, Guid to) =>
+        LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""
             INSERT INTO billing_account_members(id,account_id,merchant_user_id,role,status,revision,created_at)
             SELECT gen_random_uuid(),'{account}','{to}',2,1,1,now()
             WHERE NOT EXISTS (SELECT FROM billing_account_members WHERE account_id='{account}' AND merchant_user_id='{to}');

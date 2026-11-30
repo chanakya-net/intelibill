@@ -228,6 +228,7 @@ DO $$ BEGIN
       TO intelibill_licensing_app;
   END IF;
   IF to_regprocedure('public.billing_finance_change_revision(uuid,uuid)') IS NOT NULL THEN
+    REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM intelibill_licensing_app;
     GRANT EXECUTE ON FUNCTION public.billing_finance_change_revision(uuid,uuid) TO intelibill_licensing_app;
   END IF;
   IF to_regprocedure('public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)') IS NOT NULL THEN
