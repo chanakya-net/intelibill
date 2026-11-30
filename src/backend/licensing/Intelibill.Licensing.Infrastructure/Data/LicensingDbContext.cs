@@ -3,11 +3,45 @@ using Intelibill.Licensing.Infrastructure.Bootstrap;
 using Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
 using Intelibill.Licensing.Infrastructure.Data.Configurations;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Data;
 
 public sealed class LicensingDbContext(DbContextOptions<LicensingDbContext> options) : DbContext(options)
 {
+    private readonly NpgsqlDataSource? ownedDataSource;
+
+    // Design-time callers own a separate pool. The API's singleton pool is owned by DI.
+    internal LicensingDbContext(DbContextOptions<LicensingDbContext> options, NpgsqlDataSource dataSource)
+        : this(options) => ownedDataSource = dataSource;
+
+    public override void Dispose()
+    {
+        try
+        {
+            base.Dispose();
+        }
+        finally
+        {
+            ownedDataSource?.Dispose();
+        }
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await base.DisposeAsync();
+        }
+        finally
+        {
+            if (ownedDataSource is not null)
+            {
+                await ownedDataSource.DisposeAsync();
+            }
+        }
+    }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         optionsBuilder.AddInterceptors(BillingChangeVersions.Instance);
 

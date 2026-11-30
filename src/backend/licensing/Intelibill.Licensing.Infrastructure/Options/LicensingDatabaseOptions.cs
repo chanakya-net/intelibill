@@ -11,6 +11,8 @@ internal class LicensingDatabaseOptions
     public string Database { get; init; } = string.Empty;
     public string Username { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
+    public bool UseEntraAuth { get; init; }
+    public string? ManagedIdentityClientId { get; init; }
     public int MaxPoolSize { get; init; } = 12;
     public int TimeoutSeconds { get; init; } = 5;
 
@@ -18,7 +20,7 @@ internal class LicensingDatabaseOptions
         !string.IsNullOrWhiteSpace(Host) &&
         !string.IsNullOrWhiteSpace(Database) &&
         !string.IsNullOrWhiteSpace(Username) &&
-        !string.IsNullOrWhiteSpace(Password) &&
+        (UseEntraAuth ? string.IsNullOrWhiteSpace(Password) : !string.IsNullOrWhiteSpace(Password)) &&
         Port is >= 1 and <= 65535 &&
         MaxPoolSize is >= 1 and <= 200 &&
         TimeoutSeconds is >= 1 and <= 30;
@@ -29,7 +31,8 @@ internal class LicensingDatabaseOptions
         Port = Port,
         Database = Database,
         Username = Username,
-        Password = Password,
+        Password = UseEntraAuth ? null : Password,
+        SslMode = UseEntraAuth ? SslMode.VerifyFull : SslMode.Prefer,
         MaxPoolSize = MaxPoolSize,
         Timeout = TimeoutSeconds,
         CommandTimeout = TimeoutSeconds,

@@ -4,6 +4,7 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage: check-container-app-egress.sh
+  [--list-advertised]
   [--advertised-file FILE]
   [--firewall-file FILE]
   [--retained-file FILE]
@@ -21,12 +22,17 @@ fail() {
 advertised_file=""
 firewall_file=""
 retained_file=""
-resource_group="intelibill-shared"
-postgres_server="intelibill-pg-01"
+resource_group="intellibill-close-ring1"
+postgres_server="intellibill-close-ring1-pg-hyd"
 environments=()
+list_advertised=false
 
 while (($# > 0)); do
   case "$1" in
+    --list-advertised)
+      list_advertised=true
+      shift
+      ;;
     --advertised-file|--firewall-file|--retained-file|--environment|--resource-group|--postgres-server)
       (($# >= 2)) || fail "option $1 requires a value"
       option="$1"
@@ -63,13 +69,13 @@ while (($# > 0)); do
 done
 
 if ((${#environments[@]} == 0)); then
-  environments=(dev prod)
+  environments=(dev)
 fi
 
 command -v jq >/dev/null 2>&1 || fail "jq is required"
 
 needs_azure=false
-if [[ -z "${advertised_file}" || -z "${firewall_file}" ]]; then
+if [[ -z "${advertised_file}" || ( "${list_advertised}" == false && -z "${firewall_file}" ) ]]; then
   needs_azure=true
 fi
 if [[ "${needs_azure}" == true ]]; then
@@ -106,13 +112,17 @@ if [[ -z "${advertised_file}" ]]; then
   jq -n '{dev: [], prod: []}' >"${advertised_file}"
 
   for environment in "${environments[@]}"; do
-    for component in api web migrate; do
+    components=(api web migrate)
+    if [[ "${environment}" == dev ]]; then
+      components+=(licensing-api licensing-migrate)
+    fi
+    for component in "${components[@]}"; do
       lookup_file="${work_dir}/outbound-${environment}-${component}.json"
-      if [[ "${component}" == "migrate" ]]; then
+      if [[ "${component}" == *migrate ]]; then
         run_azure_json \
           "${lookup_file}" \
           containerapp job show \
-          --name "intelibill-${environment}-migrate" \
+          --name "intelibill-${environment}-${component}" \
           --resource-group "${resource_group}" \
           --query properties.outboundIpAddresses \
           --output json
@@ -139,21 +149,6 @@ if [[ -z "${advertised_file}" ]]; then
       mv "${work_dir}/advertised-next.json" "${advertised_file}"
     done
   done
-fi
-
-if [[ -z "${firewall_file}" ]]; then
-  firewall_file="${work_dir}/firewall-live.json"
-  run_azure_json \
-    "${firewall_file}" \
-    postgres flexible-server firewall-rule list \
-    --resource-group "${resource_group}" \
-    --server-name "${postgres_server}" \
-    --output json
-fi
-
-if [[ -z "${retained_file}" ]]; then
-  retained_file="${work_dir}/retained-empty.json"
-  jq -n '{dev: [], prod: []}' >"${retained_file}"
 fi
 
 normalize_address_map() {
@@ -193,14 +188,34 @@ normalize_address_map \
   "${advertised_file}" \
   "advertised" \
   "${work_dir}/advertised-normalized.json"
+jq -e 'all(.[]; length > 0)' \
+  "${work_dir}/advertised-normalized.json" >/dev/null ||
+  fail "every selected environment must advertise at least one outbound IPv4 address"
+
+if [[ "${list_advertised}" == true ]]; then
+  cat "${work_dir}/advertised-normalized.json"
+  exit 0
+fi
+
+if [[ -z "${firewall_file}" ]]; then
+  firewall_file="${work_dir}/firewall-live.json"
+  run_azure_json \
+    "${firewall_file}" \
+    postgres flexible-server firewall-rule list \
+    --resource-group "${resource_group}" \
+    --server-name "${postgres_server}" \
+    --output json
+fi
+
+if [[ -z "${retained_file}" ]]; then
+  retained_file="${work_dir}/retained-empty.json"
+  jq -n '{dev: [], prod: []}' >"${retained_file}"
+fi
+
 normalize_address_map \
   "${retained_file}" \
   "retained" \
   "${work_dir}/retained-normalized.json"
-
-jq -e 'all(.[]; length > 0)' \
-  "${work_dir}/advertised-normalized.json" >/dev/null ||
-  fail "every selected environment must advertise at least one outbound IPv4 address"
 
 if ! jq -eSs \
   '

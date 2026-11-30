@@ -18,15 +18,22 @@ locals {
   }
 
   mail_secret_references = {
-    for alias, name in {
-      email-password      = var.mail_delivery.password_secret_name
+    for alias, name in merge(var.mail_delivery.enabled ? {
+      dotplus-smtp-host = var.mail_delivery.host_secret_name
+      dotplus-smtp-user = var.mail_delivery.username_secret_name
+      dotplus-smtp-pass = var.mail_delivery.password_secret_name
+      dotplus-smtp-from = var.mail_delivery.from_email_secret_name
+      } : {}, {
       identity-outbox-key = var.mail_delivery.outbox_key_secret_name
-    } : alias => name if name != null
+    }) : alias => name if name != null
   }
 
   mail_secret_environment = {
     for name, alias in {
-      Email__Password     = "email-password"
+      Email__Host         = "dotplus-smtp-host"
+      Email__Username     = "dotplus-smtp-user"
+      Email__Password     = "dotplus-smtp-pass"
+      Email__FromEmail    = "dotplus-smtp-from"
       Identity__OutboxKey = "identity-outbox-key"
     } : name => alias if contains(keys(local.mail_secret_references), alias)
   }
@@ -56,13 +63,10 @@ locals {
     Observability__NewRelic__ServiceName  = "Intelibill.Api"
     Observability__NewRelic__Environment  = var.env
     }, var.mail_delivery.enabled ? {
-    Email__Host        = var.mail_delivery.host
     Email__Port        = tostring(var.mail_delivery.port)
     Email__UseStartTls = tostring(var.mail_delivery.use_start_tls)
-    Email__Username    = var.mail_delivery.username
-    Email__FromEmail   = var.mail_delivery.from_email
     Email__FromName    = var.mail_delivery.from_name
-  } : {})
+  } : {}, var.peer_environment)
 
   web_environment = {
     HTTP_PORT  = "4000"
@@ -87,7 +91,14 @@ resource "azurerm_container_app_environment" "main" {
   name                = "intelibill-${var.env}-env"
   resource_group_name = var.resource_group_name
   location            = var.location
-  logs_destination    = "azure-monitor"
+
+  dynamic "identity" {
+    for_each = var.enable_environment_identity ? [true] : []
+
+    content {
+      type = "SystemAssigned"
+    }
+  }
 
   workload_profile {
     name                  = "Consumption"

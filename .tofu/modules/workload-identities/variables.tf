@@ -13,6 +13,12 @@ variable "resource_group_name" {
   type        = string
 }
 
+variable "service_name" {
+  description = "Service name in the identity names when multiple services share the environment"
+  type        = string
+  default     = null
+}
+
 variable "location" {
   description = "Azure region"
   type        = string

@@ -1,5 +1,9 @@
+using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -38,6 +42,75 @@ public sealed partial class HostIsolationTests
         }
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("local-password")]
+    public async Task RuntimeEntraSettings_SelectAuthenticationWithoutStaticCredentials(string? password)
+    {
+        var settings = EntraSettings("LicensingDatabase", "id-licensing-app-dev", password);
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection().AddLogging().AddLicensingInfrastructure(configuration);
+        await using var provider = services.BuildServiceProvider();
+
+        if (password is not null)
+        {
+            var error = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<NpgsqlDataSource>());
+            Assert.DoesNotContain(password, error.Message, StringComparison.Ordinal);
+            return;
+        }
+
+        var source = provider.GetRequiredService<NpgsqlDataSource>();
+        AssertEntraConnection(source.ConnectionString, "id-licensing-app-dev");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("local-password")]
+    public async Task DesignTimeEntraSettings_RequireTheMigrationIdentityWithoutAStaticPassword(string? password)
+    {
+        var settings = EntraSettings("LicensingMigrationDatabase", "id-licensing-migrator-dev", password);
+        var saved = settings.Keys.Select(EnvironmentKey).ToDictionary(key => key, Environment.GetEnvironmentVariable);
+        try
+        {
+            SetEnvironment(settings);
+            var factory = new LicensingDbContextFactory();
+            if (password is not null)
+            {
+                var error = Assert.Throws<InvalidOperationException>(() => factory.CreateDbContext([]));
+                Assert.Contains("LicensingMigrationDatabase", error.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain(password, error.Message, StringComparison.Ordinal);
+                return;
+            }
+
+            await using var context = factory.CreateDbContext([]);
+            AssertEntraConnection(context.Database.GetConnectionString(), "id-licensing-migrator-dev");
+        }
+        finally
+        {
+            foreach (var (key, value) in saved)
+                Environment.SetEnvironmentVariable(key, value);
+        }
+    }
+
+    private static Dictionary<string, string?> EntraSettings(string section, string username, string? password) => new()
+    {
+        [$"{section}:Host"] = "licensing-test.postgres.database.azure.com",
+        [$"{section}:Database"] = "intelibill_licensing_dev",
+        [$"{section}:Username"] = username,
+        [$"{section}:UseEntraAuth"] = "true",
+        [$"{section}:ManagedIdentityClientId"] = "00000000-0000-0000-0000-000000000001",
+        [$"{section}:Password"] = password,
+    };
+
+    private static void AssertEntraConnection(string? connectionString, string username)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(connectionString);
+        Assert.Equal("intelibill_licensing_dev", connection.Database);
+        Assert.Equal(username, connection.Username);
+        Assert.Equal(SslMode.VerifyFull, connection.SslMode);
+        Assert.True(string.IsNullOrEmpty(connection.Password));
+    }
+
     private static void SetEnvironment(Dictionary<string, string?> settings)
     {
         foreach (var (key, value) in settings)
@@ -51,9 +124,9 @@ public sealed partial class HostIsolationTests
         Directory.SetCurrentDirectory(workingDirectory);
         await using var context = factory.CreateDbContext([]);
         Assert.Contains(context.Model.GetEntityTypes(), entity => entity.GetTableName() == "initial_admin_bootstrap");
-        var settings = new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString());
-        var identity = await LicensingPostgreSqlFixture.ReadScalarAsync(settings,
-            "SELECT current_database() || ':' || current_user");
-        Assert.Equal("licensing:licensing_migrator", identity);
+        await context.Database.OpenConnectionAsync();
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.CommandText = "SELECT current_database() || ':' || current_user";
+        Assert.Equal("licensing:licensing_migrator", await command.ExecuteScalarAsync());
     }
 }

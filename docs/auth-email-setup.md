@@ -66,32 +66,39 @@ The local capture host is restricted. If the API runs in a container, use the ex
 
 ## 2. Configure Azure delivery and encrypted mail storage
 
-Both `.tofu/envs/dev` and `.tofu/envs/prod` accept `mail_delivery`. Their default is disabled; both Azure API workloads run `Production`, with `Email__LocalCapture=false`. Mailpit is for local Development/Testing only.
+The Dev Azure APIs use authenticated DotPlus SMTP on port 587 with STARTTLS.
+Their managed identities resolve the connection values and sender address from
+versionless Key Vault references. The deployed Merchant API requires mail and
+an outbox encryption key to start.
 
-**Mail is mandatory outside Development and Testing.** Enrollment, recovery and invitations are the only ways into an account, so `EmailOptionsValidator` stops a `Production` API at startup when `Email__Enabled` is false, when `App__BaseUrl` is not an absolute `https` URL, or when `Identity__OutboxKey` is not a base64 32-byte key. The `mail_delivery` default of disabled therefore no longer produces a running API: configure it before deploying a release that contains this check. Failure messages name the key, never its value.
+1. Create the following secrets directly in the Dev Key Vault using an
+   authorized operator account.
 
-1. In the Azure portal, select the intended subscription and environment vault (`intelibill-dev-kv` or `intelibill-prod-kv`). Your operator identity needs the existing `Key Vault Secrets Officer` grant; the application already has read-only `Key Vault Secrets User` access.
-2. Create the secret `resend-smtp-key`, entering the Resend sending API key as its value. Create a **different** secret, `identity-mail-aes-key`, containing a freshly generated base64 32-byte key. Generate it in a trusted local terminal with `openssl rand -base64 32`; transfer it directly to the vault and protected backup, then clear temporary clipboard/terminal material. Do not paste either value into tfvars, source, tickets, or deployment logs.
-3. Copy that environment's `terraform.tfvars.example` to its ignored `terraform.tfvars` if needed, preserving its existing subscription/operator settings. Add this block, replacing the sender with your verified sender (or `onboarding@resend.dev` only for your own test inbox):
+   | Key Vault secret name | Value |
+   |---|---|
+   | `dotplus-smtp-host` | SMTP server |
+   | `dotplus-smtp-username` | SMTP username |
+   | `dotplus-smtp-password` | SMTP password |
+   | `dotplus-smtp-from-email` | Verified sender address |
+   | `identity-mail-aes-key` | Separate base64 32-byte key for the Merchant outbox |
 
-```hcl
-mail_delivery = {
-  enabled                = true
-  host                   = "smtp.resend.com"
-  port                   = 587
-  use_start_tls          = true
-  username               = "resend"
-  from_email             = "security@example.com"
-  from_name              = "Intelibill"
-  password_secret_name   = "resend-smtp-key"
-  outbox_key_secret_name = "identity-mail-aes-key"
-}
-```
-
-4. Use the normal reviewed infrastructure deployment process to install these references before the application release below. No infrastructure source edit is needed. Names are single Key Vault name segments (1–127 letters/digits/hyphens), never URLs, paths, versions, or values. Container Apps resolves `Email__Password` and `Identity__OutboxKey` from versionless Key Vault URIs under the application managed identity. OpenTofu does not read their values into state or outputs. The reference URI and names are deployment metadata.
-5. Verify the new API revision can resolve both secrets and has `Email__Enabled=true`, `Email__UseStartTls=true`, and `Email__LocalCapture=false` without displaying secret values. Invalid SMTP options can prevent startup; missing/invalid outbox key causes verification requests to fail with 503. Confirm inbox receipt using the smoke checklist before opening signup.
-
-The infrastructure requires authenticated STARTTLS for enabled delivery. The API never connects opportunistically: `Email__UseStartTls=false` means implicit TLS (`SslOnConnect`), never plaintext. Setting `enabled=false` is no longer a sending pause in a deployed environment — the API refuses to start — so a pause means withdrawing the revision while retaining both secret names and the vault values; pending mail keeps its ciphertext and still expires. Retaining the key is essential for later inspection/recovery.
+   Keep the established outbox key for any existing database. Generate a new
+   one for a fresh database using a trusted session, then place it directly
+   in Key Vault and protected backup storage.
+2. The Merchant API identity receives `Key Vault Secrets User` through the
+   Dev vault module. For a fresh setup, give the Licensing API identity
+   `Key Vault Secrets User` at each of the four SMTP secret scopes in the
+   same vault. Use that identity's principal ID from the Dev
+   `licensing` output. The Licensing Console session and MFA secrets use
+   their own vault and assignments.
+3. Remove the first-time `enable_mail_delivery = false` override after the
+   secrets and grants are ready. Review the Dev plan for both APIs'
+   references and the Merchant outbox reference, then apply the approved plan
+   before deploying the application images. GitHub Actions uses the same
+   references from the Dev OpenTofu root.
+4. After deploying the real images, verify the Merchant API is ready and
+   delivers a test message. Use the Provider Console invitation flow to
+   verify Licensing delivery.
 
 - Set `App__BaseUrl` to the frontend origin used by the recipient, including its scheme and port. A local frontend and a deployed frontend need different values. Azure infrastructure already derives this from the web ingress FQDN; verify that it is the intended recipient-visible HTTPS origin.
 - Set `Identity__OutboxKey` to a securely generated, base64-encoded 32-byte key. Generate one with `openssl rand -base64 32`, then place it directly in secret storage.

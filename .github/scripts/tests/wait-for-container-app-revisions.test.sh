@@ -153,4 +153,8 @@ expect_failure \
   "failed public API proxy smoke fails release" \
   "${healthy}" "${healthy}" 200 503
 
+EXPECTED_API_IMAGE=expected expect_failure \
+  "a healthy revision serving a different image fails closed" \
+  '[{"name":"revision-a","health":"Healthy","running":"Running","image":"previous"}]' "${healthy}" 200 200
+
 printf '1..%s\n' "${pass_count}"

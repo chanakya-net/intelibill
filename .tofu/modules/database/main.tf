@@ -5,20 +5,16 @@ terraform {
   }
 }
 
-# One server, one database per environment. Cheaper than a server per
-# environment, at the cost of making Phase 7.4's grants the only thing standing
-# between dev and production data — verify them with 7.5, every time they change.
 resource "azurerm_postgresql_flexible_server" "main" {
-  name                = "intelibill-pg-${var.name_serial}"
+  name                = var.server_name
   resource_group_name = var.resource_group_name
   location            = var.location
   version             = var.postgres_version
 
-  # Controlled-launch default. Resize after measuring CPU credits, connection
-  # usage and latency; do not use this as an HA promise. Both environments share
-  # this compute, so dev load spends production's burst credits.
-  sku_name   = var.postgres_sku
-  storage_mb = var.storage_mb
+  sku_name          = var.postgres_sku
+  storage_mb        = var.storage_mb
+  storage_tier      = var.storage_tier
+  auto_grow_enabled = false
 
   backup_retention_days        = var.backup_retention_days
   geo_redundant_backup_enabled = false
@@ -36,8 +32,8 @@ resource "azurerm_postgresql_flexible_server" "main" {
   lifecycle {
     prevent_destroy = true
 
-    # Storage auto-grows and Azure picks the availability zone. Neither should
-    # read as drift on the layer that owns your data.
+    # Azure picks the zone. Preserve increases made by an operator because
+    # reducing storage requires rebuilding the server.
     ignore_changes = [storage_mb, zone]
   }
 }
@@ -52,6 +48,12 @@ resource "azurerm_postgresql_flexible_server_active_directory_administrator" "ad
   object_id           = var.admin_object_id
   principal_name      = var.admin_principal_name
   principal_type      = "User"
+
+  lifecycle {
+    # PostgreSQL can shorten long role names returned by Azure. The Entra
+    # tenant and object IDs still define the administrator managed here.
+    ignore_changes = [principal_name]
+  }
 }
 
 resource "azurerm_postgresql_flexible_server_database" "app" {

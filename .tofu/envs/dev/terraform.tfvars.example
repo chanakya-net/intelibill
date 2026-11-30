@@ -1,6 +1,13 @@
 // Copy to terraform.tfvars and fill in. That file is gitignored.
 subscription_id = "00000000-0000-0000-0000-000000000000"
-location        = "centralindia"
+location             = "centralindia"
+postgres_location    = "indiasouthcentral"
+resource_group_name  = "intellibill-close-ring1"
+postgres_server_name = "intellibill-close-ring1-pg-hyd"
+key_vault_name       = "intellibill-ring1-dev-kv"
+admin_object_id      = "00000000-0000-0000-0000-000000000000"
+admin_principal_name = "operator@example.com"
+
 
 // Object IDs that may write Key Vault secret values in Phase 9.
 // az ad signed-in-user show --query id -o tsv
@@ -10,19 +17,6 @@ secret_officer_object_ids = ["00000000-0000-0000-0000-000000000000"]
 // hyphens) after the New Relic API key has been entered out of band.
 new_relic_api_key_secret_name = null
 
-// Disabled by default. Enter secret VALUES directly in Key Vault; these are
-// single secret-name segments only. Both deployed environments run Production.
-mail_delivery = { enabled = false }
-
-// Enable after storing the two independent secrets and verifying the sender:
-// mail_delivery = {
-//   enabled                = true
-//   host                   = "smtp.resend.com"
-//   port                   = 587
-//   use_start_tls          = true
-//   username               = "resend"
-//   from_email             = "security@example.com"
-//   from_name              = "Intelibill"
-//   password_secret_name   = "resend-smtp-key"
-//   outbox_key_secret_name = "identity-mail-aes-key"
-// }
+// Only for first-time placeholder provisioning before the Dev vault is populated.
+// Remove this override after the SMTP and outbox secrets and grants are ready.
+// enable_mail_delivery = false

@@ -6,18 +6,23 @@ variable "subscription_id" {
 variable "resource_group_name" {
   description = "The single resource group, created in bootstrap"
   type        = string
-  default     = "intelibill-shared"
 }
 
 variable "location" {
-  description = "Azure region"
+  description = "Azure region for Dev workloads other than PostgreSQL"
   type        = string
   default     = "centralindia"
 }
 
+variable "postgres_location" {
+  description = "Azure region for the Dev PostgreSQL Flexible Server"
+  type        = string
+  default     = "indiasouthcentral"
+}
+
 variable "secret_officer_object_ids" {
   description = <<-EOT
-    Object IDs allowed to write secret values by hand in Phase 9. Key Vault's
+    Object IDs allowed to write secret values by hand. Key Vault's
     data plane is not implied by Owner on the subscription, so without an entry
     here `az keyvault secret set` is denied. Find yours with
     `az ad signed-in-user show --query id -o tsv`.
@@ -35,22 +40,64 @@ variable "bootstrap_image" {
 variable "new_relic_api_key_secret_name" {
   description = "Out-of-band Key Vault secret-name segment, or null until the integration key exists"
   type        = string
-  default     = "new-relic-api-key"
+  default     = null
 }
 
-variable "mail_delivery" {
-  description = "Optional authenticated STARTTLS mail transport. Supply only Key Vault secret names; values are entered out of band."
-  type = object({
-    enabled                = optional(bool, false)
-    host                   = optional(string, "")
-    port                   = optional(number, 587)
-    use_start_tls          = optional(bool, true)
-    username               = optional(string, "")
-    from_email             = optional(string, "")
-    from_name              = optional(string, "Intelibill")
-    password_secret_name   = optional(string)
-    outbox_key_secret_name = optional(string)
-  })
-  default  = {}
-  nullable = false
+variable "enable_mail_delivery" {
+  description = "Attach the Dev SMTP references. Set false for first-time placeholder provisioning before Key Vault is populated."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "postgres_server_name" {
+  description = "Globally unique name for the dev PostgreSQL server"
+  type        = string
+}
+
+variable "key_vault_name" {
+  description = "Globally unique name for the dev Key Vault"
+  type        = string
+}
+
+variable "admin_object_id" {
+  description = "Entra object ID of the PostgreSQL administrator"
+  type        = string
+}
+
+variable "admin_principal_name" {
+  description = "UPN of the PostgreSQL administrator"
+  type        = string
+}
+
+variable "container_apps_outbound_ips" {
+  description = "Live dev Container Apps outbound IPv4 addresses. Use an empty set for the initial placeholder workloads."
+  type        = set(string)
+  default     = []
+}
+
+variable "retained_container_apps_outbound_ips" {
+  description = "Previously advertised dev IPv4 addresses retained during an approved topology transition"
+  type        = set(string)
+  default     = []
+}
+
+variable "allowed_ip_rules" {
+  description = "Temporary reviewed operator rules, each scoped to one IPv4 address"
+  type        = map(object({ start_ip = string, end_ip = string }))
+  default     = {}
+
+  validation {
+    condition = alltrue([
+      for rule in values(var.allowed_ip_rules) :
+      rule.start_ip == rule.end_ip && can(cidrnetmask("${rule.start_ip}/32"))
+    ])
+    error_message = "Each operator firewall rule must contain one exact IPv4 address."
+  }
+}
+
+variable "domain_name" {
+  description = "Optional DNS zone for dev"
+  type        = string
+  default     = null
 }

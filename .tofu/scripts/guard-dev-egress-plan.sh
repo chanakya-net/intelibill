@@ -2,12 +2,12 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SHARED_ROOT="$(cd "${SCRIPT_DIR}/../envs/shared" && pwd)"
+DEV_ROOT="$(cd "${SCRIPT_DIR}/../envs/dev" && pwd)"
 CHECKER="${SCRIPT_DIR}/check-container-app-egress.sh"
 
 usage() {
   cat <<'EOF'
-Usage: guard-shared-egress-plan.sh
+Usage: guard-dev-egress-plan.sh
   --plan-file FILE
   [--resource-group NAME]
   [--postgres-server NAME]
@@ -20,8 +20,8 @@ fail() {
 }
 
 plan_file=""
-resource_group="intelibill-shared"
-postgres_server="intelibill-pg-01"
+resource_group="intellibill-close-ring1"
+postgres_server="intellibill-close-ring1-pg-hyd"
 
 while (($# > 0)); do
   case "$1" in
@@ -62,9 +62,9 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-if ! tofu "-chdir=${SHARED_ROOT}" show -json "${plan_file}" \
+if ! tofu "-chdir=${DEV_ROOT}" show -json "${plan_file}" \
   >"${work_dir}/plan.json" 2>"${work_dir}/tofu-error"; then
-  fail "OpenTofu could not render the saved shared plan"
+  fail "OpenTofu could not render the saved dev plan"
 fi
 
 if ! jq -eSs '
@@ -96,8 +96,15 @@ if ! jq -eSs '
   fail "saved plan does not contain valid planned values"
 fi
 
+if ! jq -e '.planned_values.outputs.retained_container_apps_outbound_ips.value // {}' \
+  "${work_dir}/plan.json" >"${work_dir}/retained.json"; then
+  fail "saved plan does not contain valid retained addresses"
+fi
+
 checker_args=(
   --firewall-file "${work_dir}/planned-firewall.json"
+  --retained-file "${work_dir}/retained.json"
+  --environment dev
   --resource-group "${resource_group}"
   --postgres-server "${postgres_server}"
 )

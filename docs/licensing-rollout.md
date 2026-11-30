@@ -168,6 +168,19 @@ merchant data:
 | `frontend` | `API_ORIGIN=http://backend:8080` | forwards `/api` and `/hubs` |
 | `admin-frontend` | `API_ORIGIN=http://licensing-api:8080`, `PORT` | forwards only `/api/admin/**`; every other `/api` or `/hubs` path answers 404 `no-store` |
 
+On Azure, the API and migration bundle use their own managed identities with
+`LicensingDatabase__UseEntraAuth=true` and
+`LicensingMigrationDatabase__UseEntraAuth=true`, respectively. Each workload's
+`AZURE_CLIENT_ID` selects its attached identity. See the
+[Licensing API configuration](../src/backend/licensing/README.md#runtime-configuration).
+
+After both Dev migrations complete, run the Azure Entra bootstrap again with
+`-v post_migration=true` before deploying the API. This grants the private
+worker and report routines, checks read-only migration history and confirms that
+the runtime cannot access the private finance revision sequence. Run the
+rollback-only SQL probe as each runtime identity using the
+[Dev database deployment steps](../.tofu/README.md).
+
 ## What you can do locally today
 
 - Enrol a merchant through the merchant web with any address (for example
@@ -232,12 +245,12 @@ backend suite is selected. Every backend suite builds the root `Intelibill.slnx`
 services) and then tests only its own test roots; the standalone services
 keep their own workflows and tests, and changes under their folders do not
 select anything here.
-The delivery contract tests run on every run. Images are built and scanned on
-pull requests only; licensing and admin images are built for validation only.
-The `Build and test application` job is the single gate: it passes when every
-selected job passed, and the publish and dev/prod release jobs, and the
-main-push trigger set that starts them, are unchanged. A manual run
-(`workflow_dispatch`) validates everything.
+The delivery contract tests run on every run. Pull requests build and scan the
+selected images on the runner. On `main`, the **Application Release** workflow
+publishes the affected stacks and records the scanned digests. A manual
+`publish` run validates and publishes both stacks. A later `dev` run uses the
+selected digests from that publish run and follows the infrastructure and
+image approval gates. See the [Dev release procedure](../.tofu/README.md#publish-and-deploy-the-applications).
 
 The licensing integration suite also hosts the merchant API, but a merchant-only
 change does not run it. Run the workflow manually, or

@@ -13,23 +13,16 @@ variable "tenant_id" {
   type        = string
 }
 
-# Flexible Server names are globally unique DNS labels, and Azure pins a name to
-# the region of its first creation attempt — including a *failed* attempt. A name
-# burned against a region the subscription cannot provision into is unusable
-# until the reservation lapses, with no published window. Bump this to move on.
-variable "name_serial" {
-  description = "Serial suffix on the server name. Increment when a name is stuck on a dead region"
+variable "server_name" {
+  description = "Globally unique PostgreSQL Flexible Server name"
   type        = string
-  default     = "01"
 
   validation {
-    condition     = can(regex("^[0-9]{2}$", var.name_serial))
-    error_message = "Two digits, e.g. 01."
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", var.server_name))
+    error_message = "Use 3 to 63 lowercase letters, digits, or hyphens, with no leading or trailing hyphen."
   }
 }
 
-# One server hosting both environments. Isolation between these databases is
-# therefore entirely a matter of in-database grants (Phase 7.4), not topology.
 variable "databases" {
   description = "Database names to create on the server"
   type        = set(string)
@@ -65,14 +58,18 @@ variable "storage_mb" {
   default     = 32768
 }
 
+variable "storage_tier" {
+  description = "Premium SSD performance tier. Azure selects the tier when unset."
+  type        = string
+  default     = null
+}
+
 variable "postgres_version" {
   description = "Major version"
   type        = string
   default     = "17"
 }
 
-# Retention is per server, so a shared server cannot keep dev and prod on
-# different schedules. Set this to whatever production requires.
 variable "backup_retention_days" {
   description = "Point-in-time restore window, applied to the whole server"
   type        = number

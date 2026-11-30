@@ -37,6 +37,11 @@ HTTP Request
 
 For authenticated requests, `active_shop_id` is extracted from JWT and set as a PostgreSQL session variable (`app.active_shop_id`) by the `PostgresSessionContextInterceptor`, enabling RLS row filtering.
 
+The Dev migration job runs the EF bundle under the Merchant migrator identity.
+It then verifies grants for the separate runtime role, including read-only
+migration history and denial of connections to the Licensing database, before
+the release workflow updates the Merchant API.
+
 ## Key Functional Areas
 
 - **Auth**: verified email enrollment, phone registration, password reset, token refresh/revoke. There is no external identity provider: an account is created only by proving ownership of its own email address or phone number.

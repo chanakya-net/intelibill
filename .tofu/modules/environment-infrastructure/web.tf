@@ -20,7 +20,7 @@ resource "azurerm_container_app" "web" {
   template {
     min_replicas               = 0
     max_replicas               = 1
-    cooldown_period_in_seconds = var.env == "dev" ? 1800 : null
+    cooldown_period_in_seconds = var.env == "dev" ? 3600 : null
 
     http_scale_rule {
       name                = "http-concurrency"

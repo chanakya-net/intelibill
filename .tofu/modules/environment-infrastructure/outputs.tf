@@ -8,6 +8,11 @@ output "environment_id" {
   value       = azurerm_container_app_environment.main.id
 }
 
+output "environment_principal_id" {
+  description = "Object ID of the environment's system-assigned identity when enabled"
+  value       = one(azurerm_container_app_environment.main.identity[*].principal_id)
+}
+
 output "environment_default_domain" {
   description = "Container Apps environment generated default domain"
   value       = azurerm_container_app_environment.main.default_domain
@@ -82,6 +87,7 @@ output "resolved_contract" {
           setting.name == "AZURE_CLIENT_ID" ||
           startswith(setting.name, "Database__") ||
           setting.name == "Jwt__KeyVaultKeyId" ||
+          contains(keys(var.peer_environment), setting.name) ||
           startswith(setting.name, "Email__") ||
           setting.name == "Identity__OutboxKey" ||
           setting.name == "Observability__NewRelic__ApiKey"
@@ -106,7 +112,6 @@ output "resolved_contract" {
         if setting.name == "AZURE_CLIENT_ID" || startswith(setting.name, "Database__")
       ]
     }
-    key_vault_diagnostic_target_id = azurerm_monitor_diagnostic_setting.key_vault.target_resource_id
     deploy_role_assignments = {
       for workload, assignment in azurerm_role_assignment.deploy : workload => {
         principal_id       = assignment.principal_id

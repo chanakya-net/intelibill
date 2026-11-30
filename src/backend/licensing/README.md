@@ -24,11 +24,18 @@ member reference to a recipient who belongs to that billing account, when a desc
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.
-Supply `LicensingDatabase__Host`, `LicensingDatabase__Database`,
-`LicensingDatabase__Username` and `LicensingDatabase__Password`. Optional
-settings under the same prefix include `Port` (5432), `MaxPoolSize` (12)
-and `TimeoutSeconds` (5 for connection acquisition and 5 for commands by
-default). Run the API with `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api`.
+Supply `LicensingDatabase__Host`, `LicensingDatabase__Database` and
+`LicensingDatabase__Username`. Set `LicensingDatabase__Password` for local
+password authentication. On Azure, set `LicensingDatabase__UseEntraAuth=true`
+and leave the password unset. The username is the PostgreSQL role registered
+for the managed identity. `LicensingDatabase__ManagedIdentityClientId`
+takes precedence over `AZURE_CLIENT_ID`. When both are blank, the data source
+uses the system-assigned identity. Entra connections verify the server's TLS
+certificate and hostname.
+
+Optional settings under the same prefix include `Port` (5432), `MaxPoolSize`
+(12) and `TimeoutSeconds` (5 for connection acquisition and commands).
+Run the API with `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api`.
 
 Revoke public connection and temporary-object privileges on the licensing
 database and grant `CONNECT` to its own roles. The runtime login needs schema
@@ -75,10 +82,12 @@ shared redactor and spans lose exception text before export. Optional
 
 The API never migrates. The `licensing-migrate` image
 (`src/backend/licensing/Dockerfile.migrate`) is an EF migration bundle for
-`LicensingDbContext`; it reads `LicensingMigrationDatabase__Host`, `__Port`,
-`__Database`, `__Username` and `__Password` (all but `Port` required) and runs
-as the identity that owns the licensing database. Provision the database and
-roles before it runs and grant the runtime login afterwards.
+`LicensingDbContext`. Use the same database options under the
+`LicensingMigrationDatabase__` prefix with the migrator's database role and
+managed identity or local password. This also configures the owner bootstrap
+CLI. Provision the database and roles before the bundle runs. In Dev, the
+migration job then reconciles and verifies runtime access under the migrator
+identity before the API release.
 
 The schema starts from a single migration, `20261129150002_Baseline`, which
 runs the embedded `Migrations/20261129150002_Baseline.sql` script. Never edit
@@ -135,6 +144,12 @@ For multiple API replicas, configure a shared, access-controlled ASP.NET Core
 Data Protection key ring for the bootstrap CSRF tokens. Set
 `AdminBootstrap__DataProtectionKeyDirectory` to its protected mount path when
 using a shared file-system key ring.
+
+On Azure Dev the API references `console-mfa-v1` and `console-session-signing`
+in the Licensing Console Key Vault. The API mounts the dedicated Azure Files
+key ring at `/var/lib/intelibill/licensing-keys`, where its non-root runtime
+user can write. The same protected share is used after replica or revision
+replacement. Provision the secrets and mount before the first owner setup.
 
 Open `/auth/bootstrap` on the prepared admin origin and enter the proof and a
 chosen password. A successful request permanently consumes the proof and creates
