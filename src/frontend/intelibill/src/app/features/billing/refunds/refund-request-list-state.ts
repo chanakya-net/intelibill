@@ -1,4 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
+import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import type { CheckoutScope } from '../checkout/checkout.models';
 import type { RefundRequestItem, RefundRequestPage } from './refund-request.models';
 
@@ -62,8 +64,8 @@ export class RefundRequestListState {
     this.acknowledged.update(existing => mergeById(existing, [item]));
   }
 
-  refresh(scope: CheckoutScope, isScopeCurrent: () => boolean): Promise<void> {
-    return this.runRead(scope, undefined, false, isScopeCurrent);
+  refresh(scope: CheckoutScope, isScopeCurrent: () => boolean, minimum = 0): Promise<void> {
+    return this.runRead(scope, undefined, false, isScopeCurrent, minimum);
   }
 
   loadMore(scope: CheckoutScope, isScopeCurrent: () => boolean): Promise<void> {
@@ -77,6 +79,7 @@ export class RefundRequestListState {
     after: string | undefined,
     append: boolean,
     isScopeCurrent: () => boolean,
+    minimum = 0,
   ): Promise<void> {
     if (!isScopeCurrent()) return;
     const read = ++this.readEpoch;
@@ -84,14 +87,23 @@ export class RefundRequestListState {
     this.loadingState.set(true);
     this.errorKeyState.set(null);
     try {
-      const page = await this.loadPage(scope, after);
+      const page = await readVisibleBillingPages(after, minimum, async cursor => {
+        const result = await this.loadPage(scope, cursor);
+        return { items: result.items, next: result.nextCursor ?? undefined };
+      }, active);
       if (!active()) return;
       this.serverItems.set(append ? mergeById(this.serverItems(), page.items) : mergeById([], page.items));
-      this.cursorState.set(page.nextCursor);
+      this.cursorState.set(page.next ?? null);
       this.loadedState.set(true);
       this.errorKeyState.set(null);
     } catch (error) {
-      if (active()) this.errorKeyState.set(this.mapError(error));
+      if (!active()) return;
+      if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
+        this.serverItems.set([]);
+        this.acknowledged.set([]);
+        this.cursorState.set(null);
+      }
+      this.errorKeyState.set(this.mapError(error));
     } finally {
       if (active()) this.loadingState.set(false);
     }

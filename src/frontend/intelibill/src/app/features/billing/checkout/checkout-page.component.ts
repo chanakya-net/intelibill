@@ -20,6 +20,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import type { PublishedPlan } from '../plans/billing-plans.service';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import { SubscriptionRenewalPreviewComponent } from '../subscriptions/subscription-renewal-preview.component';
 import { CheckoutDrafts } from './checkout-drafts';
@@ -118,6 +119,15 @@ export class CheckoutPageComponent {
       const order = this.orderParam()?.get('order');
       untracked(() => this.load(order));
     });
+    watchBillingChanges(() => this.scope()?.account, update => {
+      const quote = this.quote();
+      if (quote && update.account) {
+        void this.perform(async invocation => {
+          if (await this.review.revalidate(invocation, quote) && invocation.current()) this.confirmed.set(false);
+        }, 'unavailable', false);
+      }
+      if (!quote && !this.createDraft()) void this.perform(invocation => this.loadOptions(invocation), 'unavailable', false);
+    }, { blocked: this.busy });
   }
 
   protected onStorage(event: StorageEvent) {
@@ -275,9 +285,13 @@ export class CheckoutPageComponent {
     }
     this.plans.set(plans);
     this.candidates.set(shops);
+    if (!plans.some(plan => plan.versionId === this.planId())) this.planId.set('');
+    const eligible = new Set(shops.map(shop => shop.shopId));
+    this.selected.update(selected => new Set([...selected].filter(shop => eligible.has(shop))));
+    if (!shops.some(shop => shop.termId === this.term())) this.term.set('');
   }
 
-  private async perform(work: (invocation: Invocation) => Promise<void>, onError: Failure) {
+  private async perform(work: (invocation: Invocation) => Promise<void>, onError: Failure, clearProblem = true) {
     const scope = this.scope();
     if (!scope || this.busy()) {
       return;
@@ -285,7 +299,7 @@ export class CheckoutPageComponent {
     const generation = this.generation;
     const current = () => this.scope() === scope && this.generation === generation;
     this.busy.set(true);
-    this.problem.set(null);
+    if (clearProblem) this.problem.set(null);
     try {
       await work({ scope, current });
     } catch (error) {

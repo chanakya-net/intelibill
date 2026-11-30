@@ -24,6 +24,7 @@ import { httpLoadingInterceptor } from './core/interceptors/http-loading.interce
 import { LocalizationService } from './core/i18n/localization.service';
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from './core/i18n/language.constants';
 import { TranslocoHttpLoader } from './core/i18n/transloco-http.loader';
+import { BillingRealtime } from './features/billing/services/billing-realtime.service';
 import { ProductSignalRService } from './core/services/product-signalr.service';
 import { ProtectedCacheSafetyService } from './core/service-worker/protected-cache-safety.service';
 import { APP_WORKER_SCRIPT } from './core/service-worker/service-worker-registration';
@@ -31,6 +32,7 @@ import { OfflineSalesQueueSyncService } from './features/sales/services/offline-
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    BillingRealtime,
     provideBrowserGlobalErrorListeners(),
     provideAnimationsAsync(),
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })),

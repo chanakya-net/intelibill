@@ -10,6 +10,7 @@ import { scopedRequestContext } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { isUuid } from '../checkout/checkout.models';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import type { BillingAccount } from '../services/billing-account.models';
 import { BILLING_ACCOUNT_ENDPOINTS, BillingAccountService } from '../services/billing-account.service';
@@ -52,8 +53,11 @@ export class OrderHistoryComponent {
     return owner && isUuid(account) ? { ...owner, account } : null;
   });
   private readonly account = signal<BillingAccount | null>(null);
+  private readonly accountRead = signal(0);
+  private displayedScope: ReturnType<typeof this.scope> = null;
   protected readonly selection = signal<IbRecordChoice | null>(null);
   protected readonly loading = signal(true);
+  protected readonly refreshVersion = signal(0);
   protected readonly error = signal('');
   protected readonly accountId = computed(() => this.scope()?.account ?? '');
   protected readonly denied = computed(() => {
@@ -74,10 +78,15 @@ export class OrderHistoryComponent {
   constructor() {
     effect((cleanup) => {
       const scope = this.scope();
-      this.account.set(null);
-      this.selection.set(null);
-      this.error.set('');
-      this.loading.set(!!scope);
+      this.accountRead();
+      const changed = scope !== this.displayedScope;
+      this.displayedScope = scope;
+      if (changed) {
+        this.account.set(null);
+        this.selection.set(null);
+        this.error.set('');
+        this.loading.set(!!scope);
+      }
       if (!scope) {
         this.error.set('billing.denied');
         return;
@@ -89,18 +98,25 @@ export class OrderHistoryComponent {
           if (account) {
             this.authority.confirm(scope.userId, scope.account);
             this.account.set(account);
+            this.error.set('');
+            if (!changed) this.refreshVersion.update(version => version + 1);
           } else {
+            this.account.set(null);
+            this.selection.set(null);
             this.error.set('billing.denied');
           }
           this.loading.set(false);
         },
         error: () => {
           if (scope !== this.scope()) return;
-          this.error.set('billing.loadFailed');
+          if (changed) this.error.set('billing.loadFailed');
           this.loading.set(false);
         },
       });
       cleanup(() => request.unsubscribe());
+    });
+    watchBillingChanges(() => this.scope()?.account, ({ account }) => {
+      if (account) this.accountRead.update(version => version + 1);
     });
   }
 

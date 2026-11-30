@@ -37,6 +37,7 @@ import { SubscriptionCancellationComponent } from '../subscriptions/subscription
 import { SubscriptionCancellationWithdrawalComponent } from '../subscriptions/subscription-cancellation-withdrawal.component';
 import { EntitlementSynchronizationComponent } from './entitlement-synchronization.component';
 import { LicenseNoticeComponent } from './license-notice.component';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { StatusReadError, SubscriptionStatusService, TradingAuthorityReadError } from './subscription-status.service';
 
 type StatusView =
@@ -120,6 +121,9 @@ export class SubscriptionStatusPageComponent {
       this.accountId();
       untracked(() => this.load());
     });
+    watchBillingChanges(() => this.scope() ? this.accountId() ?? undefined : undefined, update => {
+      if (update.account) this.load(true);
+    });
     this.destroyRef.onDestroy(() => {
       this.request?.unsubscribe();
       this.authorityRequest?.unsubscribe();
@@ -139,12 +143,12 @@ export class SubscriptionStatusPageComponent {
     );
   }
 
-  protected load() {
+  protected load(keepCurrent = false) {
     this.request?.unsubscribe();
     this.authorityRequest?.unsubscribe();
     this.trading.set(null);
     const generation = ++this.generation;
-    this.view.set({ kind: 'loading' });
+    if (!keepCurrent) this.view.set({ kind: 'loading' });
     const settle = (view: StatusView) => generation === this.generation && this.view.set(view);
     const fail = (error: unknown) =>
       settle({ kind: 'failed', failure: error instanceof StatusReadError ? error.failure : 'unavailable' });

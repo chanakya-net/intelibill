@@ -1,3 +1,4 @@
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingDocumentLinksComponent } from '../documents/billing-document-links.component';
 import { PaymentConfirmationLinksComponent } from '../payments/payment-confirmation-links.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -107,6 +108,7 @@ export class CheckoutPaymentComponent {
     return state === 'intent' || state === 'pending' || (state === 'awaiting' && !payment) || draftAhead(state, payment) ||
       payment?.payment === 'PendingVerification' || (!!payment?.manualPayment && payment.payment === 'AwaitingPayment');
   });
+  protected readonly livePaymentArrival = signal(false);
   protected readonly launcher = computed(() => resolvePaymentLauncher(this.payment()?.launch ?? null));
   protected readonly razorpay = computed<RazorpayLaunch | null>(() => razorpayLaunch(this.payment()?.launch ?? null));
   private readonly scope = computed<CheckoutScope | null>(() => {
@@ -121,6 +123,16 @@ export class CheckoutPaymentComponent {
       this.quote().orderId;
       untracked(() => this.restore());
     });
+    watchBillingChanges(() => this.scope()?.account, update => {
+      if (update.account) void this.run(async invocation => {
+        const before = this.payment();
+        await this.read(invocation);
+        const after = this.payment();
+        if (invocation.current() && before?.payment !== 'Verified' && after?.payment === 'Verified') {
+          this.livePaymentArrival.set(true);
+        }
+      }, true);
+    }, { blocked: () => this.busy() || this.windowOpen() });
     const timer = window.setInterval(() => this.refresh(), REFRESH_MS);
     inject(DestroyRef).onDestroy(() => { this.generation++; window.clearInterval(timer); this.endWindowHold(); });
   }
@@ -292,6 +304,7 @@ export class CheckoutPaymentComponent {
     this.polls = this.ticks = 0;
     this.busy.set(false);
     this.payment.set(null);
+    this.livePaymentArrival.set(false);
     this.draft.set(null);
     this.problem.set(null);
     void this.run(async invocation => {
@@ -384,7 +397,12 @@ export class CheckoutPaymentComponent {
     try {
       await work({ scope, order, current });
     } catch (error) {
-      if (current() && !quiet) this.problem.set(paymentFailure(error));
+      if (current() && error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
+        this.payment.set(null);
+        this.problem.set(paymentFailure(error));
+      } else if (current() && !quiet) {
+        this.problem.set(paymentFailure(error));
+      }
     } finally {
       if (current()) this.applyDeferredStorage(scope, order);
       if (current()) this.busy.set(false);

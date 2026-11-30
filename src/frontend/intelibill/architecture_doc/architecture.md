@@ -630,6 +630,11 @@ measurements, regression evidence and remaining limitations.
   visible label recorded with it. Billing roster names belong to the selected account and a member
   edits only their own name. The auth guard keeps the two coverage share routes in the same tab
   through sign-in or enrollment. It validates the share path on save and again before navigation.
+- **Live billing reads**: active billing views share an authenticated SignalR stream for their current account.
+  The standalone catalogue can watch without choosing an account. The stream carries opaque change stamps
+  and rechecks account authority. An update or reconnection refreshes the current view through its scoped
+  API and reuses active filters and pagination. Checkout preserves accepted snapshots and open payment
+  windows. Refunds preserve unsent inputs and recalculate eligibility against the updated receipt.
 
 
 ## Shop registration directory

@@ -36,6 +36,24 @@ export class CheckoutReview {
     return true;
   }
 
+  async revalidate(invocation: Invocation, visible: Quote) {
+    const { scope, current } = invocation;
+    try {
+      const fresh = await this.api.read(scope, visible.orderId);
+      if (!current()) return false;
+      if (fresh.orderId !== visible.orderId || fresh.accountId !== scope.account) throw new Error('Invalid quote scope');
+      if (fresh.snapshotHash !== visible.snapshotHash || fresh.revision !== visible.revision ||
+          fresh.acceptance?.operationKey !== visible.acceptance?.operationKey) {
+        await this.restoreOrder(invocation, visible.orderId);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      if (current() && checkoutFailure(error) === 'denied') this.reset();
+      throw error;
+    }
+  }
+
   async create(invocation: Invocation, selection: Omit<CreateQuote, 'operationKey'>) {
     const key = crypto.randomUUID();
     const draft = await this.drafts.prepareCreate(invocation.scope, { operationKey: key, ...selection });

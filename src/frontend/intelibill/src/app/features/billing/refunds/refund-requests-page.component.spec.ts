@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -16,6 +16,7 @@ import {
   normalizeRefundReason, validateRefundPage, REFUND_STATUSES, type CreateRefundRequest, type RefundRequestItem, type RefundRequestPage,
 } from './refund-request.models';
 import { installRefundSpecGlobals, restoreRefundSpecGlobals } from './refund-request.test-utils';
+import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { RefundRequestService } from './refund-request.service';
 import { RefundRequestsPageComponent } from './refund-requests-page.component';
 
@@ -65,6 +66,7 @@ function setup(options: {
   create?: (scope: CheckoutScope, command: CreateRefundRequest) => Promise<RefundRequestItem>;
   list?: (scope: CheckoutScope, after?: string) => Promise<RefundRequestPage>;
   listConfirmations?: (scope: CheckoutScope, ord: string, after?: string) => Promise<readonly PaymentConfirmation[]>;
+  changes?: Subject<BillingInvalidation>;
 } = {}) {
   const paramMap = new BehaviorSubject(convertToParamMap({ accountId: account }));
   const queryParamMap = new BehaviorSubject(convertToParamMap(
@@ -102,6 +104,7 @@ function setup(options: {
       { provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } },
       { provide: RefundRequestService, useValue: { list, create } },
       { provide: PaymentConfirmationService, useValue: confirmations },
+      ...(options.changes ? [{ provide: BillingRealtime, useValue: { watch: () => options.changes } }] : []),
     ],
   });
 
@@ -360,4 +363,34 @@ describe('merchant refund requests page', () => {
     expect(detailOf(rendered[5])).toContain('original payment provider');
     expect(rendered[5].querySelector('[data-testid="refund-request-row-approved-amount"]')).toBeNull();
   });
+});
+
+it('refreshes the refundable amount and status while preserving an unsent refund request', async () => {
+  const changes = new Subject<BillingInvalidation>();
+  let amount = 12000;
+  const view = setup({
+    withQuery: true,
+    changes,
+    listConfirmations: async (current, selectedOrder) => [{
+      ...makeConfirmation(confirmation, current.account, selectedOrder, 12000),
+      refundableAmountPaise: amount,
+    }],
+  });
+  await view.settle();
+  const amountInput = view.page.querySelector<HTMLInputElement>('[data-testid="refund-request-amount"]')!;
+  const reasonInput = view.page.querySelector<HTMLTextAreaElement>('[data-testid="refund-request-reason"]')!;
+  typeValue(amountInput, '60.00');
+  typeValue(reasonInput, 'Unsaved reason for this refund');
+  await view.settle();
+
+  amount = 4000;
+  changes.next({ catalogue: false, account: true });
+  await view.settle();
+  await view.settle();
+
+  expect(amountInput.value).toBe('60.00');
+  expect(reasonInput.value).toBe('Unsaved reason for this refund');
+  expect(view.page.querySelector<HTMLButtonElement>('[data-testid="refund-request-submit"]')?.disabled).toBe(true);
+  expect(view.create).not.toHaveBeenCalled();
+  expect(view.list).toHaveBeenCalledTimes(2);
 });

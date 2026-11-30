@@ -102,8 +102,8 @@
       </p>
     }
     @if (status.manualPayment || status.payment === 'Verified') {
-      <app-payment-confirmation-links [account]="quote().accountId" [order]="quote().orderId" />
-      <app-billing-document-links [account]="quote().accountId" [order]="quote().orderId" />
+      <app-payment-confirmation-links [account]="quote().accountId" [order]="quote().orderId" [autoLoad]="livePaymentArrival()" />
+      <app-billing-document-links [account]="quote().accountId" [order]="quote().orderId" [autoLoad]="livePaymentArrival()" />
       @if (status.fulfilment === 'Pending') {
         @if (quote().reduction) {
           <p role="status" class="billing-banner billing-banner--info" data-testid="reduction-pending">

@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, origin, otp } from './admin-recovery-fixture';
 
 const scratch = process.env['MANUAL_PAYMENT_TEMPORARY']!;
+const merchantOrigin = process.env['MANUAL_PAYMENT_MERCHANT']!;
 const evidence = process.env['MANUAL_PAYMENT_EVIDENCE_DIR']!;
 const account = process.env['MANUAL_PAYMENT_ACCOUNT']!;
 const order = process.env['MANUAL_PAYMENT_ORDER']!;
@@ -38,7 +39,26 @@ async function preview(page: Page) {
   await page.locator('section[aria-labelledby="preview-heading"]').screenshot({ path: evidence + '/full-order-preview.png' });
 }
 
-test('Billing reauthenticates, settles one full receipt and recovers the same operation', async ({ page, context }) => {
+async function watchMerchantCheckout(payer: Page) {
+  const { merchantEmail, merchantPassword } = JSON.parse(readFileSync(scratch + '/admin.json', 'utf8'));
+  await payer.goto(merchantOrigin + '/login');
+  await payer.locator('#identifier').fill(merchantEmail);
+  await payer.locator('#password').fill(merchantPassword);
+  await payer.locator('button[type=submit]').click();
+  await expect(payer).not.toHaveURL(/\/login$/);
+  const openedHub = payer.waitForEvent('websocket', {
+    predicate: socket => new URL(socket.url()).pathname === '/hubs/billing-updates',
+  });
+  await payer.goto(`${merchantOrigin}/billing/accounts/${account}/checkout?order=${order}`);
+  await openedHub;
+  await expect(payer.getByTestId('checkout-accepted')).toBeVisible();
+  await expect(payer.getByTestId('payment-manual-confirmed')).toHaveCount(0);
+  await expect(payer.getByTestId('confirmation-download')).toHaveCount(0);
+}
+
+test('Billing reauthenticates, settles one full receipt and recovers the same operation', async ({ page, context, browser }) => {
+  const payer = await browser.newPage();
+  await watchMerchantCheckout(payer);
   await page.goto(origin + '/auth/sign-in');
   await signIn(page, 'clock-initial');
   await expect(page.getByRole('link', { name: 'Manual payments' })).toBeVisible();
@@ -67,6 +87,11 @@ test('Billing reauthenticates, settles one full receipt and recovers the same op
   await page.getByRole('button', { name: 'Retry original confirmation' }).click();
   await expect(page.getByRole('alert')).toContainText('unresolved');
   expect(committed).toBe(201);
+  await expect(payer.getByTestId('payment-manual-confirmed')).toBeVisible();
+  await expect(payer.getByTestId('confirmation-reference')).toHaveText(/^RCT-/);
+  await expect(payer.getByTestId('confirmation-download')).toBeVisible();
+  await payer.screenshot({ path: evidence + '/merchant-receipt-live.png', fullPage: true });
+  await payer.close();
   await page.unroute('**' + api);
 
   const second = await context.newPage();
@@ -101,7 +126,7 @@ test('Billing reauthenticates, settles one full receipt and recovers the same op
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: evidence + '/mobile-applied.png', fullPage: true });
   writeFileSync(evidence + '/observations.json', JSON.stringify({
-    frozenShops: 3, exactAmountPaise: amount, staleMfa: 403, committedBeforeResponseLoss: committed,
+    openMerchantCheckoutAndReceiptUpdated: true, frozenShops: 3, exactAmountPaise: amount, staleMfa: 403, committedBeforeResponseLoss: committed,
     lookup404PreservedOperation: true, samePayloadReplay: 200, money: 'Verified', originalSource: 'Manual',
     fulfilment: 'Fulfilled', accessBeforeAck: 'Applying', accessAfterAck: 'Applied',
   }, null, 2));

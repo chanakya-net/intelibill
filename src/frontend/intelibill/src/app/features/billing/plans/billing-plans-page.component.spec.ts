@@ -3,11 +3,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { billingRoutes } from '../billing.routes';
+import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { BillingPlansPageComponent } from './billing-plans-page.component';
 import { BillingPlansService, type BillingPlansPage, type PublishedPlan } from './billing-plans.service';
 
@@ -17,8 +18,12 @@ describe('published billing plans', () => {
   });
 });
 
-function render(result: BillingPlansPage | Error, query: Record<string, string> = {},
-  version = vi.fn()) {
+function mount(
+  list: (cursor: string | null) => Observable<BillingPlansPage>,
+  query: Record<string, string>,
+  version: ReturnType<typeof vi.fn>,
+  watch?: (account: string | null) => Observable<BillingInvalidation>,
+) {
   TestBed.configureTestingModule({
     imports: [TranslocoTestingModule.forRoot({
       langs: { 'en-IN': en },
@@ -29,11 +34,17 @@ function render(result: BillingPlansPage | Error, query: Record<string, string> 
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap(query)) } },
       { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
-      { provide: BillingPlansService, useValue: { list: () => result instanceof Error ? throwError(() => result) : of(result), version } },
+      { provide: BillingPlansService, useValue: { list, version } },
+      ...(watch ? [{ provide: BillingRealtime, useValue: { watch } }] : []),
     ],
   });
   const fixture = TestBed.createComponent(BillingPlansPageComponent);
   fixture.detectChanges();
+  return fixture;
+}
+
+function render(result: BillingPlansPage | Error, query: Record<string, string> = {}, version = vi.fn()) {
+  const fixture = mount(() => result instanceof Error ? throwError(() => result) : of(result), query, version);
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -95,4 +106,26 @@ it('avoids a version read for a malformed ID', () => {
   const page = render(empty, { version: 'malformed' }, version);
   expect(version).not.toHaveBeenCalled();
   expect(page.querySelector('[role="alert"]')?.textContent).toContain('Plan version not found');
+});
+
+it('replaces the visible plan when an operator publishes a successor while catalogue is open', async () => {
+  const changes = new Subject<BillingInvalidation>();
+  const watch = vi.fn(() => changes);
+  const list = vi.fn()
+    .mockReturnValueOnce(of({ items: [offer], nextCursor: null }))
+    .mockReturnValueOnce(of({ items: [{ ...offer, name: 'Published successor', versionNumber: 2 }], nextCursor: null }));
+  const fixture = mount(list, {}, vi.fn(), watch);
+  const page = fixture.nativeElement as HTMLElement;
+  expect(watch).toHaveBeenCalledExactlyOnceWith(null);
+  expect(page.textContent).toContain('Local offer');
+
+  changes.next({ catalogue: true, account: false });
+  await fixture.whenStable();
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(page.textContent).toContain('Published successor');
+  expect(page.textContent).not.toContain('Local offer');
 });

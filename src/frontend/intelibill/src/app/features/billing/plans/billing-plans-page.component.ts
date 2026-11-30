@@ -12,8 +12,10 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
-import { catchError, distinctUntilChanged, finalize, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, finalize, firstValueFrom, from, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { watchBillingChanges } from '../services/billing-realtime.service';
+import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { BillingPlansService, type PublishedPlan, type PublishedPlanVersion } from './billing-plans.service';
 
 type VersionSelection =
@@ -49,6 +51,7 @@ export class BillingPlansPageComponent {
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly transloco = inject(TranslocoService);
 
+  private readonly versionRefresh = new Subject<false>();
   protected readonly plans = signal<readonly PublishedPlan[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -56,14 +59,22 @@ export class BillingPlansPageComponent {
 
   protected readonly selection = toSignal(
     this.route.queryParamMap.pipe(
-      map((params) => params.get('version')),
+      map(params => params.get('version')),
       distinctUntilChanged(),
-      switchMap((versionId) => this.select(versionId)),
+      switchMap(versionId => this.versionRefresh.pipe(
+        startWith(true),
+        switchMap(showLoading => this.select(versionId, showLoading)),
+      )),
     ),
     { initialValue: { status: 'catalogue' } as VersionSelection },
   );
 
   constructor() {
+    watchBillingChanges(() => null, ({ catalogue }) => {
+      if (!catalogue) return;
+      if (this.selection().status === 'catalogue') this.load(null, this.plans().length);
+      else this.versionRefresh.next(false);
+    }, { blocked: this.loading });
     this.shortcuts.registerMany(
       [
         {
@@ -80,7 +91,7 @@ export class BillingPlansPageComponent {
     );
   }
 
-  private select(versionId: string | null) {
+  private select(versionId: string | null, showLoading: boolean) {
     if (versionId === null) {
       this.load(null);
       return of<VersionSelection>({ status: 'catalogue' });
@@ -88,34 +99,36 @@ export class BillingPlansPageComponent {
     if (!versionIdPattern.test(versionId)) {
       return of<VersionSelection>({ status: 'missing' });
     }
-    return this.api.version(versionId).pipe(
-      map((version): VersionSelection => ({ status: 'ready', version })),
-      startWith<VersionSelection>({ status: 'loading' }),
+    const version = this.api.version(versionId).pipe(
+      map((terms): VersionSelection => ({ status: 'ready', version: terms })),
       catchError((error: HttpErrorResponse) =>
         of<VersionSelection>({ status: error.status === 404 ? 'missing' : 'unavailable' }),
       ),
     );
+    return showLoading ? version.pipe(startWith<VersionSelection>({ status: 'loading' })) : version;
   }
 
-  protected load(after: string | null) {
-    if (this.loading()) {
-      return;
-    }
+  protected load(after: string | null, minimum = 0) {
+    if (this.loading()) return;
     this.loading.set(true);
     this.unavailable.set(false);
-    this.api
-      .list(after)
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.loading.set(false)),
-      )
-      .subscribe({
-        next: (page) => {
-          this.plans.update((current) => (after ? [...current, ...page.items] : page.items));
-          this.nextCursor.set(page.nextCursor);
-        },
-        error: () => this.unavailable.set(true),
-      });
+    const read = (cursor: string | null) => this.api.list(cursor).pipe(
+      map(page => ({ items: page.items, next: page.nextCursor })),
+      takeUntilDestroyed(this.destroy),
+    );
+    const pages = minimum
+      ? from(readVisibleBillingPages(after, minimum, cursor => firstValueFrom(read(cursor)), () => !this.destroy.destroyed))
+      : read(after);
+    pages.pipe(
+      takeUntilDestroyed(this.destroy),
+      finalize(() => this.loading.set(false)),
+    ).subscribe({
+      next: page => {
+        this.plans.update(current => after ? [...current, ...page.items] : page.items);
+        this.nextCursor.set(page.next);
+      },
+      error: () => this.unavailable.set(true),
+    });
   }
 
   protected rupees(paise: number | null) {

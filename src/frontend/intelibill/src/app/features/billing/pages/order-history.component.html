@@ -14,10 +14,13 @@
     <section class="ib-panel" [attr.aria-label]="'billing.orders.heading' | transloco">
       <ib-record-picker
         [scope]="pickerScope()"
+        [refreshVersion]="refreshVersion()"
+        [resolveValue]="true"
         [labels]="labels()"
         [load]="load"
         [value]="selection()?.id ?? ''"
         (picked)="selection.set($event)"
+        (resolved)="selection.set($event)"
       />
       @if (selection(); as order) {
         <div class="billing-actions">

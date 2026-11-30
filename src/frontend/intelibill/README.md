@@ -6,6 +6,7 @@ In Billing, open an account's **Orders and payments** to find quotes and orders 
 and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
 refund requests. Shop and billing account owners can share a coverage link from their authorized
 page. The requester can sign in from the link, select a billing account and continue to the consent workflow.
+Open billing screens update after catalogue publication, payment confirmation and other account changes.
 
 ## Stack
 

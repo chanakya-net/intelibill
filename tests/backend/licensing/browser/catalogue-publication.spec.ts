@@ -31,7 +31,17 @@ test('publishes a local plan after preview and preserves its immutable version a
     const admin = await adminContext.newPage();
     const shop = await merchantContext.newPage();
     await signInMerchant(shop);
+    const openedHub = shop.waitForEvent('websocket', {
+      predicate: socket => new URL(socket.url()).pathname === '/hubs/billing-updates',
+    });
     expect(await openPlans(shop)).toEqual([]);
+    await openedHub;
+    let latestOffers: Awaited<ReturnType<typeof openPlans>> = [];
+    shop.on('response', async response => {
+      if (new URL(response.url()).pathname === '/api/billing/plans' && response.ok()) {
+        latestOffers = (await response.json()).items;
+      }
+    });
     await expect(shop.getByText('No plans are available for new purchase.')).toBeVisible();
 
     await enableCatalogue(admin, await signIn(admin, await createOwner(admin)));
@@ -45,16 +55,15 @@ test('publishes a local plan after preview and preserves its immutable version a
       'customer-local-1', 'refund-local-1', 'fixture-accounting', 'Asia/Kolkata']) {
       await expect(preview).toContainText(term);
     }
-    expect(await openPlans(shop)).toEqual([]);
+    await expect(shop.getByTestId('published-plan')).toHaveCount(0);
     await admin.getByRole('region', { name: 'Publish catalogue version' }).screenshot({ path: join(evidence, 'admin-preview.png') });
     await confirm(admin);
-    const [first] = await openPlans(shop);
-    expect(first).toMatchObject({ versionNumber: 1, annualPricePaise: 1499000, membersPerShop: 5,
-      developmentFixture: true, paymentConfirmationIsTaxInvoice: false });
     const card = shop.getByTestId('published-plan');
     await expect(card).toHaveCount(1);
     await expect(card).toContainText('Development fixture');
     await expect(card).toContainText('₹14,990.00');
+    await expect.poll(() => latestOffers).toMatchObject([{ versionNumber: 1, annualPricePaise: 1499000, membersPerShop: 5,
+      developmentFixture: true, paymentConfirmationIsTaxInvoice: false }]);
     await shop.screenshot({ path: join(evidence, 'merchant-v1-mobile.png'), fullPage: true });
     const original = (await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1)!;
     await admin.getByRole('button', { name: 'Close publication' }).click();
@@ -77,11 +86,9 @@ test('publishes a local plan after preview and preserves its immutable version a
     await expect(await prepare(admin, 'plan')).toContainText('₹17,990.00');
     await dropConfirmationAfterCommit(admin);
 
-    const offers = await openPlans(shop);
-    expect(offers).toHaveLength(1);
-    expect(offers[0]).toMatchObject({ versionNumber: 2, annualPricePaise: 1799000, membersPerShop: 7,
-      developmentFixture: true, paymentConfirmationIsTaxInvoice: false });
     await expect(card).toContainText('₹17,990.00');
+    await expect.poll(() => latestOffers).toMatchObject([{ versionNumber: 2, annualPricePaise: 1799000, membersPerShop: 7,
+      developmentFixture: true, paymentConfirmationIsTaxInvoice: false }]);
     await shop.screenshot({ path: join(evidence, 'merchant-v2-mobile.png'), fullPage: true });
     const archived = (await history(admin)).find(row => row.versionId === original.versionId)!;
     expect(archived.status).toBe('retired');
@@ -96,6 +103,7 @@ test('publishes a local plan after preview and preserves its immutable version a
       environment: 'Development fixture on loopback, shipping admin and merchant web applications',
       deniedPlatformOwner: 403,
       offersBeforePlanConfirmation: 0,
+      liveCatalogueUpdatedWithoutNavigation: true,
       preview: 'INR 1499.00 monthly, 14990.00 annual; three shop slots and five members; pinned trial and policy references',
       version1: { annualPricePaise: 1499000, membersPerShop: 5, fixture: true },
       version2: { annualPricePaise: 1799000, membersPerShop: 7, fixture: true },

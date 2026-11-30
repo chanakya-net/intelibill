@@ -1,3 +1,5 @@
+import { watchBillingChanges } from '../services/billing-realtime.service';
+import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { problemCode } from '@intelibill/api';
@@ -47,6 +49,7 @@ async function isAccountAccessDenied(error: unknown): Promise<boolean> {
 export class BillingDocumentLinksComponent {
   readonly account = input.required<string>();
   readonly order = input.required<string>();
+  readonly autoLoad = input(false);
 
   private readonly context = inject(ShopContextService);
   private readonly api = inject(BillingDocumentService);
@@ -107,11 +110,20 @@ export class BillingDocumentLinksComponent {
         }
       }
     });
+    watchBillingChanges(() => this.scope()?.account, ({ account }) => {
+      if (account) this.load(this.rows().length);
+    }, { blocked: this.busy, loadOnMount: this.autoLoad });
   }
 
-  protected load() {
+  protected load(minimum = 0) {
     void this.run(async (scope, current) => {
-      const documents = await this.api.list(scope, scope.order);
+      const documents = minimum
+        ? (await readVisibleBillingPages<BillingDocument, number | undefined>(undefined, minimum, async before => {
+          const items = await this.api.list(scope, scope.order, before);
+          const oldest = items.at(-1)?.version ?? 1;
+          return { items, next: oldest > 1 ? oldest : undefined };
+        }, current)).items
+        : await this.api.list(scope, scope.order);
       if (!current()) {
         return;
       }

@@ -1,3 +1,5 @@
+import { watchBillingChanges } from '../services/billing-realtime.service';
+import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -71,6 +73,7 @@ async function readProblemCode(error: HttpErrorResponse): Promise<string | null>
 export class PaymentConfirmationLinksComponent {
   readonly account = input.required<string>();
   readonly order = input.required<string>();
+  readonly autoLoad = input(false);
   private readonly context = inject(ShopContextService);
   private readonly api = inject(PaymentConfirmationService);
   private readonly blobs = inject(BlobDownloadService);
@@ -143,13 +146,22 @@ export class PaymentConfirmationLinksComponent {
         }
       }
     });
+    watchBillingChanges(() => this.scope()?.account, ({ account }) => {
+      if (account) this.load(false, undefined, this.rows().length);
+    }, { blocked: this.busy, loadOnMount: this.autoLoad });
   }
 
-  protected load(more = false, trigger?: HTMLElement) {
+  protected load(more = false, trigger?: HTMLElement, minimum = 0) {
     void this.run('listError', trigger, async (scope, current) => {
       const prior = more ? this.rows() : [];
       this.status.set({ kind: 'loading' });
-      const rows = await this.api.list(scope, scope.order, prior.at(-1)?.confirmationId);
+      const cursor = prior.at(-1)?.confirmationId;
+      const rows = minimum > CONFIRMATION_PAGE_SIZE
+        ? (await readVisibleBillingPages(cursor, minimum, async after => {
+          const items = await this.api.list(scope, scope.order, after);
+          return { items, next: items.length === CONFIRMATION_PAGE_SIZE ? items.at(-1)?.confirmationId : undefined };
+        }, current)).items
+        : await this.api.list(scope, scope.order, cursor);
       if (!current()) {
         return;
       }
@@ -159,7 +171,7 @@ export class PaymentConfirmationLinksComponent {
         throw new Error('Repeated confirmation page');
       }
       this.rows.set(combined);
-      this.hasMore.set(rows.length === CONFIRMATION_PAGE_SIZE);
+      this.hasMore.set(rows.length > 0 && rows.length % CONFIRMATION_PAGE_SIZE === 0);
       this.status.set({ kind: 'shown', count: combined.length });
       return more && rows.length ? prior.length : undefined;
     });
