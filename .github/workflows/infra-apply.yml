@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.12.5
+          tofu_version_file: .tofu/.opentofu-version
           tofu_wrapper: false
       - name: Azure login with read-only plan identity
         uses: azure/login@eec3c95657c1536435858eda1f3ff5437fee8474 # v2.3.0
@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.12.5
+          tofu_version_file: .tofu/.opentofu-version
           tofu_wrapper: false
       - name: Azure login with infrastructure identity
         uses: azure/login@eec3c95657c1536435858eda1f3ff5437fee8474 # v2.3.0

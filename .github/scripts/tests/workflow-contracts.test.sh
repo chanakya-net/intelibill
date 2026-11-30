@@ -47,6 +47,19 @@ apply = load_workflow(workflow_dir, "infra-apply.yml")
 deploy = load_workflow(workflow_dir, "deploy.yml")
 oidc_smoke = load_workflow(workflow_dir, "oidc-smoke-test.yml")
 
+tofu_version_path = ".tofu/.opentofu-version"
+assert(File.read(File.join(root, tofu_version_path)).strip.match?(/\A\d+\.\d+\.\d+\z/),
+       "Dev must pin a specific OpenTofu release")
+assert(triggers(plan).dig("pull_request", "paths").include?(tofu_version_path),
+       "Changing the OpenTofu pin must trigger the PR plan")
+[plan, apply].each do |workflow|
+  setup_steps = workflow.fetch("jobs").values.flat_map { |job| Array(job["steps"]) }.select do |step|
+    step.fetch("uses", "").start_with?("opentofu/setup-opentofu@")
+  end
+  assert(!setup_steps.empty? && setup_steps.all? { |step| step.dig("with", "tofu_version_file") == tofu_version_path },
+         "Dev plans and applies must install the same pinned OpenTofu version")
+end
+
 %w[
   backend-pr-ci.yml
   backend-main-ci.yml

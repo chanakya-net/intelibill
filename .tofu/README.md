@@ -5,6 +5,9 @@ OpenTofu manages it in one Azure resource group. PostgreSQL targets India
 South Central (Hyderabad) through `postgres_location`. The resource group
 and the other workloads target Central India.
 
+Use the OpenTofu version recorded in [`.opentofu-version`](.opentofu-version)
+for Dev. GitHub Actions uses the same pin for plans and applies.
+
 | Path | Purpose |
 |---|---|
 | `bootstrap/` | Resource group, state account, state containers, GitHub identities and custom roles |
