@@ -23,6 +23,12 @@ function refused(error: unknown): boolean {
   return code === 401 || code === 403;
 }
 
+function authorityEnded(error: unknown): boolean {
+  return error instanceof Error && ['Billing.AccessDenied', 'Billing.SessionInvalid'].some(
+    code => error.message === code || error.message.endsWith(`HubException: ${code}`),
+  );
+}
+
 function sameSession(a: AuthResult | null, b: AuthResult | null): boolean {
   return a?.user.id === b?.user.id && a?.sessionId === b?.sessionId && a?.accessToken === b?.accessToken;
 }
@@ -69,11 +75,17 @@ export class BillingRealtime {
         stream?.dispose();
         if (!current()) return;
         let previous: BillingStamp | undefined;
-        const ended = () => {
-          if (run === generation && current() && connection.state === HubConnectionState.Connected) {
-            subscriber.next({ catalogue: false, account: account !== null });
-            subscriber.complete();
-          }
+        const ended = (error?: Error) => {
+          // SignalR reports a broken stream before switching the socket into its reconnect state.
+          queueMicrotask(() => {
+            if (run !== generation || !current()) return;
+            if (authorityEnded(error)) {
+              subscriber.next({ catalogue: false, account: account !== null });
+              subscriber.complete();
+              return;
+            }
+            if (connection.state === HubConnectionState.Connected) subscriber.error(error);
+          });
         };
         stream = connection.stream<BillingStamp>('WatchBilling', account).subscribe({
           next: stamp => {
