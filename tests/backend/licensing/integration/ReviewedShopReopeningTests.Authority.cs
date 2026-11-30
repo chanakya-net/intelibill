@@ -35,6 +35,13 @@ public sealed partial class ReviewedShopReopeningTests
             else Assert.Equal("Reopening.ConsentRequired", await CatalogueAdminFixture.CodeAsync(replay));
         }
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closure_reopenings"));
+        if (!committed)
+        {
+            var fresh = await CommandAsync(await PreviewAsync(admin, route), owner);
+            Assert.NotEqual(command.OwnerConsentReference, fresh.OwnerConsentReference);
+            using var created = await ComplimentaryGrantFixture.PostAsync(admin, route, fresh);
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        }
     }
 
     [Fact]
