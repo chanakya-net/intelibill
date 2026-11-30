@@ -140,11 +140,12 @@
                         (click)="onSelectShop(shop.shopId)"
                       >
                         <span class="shop-menu-item-label">
-                          {{ shop.shopName }}{{
-                            !isShopDataRestricted() && shopDetailsById()[shop.shopId]?.pincode?.trim()
-                              ? ' - ' + shopDetailsById()[shop.shopId]?.pincode?.trim()
-                              : ''
-                          }}
+                          {{ shop.shopName }}
+                          @if (shop.city) { · {{ shop.city }} }
+                          @if (shop.shopReference) { · {{ shop.shopReference }} }
+                          @if (shop.registrationStatus) {
+                            <small>{{ ('shopRegistration.' + shop.registrationStatus) | transloco }}</small>
+                          }
                         </span>
                         @if (shop.shopId === activeShopId()) {
                           <span class="shop-menu-item-status">{{ 'shell.active' | transloco }}</span>

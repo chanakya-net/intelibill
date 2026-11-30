@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "पंजीकरण लंबित",
+    "Acknowledged": "पंजीकरण की पुष्टि हुई"
+  },
   "apiErrors": {
     "validationFailed": "चिह्नित फ़ील्ड जाँचें और फिर प्रयास करें।",
     "invalidRequest": "अनुरोध जाँचें और फिर प्रयास करें।",

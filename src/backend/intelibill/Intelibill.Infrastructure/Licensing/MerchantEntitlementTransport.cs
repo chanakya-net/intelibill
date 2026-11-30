@@ -34,17 +34,20 @@ public sealed class MerchantEntitlementTransport(IOptionsMonitor<EntitlementTran
     public Task<string?> SignNoticeRecipientAuthorityAsync(byte[] body, CancellationToken ct) =>
         SignAsync(LicenseNoticesV1.RecipientAuthorityPath, body, ct);
 
-    internal async Task<string?> SignAsync(string path, byte[] body, CancellationToken ct)
+    internal Task<string?> SignAsync(string path, byte[] body, CancellationToken ct) =>
+        SignAsync(SignedServiceAssertion.MerchantEvents, path, body, ct);
+
+    internal async Task<string?> SignAsync(ServiceAssertionPurpose purpose, string path, byte[] body, CancellationToken ct)
     {
         var settings = options.CurrentValue;
         if (settings.KeyVaultKeyId is null)
-            return await settings.TrySignLocalAsync(SignedServiceAssertion.MerchantEvents, path, body, clock, Local, OtherKeys, ct);
+            return await settings.TrySignLocalAsync(purpose, path, body, clock, Local, OtherKeys, ct);
 
         if (OtherPurposes.Any(purpose => SameVaultKey(settings.KeyVaultKeyId, configuration[$"{purpose}:KeyVaultKeyId"])))
             return null;
         var keys = services.GetRequiredKeyedService<IMerchantBillingSigningKeys>(EntitlementSnapshotsV1.Section);
         using var key = await keys.ResolveAsync(ct);
-        return key is null ? null : await SignedServiceAssertion.SignAsync(SignedServiceAssertion.MerchantEvents,
+        return key is null ? null : await SignedServiceAssertion.SignAsync(purpose,
             key.Id, path, body, clock, key.SignAsync, ct);
     }
 

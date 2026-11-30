@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "ನೋಂದಣಿ ಬಾಕಿ ಇದೆ",
+    "Acknowledged": "ನೋಂದಣಿ ದೃಢಪಟ್ಟಿದೆ"
+  },
   "apiErrors": {
     "validationFailed": "ಗುರುತಿಸಿದ ಕ್ಷೇತ್ರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "invalidRequest": "ವಿನಂತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",

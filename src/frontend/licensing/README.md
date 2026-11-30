@@ -109,3 +109,7 @@ is healthy.
 - [Licensing backend](../../backend/licensing/architecture_doc/architecture.md)
 - [Merchant web app](../intelibill/architecture_doc/architecture.md)
 - [Licensing stack rollout and compose notes](../../../docs/licensing-rollout.md)
+
+## Shop registration directory
+
+Operators with the **Registered shops reader** grant can select a shop by name, city and reference at `/registered-shops`. The picker accepts an empty search and paginates longer lists.

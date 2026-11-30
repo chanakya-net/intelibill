@@ -6,6 +6,7 @@ public static class AdminCapabilityNames
 {
     private static readonly (AdminCapability Grant, string Name)[] Known =
     [
+        (AdminCapability.ShopRegistrationsRead, "shop-registrations.read"),
         (AdminCapability.Support, "support"),
         (AdminCapability.Billing, "billing"),
         (AdminCapability.LicensingManager, "licensing-manager"),

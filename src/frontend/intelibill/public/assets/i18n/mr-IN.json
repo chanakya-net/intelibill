@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "नोंदणी प्रलंबित",
+    "Acknowledged": "नोंदणीची पुष्टी झाली"
+  },
   "apiErrors": {
     "validationFailed": "चिन्हांकित फील्ड तपासा आणि पुन्हा प्रयत्न करा.",
     "invalidRequest": "विनंती तपासा आणि पुन्हा प्रयत्न करा.",

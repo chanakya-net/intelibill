@@ -75,6 +75,9 @@ export interface AuthUser {
 }
 
 export interface UserShop {
+  readonly city?: string | null;
+  readonly shopReference?: string | null;
+  readonly registrationStatus?: 'Pending' | 'Acknowledged' | null;
   readonly shopId: string;
   readonly shopName: string;
   readonly role: string;

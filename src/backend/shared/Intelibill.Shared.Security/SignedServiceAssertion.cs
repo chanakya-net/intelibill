@@ -19,6 +19,9 @@ public static class SignedServiceAssertion
     public static ServiceAssertionPurpose MerchantEvents { get; } =
         new("intelibill-entitlement-merchant-event+jwt", "intelibill-merchant-entitlements", "intelibill-licensing-entitlements");
 
+    public static ServiceAssertionPurpose ShopRegistrations { get; } =
+        new("intelibill-shop-registration+jwt", "intelibill-merchant-registration", "intelibill-licensing-registration");
+
     private const int LifetimeSeconds = 60;
     public const int TokenLimit = 4096;
 

@@ -391,3 +391,7 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 | [licensing-synchronization-status](../../../../docs/licensing-synchronization-status.md) | Synchronization status |
 | [licensing-scheduled-cancellation](../../../../docs/licensing-scheduled-cancellation.md) | Scheduled cancellation |
 | [licensing-cancellation-withdrawal](../../../../docs/licensing-cancellation-withdrawal.md) | Cancellation withdrawal |
+
+## Shop registration directory
+
+The private registered-shop receiver verifies the merchant registration purpose, canonical path and exact request digest. A transaction serializes each event, shop and reference, retains the receipt, and applies the newest full snapshot. Event or revision conflicts are quarantined. Registration readers require an explicit grant and a live provider session at lookup time. Other workflows can read labels only for their own eligible shops. Discovery creates no affiliation, consent, trial or paid access.

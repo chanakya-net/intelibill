@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "பதிவு செய்யப்பட்ட கடைகள்",
+    "denied": "கடைப் பதிவுகளைப் பார்க்க அனுமதி தேவை."
+  },
   "notifications": {
     "email": {
       "reason": "காரணம்",

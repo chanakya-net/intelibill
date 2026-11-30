@@ -1,0 +1,106 @@
+using System.Net;
+using System.Text.Json;
+using Intelibill.Application.Common.Licensing;
+using Intelibill.Infrastructure.Data;
+using Intelibill.Shared.Contracts.V1;
+using Intelibill.Shared.Security;
+using Intelibill.Shared.Web.Delivery;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Intelibill.Infrastructure.Licensing;
+
+[LicenceAction(LicenceAction.InternalService)]
+public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, MerchantEntitlementTransport transport,
+    IHttpClientFactory clients, [FromKeyedServices(LeasedHttpDeliveryPump.LeaseClockKey)] TimeProvider clock,
+    ILogger<ShopRegistrationDelivery> logger)
+{
+    public async Task<bool> DeliverOneAsync(CancellationToken ct)
+    {
+        if (transport.Origin is not { } origin) return false;
+        var lease = Guid.NewGuid();
+        var message = await ClaimAsync(lease, ct);
+        if (message is null) return false;
+        var state = message.Attempts >= 12 ? "NeedsReview" : await SendAsync(origin, message, ct);
+        await FinishAsync(message, lease, state, ct);
+        return true;
+    }
+
+    private async Task<Message?> ClaimAsync(Guid lease, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await SetWorkerAsync(ct);
+        var now = clock.GetUtcNow();
+        var due = await db.Database.SqlQuery<Message>($"""
+            SELECT event_id, shop_id, revision, payload, digest, attempts, created_at FROM public.shop_registration_outbox
+            WHERE state = 'Pending' AND due_at <= {now}
+            ORDER BY due_at, event_id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """).ToListAsync(ct);
+        if (due.SingleOrDefault() is not { } row) return null;
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE public.shop_registration_outbox SET lease = {lease}, due_at = {now.AddSeconds(30)},
+                attempts = {Math.Min(12, row.Attempts + 1)} WHERE event_id = {row.EventId}
+            """, ct);
+        await transaction.CommitAsync(ct);
+        return row;
+    }
+
+    private async Task<string> SendAsync(Uri origin, Message message, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            const string path = ShopRegistrationV1.Path;
+            var proof = await transport.SignAsync(SignedServiceAssertion.ShopRegistrations, path, message.Payload, timeout.Token);
+            if (proof is null) return "Pending";
+            using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
+            using var response = await LeasedHttpDeliveryPump.PostAsync(client, origin, path, message.Payload, proof, timeout.Token);
+            if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.BadRequest) return "NeedsReview";
+            if (response.StatusCode != HttpStatusCode.OK) return "Pending";
+            if (response.Content.Headers.ContentLength > 1024) return "Pending";
+            using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+            var bytes = new byte[1025];
+            var count = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, timeout.Token);
+            if (count is 0 or > 1024) return "Pending";
+            var ack = JsonSerializer.Deserialize<ShopRegistrationReceiptV1>(bytes.AsSpan(0, count), EntitlementSnapshotsV1.Json);
+            return ack == new ShopRegistrationReceiptV1(message.EventId, message.ShopId, message.Revision, message.Digest)
+                ? "Delivered" : "Pending";
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException or JsonException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return "Pending";
+        }
+    }
+
+    private async Task FinishAsync(Message message, Guid lease, string state, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await SetWorkerAsync(ct);
+        var now = clock.GetUtcNow();
+        var retry = now.AddSeconds(Math.Min(300, 2 << Math.Min(message.Attempts, 8)));
+        var changed = await db.Database.ExecuteSqlAsync($"""
+            UPDATE public.shop_registration_outbox SET state = {state}, lease = NULL, due_at = {retry}
+            WHERE event_id = {message.EventId} AND lease = {lease} AND due_at > {now}
+            """, ct);
+        if (changed == 1 && state == "Delivered")
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE public.shop_registrations SET ack_revision = greatest(ack_revision, {message.Revision})
+                WHERE shop_id = {message.ShopId}
+                """, ct);
+        await transaction.CommitAsync(ct);
+        if (changed == 1 && (state == "NeedsReview" || state == "Pending" && now - message.CreatedAt >= TimeSpan.FromMinutes(1)))
+            LogLag(logger, state, message.Attempts + 1);
+    }
+
+    private Task<int> SetWorkerAsync(CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("SELECT set_config('app.registration_worker','on',true)", ct);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Shop registration delivery delayed ({State}, attempt {Attempt}).")]
+    private static partial void LogLag(ILogger logger, string state, int attempt);
+
+    private sealed record Message(Guid EventId, Guid ShopId, long Revision, byte[] Payload, string Digest,
+        int Attempts, DateTimeOffset CreatedAt);
+}

@@ -13,7 +13,7 @@ public class GetMyShopsQueryHandlerTests
 
     public GetMyShopsQueryHandlerTests()
     {
-        _handler = new GetMyShopsQueryHandler(_userRepository);
+        _handler = new GetMyShopsQueryHandler(_userRepository, Substitute.For<IShopRepository>());
     }
 
     [Fact]

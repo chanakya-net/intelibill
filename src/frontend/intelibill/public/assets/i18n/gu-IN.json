@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "નોંધણી બાકી છે",
+    "Acknowledged": "નોંધણીની પુષ્ટિ થઈ"
+  },
   "apiErrors": {
     "validationFailed": "ચિહ્નિત ફીલ્ડ તપાસો અને ફરી પ્રયાસ કરો.",
     "invalidRequest": "વિનંતી તપાસો અને ફરી પ્રયાસ કરો.",

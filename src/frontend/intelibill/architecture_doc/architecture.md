@@ -621,3 +621,7 @@ measurements, regression evidence and remaining limitations.
   panels (`PaymentConfirmationLinksComponent`, `BillingDocumentLinksComponent`) share
   `BillingAccountAuthority` so an account-wide `403` clears private rows and fences late responses across
   both panels.
+
+## Shop registration directory
+
+The shop switcher refreshes `GET /api/shops/me` on open. Shop choices carry their canonical ID, city and stable reference. An Owner also sees the source-side Pending or Acknowledged state for the current registration revision.

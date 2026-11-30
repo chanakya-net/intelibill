@@ -74,3 +74,7 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - [Architecture](architecture_doc/architecture.md): tenancy, auth and sessions, rate limiting, safe errors, financial operations, stock and purchase receipts, returns, credit, posting periods, offline reconciliation, tills, expiry, test structure, migration baselines.
 - [Patterns](architecture_doc/patterns.md): implementation patterns with canonical file references.
 - Rollout, setup and operations notes that span projects are in the repo-root [`docs/`](../../../docs).
+
+## Shop registration directory
+
+The shop create and setup handlers queue name and city snapshots for Licensing. The owner can read delivery status in My Shops. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).

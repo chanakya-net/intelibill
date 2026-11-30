@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "രജിസ്റ്റർ ചെയ്ത കടകൾ",
+    "denied": "കടകളുടെ രജിസ്ട്രേഷൻ കാണാൻ അനുമതി വേണം."
+  },
   "notifications": {
     "email": {
       "reason": "കാരണം",

@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "Pending registration",
+    "Acknowledged": "Registration acknowledged"
+  },
   "apiErrors": {
     "validationFailed": "Check the highlighted fields and try again.",
     "invalidRequest": "Check the request and try again.",

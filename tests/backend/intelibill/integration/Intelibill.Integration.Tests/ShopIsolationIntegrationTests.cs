@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Intelibill.Infrastructure.Data;
@@ -42,7 +43,8 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task GetMyShops_WhenUserMissing_ReturnsUserNotFoundError()
     {
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(null));
+        using var scope = _factory.Services.CreateScope();
+        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(null), scope.ServiceProvider.GetRequiredService<IShopRepository>());
 
         var result = await handler.HandleAsync(new GetMyShopsQuery(Guid.NewGuid()), CancellationToken.None);
 
@@ -67,7 +69,8 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
         secondShop.AddMembership(secondMembership);
         user.AddShopMembership(secondMembership);
 
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(user));
+        using var scope = _factory.Services.CreateScope();
+        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(user), scope.ServiceProvider.GetRequiredService<IShopRepository>());
         var result = await handler.HandleAsync(new GetMyShopsQuery(user.Id), CancellationToken.None);
 
         Assert.False(result.IsError);

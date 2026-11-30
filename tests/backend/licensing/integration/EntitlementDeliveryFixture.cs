@@ -83,11 +83,19 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
         if (!liveDelivery)
         {
             services.Remove(worker);
+            DisableRegistrationWorker(services);
             services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, transport.LeaseClock);
         }
         services.AddHttpClient(LeasedHttpDeliveryPump.ClientName)
             .ConfigurePrimaryHttpMessageHandler(() => transport.Bridge(licensing));
         services.AddSingleton<IStartupFilter>(traffic);
+    }
+
+    internal static void DisableRegistrationWorker(IServiceCollection services)
+    {
+        var worker = services.SingleOrDefault(s => s.ServiceType == typeof(IHostedService) &&
+            s.ImplementationType?.Name == "ShopRegistrationWorker");
+        if (worker is not null) services.Remove(worker);
     }
 
     internal static async Task<Guid> LinkAsync(Guid account, Merchant payer, Merchant owner, Guid? term = null)

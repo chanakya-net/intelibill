@@ -89,6 +89,7 @@ public sealed class Program
         app.UseMiddleware<AdminRequestBoundary>();
         app.MapCustomerBilling();
         app.MapEntitlementIntegration();
+        app.MapShopRegistrations();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapBootstrap();

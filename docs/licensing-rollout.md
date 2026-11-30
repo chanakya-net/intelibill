@@ -657,3 +657,56 @@ Review `Uncertain` outcomes as unresolved. A process can stop after remote accep
 In a local fixture, queue a paid reminder, renew through
 the simulator and drain the worker. Billing can refresh the account preview to see the recorded agreement-change reason.
 Mailpit should contain the unaffected control reminder and zero messages for the superseded delivery.
+
+## Shop registration directory
+
+Apply merchant migration `20261130120000_ShopRegistrationDirectory` and licensing migration
+`20261130120000_RegisteredShopDirectory` through the respective migrators. The directory starts empty.
+The merchant commits a new shop and its first snapshot together. Creating a user alone queues nothing.
+Existing affiliation, trial, consent and entitlement workflows run independently.
+
+Start the local full Compose stack with `scripts/dev/start-registration-stack.sh`. This wraps the existing
+Compose file with HTTPS on the private licensing service address. It provisions a local CA, server certificate
+and merchant signing key in the ignored, user-private `.env.registration/` directory on first use. The
+same script accepts Compose arguments, for example `scripts/dev/start-registration-stack.sh config -q`.
+Retain those files across restarts. Renew the local credentials before the one-year certificate expiry.
+For deployed environments use the merchant-to-licensing peer origin and Key Vault signing setup in
+[Entitlement delivery](licensing-entitlement-delivery.md). The registration message has a dedicated JWT
+purpose and a signed path and body digest. Keep the private receiver off public web ingress.
+
+In the provider console, a Platform Owner assigns **Registered shops reader** through **Admin Access**.
+The operator signs in after the grant changes and opens **Registered shops**. Opening the picker lists the
+first 25 rows ordered by shop name and ID. A name prefix or an exact shop reference narrows the choices.
+The merchant owner can reopen the shop switcher to see whether Licensing acknowledged the latest name and city.
+
+### Diagnose and replay a retained registration
+
+A delayed worker logs `Shop registration delivery delayed` when a retry is at least a minute behind or a
+delivery reaches `NeedsReview`. Alert on that event and monitor the queue even if the worker is disabled.
+Run the following read as the merchant database operator. An empty result means no outstanding registrations.
+
+```sql
+BEGIN;
+SELECT set_config('app.registration_worker', 'on', true);
+SELECT state, count(*) AS events, min(created_at) AS oldest
+FROM public.shop_registration_outbox
+WHERE state <> 'Delivered'
+GROUP BY state;
+COMMIT;
+```
+
+Delivery uses a 30-second lease. Transient failures retry at increasing intervals capped at five minutes.
+After 12 attempts or a permanent rejection, the original event remains available for review. Investigate
+the signing trust, receiver health and any matching digest in licensing `shop_registration_conflicts`.
+After repairing the cause, run the following in the merchant database with `psql -v event_id=<event-uuid>`.
+An expired lease resumes automatically. Replay retains the original payload, event ID, revision and digest.
+
+```sql
+BEGIN;
+SELECT set_config('app.registration_worker', 'on', true);
+UPDATE public.shop_registration_outbox
+SET state = 'Pending', attempts = 0, lease = NULL, due_at = clock_timestamp()
+WHERE event_id = :'event_id'::uuid AND state = 'NeedsReview'
+RETURNING event_id, revision;
+COMMIT;
+```

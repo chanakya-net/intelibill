@@ -40,9 +40,12 @@ public sealed class ShopSetupAccess(
             if (Denial(lease.Value.CurrentDecision(), allowSetup: action == LicenceAction.BasicShopSetup,
                     allowRecovery: action == LicenceAction.BasicShopSetup) is { } denial)
                 return denial;
+            var previousDisplay = (shop.Value.Name, shop.Value.City);
             var result = await write(shop.Value, lease.Value, ct);
             if (result.IsError) return result;
             await unitOfWork.SaveChangesAsync(ct);
+            if (previousDisplay != (shop.Value.Name, shop.Value.City))
+                await shops.PublishRegistrationAsync(shop.Value, ct);
             await unitOfWork.CommitTransactionAsync(ct);
             committed = true;
             return result;

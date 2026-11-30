@@ -1350,3 +1350,7 @@ minimized recipient observations (named actors or an affiliation-bound active sh
 raw phone numbers, no non-Owner emails). Customer-facing notice and billing-contact routes in
 `BillingController.Notices.cs` (`LicenceAction.Billing`, `Cache-Control: no-store`) check live shop
 membership before and after delegated `MerchantBillingClient` reads.
+
+## Shop registration directory
+
+Shop creation saves the shop, first membership, stable SHP reference, revision 1 and registration outbox row before committing and rescoping. Setup writes compare the previous name and city under the shop lock. Every changed display snapshot gets the next revision. The worker leases one immutable snapshot at a time and matches its acknowledgement by event, shop, revision and digest. My Shops reads the references in one membership-scoped batch and returns synchronization state only for active Owners.

@@ -214,3 +214,7 @@ Infrastructure projects reference `Security`; and the merchant `Dockerfile` and
 `Dockerfile.migrate` copy the `Security` and `Contracts` project files before `dotnet restore`.
 
 How to run them is in the [README](../README.md).
+
+## Shop registration directory
+
+The shop registration publisher and receiver use the merchant signing key with the dedicated `SignedServiceAssertion.ShopRegistrations` purpose. The signature binds method, canonical receiver path and exact body. The registration contract contains only name, city, reference and transport identities.

@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "Registered shops",
+    "denied": "Registration read permission is required."
+  },
   "notifications": {
     "email": {
       "reason": "Reason",

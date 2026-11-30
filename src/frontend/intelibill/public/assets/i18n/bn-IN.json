@@ -1,4 +1,8 @@
 {
+  "shopRegistration": {
+    "Pending": "নিবন্ধন মুলতুবি",
+    "Acknowledged": "নিবন্ধন নিশ্চিত হয়েছে"
+  },
   "apiErrors": {
     "validationFailed": "চিহ্নিত ঘরগুলি যাচাই করে আবার চেষ্টা করুন।",
     "invalidRequest": "অনুরোধটি যাচাই করে আবার চেষ্টা করুন।",

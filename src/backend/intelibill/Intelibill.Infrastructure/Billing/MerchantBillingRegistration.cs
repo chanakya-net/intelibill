@@ -37,6 +37,8 @@ internal static class MerchantBillingRegistration
         AddDeliveryKey(services, EntitlementSnapshotsV1.Section);
         services.AddOptions<EntitlementTransportOptions>().BindConfiguration(EntitlementSnapshotsV1.Section);
         services.AddScoped<MerchantEntitlementTransport>();
+        services.AddScoped<ShopRegistrationDelivery>();
+        services.AddHostedService<ShopRegistrationWorker>();
         services.AddSingleton<ILicenceActionPolicy, LicenceActionPolicy>();
         services.AddScoped<ShopLicenceFence>();
         services.AddScoped<IShopLicenceFence>(provider => provider.GetRequiredService<ShopLicenceFence>());

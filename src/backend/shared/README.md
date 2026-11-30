@@ -68,3 +68,7 @@ source files linked (`<Compile Include … Link>`) into the merchant and licensi
   response more informative; see the invariants in the architecture doc.
 - Adding a shared project means adding it to all three `.slnx` files and to the restore `COPY`
   lines of the `Dockerfile` and `Dockerfile.migrate` of both backends.
+
+## Shop registration directory
+
+`ShopRegistrationV1` carries the merchant shop name, city, stable reference and revision. `ShopRegistrationReceiptV1` identifies the accepted event and body digest.

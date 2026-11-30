@@ -12,7 +12,7 @@ namespace Intelibill.Infrastructure.Repositories;
 /// <see cref="IMembershipAuthorityRepository"/> and, for the member list, through
 /// <see cref="GetByIdWithMembersAsync"/>.
 /// </remarks>
-internal sealed class ShopRepository(ApplicationDbContext context)
+internal sealed partial class ShopRepository(ApplicationDbContext context)
     : RepositoryBase<Shop>(context), IShopRepository
 {
     private readonly ApplicationDbContext _context = context;

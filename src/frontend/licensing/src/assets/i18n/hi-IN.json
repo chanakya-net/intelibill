@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "पंजीकृत दुकानें",
+    "denied": "दुकानों का पंजीकरण देखने की अनुमति आवश्यक है।"
+  },
   "notifications": {
     "email": {
       "reason": "कारण",

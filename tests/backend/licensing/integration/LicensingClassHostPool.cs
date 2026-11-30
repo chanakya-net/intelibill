@@ -262,6 +262,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         if (!liveDelivery)
         {
             services.Remove(worker);
+            EntitlementDeliveryFixture.DisableRegistrationWorker(services);
             services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, leaseClockSlot);
         }
 

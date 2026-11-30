@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "ನೋಂದಾಯಿತ ಅಂಗಡಿಗಳು",
+    "denied": "ಅಂಗಡಿ ನೋಂದಣಿಗಳನ್ನು ನೋಡಲು ಅನುಮತಿ ಬೇಕು."
+  },
   "notifications": {
     "email": {
       "reason": "ಕಾರಣ",

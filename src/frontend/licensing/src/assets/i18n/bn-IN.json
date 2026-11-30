@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "নিবন্ধিত দোকান",
+    "denied": "দোকানের নিবন্ধন দেখার অনুমতি প্রয়োজন।"
+  },
   "notifications": {
     "email": {
       "reason": "কারণ",

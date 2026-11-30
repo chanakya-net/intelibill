@@ -1,0 +1,25 @@
+<main *transloco="let t">
+  <header class="adm-page-head">
+    <h1 class="ib-page-title">{{ t('registeredShops.heading') }}</h1>
+  </header>
+  @if (scope(); as session) {
+    <section class="ib-panel">
+      <div class="adm-field">
+        <label for="registered-shop">{{ t('recordPicker.shops') }}</label>
+        <ib-record-picker controlId="registered-shop" [load]="load" [scope]="session"
+          [value]="selected()?.id ?? null" [valueLabel]="selected()?.label ?? ''"
+          [labels]="{choose: t('recordPicker.shops'), filter: t('recordPicker.filter'), more: t('recordPicker.more'),
+            empty: t('recordPicker.empty'), retry: t('recordPicker.retry'), clear: t('recordPicker.clear')}"
+          (picked)="select($event)" />
+      </div>
+    </section>
+    @if (selected(); as choice) {
+      <section class="ib-panel" aria-live="polite" data-testid="registered-shop-summary">
+        <h2 class="ib-panel__title">{{ choice.shop.name }}</h2>
+        <p class="adm-panel-sub">{{ choice.shop.city }} · {{ choice.shop.shopReference }}</p>
+      </section>
+    }
+  } @else {
+    <p class="ib-error-banner" role="alert">{{ t('registeredShops.denied') }}</p>
+  }
+</main>

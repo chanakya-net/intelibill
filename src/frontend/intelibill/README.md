@@ -64,3 +64,7 @@ bun run build && bun run audit:ui:release
 - [Architecture](architecture_doc/architecture.md): folder structure, routing and auth, state, storage, shop context transitions, protected API cache isolation, offline pack and printing, shared styles, feature notes, tests.
 - [Patterns](architecture_doc/patterns.md): standalone components, feature-first layout, NgRx boundaries, interceptors, guards.
 - Rollout and operations notes that span projects are in the repo-root [`docs/`](../../../docs), for example [`docs/operations/offline-sales.md`](../../../docs/operations/offline-sales.md).
+
+## Shop registration directory
+
+The shop switcher lists each shop’s name, city and stable reference. Owners see whether the latest registration has reached Licensing.

@@ -317,3 +317,7 @@ Browser side:
 - Budgets: initial bundle warning at 800 kB and error at 1 MB; any component style warning at 7 kB
   and error at 12 kB.
 - The `development` configuration (used by `ng serve`) disables optimisation and enables source maps.
+
+## Shop registration directory
+
+The registered-shop page uses the shared record picker and the CSRF-protected provider lookup. It binds requests and selections to the current reader session. Removing the registration-read capability clears the page’s selection. The selected canonical ID stays separate from the displayed name, city and stable shop reference.

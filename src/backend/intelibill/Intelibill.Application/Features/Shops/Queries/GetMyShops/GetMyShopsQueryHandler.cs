@@ -6,7 +6,7 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Shops.Queries.GetMyShops;
 
-public sealed class GetMyShopsQueryHandler(IUserRepository userRepository)
+public sealed class GetMyShopsQueryHandler(IUserRepository userRepository, IShopRepository directory)
 {
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<ErrorOr<IReadOnlyList<UserShopDto>>> HandleAsync(GetMyShopsQuery query, CancellationToken cancellationToken)
@@ -15,11 +15,17 @@ public sealed class GetMyShopsQueryHandler(IUserRepository userRepository)
         if (user is null)
             return Errors.Shop.UserNotFound;
 
+        var registrations = (await directory.ReadRegistrationsAsync(query.UserId, cancellationToken)).ToDictionary(row => row.ShopId);
         var shops = user.ShopMemberships
             .Where(sm => sm.Shop is not null)
             .OrderByDescending(sm => sm.IsDefault)
             .ThenByDescending(sm => sm.LastUsedAt)
-            .Select(sm => new UserShopDto(sm.ShopId, sm.Shop.Name, sm.Role.ToString(), sm.IsDefault, sm.LastUsedAt, sm.Shop.BusinessTimeZoneId))
+            .Select(sm =>
+            {
+                var row = registrations.GetValueOrDefault(sm.ShopId);
+                return new UserShopDto(sm.ShopId, sm.Shop.Name, sm.Role.ToString(), sm.IsDefault, sm.LastUsedAt,
+                    sm.Shop.BusinessTimeZoneId, sm.Shop.City, row?.ShopReference, row?.RegistrationStatus);
+            })
             .ToList();
 
         return shops;

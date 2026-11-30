@@ -4,6 +4,7 @@ import { switchMap } from 'rxjs';
 
 export const manageAdminAccess = 'admin.access.manage';
 export const adminGrants = {
+  'shop-registrations.read': 'Registered shops reader',
   support: 'Support',
   billing: 'Billing',
   'licensing-manager': 'Licensing Manager',

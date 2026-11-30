@@ -1,4 +1,8 @@
 {
+  "registeredShops": {
+    "heading": "నమోదైన దుకాణాలు",
+    "denied": "దుకాణాల నమోదును చూడటానికి అనుమతి అవసరం."
+  },
   "notifications": {
     "email": {
       "reason": "కారణం",

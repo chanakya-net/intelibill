@@ -32,6 +32,10 @@ public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTra
         SignedServiceAssertion.Verify(token, SignedServiceAssertion.MerchantEvents, path, body, clock,
             key => options.CurrentValue.VerificationKey(key, OtherKeys));
 
+    public VerifiedServiceAssertion? VerifyRegistration(string token, byte[] body) =>
+        SignedServiceAssertion.Verify(token, SignedServiceAssertion.ShopRegistrations, ShopRegistrationV1.Path, body, clock,
+            key => options.CurrentValue.VerificationKey(key, OtherKeys));
+
     internal async Task<string?> SignAsync(byte[] body, CancellationToken ct, string path = EntitlementSnapshotsV1.SnapshotPath)
     {
         var settings = options.CurrentValue;

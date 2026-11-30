@@ -60,6 +60,7 @@ public sealed class CreateShopCommandHandler(
             if (source is { } lease && ShopSetupAccess.Denial(lease.CurrentDecision()) is { } denied)
                 return denied;
             await unitOfWork.SaveChangesAsync(ct);
+            await shopRepository.PublishRegistrationAsync(shop, ct);
             await unitOfWork.CommitTransactionAsync(ct);
             committed = true;
             return shop.Id;
