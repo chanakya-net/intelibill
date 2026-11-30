@@ -61,6 +61,7 @@ public sealed partial class HostIsolationTests
 
         var source = provider.GetRequiredService<NpgsqlDataSource>();
         AssertEntraConnection(source.ConnectionString, "id-licensing-app-dev");
+        Assert.Equal(5, new NpgsqlConnectionStringBuilder(source.ConnectionString).CommandTimeout);
     }
 
     [Theory]
@@ -84,6 +85,8 @@ public sealed partial class HostIsolationTests
 
             await using var context = factory.CreateDbContext([]);
             AssertEntraConnection(context.Database.GetConnectionString(), "id-licensing-migrator-dev");
+            Assert.Equal(300, context.Database.GetCommandTimeout());
+            Assert.Equal(5, new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()).Timeout);
         }
         finally
         {

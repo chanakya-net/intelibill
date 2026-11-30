@@ -7,6 +7,8 @@ namespace Intelibill.Licensing.Infrastructure.Data;
 
 public sealed class LicensingDbContextFactory : IDesignTimeDbContextFactory<LicensingDbContext>
 {
+    private const int MigrationCommandTimeoutSeconds = 300;
+
     public LicensingDbContext CreateDbContext(string[] args)
     {
         const string section = LicensingMigrationDatabaseOptions.MigrationSectionName;
@@ -20,7 +22,9 @@ public sealed class LicensingDbContextFactory : IDesignTimeDbContextFactory<Lice
         try
         {
             var options = new DbContextOptionsBuilder<LicensingDbContext>()
-                .UseNpgsql(dataSource, npgsql => npgsql.MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))
+                .UseNpgsql(dataSource, npgsql => npgsql
+                    .CommandTimeout(MigrationCommandTimeoutSeconds)
+                    .MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))
                 .UseSnakeCaseNamingConvention();
             return new LicensingDbContext(options.Options, dataSource);
         }

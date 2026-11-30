@@ -85,7 +85,10 @@ The API never migrates. The `licensing-migrate` image
 `LicensingDbContext`. Use the same database options under the
 `LicensingMigrationDatabase__` prefix with the migrator's database role and
 managed identity or local password. This also configures the owner bootstrap
-CLI. Provision the database and roles before the bundle runs. In Dev, the
+CLI. The tooling context allows up to five minutes per SQL command so the
+baseline and future migrations can complete. `LicensingMigrationDatabase__TimeoutSeconds`
+controls connection establishment and defaults to five seconds.
+Provision the database and roles before the bundle runs. In Dev, the
 migration job then reconciles and verifies runtime access under the migrator
 identity before the API release.
 

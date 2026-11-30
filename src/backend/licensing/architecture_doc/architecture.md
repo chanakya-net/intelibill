@@ -300,7 +300,9 @@ Supporting facts from `PaymentGatewayResolver`, `PaymentProviderConfiguration` a
   database instead of reverting.
 - **The API never migrates.** `LicensingDbContextFactory` (design time, bundle and the `bootstrap-admin`
   CLI) reads `LicensingMigrationDatabase__*` from environment variables. `Dockerfile.migrate` builds a
-  self-contained EF migration bundle image. The Dev job also reconciles and verifies runtime grants
+  self-contained EF migration bundle image. The tooling context gives each command five minutes to
+  accommodate the single-command baseline and longer migrations. The runtime API keeps its configured
+  command timeout. The Dev job also reconciles and verifies runtime grants
   under the migrator's identity. It checks read-only migration history and denial of access to the
   private finance sequence and Merchant database.
 - **Roles**: the migrator login owns the database and schema; the API uses a separate restricted runtime
