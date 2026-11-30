@@ -6,7 +6,7 @@ import { HubConnectionFactory } from '../../../core/services/hub-connection.fact
 import { BillingRealtime, type BillingInvalidation } from './billing-realtime.service';
 
 interface Observer {
-  next(value: { catalogue: string; account: string | null }): void;
+  next(value: { catalogue: string; account: string | null; memberships?: string }): void;
   error(error: Error): void;
 }
 
@@ -97,6 +97,21 @@ describe('BillingRealtime', () => {
     await flush();
     expect(connection.stop).toHaveBeenCalledTimes(1);
     expect(createStreaming).toHaveBeenCalledTimes(2);
+    sub.unsubscribe();
+  });
+
+  it('compares membership stamps independently of the catalogue for actor-only views', async () => {
+    const listener = seen();
+    const sub = TestBed.inject(BillingRealtime).watch(null).subscribe(listener);
+    await flush();
+
+    observers[0].next({ catalogue: 'c1', account: null, memberships: 'm1' });
+    observers[0].next({ catalogue: 'c1', account: null, memberships: 'm2' });
+    observers[0].next({ catalogue: 'c1', account: null, memberships: 'm2' });
+    expect(listener.mock.calls.flat()).toEqual([
+      { catalogue: true, account: false, memberships: true },
+      { catalogue: false, account: false, memberships: true },
+    ]);
     sub.unsubscribe();
   });
 

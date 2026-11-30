@@ -19,10 +19,15 @@ async function signIn(page: Page, actor: 'PAYER' | 'OWNER') {
   await expect(page).toHaveURL(/\/login$/);
   await page.locator('#identifier').fill(setting(actor));
   await page.locator('#password').fill(setting('PASSWORD'));
-  const reply = await respond(page, '/api/auth/login', () => page.locator('button[type=submit]').click());
-  expect(reply.status()).toBe(200);
+  const token = page.waitForResponse(reply => new URL(reply.url()).pathname === '/api/auth/login' &&
+    reply.request().method() === 'POST').then(async reply => {
+      expect(reply.status()).toBe(200);
+      return (await reply.json()).accessToken as string;
+    });
+  await page.locator('button[type=submit]').click();
+  const accessToken = await token;
   await expect(page).not.toHaveURL(/\/login/);
-  return (await reply.json()).accessToken as string;
+  return accessToken;
 }
 
 async function respond(page: Page, path: string, action: () => Promise<unknown>) {

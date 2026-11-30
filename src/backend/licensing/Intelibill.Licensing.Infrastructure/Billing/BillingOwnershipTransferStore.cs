@@ -38,6 +38,11 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             return BillingAccountErrors.PayloadMismatch;
 
         await SaveSenderLabelAsync(transfer, ct);
+        var recipient = await db.Database.SqlQuery<Guid?>($"""
+            SELECT recipient_actor_id AS "Value" FROM public.billing_ownership_proposals WHERE id = {transfer}
+            """).SingleOrDefaultAsync(ct);
+        if (recipient is { } actor)
+            await BillingChangeVersions.ActorAsync(db, actor, ct);
         return new BillingOwnershipAcknowledgementV1(request.OperationKey);
     }
 

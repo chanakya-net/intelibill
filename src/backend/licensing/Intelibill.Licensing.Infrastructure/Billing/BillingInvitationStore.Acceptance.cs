@@ -100,6 +100,8 @@ internal sealed partial class BillingInvitationStore
             await SaveDisplayNameAsync(row.AccountId, member, displayName, ct);
 
         await AuditAsync(invitationId, row.AccountId, actor, requestId, now, "Accepted", 2, member, ct);
+        await BillingChangeVersions.AccountAsync(db, row.AccountId, ct);
+        await BillingChangeVersions.ActorAsync(db, actor, ct);
         var account = await accounts.FindAsync(row.AccountId, actor, ct);
         return account is null ? BillingDelegationErrors.StorageUnavailable
             : new BillingAccountV1(row.AccountId, account.Name, MerchantBillingDelegationV1.ManagerRole, account.CreatedAt, account.Reference);

@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,8 @@ internal sealed partial class BillingInvitationStore
         if (row is null)
             return null;
 
-        await SaveDisplayNameAsync(accountId, row.MemberId, displayName, ct);
+        if (await SaveDisplayNameAsync(accountId, row.MemberId, displayName, ct) == 1)
+            await BillingChangeVersions.AccountAsync(db, accountId, ct);
         return (row with { DisplayName = displayName }).ToContract();
     }
 
@@ -33,5 +35,6 @@ internal sealed partial class BillingInvitationStore
             INSERT INTO public.billing_member_display_names(member_id, account_id, display_name)
             VALUES ({memberId}, {accountId}, {displayName})
             ON CONFLICT(member_id) DO UPDATE SET display_name = excluded.display_name
+            WHERE billing_member_display_names.display_name IS DISTINCT FROM excluded.display_name
             """, ct);
 }

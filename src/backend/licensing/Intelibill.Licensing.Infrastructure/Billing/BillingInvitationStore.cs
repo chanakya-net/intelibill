@@ -72,6 +72,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             FROM public.billing_accounts WHERE id = {account}
             """, ct);
         await AuditAsync(id, account, actor, requestId, now, "Issued", 1, null, ct);
+        await BillingChangeVersions.ActorAsync(db, recipient, ct);
     }
 
     public async Task<BillingInvitationInboxV1> InboxAsync(Guid? after, CancellationToken ct)

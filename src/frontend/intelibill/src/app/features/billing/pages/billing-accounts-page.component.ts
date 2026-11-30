@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -29,6 +29,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingAccountDraftStore } from '../services/billing-account-draft.store';
 import { BillingAccount, BillingAccountDraft } from '../services/billing-account.models';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountService } from '../services/billing-account.service';
 
 const NAME_LIMIT = 120;
@@ -76,7 +77,7 @@ const DEFINITIVE_FAILURES: Readonly<Record<string, string>> = {
     '(document:visibilitychange)': 'revalidate()',
   },
 })
-export class BillingAccountsPageComponent implements OnInit {
+export class BillingAccountsPageComponent {
   private readonly auth = inject(AuthService);
   private readonly billing = inject(BillingAccountService);
   private readonly drafts = inject(BillingAccountDraftStore);
@@ -85,6 +86,7 @@ export class BillingAccountsPageComponent implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly listedAccounts = signal<readonly BillingAccount[]>([]);
+  private readonly listing = signal(false);
 
   readonly nameLimit = NAME_LIMIT;
   readonly accounts = computed(() =>
@@ -110,6 +112,28 @@ export class BillingAccountsPageComponent implements OnInit {
   private destroyed = false;
 
   constructor() {
+    effect(() => {
+      const owner = this.ownerUserId();
+      untracked(() => {
+        this.listGeneration++;
+        this.listedAccounts.set([]);
+        this.name.set('');
+        this.pending.set(null);
+        this.notice.set('');
+        this.error.set('');
+        this.submitting.set(false);
+        this.loading.set(!!owner);
+        this.loadFailed.set(false);
+        this.listing.set(false);
+        if (owner) {
+          this.adoptOldestDraft();
+          this.reload();
+        }
+      });
+    });
+    watchBillingChanges(() => this.ownerUserId() ? null : undefined, ({ memberships }) => {
+      if (memberships) this.reload(true);
+    }, { blocked: this.listing });
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
     });
@@ -129,11 +153,6 @@ export class BillingAccountsPageComponent implements OnInit {
     );
   }
 
-  ngOnInit(): void {
-    this.adoptOldestDraft();
-    this.reload();
-  }
-
   onNameInput(event: Event): void {
     if (!this.pending()) {
       this.name.set((event.target as HTMLInputElement).value);
@@ -141,16 +160,18 @@ export class BillingAccountsPageComponent implements OnInit {
   }
 
   revalidate(): void {
-    if (!document.hidden && !this.loading()) {
+    if (!document.hidden && !this.listing()) {
       this.reload();
     }
   }
 
-  reload(): void {
-    const generation = ++this.listGeneration;
-    this.loading.set(true);
-    this.loadFailed.set(false);
+  reload(background = false): void {
     const user = this.ownerUserId();
+    if (!user) return;
+    const generation = ++this.listGeneration;
+    this.listing.set(true);
+    if (!background) this.loading.set(true);
+    this.loadFailed.set(false);
     this.billing
       .list()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -160,13 +181,16 @@ export class BillingAccountsPageComponent implements OnInit {
             return;
           }
           this.listedAccounts.set(accounts);
+          this.listing.set(false);
           this.loading.set(false);
         },
-        error: () => {
+        error: (failure: unknown) => {
           if (this.destroyed || user !== this.ownerUserId() || generation !== this.listGeneration) {
             return;
           }
+          if (failure instanceof HttpErrorResponse && (failure.status === 401 || failure.status === 403)) this.listedAccounts.set([]);
           this.loadFailed.set(true);
+          this.listing.set(false);
           this.loading.set(false);
         },
       });
@@ -220,7 +244,7 @@ export class BillingAccountsPageComponent implements OnInit {
   }
 
   private isCurrent(draft: BillingAccountDraft): boolean {
-    return !this.destroyed && this.pending()?.operationKey === draft.operationKey;
+    return !this.destroyed && this.ownerUserId() === draft.ownerUserId && this.pending()?.operationKey === draft.operationKey;
   }
 
   /** Ends this attempt only; a left page or another tab's attempt is never touched. */
@@ -238,7 +262,7 @@ export class BillingAccountsPageComponent implements OnInit {
   private settle(draft: BillingAccountDraft, account: BillingAccount): void {
     const current = this.isCurrent(draft);
     this.finish(draft);
-    if (this.destroyed) {
+    if (this.destroyed || draft.ownerUserId !== this.ownerUserId()) {
       return;
     }
     if (current) {

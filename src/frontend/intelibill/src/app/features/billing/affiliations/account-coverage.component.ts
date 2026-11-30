@@ -12,6 +12,7 @@ import { formatBillingInstant } from '../status/subscription-status.models';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ShopService } from '../../shops/services/shop.service';
 import { isUuid } from '../checkout/checkout.models';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { AffiliationApi, AffiliationList, affiliationError } from './affiliation-api';
 import { AffiliationOperation } from './affiliation-operation';
@@ -57,6 +58,7 @@ export class AccountCoverageComponent {
     return isUuid(id) ? id : '';
   });
   private readonly refresh = signal(0);
+  private lastLoadedKey: readonly string[] | null = null;
   private readonly accountId = computed(() => this.params()?.get('accountId') ?? '');
   private readonly draftKey = computed(() => [this.context.scope()?.userId ?? '', this.accountId(), 'request']);
 
@@ -79,6 +81,7 @@ export class AccountCoverageComponent {
   readonly eligibleTerms = computed(() => this.data()?.terms.filter(term => term.isEligible === true) ?? []);
   readonly canSubmit = computed(
     () =>
+      !this.loading() &&
       !this.operation.saving() &&
       this.operation.pending() === null &&
       this.data() !== null &&
@@ -105,9 +108,12 @@ export class AccountCoverageComponent {
       const account = this.accountId();
       const scope = this.context.scope();
       const key = this.draftKey();
-      this.data.set(null);
-      this.ownedShops.set([]);
-      this.shopsUnavailable.set(false);
+      if (this.lastLoadedKey !== key) {
+        this.lastLoadedKey = key;
+        this.data.set(null);
+        this.ownedShops.set([]);
+        this.shopsUnavailable.set(false);
+      }
       this.readError.set('');
       if (!scope || !account) {
         return;
@@ -121,6 +127,9 @@ export class AccountCoverageComponent {
         this.clearAccount();
       }
     });
+    watchBillingChanges(() => this.context.scope() && isUuid(this.accountId()) ? this.accountId() : undefined, ({ account }) => {
+      if (account) this.reload();
+    }, { blocked: () => this.loading() || this.operation.saving() });
   }
 
   chooseShop(id: string): void {

@@ -15,7 +15,7 @@ internal sealed partial class BillingOwnershipTransferStore
         VerifiedBillingDelegation proof, Guid transfer, AcceptBillingOwnershipTransferV1 request, CancellationToken ct)
     {
         var proposal = await db.Database.SqlQuery<ProposalScope>($"""
-            SELECT account_id, expires_at FROM public.billing_ownership_proposals
+            SELECT account_id, expires_at, owner_actor_id FROM public.billing_ownership_proposals
             WHERE id = {transfer} AND recipient_actor_id = {scope.ActorId}
             """).SingleOrDefaultAsync(ct);
         if (proposal is null)
@@ -48,9 +48,12 @@ internal sealed partial class BillingOwnershipTransferStore
 
         if (Now >= proof.ExpiresAt)
             return BillingDelegationErrors.Invalid;
-        return committed && Now < proposal.ExpiresAt
-            ? new BillingOwnershipOutcomeV1(request.OperationKey, proposal.AccountId, transfer, now, MerchantBillingDelegationV1.OwnerRole)
-            : BillingOwnershipTransferErrors.Stale;
+        if (!committed || Now >= proposal.ExpiresAt)
+            return BillingOwnershipTransferErrors.Stale;
+        await BillingChangeVersions.AccountAsync(db, proposal.AccountId, ct);
+        await BillingChangeVersions.ActorAsync(db, proposal.OwnerActorId, ct);
+        await BillingChangeVersions.ActorAsync(db, proof.ActorId, ct);
+        return new BillingOwnershipOutcomeV1(request.OperationKey, proposal.AccountId, transfer, now, MerchantBillingDelegationV1.OwnerRole);
     }
 
     public async Task<ErrorOr<BillingOwnershipOutcomeV1>> RecoverAcceptAsync(Guid key, CancellationToken ct) =>
@@ -62,7 +65,7 @@ internal sealed partial class BillingOwnershipTransferStore
             FROM public.billing_ownership_acceptances WHERE operation_key = {key}
             """).SingleOrDefaultAsync(ct);
 
-    private sealed record ProposalScope(Guid AccountId, DateTimeOffset ExpiresAt);
+    private sealed record ProposalScope(Guid AccountId, DateTimeOffset ExpiresAt, Guid OwnerActorId);
 
     private sealed record AcceptanceReceipt(Guid OperationKey, Guid AccountId, Guid TransferId, DateTimeOffset EffectiveAt,
         byte[] RequestHash)

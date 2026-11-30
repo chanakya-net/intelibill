@@ -11,11 +11,13 @@ import { HubConnectionFactory } from '../../../core/services/hub-connection.fact
 interface BillingStamp {
   readonly catalogue: string;
   readonly account: string | null;
+  readonly memberships?: string | null;
 }
 
 export interface BillingInvalidation {
   readonly catalogue: boolean;
   readonly account: boolean;
+  readonly memberships?: boolean;
 }
 
 function refused(error: unknown): boolean {
@@ -80,7 +82,9 @@ export class BillingRealtime {
           queueMicrotask(() => {
             if (run !== generation || !current()) return;
             if (authorityEnded(error)) {
-              subscriber.next({ catalogue: false, account: account !== null });
+              subscriber.next(account === null
+                ? { catalogue: false, account: false, memberships: true }
+                : { catalogue: false, account: true });
               subscriber.complete();
               return;
             }
@@ -92,8 +96,10 @@ export class BillingRealtime {
             if (run !== generation || !current()) return;
             const catalogue = previous?.catalogue !== stamp.catalogue;
             const accountChanged = account !== null && previous?.account !== stamp.account;
+            const memberships = account === null && !!stamp.memberships && previous?.memberships !== stamp.memberships;
             previous = stamp;
-            if (catalogue || accountChanged) subscriber.next({ catalogue, account: accountChanged });
+            if (memberships) subscriber.next({ catalogue, account: accountChanged, memberships });
+            else if (catalogue || accountChanged) subscriber.next({ catalogue, account: accountChanged });
           },
           complete: ended,
           error: ended,
@@ -143,6 +149,7 @@ export function watchBillingChanges(
         pending.update(previous => ({
           catalogue: update.catalogue || !!previous?.catalogue,
           account: update.account || !!previous?.account,
+          memberships: update.memberships || previous?.memberships,
         }));
       }),
     });

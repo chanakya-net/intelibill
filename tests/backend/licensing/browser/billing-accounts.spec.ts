@@ -6,7 +6,7 @@ import { verifyAccountPagination } from './billing-accounts-pagination';
 
 // Local fixture verification only: loopback hosts, disposable databases, a local signing key.
 function setting(name: string): string {
-  const value = process.env['BillingAccounts_' + name];
+  const value = process.env['BILLING_ACCOUNTS_' + name];
   if (!value) throw new Error('Missing local fixture setting ' + name);
   return value;
 }
@@ -54,21 +54,27 @@ function hasDelegation(value: string): boolean {
   });
 }
 
+const billingAccountPath = /^\/api\/billing\/accounts(?:\/[0-9a-f-]+\/access)?$/;
+
 class BoundaryWatch {
   readonly destinations = new Set<string>();
   leaked = false;
   billingPosts = 0;
+  billingRequests = 0;
+  billingResponses = 0;
 
   attach(context: BrowserContext): void {
     context.on('request', (request) => {
       const url = new URL(request.url());
       this.destinations.add(url.origin);
+      if (billingAccountPath.test(url.pathname)) this.billingRequests++;
       if (request.method() === 'POST' && url.pathname === '/api/billing/accounts') this.billingPosts++;
       const headers = request.headers();
       this.leaked ||= hasDelegation(headers['authorization'] ?? '') || hasDelegation(headers['cookie'] ?? '');
       this.leaked ||= 'x-billing-request-id' in headers;
     });
     context.on('response', (response) => {
+      if (billingAccountPath.test(new URL(response.url()).pathname)) this.billingResponses++;
       const headers = response.headers();
       this.leaked ||= 'x-billing-request-id' in headers || hasDelegation(JSON.stringify(headers));
     });
@@ -108,7 +114,6 @@ async function createThroughForm(page: Page, name: string): Promise<Response> {
 }
 
 interface TwoTabRecovery {
-  delegatedCalls: number;
   browserPosts: number;
   accountIds: string[];
   lostAndRecovered: boolean;
@@ -153,6 +158,8 @@ async function twoTabRecovery(context: BrowserContext, tabA: Page): Promise<TwoT
   await tabB.getByTestId('billing-account-create').click();
   const lost = await bLost;
   await expect(tabB.getByTestId('billing-account-pending')).toBeVisible();
+  await expect(tabA.getByTestId('billing-account-row').filter({ hasText: 'Tab B Billing' })).toBeVisible();
+  await expect(tabA.getByTestId('billing-account-name')).toHaveValue('Tab A Billing');
 
   const aAnswer = tabA.waitForResponse(isCreate);
   const aRefresh = tabA.waitForResponse(isList);
@@ -181,8 +188,7 @@ async function twoTabRecovery(context: BrowserContext, tabA: Page): Promise<TwoT
   );
   expect(drafts).toEqual([]);
   await tabB.close();
-  // Tab B list, A post, B post, A refresh, B reload list, B retry, B refresh.
-  return { delegatedCalls: 7, browserPosts: 3, accountIds: [accountA, lost.accountId], lostAndRecovered: recoveredId === lost.accountId };
+  return { browserPosts: 3, accountIds: [accountA, lost.accountId], lostAndRecovered: recoveredId === lost.accountId };
 }
 
 async function storageHasDelegation(page: Page, context: BrowserContext): Promise<boolean> {
@@ -194,7 +200,6 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
   const merchant = loopback('MERCHANT_WEB');
   const licensing = loopback('LICENSING_API');
   const watch = new BoundaryWatch();
-  let delegatedCalls = 0;
 
   // User A on a desktop viewport.
   const contextA = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -205,17 +210,15 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
   expect(shopsBefore.status).toBe(200);
 
   const firstList = page.waitForResponse(isList);
-  await page.locator('.sidebar-profile .shell-panelmenu-header-link').first().click();
-  await page.locator('.sidebar-profile').getByText(setting('MENU_LABEL'), { exact: true }).click();
+  await page.locator('app-sidebar-profile-menu').getByRole('button', { name: 'Open profile menu' }).click();
+  await page.getByRole('menuitem', { name: setting('MENU_LABEL'), exact: true }).click();
   await expect(page).toHaveURL(/\/billing$/);
   expect((await firstList).status()).toBe(200);
-  delegatedCalls++;
   await expect(page.getByTestId('billing-accounts-empty')).toBeVisible();
   expect(watch.billingPosts).toBe(0);
 
   // 1. Explicit creation through the form.
   const createdResponse = await createThroughForm(page, 'Acme Billing');
-  delegatedCalls += 2;
   expect(createdResponse.status()).toBe(201);
   expect(createdResponse.headers()['cache-control']).toContain('no-store');
   const createdBody = createdResponse.request().postDataJSON() as { operationKey: string; name: string };
@@ -226,36 +229,30 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
 
   // 2. Retry with the same actor-bound key answers the same account; another name conflicts.
   const retry = await pageCall(page, 'POST', '/api/billing/accounts', tokenA, createdBody);
-  delegatedCalls++;
   expect(retry.status).toBe(200);
   expect(JSON.parse(retry.body)).toEqual(first);
   const conflict = await pageCall(page, 'POST', '/api/billing/accounts', tokenA, { ...createdBody, name: 'Other' });
-  delegatedCalls++;
   expect(conflict.status).toBe(409);
   expect(JSON.parse(conflict.body).code).toBe('Billing.OperationPayloadMismatch');
 
   // 3. The same name again is a second, separate account; reload reads both from the server.
   const secondResponse = await createThroughForm(page, 'Acme Billing');
-  delegatedCalls += 2;
   expect(secondResponse.status()).toBe(201);
   const secondAccount = await secondResponse.json();
   expect(secondAccount.accountId).not.toBe(first.accountId);
   const reloadList = page.waitForResponse(isList);
   await page.reload();
   expect((await reloadList).status()).toBe(200);
-  delegatedCalls++;
   await expect(page.getByTestId('billing-account-row')).toHaveCount(2);
 
   // 4. Competing tabs: a lost answer is recovered by its own key; the other tab's success never clears it.
   const tabs = await twoTabRecovery(contextA, page);
-  delegatedCalls += tabs.delegatedCalls;
   expect(tabs.lostAndRecovered).toBe(true);
 
   const accountIds = [first.accountId, secondAccount.accountId, ...tabs.accountIds];
   expect(new Set(accountIds).size).toBe(4);
   for (const id of accountIds) {
     const access = await pageCall(page, 'GET', `/api/billing/accounts/${id}/access`, tokenA);
-    delegatedCalls++;
     expect(access.status).toBe(200);
   }
 
@@ -274,13 +271,11 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
   const listB = pageB.waitForResponse(isList);
   await pageB.goto(merchant + '/billing');
   expect((await listB).status()).toBe(200);
-  delegatedCalls++;
   await expect(pageB.getByTestId('billing-accounts-empty')).toBeVisible();
   await expect(pageB.getByTestId('billing-account-create')).toBeVisible();
   const overflow = await pageB.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   const foreign = await pageCall(pageB, 'GET', `/api/billing/accounts/${first.accountId}/access`, tokenB);
-  delegatedCalls++;
   expect(foreign.status).toBe(403);
   expect(JSON.parse(foreign.body).code).toBe('Billing.AccountAccessDenied');
   expect(await storageHasDelegation(pageB, contextB)).toBe(false);
@@ -291,7 +286,6 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
   const pageC = await contextC.newPage();
   await signIn(pageC, merchant, setting('EMAIL_C'));
   const createdPastFirstPage = await verifyAccountPagination(pageC, merchant);
-  delegatedCalls += 6; // initial page; POST + two-page refresh; two-page reload
 
   expect(watch.leaked).toBe(false);
   expect(watch.destinations.has(licensing)).toBe(false);
@@ -302,7 +296,9 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
     created: createdResponse.status(), retried: retry.status, conflict: conflict.status,
     secondCreated: secondResponse.status(), listedAfterReload: 2, foreignAccess: foreign.status,
     twoTabLostAnswerRecovered: tabs.lostAndRecovered, listedAfterTwoTabs: 4,
-    mobileOverflowPx: overflow, delegatedCalls, browserSawDelegation: false, browserContactedLicensing: false,
+    mobileOverflowPx: overflow, accountRequestsStarted: watch.billingRequests, liveCrossTabCreation: true,
+    accountResponsesReceived: watch.billingResponses, deliberatelyLostResponses: 1,
+    browserSawDelegation: false, browserContactedLicensing: false,
     accountIds, createdPastFirstPage, listedAfterPaginationReload: 101,
   };
   writeFileSync(join(setting('EVIDENCE'), 'observations.json'), JSON.stringify(summary, null, 2), { mode: 0o600 });

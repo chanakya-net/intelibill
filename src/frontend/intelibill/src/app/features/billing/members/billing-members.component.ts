@@ -6,9 +6,12 @@ import { problemCode } from '@intelibill/api';
 import { IbButtonDirective, IbDialogComponent, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRightLeft, LucideRefreshCw, LucideUserMinus, LucideUserPlus } from '@lucide/angular';
-import { map } from 'rxjs';
+import { firstValueFrom, from, map } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { isUuid } from '../checkout/checkout.models';
+import { watchBillingChanges } from '../services/billing-realtime.service';
+import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingMemberLookupComponent } from './billing-member-lookup.component';
 import { BillingMemberNameComponent } from './billing-member-name.component';
@@ -82,6 +85,9 @@ export class BillingMembersComponent {
         this.error.set('billing.denied');
       }
     });
+    watchBillingChanges(() => this.user() && isUuid(this.accountId()) ? this.accountId()! : undefined, ({ account }) => {
+      if (account) this.load(undefined, this.roster()?.members.length ?? 0);
+    }, { blocked: () => this.loading() || this.submitting() });
   }
 
   protected revalidate(): void {
@@ -90,7 +96,7 @@ export class BillingMembersComponent {
     }
   }
 
-  protected load(after?: string): void {
+  protected load(after?: string, minimum = 0): void {
     const account = this.accountId();
     const user = this.user();
     if (!account || !user || (after && this.loading())) {
@@ -100,9 +106,9 @@ export class BillingMembersComponent {
     const current = this.currentView(user, account);
     this.loading.set(true);
     this.error.set('');
-    this.api
-      .roster(account, after)
-      .pipe(takeUntilDestroyed(this.destroy))
+    const pages = minimum ? from(this.refreshRoster(account, minimum, () => current() && view === this.view))
+      : this.api.roster(account, after);
+    pages.pipe(takeUntilDestroyed(this.destroy))
       .subscribe({
         next: (page) => {
           if (view !== this.view || !current()) {
@@ -132,6 +138,17 @@ export class BillingMembersComponent {
           }
         },
       });
+  }
+
+  private async refreshRoster(account: string, minimum: number, current: () => boolean): Promise<BillingRoster> {
+    const first = await firstValueFrom(this.api.roster(account).pipe(takeUntilDestroyed(this.destroy)));
+    if (!first.nextCursor || first.members.length >= minimum || !current()) return first;
+    const rest = await readVisibleBillingPages<BillingMember, string | null>(
+      first.nextCursor, minimum - first.members.length, async cursor => {
+        const page = await firstValueFrom(this.api.roster(account, cursor ?? undefined).pipe(takeUntilDestroyed(this.destroy)));
+        return { items: page.members, next: page.nextCursor };
+      }, current);
+    return { ...first, members: [...first.members, ...rest.items], nextCursor: rest.next };
   }
 
   protected submit(event: SubmitEvent, recipient: HTMLInputElement): void {

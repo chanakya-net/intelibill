@@ -42,8 +42,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             FROM public.billing_accounts a JOIN public.billing_account_members m ON a.id = m.account_id
             WHERE a.id = {account} AND m.merchant_user_id = {actor} AND m.status = 1
             """, ct);
-        return inserted == 1 && await ReadAsync(account, id, ct) is { } created
-            ? created : BillingDelegationErrors.Denied;
+        if (inserted != 1 || await ReadAsync(account, id, ct) is not { } created)
+            return BillingDelegationErrors.Denied;
+        await BillingChangeVersions.AccountAsync(db, account, ct);
+        return created;
     }
 
     public async Task<ErrorOr<AccountAffiliationsV1>> ListAsync(Guid account, CancellationToken ct)

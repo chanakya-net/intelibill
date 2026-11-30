@@ -68,8 +68,12 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
             rows.Select(row => row.AccountId).Order());
         Assert.DoesNotContain(rows, row => row.MerchantUserId == actorB);
         Assert.Equal(memberships, await CountMerchantAsync("SELECT count(*) FROM shop_memberships"));
-        Assert.Equal(observations.GetProperty("delegatedCalls").GetInt32(), traffic.Requests);
-        output.WriteLine($"Local fixture verification: {traffic.Requests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
+        // A background refresh may be cancelled during navigation before it reaches the licensing relay.
+        var minimum = observations.GetProperty("accountResponsesReceived").GetInt32() +
+            observations.GetProperty("deliberatelyLostResponses").GetInt32();
+        Assert.InRange(traffic.AccountRequests, minimum, observations.GetProperty("accountRequestsStarted").GetInt32());
+        Assert.True(traffic.Observations > 0);
+        output.WriteLine($"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
         output.WriteLine($"Sanitized browser output directory {evidence}");
     }
 

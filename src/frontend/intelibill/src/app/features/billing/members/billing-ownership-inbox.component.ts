@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -5,6 +6,7 @@ import { IbButtonDirective, IbPageHeaderComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { BillingOwnershipTransferDrafts } from './billing-ownership-transfer-drafts';
 import {
@@ -49,6 +51,9 @@ export class BillingOwnershipInboxComponent {
       const actor = this.actor();
       untracked(() => this.reset(actor));
     });
+    watchBillingChanges(() => this.actor() ? null : undefined, ({ memberships }) => {
+      if (memberships) this.load();
+    }, { blocked: this.loading });
   }
 
   protected load(after?: string): void {
@@ -72,9 +77,14 @@ export class BillingOwnershipInboxComponent {
           this.cursor.set(page.nextCursor);
           this.loading.set(false);
         },
-        error: () => {
+        error: (failure: unknown) => {
           if (!current()) {
             return;
+          }
+          if (failure instanceof HttpErrorResponse && (failure.status === 401 || failure.status === 403)) {
+            this.transfers.set([]);
+            this.pending.set([]);
+            this.cursor.set(null);
           }
           this.error.set('billing.transfer.unavailable');
           this.loading.set(false);
