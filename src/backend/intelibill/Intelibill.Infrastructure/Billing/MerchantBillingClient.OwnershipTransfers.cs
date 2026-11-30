@@ -69,7 +69,11 @@ internal sealed partial class MerchantBillingClient
         row.TransferId != Guid.Empty && row.AccountId != Guid.Empty && row.OwnerActorId != Guid.Empty &&
         row.RecipientActorId != Guid.Empty && row.OwnerActorId != row.RecipientActorId &&
         row.ResponsibilityPolicyVersion == BillingOwnershipTransfersV1.Policy && row.ExpiresAt.Offset == TimeSpan.Zero &&
-        MerchantBillingDelegationV1.NormalizeAccountName(row.AccountName) == row.AccountName;
+        MerchantBillingDelegationV1.NormalizeAccountName(row.AccountName) == row.AccountName &&
+        (row.OwnerReference is null
+            ? row.OwnerDisplayName is null
+            : BusinessReferences.IsValid(row.OwnerReference, "MEM") &&
+                BillingInvitationsV1.TryNormalizeDisplayName(row.OwnerDisplayName, out var name) && name == row.OwnerDisplayName);
 
     private static bool ValidOutcome(BillingOwnershipOutcomeV1 row, Guid key) => row.OperationKey == key &&
         row.TransferId != Guid.Empty && row.AccountId != Guid.Empty && row.Role == MerchantBillingDelegationV1.OwnerRole &&

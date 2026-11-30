@@ -5,7 +5,7 @@ The merchant web app of intelibill: point of sale, inventory, purchasing, custom
 In Billing, open an account's **Orders and payments** to find quotes and orders by plan, amount, date
 and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
 refund requests. Shop and billing account owners can share a coverage link from their authorized
-page. The requester selects a billing account and continues to the consent workflow.
+page. The requester can sign in from the link, select a billing account and continue to the consent workflow.
 
 ## Stack
 

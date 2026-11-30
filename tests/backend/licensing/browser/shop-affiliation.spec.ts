@@ -16,7 +16,7 @@ const account = setting('ACCOUNT');
 const evidence = setting('EVIDENCE');
 
 async function signIn(page: Page, actor: 'PAYER' | 'OWNER') {
-  await page.goto(web.origin + '/login');
+  await expect(page).toHaveURL(/\/login$/);
   await page.locator('#identifier').fill(setting(actor));
   await page.locator('#password').fill(setting('PASSWORD'));
   const reply = await respond(page, '/api/auth/login', () => page.locator('button[type=submit]').click());
@@ -124,13 +124,16 @@ test('explicit coverage, named owner consent and payer shop isolation', async ({
   }
   const payer = await payerClient.newPage();
   const owner = await ownerClient.newPage();
-  const payerToken = await signIn(payer, 'PAYER');
+  await owner.goto(web.origin + '/login');
   const ownerToken = await signIn(owner, 'OWNER');
-  const before = await api(payer, payerToken, '/api/shops/me');
   await owner.goto(web.origin + '/billing/share/shop/' + shop);
   const link = owner.getByRole('textbox', { name: 'Share for coverage' });
   await expect(link).toBeVisible();
-  await payer.goto(await link.inputValue());
+  const sharedShopUrl = await link.inputValue();
+  await payer.goto(sharedShopUrl);
+  const payerToken = await signIn(payer, 'PAYER');
+  await expect(payer).toHaveURL(sharedShopUrl);
+  const before = await api(payer, payerToken, '/api/shops/me');
   const choice = payer.getByRole('option').filter({ hasText: /Fixture Payer Account · ACC-/ });
   await expect(choice).toHaveCount(1);
   await payer.getByLabel('Choose a billing account').selectOption(await choice.getAttribute('value') ?? '');

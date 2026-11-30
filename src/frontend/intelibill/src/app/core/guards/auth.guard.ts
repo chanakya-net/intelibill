@@ -4,6 +4,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { from, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../auth/auth.service';
+import { rememberCoverageShare } from '../auth/pending-coverage-share';
 
 export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
@@ -35,6 +36,7 @@ export const authGuard: CanActivateFn = (route, state) => {
         );
       }
 
+      rememberCoverageShare(state.url);
       return of(router.createUrlTree(['/login']));
     })
   );

@@ -18,7 +18,8 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
 
 The customer billing API returns account-local manager names and business references for account
 orders, payment confirmations, refund requests, terms, capacity quotes and grants through delegated
-merchant routes.
+merchant routes. Billing ownership transfer previews show the sender’s recorded member name and
+member reference to a recipient who belongs to that billing account, when a descriptor is available.
 
 ## Runtime configuration
 

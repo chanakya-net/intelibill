@@ -628,7 +628,8 @@ measurements, regression evidence and remaining limitations.
   a proposed destination through billing status to coverage transfer. Canonical targets remain subject
   to the current affiliation and named owner consents. Frozen drafts keep the original target and any
   visible label recorded with it. Billing roster names belong to the selected account and a member
-  edits only their own name.
+  edits only their own name. The auth guard keeps the two coverage share routes in the same tab
+  through sign-in or enrollment. It validates the share path on save and again before navigation.
 
 
 ## Shop registration directory

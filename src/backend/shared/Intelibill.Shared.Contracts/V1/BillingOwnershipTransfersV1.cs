@@ -47,7 +47,8 @@ public sealed record AcceptBillingOwnershipTransferV1(
     [property: JsonPropertyName("acceptResponsibility")] bool AcceptResponsibility);
 
 public sealed record BillingOwnershipProposalV1(Guid TransferId, Guid AccountId, string AccountName,
-    Guid OwnerActorId, Guid RecipientActorId, int Revision, string ResponsibilityPolicyVersion, DateTimeOffset ExpiresAt);
+    Guid OwnerActorId, Guid RecipientActorId, int Revision, string ResponsibilityPolicyVersion, DateTimeOffset ExpiresAt,
+    string? OwnerReference = null, string? OwnerDisplayName = null);
 
 public sealed record BillingOwnershipInboxV1(BillingOwnershipProposalV1[] Transfers, Guid? NextCursor);
 public sealed record BillingOwnershipAcknowledgementV1(Guid OperationKey);

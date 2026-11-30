@@ -9,5 +9,6 @@
     { "action": "billing.ownership-transfer.accept", "scope": "actor", "method": "POST", "path": "/internal/licensing/v1/customer/ownership-transfers/35bc6eb7-d147-4be3-8659-75ad72a47ec7/accept" },
     { "action": "billing.ownership-transfer.recover", "scope": "actor", "method": "GET", "path": "/internal/licensing/v1/customer/ownership-transfer-operations/accept/35bc6eb7-d147-4be3-8659-75ad72a47ec7" }
   ],
+  "accountMemberPreviewFields": ["ownerReference", "ownerDisplayName"],
   "acceptanceFields": ["operationKey", "expectedVersion", "responsibilityPolicyVersion", "acceptResponsibility"]
 }

@@ -137,6 +137,8 @@ constraints (for example at most one active owner per account).
 A billing member may share a name on invitation acceptance and update their own display name.
 The roster includes an account-local business reference for each active membership. The owner-only
 exact-recipient lookup rechecks the live account role and returns an active manager descriptor.
+An ownership transfer snapshots the sender's member descriptor at issue when the recipient already
+belongs to the account. The proposal label's read policy verifies the recipient's current membership.
 Checkout freezes shop labels and references in the order transaction when directory data is available.
 Merchant refunds project a stable request reference and the original payment confirmation reference.
 

@@ -200,7 +200,7 @@ export class VerifyEmailPageComponent implements OnInit {
       .subscribe({
         next: () => {
           this.proof = null;
-          void this.router.navigateByUrl('/');
+          void this.router.navigateByUrl(this.flow.afterSignIn());
         },
         error: (error) => {
           this.error.set(identityError(error));

@@ -27,6 +27,8 @@ export interface OwnershipProposal {
   readonly accountId: string;
   readonly accountName: string;
   readonly ownerActorId: string;
+  readonly ownerReference?: string | null;
+  readonly ownerDisplayName?: string | null;
   readonly recipientActorId: string;
   readonly revision: number;
   readonly responsibilityPolicyVersion: typeof OWNERSHIP_POLICY;
