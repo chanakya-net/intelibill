@@ -96,7 +96,8 @@ async function serve(page: Page, width: number): Promise<Ledger> {
       const kind = url.searchParams.get('kind');
       const itemId = url.searchParams.get('itemId');
       if (itemId && kind === 'EndingException') {
-        if (endingRevalidations++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
+        // Keep the outage active through the automatic retry to exercise the keyboard recovery action.
+        if (endingRevalidations++ < 2) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
         return route.fulfill({ json: { ...access, items: [], nextCursor: null } });
       }
       if (itemId && kind === 'ReviewedRecovery') {
