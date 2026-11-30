@@ -29,10 +29,18 @@ async function signIn(page: Page, role: string) {
   await expect(page).toHaveURL(origin + '/');
 }
 
-async function openPreview(page: Page) {
+async function openPreview(page: Page, sharedReference?: string) {
   await page.goto(origin + '/accounts');
   const read = page.waitForResponse(r => r.url().endsWith(path));
-  await chooseRecord(page.locator('#status-account'), fixture.account);
+  const account = page.locator('#status-account');
+  if (sharedReference) {
+    await account.click();
+    const picker = account.locator('xpath=ancestor::ib-record-picker');
+    await picker.getByRole('searchbox').fill(sharedReference);
+    const option = picker.locator('[data-record-id="' + fixture.account + '"]');
+    await expect(option).toContainText(sharedReference);
+    await option.click();
+  } else await chooseRecord(account, fixture.account, true);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const response = await read;
   expect(response.status()).toBe(200);
@@ -43,6 +51,10 @@ async function openPreview(page: Page) {
 async function checkRenewal(page: Page) {
   await signIn(page, 'billing');
   await openPreview(page);
+  const account = page.locator('#status-account');
+  const reference = /ACC-[0-9A-Z]{4}-[0-9A-Z]{4}/;
+  await expect(account).toContainText(reference);
+  const sharedReference = (await account.innerText()).match(reference)![0];
   const row = page.locator('[data-job-id="' + fixture.job + '"]');
   await expect(row.getByTestId('email-state')).toHaveText('Queued');
   writeFileSync(join(scratch, 'renew.req'), 'renew');
@@ -68,9 +80,10 @@ async function checkRenewal(page: Page) {
   await expect(reason).toHaveText('अनुबंध बदल गया है।');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await row.screenshot({ path: join(process.env['REMINDER_SUPPRESSION_EVIDENCE_DIR']!, 'suppressed-hi.png') });
+  return sharedReference;
 }
 
-async function checkRole(browser: Browser, role: string) {
+async function checkRole(browser: Browser, role: string, sharedReference: string) {
   const page = await browser.newPage();
   try {
     await signIn(page, role);
@@ -81,7 +94,7 @@ async function checkRole(browser: Browser, role: string) {
       await expect(page.getByTestId('email-detail')).toHaveCount(0);
       return;
     }
-    const response = await openPreview(page);
+    const response = await openPreview(page, sharedReference);
     if (role === 'support') {
       const body = await response.json();
       expect(body.commercialIncluded).toBe(false);
@@ -102,8 +115,8 @@ async function checkRole(browser: Browser, role: string) {
 }
 
 test('OperatorSeesWhyAReminderWasSuppressed', async ({ page, browser }) => {
-  await checkRenewal(page);
+  const sharedReference = await checkRenewal(page);
   for (const role of ['licensing-manager', 'support', 'security-administrator']) {
-    await checkRole(browser, role);
+    await checkRole(browser, role, sharedReference);
   }
 });
