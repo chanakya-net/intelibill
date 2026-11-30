@@ -141,9 +141,22 @@ See [src/mobile/android/intelibill_mobile/README.md](src/mobile/android/intelibi
 # DB only (for local backend dev)
 docker compose up -d
 
-# Full stack: merchant API/web, licensing API/admin web, HSN Finder, explicit migrations, Mailpit
-docker compose --profile full up -d --build
+# Merchant API/web and local email, with the merchant database migrated
+docker compose --profile full up -d --build frontend
+
+# Both apps, including automatic shop registration in the provider console
+scripts/dev/start-registration-stack.sh
 ```
+
+The two-app command requires Docker Compose and OpenSSL. It generates local signing keys and a TLS certificate
+under the private, Git-ignored `.env.registration/` directory. Keep this directory with the local databases across restarts.
+
+1. Open the [merchant app](http://localhost:4000), register, verify the email in [Mailpit](http://localhost:8025) and create a shop.
+2. On a fresh provider database, prepare the one-use setup proof for your locally verified owner address.
+   Run `scripts/dev/start-registration-stack.sh prepare-owner owner@example.test local-owner-verification` in a private terminal.
+3. Use that proof at [first owner setup](http://localhost:4001/auth/bootstrap), enroll an authenticator, save the recovery codes and sign in.
+4. In **Admin Access**, assign **Registered shops reader** to the operator who will use the directory.
+   Sign in again as that operator, open **Registered shops**, and choose the shop by name, city and shop reference.
 
 The full stack prepares the databases and applies both schemas itself, in order,
 before either API starts: `db-bootstrap` (roles, licensing database, connection
@@ -194,10 +207,10 @@ setting in any environment but Development or Testing.
 
 ```bash
 # Rebuild after code changes (also re-runs migrations and grants)
-docker compose --profile full up -d --build
+scripts/dev/start-registration-stack.sh
 
 # Stop, keeping data (add -v only if you mean to wipe both databases)
-docker compose --profile full down
+scripts/dev/start-registration-stack.sh down
 ```
 
 ## Deployment

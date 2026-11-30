@@ -51,9 +51,9 @@ does) keeps it in memory and slows every later class.
 ## Start, restart, stop
 
 ```bash
-docker compose --profile full up -d --build   # build and start everything
-docker compose --profile full up -d           # start again; reruns migrations and grants
-docker compose --profile full down            # stop; both databases are kept
+scripts/dev/start-registration-stack.sh       # build and start both apps with shop registration
+scripts/dev/start-registration-stack.sh up -d # start again; reruns migrations and grants
+scripts/dev/start-registration-stack.sh down  # stop; both databases are kept
 ```
 
 `down -v` deletes the `postgres_data` volume and with it **both** databases. Use
@@ -667,7 +667,10 @@ Existing affiliation, trial, consent and entitlement workflows run independently
 
 Start the local full Compose stack with `scripts/dev/start-registration-stack.sh`. This wraps the existing
 Compose file with HTTPS on the private licensing service address. It provisions a local CA, server certificate
-and merchant signing key in the ignored, user-private `.env.registration/` directory on first use. The
+and merchant signing key in the ignored, user-private `.env.registration/` directory on first use. It also
+persists separate local MFA and session-signing roots there. Existing local installations can export their
+current keys as `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`. For initial
+owner setup, follow the [Docker quick start](../README.md#docker). The
 same script accepts Compose arguments, for example `scripts/dev/start-registration-stack.sh config -q`.
 Retain those files across restarts. Renew the local credentials before the one-year certificate expiry.
 For deployed environments use the merchant-to-licensing peer origin and Key Vault signing setup in
