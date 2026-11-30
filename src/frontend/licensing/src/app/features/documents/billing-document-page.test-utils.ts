@@ -1,3 +1,5 @@
+import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
+import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -133,6 +135,7 @@ export async function open(
   const sessionStub = options.withSettle
     ? { adminId, sessionId, capabilities: grants, settle: settleSpy }
     : { adminId, sessionId, capabilities: grants };
+  let liveHint = () => {};
   TestBed.configureTestingModule({
     imports: [
       TranslocoTestingModule.forRoot({
@@ -142,7 +145,11 @@ export async function open(
       }),
     ],
     providers: [
-      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+      { provide: ADMIN_LIVE_TRANSPORT, useValue: (_path: string, _session: string, changed: () => void) => {
+        liveHint = changed;
+        return () => {};
+      } },
+      emptyAdminLookups, provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: params } },
       { provide: AdminSessionService, useValue: sessionStub },
     ],
@@ -166,7 +173,7 @@ export async function open(
   sync();
   if ((options.autoLoad ?? true) && capabilities.includes('billing')) await load();
   return {
-    records, failNext, http, page, take, sync, waitForText, params, adminId, sessionId, grants, settleSpy, load,
+    liveHint: () => liveHint(), records, failNext, http, page, take, sync, waitForText, params, adminId, sessionId, grants, settleSpy, load,
     reload: () => { fixture.destroy(); fixture = makeFixture(); sync(); },
   };
 }

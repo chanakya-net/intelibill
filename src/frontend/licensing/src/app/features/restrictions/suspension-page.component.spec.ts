@@ -1,3 +1,4 @@
+import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -51,6 +52,11 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
   const set = (id: string, value: string, event = 'input') => {
+    if (id === 'account' || id === 'shop') {
+      chooseAdminRecord(page, 'restriction-' + id, value);
+      fixture.detectChanges();
+      return;
+    }
     const control = page.querySelector<HTMLInputElement>(`#restriction-${id}`)!;
     control.value = value;
     control.dispatchEvent(new Event(event));
@@ -231,7 +237,9 @@ describe('restriction editor', () => {
     TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     view.fixture.detectChanges();
     view.set('account', account);
-    const previewBtn = [...view.page.querySelectorAll('button')][0]!;
+    const previewBtn = [...view.page.querySelectorAll('button')].find(
+      button => button.textContent?.trim() === hi.resolution.restrictions.previewImpact,
+    )!;
     previewBtn.click();
     await view.settle();
     const alert = view.page.querySelector('[role="alert"]')?.textContent?.trim() ?? '';

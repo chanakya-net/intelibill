@@ -23,7 +23,7 @@ public sealed record RequestShopAffiliationV1(
     [property: JsonPropertyName("withoutCoverage")] bool WithoutCoverage);
 
 public sealed record SubscriptionCoverageV1(Guid TermId, string Mode, int Capacity, DateTimeOffset StartsAt,
-    DateTimeOffset EndsAt);
+    DateTimeOffset EndsAt, string? Reference = null, string? PlanName = null, bool? IsEligible = null);
 
 public sealed record ShopAffiliationRequestV1(Guid RequestId, Guid AccountId, string AccountName, Guid ShopId,
     SubscriptionCoverageV1? Term, DateTimeOffset ExpiresAt, string Status, string? ShopName,

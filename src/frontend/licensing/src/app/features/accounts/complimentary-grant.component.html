@@ -38,9 +38,20 @@
     <form class="ib-form-section" (submit)="requestPreview($event)">
       <div class="adm-grid-2">
         <div class="adm-field adm-span-2">
-          <label for="grant-shops">Named shop IDs (one per line, already affiliated with this account)</label>
-          <textarea id="grant-shops" rows="3" spellcheck="false" [value]="shopIds()"
-            (input)="edit('shopIds', $any($event.target).value)"></textarea>
+          <label for="grant-shops">Affiliated shops</label>
+          <adm-record-picker kind="shops" [retainSelection]="false" purpose="complimentary-grant" controlId="grant-shops"
+            [parent]="accountId()" (picked)="addShop($event)" />
+          @if (selectedShops().length) {
+            <ul class="adm-actions">
+              @for (shop of selectedShops(); track shop.id) {
+                <li class="adm-pill">
+                  <span>{{ shop.label }}</span>
+                  <button ibButton variant="ghost" size="sm" type="button" (click)="removeShop(shop.id)"
+                    [attr.aria-label]="'recordPicker.clear' | transloco">×</button>
+                </li>
+              }
+            </ul>
+          }
         </div>
         <div class="adm-field">
           <label for="grant-starts">Starts (IST)</label>
@@ -58,9 +69,9 @@
             (input)="edit('memberAllowance', $any($event.target).value)" />
         </div>
         <div class="adm-field">
-          <label for="grant-payment-order">Payment order ID for service restoration (optional)</label>
-          <input id="grant-payment-order" maxlength="36" [value]="paymentOrderId()"
-            (input)="edit('paymentOrderId', $any($event.target).value)" />
+          <label for="grant-payment-order">Service-restoration order (optional)</label>
+          <adm-record-picker kind="orders" purpose="service-restoration" controlId="grant-payment-order" [clearable]="true"
+            [parent]="accountId()" [value]="paymentOrderId()" (picked)="chooseOrder($event)" />
         </div>
         <div class="adm-field adm-span-2">
           <label for="grant-reason">Reason (kept in the provider record only)</label>
@@ -85,7 +96,10 @@
           <dt>Payment</dt><dd data-testid="grant-preview-payment">None recorded; this is not revenue</dd>
           <dt>Grace after the end</dt><dd data-testid="grant-preview-grace">No grace period</dd>
           @if (facts.paymentOrderId) {
-            <dt>Service-restoration order</dt><dd>{{ facts.paymentOrderId }}</dd>
+            <dt>Service-restoration order</dt><dd>
+              {{ paymentOrderLabel() }}
+              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>{{ facts.paymentOrderId }}</details>
+            </dd>
           }
           <dt>Reason</dt><dd>{{ facts.reason }}</dd>
         </dl>

@@ -11,6 +11,13 @@ public sealed partial class BillingController
 {
     private const string OrdersRoute = "{accountId:guid}/orders";
 
+    [HttpPost("{accountId:guid}/lookups/orders")]
+    [RequestSizeLimit(BillingLookupsV1.MaxRequestBytes)]
+    [LicenceAction(LicenceAction.Billing)]
+    public async Task<IActionResult> LookupOrders(Guid accountId, BillingLookupRequestV1 request,
+        [FromServices] IMerchantCheckoutOrders service, CancellationToken ct) =>
+        ReadCaller() is { } caller ? CheckoutResponse(await service.LookupOrdersAsync(caller, accountId, request, ct)) : SessionInvalid();
+
     [HttpPost(OrdersRoute)]
     [RateLimit(Limit = 30, PeriodInMinutes = 60, BackoffMinutes = 5, FailClosed = true)]
     [RequestSizeLimit(CheckoutOrdersV1.MaxCreateBytes)]

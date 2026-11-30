@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -23,7 +24,7 @@ function record(phase: string, observations: object) {
 
 async function openAccount(page: Page) {
   await page.goto(origin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   const status = page.waitForResponse(response => new URL(response.url()).pathname === `/api/admin/accounts/${account}/status`);
   await page.getByRole('button', { name: 'Read access status' }).click();
   expect((await status).status()).toBe(200);

@@ -100,7 +100,7 @@ async function verifyConfirmationDownload(page: Page) {
   const pending = page.waitForEvent('download');
   await page.getByTestId('confirmation-download').click();
   const attachment = await pending;
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-[\da-f-]+\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
   await attachment.saveAs(join(evidence, 'merchant-confirmation.txt'));
   const text = readFileSync(join(evidence, 'merchant-confirmation.txt'), 'utf8');
   expect(text).toContain('PAYMENT CONFIRMATION\n');

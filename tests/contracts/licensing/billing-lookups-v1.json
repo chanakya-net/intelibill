@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "action": "billing.checkout.history",
+  "merchantOrderPath": "/api/billing/accounts/{account}/lookups/orders",
+  "providerAccountPath": "/api/admin/lookups/billing-accounts",
+  "providerChildPath": "/api/admin/accounts/{account}/lookups/{orders|shops}",
+  "providerDescriptorPath": "/api/admin/lookups/descriptors",
+  "pageSize": 25,
+  "maxRequestBytes": 8192,
+  "maxMerchantPageBytes": 32768,
+  "states": ["Quoted", "Accepted", "AwaitingPayment", "Failed", "PendingVerification", "Verified", "Expired"],
+  "billingTimeZone": "Asia/Kolkata",
+  "orderFields": ["id", "name", "reference", "amountPaise", "currency", "createdAt", "state"]
+}

@@ -58,14 +58,14 @@ async function recoverSameDecision(page: Page) {
 
 // 1. The source Billing Owner reviews the named impact, then requests. The response is lost after commit.
 async function requestTransfer(payer: Page) {
-  await payer.goto(`${web}/billing/accounts/${source}/subscriptions/${term}/transfers`);
+  await payer.goto(`${web}/billing/accounts/${source}/subscriptions/${term}/transfers?sharedAccount=${destination}`);
   await expect(payer.getByTestId('transfer-no-change')).toContainText(/changes nothing/i);
   await payer.getByTestId('transfer-shop').selectOption(northId);
-  await payer.getByTestId('transfer-destination').fill(destination);
+  await expect(payer.getByTestId('transfer-destination')).toContainText('awaiting owner consent');
   await expect(payer.getByTestId('transfer-submit')).toHaveCount(0);
   await payer.getByTestId('transfer-preview').click();
   await expect(payer.getByTestId('transfer-review-shop')).toContainText('North');
-  await expect(payer.getByTestId('transfer-review-shop')).toContainText(destination);
+  await expect(payer.getByTestId('transfer-review-shop')).toContainText('awaiting owner consent');
   await expect(payer.getByTestId('transfer-review-paid-through')).toBeVisible();
   await expect(payer.getByTestId('transfer-review-treatment')).toContainText(/paid-through/i);
   await expect(payer.getByTestId('transfer-review-permit')).toBeVisible();

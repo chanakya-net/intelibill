@@ -3,6 +3,7 @@ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/ro
 import { firstValueFrom, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { IdentityFlowService } from '../auth/identity-flow.service';
 import { AuthService } from '../auth/auth.service';
 import { authGuard } from './auth.guard';
 
@@ -37,6 +38,7 @@ describe('authGuard', () => {
   }
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -50,6 +52,32 @@ describe('authGuard', () => {
     authService.canUseOfflineSalesAuthGrace.mockReset();
     router.createUrlTree.mockClear();
     router.parseUrl.mockClear();
+  });
+
+  it('returns to the shared coverage target after authenticating in the same tab', async () => {
+    authService.isAuthenticated.mockReturnValue(false);
+    authService.bootstrapSessionWithStatus.mockReturnValue(of('SIGNED_OUT'));
+    const path = '/billing/share/shop/11111111-1111-4111-8111-111111111111';
+
+    await expect(runGuard({}, path)).resolves.toBe(urlTree);
+    const flow = TestBed.inject(IdentityFlowService);
+    expect(flow.afterSignIn()).toBe(path);
+    expect(flow.afterSignIn()).toBe('/');
+  });
+
+  it.each([
+    '//outside.example/billing/share/shop/11111111-1111-4111-8111-111111111111',
+    'https://outside.example/billing/share/shop/11111111-1111-4111-8111-111111111111',
+    '/billing/share/admin/11111111-1111-4111-8111-111111111111',
+    '/billing/share/shop/%2F%2Foutside.example',
+    '/billing/share/account/11111111-1111-4111-8111-111111111111?next=//outside.example',
+    '/sales/new',
+  ])('drops an arbitrary sign-in destination %s', async (path) => {
+    authService.isAuthenticated.mockReturnValue(false);
+    authService.bootstrapSessionWithStatus.mockReturnValue(of('SIGNED_OUT'));
+
+    await expect(runGuard({}, path)).resolves.toBe(urlTree);
+    expect(TestBed.inject(IdentityFlowService).afterSignIn()).toBe('/');
   });
 
   it('allows when user is already authenticated', async () => {

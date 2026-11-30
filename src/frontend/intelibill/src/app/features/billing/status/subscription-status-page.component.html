@@ -100,6 +100,7 @@
         </p>
       }
       @if (isShopOwner() && current.status.enforcedSuspensionMode !== 'Security') {
+        @if (current.status.closedAt) { <app-owner-reopening [shop]="current.status.shopId" /> }
         <app-closure-confirmation
           mode="shop"
           [shop]="current.status.shopId"
@@ -241,6 +242,7 @@
                   variant="secondary"
                   size="sm"
                   [routerLink]="['/billing/accounts', account, 'subscriptions', item.status.termId, 'transfers']"
+                  queryParamsHandling="preserve"
                   data-testid="transfer-open"
                 >
                   {{ 'billing.coverageTransfer.open' | transloco }}

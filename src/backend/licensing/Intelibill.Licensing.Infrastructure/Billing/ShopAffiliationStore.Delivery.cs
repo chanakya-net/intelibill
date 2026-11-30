@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Licensing.Infrastructure.Restrictions;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Coverage;
+using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -67,9 +68,12 @@ internal sealed partial class ShopAffiliationStore
             VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
             ON CONFLICT DO NOTHING
             """, ct);
-        if (inserted == 1 && applied)
+        if (inserted != 1)
+            return ShopAffiliationPolicy.Conflict;
+        if (applied)
             await publisher.PublishAsync(decision.AccountId, decision.ShopId, ct);
-        return inserted == 1 ? new ShopAffiliationAcknowledgementV1(decision.EventId, status) : ShopAffiliationPolicy.Conflict;
+        await BillingChangeVersions.AccountAsync(db, decision.AccountId, ct);
+        return new ShopAffiliationAcknowledgementV1(decision.EventId, status);
     }
 
     private async Task<bool> InsertAffiliationAsync(ShopAffiliationDecisionV1 decision, DateTimeOffset now, CancellationToken ct) =>

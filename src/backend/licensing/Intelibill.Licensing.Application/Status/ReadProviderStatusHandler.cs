@@ -58,7 +58,7 @@ public sealed partial class ReadProviderStatusHandler(ISubscriptionStatusStore s
     /// <summary>Live authority under the identity → session lock order; the value says whether commercial facts are allowed.</summary>
     private async Task<ErrorOr<bool>> AuthorizeAsync(AdminSessionCaller caller, CancellationToken ct)
     {
-        var (actor, session) = await store.LockProviderAsync(caller, ct);
+        var (actor, session) = await store.LockProviderForReadAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })

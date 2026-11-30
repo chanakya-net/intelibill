@@ -38,6 +38,7 @@ public sealed class RetirePlanHandler(ICatalogueDraftStore drafts, ICataloguePub
             {
                 await store.FlushAsync(ct);
                 drafts.Add(new WithdrawnCatalogueOffer(versionId));
+                await store.MarkPublicCatalogueChangedAsync(published.Source == CatalogueSource.DevelopmentFixture, ct);
             }
             return View(evidence);
         }, token);

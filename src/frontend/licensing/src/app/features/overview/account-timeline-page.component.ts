@@ -5,10 +5,10 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
-import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft } from '@lucide/angular';
 import { type Observable, firstValueFrom, map } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatInr } from '../catalogue/catalogue-money';
@@ -39,10 +39,8 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export class AccountTimelinePageComponent {
   private readonly api = inject(AccessReportingApi);
   private readonly session = inject(AdminSessionService);
-  private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly tasks = inject(PendingTasks);
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = injectAdminLanguage();
   private readonly params = toSignal(this.route.paramMap.pipe(map(value => value.get('accountId') ?? '')), { initialValue: '' });
   private readonly queries = toSignal(this.route.queryParamMap.pipe(map(value => value.get('shop'))), { initialValue: null });
@@ -74,11 +72,6 @@ export class AccountTimelinePageComponent {
       untracked(() => this.load(scope[4], scope[5]));
     });
     inject(DestroyRef).onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event) {
-    const code = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(code);
   }
 
   protected retry() {

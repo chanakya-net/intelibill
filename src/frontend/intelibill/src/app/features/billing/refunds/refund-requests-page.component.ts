@@ -19,6 +19,7 @@ import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { isUuid, type CheckoutScope } from '../checkout/checkout.models';
 import type { PaymentConfirmation } from '../payments/payment-confirmation.models';
 import { PaymentConfirmationService } from '../payments/payment-confirmation.service';
+import { watchBillingChanges } from '../services/billing-realtime.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import { InvalidRefundRequestDraft, RefundRequestDrafts } from './refund-request-drafts';
 import { RefundRequestListState } from './refund-request-list-state';
@@ -99,6 +100,7 @@ export class RefundRequestsPageComponent {
   protected readonly submittedNotice = signal(false);
   protected readonly displayErrorKey = computed(() => this.errorKey() ?? this.listErrorKey());
   private generation = 0;
+  private readonly loadingTarget = signal(false);
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -125,6 +127,9 @@ export class RefundRequestsPageComponent {
       const confirmation = this.confirmationId();
       untracked(() => void this.load(scope, order, confirmation));
     });
+    watchBillingChanges(() => this.scope()?.account, ({ account }) => {
+      if (account) void this.refreshVisible();
+    }, { blocked: () => this.loading() || this.submitting() || this.loadingTarget() });
   }
 
   protected reload(): void {
@@ -171,7 +176,7 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     if (!payment) return false;
     const paise = parseInrToPaise(this.amountInput());
-    return paise !== null && paise <= payment.amountPaise && normalizeRefundReason(this.reasonInput()) !== null;
+    return paise !== null && paise <= (payment.refundableAmountPaise ?? payment.amountPaise) && normalizeRefundReason(this.reasonInput()) !== null;
   }
 
   protected async submit() {
@@ -179,7 +184,7 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     const paise = parseInrToPaise(this.amountInput());
     const reason = normalizeRefundReason(this.reasonInput());
-    if (!scope || !payment || paise === null || paise > payment.amountPaise || !reason || this.formLocked()) {
+    if (!scope || !payment || paise === null || paise > (payment.refundableAmountPaise ?? payment.amountPaise) || !reason || this.formLocked()) {
       this.errorKey.set('billing.refunds.errors.invalid');
       return;
     }
@@ -249,9 +254,22 @@ export class RefundRequestsPageComponent {
     ]);
   }
 
+  private async refreshVisible() {
+    const scope = this.scope();
+    if (!scope) return;
+    const generation = this.generation;
+    const current = () => scope === this.scope() && generation === this.generation;
+    const [order, confirmation] = [this.orderId(), this.confirmationId()];
+    await Promise.all([
+      this.listState.refresh(scope, current, this.items().length),
+      order && confirmation ? this.loadTarget(scope, order, confirmation, current, true) : Promise.resolve(),
+    ]);
+  }
+
   private resetState() {
     this.listState.reset();
     this.payment.set(null);
+    this.loadingTarget.set(false);
     this.pendingDraft.set(null);
     this.pendingConflict.set(false);
     this.unreadableDraft.set(false);
@@ -266,19 +284,36 @@ export class RefundRequestsPageComponent {
    * Saved commands stay untouched in storage, hidden and unsent, until the member's current read of the
    * receipt succeeds for this scope, order and confirmation.
    */
-  private async loadTarget(scope: CheckoutScope, order: string, confirmation: string, current: () => boolean) {
+  private async loadTarget(
+    scope: CheckoutScope,
+    order: string,
+    confirmation: string,
+    current: () => boolean,
+    refresh = false,
+  ) {
+    this.loadingTarget.set(true);
     try {
       const lookup = await findRefundTargetPayment(this.confirmations, scope, order, confirmation, current);
       if (lookup.kind === 'stale' || !current()) return;
       if (lookup.kind !== 'found') {
+        if (refresh) this.payment.set(null);
         this.errorKey.set(lookup.kind === 'missing'
           ? 'billing.refunds.errors.notFound' : 'billing.refunds.errors.unavailable');
+        return;
+      }
+      if (refresh) {
+        this.payment.set(lookup.payment);
         return;
       }
       const saved = this.bindVerifiedTarget(scope, lookup.payment);
       if (saved) await this.dispatch(scope, saved, current);
     } catch (error) {
-      if (current()) this.handleError(error);
+      if (current()) {
+        if (refresh) this.payment.set(null);
+        this.handleError(error);
+      }
+    } finally {
+      if (current()) this.loadingTarget.set(false);
     }
   }
 
@@ -287,7 +322,7 @@ export class RefundRequestsPageComponent {
     this.payment.set(payment);
     const saved = this.drafts.read(scope, payment.confirmationId, payment.orderId);
     if (!saved) {
-      this.amountInput.set(formatPaiseAsInput(payment.amountPaise));
+      this.amountInput.set(formatPaiseAsInput(payment.refundableAmountPaise ?? payment.amountPaise));
       return null;
     }
     this.bindPendingDraft(saved.command, false);

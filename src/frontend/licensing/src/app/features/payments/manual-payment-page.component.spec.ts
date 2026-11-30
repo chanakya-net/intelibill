@@ -106,7 +106,7 @@ describe('manual payment restoration', () => {
       fixture.detectChanges();
       expect(page.querySelector('#pending-heading')).not.toBeNull();
     });
-    const retryBtn = [...page.querySelectorAll('button')][2]!;
+    const retryBtn = page.querySelector<HTMLButtonElement>('[aria-labelledby="pending-heading"] button[variant="primary"]')!;
     retryBtn.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -139,6 +139,8 @@ describe('original payment routing', () => {
     await vi.waitFor(() => {
       fixture.detectChanges();
       const routing = fixture.nativeElement.querySelector('[data-testid="payment-routing"]') as HTMLElement | null;
+      const attempt = [...routing!.querySelectorAll('code')].find(node => node.textContent === 'original-attempt');
+      expect(attempt?.closest('details')?.open).toBe(false);
       expect(routing?.textContent).toContain('simulator-a');
       expect(routing?.textContent).toContain('simulator-b');
       expect(routing?.textContent).toContain('a/1');

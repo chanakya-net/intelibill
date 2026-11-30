@@ -49,7 +49,7 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     public async Task<StoredCheckoutQuote?> FindAsync(Guid account, Guid id, bool byOperation, CancellationToken ct)
     {
         var row = await db.Database.SqlQuery<QuoteRow>($"""
-            SELECT q.snapshot::text AS snapshot, q.actor_id AS actor_id, q.request_hash AS request_hash,
+            SELECT q.business_reference, q.snapshot::text AS snapshot, q.actor_id AS actor_id, q.request_hash AS request_hash,
                    a.operation_key AS accept_key, a.accepted_at AS accepted_at
             FROM public.checkout_orders q
             LEFT JOIN public.checkout_order_acceptances a USING (account_id, order_id)
@@ -58,7 +58,7 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             """).SingleOrDefaultAsync(ct);
         if (row is null)
             return null;
-        var quote = JsonSerializer.Deserialize<CheckoutQuoteV1>(row.Snapshot, Json)!;
+        var quote = JsonSerializer.Deserialize<CheckoutQuoteV1>(row.Snapshot, Json)! with { Reference = row.BusinessReference };
         if (row.AcceptKey is { } key && row.AcceptedAt is { } acceptedAt)
             quote = quote with { Acceptance = new(key, quote.Revision, quote.SnapshotHash, acceptedAt) };
         return new(quote, row.ActorId, row.RequestHash);
@@ -180,26 +180,29 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             return false;
         if (q.FreshStart is not null && !await SaveTrialSourcesAsync(q, shops, source.Trials ?? [], ct))
             return false;
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "checkout_orders", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.checkout_orders
                 (account_id, order_id, actor_id, operation_key, request_hash, replay_id, term_id, quote_revision,
                  amount_paise, shop_count, shop_hash, snapshot_hash, created_at, expires_at, snapshot)
             VALUES ({q.AccountId}, {q.OrderId}, {actor}, {key}, {requestHash}, {replay}, {q.TermId}, {q.Revision},
                 {q.AmountPaise}, {q.ShopCount}, {q.ShopHash}, {q.SnapshotHash}, {q.CreatedAt}, {q.ExpiresAt},
                 {JsonSerializer.Serialize(q, Json)}::jsonb)
-            """, ct);
+            """, ct), ct);
+        await BillingChangeVersions.OrderAsync(db, q.AccountId, q.OrderId, ct);
         return true;
     }
 
     // A shop is written only while it is still affiliated under the request the quote read, applied by its creation.
     private Task<int> SaveShopsAsync(CheckoutQuoteV1 q, CheckoutOrderShop[] shops, Guid replay, CancellationToken ct) =>
         db.Database.ExecuteSqlAsync($"""
-            INSERT INTO public.checkout_order_shops (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id)
-            SELECT a.account_id, {q.OrderId}, a.shop_id, a.shop_name, a.request_id, {replay}
+            INSERT INTO public.checkout_order_shops
+                (account_id, order_id, shop_id, shop_name, affiliation_request_id, replay_id, shop_reference, city)
+            SELECT a.account_id, {q.OrderId}, a.shop_id, coalesce(d.name,a.shop_name), a.request_id, {replay}, d.shop_reference, d.city
             FROM unnest({shops.Select(s => s.ShopId).ToArray()}, {shops.Select(s => s.AffiliationRequestId).ToArray()})
                 AS s(shop_id, request_id)
             JOIN public.current_shop_affiliations a
                 ON a.account_id = {q.AccountId} AND a.shop_id = s.shop_id AND a.request_id = s.request_id
+            LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
             WHERE a.applied_at <= {q.CreatedAt}
             """, ct);
 
@@ -234,18 +237,24 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
     {
         var rows = await (order is { } id
             ? db.Database.SqlQuery<CheckoutShopV1>($"""
-                SELECT s.shop_id AS shop_id, s.shop_name AS name, q.term_id AS term_id
+                SELECT s.shop_id, s.shop_name AS name, q.term_id, s.city::text, s.shop_reference::text,
+                    NULL::text AS term_reference, NULL::timestamptz AS term_starts_at, NULL::timestamptz AS term_ends_at
                 FROM public.checkout_order_shops s JOIN public.checkout_orders q USING (account_id, order_id)
                 WHERE s.account_id = {account} AND s.order_id = {id}
                     AND ({after}::uuid IS NULL OR s.shop_id > {after})
                 ORDER BY s.shop_id LIMIT {CheckoutOrdersV1.PageSize + 1}
                 """)
             : db.Database.SqlQuery<CheckoutShopV1>($"""
-                SELECT a.shop_id AS shop_id, a.shop_name AS name,
-                   CASE WHEN p.term_id IS NOT NULL THEN CASE WHEN p.is_released THEN NULL::uuid ELSE p.term_id END
-                       ELSE a.term_id END AS term_id
+                SELECT a.shop_id, coalesce(d.name,a.shop_name) AS name, subject.term_id, d.city::text, d.shop_reference::text,
+                    t.business_reference AS term_reference, t.starts_at AS term_starts_at,
+                    CASE WHEN t.term_id IS NOT NULL THEN coalesce(p.coverage_ends_at,t.ends_at) END AS term_ends_at
                 FROM public.current_shop_affiliations a
+                LEFT JOIN public.registered_shops d ON d.shop_id = a.shop_id
                 LEFT JOIN LATERAL public.shop_effective_paid_link(a.account_id, a.shop_id, NULL, NULL) p ON true
+                CROSS JOIN LATERAL (
+                    SELECT CASE WHEN p.is_released THEN NULL::uuid ELSE coalesce(p.term_id,a.term_id) END AS term_id
+                ) subject
+                LEFT JOIN public.subscription_coverage_terms t ON t.account_id=a.account_id AND t.term_id=subject.term_id
                 WHERE a.account_id = {account} AND ({after}::uuid IS NULL OR a.shop_id > {after})
                 ORDER BY a.shop_id LIMIT {CheckoutOrdersV1.PageSize + 1}
                 """)).ToListAsync(ct);
@@ -265,9 +274,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             FROM public.checkout_order_acceptances WHERE account_id = {account} AND operation_key = {key}
             """).SingleOrDefaultAsync(ct);
 
-    public Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
-        Guid replay, string requestHash, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+    public async Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
+        Guid replay, string requestHash, CancellationToken ct)
+    {
+        var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.checkout_order_acceptances (account_id, order_id, actor_id, membership_revision,
                 request_id, operation_key, request_hash, replay_id, quote_revision, snapshot_hash,
                 customer_terms_version, refund_policy_version, accepted_at)
@@ -277,6 +287,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             FROM public.billing_account_members WHERE account_id = {quote.AccountId} AND merchant_user_id = {actor}
                 AND status = 1 AND role IN (1, 2)
             """, ct);
+        if (rows == 1)
+            await BillingChangeVersions.OrderAsync(db, quote.AccountId, quote.OrderId, ct);
+        return rows;
+    }
 
-    private sealed record QuoteRow(string Snapshot, Guid ActorId, string RequestHash, Guid? AcceptKey, DateTimeOffset? AcceptedAt);
+    private sealed record QuoteRow(string BusinessReference, string Snapshot, Guid ActorId, string RequestHash, Guid? AcceptKey, DateTimeOffset? AcceptedAt);
 }

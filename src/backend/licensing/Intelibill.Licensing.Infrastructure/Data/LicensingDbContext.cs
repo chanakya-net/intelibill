@@ -8,6 +8,9 @@ namespace Intelibill.Licensing.Infrastructure.Data;
 
 public sealed class LicensingDbContext(DbContextOptions<LicensingDbContext> options) : DbContext(options)
 {
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

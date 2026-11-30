@@ -1,3 +1,8 @@
+import { readVisibleFinancePages } from '../../../core/live/visible-finance-pages';
+import { injectFinanceUpdates } from '../../../core/live/admin-finance-live';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { injectRowDescriptors } from '../../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../../lookups/admin-record-picker.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,17 +12,18 @@ import { formatIstExact } from '../../accounts/account-status-api.service';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import {
   accessDispositionLabel, approvedAmountLabel, canonicalAccountId, refundOutcomeMeta,
-  RefundIntakeApi, type RefundIntakeItem,
+  RefundIntakeApi, type RefundIntakeItem, type RefundIntakePage,
 } from './refund-intake-api.service';
 
 @Component({
   selector: 'adm-refund-intake-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink],
+  imports: [TranslocoPipe, AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink],
   templateUrl: './refund-intake-page.component.html',
   styleUrl: '../../form-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RefundIntakePageComponent {
+  private readonly updates = injectFinanceUpdates();
   private readonly api = inject(RefundIntakeApi);
   private readonly session = inject(AdminSessionService);
   private readonly route = inject(ActivatedRoute);
@@ -25,8 +31,9 @@ export class RefundIntakePageComponent {
   private readonly params = toSignal(this.route.queryParamMap);
 
   protected readonly account = computed(() => canonicalAccountId(this.params()?.get('account') ?? '') ?? '');
-  protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
+  protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.updates().denied);
   protected readonly items = signal<readonly RefundIntakeItem[]>([]);
+  protected readonly descriptor = injectRowDescriptors('refund', this.items);
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loaded = signal(false);
   protected readonly busy = signal(false);
@@ -45,6 +52,37 @@ export class RefundIntakePageComponent {
       this.allowed();
       untracked(() => this.restore());
     });
+    effect(() => {
+      const event = this.updates();
+      if (event.version && !event.denied) untracked(() => void this.refreshVisible());
+    });
+  }
+
+  private async refreshVisible(): Promise<void> {
+    const account = this.account(), session = this.session.sessionId(), actor = this.session.adminId();
+    if (!account || !session || !actor || !this.allowed()) return;
+    const generation = ++this.generation;
+    const current = () => generation === this.generation && session === this.session.sessionId() &&
+      actor === this.session.adminId() && account === this.account() && this.allowed();
+    try {
+      const rows = await readVisibleFinancePages<RefundIntakePage>(
+        this.items().length, after => this.api.list(account, session, after ?? undefined), current,
+      );
+      if (rows && current()) {
+        this.items.set(rows.items);
+        this.nextCursor.set(rows.page.nextCursor);
+        this.loaded.set(true);
+        this.error.set('');
+      }
+    } catch {
+      if (current()) {
+        this.items.set([]);
+        this.nextCursor.set(null);
+        this.error.set('Could not load refund requests for this billing account.');
+      }
+    } finally {
+      if (current()) this.busy.set(false);
+    }
   }
 
   protected readonly outcomeLabel = (item: RefundIntakeItem) => refundOutcomeMeta(item).label;
@@ -52,8 +90,7 @@ export class RefundIntakePageComponent {
   protected readonly approvedLabel = (item: RefundIntakeItem) => approvedAmountLabel(item);
   protected readonly accessLabel = (disposition: RefundIntakeItem['accessDisposition']) => accessDispositionLabel(disposition);
 
-  protected search(event: Event, account: string) {
-    event.preventDefault();
+  protected search(account: string) {
     const canonical = canonicalAccountId(account);
     if (!canonical) {
       this.error.set('Enter a valid billing account ID.');

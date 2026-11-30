@@ -51,9 +51,9 @@ does) keeps it in memory and slows every later class.
 ## Start, restart, stop
 
 ```bash
-docker compose --profile full up -d --build   # build and start everything
-docker compose --profile full up -d           # start again; reruns migrations and grants
-docker compose --profile full down            # stop; both databases are kept
+scripts/dev/start-registration-stack.sh       # build and start both apps with shop registration
+scripts/dev/start-registration-stack.sh up -d # start again; reruns migrations and grants
+scripts/dev/start-registration-stack.sh down  # stop; both databases are kept
 ```
 
 `down -v` deletes the `postgres_data` volume and with it **both** databases. Use
@@ -599,7 +599,7 @@ ProviderSwitch acceptance uses the isolated `intelibill-provider-switch` Compose
 
 New online verification and full manual confirmation freeze one `payment-confirmation/1` snapshot per receipt inside the existing account-locked transaction, including a receipt held for review. Replay and access restoration never reissue it. Failed/unverified captures get no confirmation. The SQL-owned table has forced RLS, source uniqueness, exact-source guards and retained-row/table triggers; EF's model remains unchanged. Downgrade refuses once confirmations exist. Keep schema and facts on rollback.
 
-The versioned UTF-8 plain-text attachment freezes the full gross integer-paise amount/currency, provider pin/references or protected manual receipt reference, verified/effective receipt times, accepted plan/policy/capacity/named-shop facts, accepting merchant user ID and billing account name at issuance. Bank references and private manual evidence are not disclosed. It contains no applied-access claim or promised term dates, legal/tax identity invented from an account name, merchant invoice number or merchant ledger posting. The fixed disclaimer distinguishes it from tax/GST documents and merchant sale receipts. Rendering v1 must stay compatible with the pinned corpus.
+The versioned UTF-8 plain-text attachment uses frozen ACC, ORD, RCT and PAY or MAN references. Its filename includes the RCT reference and the response carries the canonical confirmation identity in a separate header. The snapshot freezes the full gross integer-paise amount/currency, provider pin/references or protected manual receipt reference, verified/effective receipt times, accepted plan/policy/capacity/named-shop facts, accepting merchant user ID and billing account name at issuance. Bank references and private manual evidence are not disclosed. It contains no applied-access claim or promised term dates, legal/tax identity invented from an account name, merchant invoice number or merchant ledger posting. The fixed disclaimer distinguishes it from tax/GST documents and merchant sale receipts. Rendering v1 must stay compatible with the pinned corpus.
 
 Billing Owners/Managers use authenticated merchant routes under `/api/billing/accounts/{account}/orders/{order}/payment/confirmations` and `/{id}/document`. Provider reads use `/api/admin/accounts/{account}/orders/{order}/payment-confirmations` and `/{id}/document`, rechecking live Billing capability and session; PlatformOwner or Support alone grants no billing-document access. Downloads are `text/plain; charset=utf-8`, authenticated attachments with `no-store` and `nosniff`. Listing returns at most 25 rows ordered by `(issued_at, confirmation_id)`. Request `/confirmations/after/{lastConfirmationId}` (provider: `/payment-confirmations/after/{lastConfirmationId}`) for the next page, until a page has fewer than 25 rows; an exact full final page is followed by an empty page. Cursor lookup is scoped to the same account/order; unknown or foreign cursors produce an empty page. These are live immutable-history pages, not an export snapshot: newly issued receipts can be discovered by refreshing from the first page. Both UIs append pages on explicit “Load more confirmations” and retain earlier download links. Cursor paths are included in delegated request signatures. Merchant relay keeps the 16 KiB response limit, enforces the 25-row contract and validates attachment identity/type. UI requests use authenticated blob downloads and discard answers after owner/account/session changes or page disposal.
 
@@ -613,8 +613,7 @@ Use the [P03 acceptance index](../tests/backend/licensing/acceptance/p03-payment
 
 A Licensing Manager reviews active coverage and records the current shop
 owner's explicit request for the specific shop and closure. Retain the source
-in the review system and enter the owner user ID, consent time, review reference,
-and evidence identifying the request. Provider audit retains this
+in the review system. The current shop owner confirms the target in the merchant app and issues a named CNS reference. Select that reference and record the supporting evidence and review reason. The merchant rechecks current ownership and the membership revision through the signed closure authority endpoint at confirmation. Provider audit retains this
 reviewer-verified evidence and the capability and MFA context. Reopening uses the
 existing term and preserves any suspension.
 
@@ -657,3 +656,65 @@ Review `Uncertain` outcomes as unresolved. A process can stop after remote accep
 In a local fixture, queue a paid reminder, renew through
 the simulator and drain the worker. Billing can refresh the account preview to see the recorded agreement-change reason.
 Mailpit should contain the unaffected control reminder and zero messages for the superseded delivery.
+
+## Shop registration directory
+
+Apply merchant migration `20261130120000_ShopRegistrationDirectory` and licensing migration
+`20261130120000_RegisteredShopDirectory` through the respective migrators. The directory starts empty.
+The merchant commits a new shop and its first snapshot together. Creating a user alone queues nothing.
+Existing affiliation, trial, consent and entitlement workflows run independently.
+
+Start the local full Compose stack with `scripts/dev/start-registration-stack.sh`. This wraps the existing
+Compose file with HTTPS on the private licensing service address. It provisions a local CA, server certificate
+and merchant signing key in the ignored, user-private `.env.registration/` directory on first use. It also
+persists separate local MFA and session-signing roots there. Existing local installations can export their
+current keys as `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`. For initial
+owner setup, follow the [Docker quick start](../README.md#docker). The
+same script accepts Compose arguments, for example `scripts/dev/start-registration-stack.sh config -q`.
+Retain those files across restarts. Renew the local credentials before the one-year certificate expiry.
+For deployed environments use the merchant-to-licensing peer origin and Key Vault signing setup in
+[Entitlement delivery](licensing-entitlement-delivery.md). The registration message has a dedicated JWT
+purpose and a signed path and body digest. Keep the private receiver off public web ingress.
+
+In the provider console, a Platform Owner assigns **Registered shops reader** through **Admin Access**.
+The operator signs in after the grant changes and opens **Registered shops**. Opening the picker lists the
+first 25 rows ordered by shop name and ID. A name prefix or an exact shop reference narrows the choices.
+The merchant owner can reopen the shop switcher to see whether Licensing acknowledged the latest name and city.
+
+The open directory receives live updates through a same-origin WebSocket at `/api/admin/live/registered-shops`. Enable WebSocket upgrades on the provider frontend and Licensing API ingress. The admin proxy preserves the browser Origin and Host. Each connection rechecks the registered provider origin, current session and explicit read grant. Replica routing requires no connection affinity because the browser connects directly over WebSockets and the commit-ordered revision lives in PostgreSQL. A reconnect triggers a fresh authorized snapshot.
+
+### Diagnose and replay a retained registration
+
+A delayed worker logs `Shop registration delivery delayed` when a retry is at least a minute behind or a
+delivery reaches `NeedsReview`. Alert on that event and monitor the queue even if the worker is disabled.
+Run the following read as the merchant database operator. An empty result means no outstanding registrations.
+
+```sql
+BEGIN;
+SELECT set_config('app.registration_worker', 'on', true);
+SELECT state, count(*) AS events, min(created_at) AS oldest
+FROM public.shop_registration_outbox
+WHERE state <> 'Delivered'
+GROUP BY state;
+COMMIT;
+```
+
+Delivery uses a 30-second lease. Transient failures retry at increasing intervals capped at five minutes.
+After 12 attempts or a permanent rejection, the original event remains available for review. Investigate
+the signing trust, receiver health and any matching digest in licensing `shop_registration_conflicts`.
+After repairing the cause, run the following in the merchant database with `psql -v event_id=<event-uuid>`.
+An expired lease resumes automatically. Replay retains the original payload, event ID, revision and digest.
+
+```sql
+BEGIN;
+SELECT set_config('app.registration_worker', 'on', true);
+UPDATE public.shop_registration_outbox
+SET state = 'Pending', attempts = 0, lease = NULL, due_at = clock_timestamp()
+WHERE event_id = :'event_id'::uuid AND state = 'NeedsReview'
+RETURNING event_id, revision;
+COMMIT;
+```
+
+## Live changes for open billing pages
+
+Apply the billing change versions migration and grant the runtime role execution on `billing_finance_change_revision(uuid,uuid)`. After any blanket sequence grants, revoke all runtime access to `public.billing_finance_cursor_revision_seq`. Synchronize the merchant and licensing clocks. Licensing rejects future-dated and expired observation proofs. Merchant WebSockets at `/hubs/billing-updates` receive durable catalogue and account hints after the licensing transaction commits. Verify a signed-in, accountless customer sees a newly published public plan and an already-open payer checkout sees a newly confirmed receipt. Verify a foreign account is denied and a reconnect returns the latest committed stamps. No plan, price, receipt, member or customer details are carried on the channel.

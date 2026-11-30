@@ -1,0 +1,35 @@
+<section class="ib-panel" aria-labelledby="billing-find-heading">
+  <h2 class="ib-panel__title" id="billing-find-heading">{{ 'billing.labels.findMember' | transloco }}</h2>
+  <form class="billing-form-stack" data-testid="billing-find-member" (submit)="find($event, recipient)">
+    <div class="ib-field">
+      <label for="member-recipient-type">{{ 'billing.invitations.recipientKind' | transloco }}</label>
+      <select class="ib-select" id="member-recipient-type" #type [value]="kind()"
+        [disabled]="disabled() || state() === 'searching'"
+        (change)="kind.set(type.value === 'phone' ? 'phone' : 'email')">
+        <option value="email">{{ 'billing.invitations.email' | transloco }}</option>
+        <option value="phone">{{ 'billing.invitations.phone' | transloco }}</option>
+      </select>
+    </div>
+    <div class="ib-field">
+      <label for="member-recipient">{{ 'billing.invitations.' + kind() | transloco }}</label>
+      <input class="ib-input" id="member-recipient" [type]="kind() === 'email' ? 'email' : 'tel'" #recipient
+        maxlength="254" autocomplete="off" [disabled]="disabled() || state() === 'searching'" required />
+    </div>
+    <button ibButton variant="secondary" size="sm" type="submit" [disabled]="disabled() || state() === 'searching'">
+      {{ 'billing.labels.findMember' | transloco }}
+    </button>
+  </form>
+  @if (result(); as member) {
+    <div class="billing-actions">
+      <span>{{ label(member) }}</span>
+      <button ibButton variant="danger-soft" size="sm" type="button" data-testid="billing-found-member"
+        [disabled]="disabled()" (click)="selected.emit(member)">
+        {{ 'billing.removal.action' | transloco }}
+      </button>
+    </div>
+  } @else if (state() === 'empty') {
+    <p class="billing-muted" role="status">{{ 'billing.labels.memberNotFound' | transloco }}</p>
+  } @else if (state() === 'failed') {
+    <p class="billing-muted" role="alert">{{ 'billing.unavailable' | transloco }}</p>
+  }
+</section>

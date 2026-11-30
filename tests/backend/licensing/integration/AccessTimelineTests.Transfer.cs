@@ -159,7 +159,7 @@ public sealed partial class AccessTimelineTests
         using var manager = await ReviewedShopReopeningTests.SignInAsync(fixture);
         var route = $"/api/admin/accounts/{account:D}/closures/{closure:D}/shops/{owner.ShopId:D}/reopening";
         var impact = await ReviewedShopReopeningTests.PreviewAsync(manager, route);
-        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, route, ReviewedShopReopeningTests.Command(impact, owner));
+        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, route, await ReviewedShopReopeningTests.CommandAsync(impact, owner));
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
     }
 }

@@ -23,6 +23,7 @@ public interface ICataloguePublicationApproval
 
 public interface ICataloguePublicationStore
 {
+    Task MarkPublicCatalogueChangedAsync(bool developmentFixture, CancellationToken ct);
     Task LockOperationAsync(Guid adminId, Guid key, CancellationToken token);
     Task<CatalogueRetirement?> ReadRetirementAsync(Guid adminId, Guid key, CancellationToken token);
     Task<CataloguePreparation?> ReadPreparationAsync(Guid adminId, Guid key, CancellationToken token);

@@ -206,7 +206,7 @@ describe('NotificationPreviewComponent', () => {
     expect(el.querySelector('[data-testid="provider-notification-due-ist"]')?.textContent).toContain(
       '1 मार्च 2028, 00:00:00.123456 IST',
     );
-    expect((el.querySelector('select') as HTMLSelectElement | null)?.value).toBe('hi-IN');
+    expect(el.querySelector('select')).toBeNull();
   });
 
   it('redacts commercial details for Support and never leaks prices or destination hints', async () => {
@@ -338,9 +338,7 @@ describe('NotificationPreviewComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="provider-notifications-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     fixture.detectChanges();
     expect(el.querySelector('#provider-notifications-heading')?.textContent).toContain('निर्धारित लाइसेंस सूचनाएं');
 

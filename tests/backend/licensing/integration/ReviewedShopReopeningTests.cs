@@ -17,7 +17,7 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         Assert.Equal("Closed", closed.State);
         using var admin = await SignInAsync(fixture);
         var impact = await PreviewAsync(admin, route);
-        var command = Command(impact, owner);
+        var command = await CommandAsync(impact, owner);
         using var saved = await ComplimentaryGrantFixture.PostAsync(admin, route, command);
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         using var replay = await ComplimentaryGrantFixture.PostAsync(admin, route, command);
@@ -107,6 +107,8 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         var seed = await catalogue.EnrollOperatorAsync(platform, email);
         await CatalogueAdminFixture.GrantAsync(platform, email, capability);
         var admin = await catalogue.SignInOperatorAsync(seed, email);
+        fixture.Hosts.Fixture.Clock.Now = catalogue.Clock.GetUtcNow();
+        catalogue.Clock.Advance(TimeSpan.FromMilliseconds(10));
         // Invitation and TOTP helpers advance the provider clock. Drain only once that outbox work is due.
         if (fixture.Transport.LeaseClock.Now < catalogue.Clock.GetUtcNow())
             fixture.Transport.LeaseClock.Now = catalogue.Clock.GetUtcNow();
@@ -129,10 +131,25 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         return await preview.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    internal static ReopenRequest Command(JsonElement impact, Merchant owner) =>
-        new("Reviewed existing paid coverage", true, "REVIEW-898-001", owner.UserId, impact.GetProperty("closedAt").GetDateTimeOffset().AddTicks(10),
-            "Owner explicitly asked to reopen this specific shop.", impact.GetProperty("version").GetInt64(),
-            impact.GetProperty("impactDigest").GetString()!, Guid.NewGuid());
+    internal static async Task<ReopenRequest> CommandAsync(JsonElement impact, Merchant owner)
+    {
+        var closedAt = impact.GetProperty("closedAt").GetDateTimeOffset();
+        if (owner.DelegationClock is { } clock && clock.Now <= closedAt)
+            clock.Now = closedAt.AddMilliseconds(1);
+        var closure = impact.GetProperty("closureId").GetGuid();
+        var path = $"/api/licensing/shops/{owner.ShopId:D}/reopening-requests";
+        var available = await owner.Client.GetFromJsonAsync<JsonElement>(path);
+        Assert.Contains(available.EnumerateArray(), item => item.GetProperty("closureId").GetGuid() == closure);
+        using var issued = await owner.Client.PostAsJsonAsync($"{path}/{closure:D}", new
+        {
+            operationKey = Guid.NewGuid(), displayName = "Billing Fixture", confirmed = true,
+        });
+        Assert.True(issued.IsSuccessStatusCode, await issued.Content.ReadAsStringAsync());
+        var receipt = await issued.Content.ReadFromJsonAsync<JsonElement>();
+        return new("Reviewed existing paid coverage", true, receipt.GetProperty("reference").GetString()!, owner.UserId,
+            receipt.GetProperty("consentedAt").GetDateTimeOffset(), "Owner explicitly asked to reopen this specific shop.",
+            impact.GetProperty("version").GetInt64(), impact.GetProperty("impactDigest").GetString()!, Guid.NewGuid());
+    }
 
     internal sealed record ReopenRequest(string Reason, bool OwnerConsentConfirmed, string OwnerConsentReference,
         Guid OwnerConsentUserId, DateTimeOffset OwnerConsentAt, string OwnerConsentEvidence,

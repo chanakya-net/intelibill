@@ -1,3 +1,5 @@
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -26,9 +28,9 @@ const granted: GrantResult = {
 function render(api: Partial<Record<keyof ComplimentaryGrantApi, ReturnType<typeof vi.fn>>>, admin = 'admin-1') {
   const adminId = signal<string | null>(admin);
   const sessionId = signal<string | null>('session-1');
-  TestBed.configureTestingModule({
+  TestBed.configureTestingModule({ imports: [adminTestI18n()],
     providers: [
-      { provide: AdminSessionService, useValue: { adminId, sessionId } },
+      { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities: signal(['licensing-manager']) } },
       { provide: ComplimentaryGrantApi, useValue: api },
     ],
   });
@@ -37,6 +39,11 @@ function render(api: Partial<Record<keyof ComplimentaryGrantApi, ReturnType<type
   view.detectChanges();
   const page = view.nativeElement as HTMLElement;
   const type = (selector: string, value: string) => {
+    if (selector === '#grant-shops' || selector === '#grant-payment-order') {
+      chooseAdminRecord(page, selector.slice(1), value);
+      view.detectChanges();
+      return;
+    }
     const field = page.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
     field.value = value;
     field.dispatchEvent(new Event('input'));

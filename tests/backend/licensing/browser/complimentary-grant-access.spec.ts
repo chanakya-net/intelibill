@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
@@ -37,14 +38,15 @@ async function grantCapability(page: Page, owner: Enrolled, capability: string) 
 
 async function openAccount(page: Page) {
   await page.goto(origin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   const read = page.waitForResponse(response => new URL(response.url()).pathname === `/api/admin/accounts/${account}/status`);
   await page.getByRole('button', { name: 'Read access status' }).click();
   expect((await read).status()).toBe(200);
 }
 
 async function fillGrant(editor: Locator) {
-  await editor.getByLabel(/Named shop IDs/).fill(`${tradingShop}\n${paidShop}`);
+  await chooseRecord(editor.locator('#grant-shops'), tradingShop);
+  await chooseRecord(editor.locator('#grant-shops'), paidShop);
   await editor.getByLabel('Starts (IST)').fill('2027-03-01T00:00');
   await editor.getByLabel('Ends, exclusive (IST)').fill('2027-04-01T00:00');
   await editor.getByLabel('Members per shop').fill('4');

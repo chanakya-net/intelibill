@@ -56,8 +56,9 @@ internal sealed class MerchantBillingDelegationIssuer(
             return MerchantBillingErrors.SessionInvalid;
 
         var issued = clock.GetUtcNow().ToUnixTimeSeconds();
+        var lifetime = BillingChangeStampsV1.IsObservation(intent.Action) ? BillingChangeStampsV1.LifetimeSeconds : MerchantBillingDelegationV1.LifetimeSeconds;
         var expiry = Math.Min(Math.Min(sessionExpiry.Value.ToUnixTimeSeconds(), caller.AccessExpiry),
-            issued + MerchantBillingDelegationV1.LifetimeSeconds);
+            issued + lifetime);
         if (expiry <= issued)
             return MerchantBillingErrors.SessionInvalid;
 

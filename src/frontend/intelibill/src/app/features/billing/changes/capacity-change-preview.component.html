@@ -87,7 +87,8 @@
         [queryParams]="{ order: current.quoteId }"
         data-testid="capacity-order"
       >
-        {{ 'billing.checkout.title' | transloco }} · {{ current.quoteId }}
+        {{ 'billing.checkout.title' | transloco }}
+        @if (current.reference) { · {{ current.reference }} }
       </a>
       <div class="billing-actions">
         <button ibButton variant="secondary" size="sm" type="button" (click)="purchase()">
@@ -122,6 +123,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="ib-panel__title text-sm" [id]="'capacity-quote-heading-' + term().termId">
           {{ 'billing.changes.quoteHeading' | transloco }}
+          @if (quote.reference) { · {{ quote.reference }} }
         </h3>
         @if (quote.developmentFixture) {
           <ib-tag tone="warn"><strong>{{ 'billing.plans.fixture' | transloco }}</strong></ib-tag>

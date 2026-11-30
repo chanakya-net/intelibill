@@ -36,3 +36,4 @@ export { IbThemeToggleComponent } from './kit/ib-theme-toggle.component';
 export { IbToastHostComponent } from './kit/ib-toast-host.component';
 export { IbToastService } from './kit/ib-toast.service';
 export type { IbToastMessage, IbToastTone } from './kit/ib-toast.service';
+export * from './kit/ib-record-picker.component';

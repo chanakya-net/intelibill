@@ -161,7 +161,15 @@
       <section class="ib-panel" data-testid="billing-transfer-preview">
         <h2 class="ib-panel__title">{{ entry.accountName }}</h2>
         <div class="billing-subcard">
-          <p class="text-sm">{{ 'billing.transfer.sender' | transloco: { id: entry.ownerActorId.slice(-8) } }}</p>
+          <p class="text-sm">
+            {{ 'billing.transfer.sender' | transloco }}
+            @if (entry.ownerDisplayName) {
+              · {{ entry.ownerDisplayName }}
+            }
+            @if (entry.ownerReference) {
+              · <span class="ib-num">{{ entry.ownerReference }}</span>
+            }
+          </p>
           <p class="text-sm">{{ 'billing.transfer.recipient' | transloco: { recipient: ('billing.invitations.you' | transloco) } }}</p>
           <p class="billing-muted ib-num">
             {{ 'billing.transfer.expires' | transloco: { date: (entry.expiresAt | date: 'medium' : '+0530') } }}

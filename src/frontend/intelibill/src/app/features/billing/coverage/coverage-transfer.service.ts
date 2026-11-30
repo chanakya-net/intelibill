@@ -16,7 +16,17 @@ export type TransferTreatment = 'RetainUntilPaidThrough' | 'ReviewedAllocation';
 export type TransferPurpose = 'SourceBillingOwner' | 'DestinationBillingOwner' | 'ShopOwner';
 export type TransferDecision = 'accept' | 'revoke';
 
-export interface CoveredShop { shopId: string; shopName: string }
+export interface CoveredShop {
+  readonly shopId: string;
+  readonly shopName: string;
+  readonly shopReference?: string | null;
+  readonly city?: string | null;
+}
+
+interface CoveredShopPage {
+  readonly coveredShops: readonly CoveredShop[];
+  readonly hasMore?: boolean;
+}
 
 export interface TransferPreview {
   sourceAccountId: string;
@@ -126,11 +136,10 @@ export class CoverageTransferService {
   }
 
   /** The named shops this term covers, from the existing coverage read. */
-  async coveredShops(s: TransferScope) {
-    const row = await firstValueFrom(this.http.get<{ coveredShops: CoveredShop[] }>(
+  coveredShops(s: TransferScope, page = 1) {
+    return firstValueFrom(this.http.get<CoveredShopPage>(
       `${this.account(s)}/subscriptions/${encodeURIComponent(s.term)}/coverage-replacement-exceptions`,
-      { context: scopedRequestContext(s) }));
-    return row.coveredShops.map(({ shopId, shopName }) => ({ shopId, shopName }));
+      { context: scopedRequestContext(s), params: page > 1 ? { page } : {} }));
   }
 
   preview(s: TransferScope, body: Pick<RequestTransferBody, 'destinationAccountId' | 'shopId' | 'treatment' | 'cutoverAt'>) {

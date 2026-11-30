@@ -621,3 +621,25 @@ measurements, regression evidence and remaining limitations.
   panels (`PaymentConfirmationLinksComponent`, `BillingDocumentLinksComponent`) share
   `BillingAccountAuthority` so an account-wide `403` clears private rows and fences late responses across
   both panels.
+- **Billing history and shared coverage**: the merchant order picker opens a scoped page of recent orders
+  with an optional filter and cursor. It passes the selected canonical ID to the existing checkout
+  route. Order, confirmation and refund references are display fields. Affiliation starts from the
+  actor's current owner shop list or a purpose-specific link from a shop owner. Account links carry
+  a proposed destination through billing status to coverage transfer. Canonical targets remain subject
+  to the current affiliation and named owner consents. Frozen drafts keep the original target and any
+  visible label recorded with it. Billing roster names belong to the selected account and a member
+  edits only their own name. The auth guard keeps the two coverage share routes in the same tab
+  through sign-in or enrollment. It validates the share path on save and again before navigation.
+- **Live billing reads**: active billing views share an authenticated SignalR stream for their current account.
+  The account list, invitation inboxes, coverage-link chooser and standalone catalogue can watch without choosing an account.
+  The stream carries opaque change stamps
+  and rechecks account authority. An update or reconnection refreshes the current view through its scoped
+  API and reuses active filters and pagination. Checkout preserves accepted snapshots and open payment
+  windows. Refunds preserve unsent inputs and recalculate eligibility against the updated receipt.
+
+
+## Shop registration directory
+
+The shop switcher refreshes `GET /api/shops/me` on open. Shop choices carry their canonical ID, city and stable reference. An Owner also sees the source-side Pending or Acknowledged state for the current registration revision.
+
+Operational views use recorded sale, receipt, batch and till facts for their primary labels. Underlying links continue to identify the original record. A historical till close uses its recorded names and business date. The owner reopening control reads the current shop’s active closures and submits the chosen closure with explicit consent. Changing shop or signed-in owner discards its choices and receipt.

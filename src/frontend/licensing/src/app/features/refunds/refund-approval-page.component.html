@@ -35,16 +35,21 @@
           @if (shown.approvedAmountPaise != null) {
             <dt>{{ approvedLabel(shown) }}</dt><dd data-testid="refund-approval-approved-amount">{{ money(shown.approvedAmountPaise) }}</dd>
             <dt>Provider outcome</dt><dd data-testid="refund-provider-outcome">{{ providerLabel(shown) }}</dd>
-            @if (shown.refundReference) { <dt>Original refund reference</dt><dd>{{ shown.refundReference }}</dd> }
+            @if (shown.reference) { <dt>Original refund reference</dt><dd>{{ shown.reference }}</dd> }
             @if (shown.lastCheckedAt) { <dt>Last checked</dt><dd>{{ instant(shown.lastCheckedAt) }}</dd> }
             @if (shown.observationReason) { <dt>Observation</dt><dd>{{ shown.observationReason }}</dd> }
             <dt>Access decision</dt><dd>{{ accessLabel(shown.accessDisposition) }}</dd>
           }
           <dt>Customer reason</dt><dd>{{ shown.reason }}</dd>
-          <dt>Request ID</dt><dd>{{ shown.refundRequestId }}</dd>
           <dt>Original payment</dt>
-          <dd>{{ shown.paymentSource }} · {{ shown.providerId }} · {{ shown.providerAccountId }} · {{ shown.environment }}</dd>
+          <dd>@if (shown.confirmationReference) { {{ shown.confirmationReference }} · }{{ shown.paymentSource }} · {{ shown.providerId }} · {{ shown.providerAccountId }} · {{ shown.environment }}</dd>
         </dl>
+        <details>
+          <summary>{{ 'recordPicker.details' | transloco }}</summary>
+          <dl>
+            <dt>Request ID</dt><dd>{{ shown.refundRequestId }}</dd>
+          </dl>
+        </details>
         @if (shown.status !== 'Requested') {
           <div class="adm-actions">
             <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="refreshOutcome()">
@@ -66,12 +71,17 @@
         <h2 class="ib-panel__title" id="refund-approval-pending-title">{{ 'resolution.refunds.pendingHeading' | transloco }}</h2>
         <p class="adm-panel-sub">{{ 'resolution.refunds.pendingNote' | transloco }}</p>
         <dl>
-          <dt>Operation key</dt><dd data-testid="refund-approval-operation">{{ frozen.operationKey }}</dd>
           <dt>Amount</dt><dd>{{ money(frozen.amountPaise) }}</dd>
           <dt>Access treatment</dt>
           <dd>{{ treatmentLabel(frozen.treatment) }}@if (frozen.effectiveAt) { · {{ instant(frozen.effectiveAt) }} }</dd>
           <dt>Finance reason</dt><dd>{{ frozen.reason }}</dd>
         </dl>
+        <details>
+          <summary>{{ 'recordPicker.details' | transloco }}</summary>
+          <dl>
+            <dt>Operation key</dt><dd data-testid="refund-approval-operation">{{ frozen.operationKey }}</dd>
+          </dl>
+        </details>
         <div class="adm-actions">
           <button ibButton variant="primary" type="button" data-testid="refund-approval-check" [disabled]="busy()" (click)="resolve(true)">{{ 'resolution.refunds.checkApproval' | transloco }}</button>
           <button ibButton variant="secondary" type="button" data-testid="refund-approval-retry"
@@ -87,11 +97,16 @@
           <dt>Access decision</dt>
           <dd>{{ treatmentLabel(saved.access.treatment) }}@if (saved.access.effectiveAt) { · {{ instant(saved.access.effectiveAt) }} }</dd>
           <dt>Decided</dt><dd>{{ instant(saved.decidedAt) }}</dd>
-          <dt>Reservation ID</dt><dd>{{ saved.reservationId }}</dd>
-          <dt>Access decision ID</dt><dd>{{ saved.accessDecisionId }}</dd>
-          <dt>Approval ID</dt><dd>{{ saved.approvalId }}</dd>
-          <dt>Approved by</dt><dd>{{ saved.adminId }}</dd>
         </dl>
+        <details>
+          <summary>{{ 'recordPicker.details' | transloco }}</summary>
+          <dl>
+            <dt>Reservation ID</dt><dd>{{ saved.reservationId }}</dd>
+            <dt>Access decision ID</dt><dd>{{ saved.accessDecisionId }}</dd>
+            <dt>Approval ID</dt><dd>{{ saved.approvalId }}</dd>
+            <dt>Approved by</dt><dd>{{ saved.adminId }}</dd>
+          </dl>
+        </details>
       </section>
     } @else if (item() && item()!.status !== 'Requested') {
       <section class="ib-panel">

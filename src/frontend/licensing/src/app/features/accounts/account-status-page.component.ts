@@ -1,3 +1,5 @@
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -13,13 +15,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight } from '@lucide/angular';
-import { firstValueFrom, type Subscription } from 'rxjs';
+import { defer, filter, firstValueFrom, retry, throwError, timer, type Subscription } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
   AccountStatusApi,
@@ -57,7 +59,7 @@ type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denie
  */
 @Component({
   selector: 'adm-account-status-page',
-  imports: [
+  imports: [AdminRecordPickerComponent,
     TranslocoPipe,
     ZonedInstantComponent,
     IbButtonDirective,
@@ -77,6 +79,7 @@ type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denie
   host: { '(window:focus)': 'revalidate()', '(document:visibilitychange)': 'revalidate()' },
 })
 export class AccountStatusPageComponent {
+  private readonly finance = injectFinanceUpdates();
   private readonly api = inject(AccountStatusApi);
   private readonly attentionApi = inject(AccessAttentionApi, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -87,7 +90,7 @@ export class AccountStatusPageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
+  private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
   protected readonly language = injectAdminLanguage();
   protected readonly mayRead = computed(
@@ -167,6 +170,16 @@ export class AccountStatusPageComponent {
         }
       });
     });
+    effect(() => {
+      const { version, denied } = this.finance();
+      if (!version) return;
+      untracked(() => {
+        const account = this.selectedAccount;
+        if (denied) this.reset();
+        // Support-only readers use the account-status API and never subscribe to finance activity.
+        if (account && this.mayRead()) this.read(account, undefined, !denied);
+      });
+    });
     this.shortcuts.registerMany(
       [
         {
@@ -175,7 +188,7 @@ export class AccountStatusPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('resolution.common.accountId'),
           group: this.transloco.translate('resolution.account.title'),
-          run: () => this.accountInputEl()?.nativeElement.focus(),
+          run: () => this.accountInputEl()?.focus(),
         },
       ],
       this.destroyRef,
@@ -185,6 +198,15 @@ export class AccountStatusPageComponent {
       this.closureRequest?.unsubscribe();
       this.linkGeneration++;
     });
+  }
+
+  protected changeAccount(id: string): void {
+    if (id === this.accountId()) return;
+    this.reset();
+    this.clearLink();
+    this.selectedAccount = undefined;
+    this.selected.set(null);
+    this.accountId.set(id);
   }
 
   protected lookup(event: Event): void {
@@ -250,7 +272,15 @@ export class AccountStatusPageComponent {
     this.linkedState.set('loading');
     const done = this.tasks.add();
     try {
-      const result = await firstValueFrom(this.attentionApi!.readItem(kind, itemId, accountId));
+      const result = await firstValueFrom(defer(() => this.attentionApi!.readItem(kind, itemId, accountId)).pipe(
+        retry({
+          count: 1,
+          delay: (error: unknown) => error instanceof HttpErrorResponse && error.status === 503
+            ? timer(150).pipe(filter(() => generation === this.linkGeneration))
+            : throwError(() => error),
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      ));
       if (generation !== this.linkGeneration) return;
       const found = result.items.find((entry) => entry.itemId.toLowerCase() === itemId) ?? null;
       this.linkedItem.set(found);
@@ -266,16 +296,23 @@ export class AccountStatusPageComponent {
     }
   }
 
-  private read(account: string, trigger?: HTMLElement): void {
-    this.reset();
+  private read(account: string, trigger?: HTMLElement, background = false): void {
+    if (background) {
+      this.request?.unsubscribe();
+      this.closureRequest?.unsubscribe();
+      this.generation++;
+    } else this.reset();
     const generation = this.generation;
-    this.outcome.set('loading');
+    if (!background) this.outcome.set('loading');
     this.closureRequest = this.api.closures(account).subscribe({
       next: (rows) => {
         if (generation === this.generation) this.closures.set(rows);
       },
       error: () => {
-        if (generation === this.generation) this.closureUnavailable.set(true);
+        if (generation === this.generation) {
+          this.closures.set(null);
+          this.closureUnavailable.set(true);
+        }
       },
     });
     this.request = this.api.read(account).subscribe({
@@ -287,6 +324,7 @@ export class AccountStatusPageComponent {
       },
       error: (error: unknown) => {
         if (generation !== this.generation) return;
+        this.status.set(null);
         const code = error instanceof HttpErrorResponse ? error.status : 0;
         this.outcome.set(code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing' : 'unavailable');
         restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, statusRetryFocusSelectors);

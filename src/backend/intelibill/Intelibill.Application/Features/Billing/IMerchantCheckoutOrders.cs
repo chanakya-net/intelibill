@@ -7,6 +7,8 @@ public sealed record MerchantCheckoutQuote(CheckoutQuoteV1 Quote, bool Created);
 
 public interface IMerchantCheckoutOrders
 {
+    Task<ErrorOr<BillingLookupPageV1>> LookupOrdersAsync(MerchantBillingCaller caller, Guid account,
+        BillingLookupRequestV1 request, CancellationToken ct);
     Task<ErrorOr<MerchantCheckoutQuote>> CreateQuoteAsync(MerchantBillingCaller caller, Guid account,
         CreateCheckoutQuoteV1 request, CancellationToken ct);
     Task<ErrorOr<CheckoutQuoteV1>> AcceptQuoteAsync(MerchantBillingCaller caller, Guid account, Guid order,

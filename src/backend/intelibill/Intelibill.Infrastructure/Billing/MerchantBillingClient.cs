@@ -23,7 +23,7 @@ internal sealed partial class MerchantBillingClient(
     TimeProvider clock, MerchantClosureConsentStore closures, CoverageSlotConsentStore slotConsents,
     ReplacementConsentStore replacementConsents, CoverageExceptionConsentStore exceptionConsents,
     CoverageTransferShopConsentStore transferConsents)
-    : IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
+    : IMerchantBillingChanges, IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
         IMerchantSubscriptionStatus, IMerchantShopTrials, IMerchantSubscriptionCancellations, IMerchantCheckoutOrders, IMerchantShopClosures
 {
     private const int MaximumResponseBytes = 4096;
@@ -328,7 +328,7 @@ internal sealed partial class MerchantBillingClient(
         account.Role is MerchantBillingDelegationV1.OwnerRole or MerchantBillingDelegationV1.ManagerRole;
 
     private static BillingAccountV1 Copy(BillingAccountV1 account) =>
-        new(account.AccountId, account.Name, account.Role, account.CreatedAt);
+        new(account.AccountId, account.Name, account.Role, account.CreatedAt, account.Reference);
 
     private static string FailureReason(Exception exception) => exception switch
     {

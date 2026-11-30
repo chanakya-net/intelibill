@@ -1,3 +1,7 @@
+import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import { injectRowDescriptors } from '../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -24,7 +28,7 @@ import {
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatPaiseText, formatUtcIn } from '../reports/billing-money-report-api.service';
 import { restoreAttentionFocus } from './attention-focus';
@@ -52,7 +56,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 @Component({
   selector: 'adm-finance-attention-page',
-  imports: [
+  imports: [AdminRecordPickerComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbTagComponent,
@@ -67,6 +71,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FinanceAttentionPageComponent {
+  private readonly updates = injectFinanceUpdates();
   private readonly api = inject(FinanceAttentionApi);
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
@@ -75,9 +80,8 @@ export class FinanceAttentionPageComponent {
   private readonly injector = inject(Injector);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountField = viewChild<ElementRef<HTMLInputElement>>('accountField');
+  private readonly accountField = viewChild<AdminRecordPickerComponent>('accountField');
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly kindOptions: readonly KindOption[] = ['All', ...financeAttentionKinds];
   protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
@@ -85,11 +89,12 @@ export class FinanceAttentionPageComponent {
   protected readonly activeFilter = signal<FinanceAttentionFilter | null>(null);
   protected readonly response = signal<FinanceAttentionResponse | null>(null);
   protected readonly items = signal<readonly FinanceAttentionItem[]>([]);
+  protected readonly descriptor = injectRowDescriptors('finance-attention', this.items);
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
 
   protected readonly mayRead = computed(
-    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing'),
+    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
   private readonly authority = computed(() =>
     [
@@ -108,6 +113,10 @@ export class FinanceAttentionPageComponent {
       this.authority();
       untracked(() => this.load(this.activeFilter() ?? this.draftFilter()));
     });
+    effect(() => {
+      const event = this.updates();
+      if (event.version && !event.denied) untracked(() => void this.refreshVisible());
+    });
     this.shortcuts.registerMany(
       [
         {
@@ -116,7 +125,7 @@ export class FinanceAttentionPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('financeAttention.account'),
           group: this.transloco.translate('financeAttention.title'),
-          run: () => this.accountField()?.nativeElement.focus(),
+          run: () => this.accountField()?.focus(),
         },
         {
           id: 'finance-attention-refresh',
@@ -130,15 +139,6 @@ export class FinanceAttentionPageComponent {
       this.destroyRef,
     );
     this.destroyRef.onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event): void {
-    const code = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(code);
-  }
-
-  protected onAccountInput(event: Event): void {
-    this.accountInput.set((event.target as HTMLInputElement).value);
   }
 
   protected selectKind(option: KindOption): void {
@@ -214,6 +214,26 @@ export class FinanceAttentionPageComponent {
 
   protected actionKey(kind: FinanceAttentionAction['kind']): string {
     return `financeAttention.action.${kind}`;
+  }
+
+  private async refreshVisible(): Promise<void> {
+    const filter = this.activeFilter();
+    if (!filter || !this.mayRead()) return;
+    const generation = ++this.generation;
+    const current = () => this.generation === generation && this.mayRead();
+    this.loadingMore.set(false);
+    try {
+      const rows = await readVisibleFinancePages<FinanceAttentionResponse>(
+        this.items().length, after => firstValueFrom(this.api.read(filter, after)), current,
+      );
+      if (rows && current()) {
+        this.response.set(rows.page);
+        this.items.set(rows.items);
+        this.outcome.set('idle');
+      }
+    } catch (error: unknown) {
+      if (current()) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+    }
   }
 
   private draftFilter(): FinanceAttentionFilter | null {

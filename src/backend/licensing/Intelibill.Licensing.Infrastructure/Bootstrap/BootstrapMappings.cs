@@ -39,7 +39,7 @@ internal sealed class AdminIdentityMapping : IEntityTypeConfiguration<AdminIdent
     {
         builder.ToTable("admin_identities", table =>
         {
-            table.HasCheckConstraint("ck_admin_capabilities", "capabilities BETWEEN 0 AND 31");
+            table.HasCheckConstraint("ck_admin_capabilities", "capabilities BETWEEN 0 AND 63");
             table.HasCheckConstraint("ck_admin_mfa_date", "mfa_enrolled_at >= verified_at");
             table.HasCheckConstraint("ck_admin_deactivation_date", "deactivated_at >= verified_at");
             table.HasCheckConstraint("ck_admin_recovery_continuation",

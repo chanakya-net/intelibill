@@ -85,7 +85,7 @@ public sealed class ReadDevicePermitsHandler(ISubscriptionStatusStore store, IDe
     /// <summary>Live authority under the identity → session lock order.</summary>
     private async Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken ct)
     {
-        var (actor, session) = await store.LockProviderAsync(caller, ct);
+        var (actor, session) = await store.LockProviderForReadAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })

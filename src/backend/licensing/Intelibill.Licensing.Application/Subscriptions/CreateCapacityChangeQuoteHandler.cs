@@ -54,7 +54,8 @@ public sealed class CreateCapacityChangeQuoteHandler(IBillingDelegationAccess ac
             if (!await store.SaveAsync(quote, source!, pin, revision, proof.ActorId, request.OperationKey, hash, proof.ReplayId,
                     token))
                 return CapacityChangeQuoteErrors.Changed;
-            return new CapacityChangeQuoteCreation(quote, true);
+            var saved = await store.FindAsync(account, request.OperationKey, token);
+            return saved is null ? BillingDelegationErrors.StorageUnavailable : new CapacityChangeQuoteCreation(saved.Quote, true);
         }, ct);
 
     private static Error? Refuse(CapacityChangeSource? source, CreateCapacityChangeQuoteV1 request)

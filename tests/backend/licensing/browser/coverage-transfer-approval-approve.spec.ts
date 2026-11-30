@@ -24,9 +24,9 @@ async function login(browser: Browser, email: string) {
 }
 
 async function consent(browser: Browser, payer: Page, receiver: Page) {
-  await payer.goto(merchant + '/billing/accounts/' + f.sourceId + '/subscriptions/' + f.term + '/transfers');
+  await payer.goto(merchant + '/billing/accounts/' + f.sourceId + '/subscriptions/' + f.term + '/transfers?sharedAccount=' + f.destinationId);
   await payer.getByTestId('transfer-shop').selectOption(f.shop);
-  await payer.getByTestId('transfer-destination').fill(f.destinationId);
+  await expect(payer.getByTestId('transfer-destination')).toContainText('awaiting owner consent');
   await payer.getByTestId('transfer-treatment').selectOption('ReviewedAllocation');
   await payer.getByTestId('transfer-cutover').fill(new Date(f.cutover).toISOString());
   await payer.getByTestId('transfer-preview').click();

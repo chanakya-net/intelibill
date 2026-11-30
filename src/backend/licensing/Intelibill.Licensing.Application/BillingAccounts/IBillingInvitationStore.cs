@@ -17,6 +17,8 @@ public interface IBillingInvitationStore
         DateTimeOffset delegationExpiry, CancellationToken cancellationToken);
     Task<ErrorOr<BillingAccountV1>> AcceptAsync(IBillingDelegationScope scope, Guid invitationId, Guid requestId,
         AcceptBillingInvitationV1 request, DateTimeOffset delegationExpiry, CancellationToken cancellationToken);
+    Task<BillingMemberV1?> EditOwnNameAsync(Guid accountId, Guid actorId, string? displayName, CancellationToken cancellationToken);
+    Task<BillingMemberV1?> FindManagerAsync(Guid recipientActorId, CancellationToken cancellationToken);
     Task<BillingRosterV1> RosterAsync(Guid accountId, Guid actorId, Guid? after, CancellationToken cancellationToken);
 }
 

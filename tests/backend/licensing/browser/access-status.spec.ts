@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type Response } from '@playwright/test';
@@ -73,7 +74,7 @@ async function grant(page: Page, owner: Enrolled, capability: string) {
 
 async function providerLookup(page: Page) {
   await page.goto(origin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   const read = statusRead(page, `/api/admin/accounts/${account}/status`);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const response = await read;

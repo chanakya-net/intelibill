@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 
@@ -112,14 +113,25 @@ internal static class BillingBrowserHarness
     internal sealed class InternalTraffic : IStartupFilter
     {
         private int _requests;
+        private int _observations;
+        private int _accountRequests;
+        internal int AccountRequests => Volatile.Read(ref _accountRequests);
         internal int Requests => Volatile.Read(ref _requests);
+        internal int Observations => Volatile.Read(ref _observations);
 
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             app.Use((context, pipeline) =>
             {
-                if (context.Request.Path.StartsWithSegments("/internal/licensing/v1/customer"))
+                var path = context.Request.Path;
+                if (path.StartsWithSegments(BillingChangeStampsV1.Root))
+                    Interlocked.Increment(ref _observations);
+                else if (path.StartsWithSegments("/internal/licensing/v1/customer"))
                     Interlocked.Increment(ref _requests);
+                if (path.StartsWithSegments(MerchantBillingDelegationV1.AccountsPath, out var remainder) &&
+                    (!remainder.HasValue || remainder.StartsWithSegments("/after") ||
+                        remainder.Value?.EndsWith("/access", StringComparison.Ordinal) == true))
+                    Interlocked.Increment(ref _accountRequests);
                 return pipeline(context);
             });
             next(app);

@@ -55,6 +55,7 @@ internal static class CustomerBillingEndpoints
         app.MapCustomerClosures(policy);
         app.MapAffiliationDelivery();
         app.MapShopTrials(policy);
+        Reporting.BillingLookupEndpoints.MapCustomerLookup(app, policy);
         app.MapCustomerCheckout(policy);
         app.MapCustomerPayments(policy);
         app.MapCustomerBillingDocuments(policy);

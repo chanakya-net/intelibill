@@ -16,11 +16,15 @@ public sealed class ReadBillingDocumentHandler(IBillingDelegationAccess access, 
 {
     public Task<ErrorOr<BillingDocumentListV1>> ListAsync(VerifiedBillingDelegation proof, Guid account, Guid order,
         CancellationToken ct, int? beforeVersion = null) =>
-        access.ExecuteAsync(proof, (_, token) => ReadListAsync(account, order, beforeVersion, token), ct);
+        access.ExecuteAsync<BillingDocumentListV1>(proof, async (_, token) =>
+            await orders.MayAccessOrderAsync(account, order, proof.ActorId, token)
+                ? await ReadListAsync(account, order, beforeVersion, token) : BillingDelegationErrors.Denied, ct);
 
     public Task<ErrorOr<BillingDocumentContent>> ContentAsync(VerifiedBillingDelegation proof, Guid account, Guid order,
         Guid version, CancellationToken ct) =>
-        access.ExecuteAsync(proof, (_, token) => ReadContentAsync(account, order, version, token), ct);
+        access.ExecuteAsync<BillingDocumentContent>(proof, async (_, token) =>
+            await orders.MayAccessOrderAsync(account, order, proof.ActorId, token)
+                ? await ReadContentAsync(account, order, version, token) : BillingDelegationErrors.Denied, ct);
 
     private async Task<ErrorOr<BillingDocumentListV1>> ReadListAsync(Guid account, Guid order, int? beforeVersion,
         CancellationToken ct)

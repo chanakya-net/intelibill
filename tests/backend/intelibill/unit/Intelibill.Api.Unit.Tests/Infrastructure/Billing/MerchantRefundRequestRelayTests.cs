@@ -127,5 +127,6 @@ public sealed class MerchantRefundRequestRelayTests
     private static RefundRequestV1 Item(Guid? account = null) => new(
         Guid.NewGuid(), account ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
         RefundRequestsV1.Requested, 4500L, 12000L, "INR", "Duplicate charge check",
-        new DateTimeOffset(2028, 1, 31, 4, 30, 0, TimeSpan.Zero));
+        new DateTimeOffset(2028, 1, 31, 4, 30, 0, TimeSpan.Zero))
+        { Reference = "REF-8M7P-K9V2", ConfirmationReference = "RCT-8M7P-K9V2" };
 }

@@ -16,13 +16,8 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
     IPaymentProviderSelection selection, IClosureStore closures, Changes.ICapacityIncreaseStore increases,
     Changes.IScheduledCapacityReductionStore reductions)
 {
-    internal async Task<bool> MayAccessOrderAsync(Guid account, Guid order, Guid actor, CancellationToken ct)
-    {
-        var retained = await orders.FindAsync(account, order, false, ct);
-        if (retained?.Quote.Increase is not null && !await orders.IsIncreaseOwnerAsync(account, order, actor, ct))
-            return false;
-        return retained?.Quote.Reduction is null || await orders.IsReductionOwnerAsync(account, order, actor, ct);
-    }
+    internal Task<bool> MayAccessOrderAsync(Guid account, Guid order, Guid actor, CancellationToken ct) =>
+        orders.MayAccessOrderAsync(account, order, actor, ct);
 
     public async Task<ErrorOr<CheckoutPaymentV1>> ReadAsync(Guid account, Guid order, CancellationToken ct)
     {

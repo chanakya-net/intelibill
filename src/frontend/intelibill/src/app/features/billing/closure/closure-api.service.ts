@@ -66,6 +66,13 @@ export interface AccountClosureState {
   readonly closed: ClosedBillingAccount | null;
 }
 
+export interface ReopeningCandidate {
+  readonly closureId: string;
+  readonly scope: string;
+  readonly closedAt: string;
+  readonly shopName: string;
+}
+
 export interface ClosureCommand {
   readonly operationKey: string;
   readonly expectedVersion: number;
@@ -114,6 +121,15 @@ export class ClosureApi {
 
   confirm(account: string, proposal: string, command: AccountClosureCommand) {
     return firstValueFrom(this.http.post<ClosureSaved>(`${this.account(account)}/${encodeURIComponent(proposal)}/confirm`, command));
+  }
+
+  reopeningCandidates(shop: string) {
+    return firstValueFrom(this.http.get<readonly ReopeningCandidate[]>(this.shop(shop) + '/reopening-requests'));
+  }
+
+  requestReopening(shop: string, closure: string, operationKey: string, displayName: string) {
+    const path = this.shop(shop) + '/reopening-requests/' + encodeURIComponent(closure);
+    return firstValueFrom(this.http.post<{ reference: string }>(path, { operationKey, displayName, confirmed: true }));
   }
 
   private shop(shop: string) {

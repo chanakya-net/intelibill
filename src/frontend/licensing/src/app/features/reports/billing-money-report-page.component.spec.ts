@@ -1,10 +1,11 @@
+import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../assets/i18n/en-IN.json';
@@ -80,9 +81,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const late = new Subject<BillingMoneyReport>();
     const read = vi.fn((filter: MoneyReportFilter) => filter.accountId === null && read.mock.calls.length === 1 ? late : of(sample));
     const { fixture, el, capabilities } = setup(read);
-    const account = el.querySelector<HTMLInputElement>('[data-testid="money-account"]')!;
-    account.value = sample.items[0].accountId;
-    account.dispatchEvent(new Event('input'));
+    chooseAdminRecord(el, 'money-account', sample.items[0].accountId);
     el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
     fixture.detectChanges();
     late.next({ ...sample, summary: { ...sample.summary, verifiedGross: { amountPaise: '999900', count: 9 } } });
@@ -122,9 +121,7 @@ describe('BillingMoneyReportPageComponent', () => {
     const rows = el.querySelectorAll('[data-testid="money-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute('data-status')).toBe('Unknown');
-    const account = el.querySelector<HTMLInputElement>('[data-testid="money-account"]')!;
-    account.value = 'not-an-account';
-    account.dispatchEvent(new Event('input'));
+    chooseAdminRecord(el, 'money-account', 'not-an-account');
     el.querySelector<HTMLButtonElement>('[data-testid="money-apply"]')!.click();
     await settle(fixture);
     expect(read).toHaveBeenCalledTimes(1);
@@ -220,9 +217,7 @@ describe('BillingMoneyReportPageComponent', () => {
     expect(text(el, 'money-row')).toContain('frozen full price, payable until 31 Jan 2028, 04:30:00 UTC');
     expect(text(el, 'money-row')).toContain('Renewal');
     expect(el.querySelectorAll('[data-testid="money-row-forecast"]')).toHaveLength(0);
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await settle(fixture);
     expect(text(el, 'money-unpaid')).toContain('भुगतान अवधि बंद');
     expect(text(el, 'money-row')).toContain('भुगतान अवधि बंद');
@@ -232,9 +227,7 @@ describe('BillingMoneyReportPageComponent', () => {
   it('switches dates and amounts to the chosen language', async () => {
     const { fixture, el } = setup(vi.fn(() => of(sample)));
     await settle(fixture);
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await settle(fixture);
     expect(text(el, 'money-evaluated-at')).toContain('31 जन॰ 2028, 04:33:00 UTC');
     expect(text(el, 'money-gross')).toContain('₹120.00');

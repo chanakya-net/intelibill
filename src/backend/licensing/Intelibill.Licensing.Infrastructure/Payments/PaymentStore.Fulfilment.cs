@@ -1,5 +1,6 @@
 using System.Globalization;
 using ErrorOr;
+using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Domain.Policies;
 using Microsoft.EntityFrameworkCore;
@@ -14,14 +15,14 @@ internal sealed partial class PaymentStore
             """).SingleOrDefaultAsync(ct);
 
     public Task RecordVerifiedAsync(StoredPaymentAttempt attempt, PaymentObservation p, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+        ReferenceInsert.RunAsync(db, "verified_payments", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.verified_payments (attempt_id, account_id, order_id, provider_id, provider_account_id,
                 environment, configuration_version, provider_payment_reference, amount_paise, currency, captured_at, verified_at,
                 capture_time_basis)
             VALUES ({attempt.AttemptId}, {attempt.AccountId}, {attempt.OrderId}, {p.Pin.ProviderId}, {p.Pin.ProviderAccountId},
                 {p.Pin.Environment}, {p.Pin.ConfigurationVersion}, {p.ProviderPaymentReference}, {p.AmountPaise}, {p.Currency},
                 {p.CapturedAt ?? at}, {at}, {(p.CapturedAt is null ? "ObservedAtVerification" : "ProviderCapture")})
-            """, ct);
+            """, ct), ct);
 
     /// <summary>
     /// Fulfilment, paid term, frozen facts, shop links, audit and per-shop entitlement snapshots together. The caller
@@ -72,10 +73,10 @@ internal sealed partial class PaymentStore
                 {PaymentFulfilmentPolicy.Version}, {f.At}, {f.Renewal?.PredecessorTermId}, {f.Renewal?.PaymentEffectiveAt},
                 {f.Renewal?.GraceDaysIncluded}, {(f.Renewal is null ? null : RenewalPolicy.Version)})
             """, ct);
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({term.TermId}, {f.AccountId}, {term.Mode}, {term.Capacity}, {term.StartsAt}, {term.EndsAt})
-            """, ct);
+            """, ct), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
                 period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,

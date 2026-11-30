@@ -2,6 +2,8 @@
 
 Flutter Android client for the Intelibill merchant API (`applicationId` `com.intelibill.mobile`). Android is the only generated platform. The app signs a merchant user in and covers dashboard, inventory, purchase orders, sales, customers, credit notes, suppliers, services, expenses, discounts, bank accounts, users and shops.
 
+Return lines on the sale detail screen use the recorded item name. If the original line is unavailable, the return number and line position identify it.
+
 Architecture, layering rules and test layout: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 All commands below run from this directory (`src/mobile/android/intelibill_mobile`).

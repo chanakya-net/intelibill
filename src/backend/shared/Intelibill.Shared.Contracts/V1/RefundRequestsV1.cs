@@ -21,7 +21,7 @@ public static class RefundRequestsV1
     public const int MaxCreateBytes = 4096;
     public const int MaxRequestBytes = 4096;
     public const int PageSize = 25;
-    public const int MaxPageBytes = PageSize * (MaxReasonLength * 6 + 512) + 512;
+    public const int MaxPageBytes = PageSize * (MaxReasonLength * 6 + 640) + 512;
     public const string Invalid = "Billing.RefundRequestInvalid";
     public const string AmountInvalid = "Billing.RefundAmountInvalid";
     public const string PaymentNotFound = "Billing.RefundPaymentNotFound";
@@ -72,6 +72,10 @@ public sealed record RefundRequestV1(
 {
     [JsonRequired]
     public int SchemaVersion { get; init; } = 1;
+
+    public string? Reference { get; init; }
+
+    public string? ConfirmationReference { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? ApprovedAmountPaise { get; init; }

@@ -23,8 +23,13 @@
         <div class="billing-list-row">
           <small class="billing-muted">
             {{ t + 'sources.' + row.source | transloco }} ·
-            <code class="font-mono text-xs break-all">{{ row.confirmationId }}</code>
+            {{ amount(row.amountPaise, row.currency) }} · {{ verifiedAt(row) }} ·
+            <span data-testid="confirmation-reference">{{ row.reference }}</span> · {{ row.paymentReference }}
           </small>
+          @if (row.refundableAmountPaise !== undefined) {
+            <small class="billing-muted">{{ 'billing.labels.refundable' | transloco }} ·
+              {{ amount(row.refundableAmountPaise, row.currency) }}</small>
+          }
           <div class="billing-actions">
             <button
               #downloadButton
@@ -34,23 +39,25 @@
               type="button"
               data-testid="confirmation-download"
               [disabled]="busy()"
-              [attr.aria-label]="t + 'downloadReference' | transloco: { reference: row.confirmationId }"
+              [attr.aria-label]="t + 'downloadReference' | transloco: { reference: row.reference }"
               (click)="download(row, downloadButton)"
             >
               <svg lucideDownload [size]="14" aria-hidden="true" />
               {{ t + 'download' | transloco }}
             </button>
-            <a
-              ibButton
-              variant="ghost"
-              size="sm"
-              data-testid="confirmation-request-refund"
-              [routerLink]="['/billing/accounts', account(), 'refunds']"
-              [queryParams]="{ order: order(), confirmation: row.confirmationId }"
-            >
-              <svg lucideReceipt [size]="14" aria-hidden="true" />
-              {{ 'billing.refunds.requestFromConfirmation' | transloco }}
-            </a>
+            @if ((row.refundableAmountPaise ?? row.amountPaise) > 0) {
+              <a
+                ibButton
+                variant="ghost"
+                size="sm"
+                data-testid="confirmation-request-refund"
+                [routerLink]="['/billing/accounts', account(), 'refunds']"
+                [queryParams]="{ order: order(), confirmation: row.confirmationId }"
+              >
+                <svg lucideReceipt [size]="14" aria-hidden="true" />
+                {{ 'billing.refunds.requestFromConfirmation' | transloco }}
+              </a>
+            }
           </div>
         </div>
       }

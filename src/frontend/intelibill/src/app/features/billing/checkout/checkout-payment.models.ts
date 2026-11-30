@@ -35,6 +35,7 @@ export interface CheckoutPayment {
   readonly serviceRestoration?: {
     readonly count: number;
     readonly grantId: string;
+    readonly reference?: string;
     readonly startsAt: string;
     readonly endsAt: string;
   };

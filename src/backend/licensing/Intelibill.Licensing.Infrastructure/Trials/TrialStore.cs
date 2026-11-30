@@ -128,10 +128,10 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
     private async Task InsertTrialAsync(TrialHistory trial, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({trial.TermId}, {trial.AccountId}, 'Independent', 1, {trial.StartsAt}, {trial.EndsAt})
-            """, ct);
+            """, ct), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.trial_history
                 (shop_id, account_id, term_id, event_id, operation_key, actor_id, membership_id, authority_version,

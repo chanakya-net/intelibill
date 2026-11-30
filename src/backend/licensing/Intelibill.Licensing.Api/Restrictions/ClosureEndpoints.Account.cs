@@ -16,10 +16,29 @@ internal static partial class ClosureEndpoints
         account.MapGet("", ReadAccountAsync);
         account.MapPost("", ProposeAsync);
         account.MapPost("/{proposal:guid}/confirm", ConfirmAsync);
+        var requests = app.MapGroup(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/reopening-requests")
+            .RequireAuthorization(policy);
+        requests.MapPost("", ReopeningTargetsAsync);
+        requests.MapPost("/{closure:guid}", ReopeningConsentAsync);
         var shop = app.MapGroup(MerchantBillingDelegationV1.InternalPrefix + "/shops/{shop:guid}/closure")
             .RequireAuthorization(policy);
         shop.MapGet("/account/{account:guid}/{affiliation:guid}", ReadOwnerAsync);
         shop.MapPost("/consent", RecordNoticeAsync);
+    }
+
+    private static async Task<IResult> ReopeningTargetsAsync(HttpContext context, Guid shop, CloseShopHandler handler, CancellationToken ct)
+    {
+        var proof = PostedProof(context, null, ReopeningRequestsV1.Discover, ReopeningRequestsV1.Path(shop));
+        return proof is not null && await ReadBodyAsync<ReopeningOwnerRequestV1>(context, proof, ct) is { } input
+            ? Respond(context, await handler.ReopeningTargetsAsync(proof, shop, input, ct)) : Invalid(context);
+    }
+
+    private static async Task<IResult> ReopeningConsentAsync(HttpContext context, Guid shop, Guid closure,
+        CloseShopHandler handler, CancellationToken ct)
+    {
+        var proof = PostedProof(context, null, ReopeningRequestsV1.Consent, $"{ReopeningRequestsV1.Path(shop)}/{closure:D}");
+        return proof is not null && await ReadBodyAsync<ReopeningOwnerRequestV1>(context, proof, ct) is { } input
+            ? Respond(context, await handler.RecordReopeningConsentAsync(proof, shop, closure, input, ct)) : Invalid(context);
     }
 
     private static async Task<IResult> ReadAccountAsync(HttpContext context, Guid account, CloseShopHandler handler, CancellationToken ct)

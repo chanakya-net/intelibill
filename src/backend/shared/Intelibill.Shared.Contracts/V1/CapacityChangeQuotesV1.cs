@@ -77,6 +77,9 @@ public sealed record CapacityChangeQuoteV1(Guid AccountId, Guid QuoteId, Guid Te
     string CalendarVersion, bool SuspensionDisclosed, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt,
     DateTimeOffset ValidUntil, [property: JsonRequired] bool DevelopmentFixture, string SnapshotHash)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reference { get; init; }
+
     [JsonRequired]
     public int SchemaVersion { get; init; } = 1;
 }

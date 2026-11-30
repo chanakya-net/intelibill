@@ -124,6 +124,10 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
             SELECT public.finish_refund({token},{now},{result.State},{result.Reason},{result.Reference}) AS "Value"
             """).ToArrayAsync(ct);
         foreach (var shop in shops) await publisher.PublishAsync(lease.AccountId, shop, ct, now);
+        var applied = await db.Database.SqlQuery<bool>($"""
+            SELECT nullif(current_setting('app.billing_account_id', true),'')::uuid IS NOT DISTINCT FROM {lease.AccountId} AS "Value"
+            """).SingleAsync(ct);
+        if (applied) await BillingChangeVersions.OrderAsync(db, lease.AccountId, lease.OrderId, ct);
         await tx.CommitAsync(ct);
     }
 

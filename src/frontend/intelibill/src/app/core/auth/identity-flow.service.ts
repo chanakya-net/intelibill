@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 import { ReauthenticationProof } from './auth.models';
+import { takeCoverageShare } from './pending-coverage-share';
 import { ACCEPT_INVITATION_ROUTE, readPendingInvitation } from './pending-invitation';
 
 export type IdentityOperation = { kind: 'email'; email: string };
@@ -54,7 +55,7 @@ export class IdentityFlowService {
 
     // Someone who opened an invitation link before signing in is returned to it, so the single
     // trip from the email is enough.
-    return readPendingInvitation() ? ACCEPT_INVITATION_ROUTE : '/';
+    return readPendingInvitation() ? ACCEPT_INVITATION_ROUTE : (takeCoverageShare() ?? '/');
   }
 
   perform(operation: IdentityOperation, proof: ReauthenticationProof): Observable<IdentityOutcome> {

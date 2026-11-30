@@ -20,7 +20,7 @@ internal sealed partial class MerchantClosureConsentStore
                 new { access.Binding.AccountId, access.Binding.AffiliationRequestId, shop, access.Owner.MembershipId,
                     access.Owner.Version, row.Evidence }, Json)), row.OpenTills, row.UnresolvedCases,
             row.ObservedSubmissions, row.LinkedSubmissions, row.IncompleteIntakes, row.UnreadableIntakes,
-            row.ObservedDevices, devices);
+            row.ObservedDevices, devices) { MembershipId = access.Owner.MembershipId, OwnerName = access.Owner.OwnerName };
     }
 
     // A single MVCC snapshot covers counts, dispositions and the digest. Private row identifiers exist

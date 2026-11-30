@@ -85,7 +85,7 @@ namespace Intelibill.Licensing.Infrastructure.Migrations
 
                     b.ToTable("admin_identities", null, t =>
                         {
-                            t.HasCheckConstraint("ck_admin_capabilities", "capabilities BETWEEN 0 AND 31");
+                            t.HasCheckConstraint("ck_admin_capabilities", "capabilities BETWEEN 0 AND 63");
 
                             t.HasCheckConstraint("ck_admin_deactivation_date", "deactivated_at >= verified_at");
 

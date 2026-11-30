@@ -1,3 +1,5 @@
+import { injectRowDescriptors } from '../../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -45,7 +47,7 @@ interface Invocation {
 
 @Component({
   selector: 'adm-payment-review-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe],
   templateUrl: './payment-review-page.component.html',
   styleUrls: ['../../form-page.css', './payment-review-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +63,13 @@ export class PaymentReviewPageComponent {
   private readonly params = toSignal(this.route.queryParamMap);
   protected readonly account = computed(() => this.params()?.get('account')?.toLowerCase() ?? '');
   protected readonly order = computed(() => this.params()?.get('order')?.toLowerCase() ?? '');
+  private readonly orderTarget = computed(() => this.allowed() && this.account() && this.order()
+    ? [{ accountId: this.account(), orderId: this.order() }] : []);
+  private readonly descriptors = injectRowDescriptors('manual-payment', this.orderTarget);
+  protected readonly selectedOrder = computed(() => {
+    const [target] = this.orderTarget();
+    return target ? this.descriptors(target) : undefined;
+  });
   protected readonly id = computed(() => this.params()?.get('case')?.toLowerCase() ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
   protected readonly cases = signal<ReviewCase[]>([]);
@@ -101,8 +110,7 @@ export class PaymentReviewPageComponent {
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
-  protected search(event: Event, account: string) {
-    event.preventDefault();
+  protected search(account: string) {
     if (!identifier.test(account.trim())) {
       this.error.set('resolution.paymentReview.errors.accountInvalid');
       return;

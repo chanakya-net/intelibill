@@ -14,13 +14,27 @@
   } @else if (!allowed()) {
     <p class="ib-error-banner" role="alert">{{ 'resolution.common.billingRequired' | transloco }}</p>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountId.value, orderId.value)">
+    <section class="ib-panel">
       <div class="adm-grid-2">
-        <label>{{ 'resolution.common.accountId' | transloco }} <input #accountId required [value]="account()"></label>
-        <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
+        <div class="adm-field">
+          <label for="billing-account-choice">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+          <adm-record-picker controlId="billing-account-choice" purpose="documents" [value]="account()" [disabled]="busy()"
+            (picked)="selectAccount($event?.id ?? '')" />
+        </div>
+        <div class="adm-field">
+          <label for="billing-order-choice">{{ 'recordPicker.orders' | transloco }}</label>
+          <adm-record-picker controlId="billing-order-choice" purpose="documents" kind="orders" [parent]="account()" [value]="order()" [disabled]="busy()"
+            (picked)="search(account(), $event?.id ?? '')" />
+        </div>
       </div>
-      <div class="adm-actions"><button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button></div>
-    </form>
+      @if (account() && order() && errorText()) {
+        <div class="adm-actions">
+          <button type="button" ibButton variant="secondary" [disabled]="busy()" (click)="search(account(), order())">
+            {{ 'resolution.common.loadOrder' | transloco }}
+          </button>
+        </div>
+      }
+    </section>
 
     @if (errorText()) {
       <p role="alert" class="ib-error-banner">{{ errorText() }}</p>
@@ -37,7 +51,10 @@
         @if (isCorrection(intent)) {
           <p>{{ 'resolution.documents.pendingSupersedes' | transloco: { version: intent.supersedesVersion, reference: intent.supersedesReference, reason: intent.reason } }}</p>
         }
-        <p>{{ 'resolution.documents.operation' | transloco }} <code>{{ intent.operationKey }}</code></p>
+        <details>
+          <summary>{{ 'recordPicker.details' | transloco }}</summary>
+            <p>{{ 'resolution.documents.operation' | transloco }} <code>{{ intent.operationKey }}</code></p>
+        </details>
         <div class="adm-actions">
           <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="recover(true)">
             {{ (isCorrection(intent) ? 'resolution.documents.checkCorrection' : 'resolution.documents.checkUpload') | transloco }}
@@ -58,9 +75,15 @@
         <h2 class="ib-panel__title" id="stale-history-heading">{{ 'resolution.documents.staleHistoryHeading' | transloco }}</h2>
         @if (confirmedVersion(); as saved) {
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: saved, version: saved.version }" />
-          <p>{{ 'resolution.documents.operation' | transloco }} <code>{{ saved.operationKey }}</code></p>
+          <details>
+            <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p>{{ 'resolution.documents.operation' | transloco }} <code>{{ saved.operationKey }}</code></p>
+          </details>
         } @else if (cleanupKey(); as key) {
-          <p>{{ 'resolution.documents.cleanupPending' | transloco }} <code>{{ key }}</code>.</p>
+          <details>
+            <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p>{{ 'resolution.documents.cleanupPending' | transloco }} <code>{{ key }}</code>.</p>
+          </details>
         }
         <div class="adm-actions">
           <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="refreshHistory()">{{ 'resolution.documents.refreshHistory' | transloco }}</button>
@@ -72,34 +95,56 @@
       <section class="ib-panel" aria-labelledby="order-heading">
         <h2 class="ib-panel__title" id="order-heading">{{ 'resolution.documents.orderHeading' | transloco }}</h2>
         <dl>
-          <dt>{{ 'resolution.documents.orderFields.account' | transloco }}</dt><dd><code>{{ item.accountId }}</code></dd>
-          <dt>{{ 'resolution.documents.orderFields.orderId' | transloco }}</dt><dd><code>{{ item.orderId }}</code></dd>
           <dt>{{ 'resolution.documents.orderFields.plan' | transloco }}</dt><dd>{{ item.order.planName }} · {{ item.order.period }}</dd>
           <dt>{{ 'resolution.documents.orderFields.total' | transloco }}</dt><dd>{{ money(item.order.amountPaise, item.order.currency) }}</dd>
           <dt>{{ 'resolution.documents.orderFields.confirmations' | transloco }}</dt><dd>{{ item.paymentConfirmations }}</dd>
         </dl>
+        <details>
+          <summary>{{ 'recordPicker.details' | transloco }}</summary>
+          <dl>
+            <dt>{{ 'resolution.documents.orderFields.account' | transloco }}</dt><dd><code>{{ item.accountId }}</code></dd>
+            <dt>{{ 'resolution.documents.orderFields.orderId' | transloco }}</dt><dd><code>{{ item.orderId }}</code></dd>
+          </dl>
+        </details>
       </section>
 
-      @if (correcting() && currentDocument(); as outgoing) {
-        @if (!pending()) {
-          <form class="ib-panel" (submit)="reviewCorrection($event, correctionPdf.files?.item(0) ?? null)" (input)="clearPreview()">
-            <h2 class="ib-panel__title">{{ 'resolution.documents.issueCorrectionHeading' | transloco }}</h2>
-            <p>{{ 'resolution.documents.supersedingSummary' | transloco: { version: outgoing.version, reference: outgoing.issuerReference } }} (<code>{{ outgoing.versionId }}</code>)</p>
-            <fieldset [disabled]="busy()">
-              <label>{{ 'resolution.documents.fields.correctivePdf' | transloco }} <input #correctionPdf name="pdf" type="file" accept=".pdf,application/pdf" required></label>
-              <div class="adm-grid-2">
-                <label>{{ 'resolution.documents.fields.issuerName' | transloco }} <input name="issuerName" maxlength="200" [value]="outgoing.issuerName" required></label>
-                <label>{{ 'resolution.documents.fields.issuerReference' | transloco }} <input name="issuerReference" maxlength="64" required></label>
-              </div>
-              <label>{{ 'resolution.documents.fields.issuedOn' | transloco }} <input name="issuedOn" type="date" min="2000-01-01" [value]="outgoing.issuedOn" required></label>
-              <label>{{ 'resolution.documents.fields.correctionReason' | transloco }} <textarea name="reason" maxlength="400" rows="3" required></textarea></label>
-            </fieldset>
-            <div class="adm-actions">
-              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="cancelCorrection()">{{ 'resolution.documents.cancel' | transloco }}</button>
-              <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.documents.previewCorrection' | transloco }}</button>
+      @if (!pending() && (!currentDocument() || correcting() || draftStarted())) {
+        <form class="ib-panel" (submit)="review($event, pdf.files?.item(0) ?? null)" (input)="draftStarted.set(true); clearPreview()">
+          <h2 class="ib-panel__title">
+            {{ (currentDocument() ? 'resolution.documents.issueCorrectionHeading' : 'resolution.documents.attachHeading') | transloco }}
+          </h2>
+          @if (currentDocument(); as outgoing) {
+            <p>{{ 'resolution.documents.supersedingSummary' | transloco: { version: outgoing.version, reference: outgoing.issuerReference } }}</p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <code>{{ outgoing.versionId }}</code>
+            </details>
+          }
+          <fieldset [disabled]="busy()">
+            <label>
+              {{ (currentDocument() ? 'resolution.documents.fields.correctivePdf' : 'resolution.documents.fields.invoicePdf') | transloco }}
+              <input #pdf name="pdf" type="file" accept=".pdf,application/pdf" required>
+            </label>
+            <div class="adm-grid-2">
+              <label>{{ 'resolution.documents.fields.issuerName' | transloco }}
+                <input name="issuerName" maxlength="200" [value]="correctionDefaults()?.issuerName ?? ''" required></label>
+              <label>{{ 'resolution.documents.fields.issuerReference' | transloco }} <input name="issuerReference" maxlength="64" required></label>
             </div>
-          </form>
-        }
+            <label>{{ 'resolution.documents.fields.issuedOn' | transloco }}
+              <input name="issuedOn" type="date" min="2000-01-01" [value]="correctionDefaults()?.issuedOn ?? ''" required></label>
+            @if (currentDocument()) {
+              <label>{{ 'resolution.documents.fields.correctionReason' | transloco }} <textarea name="reason" maxlength="400" rows="3" required></textarea></label>
+            }
+          </fieldset>
+          <div class="adm-actions">
+            @if (currentDocument()) {
+              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="cancelCorrection()">{{ 'resolution.documents.cancel' | transloco }}</button>
+            }
+            <button ibButton variant="primary" type="submit" [disabled]="busy()">
+              {{ (currentDocument() ? 'resolution.documents.previewCorrection' : 'resolution.documents.previewAction') | transloco }}
+            </button>
+          </div>
+        </form>
       }
 
       @if (correctionPreview(); as reviewed) {
@@ -107,7 +152,12 @@
           <h2 class="ib-panel__title" id="correction-preview-heading">{{ 'resolution.documents.correctionPreviewHeading' | transloco }}</h2>
           <dl>
             <dt>{{ 'resolution.documents.fields.outgoingVersion' | transloco }}</dt>
-            <dd>{{ 'resolution.documents.versionNumber' | transloco: { version: reviewed.supersedesVersion } }} · {{ currentDocument()?.issuerReference }} (<code>{{ reviewed.supersedesVersionId }}</code>)</dd>
+            <dd>{{ 'resolution.documents.versionNumber' | transloco: { version: reviewed.supersedesVersion } }} · {{ currentDocument()?.issuerReference }}
+              <details>
+                <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                <code>{{ reviewed.supersedesVersionId }}</code>
+              </details>
+            </dd>
             <dt>{{ 'resolution.documents.fields.correctionReasonLabel' | transloco }}</dt><dd>{{ reviewed.reason }}</dd>
           </dl>
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: reviewed.metadata, version: reviewed.version }" />
@@ -138,11 +188,18 @@
           <ng-container [ngTemplateOutlet]="metadata" [ngTemplateOutletContext]="{ $implicit: document, version: document.version }" />
           @if (document.supersedesVersionId) {
             <dl>
-              <dt>{{ 'resolution.documents.fields.supersedes' | transloco }}</dt><dd><code>{{ document.supersedesVersionId }}</code></dd>
+              <dt>{{ 'resolution.documents.fields.supersedes' | transloco }}</dt><dd>
+                {{ 'resolution.documents.versionNumber' | transloco: { version: document.version - 1 } }}
+                @if (versionReferences().get(document.supersedesVersionId); as reference) { · {{ reference }} }
+                <details>
+                  <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                  <code>{{ document.supersedesVersionId }}</code>
+                </details>
+              </dd>
               <dt>{{ 'resolution.documents.fields.correctionReasonLabel' | transloco }}</dt><dd>{{ document.supersessionReason }}</dd>
             </dl>
           }
-          @if (document.versionId === currentDocument()?.versionId && !pending() && !correcting()) {
+          @if (document.versionId === currentDocument()?.versionId && !pending() && !correcting() && !draftStarted()) {
             <div class="adm-actions">
               <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="startCorrection()">
                 {{ 'resolution.documents.supersedeAction' | transloco }}
@@ -150,21 +207,6 @@
             </div>
           }
         </section>
-      } @empty {
-        @if (!pending()) {
-          <form class="ib-panel" (submit)="review($event, pdf.files?.item(0) ?? null)" (input)="clearPreview()">
-            <h2 class="ib-panel__title">{{ 'resolution.documents.attachHeading' | transloco }}</h2>
-            <fieldset [disabled]="busy()">
-              <label>{{ 'resolution.documents.fields.invoicePdf' | transloco }} <input #pdf name="pdf" type="file" accept=".pdf,application/pdf" required></label>
-              <div class="adm-grid-2">
-                <label>{{ 'resolution.documents.fields.issuerName' | transloco }} <input name="issuerName" maxlength="200" required></label>
-                <label>{{ 'resolution.documents.fields.issuerReference' | transloco }} <input name="issuerReference" maxlength="64" required></label>
-              </div>
-              <label>{{ 'resolution.documents.fields.issuedOn' | transloco }} <input name="issuedOn" type="date" min="2000-01-01" required></label>
-            </fieldset>
-            <div class="adm-actions"><button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.documents.previewAction' | transloco }}</button></div>
-          </form>
-        }
       }
 
       @if (nextBeforeVersion() !== null) {

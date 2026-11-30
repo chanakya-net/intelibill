@@ -1,0 +1,59 @@
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Shared.Contracts.V1;
+using Microsoft.EntityFrameworkCore;
+
+namespace Intelibill.Licensing.Infrastructure.Registrations;
+
+public sealed class ShopRegistrationInbox(LicensingDbContext db)
+{
+    // Call only after the canonical request's signature and payload have been verified.
+    public async Task<ShopRegistrationReceiptV1?> ReceiveAsync(ShopRegistrationV1 shop, string digest, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.registration_receiver','on',true)", ct);
+        await LockAsync(shop, ct);
+        var prior = await db.Database.SqlQuery<ShopRegistrationReceiptV1>($"""
+            SELECT event_id, shop_id, revision, digest FROM public.shop_registration_inbox
+            WHERE event_id = {shop.EventId} OR (shop_id,revision) = ({shop.ShopId},{shop.Revision})
+            """).ToListAsync(ct);
+        var receipt = new ShopRegistrationReceiptV1(shop.EventId, shop.ShopId, shop.Revision, digest);
+        if (prior.Count == 1 && prior[0] == receipt) return receipt;
+        var current = await db.Database.SqlQuery<Current>($"""
+            SELECT shop_id, shop_reference, revision FROM public.registered_shops
+            WHERE shop_id = {shop.ShopId} OR shop_reference = {shop.ShopReference}
+            """).ToListAsync(ct);
+        if (prior.Count != 0 || current.Any(row => row.ShopId != shop.ShopId || row.ShopReference != shop.ShopReference))
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO public.shop_registration_conflicts (event_id,shop_id,revision,digest)
+                VALUES ({shop.EventId},{shop.ShopId},{shop.Revision},{digest}) ON CONFLICT DO NOTHING
+                """, ct);
+            await transaction.CommitAsync(ct);
+            return null;
+        }
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.shop_registration_inbox (event_id,shop_id,revision,digest)
+            VALUES ({shop.EventId},{shop.ShopId},{shop.Revision},{digest})
+            """, ct);
+        if (current.Count == 0 || shop.Revision > current[0].Revision)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO public.registered_shops (shop_id,shop_reference,revision,name,city)
+                VALUES ({shop.ShopId},{shop.ShopReference},{shop.Revision},{shop.Name},{shop.City})
+                ON CONFLICT (shop_id) DO UPDATE SET revision=excluded.revision,name=excluded.name,city=excluded.city;
+                UPDATE public.shop_directory_cursor SET revision=revision+1 WHERE singleton
+                """, ct);
+        }
+        await transaction.CommitAsync(ct);
+        return receipt;
+    }
+
+    private async Task LockAsync(ShopRegistrationV1 shop, CancellationToken ct)
+    {
+        // Every contender locks event, shop and reference in the same order, including cross-shop event collisions.
+        foreach (var key in new[] { $"reg-event:{shop.EventId:D}", $"reg-shop:{shop.ShopId:D}", $"reg-code:{shop.ShopReference}" })
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
+
+    private sealed record Current(Guid ShopId, string ShopReference, long Revision);
+}

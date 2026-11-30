@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -46,6 +47,7 @@ for (const width of [1440, 390]) {
     const fixture: Fixture = { capabilities: ['billing'], pages: [], problems: [] };
     try {
       await serveFixtures(page, fixture, width);
+      await serveChoices(page, [account], [], true);
       await page.goto(server.origin + '/');
       await openReport(page, server.origin, width);
       await assertProviderSummary(page, fixture);
@@ -55,7 +57,8 @@ for (const width of [1440, 390]) {
       await page.screenshot({ path: info.outputPath('money-report-confirmed-refund.png'), fullPage: true });
       await switchLanguage(page, width);
       await page.screenshot({ path: info.outputPath('money-report-hindi.png'), fullPage: true });
-      await page.getByLabel('भाषा').selectOption('en-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="en-IN"]').click();
       await assertDeniedWithoutBilling(page, fixture);
       expect(fixture.problems).toEqual([]);
     } finally {
@@ -284,8 +287,8 @@ async function filterToAccount(page: Page, fixture: Fixture, width: number) {
   await page.getByLabel('From (first day)').fill('2028-01-31');
   await page.getByLabel('To (last day)').fill('2028-02-01');
   await page.getByLabel('Currency').selectOption('INR');
-  await page.getByLabel('Account (optional)').fill(account);
-  await page.getByLabel('Account (optional)').press('Enter');
+  await selectFixture(page.getByLabel('Account (optional)'), account);
+  await page.getByTestId('money-apply').click();
   await expect(page.getByTestId('money-gross')).toContainText('₹120.00 · 1 recorded');
   await expect(page.getByTestId('money-net')).toContainText('₹75.00');
   await expect(page.getByTestId('money-refunds')).toContainText('₹45.00 · 1 recorded');
@@ -308,7 +311,8 @@ async function filterToAccount(page: Page, fixture: Fixture, width: number) {
 
 /** The report, its navigation link, month words and amounts follow the chosen shipped locale. */
 async function switchLanguage(page: Page, width: number) {
-  await page.getByLabel('Language').selectOption('hi-IN');
+  await page.getByTestId('console-language').click();
+  await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'धन रिपोर्ट' })).toBeVisible();
   await expect(page.getByTestId('money-settlement')).toContainText('उपलब्ध नहीं');
   if (width < 960) {

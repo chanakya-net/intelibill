@@ -1,3 +1,4 @@
+import { serveChoices } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Locator, type Page, expect, test } from '@playwright/test';
@@ -95,7 +96,8 @@ async function serve(page: Page, width: number): Promise<Ledger> {
       const kind = url.searchParams.get('kind');
       const itemId = url.searchParams.get('itemId');
       if (itemId && kind === 'EndingException') {
-        if (endingRevalidations++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
+        // Keep the outage active through the automatic retry to exercise the keyboard recovery action.
+        if (endingRevalidations++ < 2) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
         return route.fulfill({ json: { ...access, items: [], nextCursor: null } });
       }
       if (itemId && kind === 'ReviewedRecovery') {
@@ -323,8 +325,10 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
         const dict = dictionary(locale);
         const narrow = width <= 960;
         const ledger = await serve(page, width);
+        await serveChoices(page, finance.items.map(row => row.accountId));
         await page.goto(server.origin + '/');
-        await page.getByTestId('console-language').selectOption(locale);
+        await page.getByTestId('console-language').click();
+        await page.locator(`.adm-lang-option[data-lang="${locale}"]`).click();
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(text(dict, 'console.shell.eyebrow'));
         if (narrow) await expect(page.locator('aside.adm-sidebar')).toHaveCount(0);

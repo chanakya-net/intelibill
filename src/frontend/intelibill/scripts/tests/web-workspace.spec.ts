@@ -28,29 +28,31 @@ test('both web apps and their shared packages resolve one installed Angular core
 
 test('admin and shared code have no dependencies on merchant applications or POS libraries', async () => {
   const merchantApp = join(root, 'src/frontend/intelibill') + sep;
-  const forbidden =
-    /^(?:inventory(?:\/|$)|@angular\/service-worker(?:\/|$)|@ngrx\/|@microsoft\/signalr|@zxing\/)/;
+  const merchantOnly = /^(?:inventory(?:\/|$)|@angular\/service-worker(?:\/|$)|@ngrx\/|@zxing\/)/;
+  const signalR = /^@microsoft\/signalr(?:\/|$)/;
   const compilerOptions: ts.CompilerOptions = { moduleResolution: ts.ModuleResolutionKind.Bundler };
 
   for (const member of members.slice(1)) {
     const directory = join(root, member);
+    const shared = member.startsWith('src/frontend/shared/');
+    const forbidden = (name: string) => merchantOnly.test(name) || (shared && signalR.test(name));
     const app = JSON.parse(readFileSync(manifest(member), 'utf8'));
     const dependencies = Object.keys({
       ...app.dependencies,
       ...app.devDependencies,
       ...app.peerDependencies,
     });
-    expect(dependencies.filter((name) => forbidden.test(name))).toEqual([]);
+    expect(dependencies.filter(forbidden)).toEqual([]);
 
     for await (const file of new Bun.Glob('src/**/*.ts').scan({ cwd: directory, absolute: true })) {
       const { importedFiles } = ts.preProcessFile(readFileSync(file, 'utf8'), true);
       for (const { fileName } of importedFiles) {
-        expect(fileName).not.toMatch(forbidden);
+        expect(forbidden(fileName), fileName).toBe(false);
         const path = ts.resolveModuleName(fileName, file, compilerOptions, ts.sys).resolvedModule
           ?.resolvedFileName;
         if (path) {
           expect(path.startsWith(merchantApp), file).toBe(false);
-          if (member.startsWith('src/frontend/shared/')) {
+          if (shared) {
             expect(path.startsWith(join(root, 'src/frontend/licensing') + sep), file).toBe(false);
           }
         }

@@ -24,8 +24,8 @@ public static class MerchantBillingDelegationV1
     public const int MaximumListedAccounts = 100;
 
     // A JSON encoder writes at most six bytes per UTF-16 unit of a name (\uXXXX; a supplementary character is
-    // two escaped units); 160 bytes cover an account's other fields and 256 the list envelope with its cursor.
-    public const int MaximumAccountJsonBytes = MaximumAccountNameLength * 6 + 160;
+    // two escaped units); 192 bytes cover an account's other fields and 256 the list envelope with its cursor.
+    public const int MaximumAccountJsonBytes = MaximumAccountNameLength * 6 + 192;
     public const int MaximumAccountListBytes = MaximumListedAccounts * MaximumAccountJsonBytes + 256;
     public const string OwnerRole = "Owner";
     public const string ManagerRole = "Manager";
@@ -37,10 +37,10 @@ public static class MerchantBillingDelegationV1
     public static string AccountAccessPath(Guid accountId) => $"{AccountsPath}/{accountId:D}/access";
 
     /// <summary>Actions that act for the verified actor before any account exists, so they carry no account.</summary>
-    public static bool IsActorScoped(string? action) => action is CreateAccount or ListAccounts or PublishedCatalogueV1.Read
+    public static bool IsActorScoped(string? action) => action is CreateAccount or ListAccounts or BillingChangeStampsV1.CatalogueAction or PublishedCatalogueV1.Read
         or BillingOwnershipTransfersV1.Inbox or BillingOwnershipTransfersV1.Preview
         or BillingOwnershipTransfersV1.Accept or BillingOwnershipTransfersV1.Recover
-        or ShopClosuresV1.ShopAction or ShopClosuresV1.OwnerProposal or ShopClosuresV1.OwnerNotice or ShopTrialsV1.PreviewAction or CoverageReplacementsV1.OwnerRead or CoverageReplacementExceptionsV1.OwnerRead or CoverageTransfersV1.OwnerRead or CoverageSlotsV1.OwnerRead or ShopAffiliationsV1.OwnerRead or SubscriptionStatusV1.ShopRead or LicenseNoticesV1.ShopRead or LicenseNoticesV1.ContactSelfConsent or LicenseNoticesV1.ContactSelfRevoke or BillingInvitationsV1.Inbox or BillingInvitationsV1.Proof or BillingInvitationsV1.Accept;
+        or ReopeningRequestsV1.Discover or ReopeningRequestsV1.Consent or ShopClosuresV1.ShopAction or ShopClosuresV1.OwnerProposal or ShopClosuresV1.OwnerNotice or ShopTrialsV1.PreviewAction or CoverageReplacementsV1.OwnerRead or CoverageReplacementExceptionsV1.OwnerRead or CoverageTransfersV1.OwnerRead or CoverageSlotsV1.OwnerRead or ShopAffiliationsV1.OwnerRead or SubscriptionStatusV1.ShopRead or LicenseNoticesV1.ShopRead or LicenseNoticesV1.ContactSelfConsent or LicenseNoticesV1.ContactSelfRevoke or BillingInvitationsV1.Inbox or BillingInvitationsV1.Proof or BillingInvitationsV1.Accept;
 
     /// <summary>Trimmed, 1 to 120 characters, NFC, no control characters; otherwise null. Both services apply it.</summary>
     public static string? NormalizeAccountName(string? name)
@@ -132,7 +132,8 @@ public sealed record BillingAccountV1(
     [property: JsonPropertyName("accountId")] Guid AccountId,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("role")] string Role,
-    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt);
+    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("reference")] string? Reference = null);
 
 public sealed record BillingAccountListV1(
     [property: JsonPropertyName("accounts")] BillingAccountV1[] Accounts,

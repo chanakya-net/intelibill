@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type Response } from '@playwright/test';
@@ -80,7 +81,7 @@ function shopOf(overview: { items: ShopView[] }): ShopView {
 async function checkSupport(page: Page) {
   await signIn(page, 'support');
   await page.goto(origin + '/accounts');
-  await page.getByLabel('Billing account ID').fill(fixture.account);
+  await chooseRecord(page.locator('#status-account'), fixture.account);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const link = page.getByTestId('account-timeline-link');
   await link.focus();
@@ -130,7 +131,7 @@ async function checkSupport(page: Page) {
   await page.getByTestId('workflow-restrictions').focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp('/restrictions\\?account=' + fixture.account));
-  await expect(page.locator('#restriction-account')).toHaveValue(fixture.account);
+  await expect(page.locator('#restriction-account')).toHaveAttribute('value', fixture.account);
 }
 
 /** After signed delivery and the merchant's receipt, the same page shows the acknowledged heads. */

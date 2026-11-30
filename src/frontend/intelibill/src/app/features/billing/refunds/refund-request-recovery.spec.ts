@@ -27,6 +27,7 @@ const storageKey = 'intelibill.billing.refund-request.v1:' + JSON.stringify(['pa
 
 const verifiedPayment: PaymentConfirmation = {
   confirmationId: confirmation, accountId: account, orderId: order, source: 'Online',
+  reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
   amountPaise: 12000, currency: 'INR', verifiedAt: now, issuedAt: now, issuanceBasis: 'Verification',
 };
 
@@ -34,6 +35,7 @@ function makeCreated(command: CreateRefundRequest): RefundRequestItem {
   return {
     schemaVersion: 1,
     refundRequestId: '55555555-5555-4555-8555-000000000099',
+    reference: 'REF-8M7P-K9V2', confirmationReference: 'RCT-8M7P-K9V2',
     accountId: account,
     orderId: command.orderId,
     confirmationId: command.confirmationId,

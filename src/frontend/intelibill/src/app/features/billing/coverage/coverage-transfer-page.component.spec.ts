@@ -48,6 +48,7 @@ const preview = {
 function mount(params: Record<string, string>) {
   const scope = signal({ userId: 'u1', shopId: 's1', epoch: 1 });
   const paramMap = new BehaviorSubject(convertToParamMap(params));
+  const queryParamMap = new BehaviorSubject(convertToParamMap(params['termId'] ? { sharedAccount: destinationId } : {}));
   TestBed.configureTestingModule({
     imports: [
       CoverageTransferPageComponent,
@@ -57,13 +58,13 @@ function mount(params: Record<string, string>) {
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ShopContextService, useValue: { scope } },
       { provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } },
-      { provide: ActivatedRoute, useValue: { paramMap: paramMap.asObservable(), snapshot: { paramMap: paramMap.value } } },
+      { provide: ActivatedRoute, useValue: { paramMap: paramMap.asObservable(), queryParamMap, snapshot: { paramMap: paramMap.value } } },
     ],
   });
   const http = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(CoverageTransferPageComponent);
   fixture.detectChanges();
-  return { fixture, http };
+  return { fixture, http, queryParamMap };
 }
 
 async function flush(fixture: { detectChanges(): void }) {
@@ -86,8 +87,8 @@ function loadRequestPage(http: HttpTestingController, items: unknown[]) {
 async function fillAndReview(fixture: ReturnType<typeof mount>['fixture'], http: HttpTestingController) {
   const shop = find<HTMLSelectElement>(fixture, 'transfer-shop')!;
   shop.value = northId; shop.dispatchEvent(new Event('change'));
-  const dest = find<HTMLInputElement>(fixture, 'transfer-destination')!;
-  dest.value = destinationId; dest.dispatchEvent(new Event('input'));
+  const dest = find<HTMLElement>(fixture, 'transfer-destination')!;
+  expect(dest.textContent?.trim()).toBe('Destination account · awaiting owner consent');
   fixture.detectChanges();
   find<HTMLButtonElement>(fixture, 'transfer-preview')!.click();
   const req = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/coverage-transfers/preview'));
@@ -108,8 +109,26 @@ describe('CoverageTransferPageComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows the named impact before a request and needs every acknowledgement', async () => {
+  it('shows distinct covered shops that share the same name before a transfer', async () => {
     const { fixture, http } = mount({ accountId: sourceId, termId });
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith(`/accounts/${sourceId}/coverage-transfers`))
+      .flush({ accountId: sourceId, items: [] });
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush({
+      coveredShops: [
+        { shopId: northId, shopName: 'Sunrise', city: 'Bengaluru', shopReference: 'SHP-8M7P-K9V2' },
+        { shopId: destinationId, shopName: 'Sunrise', city: 'Bengaluru', shopReference: 'SHP-7K3M-P9X2' },
+      ],
+    });
+    await flush(fixture);
+    const options = find<HTMLSelectElement>(fixture, 'transfer-shop')!.options;
+    expect(options[1].textContent).toContain('Sunrise · Bengaluru · SHP-8M7P-K9V2');
+    expect(options[2].textContent).toContain('Sunrise · Bengaluru · SHP-7K3M-P9X2');
+    expect(options[2].value).toBe(destinationId);
+    http.verify();
+  });
+
+  it('shows the named impact before a request and needs every acknowledgement', async () => {
+    const { fixture, http, queryParamMap } = mount({ accountId: sourceId, termId });
     loadRequestPage(http, []);
     await flush(fixture);
     expect(find(fixture, 'transfer-no-change')?.textContent).toContain('changes nothing');
@@ -117,7 +136,7 @@ describe('CoverageTransferPageComponent', () => {
 
     await fillAndReview(fixture, http);
     expect(find(fixture, 'transfer-review-shop')?.textContent).toContain('North');
-    expect(find(fixture, 'transfer-review-shop')?.textContent).toContain(destinationId);
+    expect(find(fixture, 'transfer-review-shop')?.textContent).toContain('Destination account · awaiting owner consent');
     expect(find(fixture, 'transfer-review-paid-through')?.getAttribute('datetime')).toBe('2028-02-29T04:30:00Z');
     expect(find(fixture, 'transfer-unknown-queues')?.textContent).toContain('unknown');
 
@@ -133,9 +152,10 @@ describe('CoverageTransferPageComponent', () => {
     expect(find<HTMLButtonElement>(fixture, 'transfer-submit')!.disabled).toBe(false);
 
     // Changing the destination discards the reviewed impact and its acknowledgements.
-    const dest = find<HTMLInputElement>(fixture, 'transfer-destination')!;
-    dest.value = sourceId; dest.dispatchEvent(new Event('input'));
+    queryParamMap.next(convertToParamMap({ sharedAccount: sourceId }));
     fixture.detectChanges();
+    loadRequestPage(http, []);
+    await flush(fixture);
     expect(find(fixture, 'transfer-review')).toBeNull();
     http.verify();
   });

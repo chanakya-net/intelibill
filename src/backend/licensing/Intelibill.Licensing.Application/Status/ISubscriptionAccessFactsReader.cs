@@ -79,6 +79,9 @@ public interface ISubscriptionStatusStore
     Task<ErrorOr<T>> InReportingTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct);
 
     Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderAsync(AdminSessionCaller caller, CancellationToken ct);
+
+    /// <summary>Fences live authority for a read-only transaction without serializing other readers.</summary>
+    Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderForReadAsync(AdminSessionCaller caller, CancellationToken ct);
 }
 
 public static class SubscriptionStatusErrors

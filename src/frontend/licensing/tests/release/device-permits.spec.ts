@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { startStaticServer } from './static-server';
@@ -76,10 +77,12 @@ for (const width of [1440, 390]) {
           nextCursor: null, invoiceNumber: 'A/2627/000042', customerName: 'private-customer', deviceId: 'private-device' } });
       });
 
+      await serveChoices(page, [account, other], [], true);
+
       await page.goto(server.origin + '/accounts');
-      const entry = page.getByLabel('Billing account ID');
+      const entry = page.locator('#status-account');
       const read = page.getByRole('button', { name: 'Read access status' });
-      await entry.fill(account);
+      await selectFixture(entry, account);
       await read.click();
       const panel = page.getByTestId('device-permit-panel');
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(2);
@@ -112,7 +115,7 @@ for (const width of [1440, 390]) {
       expect(reads.at(-1)!.searchParams.get('shop')).toBe(otherShop);
 
       // Account scope: another account shows none of the first account's devices, and absence is not proof.
-      await entry.fill(other);
+      await selectFixture(entry, other);
       await read.click();
       await expect(panel.getByTestId('device-permit-empty')).toContainText('This is not proof that no offline permission is outstanding');
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(0);
@@ -123,7 +126,7 @@ for (const width of [1440, 390]) {
       capabilities = ['billing'];
       const before = reads.length;
       await page.reload();
-      await page.getByLabel('Billing account ID').fill(account);
+      await selectFixture(page.locator('#status-account'), account);
       await page.getByRole('button', { name: 'Read access status' }).click();
       await expect(page.getByText('Counter Shop').first()).toBeVisible();
       await expect(page.getByTestId('device-permit-panel')).toHaveCount(0);
@@ -133,12 +136,13 @@ for (const width of [1440, 390]) {
       // reads and filters devices, and never requests /status or /closures.
       capabilities = ['security-administrator'];
       const statusCallsBefore = statusOrClosureCalls.length;
+      await serveChoices(page, [account, other], [], true);
       await page.goto(server.origin + '/');
       await expect(page.getByRole('link', { name: 'Account access status' })).toHaveCount(0);
       await page.getByRole('main').getByRole('link', { name: 'Device permissions' }).click();
       await expect(page).toHaveURL(server.origin + '/accounts');
       await expect(page.getByTestId('device-permits-only-notice')).toBeVisible();
-      await page.getByLabel('Billing account ID').fill(account);
+      await selectFixture(page.locator('#status-account'), account);
       await page.getByRole('button', { name: 'Read device permission' }).click();
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(2);
       await expect(page.getByTestId('provider-term')).toHaveCount(0);

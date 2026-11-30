@@ -146,6 +146,8 @@ reconciliation	ReconcileTillSale	Recovery	M12	-
 reconciliation	RetryHistoricalLease	Recovery	M12	-
 route	* /health/live	Health	health	anonymous/request
 route	* /health/ready	Health	health	anonymous/request
+route	* /hubs/billing-updates	Billing	M01/M13	protected/request
+route	* /hubs/billing-updates/negotiate	Billing	M01/M13	protected/request
 route	* /hubs/products	History	M05	protected/request
 route	* /hubs/products/negotiate	History	M05	protected/request
 route	* /hubs/shop-updates	History	M05	protected/request
@@ -231,6 +233,7 @@ route	GET api/items/details	History	M05	protected/request
 route	GET api/items/stream	History	M05	protected/request
 route	GET api/licensing/shops/{shopId:guid}/account-closure	History	M05	protected/request
 route	GET api/licensing/shops/{shopId:guid}/closure-preview	History	M05	protected/request
+route	GET api/licensing/shops/{shopId:guid}/reopening-requests	History	M05	protected/request
 route	GET api/licensing/shops/{shopId:guid}/status	Billing	M01/M13	protected/request
 route	GET api/licensing/shops/{shopId:guid}/trading-authority	Billing	M01/M13	protected/request
 route	GET api/licensing/shops/{shopId:guid}/trial	Billing	M01/M13	protected/request
@@ -309,6 +312,9 @@ route	POST api/billing/accounts/{accountId:guid}/affiliations/{shopId:guid}/{req
 route	POST api/billing/accounts/{accountId:guid}/closures	Billing	M01/M13	protected/request
 route	POST api/billing/accounts/{accountId:guid}/closures/{proposal:guid}/confirm	Billing	M01/M13	protected/request
 route	POST api/billing/accounts/{accountId:guid}/invitations	Billing	M01/M13	protected/request
+route	POST api/billing/accounts/{accountId:guid}/lookups/orders	Billing	M01/M13	protected/request
+route	POST api/billing/accounts/{accountId:guid}/members/lookup	Billing	M01/M13	protected/request
+route	POST api/billing/accounts/{accountId:guid}/members/me/name	Billing	M01/M13	protected/request
 route	POST api/billing/accounts/{accountId:guid}/members/{memberId:guid}/remove	Billing	M01/M13	protected/request
 route	POST api/billing/accounts/{accountId:guid}/orders	Billing	M01/M13	protected/request
 route	POST api/billing/accounts/{accountId:guid}/orders/{orderId:guid}/accept	Billing	M01/M13	protected/request
@@ -357,6 +363,7 @@ route	POST api/items/barcodes/generate	OperationalCapacity	M04	protected/request
 route	POST api/items/barcodes/labels	History	M05	protected/request
 route	POST api/licensing/shops/{shopId:guid}/account-closure/{proposal:guid}	Billing	M01/M13	protected/request
 route	POST api/licensing/shops/{shopId:guid}/closure	Billing	M01/M13	protected/request
+route	POST api/licensing/shops/{shopId:guid}/reopening-requests/{closure:guid}	History	M05	protected/request
 route	POST api/licensing/shops/{shopId:guid}/trial	Billing	M01/M13	protected/request
 route	POST api/offline-reconciliation/recovery-submissions	Recovery	M12	protected/request
 route	POST api/offline-reconciliation/{caseId:guid}/resolve	Recovery	M12	protected/request
@@ -440,6 +447,7 @@ writer	Intelibill.Api.Services.Realtime.RealtimeRevocationWorker	InternalService
 writer	Intelibill.Api.Startup.ApplicationModelWarmupService	InternalService	internal	-
 writer	Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSalePoster	Recovery	M12	-
 writer	Intelibill.Infrastructure.Billing.ShopAffiliationDeliveryWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Billing.ShopRegistrationWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Billing.TrialActivationDeliveryWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Data.RuntimeRoleGuard	InternalService	internal	-
 writer	Intelibill.Infrastructure.Licensing.MerchantEntitlementDelivery	InternalService	internal	-

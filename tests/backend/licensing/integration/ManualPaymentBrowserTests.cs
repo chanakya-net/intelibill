@@ -41,17 +41,20 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         var ct = timeout.Token;
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         await using var web = await StartAdminWebAsync(root, fixture.Delivery.LicensingApi.BaseAddress!, ct);
+        using var staged = new MerchantWebBuild(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"));
+        await using var merchant = await StartMerchantWebAsync(staged.Root, purchase.Payer.Client.BaseAddress!, ct);
         await SetFixtureBrowserOriginAsync(fixture, web.Origin, ct);
         var secrets = JsonSerializer.SerializeToUtf8Bytes(new
         {
             email = ManualPaymentTests.BillingEmail, password = AuditHistoryTests.InviteePassword, seed,
+            merchantEmail = purchase.Payer.Email, merchantPassword = BillingDelegationTests.Password,
         });
         var fileOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows()) fileOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         await using (var file = new FileStream(Path.Combine(temporary, "admin.json"), fileOptions))
             await file.WriteAsync(secrets, ct);
 
-        var start = StartInfo(root, web.Origin, evidence, temporary, purchase);
+        var start = StartInfo(root, web.Origin, merchant.Origin, evidence, temporary, purchase);
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);
@@ -84,8 +87,8 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         await transaction.CommitAsync(ct);
     }
 
-    private static ProcessStartInfo StartInfo(string root, string origin, string evidence, string temporary,
-        SimulatorPurchaseFixture.Purchase purchase)
+    private static ProcessStartInfo StartInfo(
+        string root, string origin, string merchantOrigin, string evidence, string temporary, SimulatorPurchaseFixture.Purchase purchase)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
@@ -93,6 +96,7 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         start.Environment["ADMIN_RECOVERY_ADMIN_WEB"] = origin;
         start.Environment["MANUAL_PAYMENT_EVIDENCE_DIR"] = evidence;
+        start.Environment["MANUAL_PAYMENT_MERCHANT"] = merchantOrigin;
         start.Environment["MANUAL_PAYMENT_TEMPORARY"] = temporary;
         start.Environment["MANUAL_PAYMENT_ACCOUNT"] = purchase.Account.ToString("D");
         start.Environment["MANUAL_PAYMENT_ORDER"] = purchase.Quote.OrderId.ToString("D");
@@ -105,12 +109,14 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         var auth = fixture.Hosts.Fixture.Clock;
         var normalFixtureTime = auth.Now;
         auth.Now = normalFixtureTime.AddMinutes(-5);
+        RefundApprovalTests.SetCredentialTime(fixture.Hosts.LicensingOwner, auth.Now);
         async Task SignalAsync(string marker) => await File.WriteAllTextAsync(Path.Combine(temporary, marker),
             auth.Now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ct);
 
         await SignalAsync("clock-initial");
         if (!await AwaitMarkerAsync(process, temporary, "age", ct)) return;
         auth.Now = normalFixtureTime;
+        RefundApprovalTests.SetCredentialTime(fixture.Hosts.LicensingOwner, auth.Now);
         await SignalAsync("clock-aged");
         if (!await AwaitMarkerAsync(process, temporary, "applying", ct)) return;
         await fixture.Delivery.DrainAsync(source: true);

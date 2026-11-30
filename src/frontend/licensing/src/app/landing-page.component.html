@@ -4,14 +4,6 @@
       <p class="ib-eyebrow">{{ 'console.landing.eyebrow' | transloco }}</p>
       <h1 class="ib-page-title">{{ 'console.shell.eyebrow' | transloco }}</h1>
       <p class="ib-subtitle">{{ 'console.landing.subtitle' | transloco }}</p>
-      <div class="adm-field landing-language">
-        <label for="console-language">{{ 'console.language' | transloco }}</label>
-        <select id="console-language" data-testid="console-language" [value]="language()" (change)="onLanguageChange($event)">
-          @for (item of languages; track item.code) {
-            <option [value]="item.code" [attr.lang]="item.code">{{ item.label }}</option>
-          }
-        </select>
-      </div>
     </div>
     @if (authenticated()) {
       <div class="landing-hero__meta">

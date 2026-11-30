@@ -227,6 +227,14 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
       TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.billing_finance_change_revision(uuid,uuid)') IS NOT NULL THEN
+    REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM intelibill_licensing_app;
+    GRANT EXECUTE ON FUNCTION public.billing_finance_change_revision(uuid,uuid) TO intelibill_licensing_app;
+  END IF;
+  IF to_regprocedure('public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
+      TO intelibill_licensing_app;
+  END IF;
   IF to_regprocedure('public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)
       TO intelibill_licensing_app;

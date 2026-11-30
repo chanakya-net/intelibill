@@ -68,6 +68,9 @@ export function consoleNavGroups(capabilities: readonly string[]): readonly Cons
 
 function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
   const items: ConsoleNavItem[] = [];
+  if (has('shop-registrations.read')) {
+    items.push({ labelKey: 'registeredShops.heading', route: '/registered-shops', icon: LucideBuilding.icon });
+  }
   if (accessAttentionReaders.some(has)) {
     items.push({
       labelKey: 'accessAttention.navLabel',

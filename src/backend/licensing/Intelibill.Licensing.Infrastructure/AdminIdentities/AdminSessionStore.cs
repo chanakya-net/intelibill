@@ -65,13 +65,30 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
               AND session.revoked_at IS NULL AND session.mfa_verified_at <= {now}
               AND session.created_at > {now - AdminSession.AbsoluteLifetime}
               AND session.last_seen_at > {now - AdminSession.IdleLifetime}
+              AND session.last_seen_at < {now}
             RETURNING session.mfa_verified_at, admin.capabilities AS capability_mask
             """).ToListAsync(cancellationToken);
-        if (active.Count == 0) return null;
-
-        var access = active[0];
-        return new AdminSessionAccess(adminId, access.MfaVerifiedAt,
+        var access = active.SingleOrDefault() ?? await ReadUnchangedAccessAsync(adminId, sessionId, now, cancellationToken);
+        return access is null ? null : new AdminSessionAccess(adminId, access.MfaVerifiedAt,
             AdminCapabilityNames.ToClaims((AdminCapability)access.CapabilityMask));
+    }
+
+    private async Task<LiveAccess?> ReadUnchangedAccessAsync(Guid adminId, Guid sessionId, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // A new statement can see a concurrent request's completed touch. The shared lock still fences revocation.
+        var active = await context.Database.SqlQuery<LiveAccess>($"""
+            SELECT session.mfa_verified_at, admin.capabilities AS capability_mask
+            FROM public.admin_sessions AS session
+            JOIN public.admin_identities AS admin ON admin.id = session.admin_id
+            WHERE session.id = {sessionId} AND session.admin_id = {adminId}
+              AND admin.deactivated_at IS NULL AND admin.mfa_enrolled_at IS NOT NULL
+              AND session.revoked_at IS NULL AND session.mfa_verified_at <= {now}
+              AND session.created_at > {now - AdminSession.AbsoluteLifetime}
+              AND session.last_seen_at >= {now}
+            FOR SHARE OF session
+            """).ToListAsync(cancellationToken);
+        return active.SingleOrDefault();
     }
 
     private sealed record LiveAccess(DateTimeOffset MfaVerifiedAt, int CapabilityMask);

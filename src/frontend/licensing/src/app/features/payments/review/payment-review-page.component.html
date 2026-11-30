@@ -14,15 +14,12 @@
       <p class="ib-error-banner" role="alert">{{ 'resolution.paymentReview.denied' | transloco }}</p>
     </section>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountInput.value)">
-      <div class="adm-lookup-bar">
-        <div class="adm-field">
-          <label for="review-account">{{ 'resolution.common.accountId' | transloco }}</label>
-          <input id="review-account" #accountInput [value]="account()" placeholder="00000000-0000-0000-0000-000000000000" required />
-        </div>
-        <button ibButton variant="primary" type="submit">{{ 'resolution.paymentReview.findCases' | transloco }}</button>
+    <section class="ib-panel">
+      <div class="adm-field">
+        <label for="review-account">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+        <adm-record-picker controlId="review-account" purpose="manual-payment" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
       </div>
-    </form>
+    </section>
 
     @if (errorText()) { <p role="alert" class="ib-error-banner">{{ errorText() }}</p> }
     @if (reauthenticate()) {
@@ -39,7 +36,14 @@
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="queue-heading">Payment cases</h2>
             @if (order()) {
-              <p class="adm-panel-sub">Order <code>{{ order() }}</code> · <a [routerLink]="[]" [queryParams]="{ account: account() }">Show all cases</a></p>
+              <p class="adm-panel-sub">
+                @if (selectedOrder(); as label) { {{ label.orderName }} · {{ label.orderReference }} · }
+                <a [routerLink]="[]" [queryParams]="{ account: account() }">Show all cases</a>
+              </p>
+              <details>
+                <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                Order <code>{{ order() }}</code>
+              </details>
             }
           </div>
           @if (cases().length) {
@@ -85,7 +89,8 @@
           <p class="adm-pill adm-pill--warn" data-testid="review-classification">{{ label(view.case.classification) }}</p>
         </div>
         <dl>
-          <dt>Accepted order</dt><dd>{{ view.case.orderId }} · {{ view.order.planName }} · {{ view.order.period }}</dd>
+          <dt>Accepted order</dt><dd>{{ view.order.planName }} · {{ view.order.period }}
+            <details><summary>{{ 'recordPicker.details' | transloco }}</summary><code>{{ view.case.orderId }}</code></details></dd>
           <dt>Expected amount</dt><dd>{{ money(view.case.expectedAmountPaise, view.case.expectedCurrency) }}</dd>
           <dt>Observed amount</dt><dd>{{ money(view.case.observedAmountPaise, view.case.observedCurrency) }}</dd>
           <dt>Expected receiving account</dt><dd>{{ view.expectedReceivingAccount }} · {{ view.expectedEnvironment }} · {{ view.expectedConfigurationVersion }}</dd>
@@ -100,13 +105,20 @@
           @if (view.references.expectedOrder; as reference) { <dt>Expected provider order</dt><dd>{{ reference }}</dd> }
           @if (view.references.observedOrder; as reference) { <dt>Observed provider order</dt><dd>{{ reference }}</dd> }
           @if (view.references.observedPayment; as reference) { <dt>Observed provider payment</dt><dd>{{ reference }}</dd> }
-          @if (view.case.inboxId; as event) { <dt>Gateway inbox evidence</dt><dd>{{ event }}</dd> }
-          @if (view.case.attemptId; as attempt) { <dt>Original attempt</dt><dd>{{ attempt }}</dd> }
           @if (view.case.manualReceiptId; as receipt) {
             <dt>Original manual receipt</dt>
-            <dd><a routerLink="/payments" [queryParams]="{ account: account(), order: view.case.orderId }">{{ receipt }}</a></dd>
+            <dd><a routerLink="/payments" [queryParams]="{ account: account(), order: view.case.orderId }">{{ view.order.planName }} · {{ instant(view.case.observedAt) }}</a></dd>
           }
         </dl>
+        @if (view.case.inboxId || view.case.attemptId) {
+          <details>
+            <summary>{{ 'recordPicker.details' | transloco }}</summary>
+            <dl>
+              @if (view.case.inboxId; as event) { <dt>Gateway inbox evidence</dt><dd>{{ event }}</dd> }
+              @if (view.case.attemptId; as attempt) { <dt>Original attempt</dt><dd>{{ attempt }}</dd> }
+            </dl>
+          </details>
+        }
         <div class="adm-subcard">
           <h3>Accepted shops ({{ view.order.shopCount }})</h3>
           <ul>
@@ -134,16 +146,24 @@
         @if (view.decision; as decision) {
           <p class="adm-callout adm-callout--success" role="status" data-testid="review-result">{{ label(decision.disposition) }}</p>
           <dl>
-            <dt>Operator</dt><dd>{{ decision.adminId }}</dd>
             <dt>Recorded at</dt><dd>{{ instant(decision.decidedAt) }}</dd>
             <dt>{{ 'resolution.paymentReview.reasonLabel' | transloco }}</dt><dd>{{ decision.reason }}</dd>
             <dt>Decision evidence</dt><dd>{{ decision.evidence }}</dd>
-            @if (decision.termId; as term) { <dt>Fulfilled term</dt><dd>{{ term }}</dd> }
           </dl>
+          <details>
+            <summary>{{ 'recordPicker.details' | transloco }}</summary>
+            <dl>
+              <dt>Operator</dt><dd>{{ decision.adminId }}</dd>
+              @if (decision.termId; as term) { <dt>Fulfilled term</dt><dd>{{ term }}</dd> }
+            </dl>
+          </details>
         }
         @if (pending(); as original) {
           <div class="adm-subcard">
-            <p class="adm-callout adm-callout--warn" data-testid="review-operation">{{ 'resolution.documents.operation' | transloco }} <code>{{ original.operationKey }}</code></p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <span data-testid="review-operation">{{ 'resolution.documents.operation' | transloco }} <code>{{ original.operationKey }}</code></span>
+            </details>
             <div class="adm-actions">
               <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="retry(true)">{{ 'resolution.paymentReview.checkOriginal' | transloco }}</button>
               <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry(false)">{{ 'resolution.paymentReview.retryOriginal' | transloco }}</button>

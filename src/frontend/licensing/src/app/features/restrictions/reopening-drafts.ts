@@ -27,21 +27,12 @@ function isId(value: unknown): value is string {
 }
 
 function validCommand(command: ReopeningCommand | null | undefined): boolean {
-  return !!command && typeof command === 'object' && isId(command.operationKey) && isId(command.ownerConsentUserId) &&
+  return !!command && typeof command === 'object' && isId(command.operationKey) &&
     Number.isSafeInteger(command.expectedVersion) && command.expectedVersion > 0 &&
     typeof command.impactDigest === 'string' && /^[a-f0-9]{64}$/.test(command.impactDigest) &&
-    command.ownerConsentConfirmed === true && validReopeningInstant(command.ownerConsentAt) &&
+    command.ownerConsentConfirmed === true &&
     validText(command.reason, 1000) && validText(command.ownerConsentReference, 120) &&
     validText(command.ownerConsentEvidence, 2000);
-}
-
-export function validReopeningInstant(value: unknown): boolean {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
-  const instant = new Date(value);
-  const year = instant.getUTCFullYear();
-  if (!(year >= 2000 && year <= 9998)) return false;
-  const canonical = instant.toISOString();
-  return value === canonical || value === canonical.replace('.000Z', 'Z');
 }
 
 function validText(value: unknown, max: number): boolean {

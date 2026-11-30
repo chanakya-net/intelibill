@@ -1,3 +1,7 @@
+import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import { injectRowDescriptors } from '../lookups/row-descriptors';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -15,7 +19,7 @@ import {
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
   type BillingMoneyReport,
@@ -55,21 +59,21 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
  */
 @Component({
   selector: 'adm-billing-money-report-page',
-  imports: [IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
   templateUrl: './billing-money-report-page.component.html',
   styleUrls: ['../form-page.css', './billing-money-report-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BillingMoneyReportPageComponent {
+  private readonly updates = injectFinanceUpdates();
   private readonly api = inject(BillingMoneyReportApi);
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly tasks = inject(PendingTasks);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly accountInputEl = viewChild<ElementRef<HTMLInputElement>>('accountInputEl');
+  private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly currencies = moneyReportCurrencies;
   protected readonly views: readonly View[] = ['All', 'Receipt', 'Refund', 'Order'];
   protected readonly language = injectAdminLanguage();
@@ -80,11 +84,12 @@ export class BillingMoneyReportPageComponent {
   protected readonly filter = signal<MoneyReportFilter | null>(null);
   protected readonly report = signal<BillingMoneyReport | null>(null);
   protected readonly items = signal<readonly MoneyFact[]>([]);
+  protected readonly descriptor = injectRowDescriptors('money-report', this.items);
   protected readonly view = signal<View>('All');
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
   protected readonly mayRead = computed(
-    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing'),
+    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
   private readonly authority = computed(() =>
     [
@@ -107,6 +112,10 @@ export class BillingMoneyReportPageComponent {
       this.authority();
       untracked(() => this.load(this.filter() ?? this.draft()));
     });
+    effect(() => {
+      const event = this.updates();
+      if (event.version && !event.denied) untracked(() => void this.refreshVisible());
+    });
     this.shortcuts.registerMany(
       [
         {
@@ -115,7 +124,7 @@ export class BillingMoneyReportPageComponent {
           displayKeys: ['/'],
           label: this.transloco.translate('moneyReport.account'),
           group: this.transloco.translate('moneyReport.title'),
-          run: () => this.accountInputEl()?.nativeElement.focus(),
+          run: () => this.accountInputEl()?.focus(),
         },
         {
           id: 'money-report-refresh',
@@ -129,10 +138,6 @@ export class BillingMoneyReportPageComponent {
       this.destroyRef,
     );
     this.destroyRef.onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event): void {
-    this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }
 
   protected setText(target: { set(value: string): void }, event: Event): void {
@@ -173,6 +178,26 @@ export class BillingMoneyReportPageComponent {
 
   protected utc(value: string | null): string | null {
     return formatUtcIn(value, this.language());
+  }
+
+  private async refreshVisible(): Promise<void> {
+    const filter = this.filter();
+    if (!filter || !this.mayRead()) return;
+    const generation = ++this.generation;
+    const current = () => this.generation === generation && this.mayRead();
+    this.loadingMore.set(false);
+    try {
+      const rows = await readVisibleFinancePages<BillingMoneyReport>(
+        this.items().length, after => firstValueFrom(this.api.read(filter, after)), current,
+      );
+      if (rows && current()) {
+        this.report.set(rows.page);
+        this.items.set(rows.items);
+        this.outcome.set('idle');
+      }
+    } catch (error: unknown) {
+      if (current()) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+    }
   }
 
   private draft(): MoneyReportFilter | null {

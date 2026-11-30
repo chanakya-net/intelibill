@@ -546,6 +546,10 @@ class _Returns extends StatelessWidget {
     }
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final recordedNames = {
+      for (final line in detail.items)
+        if (line.itemName.trim().isNotEmpty) line.saleItemId: line.itemName,
+    };
     final dateFormat = DateFormat('dd MMM yyyy, h:mm a');
     return Column(
       children: [
@@ -607,13 +611,14 @@ class _Returns extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6),
               child: Column(
                 children: [
-                  for (final item in saleReturn.items)
+                  for (final (position, item) in saleReturn.items.indexed)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.salesDetailReturnItem(
                           item.quantity,
-                          item.itemName ?? item.itemId,
+                          recordedNames[item.saleItemId] ??
+                              '${saleReturn.returnNumber} · #${position + 1}',
                         ),
                       ),
                     ),

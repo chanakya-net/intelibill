@@ -15,6 +15,7 @@ public sealed record ManualPaymentReceipt(Guid ReceiptId, Guid OperationKey, Gui
     DateTimeOffset ReceivedAt, DateTimeOffset VerifiedAt, long AmountPaise, string Currency, string ReceivingAccountId,
     string ConfigurationVersion, string EvidencePolicyVersion, string Environment, string? ReviewReason, Guid? TermId)
 {
+    public string? Reference { get; init; }
     public string Source { get; } = "Manual";
     public string Payment { get; } = "Verified";
     public string Fulfilment => ReviewReason is "CapacityPending" or "ReductionPending" ? "Pending" : TermId is null ? "NeedsReview" : "Fulfilled";

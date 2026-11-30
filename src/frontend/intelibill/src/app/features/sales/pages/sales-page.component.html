@@ -145,12 +145,12 @@
                   }
                 }
                 @if (reviewSale.reviewCaseId) {
-                  <p class="offline-review-case">
+                  <details><summary>{{ 'recordReferences.details' | transloco }}</summary><p class="offline-review-case">
                     {{
                       'sales.history.offlineQueue.review.caseId'
                         | transloco: { id: reviewSale.reviewCaseId }
                     }}
-                  </p>
+                  </p></details>
                 }
               </li>
             }

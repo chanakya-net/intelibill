@@ -1,0 +1,39 @@
+<section class="billing-shell billing-shell--narrow">
+  <div>
+    <a class="billing-back-link" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+    <ib-page-header [title]="'billing.orders.heading' | transloco" [subtitle]="header()" />
+  </div>
+
+  @if (denied() || error()) {
+    <p class="billing-banner billing-banner--danger" role="alert">
+      {{ (denied() ? 'billing.denied' : error()) | transloco }}
+    </p>
+  } @else if (loading()) {
+    <p class="billing-status-line" role="status">{{ 'billing.loading' | transloco }}</p>
+  } @else {
+    <section class="ib-panel" [attr.aria-label]="'billing.orders.heading' | transloco">
+      <div class="ib-field">
+        <label for="billing-order-picker">{{ 'billing.orders.choose' | transloco }}</label>
+        <ib-record-picker
+          controlId="billing-order-picker"
+          [scope]="pickerScope()"
+          [refreshVersion]="refreshVersion()"
+          [resolveValue]="true"
+          [labels]="labels()"
+          [load]="load"
+          [value]="selection()?.id ?? ''"
+          (picked)="selection.set($event)"
+          (resolved)="selection.set($event)"
+        />
+      </div>
+      @if (selection(); as order) {
+        <div class="billing-actions">
+          <a ibButton variant="primary" [routerLink]="['/billing/accounts', accountId(), 'checkout']"
+            [queryParams]="{ order: order.id }" data-testid="billing-open-order">
+            {{ 'billing.orders.open' | transloco }}
+          </a>
+        </div>
+      }
+    </section>
+  }
+</section>

@@ -94,12 +94,10 @@ describe('provider console landing', () => {
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
   });
 
-  it('offers the console language from the overview and translates it', () => {
+  it('translates the overview when the console language changes', () => {
     const { view, page } = render('none', ['billing', 'support']);
 
-    const select = page.querySelector<HTMLSelectElement>('[data-testid="console-language"]')!;
-    select.value = 'ta-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('ta-IN');
     view.detectChanges();
     expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('ta-IN');
     expect(page.querySelector('h1')?.textContent).toBe(ta.console.shell.eyebrow);

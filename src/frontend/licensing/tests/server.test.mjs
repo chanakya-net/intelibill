@@ -93,6 +93,32 @@ describe('admin web runtime server', () => {
     }
   });
 
+  test('allows WebSocket upgrades only on the two explicit provider live routes', async () => {
+    const upgrade = pathname => new Promise((resolve, reject) => {
+      const call = http.request(origin + pathname, {
+        headers: { connection: 'Upgrade', upgrade: 'websocket', origin },
+      }, answer => {
+        answer.resume();
+        resolve(answer.statusCode);
+      });
+      call.on('error', reject);
+      call.end();
+    });
+    for (const pathname of ['/hubs/shop-updates', '/api/admin/users', '/api/admin/live/other',
+      '/api/admin/live/registered-shops?access_token=unused', '/api/admin/live/%66inance']) {
+      assert.equal(await upgrade(pathname), 404);
+    }
+    for (const pathname of ['/api/admin/live/registered-shops', '/api/admin/live/finance']) {
+      let forwarded = false;
+      upstream.once('upgrade', (request, socket) => {
+        forwarded = request.url === pathname && request.headers.origin === origin && request.headers.host === new URL(origin).host;
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      });
+      assert.equal(await upgrade(pathname), 403);
+      assert.ok(forwarded);
+    }
+  });
+
   test('serves built assets with their content types', async () => {
     const cases = [
       ['/main-ABC123.js', /^text\/javascript/],

@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -56,13 +57,15 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         await route.fulfill({ status: 201, json: state('Pending') });
       });
 
+      await serveChoices(page, [accountId], [shopId, otherShopId], false);
+
       await page.goto(server.origin + '/');
       await page.getByRole('link', { name: 'Operational restrictions' }).click();
-      await page.getByLabel('Billing account ID').fill(accountId);
+      await selectFixture(page.locator('#restriction-account'), accountId);
       await page.getByRole('button', { name: 'Preview impact' }).click();
-      await expect(page.getByRole('alert')).toContainText('Select account scope');
+      await expect(page.getByRole('alert')).toContainText('Choose a shop');
       await page.getByLabel('Suspension scope').selectOption('Shop');
-      await page.getByLabel('Shop ID', { exact: true }).fill(shopId);
+      await selectFixture(page.locator('#restriction-shop'), shopId);
       await page.getByRole('button', { name: 'Preview impact' }).click();
       await expect(page.getByText('Indiranagar Shop (Independent)')).toBeVisible();
       await expect(page.getByText('Jayanagar Shop (Independent)')).toHaveCount(0);
@@ -149,15 +152,17 @@ for (const scope of ['Account', 'Shop'] as const) {
       });
 
       const reviewStored = async () => {
+        await serveChoices(page, [accountId], [shopId, otherShopId], false);
         await page.goto(server.origin + '/restrictions');
-        await page.getByLabel('Billing account ID').fill(accountId);
+        await selectFixture(page.locator('#restriction-account'), accountId);
         await page.getByLabel('Suspension scope').selectOption(scope === 'Account' ? 'Shop' : 'Account');
-        if (scope === 'Account') await page.getByLabel('Shop ID', { exact: true }).fill(shopId);
+        if (scope === 'Account') await selectFixture(page.locator('#restriction-shop'), shopId);
         await page.getByRole('button', { name: 'Preview impact' }).click();
       };
       const retry = page.getByRole('button', { name: 'Retry saved request' });
       const pending = page.getByTestId('pending-suspension');
       const frozenTarget = scope === 'Account' ? `Entire billing account ${accountId}` : `Shop ${shopId}`;
+      await serveChoices(page, [accountId], [shopId, otherShopId], false);
       await page.goto(server.origin + '/');
       await seedDraft(page, { adminId, accountId, command: { ...command, isValid: true } });
       await reviewStored();
@@ -260,8 +265,9 @@ for (const width of [1440, 390]) {
         return route.fulfill({ json: released('Pending') });
       });
       const read = async () => {
+        await serveChoices(page, [accountId], [shopId, otherShopId], false);
         await page.goto(server.origin + '/restrictions');
-        await page.getByLabel('Billing account ID').fill(accountId);
+        await selectFixture(page.locator('#restriction-account'), accountId);
         await page.getByRole('button', { name: 'Refresh saved restrictions' }).click();
       };
       await read();

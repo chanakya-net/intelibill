@@ -6,7 +6,8 @@ namespace Intelibill.Licensing.Application.Coverage;
 
 public sealed record TransferSchedule(Guid TermId, DateTimeOffset StartsAt, DateTimeOffset? PaidThroughAt,
     DateTimeOffset? AccessEndsAt);
-public sealed record TransferSummary(Guid TransferId, Guid ShopId, string ShopName, Guid DestinationAccountId);
+public sealed record TransferSummary(Guid TransferId, Guid ShopId, string ShopName, Guid DestinationAccountId,
+    DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 public sealed record TransferReview(Guid TransferId, long ProposalRevision, string TermsDigest,
     Guid SourceAccountId, string SourceAccountName, Guid DestinationAccountId, string? DestinationAccountName,
     Guid ShopId, string ShopName, Guid SourceAffiliationId, Guid SourceTermId, string Treatment,

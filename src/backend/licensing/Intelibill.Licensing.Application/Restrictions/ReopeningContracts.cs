@@ -9,8 +9,7 @@ public sealed record ReviewReopeningCommand(string? Reason, bool OwnerConsentCon
 {
     internal bool IsValid() => ExpectedVersion > 0 && OperationKey != Guid.Empty &&
         EntitlementSnapshotsV1.IsDigest(ImpactDigest) && Text(Reason, 1000) && OwnerConsentConfirmed &&
-        Text(OwnerConsentReference, 120) && OwnerConsentUserId != Guid.Empty &&
-        EntitlementSnapshotsV1.IsInstant(OwnerConsentAt) && Text(OwnerConsentEvidence, 2000);
+        Text(OwnerConsentReference, 120) && Text(OwnerConsentEvidence, 2000);
 
     private static bool Text(string? value, int max) => value is { Length: > 0 } && value.Length <= max
         && !string.IsNullOrWhiteSpace(value) && !value.Any(character => char.IsControl(character) && character != '\n');
@@ -18,7 +17,10 @@ public sealed record ReviewReopeningCommand(string? Reason, bool OwnerConsentCon
 
 public sealed record ReopeningImpact(Guid ClosureId, string ClosureScope, DateTimeOffset ClosedAt, Guid ShopId,
     string ShopName, Guid AffiliationRequestId, long Version, DateTimeOffset EvaluatedAt, SubscriptionTermStatusV1? Coverage,
-    bool CoverageAdequate, long OtherActiveClosures, ReleaseRestrictionImpact? SurvivingSuspension, string ImpactDigest);
+    bool CoverageAdequate, long OtherActiveClosures, ReleaseRestrictionImpact? SurvivingSuspension, string ImpactDigest)
+{
+    public ReopeningConsentV1[] OwnerConsents { get; init; } = [];
+}
 
 public sealed record ReopeningTarget(Guid ClosureId, Guid ShopId, Guid AffiliationRequestId, string ShopName,
     string ClosureScope, DateTimeOffset ClosedAt, long Version, bool Reopened, long OtherActiveClosures);

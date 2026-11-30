@@ -9,4 +9,5 @@ public enum AdminCapability
     LicensingManager = 4,
     SecurityAdministrator = 8,
     PlatformOwner = 16,
+    ShopRegistrationsRead = 32,
 }

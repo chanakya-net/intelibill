@@ -1,4 +1,30 @@
 {
+  "registeredShops": {
+    "heading": "Registered shops",
+    "denied": "Registration read permission is required."
+  },
+  "recordPicker": {
+    "states": {
+      "Verified": "Verified",
+      "PendingVerification": "Pending verification",
+      "AwaitingPayment": "Awaiting payment",
+      "NotStarted": "Not started",
+      "Failed": "Failed",
+      "Quoted": "Quoted",
+      "Accepted": "Accepted",
+      "Expired": "Expired"
+    },
+    "details": "Technical references",
+    "ownerConsent": "Owner consent to reopen",
+    "billing-accounts": "Choose billing account",
+    "orders": "Choose order",
+    "shops": "Choose shop",
+    "filter": "Filter choices",
+    "more": "Load more",
+    "empty": "No matching records",
+    "retry": "Try again",
+    "clear": "Clear selection"
+  },
   "notifications": {
     "email": {
       "reason": "Reason",
@@ -1041,7 +1067,7 @@
         "NoShops": "Saved for future affiliated shops"
       },
       "errors": {
-        "scopeRequired": "Select account scope or enter the shop ID for shop scope.",
+        "scopeRequired": "Choose a shop for shop scope or select account scope.",
         "formIncomplete": "Complete the mode, customer explanation, internal reason and review reference. Check the effective time.",
         "accountInvalid": "Enter a valid billing account ID.",
         "recentMfa": "Sign in again with MFA to change a suspension.",

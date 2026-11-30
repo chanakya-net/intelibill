@@ -67,6 +67,9 @@ public class CreateShopCommandHandlerTests
                 && s.GstNumber == "27AAPFU0939F1ZV"),
             Arg.Any<CancellationToken>());
 
+        await _shopRepository.Received(1).PublishRegistrationAsync(
+            Arg.Is<Shop>(shop => shop.Id == result.Value.ActiveShopId), Arg.Any<CancellationToken>());
+
         await _supplierRepository.Received(1).AddAsync(Arg.Is<Supplier>(s => s.IsSystem), Arg.Any<CancellationToken>());
 
         // The shop is committed before the scope moves, so the caller never loses a created shop to

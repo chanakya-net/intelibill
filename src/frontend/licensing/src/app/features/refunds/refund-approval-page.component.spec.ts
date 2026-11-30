@@ -1,3 +1,4 @@
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
@@ -20,7 +21,7 @@ afterEach(() => {
 
 describe('approvalPreviewAndScopedRecovery', () => {
   it('starts from a Requested intake row and routes to the approval page', async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]),
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [provideRouter([]),
       { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ account })) } },
       { provide: AdminSessionService, useValue: { adminId: signal(admin), sessionId: signal('s'), capabilities: signal(['billing']) } },
       { provide: RefundIntakeApi, useValue: { list: async () => ({ schemaVersion: 1, accountId: account, nextCursor: null,
@@ -44,6 +45,8 @@ describe('approvalPreviewAndScopedRecovery', () => {
   it('requires a treatment, a reason and a matching preview before the approval can be sent', async () => {
     const harness = await open();
     await harness.shown('refund-approval-form');
+    const technical = [...harness.page.querySelectorAll('dd')].find(el => el.textContent?.trim() === request);
+    expect(technical?.closest('details')?.open).toBe(false);
     const previewButton = harness.find<HTMLButtonElement>('refund-approval-preview')!;
     // No treatment is preselected and nothing can be previewed or approved yet.
     expect(harness.page.querySelectorAll('input[name="treatment"]:checked').length).toBe(0);

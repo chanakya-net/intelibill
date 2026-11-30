@@ -19,11 +19,14 @@ public sealed partial class SynchronizationStatusTests
         await SaveGrantAsync(fixture, manager, account, owner.ShopId);
         var snapshot = await fixture.LatestSnapshotAsync(owner.ShopId);
         var ack = await SendReceiptAsync(fixture, snapshot);
+        Task<object?> Revision() => fixture.SourceScalarAsync("SELECT revision FROM public.billing_finance_cursor WHERE singleton");
+        var before = (long)(await Revision())!;
         var writes = Enumerable.Range(0, 3).Select(_ => SendAcknowledgementAsync(fixture, ack));
         fixture.Hosts.StatusClock.Now += TimeSpan.FromHours(47);
         var reads = Task.WhenAll(Enumerable.Range(0, 6).Select(_ => MerchantStatusAsync(owner)));
         await Task.WhenAll(writes.Append(fixture.ScanAsync(source: true)).Append(reads));
 
+        Assert.Equal(before + 1, await Revision());
         foreach (var status in await reads)
         {
             var sync = status.GetProperty("synchronization");

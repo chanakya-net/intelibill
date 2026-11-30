@@ -34,6 +34,12 @@ export const appConfig: ApplicationConfig = {
         loadComponent: () => import('./landing-page.component').then((m) => m.LandingPageComponent),
       },
       {
+        path: 'registered-shops',
+        canActivate: [requireAdminSession],
+        loadComponent: () => import('./features/registered-shops/registered-shops-page.component')
+          .then(m => m.RegisteredShopsPageComponent),
+      },
+      {
         path: 'security/sessions',
         canActivate: [requireAdminSession],
         loadComponent: () => import('./features/security/sessions/sessions-page.component')

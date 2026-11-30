@@ -134,6 +134,14 @@ Membership, coverage, slot and affiliation rules run in the application writers 
 lock, plus the shop's coverage lock when a shop is involved. The database backs them only with keys and
 constraints (for example at most one active owner per account).
 
+A billing member may share a name on invitation acceptance and update their own display name.
+The roster includes an account-local business reference for each active membership. The owner-only
+exact-recipient lookup rechecks the live account role and returns an active manager descriptor.
+An ownership transfer snapshots the sender's member descriptor at issue when the recipient already
+belongs to the account. The proposal label's read policy verifies the recipient's current membership.
+Checkout freezes shop labels and references in the order transaction when directory data is available.
+Merchant refunds project a stable request reference and the original payment confirmation reference.
+
 ### Catalogue (`Catalogue`)
 
 Plans, plan versions and trial policy versions are drafted, published and retired by a Licensing Manager.
@@ -230,7 +238,10 @@ transfer logic also reads these observations.
 All provider reporting endpoints are read-only, `no-store`, run inside repeatable-read transactions
 (`InReportingTransactionAsync`), authorize live identity/session capabilities before validating filters or
 cursors (`ReportingReadScope`), and page with Data-Protection-signed cursors fenced against live drift
-(`409 Reporting.Restart`).
+(`409 Reporting.Restart`). Read-only provider scopes lock the live identity and session `FOR SHARE` in
+that order until the read finishes. Concurrent reads can proceed while grant updates and session revocation
+still wait for the read to release its locks. Request authentication advances the idle timestamp when
+needed and verifies current authority under a shared session lock when the timestamp has already been recorded.
 
 - **Access overview and timeline** (`GET /api/admin/accounts/{account}/access-overview`, `timeline`):
   licensing-only read of current agreement basis, next agreement change, restrictions, closures, propagation
@@ -391,3 +402,23 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 | [licensing-synchronization-status](../../../../docs/licensing-synchronization-status.md) | Synchronization status |
 | [licensing-scheduled-cancellation](../../../../docs/licensing-scheduled-cancellation.md) | Scheduled cancellation |
 | [licensing-cancellation-withdrawal](../../../../docs/licensing-cancellation-withdrawal.md) | Cancellation withdrawal |
+
+## Shop registration directory
+
+The private registered-shop receiver verifies the merchant registration purpose, canonical path and exact request digest. A transaction serializes each event, shop and reference, retains the receipt, and applies the newest full snapshot. Event or revision conflicts are quarantined. Registration readers require an explicit grant and a live provider session at lookup time. Other workflows can read labels only for their own eligible shops. Discovery creates no affiliation, consent, trial or paid access.
+
+When a newer shop snapshot changes the projection, the receiver advances the single-row `shop_directory_cursor` in that transaction. Its row lock orders committed revisions across writers. A duplicate, stale or quarantined snapshot leaves the cursor unchanged. Each subscribed provider WebSocket samples this cursor under the same live authority checks as a directory lookup every two seconds. The hub emits an empty change hint on connection and when the committed revision changes.
+
+## Billing discovery and owner consent
+
+Account and order creation allocate stable references under database uniqueness constraints and retry a collision behind a savepoint. Provider lookups check live capabilities and workflow eligibility before matching names, references or canonical IDs. A batch descriptor read resolves at most 100 account/order pairs under the same scope. Lookup continuations bind the actor, session, purpose, parent account and filters. Verified payments and manual receipts freeze their PAY or MAN reference alongside the ACC, ORD and RCT references at issuance.
+
+Reopening consent records the signed merchant actor, membership ID and authority version for one closure target. Provider confirmation sends a signed challenge to the merchant to recheck the verified active owner and affiliation under the merchant authority locks. A replacement owner or a newer authority version requires fresh consent. An already committed operation recovers its original decision after the provider session and MFA checks.
+
+## Durable billing change stamps
+
+Each committed billing change marks its account. The EF transaction interceptor coalesces marks per account and flushes the counters after all workflow locks and before commit. A rollback includes the counters. The global finance revision serializes committed changes across accounts. Each account has separate ordinary and owner-only stamps. Capacity reductions affect the current owner stamp. Capacity increases affect a separate stamp visible only to the creating actor while that actor is the current Billing Owner. A committed entitlement change is visible to the account. Catalogue publication and withdrawal update only the active public offer partition for their source. Drafts and private custom terms have no public stamp.
+
+The two observation actions accept a five-second signed GET bound to its exact action, path, request and empty-body digest. Licensing opens a PostgreSQL read-only transaction and checks the current billing membership on every account observation. An actor-only request reads the active catalogue partition. These actions cannot enter generic billing mutation or replay-consumption paths. Reuse during the five-second window permits only another live-authorized opaque stamp read. Ordinary billing delegations retain their single-use replay ledger and expiry checks. Each stamp is durable and indexed, so a reconnect can catch up from another service instance. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.
+
+The provider finance hub accepts the configured same-origin WebSocket with a live Billing grant. Its database reader checks the operator and session in the reporting transaction before returning a revision. The hub sends an initial hint and a further hint when that revision advances. If authorization ends, the client drops protected finance results. Provider clients share one connection per tab while a finance view is active.

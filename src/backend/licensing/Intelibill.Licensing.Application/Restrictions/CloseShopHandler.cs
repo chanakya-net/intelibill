@@ -55,6 +55,6 @@ public sealed partial class CloseShopHandler(IBillingDelegationAccess access, IC
         return result;
     }
 
-    private static string Digest<T>(T input) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input, Json)));
+    internal static string Digest<T>(T input) => Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input, Json)));
     private static Error Stale => Error.Conflict(ShopClosuresV1.ReviewChangedCode, "The closure scope or review changed.");
 }

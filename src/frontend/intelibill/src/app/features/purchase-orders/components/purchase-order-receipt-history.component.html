@@ -51,7 +51,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (line of receipt.lines; track line.receiptLineId) {
+              @for (line of receipt.lines; track line.receiptLineId; let position = $index) {
                 <tr [attr.data-receipt-line-id]="line.receiptLineId">
                   <td>
                     <div class="receipt-batch-cell">
@@ -60,7 +60,7 @@
                         [routerLink]="['/inventory/batches']"
                         [queryParams]="{ batchId: line.inventoryBatchId }"
                       >
-                        {{ line.batchNumber || line.inventoryBatchId }}
+                        {{ line.batchNumber || (receipt.receiptNumber + ' · #' + (position + 1)) }}
                       </a>
                       @if (line.batchVoided) {
                         <ib-tag tone="danger" [dot]="true">
@@ -89,7 +89,12 @@
                     {{ line.salesPrice | localeMoney }} / {{ line.mrp | localeMoney }}
                   </td>
                   <td class="ib-table__num">{{ line.taxRatePercent | number: '1.0-2' }}%</td>
-                  <td class="receipt-transaction ib-num">{{ line.stockTransactionId }}</td>
+                  <td class="receipt-transaction ib-num">
+                    <details>
+                      <summary>{{ receipt.receiptNumber }} · #{{ position + 1 }}</summary>
+                      <code>{{ line.stockTransactionId }}</code>
+                    </details>
+                  </td>
                 </tr>
               }
             </tbody>

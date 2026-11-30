@@ -34,6 +34,10 @@ export interface HubConnectionRequest {
 @Injectable({ providedIn: 'root' })
 export class HubConnectionFactory {
   create(request: HubConnectionRequest): HubConnectionLike {
+    return this.createStreaming(request);
+  }
+
+  createStreaming(request: HubConnectionRequest): signalR.HubConnection {
     return new signalR.HubConnectionBuilder()
       .withUrl(request.url, { accessTokenFactory: request.accessTokenFactory })
       .withAutomaticReconnect(request.retryPolicy)

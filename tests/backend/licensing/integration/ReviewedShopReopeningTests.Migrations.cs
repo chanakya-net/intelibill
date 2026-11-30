@@ -16,7 +16,7 @@ public sealed class ReviewedShopReopeningTestsMigrations(LicensingPostgreSqlFixt
         Assert.Equal("Closed", await fixture.MerchantScalarAsync($"SELECT state FROM shop_license_states WHERE shop_id = '{owner.ShopId:D}'"));
 
         using var admin = await SignInAsync(fixture);
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(admin, route, Command(await PreviewAsync(admin, route), owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(admin, route, await CommandAsync(await PreviewAsync(admin, route), owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         await fixture.DrainAsync(source: true);
         await AssertRetentionAsync(fixture);

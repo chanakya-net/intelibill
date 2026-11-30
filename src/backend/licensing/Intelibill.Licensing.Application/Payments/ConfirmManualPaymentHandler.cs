@@ -103,7 +103,8 @@ public sealed class ConfirmManualPaymentHandler(IManualPaymentStore store, IPaym
                 return fulfilled.Errors;
         }
         await confirmations.IssueAsync(account, order, null, id, receipt.VerifiedAt, ct);
-        return new ManualPaymentOutcome(receipt, true);
+        var issued = await store.FindManualAsync(account, id, false, ct);
+        return issued is null ? ManualPaymentErrors.Missing : new ManualPaymentOutcome(receipt with { Reference = issued.Receipt.Reference }, true);
     }
 
     private async Task<ErrorOr<(CheckoutQuoteV1 Quote, ManualReceivingAccount Receiving, string Digest)>> ValidateAsync(

@@ -21,15 +21,27 @@
       <p class="ib-error-banner" role="alert">{{ 'resolution.common.billingRequired' | transloco }}</p>
     </section>
   } @else {
-    <form class="ib-panel" (submit)="search($event, accountId.value, orderId.value)">
+    <section class="ib-panel">
       <div class="adm-grid-2">
-        <label>{{ 'resolution.common.accountId' | transloco }} <input #accountId required [value]="account()"></label>
-        <label>{{ 'resolution.common.orderId' | transloco }} <input #orderId required [value]="order()"></label>
+        <div class="adm-field">
+          <label for="billing-account-choice">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+          <adm-record-picker controlId="billing-account-choice" purpose="manual-payment" [value]="account()" [disabled]="busy()"
+            (picked)="selectAccount($event?.id ?? '')" />
+        </div>
+        <div class="adm-field">
+          <label for="billing-order-choice">{{ 'recordPicker.orders' | transloco }}</label>
+          <adm-record-picker controlId="billing-order-choice" purpose="manual-payment" kind="orders" [parent]="account()" [value]="order()" [disabled]="busy()"
+            (picked)="search(account(), $event?.id ?? '')" />
+        </div>
       </div>
-      <div class="adm-actions">
-        <button ibButton variant="primary" type="submit" [disabled]="busy()">{{ 'resolution.common.loadOrder' | transloco }}</button>
-      </div>
-    </form>
+      @if (account() && order() && errorText()) {
+        <div class="adm-actions">
+          <button type="button" ibButton variant="secondary" [disabled]="busy()" (click)="search(account(), order())">
+            {{ 'resolution.common.loadOrder' | transloco }}
+          </button>
+        </div>
+      }
+    </section>
 
     @if (errorText()) {
       <p role="alert" class="ib-error-banner">{{ errorText() }}</p>
@@ -44,7 +56,10 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="pending-heading">{{ 'resolution.payments.pendingHeading' | transloco }}</h2>
-            <p class="adm-panel-sub">Operation <code>{{ saved.operationKey }}</code></p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p class="adm-panel-sub">Operation <code>{{ saved.operationKey }}</code></p>
+            </details>
           </div>
           <span class="adm-pill adm-pill--warn">Awaiting confirmation</span>
         </div>
@@ -59,7 +74,10 @@
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
             <h2 class="ib-panel__title" id="routing-heading">Original payment routing</h2>
-            <p class="adm-panel-sub">Attempt · <code>{{ route.attemptId }}</code></p>
+            <details>
+              <summary>{{ 'recordPicker.details' | transloco }}</summary>
+              <p class="adm-panel-sub">Attempt · <code>{{ route.attemptId }}</code></p>
+            </details>
           </div>
           @if (route.recoveryAvailable) {
             <span class="adm-pill adm-pill--success">Recovery available</span>
@@ -131,7 +149,10 @@
                 <p><strong>{{ record.source }} · {{ record.payment }} · {{ money(record.amountPaise) }} · {{ record.fulfilment }}</strong>
                   @if (record.reviewReason) { · {{ record.reviewReason }} }</p>
                 <div class="adm-panel-sub">Received {{ instant(record.receivedAt) }} · Verified {{ instant(record.verifiedAt) }}</div>
-                <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
+                <details>
+                  <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                  <div class="adm-panel-sub">Receipt <code>{{ record.receiptId }}</code> · Administrator {{ record.adminId }}</div>
+                </details>
                 <div class="adm-panel-sub">MFA {{ instant(record.mfaVerifiedAt) }} · Policy {{ record.evidencePolicyVersion }} · Configuration {{ record.configurationVersion }}</div>
                 <div class="adm-actions">
                   <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="inspect(record.receiptId)">

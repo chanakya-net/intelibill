@@ -8,6 +8,7 @@ using Intelibill.Licensing.Domain.ValueObjects;
 using Intelibill.Licensing.Infrastructure.AdminIdentities;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Microsoft.EntityFrameworkCore;
+using Intelibill.Licensing.Infrastructure.Data;
 using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Payments;
@@ -102,7 +103,7 @@ internal sealed partial class PaymentStore
 
     private IQueryable<ManualReceiptRow> ManualReceiptRows(Guid account, bool includeEvidence) =>
         db.Database.SqlQuery<ManualReceiptRow>($"""
-            SELECT r.receipt_id,r.order_id,r.operation_key,r.admin_id,r.mfa_verified_at,r.received_at,r.verified_at,
+            SELECT r.business_reference,r.receipt_id,r.order_id,r.operation_key,r.admin_id,r.mfa_verified_at,r.received_at,r.verified_at,
                 r.amount_paise,r.currency,r.receiving_account_id,r.configuration_version,r.evidence_policy_version,r.environment,
                 CASE WHEN i.state = 'Applied' OR sr.state = 'Applied' THEN NULL
                     WHEN i.state = 'NeedsReview' THEN i.reason
@@ -129,7 +130,7 @@ internal sealed partial class PaymentStore
         ManualPaymentReceipt receipt, string digest, string protectedPayload, CancellationToken ct)
     {
         await UseManualReceiptAsync(receipt.ReceiptId, ct);
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "manual_payment_receipts", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.manual_payment_receipts (receipt_id, account_id, order_id, operation_key, admin_id, session_id,
                 mfa_verified_at, received_at, verified_at, amount_paise, currency, receiving_account_id, configuration_version,
                 evidence_policy_version, environment, review_reason, term_id, protected_payload, reference_digest, quote_revision,
@@ -138,16 +139,16 @@ internal sealed partial class PaymentStore
                 {receipt.MfaVerifiedAt}, {receipt.ReceivedAt}, {receipt.VerifiedAt}, {receipt.AmountPaise}, {receipt.Currency},
                 {receipt.ReceivingAccountId}, {receipt.ConfigurationVersion}, {receipt.EvidencePolicyVersion}, {receipt.Environment},
                 {receipt.ReviewReason}, {receipt.TermId}, {protectedPayload}, {digest}, {command.ExpectedRevision}, {command.SnapshotHash})
-            """, ct);
+            """, ct), ct);
     }
 
     private sealed record ManualReceiptRow(Guid ReceiptId, Guid OrderId, Guid OperationKey, Guid AdminId, DateTimeOffset MfaVerifiedAt,
         DateTimeOffset ReceivedAt, DateTimeOffset VerifiedAt, long AmountPaise, string Currency, string ReceivingAccountId,
         string ConfigurationVersion, string EvidencePolicyVersion, string Environment, string? ReviewReason, Guid? TermId,
-        string ProtectedPayload)
+        string ProtectedPayload, string BusinessReference)
     {
         internal ManualPaymentReceipt ToReceipt() => new(ReceiptId, OperationKey, AdminId, MfaVerifiedAt.ToUniversalTime(),
             ReceivedAt.ToUniversalTime(), VerifiedAt.ToUniversalTime(), AmountPaise, Currency, ReceivingAccountId,
-            ConfigurationVersion, EvidencePolicyVersion, Environment, ReviewReason, TermId);
+            ConfigurationVersion, EvidencePolicyVersion, Environment, ReviewReason, TermId) { Reference = BusinessReference };
     }
 }

@@ -73,7 +73,11 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
         var clearedOrdinary = await ReadAttentionAsync(support, $"{Route}?accountId={run.Account:D}&kind=StaleAcknowledgement");
         Assert.Empty(Items(clearedOrdinary, "StaleAcknowledgement"));
 
+        // The pending-snapshot retry put the polling clock ahead of this request's live merchant session.
+        var nextPoll = run.Fixture.Transport.LeaseClock.Now;
+        run.Fixture.Transport.LeaseClock.Now = run.MerchantClock.Now;
         var permit = await run.IssuePermitAsync(Till);
+        run.Fixture.Transport.LeaseClock.Now = nextPoll;
         run.Clock.Now = permit.NotBefore.AddMinutes(10);
         await run.SyncAsync(Till);
         await run.DeliverAsync();

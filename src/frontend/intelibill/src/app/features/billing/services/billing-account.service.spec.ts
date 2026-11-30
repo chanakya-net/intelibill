@@ -11,6 +11,7 @@ describe('BillingAccountService', () => {
   const account: BillingAccount = {
     accountId: '4b3a2a46-5f3b-8c1f-9d64-6b0a2b1c3d4e',
     name: 'Acme Billing',
+    reference: 'ACC-8M7P-K9V2',
     role: 'Owner',
     createdAt: '2026-11-15T10:00:00+00:00',
   };

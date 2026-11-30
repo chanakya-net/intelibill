@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -73,7 +74,7 @@ async function invited(owner: Page, operator: Page, role: 'Billing' | 'Support' 
 async function loadPreview(page: Page) {
   await page.goto(origin + '/accounts');
   const response = page.waitForResponse(reply => new URL(reply.url()).pathname === apiPath);
-  await page.getByLabel('Billing account ID').fill(account);
+  await chooseRecord(page.locator('#status-account'), account);
   await page.getByRole('button', { name: 'Read access status' }).click();
   expect((await response).status()).toBe(200);
   await expect(page.getByTestId('provider-notification-row').first()).toBeVisible();

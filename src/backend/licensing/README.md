@@ -16,6 +16,11 @@ The root `Intelibill.slnx` builds merchant and licensing projects together.
   [admin web](../../frontend/licensing/architecture_doc/architecture.md),
   [infrastructure](../../../.tofu/architecture_doc/architecture.md).
 
+The customer billing API returns account-local manager names and business references for account
+orders, payment confirmations, refund requests, terms, capacity quotes and grants through delegated
+merchant routes. Billing ownership transfer previews show the sender’s recorded member name and
+member reference to a recipient who belongs to that billing account, when a descriptor is available.
+
 ## Runtime configuration
 
 Provision a separate PostgreSQL 17 database and a dedicated login for the API.
@@ -31,7 +36,9 @@ database and grant `CONNECT` to its own roles. The runtime login needs schema
 `SECURITY DEFINER` reporting, notice-planner and notice email discovery
 entry points, and on the `notification_planner_context` helper that the notice
 email delivery policies call; see
-`scripts/db/local-licensing-role.sql`). Keep ownership and DDL privileges
+`scripts/db/local-licensing-role.sql`). Provider reports and status reads share a live authority fence in
+PostgreSQL, so parallel reads from one session can complete while revocation waits for active reads.
+Keep ownership and DDL privileges
 with the migrator. Keep merchant access and licensing access in separate
 roles and restrict each role to its own service database. Use explicit data
 grants for the runtime login and reserve PostgreSQL predefined roles for
@@ -323,3 +330,19 @@ for the PostgreSQL and browser fixtures.
 First purchase and trial conversion start on a new anchor when licensing can publish the paid entitlement. A paid package bought after grace starts a fresh period at restoration readiness. Verified funds held by a restriction can use the same attempt or manual confirmation after an independent release. An accepted on-time renewal keeps its original anchor even when confirmation arrives late.
 
 The payment status distinguishes recorded funds, paid term fulfilment and merchant acknowledgement. A Licensing Manager can link a separately approved complimentary grant to a fulfilled payment order for covered shops. The adjustment preserves the original price and paid dates.
+
+## Shop registration directory
+
+The Registered shops page uses the explicitly assigned `shop-registrations.read` grant. The merchant supplies a signed, account-independent directory feed. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
+
+Open provider directories receive SignalR change hints after the signed snapshot commits. A reconnect catches up on any Licensing replica.
+
+## Billing references and scoped lookup
+
+Billing accounts and checkout orders receive permanent ACC and ORD references. Provider billing lookups require a live session and a workflow purpose. Order and shop options are scoped to the selected account. Signed merchant order history supports exact amount, billing date, state and reference filters. A Licensing Manager can select a named owner-issued CNS reference when reviewing a reopening.
+
+## Live commercial changes
+
+Publication and withdrawal update the current public catalogue stamp in the same transaction as the visible offer. Account stamps update on committed order, payment, confirmation, invoice version, refund and entitlement changes. A merchant replica can observe those stamps for an authorized actor. A Billing provider can read a separate global finance revision.
+
+Provider finance screens subscribe to `/api/admin/live/finance` with their provider session. The channel sends a change hint when a billing transaction commits. Account and order names, money and receipt details come from the existing authorized reads.

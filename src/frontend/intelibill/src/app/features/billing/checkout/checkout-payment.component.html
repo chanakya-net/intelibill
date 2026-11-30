@@ -102,8 +102,8 @@
       </p>
     }
     @if (status.manualPayment || status.payment === 'Verified') {
-      <app-payment-confirmation-links [account]="quote().accountId" [order]="quote().orderId" />
-      <app-billing-document-links [account]="quote().accountId" [order]="quote().orderId" />
+      <app-payment-confirmation-links [account]="quote().accountId" [order]="quote().orderId" [autoLoad]="livePaymentArrival()" />
+      <app-billing-document-links [account]="quote().accountId" [order]="quote().orderId" [autoLoad]="livePaymentArrival()" />
       @if (status.fulfilment === 'Pending') {
         @if (quote().reduction) {
           <p role="status" class="billing-banner billing-banner--info" data-testid="reduction-pending">
@@ -198,7 +198,9 @@
           <div class="grid gap-1">
             <p class="ib-num">{{ 'billing.checkout.payment.restorationAdjustment' | transloco: { count: adjustment.count } }}</p>
             <p class="ib-num">{{ instant(adjustment.startsAt) }} – {{ instant(adjustment.endsAt) }} · {{ quote().billingTimeZone }}</p>
-            <small class="font-mono">{{ 'billing.checkout.payment.restorationReference' | transloco }} {{ adjustment.grantId }}</small>
+            @if (adjustment.reference) {
+              <small>{{ 'billing.checkout.payment.restorationReference' | transloco }} · {{ adjustment.reference }}</small>
+            }
           </div>
         </div>
       }

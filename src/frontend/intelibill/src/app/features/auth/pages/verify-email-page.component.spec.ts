@@ -6,6 +6,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
+import { rememberCoverageShare } from '../../../core/auth/pending-coverage-share';
 import { VerifyEmailPageComponent } from './verify-email-page.component';
 
 describe('VerifyEmailPageComponent', () => {
@@ -64,6 +65,21 @@ describe('VerifyEmailPageComponent', () => {
       firstName: 'Ada',
       lastName: 'L',
     });
+  });
+  it('continues to the shared coverage account after enrollment in the same tab', () => {
+    const target = '/billing/share/account/11111111-1111-4111-8111-111111111111';
+    rememberCoverageShare(target);
+    const { component, navigate } = setup();
+    component.form.patchValue({
+      firstName: 'Ada',
+      lastName: 'L',
+      password: 'Chosen123!',
+      confirmPassword: 'Chosen123!',
+    });
+
+    component.onSubmit();
+
+    expect(navigate).toHaveBeenCalledWith(target);
   });
   it('refuses a link whose purpose is not enrollment or email change', () => {
     const { component } = setup('challengeId=id&token=bearer&purpose=claim');

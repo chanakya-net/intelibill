@@ -8,6 +8,7 @@ import type { Quote } from '../checkout/checkout.models';
 import { SubscriptionRenewalPreviewComponent } from './subscription-renewal-preview.component';
 
 const renewal: Quote = {
+  reference: 'ORD-8M7P-K9V2',
   accountId: 'account', orderId: 'order', revision: 1, schemaVersion: 1, planVersionId: 'plan', planName: 'Single shop',
   planVersion: 1, period: 'Month', termId: 'term', amountPaise: 12000, currency: 'INR', priceBasis: 'TaxInclusiveFinal',
   capacity: 1, membersPerShop: 5, shopCount: 1, shopHash: 'a'.repeat(64), snapshotHash: 'b'.repeat(64),

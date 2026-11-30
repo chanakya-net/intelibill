@@ -14,29 +14,30 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
     public async Task<bool> TryCreateAsync(BillingAccount account, BillingAccountMember owner,
         CancellationToken cancellationToken)
     {
-        var inserted = await db.Database.ExecuteSqlAsync($"""
+        var inserted = await ReferenceInsert.RunAsync(db, "billing_accounts", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_accounts
                 (id, name, created_by_merchant_user_id, creation_key, creation_request_hash, created_at)
             VALUES ({account.Id}, {account.Name}, {account.CreatedByMerchantUserId}, {account.CreationKey},
                 {account.CreationRequestHash}, {account.CreatedAt})
-            ON CONFLICT DO NOTHING
-            """, cancellationToken);
+            """, cancellationToken), cancellationToken, ["pk_billing_accounts", "ix_billing_accounts_created_by_merchant_user_id_creation_key"]);
         if (inserted != 1)
             return false;
 
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
                 (id, account_id, merchant_user_id, role, status, revision, created_at)
             VALUES ({owner.Id}, {owner.AccountId}, {owner.MerchantUserId}, {(int)owner.Role}, {(int)owner.Status},
                 {owner.Revision}, {owner.CreatedAt})
-            """, cancellationToken);
+            """, cancellationToken), cancellationToken);
+        await BillingChangeVersions.AccountAsync(db, account.Id, cancellationToken);
+        await BillingChangeVersions.ActorAsync(db, owner.MerchantUserId, cancellationToken);
         return true;
     }
 
     public async Task<StoredBillingAccount?> FindAsync(Guid accountId, Guid actorId, CancellationToken cancellationToken)
     {
         var rows = await db.Database.SqlQuery<AccountRow>($"""
-            SELECT a.id, a.name, a.created_by_merchant_user_id, a.creation_request_hash, a.created_at, m.role
+            SELECT a.id, a.name, a.business_reference, a.created_by_merchant_user_id, a.creation_request_hash, a.created_at, m.role
             FROM public.billing_accounts a
             JOIN public.billing_account_members m ON m.account_id = a.id
             WHERE a.id = {accountId} AND m.merchant_user_id = {actorId}
@@ -44,7 +45,7 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
             """).ToListAsync(cancellationToken);
         return rows is [var row]
             ? new StoredBillingAccount(row.Id, row.Name, row.CreatedByMerchantUserId, row.CreationRequestHash,
-                row.CreatedAt, (BillingAccountRole)row.Role)
+                row.CreatedAt, (BillingAccountRole)row.Role, row.BusinessReference)
             : null;
     }
 
@@ -60,5 +61,5 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
             """).ToListAsync(cancellationToken);
 
     private sealed record AccountRow(Guid Id, string Name, Guid CreatedByMerchantUserId, byte[] CreationRequestHash,
-        DateTimeOffset CreatedAt, int Role);
+        DateTimeOffset CreatedAt, int Role, string BusinessReference);
 }

@@ -4,11 +4,6 @@
   max-width: 72rem;
 }
 
-.attention-language {
-  min-width: 11.5rem;
-  max-width: 14rem;
-}
-
 .attention-filters {
   display: grid;
   gap: 0.8rem;

@@ -12,20 +12,6 @@
         <p class="adm-panel-sub">{{ 'notifications.subtitle' | transloco }}</p>
       </div>
       <div class="notif-panel__controls">
-        <label class="notif-panel__lang-label" for="provider-notifications-locale">
-          {{ 'notifications.languageLabel' | transloco }}
-        </label>
-        <select
-          id="provider-notifications-locale"
-          class="notif-panel__select"
-          data-testid="provider-notifications-locale"
-          [value]="activeLanguage()"
-          (change)="onLanguageChange($event)"
-        >
-          @for (lang of languages; track lang.code) {
-            <option [value]="lang.code">{{ lang.label }}</option>
-          }
-        </select>
         <button
           ibButton
           variant="secondary"

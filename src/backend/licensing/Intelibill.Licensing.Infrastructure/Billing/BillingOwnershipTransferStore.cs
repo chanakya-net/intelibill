@@ -18,9 +18,10 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
         Guid account, IssueBillingOwnershipTransferV1 request, CancellationToken ct)
     {
         var now = Now;
+        var transfer = Guid.CreateVersion7(now);
         var hash = Convert.FromHexString(request.RequestSha256);
         var saved = await db.Database.SqlQuery<bool>($"""
-            SELECT public.issue_billing_ownership_transfer({Guid.CreateVersion7(now)}, {request.RecipientActorId},
+            SELECT public.issue_billing_ownership_transfer({transfer}, {request.RecipientActorId},
                 {request.ExpectedVersion}, {request.OperationKey}, {proof.RequestId}, {hash}, {request.Reason},
                 {BillingOwnershipTransfersV1.Policy}, {now}, {now + Lifetime}) AS "Value"
             """).SingleAsync(ct);
@@ -33,9 +34,28 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
             SELECT request_hash AS "Value" FROM public.billing_ownership_proposals
             WHERE account_id = {account} AND owner_actor_id = {proof.ActorId} AND operation_key = {request.OperationKey}
             """).SingleOrDefaultAsync(ct);
-        return previous is not null && CryptographicOperations.FixedTimeEquals(previous, hash)
-            ? new BillingOwnershipAcknowledgementV1(request.OperationKey) : BillingAccountErrors.PayloadMismatch;
+        if (previous is null || !CryptographicOperations.FixedTimeEquals(previous, hash))
+            return BillingAccountErrors.PayloadMismatch;
+
+        await SaveSenderLabelAsync(transfer, ct);
+        var recipient = await db.Database.SqlQuery<Guid?>($"""
+            SELECT recipient_actor_id AS "Value" FROM public.billing_ownership_proposals WHERE id = {transfer}
+            """).SingleOrDefaultAsync(ct);
+        if (recipient is { } actor)
+            await BillingChangeVersions.ActorAsync(db, actor, ct);
+        return new BillingOwnershipAcknowledgementV1(request.OperationKey);
     }
+
+    private Task<int> SaveSenderLabelAsync(Guid transfer, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync($"""
+            INSERT INTO public.billing_ownership_proposal_labels (transfer_id, owner_reference, owner_display_name)
+            SELECT p.id, m.business_reference, n.display_name
+            FROM public.billing_ownership_proposals p
+            JOIN public.billing_account_members m ON m.id = p.owner_member_id AND m.account_id = p.account_id
+            LEFT JOIN public.billing_member_display_names n ON n.member_id = m.id AND n.account_id = m.account_id
+            WHERE p.id = {transfer} AND p.recipient_actor_id IS NOT NULL
+                AND EXISTS (SELECT FROM public.billing_member_descriptors({Guid.Empty}, p.recipient_actor_id))
+            """, ct);
 
     public async Task<BillingOwnershipInboxV1> InboxAsync(Guid? after, CancellationToken ct)
     {
@@ -51,9 +71,10 @@ internal sealed partial class BillingOwnershipTransferStore(LicensingDbContext d
 
     private IQueryable<BillingOwnershipProposalV1> Proposals(DateTimeOffset now) =>
         db.Database.SqlQuery<BillingOwnershipProposalV1>($"""
-            SELECT id AS transfer_id, account_id, account_name, owner_actor_id, recipient_actor_id,
-                   1 AS revision, responsibility_policy_version, expires_at
+            SELECT p.id AS transfer_id, p.account_id, p.account_name, p.owner_actor_id, p.recipient_actor_id,
+                   1 AS revision, p.responsibility_policy_version, p.expires_at, l.owner_reference, l.owner_display_name
             FROM public.billing_ownership_proposals p
+            LEFT JOIN public.billing_ownership_proposal_labels l ON l.transfer_id = p.id
             WHERE recipient_actor_id = nullif(current_setting('app.billing_actor_id', true), '')::uuid
                 AND created_at <= {now} AND {now} < expires_at
                 AND NOT EXISTS (SELECT FROM public.billing_ownership_acceptances a WHERE a.transfer_id = p.id)

@@ -1,0 +1,22 @@
+# Development-only overlay used by start-registration-stack.sh.
+services:
+  backend:
+    environment:
+      EntitlementDelivery__Enabled: "true"
+      EntitlementDelivery__PeerOrigin: https://licensing-api:8443
+      EntitlementDelivery__LocalKeyId: local-shop-registration
+      EntitlementDelivery__LocalPrivateKeyPem: ${REGISTRATION_MERCHANT_PEM:?}
+    volumes:
+      - ${REGISTRATION_LOCAL_DIR:?}/ca.crt:/etc/ssl/certs/${REGISTRATION_CA_HASH:?}.0:ro
+  licensing-api:
+    environment:
+      AdminMfa__ActiveKeyId: local
+      AdminMfa__Keys__local: ${REGISTRATION_MFA_KEY:?}
+      AdminSessions__SigningKey: ${REGISTRATION_SESSION_KEY:?}
+      ASPNETCORE_URLS: http://+:8080;https://+:8443
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /run/intelibill/registration.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${REGISTRATION_PFX_PASSWORD:?}
+      EntitlementDelivery__Enabled: "true"
+      EntitlementDelivery__PublicKeys__local-shop-registration: ${REGISTRATION_MERCHANT_PUBLIC:?}
+    volumes:
+      - ${REGISTRATION_LOCAL_DIR:?}/server.pfx:/run/intelibill/registration.pfx:ro

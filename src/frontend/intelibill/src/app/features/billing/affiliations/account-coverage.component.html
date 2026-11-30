@@ -25,18 +25,31 @@
   @if (data(); as view) {
     <form class="ib-panel" (submit)="$event.preventDefault(); request()">
       <div class="billing-form-stack">
-        <div class="ib-field">
-          <label for="affiliation-shop">{{ 'billing.affiliation.shopReference' | transloco }}</label>
-          <input
-            class="ib-input font-mono"
-            id="affiliation-shop"
-            autocomplete="off"
-            maxlength="36"
-            [value]="operation.pending()?.shopId ?? shop()"
-            [readOnly]="operation.pending() !== null"
-            (input)="onShopInput($event)"
-          />
-        </div>
+        @if (operation.pending(); as draft) {
+          <p class="billing-muted">{{ draft.shopLabel ?? ('billing.labels.sharedShop' | transloco) }}</p>
+        } @else {
+          <div class="ib-field">
+            <label for="affiliation-shop">{{ 'billing.labels.ownedShop' | transloco }}</label>
+            <select
+              class="ib-select"
+              id="affiliation-shop"
+              [ngModel]="shop()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="chooseShop($event)"
+            >
+              <option value="">{{ 'billing.affiliation.choose' | transloco }}</option>
+              @if (shownSharedShop(); as shared) {
+                <option [value]="shared">{{ 'billing.labels.sharedShop' | transloco }}</option>
+              }
+              @for (shop of ownedShops(); track shop.shopId) {
+                <option [value]="shop.shopId">{{ shopLabel(shop) }}</option>
+              }
+            </select>
+            @if (shopsUnavailable()) {
+              <p class="billing-muted" role="status">{{ 'billing.unavailable' | transloco }}</p>
+            }
+          </div>
+        }
         <div class="ib-field">
           <label for="affiliation-term">{{ 'billing.affiliation.selectCoverage' | transloco }}</label>
           <select
@@ -50,19 +63,23 @@
             <option value="">{{ 'billing.affiliation.choose' | transloco }}</option>
             <option value="none">{{ 'billing.affiliation.none' | transloco }}</option>
             @if (unlistedPendingTerm(); as termId) {
-              <option [value]="termId">{{ termId }}</option>
+              <option [value]="termId">
+                {{ 'billing.labels.previousTerm' | transloco }}
+                @if (operation.pending()?.termReference; as reference) { · {{ reference }} }
+              </option>
             }
-            @for (term of view.terms; track term.termId) {
+            @for (term of eligibleTerms(); track term.termId) {
               <option [value]="term.termId">
+                @if (term.planName) { {{ term.planName }} · }
                 {{ 'billing.affiliation.mode.' + term.mode | transloco }} ·
                 {{
                   'billing.affiliation.termDates'
                     | transloco: {
-                        from: (term.startsAt | date: 'medium' : '+0530'),
-                        until: (term.endsAt | date: 'medium' : '+0530')
+                        from: instant(term.startsAt),
+                        until: instant(term.endsAt)
                       }
                 }}
-                · {{ term.termId }}
+                @if (term.reference) { · {{ term.reference }} }
               </option>
             }
           </select>
@@ -98,7 +115,7 @@
           [attr.data-request-id]="request.requestId"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <strong class="text-sm">{{ request.accountName }} · {{ request.shopName ?? request.shopId }}</strong>
+            <strong class="text-sm">{{ request.accountName }} · {{ request.shopName ?? ('billing.labels.pendingShop' | transloco) }}</strong>
             <ib-tag tone="info" [dot]="true">{{ 'billing.affiliation.status.' + request.status | transloco }}</ib-tag>
           </div>
           @if (request.ownerName) {
@@ -110,8 +127,8 @@
               {{
                 'billing.affiliation.termDates'
                   | transloco: {
-                      from: (term.startsAt | date: 'medium' : '+0530'),
-                      until: (term.endsAt | date: 'medium' : '+0530')
+                      from: instant(term.startsAt),
+                      until: instant(term.endsAt)
                     }
               }}
             </span>

@@ -19,10 +19,9 @@
     <form class="ib-panel" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="exception-account">{{ 'resolution.common.accountId' | transloco }}</label>
-          <input id="exception-account" data-testid="exception-account-input" autocomplete="off" spellcheck="false"
-            placeholder="00000000-0000-0000-0000-000000000000"
-            [value]="accountInput()" (input)="accountInput.set($any($event.target).value)" />
+          <label for="exception-account">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+          <adm-record-picker controlId="exception-account" purpose="coverage-review"
+            [value]="accountInput()" (picked)="changeAccount($event?.id ?? '')" />
         </div>
         <div class="adm-actions">
           <button ibButton variant="primary" type="submit" data-testid="exception-lookup" [disabled]="busy()">{{ 'resolution.coverageExceptions.loadRequests' | transloco }}</button>

@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { adminWeb, cfg, createDelayedRouteGate, evidence, inspectProvider, settleFrames, signalHost } from './licence-notice-planning-fixture';
@@ -7,7 +8,7 @@ export async function verifyBillingOperatorWithStaleCommercialRace(page: Page) {
   const previewReplyPromise = page.waitForResponse(
     (r) => r.url().includes(`/api/admin/accounts/${cfg.accountA}/notifications`) && r.request().method() === 'GET',
   );
-  await page.getByLabel('Billing account ID').fill(cfg.accountA);
+  await chooseRecord(page.locator('#status-account'), cfg.accountA);
   await page.getByRole('button', { name: 'Read access status' }).click();
   const previewReply = await previewReplyPromise;
   expect(previewReply.status()).toBe(200);

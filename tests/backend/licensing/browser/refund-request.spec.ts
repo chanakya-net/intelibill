@@ -1,10 +1,11 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function required(name: string): string {
-  const value = process.env['RefundRequest_' + name];
+  const value = process.env['REFUND_REQUEST_' + name];
   if (!value) throw new Error('Missing refund-request fixture variable ' + name);
   return value;
 }
@@ -55,14 +56,45 @@ test('member requests refund without changing access and billing operator sees i
   await signInMerchant(payer);
 
   await payer.goto(`${merchant}/billing/accounts/${account}/checkout?order=${order}`);
+  const listing = payer.waitForResponse(response => response.request().method() === 'GET' &&
+    response.url().endsWith(`/api/billing/accounts/${account}/orders/${order}/payment/confirmations`));
   await payer.getByTestId('confirmation-list').click();
+  const receipts = await (await listing).json() as { confirmationId: string; reference: string }[];
+  const paidReceipt = receipts.find(receipt => receipt.confirmationId === confirmation)!;
+  expect(paidReceipt.reference).toMatch(/^RCT-/);
   await expect(payer.getByTestId('confirmation-request-refund')).toBeVisible();
   await payer.getByTestId('confirmation-request-refund').click();
 
   await expect(payer.getByTestId('refund-request-notice')).toContainText('does not approve a refund');
-  await expect(payer.getByTestId('refund-target-confirmation')).toHaveText(confirmation);
+  await expect(payer.getByTestId('refund-target-confirmation')).toHaveText(paidReceipt.reference);
   await payer.getByTestId('refund-request-amount').fill('45.00');
   await payer.getByTestId('refund-request-reason').fill(reason);
+
+  const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
+  const operator = await adminContext.newPage();
+  await signInAdmin(operator);
+  const subscribed = new Promise<void>(resolve => {
+    operator.on('websocket', socket => {
+      if (new URL(socket.url()).pathname !== '/api/admin/live/finance') return;
+      socket.on('framereceived', frame => {
+        if (String(frame.payload).includes('"Changed"')) resolve();
+      });
+    });
+  });
+  await operator.getByRole('link', { name: 'Refund requests', exact: true }).click();
+  const intakeResponse = operator.waitForResponse(
+    r => r.request().method() === 'GET' && r.url().includes(`/api/admin/accounts/${account}/refund-requests`),
+  );
+  await chooseRecord(operator.getByTestId('refund-intake-account'), account);
+  const intake = await intakeResponse;
+  expect(intake.status()).toBe(200);
+  expect(intake.headers()['cache-control']).toContain('no-store');
+
+  await subscribed;
+  await expect(operator.getByTestId('refund-intake-row')).toHaveCount(0);
+  const liveIntake = operator.waitForResponse(async response =>
+    response.request().method() === 'GET' && response.url().includes(`/api/admin/accounts/${account}/refund-requests`) &&
+    response.ok() && (await response.json()).items.length > 0);
 
   const createdPromise = payer.waitForResponse(
     r => r.request().method() === 'POST' && r.url().endsWith(`/api/billing/accounts/${account}/refund-requests`),
@@ -91,19 +123,7 @@ test('member requests refund without changing access and billing operator sees i
   expect(await payer.getByTestId('refund-request-row').first().getAttribute('data-refund-id')).toBe(firstId);
   await merchantContext.close();
 
-  const adminContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
-  const operator = await adminContext.newPage();
-  await signInAdmin(operator);
-  await operator.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await operator.getByTestId('refund-intake-account').fill(account);
-  const intakeResponse = operator.waitForResponse(
-    r => r.request().method() === 'GET' && r.url().includes(`/api/admin/accounts/${account}/refund-requests`),
-  );
-  await operator.getByTestId('refund-intake-search').click();
-  const intake = await intakeResponse;
-  expect(intake.status()).toBe(200);
-  expect(intake.headers()['cache-control']).toContain('no-store');
-
+  await liveIntake;
   await expect(operator.getByTestId('refund-intake-row')).toHaveCount(1);
   expect(await operator.getByTestId('refund-intake-row').first().getAttribute('data-refund-id')).toBe(firstId);
   await expect(operator.getByTestId('refund-intake-status').first()).toHaveText('Requested');

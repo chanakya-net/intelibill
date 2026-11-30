@@ -9,7 +9,8 @@ internal sealed partial class CoverageTransferStore : ICoverageTransferApprovalS
 {
     public Task<TransferSummary[]> ListAdminAsync(Guid source, CancellationToken ct) =>
         db.Database.SqlQuery<TransferSummary>($"""
-            SELECT transfer_id, shop_id, shop_name, destination_account_id FROM public.coverage_transfer_proposals
+            SELECT transfer_id, shop_id, shop_name, destination_account_id, created_at, expires_at
+            FROM public.coverage_transfer_proposals
             WHERE source_account_id = {source} ORDER BY created_at DESC, transfer_id LIMIT {CoverageTransfersV1.PageSize}
             """).ToArrayAsync(ct);
 

@@ -1,4 +1,15 @@
 {
+  "recordReferences": {
+    "details": "Technical references",
+    "consent": "Owner consent to reopen",
+    "request": "Request reopening",
+    "previous": "Previous version",
+    "following": "Next version"
+  },
+  "shopRegistration": {
+    "Pending": "Pending registration",
+    "Acknowledged": "Registration acknowledged"
+  },
   "apiErrors": {
     "validationFailed": "Check the highlighted fields and try again.",
     "invalidRequest": "Check the request and try again.",
@@ -3446,6 +3457,46 @@
     "searchHint": "Up to 20 matches are shown. Refine your search to find another party."
   },
   "billing": {
+    "orders": {
+      "heading": "Orders and payments",
+      "choose": "Choose an order",
+      "filter": "Filter by plan or order reference",
+      "more": "Load more",
+      "empty": "No orders found",
+      "retry": "Retry",
+      "clear": "Clear selection",
+      "open": "Open order",
+      "state": {
+        "Quoted": "Quote",
+        "Accepted": "Accepted",
+        "AwaitingPayment": "Awaiting payment",
+        "Failed": "Payment failed",
+        "PendingVerification": "Pending verification",
+        "Verified": "Payment verified",
+        "Expired": "Expired"
+      }
+    },
+    "labels": {
+      "ownedShop": "Shop",
+      "sharedShop": "Shared shop",
+      "pendingShop": "Shop awaiting owner consent",
+      "previousTerm": "Previously selected term",
+      "shareAction": "Share for coverage",
+      "shareShopTitle": "Shared shop for coverage",
+      "shareAccountTitle": "Shared account for coverage",
+      "shareHelp": "Send this link to the person arranging coverage. The owner will still review and approve the request.",
+      "shareCopy": "Copy link",
+      "shareCopied": "Link copied",
+      "chooseAccount": "Choose a billing account",
+      "continue": "Continue",
+      "destinationConsent": "Destination account · awaiting owner consent",
+      "shareRequired": "Ask the destination account owner to share a coverage link.",
+      "memberName": "Name shown to this billing account",
+      "saveMemberName": "Save display name",
+      "findMember": "Find a billing manager",
+      "refundable": "Refundable amount",
+      "memberNotFound": "No matching manager in this account."
+    },
     "replacement": {
       "heading": "Replace a covered shop at renewal",
       "outgoing": "Outgoing shop",
@@ -3859,7 +3910,7 @@
       "inbox": "Ownership transfers",
       "empty": "There are no pending ownership transfers for you.",
       "recipient": "New billing owner · {{recipient}}",
-      "sender": "Requested by billing owner · {{id}}",
+      "sender": "Requested by billing owner",
       "window": "The recipient has seven days to accept.",
       "expires": "Accept before {{date}} IST.",
       "responsibility": "The recipient takes responsibility for future billing when they accept.",

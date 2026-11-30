@@ -57,7 +57,7 @@ public sealed partial class ReviewUnmatchedPaymentHandler(IPaymentReviewDecision
             caller.AdminId, BillingAccountRules.StorageInstant(clock.GetUtcNow()), mfa, command.Reason.Trim(), command.Evidence.Trim(), null);
         if (command.Action == "RecoverAcceptedTerms")
             return await RecoverLockedAsync(account, review, command, decision, caller, ct);
-        await reviews.SaveDecisionAsync(account, caller, decision, command, null, null, ct);
+        await reviews.SaveDecisionAsync(account, review.OrderId, caller, decision, command, null, null, ct);
         return new PaymentReviewOutcome(decision, true);
     }
 

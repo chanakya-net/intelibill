@@ -2,6 +2,12 @@
 
 The merchant web app of intelibill: point of sale, inventory, purchasing, customers and suppliers, tills, billing and offline selling for shop owners and staff. It is a client-rendered Angular PWA that talks to the merchant API ([`src/backend/intelibill`](../../backend/intelibill/README.md)).
 
+In Billing, open an account's **Orders and payments** to find quotes and orders by plan, amount, date
+and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
+refund requests. Shop and billing account owners can share a coverage link from their authorized
+page. The requester can sign in from the link, select a billing account and continue to the consent workflow.
+Open billing screens update after catalogue publication, payment confirmation and membership changes.
+
 ## Stack
 
 Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`), NgRx 22.0, **Spartan/UI (`@spartan-ng/brain` 1.11)**, `@angular/cdk` 22.3, Tailwind CSS 4.3, `@lucide/angular` 1.84, `Chart.js` 4.6, `@jsverse/transloco` 8.4 (9 locales in `public/assets/i18n/`), TypeScript 6.0, Angular service worker wrapped by a protected API worker, IndexedDB for offline data, SignalR client, Vitest, Playwright. Shared workspace packages `@intelibill/ui` (Bazaar Ledger Helm · Palette A5 design system over `@spartan-ng/brain` 1.11, Light/Dark themes, keyboard shortcuts, and UI kit primitives backed by `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, `BrnToggleGroup`; app shells and pages also use `BrnCollapsible`, `BrnSheet`, `BrnPopover`, `BrnTabs`) and `@intelibill/api` come from [`src/frontend/shared`](../shared/README.md). PrimeNG, `@primeuix/themes`, and PrimeIcons have been completely removed (PrimeNG 22+ moved to the commercial PrimeUI License, incompatible with `AGPL-3.0-only`).
@@ -64,3 +70,9 @@ bun run build && bun run audit:ui:release
 - [Architecture](architecture_doc/architecture.md): folder structure, routing and auth, state, storage, shop context transitions, protected API cache isolation, offline pack and printing, shared styles, feature notes, tests.
 - [Patterns](architecture_doc/patterns.md): standalone components, feature-first layout, NgRx boundaries, interceptors, guards.
 - Rollout and operations notes that span projects are in the repo-root [`docs/`](../../../docs), for example [`docs/operations/offline-sales.md`](../../../docs/operations/offline-sales.md).
+
+## Shop registration directory
+
+The shop switcher lists each shop’s name, city and stable reference. Owners see whether the latest registration has reached Licensing.
+
+Receiving history identifies a lot by its receipt and batch. Till printouts lead with the recorded cashier, till name and business date. Expand the technical references on these screens to correlate a transaction with its stored evidence. A shop owner can request reopening from subscription status and receive a reference for the provider review.

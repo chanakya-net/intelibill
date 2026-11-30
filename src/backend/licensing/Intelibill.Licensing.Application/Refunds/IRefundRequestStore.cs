@@ -14,7 +14,8 @@ public sealed record RefundablePayment(
     string ProviderId,
     string ProviderAccountId,
     string Environment,
-    string ConfigurationVersion);
+    string ConfigurationVersion,
+    long OccupiedAmountPaise = 0);
 
 public sealed record RefundIntakeItem(
     Guid RefundRequestId,
@@ -34,6 +35,8 @@ public sealed record RefundIntakeItem(
     string Environment,
     string ConfigurationVersion)
 {
+    public string? Reference { get; init; }
+    public string? ConfirmationReference { get; init; }
     public string? RefundReference { get; init; }
     public string? ObservationReason { get; init; }
     public DateTimeOffset? LastCheckedAt { get; init; }

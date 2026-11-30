@@ -52,7 +52,7 @@ beforeEach(async () => {
   params = new BehaviorSubject(convertToParamMap({ accountId: scope.account }));
   query = new BehaviorSubject(convertToParamMap({ order }));
   quote = {
-    accountId: scope.account, orderId: order, revision: 1, schemaVersion: 1,
+    accountId: scope.account, orderId: order, reference: 'ORD-8M7P-K9V2', revision: 1, schemaVersion: 1,
     planVersionId: id(7), planName: 'Multi-shop', planVersion: 2, period: 'Month',
     termId: null, amountPaise: 27005, currency: 'INR', priceBasis: 'TaxInclusiveFinal',
     capacity: 3, membersPerShop: 8, shopCount: shops.length, shopHash: await shopSetHash(shops.map(shop => shop.shopId)),
@@ -137,6 +137,7 @@ describe('CheckoutPageComponent', () => {
     await load(page);
     const first = http.expectOne(path + '/shops');
     expect(page.element('total')?.textContent).toBe('₹270.05');
+    expect(page.element('reference')?.textContent?.trim()).toBe('ORD-8M7P-K9V2');
     expect(page.element('capacity')?.textContent).toBe('3');
     expect(page.element('member-limit')?.textContent).toBe('8');
     expect(Array.from(page.element('policies')!.querySelectorAll('dd'), item => item.textContent)).toEqual(['terms/3', 'refund/2']);

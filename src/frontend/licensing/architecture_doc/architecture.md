@@ -232,6 +232,8 @@ There is no global store. State is held in:
 - Writes fetch a request token first (`GET /api/admin/auth/sign-in/context`, or the bootstrap or
   invitation context for enrollment flows) and send it as `X-Admin-CSRF` or `X-Bootstrap-CSRF`.
 - Account-scoped operational services also send the current session id as `X-Admin-Session`.
+- Direct links from the access attention queue revalidate the exact item within the selected account.
+  A `503` retries once while that account link is still current. Authority failures surface immediately.
 - List endpoints are cursor paged (`nextCursor`); account status and device permits read every page
   before returning.
 - Error handling reads the problem `code` with `problemCode` from `@intelibill/api` and maps it to
@@ -264,7 +266,7 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
 - Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
   `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
-  the topbar language popover, page language selectors and exact UTC/IST instant formatting via
+  the topbar language popover and exact UTC/IST instant formatting via
   `formatZonedInstant` without reissuing API reads. Some older workflow pages still hold English template copy.
 
 ## Runtime server and security-relevant behaviour
@@ -317,3 +319,19 @@ Browser side:
 - Budgets: initial bundle warning at 800 kB and error at 1 MB; any component style warning at 7 kB
   and error at 12 kB.
 - The `development` configuration (used by `ng serve`) disables optimisation and enables source maps.
+
+## Shop registration directory
+
+The registered-shop page uses the shared record picker and the CSRF-protected provider lookup. It binds requests and selections to the current reader session. Removing the registration-read capability clears the page’s selection. The selected canonical ID stays separate from the displayed name, city and stable shop reference.
+
+The admin runtime forwards WebSocket upgrades only on the explicit registered-shop and finance SignalR routes under `/api/admin/live/`. The browser uses the provider cookie and session ID. A reconnect triggers the same bounded HTTP read as a new change, preserving the active filter and the selected record ID. Session revocation clears protected selections.
+
+## Billing record selection
+
+The provider picker submits the selected record ID to the existing action or router. Account and order labels come from purpose-scoped POST lookups using the current administrator session and CSRF token. Filtering, paging and resolving a preselected route use the same API. Parent, session or grant changes invalidate outstanding responses. The receiving action still authorizes the submitted account and child record.
+
+Finance and access queues resolve labels for their loaded rows in bounded batches. Historical amounts, dates and states come from the original facts. Technical references remain available to the authorized reader. Reopening binds a shop-owner-issued consent reference to a specific shop and closure through the existing reviewed decision and retry workflow.
+
+The finance views in a tab share one session-bound WebSocket at `/api/admin/live/finance`. A change or reconnect triggers the existing permission-checked reads. Read-only lists follow the current filter's new continuation chain and replace the visible results together. Revocation clears finance results. Notifications do not submit commands or confirm previews.
+
+An open invoice history follows new versions. If another operator replaces the version under review, the editor keeps the entered metadata and file, clears the previous confirmation, and asks for review against the new version. A pending upload retains its original bytes and recovery operation.

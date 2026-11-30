@@ -3,6 +3,7 @@ import type { RemoveManager } from './billing-members.service';
 
 export interface RemovalDraft extends RemoveManager {
   readonly memberId: string;
+  readonly memberLabel?: string;
 }
 
 type StoredDraft = RemovalDraft & { readonly savedAt: number };

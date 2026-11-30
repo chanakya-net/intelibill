@@ -1,19 +1,7 @@
 <main class="money-page adm-wide-main" *transloco="let t; read: 'moneyReport'">
   <header class="adm-page-head">
-    <div class="adm-page-head__row">
-      <div class="adm-panel-head__copy">
-        <h1 class="ib-page-title">{{ t('title') }}</h1>
-        <p class="ib-subtitle">{{ t('subtitle') }}</p>
-      </div>
-      <div class="adm-field money-language">
-        <label for="money-locale">{{ t('language') }}</label>
-        <select id="money-locale" data-testid="money-locale" [value]="language()" (change)="onLanguageChange($event)">
-          @for (item of languages; track item.code) {
-            <option [value]="item.code">{{ item.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
   </header>
 
   <form class="ib-panel money-filters" data-testid="money-filters" (submit)="apply($event)">
@@ -38,18 +26,8 @@
         <span>{{ t('account') }}</span>
         <ib-kbd [keys]="['/']" />
       </label>
-      <input
-        #accountInputEl
-        id="money-account"
-        type="text"
-        inputmode="text"
-        autocomplete="off"
-        data-testid="money-account"
-        [value]="account()"
-        (input)="setText(account, $event)"
-        [attr.aria-describedby]="'money-account-hint'"
-      />
-      <small id="money-account-hint">{{ t('accountHint') }}</small>
+      <adm-record-picker #accountInputEl controlId="money-account" purpose="money-report" [clearable]="true"
+            [value]="account()" (picked)="account.set($event?.id ?? '')" />
     </div>
     <p class="adm-panel-sub money-filters__zone">{{ t('zone') }}</p>
     <div class="adm-actions money-filters__actions">
@@ -207,9 +185,15 @@
                   @if (item.forecastEligible) { · <em data-testid="money-row-forecast">{{ t('forecastEligible') }}</em> }
                 </td>
                 <td class="money-row__ids">
-                  {{ t('factLabel') }} <code data-testid="money-row-fact">{{ item.factId }}</code> ·
+                  @if (descriptor(item); as current) {
+                <span>{{ current.accountName }} · {{ current.accountReference }}</span>
+                @if (current.orderReference) { <span> · {{ current.orderName }} · {{ current.orderReference }}</span> }
+              }
+                  <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
+                    {{ t('factLabel') }} <code data-testid="money-row-fact">{{ item.factId }}</code> ·
                   {{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
                   {{ t('orderLabel') }} <code>{{ item.orderId }}</code>
+                  </details>
                 </td>
               </tr>
             } @empty {

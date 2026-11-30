@@ -30,4 +30,7 @@ public sealed record UserShopDto(
     string Role,
     bool IsDefault,
     DateTimeOffset? LastUsedAt,
-    string BusinessTimeZoneId = Domain.Common.BusinessTimeZones.DefaultId);
+    string BusinessTimeZoneId = Domain.Common.BusinessTimeZones.DefaultId,
+    string? City = null,
+    string? ShopReference = null,
+    string? RegistrationStatus = null);

@@ -21,7 +21,7 @@ public sealed partial class ReviewedShopReopeningTests
         var (owner, account, route) = await CloseAsync(fixture, clock.Now);
         using var manager = await SignInAsync(fixture);
         await DrainBothAsync(fixture);
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, Command(await PreviewAsync(manager, route), owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), owner));
         Assert.True(reopened.IsSuccessStatusCode, await reopened.Content.ReadAsStringAsync());
         await DrainBothAsync(fixture);
 

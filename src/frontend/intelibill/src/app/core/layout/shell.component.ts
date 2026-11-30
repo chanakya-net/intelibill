@@ -345,6 +345,7 @@ export class ShellComponent {
     const open = state === 'open';
     if (this.isShopMenuOpen() !== open) {
       this.isShopMenuOpen.set(open);
+      if (open) this.store.dispatch(ShopsActions.loadShopsRequested());
     }
   }
 

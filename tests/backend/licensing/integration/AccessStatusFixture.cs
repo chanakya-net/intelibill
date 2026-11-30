@@ -39,7 +39,10 @@ internal static class AccessStatusFixture
         }
     }
 
-    internal sealed record Merchant(Guid UserId, Guid ShopId, HttpClient Client, string Email);
+    internal sealed record Merchant(Guid UserId, Guid ShopId, HttpClient Client, string Email)
+    {
+        public BillingDelegationClock? DelegationClock { get; init; }
+    }
 
     internal static async Task<Hosts> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset evaluatedAt,
         Func<HttpMessageHandler, HttpMessageHandler>? transport = null, int licensingPoolSize = 1)
@@ -83,7 +86,7 @@ internal static class AccessStatusFixture
 
         var client = host.Merchant.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
-        return new Merchant(user, shopId, client, email);
+        return new Merchant(user, shopId, client, email) { DelegationClock = host.Fixture.Clock };
     }
 
     /// <summary>An owner whose shop is created through the real shop route, so every trading prerequisite exists.</summary>

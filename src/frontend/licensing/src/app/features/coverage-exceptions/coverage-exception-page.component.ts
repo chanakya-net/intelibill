@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -33,7 +34,7 @@ interface RunScope {
 
 @Component({
   selector: 'adm-coverage-exception-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, ZonedInstantComponent],
+  imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, ZonedInstantComponent],
   templateUrl: './coverage-exception-page.component.html',
   styleUrls: ['../form-page.css', './coverage-exception-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,6 +86,19 @@ export class CoverageExceptionPageComponent {
       untracked(() => this.init(fromParam, fromException));
     });
     inject(DestroyRef).onDestroy(() => this.generation++);
+  }
+
+  protected changeAccount(id: string): void {
+    if (id === this.accountInput()) return;
+    this.generation++;
+    this.busy.set(false);
+    this.accountInput.set(id);
+    this.account.set('');
+    this.selectedId.set('');
+    this.items.set([]);
+    this.clearDetail();
+    this.error.set('');
+    this.reauthenticate.set(false);
   }
 
   protected lookup(event: Event) {
@@ -173,6 +187,10 @@ export class CoverageExceptionPageComponent {
 
   private init(rawAccount: string, rawException: string) {
     this.generation++;
+    this.busy.set(false);
+    this.accountInput.set('');
+    this.account.set('');
+    this.selectedId.set('');
     this.items.set([]);
     this.clearDetail();
     this.error.set('');

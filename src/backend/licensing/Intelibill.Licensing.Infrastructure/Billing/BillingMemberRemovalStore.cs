@@ -58,7 +58,16 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
             SELECT public.remove_billing_manager({command.MemberId}, {command.ExpectedVersion},
                 {command.OperationKey}, {command.RequestId}, {hash}, {command.Reason}, {now}) AS "Value"
             """).SingleAsync(ct);
-        return applied ? Answer(command, command.ExpectedVersion + 1, now) : BillingMemberRemovalErrors.VersionConflict;
+        if (!applied)
+            return BillingMemberRemovalErrors.VersionConflict;
+        var removedActor = await db.Database.SqlQuery<Guid?>($"""
+            SELECT public.billing_removed_member_actor({command.OperationKey}) AS "Value"
+            """).SingleAsync(ct);
+        if (removedActor is not { } actor)
+            return BillingDelegationErrors.StorageUnavailable;
+        await BillingChangeVersions.AccountAsync(db, command.AccountId, ct);
+        await BillingChangeVersions.ActorAsync(db, actor, ct);
+        return Answer(command, command.ExpectedVersion + 1, now);
     }
 
     private static BillingManagerRemovalV1 Answer(BillingMemberRemoval command, int revision, DateTimeOffset at) =>

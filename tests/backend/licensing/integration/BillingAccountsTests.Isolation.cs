@@ -88,7 +88,7 @@ public sealed partial class BillingAccountsTests
             """);
         await AssertRuntimeRefusedAsync(fixture, account, owner, PostgresErrorCodes.InsufficientPrivilege,
             "UPDATE billing_account_members SET role = 2");
-        foreach (var statement in new[] { "DELETE FROM billing_accounts", "TRUNCATE billing_account_members",
+        foreach (var statement in new[] { "DELETE FROM billing_accounts", "TRUNCATE billing_account_members, billing_member_display_names",
             "DELETE FROM billing_account_members", "UPDATE billing_accounts SET name = 'renamed'" })
             await AssertRuntimeRefusedAsync(fixture, account, owner, "55000", statement);
         Assert.Equal(2, (await BillingAccountsFixture.ReadAccountRowsAsync(database, fixture)).Length);

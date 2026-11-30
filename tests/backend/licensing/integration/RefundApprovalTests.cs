@@ -31,9 +31,12 @@ public sealed partial class RefundApprovalTests(LicensingPostgreSqlFixture datab
         return fixture;
     }
 
-    internal static void SetCredentialTime(SubscriptionRenewalFixture fixture, DateTimeOffset now)
+    internal static void SetCredentialTime(SubscriptionRenewalFixture fixture, DateTimeOffset now) =>
+        SetCredentialTime(fixture.Hosts.LicensingOwner, now);
+
+    internal static void SetCredentialTime(Npgsql.NpgsqlConnectionStringBuilder database, DateTimeOffset now)
     {
-        using var connection = new Npgsql.NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
+        using var connection = new Npgsql.NpgsqlConnection(database.ConnectionString);
         connection.Open();
         using var command = new Npgsql.NpgsqlCommand($"""
             CREATE OR REPLACE FUNCTION public.refund_credential_now() RETURNS timestamptz

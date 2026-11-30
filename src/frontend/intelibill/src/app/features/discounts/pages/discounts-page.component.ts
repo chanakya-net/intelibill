@@ -102,6 +102,7 @@ export class DiscountsPageComponent {
   readonly sortValue = signal<DiscountSortOption>('created_desc');
 
   readonly listItems = signal<readonly DiscountRuleListItemDto[]>([]);
+  protected readonly linkedRules = computed(() => new Map(this.listItems().map(rule => [rule.id, rule])));
   readonly totalCount = signal(0);
   readonly pageNumber = signal(1);
   readonly pageSize = signal(20);

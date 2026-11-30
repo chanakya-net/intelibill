@@ -16,7 +16,10 @@ public sealed partial class BillingController
     }
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-    public sealed record AcceptInvitationRequest(int ExpectedInvitationRevision);
+    public sealed record AcceptInvitationRequest(int ExpectedInvitationRevision, string? DisplayName = null)
+    {
+        public override string ToString() => "[REDACTED]";
+    }
 
     [HttpPost("{accountId:guid}/invitations")]
     [RequestSizeLimit(2048)]
@@ -65,7 +68,7 @@ public sealed partial class BillingController
     {
         if (ReadCaller() is not { } caller)
             return SessionInvalid();
-        var result = await invitations.AcceptAsync(caller, invitationId, request.ExpectedInvitationRevision, cancellationToken);
+        var result = await invitations.AcceptAsync(caller, invitationId, request.ExpectedInvitationRevision, request.DisplayName, cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
 }

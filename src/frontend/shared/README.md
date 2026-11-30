@@ -46,6 +46,8 @@ The packages have no `scripts`, no tests and no `tsconfig` of their own. They ar
 
 The merchant full test run also executes `src/frontend/intelibill/scripts/tests/web-workspace.spec.ts`, which enforces the dependency rules for these packages. To run it alone: `(cd src/frontend/intelibill && bun run test --run scripts/tests/web-workspace.spec.ts)`.
 
+The zoned instant formatter consistently uses Bengali digits for the supported `bn-IN` locale.
+
 ## Rules for changing them
 
 - A change here changes both apps: build and test both before merging. The merchant release workflow (`.github/workflows/deploy.yml`) is triggered by `src/frontend/shared/**`.
@@ -58,3 +60,7 @@ The merchant full test run also executes `src/frontend/intelibill/scripts/tests/
 
 - [Architecture](architecture_doc/architecture.md) — responsibilities, public surface, dependency rules, style and font delivery.
 - [Merchant web architecture](../intelibill/architecture_doc/architecture.md) — how the merchant app delivers the UI kit (§ Shared Styles).
+
+`IbRecordPickerComponent` in `@intelibill/ui` browses and filters paginated records. Supply the translated labels, a scope that identifies the active authority and parent, and a page loader returning choices with `id` and `label`. The `picked` event carries the selected choice.
+
+Screens that receive live updates can bind `refreshVersion` to refresh an open record picker. A selected record can be revalidated through `resolveValue` and the `resolved` output.

@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SESSION_PORT } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
-import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
   NotificationPreviewApi,
   type ProviderNotificationItem,
@@ -39,9 +39,7 @@ export class NotificationPreviewComponent {
 
   private readonly api = inject(NotificationPreviewApi);
   private readonly session = inject(SESSION_PORT);
-  private readonly transloco = inject(TranslocoService);
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly activeLanguage = injectAdminLanguage();
 
   protected readonly mayRead = computed(
@@ -127,11 +125,6 @@ export class NotificationPreviewComponent {
       this.loadingMore.set(false);
       void this.fetchPage(account, null, seq, false, null);
     }
-  }
-
-  protected onLanguageChange(event: Event): void {
-    const lang = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(lang);
   }
 
   protected utc(value: string | null): string {

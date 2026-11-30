@@ -13,9 +13,9 @@
     <form class="ib-panel" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="reopening-account">Billing account ID</label>
-          <input id="reopening-account" type="text" placeholder="00000000-0000-0000-0000-000000000000"
-            [value]="account()" (input)="changeAccount($any($event.target).value)" />
+          <label for="reopening-account">Billing account</label>
+          <adm-record-picker controlId="reopening-account" purpose="reopening"
+            [value]="account()" (picked)="changeAccount($event?.id ?? '')" />
         </div>
         <button ibButton variant="primary" type="submit" [disabled]="busy()">Find closures</button>
       </div>
@@ -120,22 +120,16 @@
                 }
               </div>
 
-              <div class="adm-grid-2">
-                <div class="adm-field">
-                  <label for="reopening-owner">Current shop owner user ID</label>
-                  <input id="reopening-owner" formControlName="ownerConsentUserId" />
-                </div>
-                <div class="adm-field">
-                  <label for="reopening-consent-at">Owner consent date and time (IST)</label>
-                  <input id="reopening-consent-at" type="datetime-local" step="1" formControlName="ownerConsentAt" />
-                </div>
-              </div>
-
               <div class="adm-field">
-                <label for="reopening-reference">Owner consent review reference</label>
-                <input id="reopening-reference" formControlName="ownerConsentReference" maxlength="120" />
-                @if (form.controls.ownerConsentReference.hasError('unsupportedText')) {
-                  <p id="reopening-reference-unsupported" class="ib-error-banner" role="alert">Remove tabs and other control characters.</p>
+                <label for="reopening-reference">{{ 'recordPicker.ownerConsent' | transloco }}</label>
+                <select id="reopening-reference" formControlName="ownerConsentReference">
+                  <option value="" disabled>{{ 'recordPicker.ownerConsent' | transloco }}</option>
+                  @for (consent of review.ownerConsents; track consent.reference) {
+                    <option [value]="consent.reference">{{ consent.displayName }} · {{ format(consent.consentedAt) }} · {{ consent.reference }}</option>
+                  }
+                </select>
+                @if (!review.ownerConsents.length) {
+                  <p role="status">{{ 'recordPicker.empty' | transloco }}</p>
                 }
               </div>
 

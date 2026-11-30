@@ -57,23 +57,19 @@
           >
             <option value="">—</option>
             @for (row of shops(); track row.shopId) {
-              <option [value]="row.shopId">{{ row.shopName }}</option>
+              <option [value]="row.shopId">{{ shopLabel(row) }}</option>
             }
           </select>
+          @if (moreShops()) {
+            <button ibButton type="button" variant="secondary" size="sm" (click)="moreCoveredShops()" [disabled]="busy()">
+              {{ 'billing.invitations.more' | transloco }}
+            </button>
+          }
         </div>
 
-        <div class="ib-field">
-          <label for="transfer-destination-input">{{ 'billing.coverageTransfer.destination' | transloco }}</label>
-          <input
-            class="ib-input font-mono"
-            id="transfer-destination-input"
-            #dest
-            type="text"
-            data-testid="transfer-destination"
-            [value]="destination()"
-            (input)="edit(setDestination(dest.value))"
-          />
-        </div>
+        <p class="billing-muted" data-testid="transfer-destination">
+          {{ (destination() ? 'billing.labels.destinationConsent' : 'billing.labels.shareRequired') | transloco }}
+        </p>
 
         <div class="ib-field">
           <label for="transfer-treatment-select">{{ 'billing.coverageTransfer.treatment' | transloco }}</label>
@@ -121,7 +117,7 @@
         @if (review(); as p) {
           <article class="ib-panel" data-testid="transfer-review">
             <p class="font-semibold text-sm" data-testid="transfer-review-shop">
-              {{ p.shopName }} → {{ p.destinationAccountId }}
+              {{ selectedShopLabel() ?? p.shopName }} → {{ 'billing.labels.destinationConsent' | transloco }}
             </p>
             <p class="billing-muted ib-num">
               {{ 'billing.status.paidThrough' | transloco }} ·
@@ -195,7 +191,7 @@
           </ib-tag>
         </div>
         <p class="font-medium text-sm" data-testid="transfer-parties">
-          {{ item.sourceAccountName }} → {{ item.destinationAccountName ?? item.destinationAccountId }}
+          {{ item.sourceAccountName }} → {{ item.destinationAccountName ?? ('billing.labels.destinationConsent' | transloco) }}
         </p>
         <p class="billing-muted">{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
         <p class="billing-muted ib-num" data-testid="transfer-treatment-shown">
@@ -279,7 +275,7 @@
           <ib-tag tone="info" [dot]="true">{{ 'billing.coverageTransfer.state.' + o.state | transloco }}</ib-tag>
         </div>
         <p class="font-medium text-sm" data-testid="transfer-parties">
-          {{ o.sourceAccountName }} → {{ o.destinationAccountName ?? o.destinationAccountId }}
+          {{ o.sourceAccountName }} → {{ o.destinationAccountName ?? ('billing.labels.destinationConsent' | transloco) }}
         </p>
         <p class="billing-muted">{{ 'billing.coverageTransfer.ackBills' | transloco }}</p>
         <p class="billing-muted ib-num" data-testid="transfer-treatment-shown">

@@ -42,8 +42,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             FROM public.billing_accounts a JOIN public.billing_account_members m ON a.id = m.account_id
             WHERE a.id = {account} AND m.merchant_user_id = {actor} AND m.status = 1
             """, ct);
-        return inserted == 1 && await ReadAsync(account, id, ct) is { } created
-            ? created : BillingDelegationErrors.Denied;
+        if (inserted != 1 || await ReadAsync(account, id, ct) is not { } created)
+            return BillingDelegationErrors.Denied;
+        await BillingChangeVersions.AccountAsync(db, account, ct);
+        return created;
     }
 
     public async Task<ErrorOr<AccountAffiliationsV1>> ListAsync(Guid account, CancellationToken ct)
@@ -53,15 +55,23 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
             """).SingleOrDefaultAsync(ct);
         if (name is null)
             return BillingDelegationErrors.Denied;
+        var now = Now;
         var terms = await db.Database.SqlQuery<SubscriptionCoverageV1>($"""
             SELECT t.term_id, CASE WHEN i.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
                 coalesce(i.capacity,t.capacity) AS capacity,
-                t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at
+                t.starts_at AS starts_at, coalesce(rd.new_paid_through,t.ends_at) AS ends_at,
+                t.business_reference AS reference, pv.name::text AS plan_name,
+                (t.starts_at <= {now} AND public.capacity_slot_available(t.account_id,t.term_id,t.capacity)
+                    AND NOT EXISTS (SELECT FROM public.payment_fulfilments p WHERE p.account_id=t.account_id AND p.term_id=t.term_id)
+                    AND NOT EXISTS (SELECT FROM public.complimentary_grants g WHERE g.account_id=t.account_id AND g.term_id=t.term_id)
+                ) AS is_eligible
             FROM public.subscription_coverage_terms t
+            LEFT JOIN public.subscription_term_facts f USING(account_id,term_id)
+            LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
             LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
                 AND state='Applied' ORDER BY target_revision DESC LIMIT 1) i ON true
             LEFT JOIN LATERAL public.refund_boundary(t.account_id,t.term_id) rd ON true
-            WHERE t.account_id = {account} AND coalesce(rd.new_paid_through,t.ends_at) > {Now}
+            WHERE t.account_id = {account} AND {now} < coalesce(rd.new_paid_through,t.ends_at)
                 AND NOT EXISTS (SELECT FROM public.trial_history h WHERE h.term_id = t.term_id)
                 AND NOT EXISTS (SELECT FROM public.scheduled_subscription_changes c
                     WHERE c.account_id = t.account_id AND c.term_id = t.term_id AND c.kind = 'ScheduleCancellation'
@@ -113,14 +123,17 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
         SELECT r.request_id AS request_id, r.account_id AS account_id, r.account_name AS account_name,
             r.shop_id AS shop_id, r.term_id AS term_id, CASE WHEN adj.capacity>1 THEN 'Grouped' ELSE t.mode END AS mode,
             coalesce(adj.capacity,t.capacity) AS capacity,
-            t.starts_at AS starts_at, coalesce(a.coverage_ends_at, r.reviewed_refund_paid_through, t.ends_at) AS ends_at, r.expires_at AS expires_at, r.created_at AS created_at,
+            t.starts_at, coalesce(a.coverage_ends_at, r.reviewed_refund_paid_through, t.ends_at) AS ends_at,
+            r.expires_at, r.created_at, t.business_reference AS term_reference, pv.name::text AS plan_name,
             CASE WHEN moved.transfer_id IS NOT NULL THEN 'Transferred'
                 WHEN received.transfer_id IS NOT NULL THEN CASE public.coverage_transfer_participant_state(received.transfer_id)
                     WHEN 'Applied' THEN 'Applied' WHEN 'NeedsReview' THEN 'NeedsReview' ELSE 'Accepted' END
                 ELSE COALESCE(i.status, 'AwaitingConsent') END AS status,
             coalesce(a.shop_name,received.shop_name) AS shop_name, a.owner_name AS owner_name, coalesce(a.applied_at,received.cutover_at) AS applied_at
         FROM public.shop_affiliation_requests r
-        LEFT JOIN public.subscription_coverage_terms t ON r.term_id = t.term_id
+        LEFT JOIN public.subscription_coverage_terms t ON r.account_id = t.account_id AND r.term_id = t.term_id
+        LEFT JOIN public.subscription_term_facts f ON f.account_id = t.account_id AND f.term_id = t.term_id
+        LEFT JOIN public.plan_versions pv ON pv.id = f.plan_version_id
         LEFT JOIN LATERAL (SELECT capacity FROM public.capacity_increases WHERE account_id=t.account_id AND term_id=t.term_id
             AND state='Applied' ORDER BY target_revision DESC LIMIT 1) adj ON true
         LEFT JOIN public.shop_affiliations a ON r.request_id = a.request_id
@@ -132,10 +145,11 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
 
     private sealed record RequestRow(Guid RequestId, Guid AccountId, string AccountName, Guid ShopId, Guid? TermId,
         string? Mode, int? Capacity, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, DateTimeOffset ExpiresAt,
-        DateTimeOffset CreatedAt, string Status, string? ShopName, string? OwnerName, DateTimeOffset? AppliedAt)
+        DateTimeOffset CreatedAt, string Status, string? ShopName, string? OwnerName, DateTimeOffset? AppliedAt,
+        string? TermReference, string? PlanName)
     {
         internal ShopAffiliationRequestV1 View() => new(RequestId, AccountId, AccountName, ShopId,
-            TermId is { } id ? new(id, Mode!, Capacity!.Value, StartsAt!.Value, EndsAt!.Value) : null,
+            TermId is { } id ? new(id, Mode!, Capacity!.Value, StartsAt!.Value, EndsAt!.Value, TermReference, PlanName) : null,
             ExpiresAt, Status, ShopName, OwnerName, AppliedAt);
     }
 }

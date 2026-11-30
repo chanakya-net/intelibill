@@ -1,10 +1,11 @@
+import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function required(name: string): string {
-  const value = process.env['RefundApproval_' + name];
+  const value = process.env['REFUND_APPROVAL_' + name];
   if (!value) throw new Error('Missing refund-approval fixture variable ' + name);
   return value;
 }
@@ -26,10 +27,10 @@ async function checkViewports(page: Page, name: string) {
   for (const [label, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // The console sidebar slides off-canvas on narrow screens: capture only once that transition has finished.
-    const sidebar = page.locator('.adm-sidebar');
-    if (width < 800 && await sidebar.count())
-      await expect.poll(() => sidebar.evaluate(element => element.getBoundingClientRect().right <= 1)).toBe(true);
+    if (width < 800) {
+      await expect(page.locator('.adm-sidebar--desktop')).toBeHidden();
+      await expect(page.locator('.adm-mobile-sheet')).toBeHidden();
+    }
     await page.screenshot({ path: join(evidence, `${name}-${label}.png`), fullPage: true });
   }
   await page.setViewportSize(options.viewport);
@@ -102,17 +103,21 @@ async function recoverInSecondTab(context: BrowserContext, key: string, saved: R
   const second = await context.newPage();
   await second.goto(admin);
   await second.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await second.getByTestId('refund-intake-account').fill(account);
-  await second.getByTestId('refund-intake-search').click();
+  await chooseRecord(second.getByTestId('refund-intake-account'), account);
   await second.locator(`[data-refund-id="${request}"]`).getByTestId('refund-intake-view').click();
   await expect(second.getByTestId('refund-approval-operation')).toHaveText(key);
   await expect(second.getByTestId('refund-approval-form')).toHaveCount(0);
-  const lookup = second.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(`${approvals}/operations/${key}`));
+  const lookup = Promise.withResolvers<{ body: unknown; status: number; cache: string | undefined }>();
+  await second.route('**' + approvals + '/operations/' + key, async route => {
+    const response = await route.fetch();
+    lookup.resolve({ body: await response.json(), status: response.status(), cache: response.headers()['cache-control'] });
+    await route.fulfill({ response });
+  });
   await second.getByTestId('refund-approval-check').click();
-  const recovered = await lookup;
-  expect(recovered.status()).toBe(200);
-  expect(recovered.headers()['cache-control']).toContain('no-store');
-  expect(await recovered.json()).toEqual(saved);
+  const recovered = await lookup.promise;
+  expect(recovered.status).toBe(200);
+  expect(recovered.cache).toContain('no-store');
+  expect(recovered.body).toEqual(saved);
   const receipt = second.getByTestId('refund-approval-receipt');
   for (const text of ['₹45.00', '₹75.00', String(saved['reservationId']), String(saved['accessDecisionId'])])
     await expect(receipt).toContainText(text);
@@ -149,8 +154,7 @@ test('@approve finance previews, approves, loses the response and recovers the a
   await operator.goto(admin + '/auth/sign-in');
   await submitSignIn(operator, secrets);
   await operator.getByRole('link', { name: 'Refund requests', exact: true }).click();
-  await operator.getByTestId('refund-intake-account').fill(account);
-  await operator.getByTestId('refund-intake-search').click();
+  await chooseRecord(operator.getByTestId('refund-intake-account'), account);
   const row = operator.locator(`[data-testid="refund-intake-row"][data-refund-id="${request}"]`);
   await expect(row.getByTestId('refund-intake-status')).toHaveText('Requested');
   await row.getByTestId('refund-intake-approve').click();

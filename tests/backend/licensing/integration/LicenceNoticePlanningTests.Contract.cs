@@ -177,6 +177,8 @@ public sealed partial class LicenceNoticePlanningTests
             REVOKE ALL ON DATABASE "{dbName}" FROM PUBLIC;
             GRANT CONNECT ON DATABASE "{dbName}" TO licensing_runtime;
             """);
+        await LicensingPostgreSqlFixture.ExecuteAsync(migrator,
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, USAGE ON SEQUENCES TO licensing_runtime");
         var options = new DbContextOptionsBuilder<LicensingDbContext>()
             .UseNpgsql(migrator.ConnectionString)
             .UseSnakeCaseNamingConvention()
@@ -187,7 +189,12 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.False(context.Database.HasPendingModelChanges());
         }
 
+        var runtime = database.Login(dbName, LicensingPostgreSqlFixture.RuntimeRole);
+        Assert.Equal(false, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime,
+            "SELECT has_sequence_privilege('public.billing_finance_cursor_revision_seq','USAGE,SELECT,UPDATE')"));
         await LicensingPostgreSqlFixture.ExecuteAsync(migrator, ProductionGrants);
+        Assert.Equal(true, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime,
+            "SELECT has_function_privilege('public.billing_finance_change_revision(uuid,uuid)','EXECUTE')"));
     }
 
     private const string ProductionGrants = """
@@ -196,6 +203,8 @@ public sealed partial class LicenceNoticePlanningTests
             GRANT USAGE ON SCHEMA public TO licensing_runtime;
             GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO licensing_runtime;
             GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO licensing_runtime;
+            REVOKE ALL ON SEQUENCE public.billing_finance_cursor_revision_seq FROM licensing_runtime;
+            GRANT EXECUTE ON FUNCTION public.billing_finance_change_revision(uuid,uuid) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.notification_planner_context(uuid) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.due_notice_email_candidates(timestamptz, timestamptz, integer) TO licensing_runtime;
             GRANT EXECUTE ON FUNCTION public.due_notification_planning(timestamptz, uuid, integer) TO licensing_runtime;

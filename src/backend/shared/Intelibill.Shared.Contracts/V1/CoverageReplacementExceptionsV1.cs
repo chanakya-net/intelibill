@@ -92,7 +92,8 @@ public static class CoverageReplacementExceptionsV1
 
 public sealed record EarlyReplacementCoveredShopV1(
     Guid ShopId, string ShopName, DateTimeOffset? ObservedPermitDeadline,
-    DateTimeOffset? LastContactAt, DateTimeOffset? LastSynchronizedAt, int OutstandingPermitCount);
+    DateTimeOffset? LastContactAt, DateTimeOffset? LastSynchronizedAt, int OutstandingPermitCount,
+    string? ShopReference = null, string? City = null);
 
 public sealed record CoverageReplacementExceptionPreviewV1(
     Guid TermId, int Capacity, int MemberAllowance, DateTimeOffset NormalRenewalAt, DateTimeOffset ObservedAt,

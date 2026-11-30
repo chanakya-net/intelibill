@@ -42,7 +42,7 @@ internal sealed partial class PaymentStore
 
     private Task<ServiceRestorationAdjustmentV1?> ReadAdjustmentAsync(Guid account, Guid order, CancellationToken ct) =>
         db.Database.SqlQuery<ServiceRestorationAdjustmentV1>($"""
-            SELECT count(*) OVER ()::int AS count, g.grant_id, g.starts_at, g.ends_at
+            SELECT count(*) OVER ()::int AS count, g.grant_id, g.starts_at, g.ends_at, g.business_reference AS reference
             FROM public.service_restoration_adjustments a
             JOIN public.complimentary_grants g USING (account_id, grant_id)
             WHERE a.account_id = {account} AND a.order_id = {order}

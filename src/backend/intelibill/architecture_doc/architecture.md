@@ -1350,3 +1350,24 @@ minimized recipient observations (named actors or an affiliation-bound active sh
 raw phone numbers, no non-Owner emails). Customer-facing notice and billing-contact routes in
 `BillingController.Notices.cs` (`LicenceAction.Billing`, `Cache-Control: no-store`) check live shop
 membership before and after delegated `MerchantBillingClient` reads.
+
+## Shop registration directory
+
+Shop creation saves the shop, first membership, stable SHP reference, revision 1 and registration outbox row before committing and rescoping. Setup writes compare the previous name and city under the shop lock. Every changed display snapshot gets the next revision. The worker leases one immutable snapshot at a time and matches its acknowledgement by event, shop, revision and digest. My Shops reads the references in one membership-scoped batch and returns synchronization state only for active Owners.
+
+
+### Billing member identity
+
+The merchant billing relay verifies the active session before signing account-scoped actions.
+Manager lookup checks the caller's live Billing Owner role before resolving a verified contact to
+an actor. It sends only that actor to Licensing and returns the account-local member descriptor.
+Licensing checks live ownership again during the lookup and checks the selected member revision
+during removal. The member edits their own optional display name in the billing account.
+
+## Merchant billing lookup and reopening authority
+
+Order history signs the current session, account, search filters and cursor for every request. The relay validates the returned account, references, rows and continuation. Downloaded confirmation attachments carry the frozen receipt reference in the filename and a separate canonical identity header. For reopening, the relay binds consent to the current membership and revision. The private signed closure validation endpoint rechecks the actor, membership, revision and current shop affiliation under the authority locks before a provider decision.
+
+## Live billing subscriptions
+
+Each merchant replica checks the session, verified user and access-token expiry before it signs a five-second GET assertion for one stamp scope. The hub observes active streams every two seconds, backs off to five seconds on transport failure and releases a seat on cancellation. Each replica permits 256 streams, six per actor and one per connection. The browser reloads its authorized resources when a stamp changes. An authenticated payer can observe the public catalogue without a shop or billing account.

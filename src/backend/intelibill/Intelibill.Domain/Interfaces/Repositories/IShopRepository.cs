@@ -5,6 +5,9 @@ namespace Intelibill.Domain.Interfaces.Repositories;
 
 public interface IShopRepository : IRepository<Shop>
 {
+    Task PublishRegistrationAsync(Shop shop, CancellationToken ct);
+    Task<IReadOnlyList<ShopRegistrationStatus>> ReadRegistrationsAsync(Guid userId, CancellationToken ct);
+
     Task<IReadOnlyList<ShopMembership>> GetMembershipsForUserAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<ShopMembership?> GetMembershipAsync(Guid userId, Guid shopId, CancellationToken cancellationToken = default);
     Task<ShopMembership?> GetDefaultMembershipAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -20,3 +23,5 @@ public interface IShopRepository : IRepository<Shop>
     Task AddMembershipAsync(ShopMembership membership, CancellationToken cancellationToken = default);
     void RemoveMembership(ShopMembership membership);
 }
+
+public sealed record ShopRegistrationStatus(Guid ShopId, string ShopReference, string? RegistrationStatus);

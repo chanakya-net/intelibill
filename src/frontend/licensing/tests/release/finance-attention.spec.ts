@@ -1,3 +1,4 @@
+import { serveChoices, selectFixture } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -55,6 +56,7 @@ for (const width of [1440, 390]) {
     };
     try {
       await serveFixtures(page, fixture, width);
+      await serveChoices(page, [refundAttention.accountId], [], true);
       await page.goto(server.origin + '/');
       await openAttentionViaKeyboard(page, server.origin, width);
 
@@ -90,14 +92,15 @@ for (const width of [1440, 390]) {
       // Filter by kind and account.
       await page.getByTestId('attention-kind-RefundAttention').click();
       await expect(page.getByTestId('attention-row')).toHaveCount(1);
-      await page.getByLabel('Account (optional)').fill(refundAttention.accountId);
+      await selectFixture(page.getByLabel('Account (optional)'), refundAttention.accountId);
       await page.getByTestId('attention-apply').click();
       await expect(page.getByTestId('attention-row')).toHaveCount(1);
       expect(fixture.pages.at(-1)!.url.searchParams.get('accountId')).toBe(refundAttention.accountId);
       expect(fixture.pages.at(-1)!.url.searchParams.get('kind')).toBe('RefundAttention');
 
       // Switch locale to Hindi and check visible translation + zero overflow.
-      await page.getByLabel('Language').selectOption('hi-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
       await expect(page.getByRole('heading', { level: 1, name: 'वित्त ध्यान सूची' })).toBeVisible();
       if (width < 960) {
         await page.locator('.adm-menu-toggle').click();
@@ -108,7 +111,8 @@ for (const width of [1440, 390]) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`finance-attention-hindi-${width}.png`), fullPage: true });
-      await page.getByLabel('भाषा').selectOption('en-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="en-IN"]').click();
 
       // Losing Billing clears rows and action links without fetching finance facts.
       fixture.capabilities = ['support'];

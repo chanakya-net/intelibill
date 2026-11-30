@@ -27,7 +27,10 @@
         {{ r.businessDate }} · {{ r.amount | currency: 'INR' }} ·
         {{ 'tills.methods.' + r.method | transloco }}
       </p>
-      <code class="till-receipt-page__code">{{ r.receiptId }}</code>
+      <details>
+        <summary>{{ 'recordReferences.details' | transloco }}</summary>
+        <code class="till-receipt-page__code">{{ r.receiptId }}</code>
+      </details>
       @if (r.externalReference || r.notes) {
         <p class="till-receipt-page__notes">{{ r.externalReference }} · {{ r.notes }}</p>
       }

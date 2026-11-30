@@ -218,11 +218,13 @@ public sealed class EntitlementMerchantEvents
                     AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
             """).SingleAsync(ct);
         if (!matches) return false;
-        return await db.Database.ExecuteSqlAsync($"""
+        var updated = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.entitlement_outbox SET status = {ack.Outcome},
                 lease_token = NULL, lease_expires_at = NULL, last_failure = NULL
             WHERE event_id = {ack.EventId} AND account_id = {ack.AccountId}
             """, ct) == 1;
+        if (updated) await BillingChangeVersions.AccountAsync(db, ack.AccountId, ct);
+        return updated;
     }
 
     private async Task<bool> SaveReconciliationAsync(EntitlementReconciliationV1 request, CancellationToken ct)

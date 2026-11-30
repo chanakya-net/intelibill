@@ -51,7 +51,8 @@ public sealed class CreateCheckoutOrderHandler(IBillingDelegationAccess access, 
                 return CheckoutOrderErrors.Invalid;
             if (!await store.SaveAsync(quote, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
                 return CheckoutOrderErrors.Changed;
-            return new CheckoutQuoteCreation(quote, true);
+            var saved = await store.FindAsync(account, quote.OrderId, false, token);
+            return saved is null ? CheckoutOrderErrors.Changed : new CheckoutQuoteCreation(saved.Quote, true);
         }, ct);
 
     private static CheckoutQuoteV1? BuildQuote(Guid account, PublishedPlanTermsV1 offer, CreateCheckoutQuoteV1 request,

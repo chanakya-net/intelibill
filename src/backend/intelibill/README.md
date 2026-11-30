@@ -74,3 +74,23 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - [Architecture](architecture_doc/architecture.md): tenancy, auth and sessions, rate limiting, safe errors, financial operations, stock and purchase receipts, returns, credit, posting periods, offline reconciliation, tills, expiry, test structure, migration baselines.
 - [Patterns](architecture_doc/patterns.md): implementation patterns with canonical file references.
 - Rollout, setup and operations notes that span projects are in the repo-root [`docs/`](../../../docs).
+
+## Shop registration directory
+
+The shop create and setup handlers queue name and city snapshots for Licensing. The owner can read delivery status in My Shops. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
+
+
+## Billing discovery and member names
+
+The merchant API relays account order history, display-name edits and owner-only manager lookup to
+Licensing. Manager lookup resolves a single exact verified email or phone, then asks Licensing if
+the resulting actor is an active manager of the selected account. The roster reply carries the
+shared display name and member reference.
+
+## Merchant order history and reopening
+
+The billing relay exposes signed account-scoped order lookup at `POST /api/billing/accounts/{account}/lookups/orders`. A current shop owner can list closed targets and explicitly issue a named reopening consent for one target under `/api/licensing/shops/{shop}/reopening-requests`.
+
+## Live billing screens
+
+Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.

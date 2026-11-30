@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function required(name: string) {
-  const value = process.env['InvoiceCorrection_' + name];
+  const value = process.env['INVOICE_CORRECTION_' + name];
   if (!value) throw new Error('Missing InvoiceCorrection variable ' + name);
   return value;
 }

@@ -49,15 +49,16 @@ describe('administrator access editor', () => {
     const { page, select, submit, update } = render();
     select();
     const boxes = [...page.querySelectorAll<HTMLInputElement>('[name="grant"]')];
-    expect(boxes).toHaveLength(5);
+    expect(boxes).toHaveLength(6);
     expect(boxes.filter((box) => box.checked).map((box) => box.value)).toEqual(['support']);
+    page.querySelector<HTMLInputElement>('[value="shop-registrations.read"]')!.checked = true;
     page.querySelector<HTMLInputElement>('[value="security-administrator"]')!.checked = true;
 
     submit(false);
     expect(update).not.toHaveBeenCalled();
     submit(true);
     expect(update).toHaveBeenCalledWith('operator', {
-      capabilities: ['support', 'security-administrator'], expectedVersion: 51,
+      capabilities: ['shop-registrations.read', 'support', 'security-administrator'], expectedVersion: 51,
       reason: 'access-review', confirmed: true, disable: false,
     });
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Administrator access saved.');

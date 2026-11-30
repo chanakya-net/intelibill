@@ -1,3 +1,4 @@
+import { chooseRecord } from './record-picker';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -37,7 +38,7 @@ async function providerStatus(browser: Browser) {
     storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
   try {
     await page.goto(admin + '/accounts');
-    await page.getByLabel('Billing account ID').fill(account);
+    await chooseRecord(page.locator('#status-account'), account);
     const read = page.waitForResponse(response => new URL(response.url()).pathname === `/api/admin/accounts/${account}/status`);
     await page.getByRole('button', { name: 'Read access status' }).click();
     expect((await read).status()).toBe(200);

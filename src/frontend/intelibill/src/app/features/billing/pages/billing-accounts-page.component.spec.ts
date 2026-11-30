@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
+import { Subject } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { stubMemoryStorage } from '../billing.test-utils';
@@ -11,6 +12,7 @@ import { BillingAccountAuthority } from '../services/billing-account-authority.s
 import { BillingAccountDraftStore } from '../services/billing-account-draft.store';
 import { BillingAccount } from '../services/billing-account.models';
 import { BILLING_ACCOUNT_ENDPOINTS } from '../services/billing-account.service';
+import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { BillingAccountsPageComponent } from './billing-accounts-page.component';
 
 describe('BillingAccountsPageComponent', () => {
@@ -19,12 +21,15 @@ describe('BillingAccountsPageComponent', () => {
   const account: BillingAccount = {
     accountId: '4b3a2a46-5f3b-8c1f-9d64-6b0a2b1c3d4e',
     name: 'Acme Billing',
+    reference: 'ACC-8M7P-K9V2',
     role: 'Owner',
     createdAt: '2026-11-15T10:00:00+00:00',
   };
   let fixture: ComponentFixture<BillingAccountsPageComponent>;
   let http: HttpTestingController;
   let drafts: BillingAccountDraftStore;
+  let updates: Subject<BillingInvalidation>;
+  const session = signal({ user: { id: owner } });
 
   function setup(): void {
     TestBed.configureTestingModule({
@@ -33,7 +38,8 @@ describe('BillingAccountsPageComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { session: signal({ user: { id: owner } }) } },
+        { provide: AuthService, useValue: { session } },
+        { provide: BillingRealtime, useValue: { watch: () => updates } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -93,6 +99,8 @@ describe('BillingAccountsPageComponent', () => {
   const lost = new ProgressEvent('error');
 
   beforeEach(() => {
+    session.set({ user: { id: owner } });
+    updates = new Subject();
     stubMemoryStorage();
     setup();
   });
@@ -109,6 +117,54 @@ describe('BillingAccountsPageComponent', () => {
     http.expectNone({ method: 'POST', url });
   });
 
+  it('clears the previous actor’s accounts and ignores their late creation response', () => {
+    const root = render([account]);
+    submit(root, account.name);
+    const previousCreation = http.expectOne({ method: 'POST', url });
+
+    session.set({ user: { id: 'user-b' } });
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain(account.name);
+    http.expectOne({ method: 'GET', url }).flush({ accounts: [second] });
+    previousCreation.flush(account, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain(second.name);
+    expect(root.textContent).not.toContain(account.name);
+    expect(drafts.load(owner)).toBeNull();
+    http.expectNone({ method: 'GET', url });
+  });
+
+  it('refreshes actor memberships with no selected account and keeps an unsent creation name', () => {
+    const root = render([account]);
+    const input = query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!;
+    input.value = 'Unsent account name';
+    input.dispatchEvent(new Event('input'));
+    updates.next({ catalogue: true, account: false });
+    fixture.detectChanges();
+    http.expectNone({ method: 'GET', url });
+
+    updates.next({ catalogue: false, account: false, memberships: true });
+    fixture.detectChanges();
+    expect(root.textContent).toContain(account.name);
+    http.expectOne({ method: 'GET', url }).flush({ accounts: [second] });
+    fixture.detectChanges();
+    expect(root.textContent).toContain(second.name);
+    expect(root.textContent).not.toContain(account.name);
+    expect(input.value).toBe('Unsent account name');
+    http.expectNone({ method: 'POST', url });
+  });
+
+  it('clears private account labels when an active actor is no longer authorized', () => {
+    const root = render([account]);
+    updates.next({ catalogue: false, account: false, memberships: true });
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url }).flush({}, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain(account.name);
+    expect(query(root, '[data-testid="billing-accounts-reload"]')).not.toBeNull();
+  });
+
   it('lists each account with its role', () => {
     const root = render([account]);
 
@@ -116,6 +172,19 @@ describe('BillingAccountsPageComponent', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain('Acme Billing');
     expect(rows[0].textContent).toContain('billing.roles.Owner');
+  });
+
+  it('distinguishes equal account names and opens the selected account order history', () => {
+    const root = render([
+      account,
+      { ...second, reference: 'ACC-7K3M-P9X2', name: account.name },
+    ]);
+
+    const rows = root.querySelectorAll('[data-testid="billing-account-row"]');
+    expect(rows[0].textContent).toContain('ACC-8M7P-K9V2');
+    expect(rows[1].textContent).toContain('ACC-7K3M-P9X2');
+    const history = rows[1].querySelector<HTMLAnchorElement>('[data-testid="billing-orders-link"]');
+    expect(history?.getAttribute('href')).toBe(`/billing/accounts/${second.accountId}/orders`);
   });
 
   it('creates explicitly with a key frozen before the request', () => {

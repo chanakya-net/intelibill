@@ -20,9 +20,9 @@
 
       <div class="adm-grid-2">
         <div class="adm-field">
-          <label for="restriction-account">Billing account ID</label>
-          <input id="restriction-account" formControlName="accountId" autocomplete="off"
-            placeholder="00000000-0000-0000-0000-000000000000" />
+          <label for="restriction-account">Billing account</label>
+          <adm-record-picker controlId="restriction-account" purpose="suspension"
+            [value]="form.controls.accountId.value" (picked)="form.controls.accountId.setValue($event?.id ?? '')" />
         </div>
         @if (canSuspend()) {
           <div class="adm-field">
@@ -35,9 +35,10 @@
           </div>
           @if (form.controls.scope.value === 'Shop') {
             <div class="adm-field adm-span-2">
-              <label for="restriction-shop">Shop ID</label>
-              <input id="restriction-shop" formControlName="shopId" autocomplete="off"
-                placeholder="00000000-0000-0000-0000-000000000000" />
+              <label for="restriction-shop">Shop</label>
+              <adm-record-picker controlId="restriction-shop" purpose="suspension" kind="shops"
+                [parent]="form.controls.accountId.value" [value]="form.controls.shopId.value"
+                (picked)="form.controls.shopId.setValue($event?.id ?? '')" />
             </div>
           }
         }

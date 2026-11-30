@@ -51,7 +51,7 @@ internal sealed class BillingDocumentStore(LicensingDbContext db) : IBillingDocu
     public async Task<bool> InsertAsync(StoredBillingDocument document, Guid session, byte[] content, CancellationToken ct)
     {
         var view = document.View;
-        return await db.Database.ExecuteSqlAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_document_versions
                 (account_id, order_id, document_id, version_id, version_number, supersedes_version_id, kind, file_name,
                  media_type, byte_length, content_sha256, content, issuer_name, issuer_reference, issued_on,
@@ -63,6 +63,8 @@ internal sealed class BillingDocumentStore(LicensingDbContext db) : IBillingDocu
                 {view.UploadedAt}, {view.SupersessionReason})
             ON CONFLICT DO NOTHING
             """, ct) == 1;
+        if (inserted) await BillingChangeVersions.OrderAsync(db, view.AccountId, view.OrderId, ct);
+        return inserted;
     }
 
     private IQueryable<DocumentRow> Rows(Guid account) => db.Database.SqlQuery<DocumentRow>($"""

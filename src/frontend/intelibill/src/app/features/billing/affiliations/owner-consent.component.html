@@ -43,11 +43,11 @@
             {{
               'billing.affiliation.termDates'
                 | transloco: {
-                    from: (term.startsAt | date: 'medium' : '+0530'),
-                    until: (term.endsAt | date: 'medium' : '+0530')
+                    from: instant(term.startsAt),
+                    until: instant(term.endsAt)
                   }
             }}
-            · {{ term.termId }}
+            @if (term.reference) { · {{ term.reference }} }
           } @else {
             {{ 'billing.affiliation.none' | transloco }}
           }

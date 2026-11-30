@@ -1,3 +1,4 @@
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl, type ValidationErrors } from '@angular/forms';
@@ -6,22 +7,17 @@ import { IbButtonDirective } from '@intelibill/ui';
 import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { basisLabels, formatIstExact, stateLabels, statusReaders, type ProviderClosure } from '../accounts/account-status-api.service';
-import { exactIstInstant } from '../accounts/trial-extension-api.service';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ReopeningApi, reopeningRefusal, type ReopeningImpact, type ReopeningTarget } from './reopening-api.service';
-import { InvalidReopeningDraft, InvalidReopeningInput, ReopeningDrafts, reopeningId, supportedReopeningText,
-  validReopeningInstant, validateReopeningDraft, type PendingReopening } from './reopening-drafts';
+import { InvalidReopeningDraft, InvalidReopeningInput, ReopeningDrafts, supportedReopeningText,
+  validateReopeningDraft, type PendingReopening } from './reopening-drafts';
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // The form applies the rules a saved draft must meet, so unsupported input stays editable in the review.
 const supportedText = (control: AbstractControl<string>): ValidationErrors | null =>
   supportedReopeningText(control.value.trim()) ? null : { unsupportedText: true };
-const consentInstant = (control: AbstractControl<string>): ValidationErrors | null => {
-  const ist = exactIstInstant(control.value);
-  const at = ist ? new Date(ist) : null;
-  return at && Number.isFinite(at.valueOf()) && validReopeningInstant(at.toISOString()) ? null : { consentInstant: true };
-};
 const text = (max: number) => [Validators.required, Validators.pattern(/\S/), Validators.maxLength(max), supportedText];
 
 interface ReviewScope {
@@ -32,7 +28,7 @@ interface ReviewScope {
 
 @Component({
   selector: 'adm-reopening-review',
-  imports: [ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw],
+  imports: [TranslocoPipe, AdminRecordPickerComponent, ReactiveFormsModule, RouterLink, IbButtonDirective, LucideArrowLeft, LucideRefreshCw],
   templateUrl: './reopening-review.component.html',
   styleUrls: ['../form-page.css', './reopening-review.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,8 +64,6 @@ export class ReopeningReviewComponent {
   };
   protected readonly form = inject(FormBuilder).nonNullable.group({
     reason: ['', text(1000)],
-    ownerConsentUserId: ['', [Validators.required, Validators.pattern(reopeningId)]],
-    ownerConsentAt: ['', [Validators.required, consentInstant]],
     ownerConsentReference: ['', text(120)],
     ownerConsentEvidence: ['', text(2000)],
     ownerConsentConfirmed: [false, Validators.requiredTrue],
@@ -122,10 +116,8 @@ export class ReopeningReviewComponent {
     const impact = this.impact();
     const scope = this.scope();
     const values = this.form.getRawValue();
-    const ist = exactIstInstant(values.ownerConsentAt);
-    const at = ist ? new Date(ist) : null;
     if (this.busy() || !scope || !impact?.coverageAdequate || !this.canReview() || this.pending() || this.invalidDraft() ||
-      this.form.invalid || !at || !Number.isFinite(at.valueOf())) return;
+      this.form.invalid || !impact.ownerConsents.some(consent => consent.reference === values.ownerConsentReference)) return;
     const reason = values.reason.trim();
     const ownerConsentReference = values.ownerConsentReference.trim();
     const ownerConsentEvidence = values.ownerConsentEvidence.trim();
@@ -133,7 +125,7 @@ export class ReopeningReviewComponent {
     const draft: PendingReopening = {
       accountId: scope.accountId, adminId: scope.adminId, closureId: impact.closureId, shopId: impact.shopId,
       command: {
-        ...values, reason, ownerConsentReference, ownerConsentEvidence, ownerConsentAt: at.toISOString(),
+        ...values, reason, ownerConsentReference, ownerConsentEvidence,
         operationKey: crypto.randomUUID(), expectedVersion: impact.version, impactDigest: impact.impactDigest,
       },
     };

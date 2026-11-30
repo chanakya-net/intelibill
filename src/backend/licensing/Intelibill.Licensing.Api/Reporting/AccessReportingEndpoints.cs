@@ -14,6 +14,7 @@ internal static class AccessReportingEndpoints
 {
     internal static void MapAccessReporting(this WebApplication app)
     {
+        app.MapProviderLookups();
         var group = app.MapGroup("/api/admin/accounts/{account:guid}").RequireAuthorization(ProviderSessions.StatusPolicy);
         group.MapGet("/access-overview", ReadOverviewAsync);
         group.MapGet("/timeline", ReadTimelineAsync);

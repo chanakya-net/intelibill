@@ -50,7 +50,7 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
         foreach (var phase in new[] { "attach", "denied" })
         {
             output.WriteLine($"bun x playwright test --config {Config} --grep @{phase}");
-            await RefundApprovalBrowserTests.RunBrowserAsync(root, targets, phase, evidence, Config, "InvoiceAttachment_", output, ct);
+            await RefundApprovalBrowserTests.RunBrowserAsync(root, targets, phase, evidence, Config, "INVOICE_ATTACHMENT_", output, ct);
         }
         await RecordAsync(fixture, purchase, root, evidence, bytes, ct);
     }

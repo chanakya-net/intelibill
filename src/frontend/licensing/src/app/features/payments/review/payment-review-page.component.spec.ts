@@ -3,7 +3,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
+import { AdminLookupHttp } from '../../lookups/admin-lookup-http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
 import hi from '../../../../assets/i18n/hi-IN.json';
@@ -48,6 +49,7 @@ function setup({ pending, billing = true, view = detail }: {
   const sessionId = signal('session');
   const capabilities = signal(billing ? ['billing'] : []);
   const api = {
+    list: vi.fn(async () => ({ items: [], nextCursor: null })),
     read: vi.fn(async (): Promise<ReviewDetail> => view),
     decide: vi.fn(async (): Promise<ReviewDecision> => decision),
     recover: vi.fn(async (): Promise<ReviewDecision> => decision),
@@ -62,6 +64,10 @@ function setup({ pending, billing = true, view = detail }: {
     { provide: ActivatedRoute, useValue: { queryParamMap: route } },
     { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities } },
     { provide: PaymentReviewApi, useValue: api },
+    { provide: AdminLookupHttp, useValue: { read: (path: string) => of({ items: path.endsWith('/descriptors') ? [{
+      accountId: account, orderId: other, accountName: 'Fixture account', accountReference: 'ACC-TEST',
+      orderName: 'Annual plan', orderReference: 'ORD-TEST',
+    }] : [], nextCursor: null }) } },
     { provide: PaymentReviewDrafts, useValue: drafts },
   ] });
   const fixture = TestBed.createComponent(PaymentReviewPageComponent);
@@ -87,6 +93,19 @@ const reject = (code: string) => new HttpErrorResponse({ status: 409, error: { c
 afterEach(() => TestBed.resetTestingModule());
 
 describe('payment review', () => {
+  it('shows the scoped order description and keeps its canonical ID inside closed details', async () => {
+    const { page, route, update } = setup();
+    route.next(convertToParamMap({ account, order: other }));
+    await vi.waitFor(() => {
+      update();
+      const heading = page.querySelector('#queue-heading')?.parentElement;
+      expect(heading?.textContent).toContain('Annual plan · ORD-TEST');
+      const technical = heading?.querySelector('details');
+      expect(technical?.textContent).toContain(other);
+      expect(technical?.open).toBe(false);
+    });
+  });
+
   it('requires Billing before loading evidence', () => {
     const { api, drafts, page } = setup({ billing: false });
     expect(page.textContent).toContain('Billing access is required');
@@ -117,7 +136,9 @@ describe('payment review', () => {
     const link = Array.from(page.querySelectorAll('a')).find(el => el.textContent?.trim() === 'Sign in with MFA');
     expect(link?.getAttribute('href')).toBe('/auth/sign-in?reviewAccount=' + account + '&reviewCase=' + id);
     expect(drafts.settle).not.toHaveBeenCalled();
-    expect(page.querySelector('[data-testid="review-operation"]')?.textContent).toContain(original.operationKey);
+    const technical = page.querySelector('[data-testid="review-operation"]');
+    expect(technical?.textContent).toContain(original.operationKey);
+    expect(technical?.closest('details')?.open).toBe(false);
   });
 
   it('sends no decision if the durable claim fails', async () => {

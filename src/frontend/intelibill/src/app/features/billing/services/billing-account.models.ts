@@ -3,6 +3,7 @@ export type BillingAccountRole = 'Owner' | 'Manager';
 export interface BillingAccount {
   readonly accountId: string;
   readonly name: string;
+  readonly reference: string;
   readonly role: BillingAccountRole;
   readonly createdAt: string;
 }

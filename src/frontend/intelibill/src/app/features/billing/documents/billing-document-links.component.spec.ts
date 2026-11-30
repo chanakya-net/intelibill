@@ -176,6 +176,8 @@ describe('BillingDocumentLinksComponent', () => {
     const statuses = () => [...page.root.querySelectorAll('[data-testid="billing-document-status"]')].map((n) => n.textContent?.trim());
     const versions = () => [...page.root.querySelectorAll('[data-testid="billing-document-version"]')].map((n) => n.textContent?.trim());
     expect(versions()).toEqual(['3', '2']);
+    expect(page.root.querySelector('[data-testid="billing-document-supersedes"]')?.textContent?.trim()).toBe('2');
+    expect(page.root.querySelector('[data-testid="billing-document-download"]')?.getAttribute('aria-label')).toContain('INV-V3');
     expect(statuses()).toEqual([en.billing.documents.current, en.billing.documents.historical]);
     expect(page.root.querySelector('[data-testid="billing-documents-older"]')).not.toBeNull();
 

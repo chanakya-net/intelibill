@@ -87,7 +87,7 @@
           >
             <div class="billing-account-card__head">
               <div class="billing-account-card__identity">
-                <span class="billing-account-card__name">{{ account.name }}</span>
+                <span class="billing-account-card__name">{{ account.name }} · {{ account.reference }}</span>
                 <ib-tag [tone]="account.role === 'Owner' ? 'primary' : 'neutral'">
                   {{ 'billing.roles.' + account.role | transloco }}
                 </ib-tag>
@@ -106,6 +106,16 @@
               >
                 <svg lucideCreditCard [size]="14" aria-hidden="true" />
                 {{ 'billing.checkout.link' | transloco }}
+              </a>
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/billing/accounts', account.accountId, 'orders']"
+                data-testid="billing-orders-link"
+              >
+                <svg lucideReceipt [size]="14" aria-hidden="true" />
+                {{ 'billing.orders.heading' | transloco }}
               </a>
               <a
                 ibButton
@@ -145,6 +155,11 @@
                 <svg lucideReceipt [size]="14" aria-hidden="true" />
                 {{ 'billing.refunds.link' | transloco }}
               </a>
+              @if (account.role === 'Owner') {
+                <a ibButton variant="ghost" size="sm" [routerLink]="['/billing/share/account', account.accountId]">
+                  {{ 'billing.labels.shareAction' | transloco }}
+                </a>
+              }
             </nav>
           </li>
         }

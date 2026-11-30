@@ -33,6 +33,8 @@ public sealed record ShopClosureReviewV1(Guid ShopId, string ShopName, Guid Acco
     int UnreadableIntakes, int ObservedDevices, ClosureDeviceV1[] Devices,
     bool DisconnectedQueuesUnknown = true, string FinancialTreatment = ShopClosuresV1.FinancialTreatment)
 {
+    [JsonIgnore] public string OwnerName { get; init; } = string.Empty;
+    [JsonIgnore] public Guid MembershipId { get; init; }
     public bool DevicesTruncated => ObservedDevices > Devices.Length;
 }
 
@@ -60,7 +62,11 @@ public sealed record ShopClosureRequestV1(
     [property: JsonPropertyName("workDigest")] string WorkDigest);
 
 public sealed record ClosureValidationV1(Guid AccountId, Guid ProposalId, Guid Challenge, DateTimeOffset ExpiresAt,
-    string ScopeDigest, ClosureTargetV1[] Targets, Guid? RequiredActor, bool Recovering);
+    string ScopeDigest, ClosureTargetV1[] Targets, Guid? RequiredActor, bool Recovering)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ReopeningAuthorityV1? ReopeningOwner { get; init; }
+}
 
 public sealed record ClosureValidatedV1(Guid AccountId, Guid ProposalId, Guid Challenge, string ScopeDigest,
     ClosureValidatedTargetV1[] Targets);
