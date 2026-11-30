@@ -28,7 +28,7 @@ import {
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatPaiseText, formatUtcIn } from '../reports/billing-money-report-api.service';
 import { restoreAttentionFocus } from './attention-focus';
@@ -82,7 +82,6 @@ export class FinanceAttentionPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly accountField = viewChild<AdminRecordPickerComponent>('accountField');
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly kindOptions: readonly KindOption[] = ['All', ...financeAttentionKinds];
   protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
@@ -140,11 +139,6 @@ export class FinanceAttentionPageComponent {
       this.destroyRef,
     );
     this.destroyRef.onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event): void {
-    const code = (event.target as HTMLSelectElement).value;
-    this.transloco.setActiveLang(code);
   }
 
   protected selectKind(option: KindOption): void {

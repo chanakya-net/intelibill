@@ -115,7 +115,9 @@
                 brnPopoverTrigger
                 type="button"
                 class="ib-btn ib-btn--ghost ib-btn--sm adm-lang-trigger"
+                data-testid="console-language"
                 aria-haspopup="menu"
+                [attr.aria-label]="'console.language' | transloco"
                 [attr.title]="'console.language' | transloco"
               >
                 <svg lucideGlobe [size]="16" />
@@ -129,6 +131,7 @@
                       type="button"
                       role="menuitemradio"
                       class="adm-lang-option"
+                      [attr.data-lang]="lang.code"
                       [class.is-active]="language() === lang.code"
                       [attr.aria-checked]="language() === lang.code"
                       (click)="selectLanguage(lang.code)"

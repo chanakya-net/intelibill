@@ -20,7 +20,10 @@
     </section>
   } @else {
     <section class="ib-panel">
-      <adm-record-picker controlId="refund-intake-account" purpose="refund" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+      <div class="adm-field">
+        <label for="refund-intake-account">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+        <adm-record-picker controlId="refund-intake-account" purpose="refund" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+      </div>
     </section>
 
     @if (error()) {

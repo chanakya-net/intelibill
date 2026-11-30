@@ -1,24 +1,7 @@
 <main class="attention-page" *transloco="let t; read: 'financeAttention'">
   <header class="adm-page-head">
-    <div class="adm-page-head__row">
-      <div class="adm-panel-head__copy">
-        <h1 class="ib-page-title">{{ t('title') }}</h1>
-        <p class="ib-subtitle">{{ t('subtitle') }}</p>
-      </div>
-      <div class="adm-field attention-language">
-        <label for="attention-locale">{{ t('language') }}</label>
-        <select
-          id="attention-locale"
-          data-testid="attention-locale"
-          [value]="language()"
-          (change)="onLanguageChange($event)"
-        >
-          @for (item of languages; track item.code) {
-            <option [value]="item.code">{{ item.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
   </header>
 
   <form class="ib-panel attention-filters" data-testid="attention-filters" (submit)="apply($event)">

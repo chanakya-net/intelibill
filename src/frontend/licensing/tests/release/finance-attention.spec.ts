@@ -99,7 +99,8 @@ for (const width of [1440, 390]) {
       expect(fixture.pages.at(-1)!.url.searchParams.get('kind')).toBe('RefundAttention');
 
       // Switch locale to Hindi and check visible translation + zero overflow.
-      await page.getByLabel('Language').selectOption('hi-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
       await expect(page.getByRole('heading', { level: 1, name: 'वित्त ध्यान सूची' })).toBeVisible();
       if (width < 960) {
         await page.locator('.adm-menu-toggle').click();
@@ -110,7 +111,8 @@ for (const width of [1440, 390]) {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`finance-attention-hindi-${width}.png`), fullPage: true });
-      await page.getByLabel('भाषा').selectOption('en-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="en-IN"]').click();
 
       // Losing Billing clears rows and action links without fetching finance facts.
       fixture.capabilities = ['support'];

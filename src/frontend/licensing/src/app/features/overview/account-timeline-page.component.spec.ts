@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { convertToParamMap } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_SUPPORTED_LANGUAGE_CODES } from '../../core/i18n/admin-languages';
@@ -108,9 +109,7 @@ describe('AccountTimelinePageComponent', () => {
     const { fixture, el } = setup({ overview: overviewRead, timeline: vi.fn(() => of(page([]))) });
     await fixture.whenStable();
     fixture.detectChanges();
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="account-timeline-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('h1')?.textContent).toContain('खाता पहुँच समयरेखा');

@@ -203,7 +203,8 @@ export async function verifyBlockedCoveragePagesAt320px(
   const fx = await serveBlockedCoverageFixtures(page);
   await serveChoices(page, [fx.accountId]);
   await page.goto(`${origin}/`);
-  await page.getByTestId('console-language').selectOption(locale);
+  await page.getByTestId('console-language').click();
+  await page.locator(`.adm-lang-option[data-lang="${locale}"]`).click();
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
 
   // Reach /accounts via the narrow drawer, look up the account, then open the localized coverage-exception destination.

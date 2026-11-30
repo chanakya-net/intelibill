@@ -4,11 +4,6 @@
   min-width: 0;
 }
 
-.money-language {
-  min-width: 11.5rem;
-  max-width: 14rem;
-}
-
 .money-label-row {
   display: inline-flex;
   align-items: center;

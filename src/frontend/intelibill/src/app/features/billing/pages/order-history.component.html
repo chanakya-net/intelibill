@@ -12,16 +12,20 @@
     <p class="billing-status-line" role="status">{{ 'billing.loading' | transloco }}</p>
   } @else {
     <section class="ib-panel" [attr.aria-label]="'billing.orders.heading' | transloco">
-      <ib-record-picker
-        [scope]="pickerScope()"
-        [refreshVersion]="refreshVersion()"
-        [resolveValue]="true"
-        [labels]="labels()"
-        [load]="load"
-        [value]="selection()?.id ?? ''"
-        (picked)="selection.set($event)"
-        (resolved)="selection.set($event)"
-      />
+      <div class="ib-field">
+        <label for="billing-order-picker">{{ 'billing.orders.choose' | transloco }}</label>
+        <ib-record-picker
+          controlId="billing-order-picker"
+          [scope]="pickerScope()"
+          [refreshVersion]="refreshVersion()"
+          [resolveValue]="true"
+          [labels]="labels()"
+          [load]="load"
+          [value]="selection()?.id ?? ''"
+          (picked)="selection.set($event)"
+          (resolved)="selection.set($event)"
+        />
+      </div>
       @if (selection(); as order) {
         <div class="billing-actions">
           <a ibButton variant="primary" [routerLink]="['/billing/accounts', accountId(), 'checkout']"

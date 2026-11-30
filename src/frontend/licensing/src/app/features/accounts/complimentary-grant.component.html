@@ -41,12 +41,17 @@
           <label for="grant-shops">Affiliated shops</label>
           <adm-record-picker kind="shops" [retainSelection]="false" purpose="complimentary-grant" controlId="grant-shops"
             [parent]="accountId()" (picked)="addShop($event)" />
-          <ul>
-            @for (shop of selectedShops(); track shop.id) {
-              <li>{{ shop.label }} <button ibButton type="button" (click)="removeShop(shop.id)"
-                [attr.aria-label]="'recordPicker.clear' | transloco">×</button></li>
-            }
-          </ul>
+          @if (selectedShops().length) {
+            <ul class="adm-actions">
+              @for (shop of selectedShops(); track shop.id) {
+                <li class="adm-pill">
+                  <span>{{ shop.label }}</span>
+                  <button ibButton variant="ghost" size="sm" type="button" (click)="removeShop(shop.id)"
+                    [attr.aria-label]="'recordPicker.clear' | transloco">×</button>
+                </li>
+              }
+            </ul>
+          }
         </div>
         <div class="adm-field">
           <label for="grant-starts">Starts (IST)</label>

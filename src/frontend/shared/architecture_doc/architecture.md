@@ -47,7 +47,7 @@ All TypeScript exports are served from the single `@intelibill/ui` entry point (
 | `BrnCommand` | `@intelibill/ui` `IbCommandPaletteComponent` |
 | `BrnToggleGroup` | `@intelibill/ui` `IbSegmentedControlComponent` |
 | `BrnSheet` | Merchant `MobileNavComponent`, Admin `App` mobile navigation drawer (`side="left"`) |
-| `BrnPopover` | Merchant `ShellComponent` (shop switcher), `SidebarProfileMenuComponent`, `SalesExportToolbarComponent`; Admin `App` topbar language switcher |
+| `BrnPopover` | `@intelibill/ui` `IbAutocompleteComponent`, `IbRecordPickerComponent`; Merchant `ShellComponent` (shop switcher), `SidebarProfileMenuComponent`, `SalesExportToolbarComponent`; Admin `App` topbar language switcher |
 | `BrnCollapsible` | Merchant `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (batch details) |
 | `BrnTabs` | Merchant `PhoneVerificationPageComponent` (verification channel tabs) |
 
@@ -59,7 +59,7 @@ All TypeScript exports are served from the single `@intelibill/ui` entry point (
 | `tokens.css` | Direction A — Bazaar Ledger · Palette A5 (Slate & Terracotta). Semantic `--ib-*` custom properties on `:root` (Light default, `color-scheme: light`) and `:root[data-theme='dark']` (Dark theme, `color-scheme: dark`), `@media print` rules forcing light paper ink, and backward-compatible `--app-*` aliases. |
 | `base.css` | `box-sizing`, `html`/`body` defaults, and `h1`-`h6`/`p` resets inside `@layer ib-base`. |
 | `ui-kit-layer-order.css` | The single statement `@layer primeng, ib-base, ib-kit;` (retains the `primeng` placeholder so `ib-base, ib-kit` sit after Tailwind's `utilities` layer). |
-| `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css`, `ib-controls.css`, `ib-table.css`, `ib-overlays.css` | Shared UI kit style families. All rules sit in `@layer ib-kit` and use the `ib-` class prefix. |
+| `ib-page-heading.css`, `ib-panel.css`, `ib-form-section.css`, `ib-controls.css`, `ib-table.css`, `ib-overlays.css`, `ib-record-picker.css` | Shared UI kit style families. All rules sit in `@layer ib-kit` and use the `ib-` class prefix. |
 
 Cascade contract (documented in `ui-kit-layer-order.css`): `theme, base, primeng, properties, components, utilities, ib-base, ib-kit`, then unlayered styles. A kit rule therefore beats Tailwind utilities and the element resets, and loses to any unlayered component style. The contract is pinned by a test in the merchant app (`src/frontend/intelibill/tests/ui-audit/mock/ui-kit-cascade.spec.ts`).
 

@@ -32,5 +32,7 @@ export async function serveChoices(page: Page, accounts: string[], shops: string
 
 export async function selectFixture(trigger: Locator, id: string) {
   await trigger.click();
-  await trigger.locator('xpath=ancestor::ib-record-picker').locator('[data-record-id="' + id + '"]').click();
+  const panelId = await trigger.getAttribute('aria-controls');
+  const scope = panelId ? trigger.page().locator('#' + panelId) : trigger.page();
+  await scope.locator('[data-record-id="' + id + '"]').click();
 }

@@ -266,7 +266,7 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 - Component styles are plain CSS files; the auth form pages share `features/form-page.css`.
 - Copy is localized with Transloco (`core/i18n/admin-transloco.loader.ts`, nine dictionaries in
   `src/assets/i18n/`). `injectAdminLanguage()` (`core/i18n/admin-languages.ts`) drives `<html lang>`,
-  the topbar language popover, page language selectors and exact UTC/IST instant formatting via
+  the topbar language popover and exact UTC/IST instant formatting via
   `formatZonedInstant` without reissuing API reads. Some older workflow pages still hold English template copy.
 
 ## Runtime server and security-relevant behaviour

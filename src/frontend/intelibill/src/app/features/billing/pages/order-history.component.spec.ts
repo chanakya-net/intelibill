@@ -54,21 +54,23 @@ describe('Merchant order history', () => {
     first.flush({ items: [order], nextCursor: 'next' });
     await Promise.resolve();
     harness.detectChanges();
-    expect(root.textContent).toContain('ORD-8M7P-K9V2');
-    expect(root.textContent).toContain('₹12,000');
+    const panel = () => document.querySelector<HTMLElement>('.ib-record-picker__panel')!;
+    expect(panel().textContent).toContain('ORD-8M7P-K9V2');
+    expect(panel().textContent).toContain('₹12,000');
 
-    [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Load more')!.click();
+    [...panel().querySelectorAll('button')].find(button => button.textContent?.trim() === 'Load more')!.click();
     const second = http.expectOne({ method: 'POST', url: lookup });
     expect(second.request.body).toEqual({ query: '', after: 'next' });
     second.flush({ items: [{ ...order, id: secondId, reference: 'ORD-7K3M-P9X2' }], nextCursor: null });
     await Promise.resolve();
     harness.detectChanges();
-    const choice = [...root.querySelectorAll<HTMLButtonElement>('ib-record-picker button[aria-pressed]')]
+    const choice = [...panel().querySelectorAll<HTMLButtonElement>('button[role="option"]')]
       .find(row => row.textContent?.includes('ORD-7K3M-P9X2'));
     choice!.click();
     harness.detectChanges();
     expect(root.querySelector('[data-testid="billing-open-order"]')?.getAttribute('href'))
       .toBe(`/billing/accounts/${accountId}/checkout?order=${secondId}`);
+    harness.fixture.destroy();
     http.verify();
   }, 20_000);
 });

@@ -327,7 +327,8 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
         const ledger = await serve(page, width);
         await serveChoices(page, finance.items.map(row => row.accountId));
         await page.goto(server.origin + '/');
-        await page.getByTestId('console-language').selectOption(locale);
+        await page.getByTestId('console-language').click();
+        await page.locator(`.adm-lang-option[data-lang="${locale}"]`).click();
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(text(dict, 'console.shell.eyebrow'));
         if (narrow) await expect(page.locator('aside.adm-sidebar')).toHaveCount(0);

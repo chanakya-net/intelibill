@@ -19,7 +19,7 @@ import {
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
   type BillingMoneyReport,
@@ -74,7 +74,6 @@ export class BillingMoneyReportPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly currencies = moneyReportCurrencies;
   protected readonly views: readonly View[] = ['All', 'Receipt', 'Refund', 'Order'];
   protected readonly language = injectAdminLanguage();
@@ -139,10 +138,6 @@ export class BillingMoneyReportPageComponent {
       this.destroyRef,
     );
     this.destroyRef.onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event): void {
-    this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }
 
   protected setText(target: { set(value: string): void }, event: Event): void {

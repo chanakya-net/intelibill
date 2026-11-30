@@ -50,10 +50,11 @@ describe('provider record choices', () => {
     ], nextCursor: null });
     await Promise.resolve();
     fixture.detectChanges();
-    const option = page.querySelector<HTMLButtonElement>('[data-record-id="order-two"]')!;
+    const option = document.querySelector<HTMLButtonElement>('[data-record-id="order-two"]')!;
     expect(option.textContent).toContain('Monthly plan · ₹123.45 · ORD-SAMPLE');
     option.click();
     expect(pick).toHaveBeenCalledWith({ id: 'order-two', label: 'Monthly plan · ₹123.45 · ORD-SAMPLE' });
+    fixture.destroy();
     http.verify();
   });
 

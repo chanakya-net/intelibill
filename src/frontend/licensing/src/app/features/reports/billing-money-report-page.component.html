@@ -1,19 +1,7 @@
 <main class="money-page adm-wide-main" *transloco="let t; read: 'moneyReport'">
   <header class="adm-page-head">
-    <div class="adm-page-head__row">
-      <div class="adm-panel-head__copy">
-        <h1 class="ib-page-title">{{ t('title') }}</h1>
-        <p class="ib-subtitle">{{ t('subtitle') }}</p>
-      </div>
-      <div class="adm-field money-language">
-        <label for="money-locale">{{ t('language') }}</label>
-        <select id="money-locale" data-testid="money-locale" [value]="language()" (change)="onLanguageChange($event)">
-          @for (item of languages; track item.code) {
-            <option [value]="item.code">{{ item.label }}</option>
-          }
-        </select>
-      </div>
-    </div>
+    <h1 class="ib-page-title">{{ t('title') }}</h1>
+    <p class="ib-subtitle">{{ t('subtitle') }}</p>
   </header>
 
   <form class="ib-panel money-filters" data-testid="money-filters" (submit)="apply($event)">

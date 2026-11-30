@@ -57,7 +57,8 @@ for (const width of [1440, 390]) {
       await page.screenshot({ path: info.outputPath('money-report-confirmed-refund.png'), fullPage: true });
       await switchLanguage(page, width);
       await page.screenshot({ path: info.outputPath('money-report-hindi.png'), fullPage: true });
-      await page.getByLabel('भाषा').selectOption('en-IN');
+      await page.getByTestId('console-language').click();
+      await page.locator('.adm-lang-option[data-lang="en-IN"]').click();
       await assertDeniedWithoutBilling(page, fixture);
       expect(fixture.problems).toEqual([]);
     } finally {
@@ -310,7 +311,8 @@ async function filterToAccount(page: Page, fixture: Fixture, width: number) {
 
 /** The report, its navigation link, month words and amounts follow the chosen shipped locale. */
 async function switchLanguage(page: Page, width: number) {
-  await page.getByLabel('Language').selectOption('hi-IN');
+  await page.getByTestId('console-language').click();
+  await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'धन रिपोर्ट' })).toBeVisible();
   await expect(page.getByTestId('money-settlement')).toContainText('उपलब्ध नहीं');
   if (width < 960) {

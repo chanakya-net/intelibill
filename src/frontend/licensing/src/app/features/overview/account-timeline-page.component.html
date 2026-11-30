@@ -6,13 +6,6 @@
     </a>
     <h1 class="ib-page-title">{{ 'reporting.title' | transloco }}</h1>
     <p class="ib-subtitle">{{ 'reporting.subtitle' | transloco }}</p>
-    <div class="adm-field timeline-language">
-      <label for="timeline-locale">{{ 'reporting.language' | transloco }}</label>
-      <select id="timeline-locale" data-testid="account-timeline-locale" [value]="language()"
-        (change)="onLanguageChange($event)">
-        @for (item of languages; track item.code) { <option [value]="item.code">{{ item.label }}</option> }
-      </select>
-    </div>
   </header>
 
   @switch (outcome()) {

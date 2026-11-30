@@ -26,7 +26,7 @@ import {
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatUtcExact } from '../notifications/notification-preview-api.service';
@@ -83,7 +83,6 @@ export class AccessAttentionPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly accountField = viewChild<AdminRecordPickerComponent>('accountField');
 
-  protected readonly languages = ADMIN_NOTIFICATION_LANGUAGES;
   protected readonly language = injectAdminLanguage();
   protected readonly accountInput = signal('');
   protected readonly selectedKind = signal<KindOption>('All');
@@ -150,10 +149,6 @@ export class AccessAttentionPageComponent {
       this.destroyRef,
     );
     this.destroyRef.onDestroy(() => this.generation++);
-  }
-
-  protected onLanguageChange(event: Event): void {
-    this.transloco.setActiveLang((event.target as HTMLSelectElement).value);
   }
 
   protected onEndingWindowChange(event: Event): void {

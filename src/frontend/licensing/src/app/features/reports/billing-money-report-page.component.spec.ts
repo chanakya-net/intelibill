@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { SessionState } from '@intelibill/api';
-import { TranslocoTestingModule } from '@jsverse/transloco';
+import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../assets/i18n/en-IN.json';
@@ -217,9 +217,7 @@ describe('BillingMoneyReportPageComponent', () => {
     expect(text(el, 'money-row')).toContain('frozen full price, payable until 31 Jan 2028, 04:30:00 UTC');
     expect(text(el, 'money-row')).toContain('Renewal');
     expect(el.querySelectorAll('[data-testid="money-row-forecast"]')).toHaveLength(0);
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await settle(fixture);
     expect(text(el, 'money-unpaid')).toContain('भुगतान अवधि बंद');
     expect(text(el, 'money-row')).toContain('भुगतान अवधि बंद');
@@ -229,9 +227,7 @@ describe('BillingMoneyReportPageComponent', () => {
   it('switches dates and amounts to the chosen language', async () => {
     const { fixture, el } = setup(vi.fn(() => of(sample)));
     await settle(fixture);
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="money-locale"]')!;
-    select.value = 'hi-IN';
-    select.dispatchEvent(new Event('change'));
+    TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     await settle(fixture);
     expect(text(el, 'money-evaluated-at')).toContain('31 जन॰ 2028, 04:33:00 UTC');
     expect(text(el, 'money-gross')).toContain('₹120.00');

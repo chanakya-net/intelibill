@@ -15,7 +15,10 @@
     </section>
   } @else {
     <section class="ib-panel">
-      <adm-record-picker controlId="review-account" purpose="manual-payment" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+      <div class="adm-field">
+        <label for="review-account">{{ 'recordPicker.billing-accounts' | transloco }}</label>
+        <adm-record-picker controlId="review-account" purpose="manual-payment" [value]="account()" [disabled]="busy()" (picked)="search($event?.id ?? '')" />
+      </div>
     </section>
 
     @if (errorText()) { <p role="alert" class="ib-error-banner">{{ errorText() }}</p> }

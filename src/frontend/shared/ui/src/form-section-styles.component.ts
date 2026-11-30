@@ -12,6 +12,7 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/
     '../styles/ib-controls.css',
     '../styles/ib-table.css',
     '../styles/ib-overlays.css',
+    '../styles/ib-record-picker.css',
   ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,

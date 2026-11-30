@@ -29,6 +29,7 @@ interface LookupPage {
   selector: 'adm-record-picker',
   imports: [IbRecordPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { style: 'display: block; width: 100%; min-width: 0;' },
   template: `
     <ib-record-picker [controlId]="controlId()" [load]="read" [scope]="scope()" [value]="value()"
       [valueLabel]="valueLabel()" [clearable]="clearable()" [labels]="labels()"
