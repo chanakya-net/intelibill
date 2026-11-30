@@ -14,8 +14,7 @@ public sealed class SharedPostgreSqlFixture : IAsyncLifetime
 {
     private const string Password = "safe-diagnostics;fixture=password";
 
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("bootstrap")
         .WithUsername("bootstrap")
         .WithPassword(Password)

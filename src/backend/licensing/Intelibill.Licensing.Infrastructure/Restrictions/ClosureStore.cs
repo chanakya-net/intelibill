@@ -47,7 +47,7 @@ internal sealed partial class ClosureStore(LicensingDbContext db, EntitlementPub
     public async Task<ClosureSavedV1> SaveAsync(SavedClosure saved, ClosureTargetV1[] targets,
         ClosureValidatedV1 consent, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closures
                 (id, account_id, actor_id, shop_id, operation_key, request_digest, financial_treatment, recorded_at)
             VALUES ({saved.Id}, {saved.AccountId}, {saved.ActorId}, {saved.ShopId}, {saved.OperationKey},
@@ -62,7 +62,7 @@ internal sealed partial class ClosureStore(LicensingDbContext db, EntitlementPub
         CancellationToken ct)
     {
         var publication = Guid.NewGuid();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closure_targets (closure_id, account_id, shop_id, affiliation_request_id,
                 shop_name, consent_id, work_digest, event_id)
             VALUES ({saved.Id}, {saved.AccountId}, {target.ShopId}, {target.AffiliationRequestId},

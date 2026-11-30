@@ -22,7 +22,7 @@ internal sealed partial class DevelopmentPaymentGateway
     {
         if (!((IPaymentGateway)this).SupportsRefund(request)) return GatewayResult.Unsupported<RefundObservation>();
         var id = "dev_refund_" + Guid.NewGuid().ToString("N");
-        var inserted = await InGatewayAsync(token => db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_refunds
                 (reference,receipt,payment_reference,amount_paise,currency,provider_account_id,environment,configuration_version)
             SELECT {id},{request.Receipt},p.provider_payment_reference,{request.AmountPaise},p.currency,

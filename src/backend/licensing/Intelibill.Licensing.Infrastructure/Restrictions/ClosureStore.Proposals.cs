@@ -46,7 +46,7 @@ internal sealed partial class ClosureStore
             JsonSerializer.Deserialize<ClosureTargetV1[]>(row.Scope, EntitlementSnapshotsV1.Json)!, row.RecordedAt, row.ExpiresAt);
     }
 
-    public Task InsertProposalAsync(SavedClosureProposal item, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task InsertProposalAsync(SavedClosureProposal item, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.operational_closure_proposals
             (id, account_id, operation_key, actor_id, billing_revision, financial_treatment, scope_digest, scope, recorded_at, expires_at)
         VALUES ({item.Id}, {item.AccountId}, {item.OperationKey}, {item.ActorId}, {item.BillingRevision}, {ShopClosuresV1.FinancialTreatment},
@@ -75,7 +75,7 @@ internal sealed partial class ClosureStore
             """).SingleAsync(ct);
 
     public Task RecordNoticeAsync(Guid account, Guid proposal, Guid shop, Guid actor, Guid operation, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.operational_closure_consent_notices (proposal_id, account_id, shop_id, actor_id, operation_key)
             VALUES ({proposal}, {account}, {shop}, {actor}, {operation}) ON CONFLICT DO NOTHING
             """, ct);

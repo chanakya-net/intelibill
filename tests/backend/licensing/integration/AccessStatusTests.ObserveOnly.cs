@@ -71,7 +71,7 @@ public sealed partial class AccessStatusTests
         {
             var body = await response.Content.ReadAsStringAsync();
             Assert.True(response.StatusCode == HttpStatusCode.ServiceUnavailable, $"{(int)response.StatusCode}: {body}");
-            Assert.Equal("Billing.DelegationUnavailable", JsonDocument.Parse(body).RootElement.GetProperty("code").GetString());
+            Assert.Equal("Billing.DelegationUnavailable", JsonElement.Parse(body).GetProperty("code").GetString());
             Assert.DoesNotContain("Expired", body);
             Assert.Contains("no-store", response.Headers.CacheControl?.ToString() ?? string.Empty);
         }

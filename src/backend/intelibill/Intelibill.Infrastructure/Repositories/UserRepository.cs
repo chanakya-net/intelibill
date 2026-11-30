@@ -14,7 +14,7 @@ internal sealed class UserRepository(ApplicationDbContext context) : RepositoryB
         return await DbSet
             .Include(u => u.ShopMemberships)
             .ThenInclude(sm => sm.Shop)
-            .AsSplitQuery()
+            .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.Email == normalized, cancellationToken);
     }
 
@@ -22,7 +22,7 @@ internal sealed class UserRepository(ApplicationDbContext context) : RepositoryB
         await DbSet
             .Include(u => u.ShopMemberships)
             .ThenInclude(sm => sm.Shop)
-            .AsSplitQuery()
+            .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.PhoneNumber == phoneNumber, cancellationToken);
 
     /// <summary>
@@ -40,7 +40,7 @@ internal sealed class UserRepository(ApplicationDbContext context) : RepositoryB
         await DbSet
             .Include(u => u.ShopMemberships.Where(sm => sm.Status == MembershipStatus.Active))
             .ThenInclude(sm => sm.Shop)
-            .AsSplitQuery()
+            .AsSingleQuery()
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default)

@@ -69,7 +69,7 @@ internal sealed class ReminderSourceReader(
             return new("SourceNoLongerCurrent");
         if (shop.IsClosed)
             return new("ScopeClosed");
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.status_shop_id',{job.ScopeId.ToString("D")},true)", ct);
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.status_shop_id',{job.ScopeId.ToString("D")},true)", ct);
         var coverage = await facts.ReadShopAsync(job.ScopeId, ct, now);
         // The lease transition requires worker scope with no shop or actor GUC.
         await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.status_shop_id','',true)", ct);

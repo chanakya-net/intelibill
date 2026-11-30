@@ -267,7 +267,7 @@ public class ExceptionHandlingMiddlewareTests
 
     private sealed record InvocationResult(HttpContext Context, string Payload, CapturedLog Log)
     {
-        public JsonElement Json => JsonDocument.Parse(Payload).RootElement;
+        public JsonElement Json => JsonElement.Parse(Payload);
     }
 
     private sealed class StartedResponseFeature : HttpResponseFeature

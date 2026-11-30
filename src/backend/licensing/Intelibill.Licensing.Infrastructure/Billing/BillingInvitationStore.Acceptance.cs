@@ -79,14 +79,14 @@ internal sealed partial class BillingInvitationStore
         Guid actor, Guid requestId, DateTimeOffset now, CancellationToken ct)
     {
         var member = Guid.CreateVersion7(now);
-        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var changed = await db.Database.ExecuteSqlAsync($"""
             UPDATE public.billing_account_invitations SET revision = 2, accepted_at = {now},
                 accepted_member_id = {member}, sealed_proof = NULL WHERE id = {invitationId} AND revision = {row.Revision}
             """, ct);
         if (changed != 1)
             return BillingInvitationErrors.Unavailable;
 
-        var created = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var created = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_account_members
                 (id, account_id, merchant_user_id, role, status, revision, created_at)
             VALUES ({member}, {row.AccountId}, {actor}, 2, 1, 1, {now})

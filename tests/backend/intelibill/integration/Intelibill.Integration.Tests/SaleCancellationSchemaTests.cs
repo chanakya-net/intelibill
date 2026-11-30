@@ -168,7 +168,7 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture)
             null, null, null, PaymentMethod.Cash, 200m, 0m, now, BusinessDay.InDefaultZone(now)).Value;
         db.Add(other);
         await db.SaveChangesAsync();
-        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"update sale_cancellation_lines set sale_item_id={other.Items[0].Id} where id={facts.Line.Id}"));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"update sale_cancellation_lines set sale_item_id={other.Items[0].Id} where id={facts.Line.Id}"));
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
     }
 

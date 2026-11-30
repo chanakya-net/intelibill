@@ -8,7 +8,7 @@ cd "${repository_root}"
 evidence="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-mfa-enrollment.XXXXXX")"
 project="intelibill-mfa-enrollment-${evidence##*.}"
 api_project=src/backend/licensing/Intelibill.Licensing.Api
-api_dll="${repository_root}/${api_project}/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="${repository_root}/${api_project}/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 job_image="$(printf %s "${project}" | tr A-Z a-z)-migrate:local"
 predecessor=20261114181011_AddAdminInvitations
 migration=20261114185900_AddAdminMfaEnrollment

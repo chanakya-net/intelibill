@@ -14,7 +14,7 @@ internal sealed partial class PaymentStore
             """).SingleOrDefaultAsync(ct);
 
     public Task RecordVerifiedAsync(StoredPaymentAttempt attempt, PaymentObservation p, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.verified_payments (attempt_id, account_id, order_id, provider_id, provider_account_id,
                 environment, configuration_version, provider_payment_reference, amount_paise, currency, captured_at, verified_at,
                 capture_time_basis)
@@ -65,18 +65,18 @@ internal sealed partial class PaymentStore
     private async Task SavePaidTermAsync(PaymentFulfilment f, CancellationToken ct)
     {
         var term = f.Term;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilments (account_id, order_id, attempt_id, manual_receipt_id, term_id, policy_version,
                 fulfilled_at, predecessor_term_id, payment_effective_at, grace_days_included, renewal_policy_version)
             VALUES ({f.AccountId}, {f.OrderId}, {f.Attempt?.AttemptId}, {f.ManualReceiptId}, {term.TermId},
                 {PaymentFulfilmentPolicy.Version}, {f.At}, {f.Renewal?.PredecessorTermId}, {f.Renewal?.PaymentEffectiveAt},
                 {f.Renewal?.GraceDaysIncluded}, {(f.Renewal is null ? null : RenewalPolicy.Version)})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({term.TermId}, {f.AccountId}, {term.Mode}, {term.Capacity}, {term.StartsAt}, {term.EndsAt})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_term_facts (term_id, account_id, basis, billing_period, anchor_local, time_zone,
                 period_ordinal, calendar_version, access_policy_version, member_allowance, price_paise, currency,
                 plan_version_id, source_reference, development_fixture, recorded_at)
@@ -109,7 +109,7 @@ internal sealed partial class PaymentStore
             await publisher.PublishAsync(f.AccountId, change.OutgoingShopId, ct, evaluatedAt: f.At);
         foreach (var shop in f.ShopIds.Order())
             await publisher.PublishAsync(f.AccountId, shop, ct, evaluatedAt: f.At);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_fulfilment_deliveries (account_id, order_id, shop_id, shop_revision)
             SELECT account_id, {f.OrderId}, shop_id, revision FROM public.entitlement_shop_heads
             WHERE account_id = {f.AccountId} AND shop_id = ANY({f.ShopIds})

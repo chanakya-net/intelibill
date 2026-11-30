@@ -1,6 +1,6 @@
 using FluentValidation;
 using FluentValidation.Results;
-using Microsoft.EntityFrameworkCore;
+using Intelibill.Shared.Web.Persistence;
 
 namespace Intelibill.Shared.Web.PublicErrors;
 
@@ -66,7 +66,7 @@ public sealed class SafeErrorFactory : ISafeErrorFactory
                 traceId),
             // A row-version check failed: another request changed the same record first. Nothing of
             // this request was saved, so the caller can reload and try again.
-            DbUpdateConcurrencyException => new PublicError(
+            _ when PersistenceFailures.GetRowConflict(exception) is not null => new PublicError(
                 StatusCodes.Status409Conflict,
                 ConcurrencyConflictCode,
                 "The record was changed by another request. Reload it and try again.",

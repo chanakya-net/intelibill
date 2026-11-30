@@ -28,7 +28,7 @@ internal sealed partial class ShopAffiliationStore
         string digest, Guid replayId, DateTimeOffset expiresAt, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.billing_account_id', {decision.AccountId.ToString("D")}, true)
             """, ct);
         var request = await ReadDecisionRequestAsync(decision, ct);
@@ -62,7 +62,7 @@ internal sealed partial class ShopAffiliationStore
         var eligible = authorized && !await ClosureStore.AccountClosedAsync(db, decision.AccountId, ct) && (decision.TermId is not { } term || await CanAssignAsync(decision.AccountId, term, now, ct, decision.RequestId));
         var applied = eligible && await InsertAffiliationAsync(decision, now, ct);
         var status = applied ? "Applied" : "NeedsReview";
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_inbox (event_id, account_id, shop_id, request_id, digest, status)
             VALUES ({decision.EventId}, {decision.AccountId}, {decision.ShopId}, {decision.RequestId}, {digest}, {status})
             ON CONFLICT DO NOTHING
@@ -73,7 +73,7 @@ internal sealed partial class ShopAffiliationStore
     }
 
     private async Task<bool> InsertAffiliationAsync(ShopAffiliationDecisionV1 decision, DateTimeOffset now, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliations (request_id, account_id, shop_id, term_id, event_id, actor_id, membership_id,
                 authority_version, shop_name, owner_name, accepted_at, applied_at, coverage_ends_at)
             VALUES ({decision.RequestId}, {decision.AccountId}, {decision.ShopId}, {decision.TermId}, {decision.EventId},
@@ -93,7 +93,7 @@ internal sealed partial class ShopAffiliationStore
 
     private async Task<bool> LockRequesterAsync(Guid account, DecisionRequest request, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.billing_actor_id', {request.RequesterId.ToString("D")}, true)
             """, ct);
         return (await db.Database.SqlQuery<int>($"""
@@ -105,7 +105,7 @@ internal sealed partial class ShopAffiliationStore
     }
 
     private async Task<bool> ConsumeDeliveryAsync(Guid account, Guid replayId, DateTimeOffset expiresAt, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_delivery_uses (replay_id, account_id, expires_at)
             VALUES ({replayId}, {account}, {expiresAt}) ON CONFLICT DO NOTHING
             """, ct) == 1;

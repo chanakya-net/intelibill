@@ -8,7 +8,7 @@ cd "$root"
 artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-admin-sign-in.XXXXXX")"
 project="intelibill-admin-sign-in-${artifacts##*.}"
 image="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')-migrate:local"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261114185900_AddAdminMfaEnrollment
 migration=20261114194123_AddAdminSignInSessions
 api_pid= web_pid=

@@ -27,7 +27,7 @@ internal sealed partial class PaymentStore
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (ManualAuthority(caller, actor, session, recentMfa) is { } denied) return denied;
 
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.billing_account_id', {account.ToString("D")}, true),
                     set_config('app.manual_admin_id', {caller.AdminId.ToString("D")}, true),
                     set_config('app.manual_session_id', {caller.SessionId.ToString("D")}, true),
@@ -121,7 +121,7 @@ internal sealed partial class PaymentStore
             """);
 
     public Task UseManualReceiptAsync(Guid receipt, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.manual_receipt_id', {receipt.ToString("D")}, true)
             """, ct);
 
@@ -129,7 +129,7 @@ internal sealed partial class PaymentStore
         ManualPaymentReceipt receipt, string digest, string protectedPayload, CancellationToken ct)
     {
         await UseManualReceiptAsync(receipt.ReceiptId, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.manual_payment_receipts (receipt_id, account_id, order_id, operation_key, admin_id, session_id,
                 mfa_verified_at, received_at, verified_at, amount_paise, currency, receiving_account_id, configuration_version,
                 evidence_policy_version, environment, review_reason, term_id, protected_payload, reference_digest, quote_revision,

@@ -56,7 +56,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.billing_account_id', {delegation.AccountId?.ToString("D") ?? string.Empty}, true),
                    set_config('app.billing_actor_id', {delegation.ActorId.ToString("D")}, true)
             """, cancellationToken);
@@ -112,7 +112,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
     }
 
     private Task<int> ConsumeAsync(VerifiedBillingDelegation proof, DateTimeOffset consumedAt, CancellationToken cancellationToken) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.merchant_billing_delegation_uses
                 (issuer, replay_id, account_id, actor_id, action, request_id, key_id, issued_at, expires_at, consumed_at)
             VALUES ({MerchantBillingDelegationV1.Issuer}, {proof.ReplayId}, {proof.AccountId}, {proof.ActorId},
@@ -129,7 +129,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
             if (delegation.AccountId is not null || accountId == Guid.Empty)
                 throw new InvalidOperationException("Only an actor-scoped delegation may choose its account context.");
 
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)", cancellationToken);
         }
     }

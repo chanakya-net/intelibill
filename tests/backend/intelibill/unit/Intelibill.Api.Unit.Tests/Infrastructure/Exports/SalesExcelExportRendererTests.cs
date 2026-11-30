@@ -275,7 +275,7 @@ public sealed class SalesExcelExportRendererTests
         Assert.Equal("Void reversal", sheet.Cell(headerRow + 3, 2).GetString());
 
         Assert.Equal(50m, sheet.Cell(totalsRow, financial).GetValue<decimal>());
-        Assert.Equal(7.62m, sheet.Cell(totalsRow, gst).GetValue<decimal>());
+        Assert.Equal(7.62d, sheet.Cell(totalsRow, gst).GetDouble());
         Assert.Equal(-50m, sheet.Cell(totalsRow, refund).GetValue<decimal>());
         Assert.Equal(
             sheet.Cell(totalsRow, financial).GetValue<decimal>(),

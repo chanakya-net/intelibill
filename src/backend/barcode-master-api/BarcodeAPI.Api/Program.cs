@@ -1,6 +1,7 @@
 using System.Text;
 using BarcodeAPI.Api.Authentication;
 using BarcodeAPI.Api.Authorization;
+using BarcodeAPI.Application.Features.Products.Commands;
 using BarcodeAPI.Domain.Interfaces.Clients;
 using BarcodeAPI.Domain.Interfaces.Repositories;
 using BarcodeAPI.Infrastructure.Data;
@@ -62,7 +63,7 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddSingleton<IAuthorizationHandler, DualAuthHandler>();
 
-builder.Host.UseWolverine();
+builder.Host.UseWolverine(options => options.Discovery.IncludeAssembly(typeof(CreateProductCommand).Assembly));
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

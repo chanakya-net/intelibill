@@ -312,8 +312,8 @@ public sealed partial class TillOfflineReconciliationTests(PostgreSqlTestFixture
         payload["soldAt"] = soldAt;
         payload["tillBusinessDate"] = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         await using var app = new TillTestContext(fixture.MigratorConnectionString, owner.ShopId);
-        await app.Db.Database.ExecuteSqlInterpolatedAsync($"UPDATE till_sessions SET opened_at={soldAt.AddMinutes(-1)}, business_date={date} WHERE id={session.Id}");
-        await app.Db.Database.ExecuteSqlInterpolatedAsync($"UPDATE invoice_leases SET reserved_at={soldAt.AddHours(-1)} WHERE shop_id={owner.ShopId}");
+        await app.Db.Database.ExecuteSqlAsync($"UPDATE till_sessions SET opened_at={soldAt.AddMinutes(-1)}, business_date={date} WHERE id={session.Id}");
+        await app.Db.Database.ExecuteSqlAsync($"UPDATE invoice_leases SET reserved_at={soldAt.AddHours(-1)} WHERE shop_id={owner.ShopId}");
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);

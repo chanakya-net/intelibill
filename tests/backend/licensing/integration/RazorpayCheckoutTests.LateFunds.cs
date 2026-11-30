@@ -83,7 +83,7 @@ public sealed partial class RazorpayCheckoutTestsRecovery
         {
             using var content = new StringContent(body, Encoding.UTF8, "application/json");
             using var response = await rig.Payer.Client.PostAsync(VerifyPath(rig.Quote, attempt), content);
-            var status = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+            var status = JsonElement.Parse(await response.Content.ReadAsStringAsync());
             Assert.True(response.IsSuccessStatusCode, status.GetRawText());
             AssertStatus(status, "PendingVerification", "NotFulfilled", "NotApplicable");
             Assert.Equal(0L, await rig.Fixture.CountAsync("verified_payments"));

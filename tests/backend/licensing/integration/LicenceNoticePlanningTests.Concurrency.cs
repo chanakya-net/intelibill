@@ -234,7 +234,7 @@ public sealed partial class LicenceNoticePlanningTests
             var db = scope.ServiceProvider.GetRequiredService<LicensingDbContext>();
             var publisher = scope.ServiceProvider.GetRequiredService<IEntitlementPublisher>();
             await using var tx = await db.Database.BeginTransactionAsync();
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"SELECT set_config('app.billing_account_id', {package.Account.ToString("D")}, true)");
             await publisher.PublishAsync(package.Account, package.Shops[0].ShopId, CancellationToken.None);
             await tx.CommitAsync();

@@ -310,7 +310,7 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.DoesNotContain(foreignEmail, raw);
         Assert.DoesNotContain(foreignPhone, raw);
 
-        var detail = JsonDocument.Parse(raw).RootElement;
+        var detail = JsonElement.Parse(raw);
         var submission = detail.GetProperty("submission");
         Assert.Equal(foreign.UserId, submission.GetProperty("assertedIssuer").GetProperty("userId").GetGuid());
         Assert.Equal(string.Empty, submission.GetProperty("assertedIssuer").GetProperty("displayName").GetString());
@@ -946,7 +946,7 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var now = DateTimeOffset.UtcNow;
         var fiscalYearStart = FiscalYear.ForDate(claimedSoldAt).StartYear;
-        var updated = await db.Database.ExecuteSqlInterpolatedAsync(
+        var updated = await db.Database.ExecuteSqlAsync(
             $"""
             UPDATE invoice_leases
             SET reserved_at = {now.AddDays(-9)}, expires_at = {now.AddDays(-2)}, fiscal_year_start = {fiscalYearStart}

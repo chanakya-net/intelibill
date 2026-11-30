@@ -27,7 +27,7 @@ never call it directly.
 
 | Concern | Choice |
 | --- | --- |
-| Runtime | .NET 10 (`net10.0`), ASP.NET Core minimal APIs (no MVC controllers) |
+| Runtime | .NET 11 (`net11.0`), ASP.NET Core minimal APIs (no MVC controllers) |
 | Persistence | PostgreSQL via Npgsql, EF Core with `EFCore.NamingConventions` (snake_case) |
 | Results and validation | `ErrorOr`, `FluentValidation` |
 | Logging and tracing | Serilog (compact JSON console behind the shared redactor), OpenTelemetry ASP.NET Core tracing with `SafeSpanProcessor`; no exporter is configured |

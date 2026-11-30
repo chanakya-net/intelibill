@@ -90,7 +90,7 @@ internal sealed partial class MerchantClosureConsentStore
         }, ct);
 
     private Task<int> InsertConsentAsync(Guid consentId, ShopClosureReviewV1 review, ShopAffiliationConsentStore.LiveOwner owner,
-        Guid proposal, bool isAccountClosure, Guid operation, string digest, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+        Guid proposal, bool isAccountClosure, Guid operation, string digest, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         INSERT INTO public.shop_closure_consents
             (id, shop_id, account_id, affiliation_id, proposal_id, is_account_closure, operation_key, actor_id, membership_id,
              owner_version, closure_version, scope_digest, work_digest, evidence, recorded_at)

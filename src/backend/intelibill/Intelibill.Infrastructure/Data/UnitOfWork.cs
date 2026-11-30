@@ -1,4 +1,5 @@
 using Intelibill.Domain.Interfaces;
+using Intelibill.Shared.Web.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Data;
@@ -45,19 +46,17 @@ public class UnitOfWork(ApplicationDbContext context) : IUnitOfWork
             : Task.CompletedTask;
 
     public bool IsConcurrencyConflict(Exception exception) =>
-        exception is DbUpdateConcurrencyException;
+        PersistenceFailures.GetRowConflict(exception) is not null;
 
     public bool IsWriteFailure(Exception exception) =>
-        exception is DbUpdateException;
+        PersistenceFailures.IsNonTransientWriteFailure(exception);
 
     public IReadOnlyList<object> ConflictedEntities(Exception exception) =>
-        exception is DbUpdateConcurrencyException concurrencyException
-            ? concurrencyException.Entries.Select(entry => entry.Entity).ToList()
-            : [];
+        PersistenceFailures.GetRowConflict(exception)?.Entries.Select(entry => entry.Entity).ToList() ?? [];
 
     public async Task ReloadConflictedEntitiesAsync(Exception exception, CancellationToken cancellationToken = default)
     {
-        if (exception is not DbUpdateConcurrencyException concurrencyException)
+        if (PersistenceFailures.GetRowConflict(exception) is not { } concurrencyException)
             return;
 
         foreach (var entry in concurrencyException.Entries)

@@ -25,7 +25,7 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     public async Task<GatewayResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {
         var reference = "dev_order_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12));
-        await InGatewayAsync(token => db.Database.ExecuteSqlInterpolatedAsync($"""
+        await InGatewayAsync(token => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_sessions (provider_order_reference, account_id, attempt_id, order_id, amount_paise,
                 currency, created_at, provider_account_id, environment, configuration_version)
             VALUES ({reference}, {request.AccountId}, {request.AttemptId}, {request.OrderId}, {request.AmountPaise}, {request.Currency}, {Now()}, {Pin.ProviderAccountId}, {Pin.Environment}, {Pin.ConfigurationVersion})
@@ -121,7 +121,7 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     private Task<int> SetControlAsync(string reference, string outcome, CancellationToken ct)
     {
         DateTimeOffset? captureAt = outcome == "Delayed" ? Now().AddSeconds(30) : null;
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_controls (provider_order_reference, outcome, capture_at)
             VALUES ({reference}, {outcome}, {captureAt})
             ON CONFLICT (provider_order_reference) DO UPDATE SET outcome = excluded.outcome, capture_at = excluded.capture_at
@@ -133,7 +133,7 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
 
     /// <summary>Records one full capture at the session amount. A repeat keeps the first capture.</summary>
     private Task<int> CaptureAsync(SessionRow session, DateTimeOffset capturedAt, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.development_gateway_payments (provider_payment_reference, provider_order_reference,
                 amount_paise, currency, state, captured_at)
             VALUES ({"dev_pay_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12))}, {session.ProviderOrderReference},
@@ -152,7 +152,7 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     private async Task<T> InGatewayAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.development_gateway', 'on', true),
                 set_config('app.gateway_account', {Pin.ProviderAccountId}, true),
                 set_config('app.gateway_environment', {Pin.Environment}, true),

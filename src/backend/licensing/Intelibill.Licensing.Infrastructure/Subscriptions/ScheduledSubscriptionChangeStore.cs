@@ -47,7 +47,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
     {
         // Header, then its shops, then the receipt that seals the accepted scope.
         var row = source.Term;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.scheduled_subscription_changes
                 (change_id, account_id, term_id, revision, kind, effective_at, recorded_at, policy_version, shop_count, shop_hash)
             VALUES ({change}, {row.AccountId}, {row.TermId}, {revision}, {CancellationReceipt.ScheduleKind}, {row.EndsAt}, {at},
@@ -61,7 +61,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
 
     // A shop is frozen only while it is in the term's cancellation scope, applied by the change and covered to its boundary.
     private Task<int> AppendShopsAsync(CancellationSource source, Guid change, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.scheduled_subscription_change_shops (account_id, change_id, shop_id, request_id, shop_name)
             SELECT {source.Term.AccountId}, {change}, a.shop_id, a.request_id, a.shop_name
             FROM unnest({source.Shops.Select(s => s.ShopId).ToArray()}::uuid[],
@@ -76,7 +76,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
         CancellationToken ct)
     {
         // The boundary, policy and frozen scope are copied from the scheduled change this revision directly follows.
-        var appended = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var appended = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.scheduled_subscription_changes (change_id, account_id, term_id, revision, kind, effective_at,
                 recorded_at, policy_version, shop_count, shop_hash, withdraws_change_id)
             SELECT {withdrawal.Change}, s.account_id, s.term_id, {withdrawal.Revision}, {CancellationReceipt.WithdrawKind},
@@ -98,7 +98,7 @@ internal sealed class ScheduledSubscriptionChangeStore(LicensingDbContext db, Su
     private async Task AppendReceiptAsync(VerifiedBillingDelegation proof, Guid account, Guid change, Guid operationKey,
         string payloadHash, string sourceHash, CancellationToken ct)
     {
-        var written = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var written = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_cancellation_receipts
                 (change_id, account_id, operation_key, actor_id, membership_revision, request_id, payload_hash, source_hash)
             SELECT {change}, {account}, {operationKey}, {proof.ActorId}, m.revision, {proof.RequestId}, {payloadHash}, {sourceHash}

@@ -117,7 +117,13 @@ test('merchant web: enrolment through Mailpit, sign-in and shop persistence on r
     // sees it only under that shop's scope.
     const customer = await request.post(`${merchant}/api/customers`, {
       headers: { Authorization: `Bearer ${scope.accessToken}` },
-      data: { name: 'LicensingStack Fixture Customer', phoneNumber: '9876543210', address: null, isActive: true },
+      data: {
+        name: 'LicensingStack Fixture Customer',
+        phoneNumber: '9876543210',
+        address: null,
+        isActive: true,
+        creditPolicyMode: 'NoCredit',
+      },
     });
     expect([200, 201]).toContain(customer.status());
     await writeFile(credentialsFile, JSON.stringify(credentials), { mode: 0o600 });

@@ -487,11 +487,12 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
     }
 
     [Theory]
-    [InlineData(0.29)]
-    [InlineData(1.10)]
-    [InlineData(2.30)]
-    public async Task LaterAcceptance_RecordsCanonicalPaiseExactly(decimal amount)
+    [InlineData(29)]
+    [InlineData(110)]
+    [InlineData(230)]
+    public async Task LaterAcceptance_RecordsCanonicalPaiseExactly(int paise)
     {
+        var amount = paise / 100m;
         var x=await SetupAsync();using var client=x.Client;var detail=await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{x.Receipt}"));var document=await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns",Shipment(detail,x.Supplier,x.Receipt,Guid.NewGuid().ToString())));var id=document.GetProperty("returnId").GetGuid();
         var accepted=await JsonAsync(await client.PostAsJsonAsync($"/api/supplier-returns/{id}/credit",new{operationKey=Guid.NewGuid().ToString(),expectedVersion=document.GetProperty("version").GetUInt32(),reason="Agreed paise credit",lines=new[]{new{returnLineId=document.GetProperty("lines")[0].GetProperty("returnLineId").GetGuid(),acceptedAmount=amount}}}));Assert.Equal(amount,accepted.GetProperty("lines")[0].GetProperty("acceptedAmount").GetDecimal());
         var after=await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{x.Receipt}"));Assert.Equal(1000-amount,after.GetProperty("netPayableAmount").GetDecimal());

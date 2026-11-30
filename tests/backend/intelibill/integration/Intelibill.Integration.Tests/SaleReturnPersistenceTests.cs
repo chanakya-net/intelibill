@@ -3,6 +3,9 @@ using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Intelibill.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Integration.Tests;
@@ -24,6 +27,46 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
     {
         _factory.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    [Fact]
+    public async Task PostedInRange_LoadsItemsAndSettlementsFromTheSameStatement()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var seeded = await SeedReturnAsync(db);
+        var saleReturn = await db.SaleReturns.SingleAsync(r => r.ShopId == seeded.ShopId);
+        var settlement = SaleReturnSettlement.Create(
+            seeded.ShopId,
+            saleReturn.Id,
+            1,
+            ReturnSettlementKind.ExternalRefund,
+            118m,
+            null,
+            null,
+            null);
+        db.Add(settlement);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var reads = new List<int>();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(_factory.MigratorConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .LogTo(
+                (id, _) => id == RelationalEventId.DataReaderClosing,
+                data => reads.Add(((DataReaderClosingEventData)data).ReadCount))
+            .Options;
+        await using var reader = new ApplicationDbContext(options);
+        var repository = new SaleReturnRepository(reader);
+        var day = new DateOnly(2026, 5, 4);
+        var result = Assert.Single(await repository.GetPostedInRangeAsync(seeded.ShopId, day, day));
+
+        Assert.Equal(seeded.SaleItemId, Assert.Single(result.Items).SaleItemId);
+        Assert.Equal(settlement.Id, Assert.Single(result.Settlements).Id);
+        Assert.Empty(reader.ChangeTracker.Entries());
+        // One row per child and the final unsuccessful Read.
+        Assert.Equal(3, Assert.Single(reads));
     }
 
     [Fact]

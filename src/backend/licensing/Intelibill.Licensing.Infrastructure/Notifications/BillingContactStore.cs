@@ -166,7 +166,7 @@ internal sealed partial class BillingContactStore(
             destinationHash,
             now);
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contacts (
                 id, account_id, merchant_user_id, destination_hash, protected_destination,
                 destination_hint, locale, approved_by_actor_id, approved_at, operation_key,
@@ -207,7 +207,7 @@ internal sealed partial class BillingContactStore(
     {
         var id = Guid.NewGuid();
         var ciphertext = protector.ProtectProof(accountId, contactId, id, token);
-        return db.Database.ExecuteSqlInterpolatedAsync($"""
+        return db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.notification_email_deliveries
                 (id, account_id, proof_contact_id, protected_proof, due_at, state, attempts, next_attempt_at)
             VALUES ({id}, {accountId}, {contactId}, {ciphertext}, {now}, 'Pending', 0, '-infinity')
@@ -256,7 +256,7 @@ internal sealed partial class BillingContactStore(
         int resultingRevision,
         DateTimeOffset recordedAt,
         CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contact_operations
                 (account_id, action, operation_key, contact_id, actor_id, payload_hash, resulting_revision, recorded_at)
             VALUES (
@@ -272,7 +272,7 @@ internal sealed partial class BillingContactStore(
         int revision,
         DateTimeOffset recordedAt,
         CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_notice_contact_events
                 (id, contact_id, account_id, event_kind, actor_id, revision, recorded_at)
             VALUES

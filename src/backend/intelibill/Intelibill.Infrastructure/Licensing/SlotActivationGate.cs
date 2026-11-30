@@ -21,7 +21,7 @@ internal static class SlotActivationGate
 
     internal static Task<int> RecordAsync(ApplicationDbContext db, Guid assignment, Guid shop, Guid account, Guid eventId,
         DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"""
+        db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_slot_activations (assignment_id, shop_id, account_id, event_id, activated_at)
             VALUES ({assignment}, {shop}, {account}, {eventId}, {at})
             ON CONFLICT (assignment_id) DO NOTHING

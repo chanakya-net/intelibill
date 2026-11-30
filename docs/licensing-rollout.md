@@ -259,6 +259,11 @@ LICENSING_STACK_PROJECT=intelibill-licensing-stack-local LICENSING_STACK_ARTIFAC
 bash scripts/dev/test-licensing-stack.sh --case cleanup   # same LICENSING_STACK_PROJECT
 ```
 
+The historical admin-recovery browser fixture builds the archived API with its own .NET 10 SDK pin and launches it on ASP.NET Core 10.
+Install .NET 10 alongside .NET 11 for that fixture. If the .NET 10 host is outside `PATH`, set `PREDECESSOR_DOTNET` to its absolute executable path.
+The fixture also needs the pre-baseline migration chain containing `20261115002745_ProtectAdminRecovery`.
+The consolidated licensing baseline omits that historical migration ID.
+
 ## Merchant billing delegation
 
 The merchant serves `GET /api/billing/accounts/{accountId}/access` under its

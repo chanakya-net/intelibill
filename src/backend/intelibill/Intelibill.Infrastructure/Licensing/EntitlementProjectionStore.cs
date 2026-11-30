@@ -283,7 +283,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
     {
         // These delivery transactions also bound their later inbox, evidence and outbox writes.
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true),
                 set_config('app.entitlement_account_id', {account.ToString("D")}, true)
             """, ct);
@@ -293,10 +293,10 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
     internal async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
             """, ct);
-        var count = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var count = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT (replay_id) DO NOTHING
             """, ct);
@@ -323,7 +323,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
     }
 
     private async Task<bool> ReserveInboxAsync(EntitlementSnapshotV1 snapshot, string digest, byte[] receipt, CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_snapshot_inbox (event_id, account_id, shop_id, digest, acknowledgement)
             VALUES ({snapshot.EventId}, {snapshot.AccountId}, {snapshot.ShopId}, {digest}, {receipt})
             ON CONFLICT (event_id) DO NOTHING

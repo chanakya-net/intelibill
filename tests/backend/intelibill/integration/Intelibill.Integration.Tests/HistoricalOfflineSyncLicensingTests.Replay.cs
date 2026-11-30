@@ -47,6 +47,45 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
     }
 
     [Fact]
+    public async Task TransactionFailure_StopsSyncAndOriginalEnvelopeCanBeReplayed()
+    {
+        var start = At("2027-01-20T12:00:00Z");
+        var end = start.AddHours(1);
+        using var host = CreateHost();
+        await host.InitializeAsync();
+        using var client = CreateClient(host);
+        var actor = await OpenHistoricalShopAsync(client, start, end);
+        var sale = await IssuedInvoiceAsync(client, actor, start, end, "valid");
+        _clock.Now = end.AddMinutes(5);
+        await using var db = Open(Migrator);
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION fail_offline_post() RETURNS trigger LANGUAGE plpgsql AS
+            $$ BEGIN RAISE serialization_failure; END; $$;
+            CREATE TRIGGER fail_offline_post BEFORE INSERT ON sales
+                FOR EACH ROW EXECUTE FUNCTION fail_offline_post();
+            """, Ct);
+        try
+        {
+            using var refused = await client.PostAsJsonAsync(
+                "/api/sales/offline-sync",
+                new { deviceId = Device, sales = new[] { sale } },
+                Ct);
+            await AssertProblemAsync(refused, HttpStatusCode.InternalServerError, "Internal.Unexpected");
+            var receipt = await db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == actor.Shop, Ct);
+            Assert.Null(receipt.SaleId);
+            Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION fail_offline_post() CASCADE", Ct);
+        }
+
+        Assert.Equal("created", (await SyncAsync(client, sale)).GetProperty("status").GetString());
+        Assert.Equal("duplicate", (await SyncAsync(client, sale)).GetProperty("status").GetString());
+        Assert.Equal(1, await db.Sales.CountAsync(x => x.ShopId == actor.Shop, Ct));
+    }
+
+    [Fact]
     public async Task Concurrent_reconnects_keep_one_original_sale_and_receipt()
     {
         var start = At("2027-01-20T12:00:00Z");

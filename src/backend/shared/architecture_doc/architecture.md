@@ -1,6 +1,6 @@
 # Shared Backend Libraries — Architecture
 
-Scope: `src/backend/shared/` only. The consumers are described in their own documents:
+Scope: `src/backend/shared/` only. The three libraries target `net11.0`. The consumers are described in their own documents:
 [merchant backend](../../intelibill/architecture_doc/architecture.md) and
 [licensing service](../../licensing/architecture_doc/architecture.md).
 
@@ -72,7 +72,7 @@ rendering cannot leak them (`OpaqueTokenV1` returns its type name; several billi
 | `Logging/` | `ISafeDiagnosticWriter` / `SafeDiagnosticWriter`, `SafeDiagnosticContext` | Record a request failure from allowlisted facts only. |
 | `PublicErrors/` | `ISafeErrorFactory` / `SafeErrorFactory`, `PublicError`, `PublicFieldError`, `SafeTraceId` | Map an exception to the public error; resolve a log-safe trace id. |
 | `Middleware/` | `ExceptionHandlingMiddleware`, `CallerDisconnect` | Catch unhandled exceptions and answer with the problem envelope. |
-| `Observability/` | `SafeSpanProcessor` | Strip exception text from spans before export. |
+| `Observability/` | `SafeSpanProcessor` | Strip SQL text and exception details from spans before export. |
 | `Http/` | `PrivateIntegrationRequest` | Strict reader for internal service-to-service POSTs. |
 | `Persistence/` | `DatabaseLockOptions`, `LockWait`, `DatabaseLockTimeouts` | PostgreSQL `lock_timeout` budgets. |
 | `Delivery/` | `LeasedHttpOutbox`, `LeasedHttpMessage`, `ILeasedHttpDestination`, `LeasedHttpDeliveryPump`, `LeasedHttpDeliveryWorker`, `LeasedHttpOutboxSchema` | Leased outbox for entitlement messages between the services. |
@@ -95,9 +95,13 @@ rendering cannot leak them (`OpaqueTokenV1` returns its type name; several billi
 | FluentValidation `ValidationException` | 400 | `Validation.Failed` (with field errors) |
 | `BadHttpRequestException` | its own status | `Request.Invalid` |
 | `ArgumentException` | 400 | `Request.Invalid` |
-| `DbUpdateConcurrencyException` | 409 | `Concurrency.Conflict` |
+| Stale-row `DbUpdateConcurrencyException` | 409 | `Concurrency.Conflict` |
 | `UnauthorizedAccessException` | 401 | `Auth.Unauthorized` |
 | anything else | 500 | `Internal.Unexpected` |
+
+Npgsql 11 can wrap a serialization failure (`40001`) or deadlock (`40P01`) in an EF concurrency exception.
+The shared classifier inspects the underlying SQLSTATE so feature handlers retain their retry or error policy.
+Unhandled transaction failures use the generic 500 response.
 
 Status 500 and above is logged through `ISafeDiagnosticWriter.Unexpected` (Error), everything else
 through `Rejected` (Warning).
@@ -153,7 +157,7 @@ Logging and diagnostics:
 - `SafeTraceId` uses the W3C trace id, else the request identifier only if it matches
   `^[A-Za-z0-9:._-]{1,64}$`, else a generated id, so a caller cannot inject text into a log line.
 - `SafeSpanProcessor` clears an error span's status description and the `exception.message` /
-  `exception.stacktrace` tags; error status is kept.
+  `exception.stacktrace` tags. It also removes SQL text and bound query parameters before export. The error status is kept.
 
 Public errors:
 

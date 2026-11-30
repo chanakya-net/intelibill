@@ -8,7 +8,7 @@ cd "$root"
 artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-device-sessions.XXXXXX")"
 project="intelibill-device-sessions-${artifacts##*.}"
 image="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]')-migrate:local"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261114221354_AddProviderAuditInspection
 migration=20261114225609_AddAdminSessionRevocationAudit
 api_pid= web_pid= writer_pid= down_pid=

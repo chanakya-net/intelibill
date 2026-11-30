@@ -53,14 +53,14 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         SELECT set_config('app.trial_extension_admin_id', {adminId.ToString("D")}, true),
             set_config('app.billing_account_id', {account.ToString("D")}, true)
         """, ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 
-    public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         SELECT pg_advisory_xact_lock(hashtextextended({'t' + shop.ToString("D")}, 0))
         """, ct);
 
@@ -116,13 +116,13 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
     public async Task SaveAsync(TrialExtensionReceipt receipt, DateTimeOffset previousEnd, DateTimeOffset newEnd, CancellationToken ct)
     {
         var item = receipt.Result;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.trial_extensions (extension_id, account_id, shop_id, term_id, revision,
                 previous_ends_at, ends_at, recorded_at, policy_version)
             VALUES ({item.ExtensionId}, {item.AccountId}, {item.ShopId}, {item.TermId}, {item.ExtendedVersion},
                 {previousEnd}, {newEnd}, {item.RecordedAt}, {item.PolicyVersion})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.trial_extension_receipts (extension_id, account_id, shop_id, operation_key, admin_id,
                 session_id, shop_name, reason, review_reference, payload_digest, source_hash, expected_version, account_trial_cap_reached)
             VALUES ({item.ExtensionId}, {item.AccountId}, {item.ShopId}, {item.OperationKey}, {receipt.AdminId}, {receipt.SessionId},

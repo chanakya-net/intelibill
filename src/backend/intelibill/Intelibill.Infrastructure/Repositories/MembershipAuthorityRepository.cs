@@ -141,7 +141,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
             await unitOfWork.CommitTransactionAsync(ct);
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException ex) when (unitOfWork.IsConcurrencyConflict(ex))
         {
             await unitOfWork.RollbackTransactionAsync(ct);
             return false;

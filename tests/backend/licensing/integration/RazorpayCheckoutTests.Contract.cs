@@ -153,7 +153,7 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
         {
             using var response = await Payer.Client.PostAsJsonAsync(VerifyPath(Quote, attempt), new { launcherOutcome = outcome, launcherProof = proof });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-            return System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+            return System.Text.Json.JsonElement.Parse(await response.Content.ReadAsStringAsync());
         }
 
         public ValueTask DisposeAsync() => Fixture.DisposeAsync();

@@ -161,7 +161,7 @@ public sealed class EntitlementMerchantEvents
     private async Task<bool> SaveObservationAsync(OfflineDeviceObservationV1 seen, CancellationToken ct)
     {
         var permit = seen.Permit;
-        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+        return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.offline_device_observations (event_id, account_id, shop_id, affiliation_request_id, device_ref,
                 observation, observed_at, permit_id, not_before, valid_until, permit_limit, account_revision, shop_revision,
                 authority_verified_at)
@@ -218,7 +218,7 @@ public sealed class EntitlementMerchantEvents
                     AND (convert_from(m.payload,'UTF8')::jsonb->'shop'->>'replacementExceptionGeneration')::bigint={ack.ActivatedExceptionGeneration}::bigint))) AS "Value"
             """).SingleAsync(ct);
         if (!matches) return false;
-        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+        return await db.Database.ExecuteSqlAsync($"""
             UPDATE public.entitlement_outbox SET status = {ack.Outcome},
                 lease_token = NULL, lease_expires_at = NULL, last_failure = NULL
             WHERE event_id = {ack.EventId} AND account_id = {ack.AccountId}
@@ -237,7 +237,7 @@ public sealed class EntitlementMerchantEvents
     internal static async Task EnterAccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)
             """, ct);
         await BillingAccountLock.TakeAsync(db, account, ct);
@@ -246,10 +246,10 @@ public sealed class EntitlementMerchantEvents
     private async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
             """, ct);
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT (replay_id) DO NOTHING
             """, ct);
@@ -258,7 +258,7 @@ public sealed class EntitlementMerchantEvents
 
     private async Task<bool> SaveInboxAsync(Guid id, string kind, Guid account, byte[] body, VerifiedServiceAssertion proof,
         CancellationToken ct) =>
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_merchant_inbox (event_id, kind, account_id, digest, payload, assertion, public_key)
             VALUES ({id}, {kind}, {account}, {proof.Digest}, {body}, {proof.Assertion}, {proof.PublicKey})
             ON CONFLICT (event_id, kind) DO NOTHING

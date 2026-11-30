@@ -106,7 +106,7 @@ public sealed partial class AccessAttentionTests
             });
         var resetBody = await resetResponse.Content.ReadAsStringAsync();
         Assert.True(resetResponse.StatusCode == HttpStatusCode.Created, resetBody);
-        var resetJson = JsonDocument.Parse(resetBody).RootElement;
+        var resetJson = JsonElement.Parse(resetBody);
         var openRecoveryId = resetJson.GetProperty("recoveryId").GetGuid();
         var resetToken = resetJson.GetProperty("resetToken").GetString()!;
         var resetExpiresAt = resetJson.GetProperty("expiresAt").GetDateTimeOffset();

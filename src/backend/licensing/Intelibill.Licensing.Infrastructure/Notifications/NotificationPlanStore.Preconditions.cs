@@ -142,7 +142,7 @@ internal sealed partial class NotificationPlanStore
         var active = new Dictionary<Guid, int>();
         foreach (var userId in userIds)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"SELECT set_config('app.billing_actor_id', {userId.ToString("D")}, true)",
                 ct);
             var rows = await db.Database.SqlQuery<MemberLockRow>($"""
@@ -160,7 +160,7 @@ internal sealed partial class NotificationPlanStore
 
         if (userIds.Length > 0)
         {
-            await db.Database.ExecuteSqlInterpolatedAsync(
+            await db.Database.ExecuteSqlAsync(
                 $"SELECT set_config('app.billing_actor_id', {string.Empty}, true)",
                 ct);
         }

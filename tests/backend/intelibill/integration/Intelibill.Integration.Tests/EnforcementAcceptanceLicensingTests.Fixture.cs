@@ -158,7 +158,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
     {
         Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync(Ct)}");
         var text = await response.Content.ReadAsStringAsync(Ct);
-        return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement.Clone();
+        return string.IsNullOrWhiteSpace(text) ? default : JsonElement.Parse(text);
     }
 
     private static async Task<Observed> ObserveAsync(HttpResponseMessage response)

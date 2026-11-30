@@ -156,6 +156,7 @@ route	DELETE api/shops/{shopId:guid}/invitations/{invitationId:guid}	MemberRemov
 route	DELETE api/suppliers/{supplierId:guid}	SourceCorrection	M09	protected/request
 route	DELETE api/users/me/sessions/{sessionId:guid}	Authentication	M01	protected/request
 route	GET /openapi/{documentName}.json	InternalService	internal	protected/request
+route	GET /scalar/favicon.svg	InternalService	internal	anonymous/request
 route	GET /scalar/scalar.aspnetcore.js	InternalService	internal	anonymous/request
 route	GET /scalar/scalar.js	InternalService	internal	anonymous/request
 route	GET /scalar/{documentName?}	InternalService	internal	protected/request

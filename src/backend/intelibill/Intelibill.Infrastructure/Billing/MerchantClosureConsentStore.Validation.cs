@@ -82,7 +82,7 @@ internal sealed partial class MerchantClosureConsentStore
         {
             var (target, consent) = entry;
             await SetShopAsync(target.ShopId, ct);
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.current_user_id', {consent.ActorId.ToString("D")}, true)
                 """, ct);
             var lease = await fence.EnterAsync(target.ShopId, LicenceAction.History, ct);
@@ -115,14 +115,14 @@ internal sealed partial class MerchantClosureConsentStore
     }
 
     private Task<int> SetShopAsync(Guid shop, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true)", ct);
+        db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true)", ct);
 
     private async Task<bool> ConsumeValidationAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
             """, ct);
-        return await db.Database.ExecuteSqlInterpolatedAsync($"""
+        return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT DO NOTHING
             """, ct) == 1;

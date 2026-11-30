@@ -1,6 +1,6 @@
 # InteliBill Licensing API
 
-Build the licensing solution from the repository root with
+From the repository root, use the .NET 11 SDK to run
 `dotnet build src/backend/licensing/Intelibill.Licensing.slnx -warnaserror`.
 The root `Intelibill.slnx` builds merchant and licensing projects together.
 

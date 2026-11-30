@@ -51,16 +51,24 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
         DateOnly endDate,
         CancellationToken cancellationToken = default)
     {
-        return await DbSet
-            .AsNoTracking()
-            .AsSplitQuery()
-            .Include(r => r.Items)
-            .Include(r => r.Settlements)
-            .Where(r => r.ShopId == shopId
-                && ((r.BusinessDate >= startDate && r.BusinessDate <= endDate)
-                    || (r.VoidedBusinessDate >= startDate && r.VoidedBusinessDate <= endDate)))
-            .OrderBy(r => r.ProcessedAt)
+        // The two branches load items and settlements side by side in one PostgreSQL snapshot.
+        // Each row carries at most one child, so result size grows with their sum.
+        var branches = _context.Database.SqlQuery<bool>($"""SELECT * FROM (VALUES (true), (false)) AS branches("Value")""");
+        var rows = await (
+            from posted in DbSet
+            where posted.ShopId == shopId
+                && ((posted.BusinessDate >= startDate && posted.BusinessDate <= endDate)
+                    || (posted.VoidedBusinessDate >= startDate && posted.VoidedBusinessDate <= endDate))
+            from loadItems in branches
+            from item in posted.Items.Where(_ => loadItems).DefaultIfEmpty()
+            from settlement in posted.Settlements.Where(_ => !loadItems).DefaultIfEmpty()
+            orderby posted.ProcessedAt, posted.Id
+            select new { Return = posted, Item = item, Settlement = settlement })
+            .AsNoTrackingWithIdentityResolution()
             .ToListAsync(cancellationToken);
+
+        // EF's standalone identity map attaches both children to their return without tracking report data on the caller's context.
+        return rows.Select(row => row.Return).DistinctBy(posted => posted.Id).ToList();
     }
 
     public async Task<IReadOnlyList<SaleReturn>> GetBySaleAsync(Guid shopId, Guid saleId, CancellationToken cancellationToken = default) =>

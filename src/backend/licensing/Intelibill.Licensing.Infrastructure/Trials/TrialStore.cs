@@ -32,7 +32,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
                 affiliation = await UseShopAsync(consent.ShopId, ct);
             }
 
-            await db.Database.ExecuteSqlInterpolatedAsync($"""
+            await db.Database.ExecuteSqlAsync($"""
                 SELECT pg_advisory_xact_lock(hashtextextended({'t' + consent.ShopId.ToString("D")}, 0))
                 """, ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt || !await ConsumeAsync(consent, proof, ct))
@@ -55,7 +55,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
     public async Task<TrialAffiliation?> UseShopAsync(Guid shop, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)
             """, ct);
         return await db.Database.SqlQuery<TrialAffiliation>($"""
@@ -67,16 +67,16 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
             """).SingleOrDefaultAsync(ct);
     }
 
-    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
+    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
         SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)
         """, ct);
 
     private async Task<bool> ConsumeAsync(ShopTrialConsentV1 consent, TrialDeliveryProof proof, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.trial_delivery_id', {proof.ReplayId.ToString("D")}, true)
             """, ct);
-        var inserted = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_trial_delivery_uses (replay_id, event_id, shop_id, digest, expires_at)
             VALUES ({proof.ReplayId}, {consent.EventId}, {consent.ShopId}, {proof.Digest}, {proof.ExpiresAt})
             ON CONFLICT (replay_id) DO NOTHING
@@ -113,7 +113,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
     public async Task SaveAsync(ShopTrialConsentV1 consent, TrialDeliveryProof proof, ShopTrialDeliveryResultV1 result,
         TrialAffiliation? affiliation, TrialHistory? history, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_trial_inbox
                 (event_id, shop_id, actor_id, operation_key, account_id, term_id, replay_id, digest, status, reason)
             VALUES ({consent.EventId}, {consent.ShopId}, {consent.ActorId}, {consent.Acceptance.OperationKey},
@@ -128,11 +128,11 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
     private async Task InsertTrialAsync(TrialHistory trial, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({trial.TermId}, {trial.AccountId}, 'Independent', 1, {trial.StartsAt}, {trial.EndsAt})
             """, ct);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.trial_history
                 (shop_id, account_id, term_id, event_id, operation_key, actor_id, membership_id, authority_version,
                 policy_id, policy_revision, terms_version, member_cap, account_trial_cap, active_members,

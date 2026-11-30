@@ -88,7 +88,7 @@ public sealed partial class ShopAccountClosureTests
     private static async Task SeedIntakeReceiptsAsync(EntitlementDeliveryFixture fixture, Merchant owner, DateTimeOffset now)
     {
         await using var context = MerchantDb(fixture.Hosts.Database);
-        await context.Database.ExecuteSqlInterpolatedAsync($$"""
+        await context.Database.ExecuteSqlAsync($$"""
             INSERT INTO public.operation_receipts
                 (id, shop_id, operation_type, operation_key, request_hash, hash_version, actor_user_id, target_id,
                  status, response_version, response_body, created_at, completed_at)

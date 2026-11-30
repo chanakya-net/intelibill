@@ -161,7 +161,7 @@ public sealed class AccessAttentionBrowserTests(LicensingPostgreSqlFixture datab
             });
         var resetBody = await reset.Content.ReadAsStringAsync();
         Assert.True(reset.StatusCode == HttpStatusCode.Created, resetBody);
-        return JsonDocument.Parse(resetBody).RootElement.GetProperty("recoveryId").GetGuid();
+        return JsonElement.Parse(resetBody).GetProperty("recoveryId").GetGuid();
     }
 
     private static async Task WriteCredentialsAsync(SubscriptionRenewalFixture f, Seeded seeded, string scratch, CancellationToken ct)

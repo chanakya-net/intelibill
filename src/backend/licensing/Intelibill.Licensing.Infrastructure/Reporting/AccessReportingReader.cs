@@ -12,7 +12,7 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
 {
     public async Task<bool> AccountExistsAsync(Guid account, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             SELECT set_config('app.restriction_account_id', {account.ToString("D")}, true)
             """, ct);
         return await db.Database.SqlQuery<bool>($"""

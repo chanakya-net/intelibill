@@ -225,7 +225,7 @@ public sealed partial class AccessAttentionTests(LicensingPostgreSqlFixture data
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {body}");
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        return JsonDocument.Parse(body).RootElement.Clone();
+        return JsonElement.Parse(body);
     }
 
     internal static JsonElement[] Items(JsonElement response, string kind) =>

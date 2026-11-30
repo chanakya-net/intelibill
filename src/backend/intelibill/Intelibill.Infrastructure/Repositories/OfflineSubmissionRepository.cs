@@ -69,7 +69,7 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
     public async Task<OfflineSubmission> RecordAsync(OfflineSubmission candidate, CancellationToken cancellationToken)
     {
         // Runs in whatever transaction is open (or autocommits): an identical resend keeps the first row.
-        await Context.Database.ExecuteSqlInterpolatedAsync(
+        await Context.Database.ExecuteSqlAsync(
             $"""
             WITH receipt AS (SELECT CAST({candidate.PayloadJson} AS jsonb) AS payload),
             matched AS (

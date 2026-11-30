@@ -149,6 +149,41 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     }
 
     [Fact]
+    public async Task SerializationFailure_AllowsSameKeyToRetryAndReplayOnce()
+    {
+        var seed = await SeedAsync();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION test_reject_cancellation() RETURNS trigger LANGUAGE plpgsql AS
+            $$ BEGIN RAISE serialization_failure; END; $$;
+            CREATE TRIGGER test_reject_cancellation BEFORE INSERT ON sale_cancellations
+                FOR EACH ROW EXECUTE FUNCTION test_reject_cancellation();
+            """);
+        try
+        {
+            var response = await CancelAsync(seed);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Contains("SaleCancellation.Busy", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            Assert.Empty(await db.OperationReceipts.ToListAsync());
+            Assert.Empty(await db.Set<SaleCancellation>().ToListAsync());
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP FUNCTION test_reject_cancellation() CASCADE");
+        }
+
+        var retried = await CancelAsync(seed);
+        var replayed = await CancelAsync(seed);
+        Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, replayed.StatusCode);
+        Assert.Equal(await retried.Content.ReadAsStringAsync(), await replayed.Content.ReadAsStringAsync());
+        Assert.Single(await db.OperationReceipts.ToListAsync());
+        Assert.Single(await db.Set<SaleCancellation>().ToListAsync());
+    }
+
+    [Fact]
     public async Task ConcurrentBatchCount_CancellationRollsBackAllPendingEffects()
     {
         var s = await SeedAsync(80m);

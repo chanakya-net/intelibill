@@ -10,8 +10,8 @@ public sealed partial class DevicePermitObservationTests
     [Fact]
     public async Task ObservationCarriesOnlyAllowListedFieldsAndAnOpaqueDeviceReference()
     {
-        var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
-            "tests/contracts/licensing/offline-device-observation-v1.json"))).RootElement;
+        var contract = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
+            "tests/contracts/licensing/offline-device-observation-v1.json")));
         Assert.Equal(OfflineDeviceObservationsV1.Path, contract.GetProperty("path").GetString());
         Assert.Equal(OfflineDeviceObservationsV1.Kind, contract.GetProperty("messageKind").GetString());
         var vector = contract.GetProperty("deviceRef");
@@ -68,7 +68,7 @@ public sealed partial class DevicePermitObservationTests
 
     private static void AssertAllowListed(JsonElement contract, string payload, Run run, Permit permit)
     {
-        var body = JsonDocument.Parse(payload).RootElement;
+        var body = JsonElement.Parse(payload);
         Assert.Equal(Names(contract.GetProperty("fields")), body.EnumerateObject().Select(member => member.Name));
         if (body.GetProperty("permit").ValueKind == JsonValueKind.Object)
             Assert.Equal(Names(contract.GetProperty("permitFields")),

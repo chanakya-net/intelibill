@@ -186,7 +186,7 @@ public sealed partial class CancellationWithdrawalTests
     {
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == status, $"{(int)response.StatusCode}: {body}");
-        Assert.Equal(code, JsonDocument.Parse(body).RootElement.GetProperty("code").GetString());
+        Assert.Equal(code, JsonElement.Parse(body).GetProperty("code").GetString());
     }
 
     private static async Task<string> EvidenceCountsAsync(EntitlementDeliveryFixture fixture) => string.Join(',',

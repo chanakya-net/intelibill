@@ -94,7 +94,7 @@ internal sealed class ShopAffiliationConsentStore(ApplicationDbContext db, IMemb
             (kind == "Granted" ? grant is not null : grant is null || !grant.Matches(owner) || !grant.Covers(request, now)))
             return ShopAffiliationConsentErrors.ConsentInvalid;
 
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_consent_events
                 (id, shop_id, account_id, request_id, actor_id, membership_id, authority_version, operation_key,
                  kind, recorded_at, term_id, shop_name, owner_name, request_expires_at)

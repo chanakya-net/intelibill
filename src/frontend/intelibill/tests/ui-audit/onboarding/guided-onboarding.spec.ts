@@ -10,27 +10,44 @@ async function openSetup(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Shop setup', exact: true })).toBeVisible();
 }
 
-async function choose(page: Page, control: string, option: string | RegExp): Promise<void> {
-  await page.locator(control).click();
-  await page.getByRole('option', { name: option }).click();
+// Keep the real server response before the UI reloads or opens the issued document.
+async function postAndRead<T>(page: Page, path: string, submit: () => Promise<void>): Promise<T> {
+  const pattern = `**${path}`;
+  let body: T | undefined;
+  await page.route(pattern, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const upstream = await route.fetch({ maxRedirects: 0 });
+    body = await upstream.json() as T;
+    await route.fulfill({ response: upstream });
+  });
+  try {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().method() === 'POST'),
+      submit(),
+    ]);
+    expect(response.ok()).toBeTruthy();
+    if (body === undefined) throw new Error(`No JSON response captured for POST ${path}`);
+    return body;
+  } finally {
+    await page.unroute(pattern);
+  }
 }
 
 async function createShop(page: Page, name: string): Promise<string> {
+  await expect(page.locator('form:not([inert])').filter({ has: page.locator('#shop-name') })).toBeVisible();
   await page.locator('#shop-name').fill(name);
   await page.locator('#shop-address').fill('42 MG Road');
   await page.locator('#shop-city').fill('Bengaluru');
   await page.locator('#shop-state').fill('Karnataka');
   await page.locator('#shop-pincode').fill('560001');
-  await choose(page, '#create-shop-state-code', /Karnataka/);
-  await choose(page, '#create-shop-regime', /Not registered under GST/i);
+  await page.locator('#create-shop-state-code').selectOption('29');
+  await page.locator('#create-shop-regime').selectOption('Unregistered');
   await page.locator('#create-shop-series').fill('R');
-  const created = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === '/api/shops' && response.request().method() === 'POST',
+  const scope = await postAndRead<{ activeShopId: string }>(
+    page,
+    '/api/shops',
+    () => page.getByRole('button', { name: 'Create Shop', exact: true }).click(),
   );
-  await page.getByRole('button', { name: 'Create Shop', exact: true }).click();
-  const response = await created;
-  expect(response.ok()).toBeTruthy();
-  const scope = await response.json() as { activeShopId: string };
   await expect(page).toHaveURL(/\/shops\/setup$/);
   await expect(page.getByRole('heading', { name: 'Shop setup', exact: true })).toBeVisible();
   return scope.activeShopId;
@@ -38,16 +55,19 @@ async function createShop(page: Page, name: string): Promise<string> {
 
 async function receiveOpeningStock(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Receive stock' }).click();
-  await page.locator('p-autocomplete[formcontrolname="itemName"] input').fill(product);
+  await page.locator('#batch-item-name').fill(product);
+  const lookup = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/items/details');
   await page.locator('app-inventory-barcode-field input').fill('821000110014');
-  await page.locator('p-inputnumber[formcontrolname="quantity"] input').fill('2.5');
+  await page.locator('#batch-quantity').fill('2.5');
   await page.locator('input[formcontrolname="uom"]').fill('kg');
   await page.locator('button.optional-details-toggle').click();
   await page.locator('input[formcontrolname="batchNumber"]').fill('onboarding-lot');
-  await page.locator('p-inputnumber[formcontrolname="totalPurchaseCost"] input').fill('25');
-  await page.locator('p-inputnumber[formcontrolname="mrp"] input').fill('20');
-  await page.locator('p-inputnumber[formcontrolname="salesPrice"] input').fill('20');
-  await choose(page, '[data-testid="purchase-tax-mode"] [role="combobox"]', 'inventory.withoutTax');
+  await page.locator('#batch-purchase-cost').fill('25');
+  await page.locator('#batch-mrp').fill('20');
+  await page.locator('#batch-sales-price').fill('20');
+  await page.getByTestId('purchase-tax-mode').selectOption({ label: 'Without Tax' });
+  await lookup;
+  await expect(page.locator('.barcode-loading-overlay')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add Row', exact: true }).click();
   const saved = page.waitForResponse((response) =>
     new URL(response.url()).pathname === '/api/inventory/inbound/batch' && response.request().method() === 'POST',
@@ -90,11 +110,11 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     await expect(page.getByRole('heading', { name: 'Ready to start billing' })).toBeVisible();
     await page.getByRole('button', { name: 'Continue later' }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await page.getByRole('button', { name: /Merchant/ }).click();
+    await page.getByRole('button', { name: 'Open profile menu' }).click();
     await page.getByText('Logout', { exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.locator('input[formcontrolname="identifier"]').fill(email);
-    await page.locator('p-password[formcontrolname="password"] input').fill(password);
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
     await page.locator('form button[type="submit"]').click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await openSetup(page);
@@ -138,13 +158,11 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     await expect(page.getByRole('heading', { name: 'Cart (1)' })).toBeVisible();
     await page.getByRole('spinbutton', { name: 'Paid Amount' }).fill('20');
     await expect(page.getByText('Gross trading profit', { exact: true })).toBeVisible();
-    const posted = page.waitForResponse((response) =>
-      new URL(response.url()).pathname === '/api/sales' && response.request().method() === 'POST',
+    const sale = await postAndRead<{ invoiceNumber: string; document: { version: number } }>(
+      page,
+      '/api/sales',
+      () => page.getByRole('button', { name: /Record Sale$/ }).click(),
     );
-    await page.getByRole('button', { name: /Record Sale$/ }).click();
-    const response = await posted;
-    expect(response.ok()).toBeTruthy();
-    const sale = await response.json() as { invoiceNumber: string; document: { version: number } };
     expect(sale.invoiceNumber).toMatch(/^R\/\d{4}\/000001$/);
     expect(sale.document.version).toBe(2);
     const confirmation = page.getByRole('dialog');
@@ -172,7 +190,7 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
 
   await test.step('Create a second shop and resume its service-only setup without leaking the first', async () => {
     await page.getByRole('dialog').getByRole('button', { name: /Done$/ }).click();
-    await page.getByRole('button', { name: /Merchant/ }).click();
+    await page.getByRole('button', { name: 'Open profile menu' }).click();
     await page.getByText('Add Shop', { exact: true }).click();
     const second = await createShop(page, 'Onboarding Services');
     await page.getByRole('link', { name: 'Services', exact: true }).click();

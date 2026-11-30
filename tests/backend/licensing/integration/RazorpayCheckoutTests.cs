@@ -256,7 +256,7 @@ public sealed partial class RazorpayCheckoutTests(LicensingPostgreSqlFixture dat
             using var response = await Payer.Client.PostAsJsonAsync(VerifyPath(Quote, attempt),
                 new { launcherOutcome = outcome, launcherProof = proof });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-            return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+            return JsonElement.Parse(await response.Content.ReadAsStringAsync());
         }
 
         public ValueTask DisposeAsync() => Fixture.DisposeAsync();

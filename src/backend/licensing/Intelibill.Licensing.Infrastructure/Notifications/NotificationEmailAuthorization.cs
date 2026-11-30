@@ -137,7 +137,7 @@ internal sealed class NotificationEmailAuthorization(
     {
         if (job.RecipientUserId is not { } user)
             return false;
-        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT set_config('app.billing_actor_id',{user.ToString("D")},true)", ct);
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_actor_id',{user.ToString("D")},true)", ct);
         var rows = await db.Database.SqlQuery<Guid>($"""
             SELECT merchant_user_id AS "Value" FROM public.billing_account_members
             WHERE account_id = {job.AccountId} AND merchant_user_id = {user} AND role IN (1,2) AND status = 1 FOR SHARE

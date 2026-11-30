@@ -7,8 +7,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class AccessStatusTests
 {
-    private static readonly Lazy<JsonElement> TimeV1 = new(() => JsonDocument.Parse(File.ReadAllText(
-        Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/time-v1.json"))).RootElement.Clone());
+    private static readonly Lazy<JsonElement> TimeV1 = new(() => JsonElement.Parse(File.ReadAllText(
+        Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/time-v1.json"))));
 
     [Fact]
     public void AccessAndRenewalMatchTimeV1AtEveryBoundary()
@@ -49,8 +49,8 @@ public sealed partial class AccessStatusTests
     [Fact]
     public void StatusContractMatchesTheSharedVersionedShapes()
     {
-        var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
-            "tests/contracts/licensing/subscription-status-v1.json"))).RootElement;
+        var contract = JsonElement.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root,
+            "tests/contracts/licensing/subscription-status-v1.json")));
         var actions = contract.GetProperty("actions");
         var shop = Guid.NewGuid();
         var account = Guid.NewGuid();

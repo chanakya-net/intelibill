@@ -13,7 +13,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
     private readonly ApplicationDbContext _context = context;
 
     public Task<Item?> LockForEditAsync(Guid shopId, Guid itemId, CancellationToken cancellationToken) =>
-        _context.LockTrackedAsync(DbSet.FromSqlInterpolated(
+        _context.LockTrackedAsync(DbSet.FromSql(
             $"SELECT * FROM items WHERE shop_id = {shopId} AND id = {itemId} FOR UPDATE"), itemId, cancellationToken);
 
     public async Task<Item?> GetByBarcodeAsync(Guid shopId, string barcode, CancellationToken cancellationToken = default) =>

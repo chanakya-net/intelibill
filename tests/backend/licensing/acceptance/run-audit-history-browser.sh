@@ -7,7 +7,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
 cd "$root"
 artifacts="$(mktemp -d "${TMPDIR:-/tmp}/intelibill-audit-history.XXXXXX")"
 project="intelibill-audit-history-${artifacts##*.}"
-api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net10.0/Intelibill.Licensing.Api.dll"
+api_dll="$root/src/backend/licensing/Intelibill.Licensing.Api/bin/Debug/net11.0/Intelibill.Licensing.Api.dll"
 predecessor=20261114202808_AddAdminRefreshCredentials
 api_pid= web_pid=
 

@@ -22,7 +22,7 @@ internal sealed class LicenseHistoryReviewObservationRepository(ApplicationDbCon
             return true;
         }
 
-        var inserted = await context.Database.ExecuteSqlInterpolatedAsync(
+        var inserted = await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO public.license_history_review_observations
                 (id, shop_id, case_id, offline_submission_id, observed_at, reason_code, subreason,

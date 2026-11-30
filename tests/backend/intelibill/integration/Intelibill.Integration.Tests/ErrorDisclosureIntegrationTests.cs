@@ -96,7 +96,7 @@ public sealed class ErrorDisclosureIntegrationTests : IAsyncLifetime, IDisposabl
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var records = body.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => JsonDocument.Parse(line).RootElement)
+            .Select(line => JsonElement.Parse(line))
             .ToArray();
         Assert.Collection(
             records,

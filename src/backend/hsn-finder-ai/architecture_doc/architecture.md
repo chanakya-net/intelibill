@@ -1,6 +1,6 @@
 # HSN Finder AI Architecture
 
-HSN Finder AI is a single-project ASP.NET Core API (`Sankra.HsnFinder.Api/HsnFinder.Api.csproj`, namespace `HsnFinder.Api`). It exposes one endpoint that turns a product name into GST HSN code(s) and tax-rate scenarios by asking an AI model through an OpenAI-compatible endpoint (OpenAI by default). It has no database and no dependency on other projects in the repository. A `Dockerfile` in the project folder builds its image, and the local Docker stack runs it as `hsn-finder`; there is no deployment workflow. For setup and commands see [../README.md](../README.md).
+HSN Finder AI is a single-project ASP.NET Core 11 API (`Sankra.HsnFinder.Api/HsnFinder.Api.csproj`, namespace `HsnFinder.Api`). It exposes one endpoint that turns a product name into GST HSN code(s) and tax-rate scenarios by asking an AI model through an OpenAI-compatible endpoint (OpenAI by default). It has no database and no dependency on other projects in the repository. A `Dockerfile` in the project folder builds its image, and the local Docker stack runs it as `hsn-finder`; there is no deployment workflow. For setup and commands see [../README.md](../README.md).
 
 ## Components
 
@@ -54,7 +54,7 @@ In `docker-compose.yml` (profile `full`) the `hsn-finder` service publishes `127
 
 - One shared key, `ApiKey:Key`, compared to the `X-Api-Key` header with a length check plus `CryptographicOperations.FixedTimeEquals`. There are no users, roles or JWTs.
 - A request without the header is rejected, so an unset `ApiKey:Key` rejects every request to the endpoint.
-- `/openapi` and `/scalar` are exempt, and both are mapped in every environment.
+- The OpenAPI 3.2 document at `/openapi/v1.json` and the Scalar UI at `/scalar/v1` are public in every environment.
 - Rate limiting is a fixed window partitioned by the `X-Api-Key` header value with no queueing. Because there is a single valid key, the limit is effectively shared by all callers. Cache hits count against the limit.
 
 ## Error handling

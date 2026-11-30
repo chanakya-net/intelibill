@@ -27,8 +27,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     private static readonly Lazy<Task> SharedMerchantTemplate = new(() => PrepareMerchantTemplateAsync(SharedContainer));
     private static readonly ConcurrentQueue<int> FreeSlots = new(Enumerable.Range(0, IntegrationParallelism.Degree));
 
-    private static PostgreSqlContainer BuildContainer() => new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
+    private static PostgreSqlContainer BuildContainer() => new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("bootstrap")
         .WithUsername("bootstrap")
         .WithPassword(Password)
