@@ -12,13 +12,25 @@ import {
 
 describe('UI audit route manifest', () => {
   it('catalogs every routed destination exactly once', () => {
-    expect(ROUTE_MANIFEST).toHaveLength(63);
+    expect(ROUTE_MANIFEST).toHaveLength(66);
     expect(new Set(ROUTE_MANIFEST.map((entry) => entry.path))).toHaveLength(ROUTE_MANIFEST.length);
     // Shop invitation acceptance joins the public zone: the link is opened from an email.
     expect(ROUTE_MANIFEST.filter((entry) => entry.zone === 'public')).toHaveLength(7);
     expect(ROUTE_MANIFEST.filter((entry) => entry.zone === 'standalone-print')).toHaveLength(5);
     expect(ROUTE_MANIFEST.filter((entry) => entry.zone === 'wildcard')).toHaveLength(1);
-    expect(ROUTE_MANIFEST.filter((entry) => entry.zone === 'shell')).toHaveLength(50);
+    expect(ROUTE_MANIFEST.filter((entry) => entry.zone === 'shell')).toHaveLength(53);
+  });
+
+  it.each([
+    ['billing/accounts/:accountId/orders', 'accountId'],
+    ['billing/share/shop/:targetId', 'targetId'],
+    ['billing/share/account/:targetId', 'targetId'],
+  ])('keeps %s behind authentication with a canonical destination fixture', (path, key) => {
+    const route = ROUTE_MANIFEST.find(entry => entry.path === path);
+    expect(route?.authMode).toBe('authenticated');
+    expect(route?.zone).toBe('shell');
+    expect(route?.roles).toEqual(['owner', 'manager', 'staff']);
+    expect(route?.parameterFactory?.()[key]).toMatch(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   });
 
   it('provides deterministic factories for every route parameter', () => {

@@ -11,6 +11,7 @@ import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { billingRoutes } from '../billing.routes';
+import { CoverageShareComponent } from './coverage-share.component';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const shopId = '11111111-1111-4111-8111-111111111111';
@@ -22,7 +23,11 @@ describe('Shared coverage', () => {
         langs: { 'en-IN': en }, translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
       })],
       providers: [
-        provideRouter([{ path: 'billing', children: billingRoutes }]),
+        provideRouter([{ path: 'billing', children: [{
+          ...billingRoutes.find(route => route.path === 'share/shop/:targetId'),
+          loadComponent: undefined,
+          component: CoverageShareComponent,
+        }] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: {} },

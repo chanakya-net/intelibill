@@ -95,8 +95,10 @@ export class AccountCoverageComponent {
     effect(() => {
       this.draftKey();
       this.operation.suspend();
-      this.shop.set(this.sharedShop());
-      this.selection.set('');
+    });
+    effect(() => {
+      this.draftKey();
+      this.chooseShop(this.sharedShop());
     });
     effect((cleanup) => {
       this.refresh();
@@ -235,10 +237,7 @@ export class AccountCoverageComponent {
         ),
       current,
       (succeeded) => {
-        if (succeeded) {
-          this.shop.set('');
-          this.selection.set('');
-        }
+        if (succeeded) this.chooseShop(this.sharedShop());
         this.reload();
       },
     );

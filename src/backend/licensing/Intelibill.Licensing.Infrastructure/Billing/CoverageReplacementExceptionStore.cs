@@ -31,7 +31,9 @@ internal sealed partial class CoverageReplacementExceptionStore(
 
         var covered = source.Shops.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.ShopId)
             .Skip(offset).Take(size).ToArray();
-        var obs = await ReadObservedPermitsAsync(account, covered.Select(s => s.ShopId).ToArray(), now, ct);
+        var coveredIds = covered.Select(s => s.ShopId).ToArray();
+        var obs = await ReadObservedPermitsAsync(account, coveredIds, now, ct);
+        var labels = await ReadShopLabelsAsync(coveredIds, ct);
         var eligible = await db.Database.SqlQuery<SlotShopV1>($"""
             SELECT shop_id, shop_name FROM public.current_shop_affiliations WHERE account_id = {account}
                 AND public.slot_shop_eligible({account}, shop_id, {now}, public.term_effective_access_end({account}, {term}))
@@ -52,14 +54,23 @@ internal sealed partial class CoverageReplacementExceptionStore(
         var coveredDtos = covered.Select(s =>
         {
             var seen = obs.GetValueOrDefault((s.ShopId, s.RequestId));
-            return new EarlyReplacementCoveredShopV1(s.ShopId, s.Name, seen?.ValidUntil, seen?.LastContactAt,
-                seen?.LastSynchronizedAt, seen?.OutstandingCount ?? 0);
+            var label = labels.GetValueOrDefault(s.ShopId);
+            return new EarlyReplacementCoveredShopV1(s.ShopId, label?.Name ?? s.Name, seen?.ValidUntil, seen?.LastContactAt,
+                seen?.LastSynchronizedAt, seen?.OutstandingCount ?? 0, label?.ShopReference, label?.City);
         }).ToArray();
 
         return new CoverageReplacementExceptionPreviewV1(term, source.Capacity, members, source.EndsAt, now, canRequest,
             CoverageReplacementExceptionsV1.DisconnectedQueuesNotice, coveredDtos, [.. eligible.Take(size)],
             [.. items.Take(size)], items.Length > size || source.Shops.Length - offset > size || eligible.Length > size);
     }
+
+    private Task<Dictionary<Guid, CoveredShopLabel>> ReadShopLabelsAsync(Guid[] shopIds, CancellationToken ct) =>
+        db.Database.SqlQuery<CoveredShopLabel>($"""
+            SELECT shop_id, name::text, city::text, shop_reference::text FROM public.registered_shops
+            WHERE shop_id = ANY({shopIds})
+            """).ToDictionaryAsync(row => row.ShopId, ct);
+
+    private sealed record CoveredShopLabel(Guid ShopId, string Name, string City, string ShopReference);
 
     public async Task<ErrorOr<CoverageReplacementExceptionV1>> RequestAsync(Guid account, Guid term, Guid actor,
         RequestCoverageReplacementExceptionV1 command, CancellationToken ct)

@@ -19,6 +19,7 @@ const checkout = merchant + '/billing/accounts/' + account + '/checkout?order=' 
 const secrets = JSON.parse(readFileSync(join(scratch, 'sessions.json'), 'utf8'));
 const observations: object[] = [];
 let merchantAuthorization = "";
+let confirmationId = "";
 
 async function screenshots(page: Page, name: string) {
   for (const [label, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]] as const) {
@@ -54,7 +55,10 @@ async function download(page: Page, testId: string, file: string) {
   await attachment.saveAs(join(evidence, file));
   const received = await response;
   expect(received.status()).toBe(200);
-  if (received.url().startsWith(merchant)) merchantAuthorization = received.request().headers()['authorization'];
+  if (new URL(received.url()).origin === new URL(merchant).origin) {
+    merchantAuthorization = received.request().headers()['authorization'];
+    confirmationId = new URL(received.url()).pathname.split('/').at(-2) ?? '';
+  }
   expect(received.headers()['cache-control']).toContain('no-store');
   expect(received.headers()['content-disposition']).toContain('attachment');
   expect(received.headers()['x-content-type-options'].split(',').map(value => value.trim()).every(value => value === 'nosniff')).toBe(true);
@@ -91,10 +95,11 @@ test('authenticated immutable confirmation from simulator fixture through real s
   expect(await download(payer, 'confirmation-download', 'merchant-after-edits.txt')).toEqual(original);
   await expect(payer.getByTestId('payment-applied')).toBeVisible();
   await screenshots(payer, 'merchant-after');
-  const id = /Confirmation: ([\da-f-]+)/.exec(original.toString('utf8'))![1];
+  expect(original.toString('utf8')).toMatch(/^Confirmation: RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/m);
+  expect(confirmationId).toMatch(/^[\da-f-]{36}$/);
   // Same authenticated billing member owns another account: a foreign document under that account still fails.
   expect(merchantAuthorization).toMatch(/^Bearer /);
-  const refusal = await payer.request.get(`${merchant}/api/billing/accounts/${other}/orders/${order}/payment/confirmations/${id}/document`,
+  const refusal = await payer.request.get(`${merchant}/api/billing/accounts/${other}/orders/${order}/payment/confirmations/${confirmationId}/document`,
     { headers: { Authorization: merchantAuthorization } });
   const foreign = refusal.status();
   expect(foreign).toBe(404);

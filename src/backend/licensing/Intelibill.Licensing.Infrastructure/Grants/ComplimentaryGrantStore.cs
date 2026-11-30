@@ -166,10 +166,10 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
                 {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.MemberAllowance},
                 {Domain.Policies.ComplimentaryAccessPolicy.Version}, {version}, {grant.RecordedAt})
             """, ct), ct);
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({grant.TermId}, {grant.AccountId}, {facts.CoverageMode}, {facts.ShopIds.Length}, {facts.StartsAt}, {facts.EndsAt})
-            """, ct);
+            """, ct), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.complimentary_grant_receipts (grant_id, account_id, operation_key, admin_id, session_id, reason,
                 payload_digest, source_hash, expected_version, recorded_at, payment_order_id)

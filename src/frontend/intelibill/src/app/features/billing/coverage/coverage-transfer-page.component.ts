@@ -16,6 +16,7 @@ import {
   type TransferTreatment,
 } from './coverage-transfer.service';
 
+const COVERED_SHOP_PAGE_SIZE = 50;
 const ACKS = ['ackShop', 'ackTreatment', 'ackPermits', 'ackUnknown', 'ackBills'] as const;
 
 /**
@@ -38,6 +39,7 @@ const ACKS = ['ackShop', 'ackTreatment', 'ackPermits', 'ackUnknown', 'ackBills']
   templateUrl: './coverage-transfer-page.component.html',
   styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:focus)': 'revalidate()', '(document:visibilitychange)': 'revalidate()' },
 })
 export class CoverageTransferPageComponent {
   private readonly api = inject(CoverageTransferService);
@@ -61,7 +63,9 @@ export class CoverageTransferPageComponent {
     } : null;
   });
 
-  protected readonly shops = signal<CoveredShop[]>([]);
+  protected readonly shops = signal<readonly CoveredShop[]>([]);
+  protected readonly moreShops = signal(false);
+  private shopPage = 1;
   protected readonly items = signal<TransferItem[] | null>(null);
   protected readonly owner = signal<TransferShopView | null>(null);
   protected readonly review = signal<TransferPreview | null>(null);
@@ -78,7 +82,11 @@ export class CoverageTransferPageComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
-  protected readonly canReview = computed(() => isUuid(this.shopId()) && isUuid(this.destination().trim())
+  protected readonly selectedShopLabel = computed(() => {
+    const row = this.shops().find(shop => shop.shopId === this.shopId());
+    return row ? this.shopLabel(row) : null;
+  });
+  protected readonly canReview = computed(() => this.selectedShopLabel() !== null && isUuid(this.destination())
     && (this.treatment() === 'RetainUntilPaidThrough' || !!this.cutover().trim()));
   protected readonly ready = computed(() => !!this.review() && !!this.reason().trim() && this.confirms().every(Boolean));
 
@@ -87,7 +95,8 @@ export class CoverageTransferPageComponent {
       const s = this.scope();
       this.destination();
       untracked(() => {
-        this.items.set(null); this.owner.set(null); this.shops.set([]); this.draft.set(null); this.resetForm();
+        this.clearProtected();
+        this.resetForm();
         if (s) void this.load(s);
       });
     });
@@ -96,17 +105,65 @@ export class CoverageTransferPageComponent {
   protected async load(s: TransferScope) {
     this.busy.set(true); this.error.set('');
     try {
-      this.draft.set(this.storage.read(s));
       if (s.transferId) {
         const row = await this.api.owner(s);
-        if (s === this.scope() && row.shopId === s.target && row.transferId === s.transferId) this.owner.set(row);
+        if (s === this.scope() && row.shopId === s.target && row.transferId === s.transferId) {
+          this.draft.set(this.storage.read(s));
+          this.owner.set(row);
+        }
         return;
       }
-      const [items, shops] = await Promise.all([this.api.list(s), s.term ? this.api.coveredShops(s) : []]);
+      const [items, choices] = await Promise.all([this.api.list(s), s.term ? this.api.coveredShops(s) : null]);
       if (s !== this.scope()) return;
-      this.items.set(items); this.shops.set(shops);
-    } catch { if (s === this.scope()) this.error.set('billing.unavailable'); }
-    finally { if (s === this.scope()) this.busy.set(false); }
+      this.draft.set(this.storage.read(s));
+      this.items.set(items);
+      this.shops.set(choices?.coveredShops ?? []);
+      this.shopPage = 1;
+      this.moreShops.set(choices?.hasMore === true && choices.coveredShops.length === COVERED_SHOP_PAGE_SIZE);
+      if (this.shopId() && !this.shops().some(row => row.shopId === this.shopId())) this.edit(() => this.shopId.set(''));
+    } catch {
+      if (s === this.scope()) {
+        this.clearProtected();
+        this.error.set('billing.unavailable');
+      }
+    } finally { if (s === this.scope()) this.busy.set(false); }
+  }
+
+  protected revalidate(): void {
+    const scope = this.scope();
+    if (scope && !this.busy() && !document.hidden) void this.load(scope);
+  }
+
+  private clearProtected(): void {
+    this.items.set(null);
+    this.owner.set(null);
+    this.shops.set([]);
+    this.moreShops.set(false);
+    this.draft.set(null);
+    this.edit(() => this.shopId.set(''));
+  }
+
+  protected async moreCoveredShops(): Promise<void> {
+    const scope = this.scope();
+    if (!scope?.term || this.busy() || !this.moreShops()) return;
+    const page = this.shopPage + 1;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const result = await this.api.coveredShops(scope, page);
+      if (scope !== this.scope()) return;
+      this.shopPage = page;
+      this.moreShops.set(result.hasMore === true && result.coveredShops.length === COVERED_SHOP_PAGE_SIZE);
+      this.shops.update(rows => [...new Map([...rows, ...result.coveredShops].map(row => [row.shopId, row])).values()]);
+    } catch {
+      if (scope === this.scope()) this.error.set('billing.unavailable');
+    } finally {
+      if (scope === this.scope()) this.busy.set(false);
+    }
+  }
+
+  protected shopLabel(shop: CoveredShop): string {
+    return [shop.shopName, shop.city, shop.shopReference].filter(Boolean).join(' · ');
   }
 
   /** Step one: show the named impact, dates, permits and unknown queues before anything can be requested. */
@@ -168,7 +225,7 @@ export class CoverageTransferPageComponent {
     const p = this.review();
     if (!p || !this.ready()) return;
     void this.dispatch({
-      action: 'request', label: p.shopName + ' → ' + this.transloco.translate('billing.labels.destinationConsent'),
+      action: 'request', label: (this.selectedShopLabel() ?? p.shopName) + ' → ' + this.transloco.translate('billing.labels.destinationConsent'),
       body: {
         operationKey: crypto.randomUUID(), destinationAccountId: p.destinationAccountId, shopId: p.shopId,
         treatment: p.treatment, cutoverAt: p.cutoverAt, reason: this.reason().trim(),

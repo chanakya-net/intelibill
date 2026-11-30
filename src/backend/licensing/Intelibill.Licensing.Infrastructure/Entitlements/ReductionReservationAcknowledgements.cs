@@ -148,11 +148,11 @@ internal sealed class ReductionReservationAcknowledgements(
                 {PaymentFulfilmentPolicy.Version}, {now}, {c.TermId}, {row.PaymentEffectiveAt},
                 {row.GraceDaysIncluded}, {RenewalPolicy.Version})
             """, ct);
-        await db.Database.ExecuteSqlAsync($"""
+        await ReferenceInsert.RunAsync(db, "subscription_coverage_terms", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_coverage_terms (term_id, account_id, mode, capacity, starts_at, ends_at)
             VALUES ({c.SuccessorTermId}, {c.AccountId}, {row.TargetMode}, {row.TargetCapacity},
                 {c.PriorPaidThrough}, {c.SuccessorEndsAt})
-            """, ct);
+            """, ct), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.subscription_term_facts
                 (term_id, account_id, basis, billing_period, anchor_local, time_zone, period_ordinal,

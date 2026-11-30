@@ -3,6 +3,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,10 +40,11 @@ internal sealed partial class BillingOwnershipTransferStore
         ProposalScope proposal, Guid transfer, AcceptBillingOwnershipTransferV1 request, byte[] hash, CancellationToken ct)
     {
         var now = Now;
-        var committed = await db.Database.SqlQuery<bool>($"""
-            SELECT public.accept_billing_ownership_transfer({transfer}, {Guid.CreateVersion7(now)}, {request.OperationKey},
+        var memberId = Guid.CreateVersion7(now);
+        var committed = await ReferenceInsert.RunAsync(db, "billing_account_members", () => db.Database.SqlQuery<bool>($"""
+            SELECT public.accept_billing_ownership_transfer({transfer}, {memberId}, {request.OperationKey},
                 {proof.RequestId}, {hash}, {request.ResponsibilityPolicyVersion}, {now}) AS "Value"
-            """).SingleAsync(ct);
+            """).SingleAsync(ct), ct);
 
         if (Now >= proof.ExpiresAt)
             return BillingDelegationErrors.Invalid;

@@ -57,9 +57,14 @@
           >
             <option value="">—</option>
             @for (row of shops(); track row.shopId) {
-              <option [value]="row.shopId">{{ row.shopName }}</option>
+              <option [value]="row.shopId">{{ shopLabel(row) }}</option>
             }
           </select>
+          @if (moreShops()) {
+            <button ibButton type="button" variant="secondary" size="sm" (click)="moreCoveredShops()" [disabled]="busy()">
+              {{ 'billing.invitations.more' | transloco }}
+            </button>
+          }
         </div>
 
         <p class="billing-muted" data-testid="transfer-destination">
@@ -112,7 +117,7 @@
         @if (review(); as p) {
           <article class="ib-panel" data-testid="transfer-review">
             <p class="font-semibold text-sm" data-testid="transfer-review-shop">
-              {{ p.shopName }} → {{ 'billing.labels.destinationConsent' | transloco }}
+              {{ selectedShopLabel() ?? p.shopName }} → {{ 'billing.labels.destinationConsent' | transloco }}
             </p>
             <p class="billing-muted ib-num">
               {{ 'billing.status.paidThrough' | transloco }} ·

@@ -109,6 +109,24 @@ describe('CoverageTransferPageComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows distinct covered shops that share the same name before a transfer', async () => {
+    const { fixture, http } = mount({ accountId: sourceId, termId });
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith(`/accounts/${sourceId}/coverage-transfers`))
+      .flush({ accountId: sourceId, items: [] });
+    http.expectOne(r => r.method === 'GET' && r.url.endsWith('/coverage-replacement-exceptions')).flush({
+      coveredShops: [
+        { shopId: northId, shopName: 'Sunrise', city: 'Bengaluru', shopReference: 'SHP-8M7P-K9V2' },
+        { shopId: destinationId, shopName: 'Sunrise', city: 'Bengaluru', shopReference: 'SHP-7K3M-P9X2' },
+      ],
+    });
+    await flush(fixture);
+    const options = find<HTMLSelectElement>(fixture, 'transfer-shop')!.options;
+    expect(options[1].textContent).toContain('Sunrise · Bengaluru · SHP-8M7P-K9V2');
+    expect(options[2].textContent).toContain('Sunrise · Bengaluru · SHP-7K3M-P9X2');
+    expect(options[2].value).toBe(destinationId);
+    http.verify();
+  });
+
   it('shows the named impact before a request and needs every acknowledgement', async () => {
     const { fixture, http, queryParamMap } = mount({ accountId: sourceId, termId });
     loadRequestPage(http, []);
