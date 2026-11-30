@@ -232,6 +232,8 @@ There is no global store. State is held in:
 - Writes fetch a request token first (`GET /api/admin/auth/sign-in/context`, or the bootstrap or
   invitation context for enrollment flows) and send it as `X-Admin-CSRF` or `X-Bootstrap-CSRF`.
 - Account-scoped operational services also send the current session id as `X-Admin-Session`.
+- Direct links from the access attention queue revalidate the exact item within the selected account.
+  A `503` retries once while that account link is still current. Authority failures surface immediately.
 - List endpoints are cursor paged (`nextCursor`); account status and device permits read every page
   before returning.
 - Error handling reads the problem `code` with `problemCode` from `@intelibill/api` and maps it to

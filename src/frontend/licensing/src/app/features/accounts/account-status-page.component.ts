@@ -15,13 +15,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight } from '@lucide/angular';
-import { firstValueFrom, type Subscription } from 'rxjs';
+import { defer, filter, firstValueFrom, retry, throwError, timer, type Subscription } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
 import {
   AccountStatusApi,
@@ -272,7 +272,15 @@ export class AccountStatusPageComponent {
     this.linkedState.set('loading');
     const done = this.tasks.add();
     try {
-      const result = await firstValueFrom(this.attentionApi!.readItem(kind, itemId, accountId));
+      const result = await firstValueFrom(defer(() => this.attentionApi!.readItem(kind, itemId, accountId)).pipe(
+        retry({
+          count: 1,
+          delay: (error: unknown) => error instanceof HttpErrorResponse && error.status === 503
+            ? timer(150).pipe(filter(() => generation === this.linkGeneration))
+            : throwError(() => error),
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      ));
       if (generation !== this.linkGeneration) return;
       const found = result.items.find((entry) => entry.itemId.toLowerCase() === itemId) ?? null;
       this.linkedItem.set(found);

@@ -39,7 +39,7 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
         CancellationToken ct) =>
         authority.InProviderTransactionAsync<T>(async token =>
         {
-            var (actor, session) = await authority.LockProviderAsync(caller, token);
+            var (actor, session) = await authority.LockProviderForReadAsync(caller, token);
             var now = clock.GetUtcNow();
             if (actor is not { DeactivatedAt: null, MfaEnrolledAt: not null } || session is null
                 || !session.IsLiveAt(now) || caller.AccessExpiresAt <= now)

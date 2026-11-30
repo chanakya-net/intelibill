@@ -122,6 +122,8 @@ In Manual payments and Billing documents, choose a billing account, then choose 
 
 The account-status, restriction, grant, refund and reporting pages use choices scoped to their own permission. For reopening, the shop owner requests reopening from the shop’s subscription status in Intelibill. A Licensing Manager selects that named consent during review.
 
+A linked attention item on account status retries one temporary service outage before offering a manual retry.
+
 Billing operators can leave a lookup, refund intake, finance attention queue or money report open. Changes to committed billing records update the visible results automatically. The current filter and visible page depth are retained.
 
 An open invoice history follows new versions. If another operator replaces the version under review, the editor keeps the entered metadata and file, clears the previous confirmation, and asks for review against the new version. A pending upload retains its original bytes and recovery operation.

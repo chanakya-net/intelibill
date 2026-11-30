@@ -216,7 +216,7 @@ public sealed class ReadLicenseNoticesHandler(
 
     private async Task<ErrorOr<bool>> AuthorizeProviderAsync(AdminSessionCaller caller, CancellationToken ct)
     {
-        var (actor, session) = await statusStore.LockProviderAsync(caller, ct);
+        var (actor, session) = await statusStore.LockProviderForReadAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null
             || now >= caller.AccessExpiresAt

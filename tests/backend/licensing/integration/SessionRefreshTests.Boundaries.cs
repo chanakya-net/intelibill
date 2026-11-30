@@ -47,6 +47,30 @@ public sealed partial class SessionRefreshTests
         Assert.Equal(2L, await CountAsync(signed, "admin_refresh_credentials"));
     }
 
+    [Fact]
+    public async Task AccessRecordsNewerActivityAndRevalidatesUnchangedActivity()
+    {
+        await using var signed = await SignInAsync();
+        signed.Clock.Advance(TimeSpan.FromMinutes(1));
+        await AssertStatusAsync(signed.Browser, Session, HttpStatusCode.OK);
+        var touchedAt = signed.Clock.GetUtcNow();
+        Assert.Equal(touchedAt.UtcDateTime, await ReadLastSeenAsync(signed));
+
+        signed.Clock.Advance(TimeSpan.FromSeconds(-30));
+        await AssertStatusAsync(signed.Browser, Session, HttpStatusCode.OK);
+        Assert.Equal(touchedAt.UtcDateTime, await ReadLastSeenAsync(signed));
+
+        await LicensingPostgreSqlFixture.ExecuteAsync(signed.Runtime, """
+            UPDATE admin_sessions SET last_seen_at = created_at + interval '16 minutes'
+            """);
+        signed.Clock.Advance(TimeSpan.FromMinutes(15));
+        await AssertStatusAsync(signed.Browser, Session, HttpStatusCode.Unauthorized);
+        Assert.Equal(touchedAt.AddMinutes(15).UtcDateTime, await ReadLastSeenAsync(signed));
+    }
+
+    private static Task<object?> ReadLastSeenAsync(SignedIn signed) =>
+        LicensingPostgreSqlFixture.ReadScalarAsync(signed.Runtime, "SELECT last_seen_at FROM public.admin_sessions");
+
     [Theory]
     [InlineData("UPDATE admin_sessions SET revoked_at = last_seen_at")]
     [InlineData("UPDATE admin_identities SET deactivated_at = mfa_enrolled_at")]

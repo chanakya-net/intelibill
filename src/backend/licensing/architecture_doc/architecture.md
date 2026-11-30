@@ -238,7 +238,10 @@ transfer logic also reads these observations.
 All provider reporting endpoints are read-only, `no-store`, run inside repeatable-read transactions
 (`InReportingTransactionAsync`), authorize live identity/session capabilities before validating filters or
 cursors (`ReportingReadScope`), and page with Data-Protection-signed cursors fenced against live drift
-(`409 Reporting.Restart`).
+(`409 Reporting.Restart`). Read-only provider scopes lock the live identity and session `FOR SHARE` in
+that order until the read finishes. Concurrent reads can proceed while grant updates and session revocation
+still wait for the read to release its locks. Request authentication advances the idle timestamp when
+needed and verifies current authority under a shared session lock when the timestamp has already been recorded.
 
 - **Access overview and timeline** (`GET /api/admin/accounts/{account}/access-overview`, `timeline`):
   licensing-only read of current agreement basis, next agreement change, restrictions, closures, propagation

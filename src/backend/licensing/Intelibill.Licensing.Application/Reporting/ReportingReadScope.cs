@@ -40,7 +40,7 @@ public static class ReportingReadScope
     public static async Task<ErrorOr<ReportingGrant>> AuthorizeUntilAsync(ISubscriptionStatusStore store,
         TimeProvider sessionClock, AdminSessionCaller caller, CancellationToken ct)
     {
-        var (actor, session) = await store.LockProviderAsync(caller, ct);
+        var (actor, session) = await store.LockProviderForReadAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
@@ -63,7 +63,7 @@ public static class ReportingReadScope
         AdminSessionCaller caller,
         CancellationToken ct)
     {
-        var (actor, session) = await store.LockProviderAsync(caller, ct);
+        var (actor, session) = await store.LockProviderForReadAsync(caller, ct);
         var now = sessionClock.GetUtcNow();
         if (session is null
             || now >= caller.AccessExpiresAt

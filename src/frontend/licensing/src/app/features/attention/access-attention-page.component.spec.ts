@@ -426,6 +426,34 @@ describe('Guarded direct-link destinations', () => {
     expect(readItem).toHaveBeenCalledTimes(1);
   });
 
+  it('recovers a transient linked account read without user action', async () => {
+    const readItem = vi.fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of({ ...sample, items: [sample.items[1]] }));
+    const { el } = await setupAccountStatus(linkParams(sample.items[1], 'grant'), readItem);
+
+    expect(readItem).toHaveBeenCalledTimes(2);
+    expect(readItem).toHaveBeenNthCalledWith(2, 'EndingException', sample.items[1].itemId, sample.items[1].accountId);
+    expect(text(el, 'linked-attention-banner')).toContain('ComplimentaryGrant');
+  });
+
+  it('drops a scheduled retry when the linked account changes', async () => {
+    const readItem = vi.fn<AccessAttentionApi['readItem']>()
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of({ ...sample, items: [] }));
+    const { fixture, el, query } = await setupAccountStatus({}, readItem);
+
+    query.next(convertToParamMap(linkParams(sample.items[1], 'grant')));
+    fixture.detectChanges();
+    query.next(convertToParamMap(linkParams(sample.items[2], 'capacity')));
+    fixture.detectChanges();
+    await settle(fixture);
+
+    expect(readItem).toHaveBeenCalledTimes(2);
+    expect(readItem).toHaveBeenLastCalledWith('PendingCapacity', sample.items[2].itemId, sample.items[2].accountId);
+    expect(text(el, 'linked-attention-resolved')).toContain('no longer open');
+  });
+
   it('denies linked items to lookup-only grants and reports an ended session while revalidating', async () => {
     const readItem = vi.fn<AccessAttentionApi['readItem']>(() => NEVER);
     const denied = await setupAccountStatus(linkParams(sample.items[3], 'capacity'), readItem, ['security-administrator']);
@@ -436,6 +464,7 @@ describe('Guarded direct-link destinations', () => {
     const expired = vi.fn<AccessAttentionApi['readItem']>(() => throwError(() => new HttpErrorResponse({ status: 401 })));
     const session = await setupAccountStatus(linkParams(sample.items[2], 'capacity'), expired);
     expect(text(session.el, 'linked-attention-session')).toContain('Sign in again');
+    expect(expired).toHaveBeenCalledTimes(1);
   });
 
   it('revalidates opaque open recoveries on ReviewRecoveryPageComponent without PII or auto-submit', async () => {
@@ -489,7 +518,7 @@ describe('Guarded direct-link destinations', () => {
     let accountAttempts = 0;
     const accountReadItem = vi.fn<AccessAttentionApi['readItem']>(() => {
       accountAttempts++;
-      if (accountAttempts === 1) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      if (accountAttempts <= 2) return throwError(() => new HttpErrorResponse({ status: 503 }));
       return of({ ...sample, items: [] });
     });
     const accountView = await setupAccountStatus(linkParams(sample.items[1], 'grant'), accountReadItem);
@@ -626,7 +655,10 @@ describe('Guarded direct-link destinations', () => {
       .fn<AccessAttentionApi['readItem']>()
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
       .mockReturnValueOnce(of({ ...sample, items: [sample.items[1]] }))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
       .mockReturnValueOnce(pending.asObservable());
     const view = await setupAccountStatus(linkParams(sample.items[1], 'grant'), readItem);
@@ -647,7 +679,7 @@ describe('Guarded direct-link destinations', () => {
       expect(banner.closest('[role="status"],[aria-live]')).not.toBeNull();
       expect(document.activeElement).toBe(view.el.querySelector('#linked-attention-heading'));
 
-      // Re-trigger via query change -> 503 -> slow retry where operator moves focus to #status-account.
+      // Re-trigger via query change, then move focus to #status-account during the slow manual retry.
       view.query.next(convertToParamMap({ account: sample.items[2].accountId!, focus: 'capacity', item: sample.items[2].itemId }));
       view.fixture.detectChanges();
       await settle(view.fixture);

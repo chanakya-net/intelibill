@@ -59,11 +59,28 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
     public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderAsync(AdminSessionCaller caller,
         CancellationToken ct)
     {
-        var actors = await db.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
-            """).AsNoTracking().ToListAsync(ct);
+        var actor = await LockProviderIdentityAsync(caller.AdminId, ct);
         var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
-        return (actors.SingleOrDefault(), session);
+        return (actor, session);
+    }
+
+    public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderForReadAsync(AdminSessionCaller caller,
+        CancellationToken ct)
+    {
+        var actor = await LockProviderIdentityAsync(caller.AdminId, ct);
+        var sessions = await db.Set<AdminSession>().FromSql($"""
+            SELECT *, xmin FROM public.admin_sessions WHERE id = {caller.SessionId} AND admin_id = {caller.AdminId}
+            FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        return (actor, sessions.SingleOrDefault());
+    }
+
+    private async Task<AdminIdentity?> LockProviderIdentityAsync(Guid adminId, CancellationToken ct)
+    {
+        var actors = await db.Set<AdminIdentity>().FromSql($"""
+            SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR SHARE
+            """).AsNoTracking().ToListAsync(ct);
+        return actors.SingleOrDefault();
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Provider status read failed (StorageUnavailable); cause={Cause}.")]

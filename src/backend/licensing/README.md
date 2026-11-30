@@ -36,7 +36,9 @@ database and grant `CONNECT` to its own roles. The runtime login needs schema
 `SECURITY DEFINER` reporting, notice-planner and notice email discovery
 entry points, and on the `notification_planner_context` helper that the notice
 email delivery policies call; see
-`scripts/db/local-licensing-role.sql`). Keep ownership and DDL privileges
+`scripts/db/local-licensing-role.sql`). Provider reports and status reads share a live authority fence in
+PostgreSQL, so parallel reads from one session can complete while revocation waits for active reads.
+Keep ownership and DDL privileges
 with the migrator. Keep merchant access and licensing access in separate
 roles and restrict each role to its own service database. Use explicit data
 grants for the runtime login and reserve PostgreSQL predefined roles for
