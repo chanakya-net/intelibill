@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Intelibill.Domain.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
+using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -33,10 +35,22 @@ public sealed partial class EnforcementAcceptanceTests
     [Fact]
     public async Task Cached_authority_ends_at_48_hours_and_replaying_the_signed_snapshot_does_not_renew_it()
     {
+        var verifiedAt = BillingAccountsFixture.WholeSecondNow().AddHours(-48).AddMinutes(5);
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
-            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow().AddHours(-48).AddMinutes(5) });
-        var (shop, _) = await PrepareShopAsync(fixture);
+            businessClock: new BillingDelegationClock { Now = verifiedAt });
+        var shop = await CreateTradingShopAsync(fixture.Hosts);
         using var client = shop.Client;
+        var account = await CreateAccountAsync(client);
+        // Affiliation and verification use different clocks, which can straddle the start of a month.
+        var anchor = new DateTimeOffset(verifiedAt.ToOffset(BusinessCalendar.Offset).Date, BusinessCalendar.Offset);
+        var term = await SeedTermAsync(fixture.Hosts, account, new TermSeed(
+            anchor.ToUniversalTime(),
+            anchor.AddMonths(1).ToUniversalTime(),
+            AnchorLocal: FormattableString.Invariant($"{anchor:yyyy-MM-dd HH:mm:ss}")));
+        await EntitlementDeliveryFixture.LinkAsync(account, shop, shop, term);
+        await DrainAsync(fixture);
+        await RestrictionPropagationTests.EnrollAsync(fixture, shop);
+
         var (service, _) = await AddServiceAsync(shop);
         var snapshot = await fixture.LatestSnapshotAsync(shop.ShopId);
         using var read = await client.GetAsync(AuthorityPath(shop.ShopId));
