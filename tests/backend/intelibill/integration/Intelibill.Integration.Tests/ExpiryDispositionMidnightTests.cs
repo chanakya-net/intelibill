@@ -2,6 +2,7 @@ using System.Net;
 using ErrorOr;
 using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Expiry;
+using Intelibill.Domain.Common;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Services.Expiry;
 using Intelibill.Infrastructure.Services.Time;
@@ -39,32 +40,44 @@ public sealed class ExpiryDispositionMidnightTests(PostgreSqlTestFixture fixture
     {
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m);
-        var clock = Factory.Services.GetRequiredService<MovingClock>();
-        clock.Now = new(2026,11,30,18,29,59,TimeSpan.Zero); clock.AdvanceOnFence = true;
+        var returnDate = (await BatchAsync(sale)).ExpiryDate!.Value.AddDays(1);
+        CrossMidnightOnNextFence(returnDate);
         var recovered = await RecoverAsync(shop, sale);
-        Assert.Equal(new DateOnly(2026,11,30),(await ReturnAsync(recovered.Return)).BusinessDate);
+        Assert.Equal(returnDate, (await ReturnAsync(recovered.Return)).BusinessDate);
         var root = await QueryAsync(db => db.BatchDispositionChanges.SingleAsync(x => x.Id == recovered.Root));
-        Assert.Equal(new DateOnly(2026,11,30),root.BusinessDate);
-        clock.Now = new(2026,12,31,18,29,59,TimeSpan.Zero); clock.AdvanceOnFence = true;
-        using var response = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{recovered.Return}/void", new { reason = "Wrong recovery" });
-        Assert.Equal(HttpStatusCode.NoContent,response.StatusCode);
-        var reversed = await ReturnAsync(recovered.Return); Assert.Equal(new DateOnly(2026,12,31),reversed.VoidedBusinessDate);
+        Assert.Equal(returnDate, root.BusinessDate);
+
+        var voidDate = returnDate.AddMonths(1);
+        CrossMidnightOnNextFence(voidDate);
+        using var response = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{recovered.Return}/void",
+            new { reason = "Wrong recovery" });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var reversed = await ReturnAsync(recovered.Return);
+        Assert.Equal(voidDate, reversed.VoidedBusinessDate);
         var reverse = await QueryAsync(db => db.BatchDispositionChanges.SingleAsync(x => x.RootChangeId == root.Id));
-        Assert.Equal(new DateOnly(2026,12,31),reverse.BusinessDate);
-        Assert.Equal(new DateOnly(2026,12,31),DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reverse.RecordedAt,TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")).DateTime));
+        Assert.Equal(voidDate, reverse.BusinessDate);
+        Assert.Equal(voidDate, BusinessDates.Of(reverse.RecordedAt));
     }
     [Fact]
     public async Task Disposal_UsesItsCapturedPostingDateForPeriodAndLoss_WhenMidnightPassesWhileWaiting()
     {
-        using var shop = await OpenShopAsync(); var sale = await SellGoodsAsync(shop, quantity: 5m); var held = await RecoverAsync(shop, sale);
-        var clock = Factory.Services.GetRequiredService<MovingClock>();
-        clock.Now = new(2026,11,30,18,29,59,TimeSpan.Zero); clock.AdvanceOnFence = true;
-        using var response = await DisposeAsync(shop,sale.BatchId,held.Root,held.Batch.Version);
-        Assert.True(response.IsSuccessStatusCode,await response.Content.ReadAsStringAsync());
+        using var shop = await OpenShopAsync();
+        var sale = await SellGoodsAsync(shop, quantity: 5m);
+        var held = await RecoverAsync(shop, sale);
+        var postingDate = held.Batch.ExpiryDate!.Value.AddDays(1);
+        CrossMidnightOnNextFence(postingDate);
+        using var response = await DisposeAsync(shop, sale.BatchId, held.Root, held.Batch.Version);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
         var loss = await QueryAsync(db => db.InventoryAdjustments.SingleAsync(x => x.InventoryBatchId == sale.BatchId));
-        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(loss.PerformedAt,TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")).DateTime);
-        Assert.Equal(new DateOnly(2026,11,30),day);
+        Assert.Equal(postingDate, BusinessDates.Of(loss.PerformedAt));
         var child = await QueryAsync(db => db.BatchDispositionChanges.SingleAsync(x => x.RootChangeId == held.Root));
-        Assert.Equal(day,child.BusinessDate);
+        Assert.Equal(postingDate, child.BusinessDate);
+    }
+
+    private void CrossMidnightOnNextFence(DateOnly postingDate)
+    {
+        var clock = Factory.Services.GetRequiredService<MovingClock>();
+        clock.Now = BusinessCalendar.StartOf(postingDate.AddDays(1)).AddSeconds(-1);
+        clock.AdvanceOnFence = true;
     }
 }
