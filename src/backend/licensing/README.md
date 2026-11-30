@@ -342,3 +342,5 @@ Billing accounts and checkout orders receive permanent ACC and ORD references. P
 ## Live commercial changes
 
 Publication and withdrawal update the current public catalogue stamp in the same transaction as the visible offer. Account stamps update on committed order, payment, confirmation, invoice version, refund and entitlement changes. A merchant replica can observe those stamps for an authorized actor. A Billing provider can read a separate global finance revision.
+
+Provider finance screens subscribe to `/api/admin/live/finance` with their provider session. The channel sends a change hint when a billing transaction commits. Account and order names, money and receipt details come from the existing authorized reads.

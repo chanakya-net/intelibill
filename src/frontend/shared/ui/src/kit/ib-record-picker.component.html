@@ -8,7 +8,8 @@
       <input #filterBox type="search" class="ib-input" [attr.aria-label]="labels().filter" [placeholder]="labels().filter"
         maxlength="100" autocomplete="off" [value]="query()" (input)="filter(filterBox.value)" />
       @for (item of rows(); track item.id) {
-        <button type="button" class="ib-button" [attr.data-record-id]="item.id" [attr.aria-pressed]="value() === item.id" (click)="select(item)">
+        <button type="button" class="ib-button" [attr.data-record-id]="item.id" [attr.aria-pressed]="value() === item.id"
+          [attr.aria-disabled]="pending()" (click)="select(item)">
           {{ item.label }}
         </button>
       } @empty {

@@ -1,3 +1,5 @@
+import { manualPreviewChanged, paymentRecordId, watchManualPaymentView, type Invocation } from './manual-payment-live';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { PaymentConfirmationsComponent } from './payment-confirmations.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,13 +19,6 @@ import {
 } from './manual-payment-api.service';
 import { ManualPaymentDrafts } from './manual-payment-drafts';
 
-const identifier = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-interface Invocation {
-  readonly scope: PaymentScope;
-  readonly session: string;
-  readonly current: () => boolean;
-}
-
 @Component({
   selector: 'adm-manual-payment-page',
   imports: [AdminRecordPickerComponent, IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe, PaymentConfirmationsComponent],
@@ -32,6 +27,7 @@ interface Invocation {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualPaymentPageComponent {
+  private readonly live = injectFinanceUpdates();
   private readonly api = inject(ManualPaymentApi);
   private readonly drafts = inject(ManualPaymentDrafts);
   private readonly session = inject(AdminSessionService);
@@ -42,7 +38,7 @@ export class ManualPaymentPageComponent {
   private readonly params = toSignal(this.route.queryParamMap);
   protected readonly account = computed(() => this.params()?.get('account') ?? '');
   protected readonly order = computed(() => this.params()?.get('order') ?? '');
-  protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
+  protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.live().denied);
   protected readonly view = signal<ManualPaymentView | null>(null);
   protected readonly routing = signal<PaymentRoutingDetail | null>(null);
   protected readonly preview = signal<ManualPaymentPreview | null>(null);
@@ -77,6 +73,25 @@ export class ManualPaymentPageComponent {
       this.allowed();
       untracked(() => this.restore());
     });
+    watchManualPaymentView({
+      live: this.live, busy: this.busy, allowed: this.allowed, account: this.account, order: this.order,
+      apply: async (next, invocation) => {
+        const previous = this.view();
+        if (previous && manualPreviewChanged(previous, next)) this.invalidatePreview();
+        this.view.set(next);
+        if (previous?.status.attemptId !== next.status.attemptId) {
+          this.routing.set(null);
+          if (next.status.attemptId) await this.loadRouting(invocation, next.status.attemptId);
+        }
+      },
+      forget: () => {
+        this.view.set(null);
+        this.routing.set(null);
+        this.evidence.set(null);
+        this.receipt.set(null);
+        this.invalidatePreview();
+      },
+    });
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
@@ -87,7 +102,7 @@ export class ManualPaymentPageComponent {
   }
 
   protected search(account: string, order: string) {
-    if (!identifier.test(account.trim()) || !identifier.test(order.trim())) {
+    if (!paymentRecordId.test(account.trim()) || !paymentRecordId.test(order.trim())) {
       this.error.set('resolution.payments.errors.idsInvalid');
       return;
     }
@@ -209,7 +224,7 @@ export class ManualPaymentPageComponent {
     this.evidence.set(null);
     this.view.set(null);
     this.routing.set(null);
-    if (!this.allowed() || !identifier.test(this.account()) || !identifier.test(this.order())) return;
+    if (!this.allowed() || !paymentRecordId.test(this.account()) || !paymentRecordId.test(this.order())) return;
     void this.run(async invocation => {
       const { scope, session, current } = invocation;
       const saved = await this.drafts.read(scope);

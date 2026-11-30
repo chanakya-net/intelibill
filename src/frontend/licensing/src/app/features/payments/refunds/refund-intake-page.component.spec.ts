@@ -1,3 +1,4 @@
+import { ADMIN_LIVE_TRANSPORT } from '../../../core/live/admin-live-transport';
 import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
 import { chooseAdminRecord } from '../../lookups/admin-record-picker.testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -60,9 +61,18 @@ function setup(options: {
     nextCursor: null,
   })));
 
+  let changed = () => {};
+  let ended = () => {};
+  const stop = vi.fn();
+  const connect = vi.fn((_path: string, _session: string, onChange: () => void, onEnd: () => void) => {
+    changed = onChange;
+    ended = onEnd;
+    return stop;
+  });
   TestBed.configureTestingModule({ imports: [adminTestI18n()],
     providers: [
       provideRouter([]),
+      { provide: ADMIN_LIVE_TRANSPORT, useValue: connect },
       { provide: ActivatedRoute, useValue: { queryParamMap } },
       { provide: AdminSessionService, useValue: { adminId, sessionId, capabilities } },
       { provide: RefundIntakeApi, useValue: { list } },
@@ -82,7 +92,7 @@ function setup(options: {
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
   };
-  return { fixture, page: fixture.nativeElement as HTMLElement, queryParamMap, adminId, sessionId, list, navigate, settle };
+  return { changed: () => changed(), ended: () => ended(), stop, connect, fixture, page: fixture.nativeElement as HTMLElement, queryParamMap, adminId, sessionId, list, navigate, settle };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -228,4 +238,22 @@ describe('RefundIntakeApi canonical GUID validation', () => {
     await expect(wrongRowPromise).rejects.toThrow('Invalid refund intake page');
     http.verify();
   });
+});
+
+it('shares the live connection with the picker, refreshes open intake, and clears it on grant loss', async () => {
+  const test = setup();
+  await test.settle();
+  expect(test.connect).toHaveBeenCalledTimes(1);
+  const record = makeItem('Requested', 0);
+  test.list.mockResolvedValue({ schemaVersion: 1, accountId: account, items: [record], nextCursor: null });
+  test.changed();
+  await test.settle();
+  await test.settle();
+  expect(test.page.querySelector('[data-refund-id]')?.getAttribute('data-refund-id')).toBe(record.refundRequestId);
+  test.ended();
+  await test.settle();
+  expect(test.page.querySelector('[data-refund-id]')).toBeNull();
+  expect(test.page.querySelector('[data-testid="refund-intake-denied"]')).not.toBeNull();
+  test.fixture.destroy();
+  expect(test.stop).toHaveBeenCalledTimes(1);
 });

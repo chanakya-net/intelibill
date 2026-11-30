@@ -1,3 +1,4 @@
+import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
 import { chooseAdminRecord } from '../lookups/admin-record-picker.testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
@@ -39,12 +40,18 @@ const translations = TranslocoTestingModule.forRoot({
 });
 
 function render(read: AccountStatusApi['read'], grants: string[] = ['support']) {
+  let changed = () => {};
+  const live = vi.fn((_path: string, _session: string, onChange: () => void) => {
+    changed = onChange;
+    return () => {};
+  });
   const capabilities = signal(grants);
   const state = signal<SessionState>('authenticated');
   TestBed.configureTestingModule({
     imports: [translations],
     providers: [
       provideRouter([]),
+      { provide: ADMIN_LIVE_TRANSPORT, useValue: live },
       { provide: SESSION_PORT, useValue: { state, capabilities } },
       { provide: AccountStatusApi, useValue: { read, closures: () => of([]) } },
       { provide: AdminSessionService, useValue: { capabilities, adminId: signal('admin-1'), sessionId: signal('session-1') } },
@@ -63,7 +70,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
     page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
   };
-  return { view, page, lookup, capabilities, state };
+  return { view, page, lookup, capabilities, state, live, changed: () => changed() };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -344,4 +351,17 @@ describe('provider account access status', () => {
     expect(page.querySelector('#status-account')).toBeNull();
     expect(page.querySelector('[data-testid="device-permit-panel"]')).toBeNull();
   });
+});
+
+it('updates an open Billing status on a finance hint and keeps support-only readers off the channel', () => {
+  const read = vi.fn(() => of(status()));
+  const billing = render(read, ['billing']);
+  billing.lookup();
+  billing.changed();
+  billing.view.detectChanges();
+  expect(read).toHaveBeenCalledTimes(2);
+  billing.capabilities.set(['support']);
+  billing.view.detectChanges();
+  billing.lookup();
+  expect(billing.live).toHaveBeenCalledTimes(1);
 });

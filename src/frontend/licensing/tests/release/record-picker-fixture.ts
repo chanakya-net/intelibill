@@ -5,6 +5,11 @@ const initialized = new WeakSet<Page>();
 export async function serveChoices(page: Page, accounts: string[], shops: string[] = [], csrf = true) {
   if (initialized.has(page)) return;
   initialized.add(page);
+  await page.routeWebSocket('**/api/admin/live/finance', socket => {
+    socket.onMessage(frame => {
+      if (String(frame).includes('"protocol"')) socket.send('{}\x1e');
+    });
+  });
   if (csrf) {
     await page.route('**/api/admin/auth/sign-in/context', route => route.fulfill({ json: { requestToken: 'fixture-csrf' } }));
   }

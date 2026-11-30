@@ -1,3 +1,5 @@
+using Intelibill.Licensing.Api.Realtime;
+using Microsoft.AspNetCore.Http.Connections;
 using Intelibill.Licensing.Api.AdminIdentities;
 using Intelibill.Licensing.Api.Billing;
 using Intelibill.Licensing.Api.Catalogue;
@@ -13,6 +15,12 @@ internal static class BillingLookupEndpoints
 {
     internal static void MapProviderLookups(this WebApplication app)
     {
+        app.MapHub<FinanceUpdatesHub>("/api/admin/live/finance", options =>
+        {
+            options.Transports = HttpTransportType.WebSockets;
+            options.CloseOnAuthenticationExpiration = true;
+        }).RequireAuthorization(ProviderSessions.StatusPolicy)
+            .RequireAuthorization(policy => policy.RequireClaim(ProviderSessions.CapabilityClaim, "billing"));
         var group = app.MapGroup("/api/admin").RequireAuthorization(ProviderSessions.StatusPolicy);
         group.MapPost("/lookups/descriptors", DescriptorsAsync);
         group.MapPost("/lookups/billing-accounts", (HttpContext ctx, AdminSignInHttp http, BillingLookupQuery service) =>

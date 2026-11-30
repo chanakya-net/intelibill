@@ -1,3 +1,5 @@
+import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { injectRowDescriptors } from '../lookups/row-descriptors';
 import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -63,6 +65,7 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BillingMoneyReportPageComponent {
+  private readonly updates = injectFinanceUpdates();
   private readonly api = inject(BillingMoneyReportApi);
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
@@ -87,7 +90,7 @@ export class BillingMoneyReportPageComponent {
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly loadingMore = signal(false);
   protected readonly mayRead = computed(
-    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing'),
+    () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
   private readonly authority = computed(() =>
     [
@@ -109,6 +112,10 @@ export class BillingMoneyReportPageComponent {
     effect(() => {
       this.authority();
       untracked(() => this.load(this.filter() ?? this.draft()));
+    });
+    effect(() => {
+      const event = this.updates();
+      if (event.version && !event.denied) untracked(() => void this.refreshVisible());
     });
     this.shortcuts.registerMany(
       [
@@ -176,6 +183,26 @@ export class BillingMoneyReportPageComponent {
 
   protected utc(value: string | null): string | null {
     return formatUtcIn(value, this.language());
+  }
+
+  private async refreshVisible(): Promise<void> {
+    const filter = this.filter();
+    if (!filter || !this.mayRead()) return;
+    const generation = ++this.generation;
+    const current = () => this.generation === generation && this.mayRead();
+    this.loadingMore.set(false);
+    try {
+      const rows = await readVisibleFinancePages<BillingMoneyReport>(
+        this.items().length, after => firstValueFrom(this.api.read(filter, after)), current,
+      );
+      if (rows && current()) {
+        this.report.set(rows.page);
+        this.items.set(rows.items);
+        this.outcome.set('idle');
+      }
+    } catch (error: unknown) {
+      if (current()) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+    }
   }
 
   private draft(): MoneyReportFilter | null {

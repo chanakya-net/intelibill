@@ -124,3 +124,5 @@ CI: `.github/workflows/deploy.yml` lists `src/frontend/shared/**` among its trig
 ## Record picker
 
 Opening the control loads the first page with an empty query. Changing the query cancels the previous read. Continuations preserve earlier options and deduplicate by ID. The consumer supplies its authorization and parent scope. A scope change closes the picker and discards the cached label and rows. Enabling exact-value resolution lets a route populated with an ID obtain its authorized label through the same lookup. The component retains state in memory for its lifetime.
+
+A changed `refreshVersion` repeats the current filtered lookup through the loaded page depth. The open state and existing row focus are preserved. If the focused option disappears, focus returns to the filter. A closed picker can revalidate its selected label without opening. The `resolved` event lets the host update or clear a selection without firing a user selection action.

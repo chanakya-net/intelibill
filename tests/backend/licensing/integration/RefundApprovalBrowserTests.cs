@@ -103,7 +103,7 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
     private async Task PlaywrightAsync(string root, Dictionary<string, string> targets, string phase, string evidence,
         CancellationToken ct)
     {
-        await RunBrowserAsync(root,targets,phase,evidence,Configuration,"RefundApproval_",output,ct);
+        await RunBrowserAsync(root,targets,phase,evidence,Configuration,"REFUND_APPROVAL_",output,ct);
     }
 
     internal static async Task RunBrowserAsync(string root, Dictionary<string,string> targets, string phase, string evidence,

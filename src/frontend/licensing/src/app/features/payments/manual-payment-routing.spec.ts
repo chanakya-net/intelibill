@@ -1,3 +1,4 @@
+import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -16,16 +17,21 @@ afterEach(() => TestBed.resetTestingModule());
 function setup(routing: () => Promise<unknown>) {
   const params = new BehaviorSubject(convertToParamMap({ account, order }));
   const capabilities = signal(['billing']);
+  let changed = () => {};
   const read = vi.fn(async () => ({ order: { shops: [], amountPaise: 12000 },
     status: { attemptId: 'original', payment: 'PendingVerification', access: 'NotApplicable' }, receipts: [] }));
   TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [provideRouter([]),
+    { provide: ADMIN_LIVE_TRANSPORT, useValue: (_path: string, _session: string, hint: () => void) => {
+      changed = hint;
+      return () => {};
+    } },
     { provide: ActivatedRoute, useValue: { queryParamMap: params } },
     { provide: AdminSessionService, useValue: { adminId: signal('admin'), sessionId: signal('session'), capabilities } },
     { provide: ManualPaymentApi, useValue: { read, routing } },
     { provide: ManualPaymentDrafts, useValue: { read: async () => ({ revision: 0 }) } },
   ] });
   const fixture = TestBed.createComponent(ManualPaymentPageComponent);
-  return { fixture, capabilities, params, read, element: () => {
+  return { fixture, capabilities, params, read, changed: () => changed(), element: () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   } };
@@ -67,4 +73,18 @@ it('ignores an old account response after switching account and returning', asyn
   originalFinish({ schemaVersion: 1, accountId: account, orderId: order, attemptId: 'original', original: { providerAccountId: 'stale' } });
   await Promise.resolve();
   expect(page.element().querySelector('[data-testid="payment-routing"]')).toBeNull();
+});
+
+it('refreshes the open order following a committed payment without submitting the form', async () => {
+  const page = setup(async () => ({
+    schemaVersion: 1, accountId: account, orderId: order, attemptId: 'original',
+    original: null, currentSelection: { revision: 1, profileId: null, pin: null }, recoveryAvailable: true, blocker: null,
+  }));
+  await vi.waitFor(() => { page.element(); expect(page.read).toHaveBeenCalledTimes(1); });
+  await page.fixture.whenStable();
+  page.read.mockResolvedValue({ order: { shops: [], amountPaise: 12000 },
+    status: { attemptId: 'original', payment: 'Verified', access: 'Applied' }, receipts: [] });
+  page.changed();
+  await vi.waitFor(() => expect(page.element().textContent).toContain('Verified'));
+  expect(page.read).toHaveBeenCalledTimes(2);
 });

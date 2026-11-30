@@ -329,3 +329,7 @@ The admin runtime forwards WebSocket upgrades only on the explicit registered-sh
 The provider picker submits the selected record ID to the existing action or router. Account and order labels come from purpose-scoped POST lookups using the current administrator session and CSRF token. Filtering, paging and resolving a preselected route use the same API. Parent, session or grant changes invalidate outstanding responses. The receiving action still authorizes the submitted account and child record.
 
 Finance and access queues resolve labels for their loaded rows in bounded batches. Historical amounts, dates and states come from the original facts. Technical references remain available to the authorized reader. Reopening binds a shop-owner-issued consent reference to a specific shop and closure through the existing reviewed decision and retry workflow.
+
+The finance views in a tab share one session-bound WebSocket at `/api/admin/live/finance`. A change or reconnect triggers the existing permission-checked reads. Read-only lists follow the current filter's new continuation chain and replace the visible results together. Revocation clears finance results. Notifications do not submit commands or confirm previews.
+
+An open invoice history follows new versions. If another operator replaces the version under review, the editor keeps the entered metadata and file, clears the previous confirmation, and asks for review against the new version. A pending upload retains its original bytes and recovery operation.

@@ -1,3 +1,4 @@
+import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -62,4 +63,33 @@ describe('provider confirmation scope', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="admin-confirmation-download"]')).toBeNull();
     click.mockRestore();
   });
+});
+
+it('shows a new confirmation for the open order and removes it when live authorization ends', async () => {
+  let notify = () => {};
+  let end = () => {};
+  const list = vi.fn(async () => [{ confirmationId: 'receipt', reference: 'RCT-OPEN', source: 'Manual' }]);
+  TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
+    { provide: AdminSessionService, useValue: { adminId: signal('operator'), sessionId: signal('s'), capabilities: signal(['billing']) } },
+    { provide: ManualPaymentApi, useValue: { confirmations: list } },
+    { provide: ADMIN_LIVE_TRANSPORT, useValue: (_path: string, _session: string, hint: () => void, ended: () => void) => {
+      notify = hint;
+      end = ended;
+      return () => {};
+    } },
+  ] });
+  const fixture = TestBed.createComponent(PaymentConfirmationsComponent);
+  fixture.componentRef.setInput('account', 'selected-account');
+  fixture.componentRef.setInput('order', 'selected-order');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  notify();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('RCT-OPEN');
+  });
+  expect(list).toHaveBeenCalledWith(expect.objectContaining({ account: 'selected-account', order: 'selected-order' }), 's', undefined);
+  end();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).not.toContain('RCT-OPEN');
 });

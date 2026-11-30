@@ -8,6 +8,11 @@ namespace Intelibill.Licensing.Infrastructure.Reporting;
 
 internal sealed class BillingLookupReader(LicensingDbContext db) : IBillingLookupReader
 {
+    public Task<long> FinanceRevisionAsync(AdminSessionCaller caller, CancellationToken ct) =>
+        db.Database.SqlQuery<long>($"""
+            SELECT public.billing_finance_change_revision({caller.AdminId}, {caller.SessionId}) AS "Value"
+            """).SingleAsync(ct);
+
     public Task<List<BillingDescriptor>> DescriptorsAsync(AdminSessionCaller caller, BillingDescriptorRequest request,
         DateTimeOffset at, CancellationToken ct)
     {

@@ -29,6 +29,8 @@ internal sealed class BillingAccountStore(LicensingDbContext db) : IBillingAccou
             VALUES ({owner.Id}, {owner.AccountId}, {owner.MerchantUserId}, {(int)owner.Role}, {(int)owner.Status},
                 {owner.Revision}, {owner.CreatedAt})
             """, cancellationToken), cancellationToken);
+        await BillingChangeVersions.AccountAsync(db, account.Id, cancellationToken);
+        await BillingChangeVersions.ActorAsync(db, owner.MerchantUserId, cancellationToken);
         return true;
     }
 

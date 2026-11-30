@@ -188,6 +188,7 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                 {q.AmountPaise}, {q.ShopCount}, {q.ShopHash}, {q.SnapshotHash}, {q.CreatedAt}, {q.ExpiresAt},
                 {JsonSerializer.Serialize(q, Json)}::jsonb)
             """, ct), ct);
+        await BillingChangeVersions.OrderAsync(db, q.AccountId, q.OrderId, ct);
         return true;
     }
 
@@ -273,9 +274,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             FROM public.checkout_order_acceptances WHERE account_id = {account} AND operation_key = {key}
             """).SingleOrDefaultAsync(ct);
 
-    public Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
-        Guid replay, string requestHash, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+    public async Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
+        Guid replay, string requestHash, CancellationToken ct)
+    {
+        var rows = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.checkout_order_acceptances (account_id, order_id, actor_id, membership_revision,
                 request_id, operation_key, request_hash, replay_id, quote_revision, snapshot_hash,
                 customer_terms_version, refund_policy_version, accepted_at)
@@ -285,6 +287,10 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
             FROM public.billing_account_members WHERE account_id = {quote.AccountId} AND merchant_user_id = {actor}
                 AND status = 1 AND role IN (1, 2)
             """, ct);
+        if (rows == 1)
+            await BillingChangeVersions.OrderAsync(db, quote.AccountId, quote.OrderId, ct);
+        return rows;
+    }
 
     private sealed record QuoteRow(string BusinessReference, string Snapshot, Guid ActorId, string RequestHash, Guid? AcceptKey, DateTimeOffset? AcceptedAt);
 }

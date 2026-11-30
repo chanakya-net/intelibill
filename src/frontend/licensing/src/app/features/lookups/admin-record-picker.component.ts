@@ -1,10 +1,11 @@
-import { AdminLookupHttp } from './admin-lookup-http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { IbRecordPickerComponent, type IbRecordChoice, type IbRecordChoicePage } from '@intelibill/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { map, type Observable } from 'rxjs';
 import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { AdminLookupHttp } from './admin-lookup-http';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 
 export type AdminLookupKind = 'billing-accounts' | 'orders' | 'shops';
 
@@ -31,8 +32,8 @@ interface LookupPage {
   template: `
     <ib-record-picker [controlId]="controlId()" [load]="read" [scope]="scope()" [value]="value()"
       [valueLabel]="valueLabel()" [clearable]="clearable()" [labels]="labels()"
-      [resolveValue]="true" [retainSelection]="retainSelection()"
-      [disabled]="disabled() || (kind() !== 'billing-accounts' && !parent())"
+      [refreshVersion]="updates().version" [resolveValue]="true" [retainSelection]="retainSelection()"
+      [disabled]="disabled() || financeDenied() || (kind() !== 'billing-accounts' && !parent())"
       (picked)="picked.emit($event)" />
   `,
 })
@@ -48,6 +49,9 @@ export class AdminRecordPickerComponent {
   readonly disabled = input(false);
   readonly picked = output<IbRecordChoice | null>();
 
+  protected readonly updates = injectFinanceUpdates();
+  protected readonly financeDenied = computed(() => this.updates().denied &&
+    ['manual-payment', 'documents', 'refund', 'finance-attention', 'money-report'].includes(this.purpose()));
   private readonly lookup = inject(AdminLookupHttp);
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
@@ -55,6 +59,7 @@ export class AdminRecordPickerComponent {
   private readonly picker = viewChild.required(IbRecordPickerComponent);
   protected readonly scope = computed(() => JSON.stringify([
     this.session.adminId(), this.session.sessionId(), this.session.capabilities(), this.kind(), this.parent(), this.purpose(), this.locale(),
+    this.financeDenied(),
   ]));
   protected readonly labels = computed(() => {
     this.locale();

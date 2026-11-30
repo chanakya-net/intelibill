@@ -62,3 +62,5 @@ The zoned instant formatter consistently uses Bengali digits for the supported `
 - [Merchant web architecture](../intelibill/architecture_doc/architecture.md) — how the merchant app delivers the UI kit (§ Shared Styles).
 
 `IbRecordPickerComponent` in `@intelibill/ui` browses and filters paginated records. Supply the translated labels, a scope that identifies the active authority and parent, and a page loader returning choices with `id` and `label`. The `picked` event carries the selected choice.
+
+Screens that receive live updates can bind `refreshVersion` to refresh an open record picker. A selected record can be revalidated through `resolveValue` and the `resolved` output.

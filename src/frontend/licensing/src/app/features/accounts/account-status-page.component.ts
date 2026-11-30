@@ -1,3 +1,4 @@
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -78,6 +79,7 @@ type LinkedState = 'none' | 'loading' | 'open' | 'resolved' | 'invalid' | 'denie
   host: { '(window:focus)': 'revalidate()', '(document:visibilitychange)': 'revalidate()' },
 })
 export class AccountStatusPageComponent {
+  private readonly finance = injectFinanceUpdates();
   private readonly api = inject(AccountStatusApi);
   private readonly attentionApi = inject(AccessAttentionApi, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -166,6 +168,16 @@ export class AccountStatusPageComponent {
         if (params) {
           this.applyQueryLink(params);
         }
+      });
+    });
+    effect(() => {
+      const { version, denied } = this.finance();
+      if (!version) return;
+      untracked(() => {
+        const account = this.selectedAccount;
+        if (denied) this.reset();
+        // Support-only readers use the account-status API and never subscribe to finance activity.
+        if (account && this.mayRead()) this.read(account, undefined, !denied);
       });
     });
     this.shortcuts.registerMany(
@@ -276,16 +288,23 @@ export class AccountStatusPageComponent {
     }
   }
 
-  private read(account: string, trigger?: HTMLElement): void {
-    this.reset();
+  private read(account: string, trigger?: HTMLElement, background = false): void {
+    if (background) {
+      this.request?.unsubscribe();
+      this.closureRequest?.unsubscribe();
+      this.generation++;
+    } else this.reset();
     const generation = this.generation;
-    this.outcome.set('loading');
+    if (!background) this.outcome.set('loading');
     this.closureRequest = this.api.closures(account).subscribe({
       next: (rows) => {
         if (generation === this.generation) this.closures.set(rows);
       },
       error: () => {
-        if (generation === this.generation) this.closureUnavailable.set(true);
+        if (generation === this.generation) {
+          this.closures.set(null);
+          this.closureUnavailable.set(true);
+        }
       },
     });
     this.request = this.api.read(account).subscribe({
@@ -297,6 +316,7 @@ export class AccountStatusPageComponent {
       },
       error: (error: unknown) => {
         if (generation !== this.generation) return;
+        this.status.set(null);
         const code = error instanceof HttpErrorResponse ? error.status : 0;
         this.outcome.set(code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing' : 'unavailable');
         restoreTriggerFocus(this.host.nativeElement, this.injector, trigger, statusRetryFocusSelectors);

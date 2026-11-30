@@ -44,10 +44,8 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
         var merchantRoot = Path.Combine(ProjectPaths.Root, "src/frontend/intelibill");
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         using var staged = new MerchantWebBuild(merchantRoot);
-        await using var merchantApi = await ProviderSwitchApiRelay.StartAsync(package.Payer.Client.BaseAddress!, ct);
-        await using var adminApi = await ProviderSwitchApiRelay.StartAsync(fixture.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
-        await using var merchant = await StartMerchantWebAsync(staged.Root, merchantApi.Origin, ct);
-        await using var admin = await StartAdminWebAsync(adminRoot, adminApi.Origin, ct);
+        await using var merchant = await StartMerchantWebAsync(staged.Root, package.Payer.Client.BaseAddress!, ct);
+        await using var admin = await StartAdminWebAsync(adminRoot, fixture.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture.Checkout, admin.Origin, ct);
         await WriteSecretsAsync(scratch, fixture, package, seed, ct);
 
@@ -106,7 +104,7 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             ["ACCOUNT"] = account.ToString("D"),
             ["ORDER"] = order.ToString("D"),
             ["CONFIRMATION"] = confirmation.ToString("D"),
-        }) start.Environment["RefundRequest_" + key] = value;
+        }) start.Environment["REFUND_REQUEST_" + key] = value;
         start.Environment["NODE_PATH"] = Path.Combine(root, "node_modules");
         return start;
     }

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { IbRecordPickerComponent, type IbRecordChoicePage } from '@intelibill/ui';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('record selection', () => {
@@ -56,4 +56,43 @@ describe('record selection', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Previous tenant');
   });
+  it('updates an already-open filtered and paged list without losing its query or focused choice', async () => {
+    const fixture = TestBed.createComponent(IbRecordPickerComponent);
+    const result = (id: string, label: string, nextCursor: string | null) => of({ items: [{ id, label }], nextCursor });
+    let updated = false;
+    const load = vi.fn((query: string, after: string | null) => {
+      if (query === '') return result('all', 'Browse', null);
+      return after ? result('east', updated ? 'New East' : 'East', null) : result('west', 'West', 'second');
+    });
+    const root: HTMLElement = fixture.nativeElement;
+    fixture.componentRef.setInput('load', load);
+    fixture.componentRef.setInput('scope', 'active');
+    fixture.componentRef.setInput('labels', { choose: 'Pick', filter: 'Filter', more: 'More', empty: 'Empty', retry: 'Retry', clear: 'Clear' });
+    fixture.detectChanges();
+    root.querySelector('button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const search = root.querySelector('input')!;
+    search.value = 'City';
+    search.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    [...root.querySelectorAll('button')].find(node => node.textContent.trim() === 'More')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[data-record-id="east"]')!.focus();
+    updated = true;
+    fixture.componentRef.setInput('refreshVersion', 1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(search.value).toBe('City');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector('[data-record-id="east"]')?.textContent.trim()).toBe('New East');
+    });
+    expect(document.activeElement?.getAttribute('data-record-id')).toBe('east');
+    expect(load.mock.calls.slice(-2)).toEqual([['City', null], ['City', 'second']]);
+  });
+
 });

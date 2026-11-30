@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, input, output, signal, viewChild,
+} from '@angular/core';
 import type { OnChanges, SimpleChanges } from '@angular/core';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -37,7 +39,9 @@ export class IbRecordPickerComponent implements OnChanges {
   readonly clearable = input(false);
   readonly resolveValue = input(false);
   readonly retainSelection = input(true);
+  readonly refreshVersion = input(0);
   readonly controlId = input<string>();
+  readonly resolved = output<IbRecordChoice | null>();
   readonly picked = output<IbRecordChoice | null>();
 
   protected readonly open = signal(false);
@@ -49,6 +53,9 @@ export class IbRecordPickerComponent implements OnChanges {
   protected readonly failed = signal(false);
 
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+  private readonly injector = inject(Injector);
+  private readonly filterInput = viewChild<ElementRef<HTMLInputElement>>('filterBox');
+  private loadedPages = 0;
   private readonly cancel = new Subject<void>();
   private generation = 0;
   private readonly cancelLabel = new Subject<void>();
@@ -68,10 +75,12 @@ export class IbRecordPickerComponent implements OnChanges {
     } else if (changes['disabled']) {
       this.close();
     }
+    const refreshed = !!changes['refreshVersion'];
+    if (refreshed && this.open() && !this.disabled()) void this.fetch(true);
     if (changes['value'] && this.selection()?.id !== this.value()) this.selection.set(null);
     const generation = this.invalidateLabel();
     const id = this.value();
-    if (id && !this.selection() && !this.valueLabel() && this.resolveValue() && !this.disabled()) {
+    if (id && (!this.selection() || refreshed) && !this.valueLabel() && this.resolveValue() && !this.disabled()) {
       void this.resolveLabel(id, generation);
     }
   }
@@ -86,9 +95,14 @@ export class IbRecordPickerComponent implements OnChanges {
     try {
       const page = await firstValueFrom(this.load()(id, null).pipe(takeUntil(this.cancelLabel)));
       if (generation !== this.labelGeneration || this.value() !== id) return;
-      this.selection.set(page.items.find(item => item.id === id) ?? null);
+      const selected = page.items.find(item => item.id === id) ?? null;
+      this.selection.set(selected);
+      this.resolved.emit(selected);
     } catch {
-      // A previously linked record can be inaccessible. Its label is disclosed only after a successful lookup.
+      if (generation === this.labelGeneration) {
+        this.selection.set(null);
+        this.resolved.emit(null);
+      }
     }
   }
 
@@ -106,31 +120,60 @@ export class IbRecordPickerComponent implements OnChanges {
   }
 
   protected filter(query: string): void {
+    this.loadedPages = 0;
     this.query.set(query);
     this.rows.set([]);
     this.after.set(null);
     void this.fetch();
   }
 
-  protected async fetch(): Promise<void> {
+  protected async fetch(refresh = false): Promise<void> {
     const generation = this.invalidate();
+    const focused = this.trigger().nativeElement.ownerDocument.activeElement;
+    const hadRowFocus = refresh && this.trigger().nativeElement.parentElement?.contains(focused);
     this.pending.set(true);
     this.failed.set(false);
+    const query = this.query().trim();
+    const depth = refresh ? Math.max(this.loadedPages, 1) : 1;
+    const records = new Map((refresh ? [] : this.rows()).map(row => [row.id, row]));
+    let cursor = refresh ? null : this.after();
+    let pages = 0;
     try {
-      const page = await firstValueFrom(this.load()(this.query().trim(), this.after()).pipe(takeUntil(this.cancel)));
-      if (generation !== this.generation) return;
-      const records = new Map(this.rows().map(row => [row.id, row]));
-      for (const row of page.items) records.set(row.id, row);
+      do {
+        const page = await firstValueFrom(this.load()(query, cursor).pipe(takeUntil(this.cancel)));
+        if (generation !== this.generation) return;
+        for (const row of page.items) records.set(row.id, row);
+        cursor = page.nextCursor;
+        pages++;
+      } while (cursor && pages < depth);
       this.rows.set([...records.values()]);
-      this.after.set(page.nextCursor);
+      this.loadedPages = refresh ? pages : this.loadedPages + pages;
+      this.after.set(cursor);
+      if (hadRowFocus && focused) this.restoreFocusIfRemoved(focused);
     } catch {
-      if (generation === this.generation) this.failed.set(true);
+      if (generation !== this.generation) return;
+      if (refresh) {
+        this.rows.set([]);
+        this.after.set(null);
+        this.loadedPages = 0;
+        if (hadRowFocus && focused) this.restoreFocusIfRemoved(focused);
+      }
+      this.failed.set(true);
     } finally {
       if (generation === this.generation) this.pending.set(false);
     }
   }
 
+  private restoreFocusIfRemoved(previous: Element): void {
+    afterNextRender(() => {
+      if (this.open() && !previous.isConnected && previous.ownerDocument.activeElement === previous.ownerDocument.body) {
+        this.filterInput()?.nativeElement.focus();
+      }
+    }, { injector: this.injector });
+  }
+
   protected select(item: IbRecordChoice | null): void {
+    if (item && this.pending()) return;
     this.invalidateLabel();
     this.selection.set(this.retainSelection() ? item : null);
     this.picked.emit(item);

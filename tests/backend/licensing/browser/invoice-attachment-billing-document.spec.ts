@@ -126,11 +126,15 @@ async function recoverLostReply(page: Page, submit: () => Promise<void>) {
 
 async function assertMismatch(page: Page) {
   const mismatched = `/api/admin/accounts/${foreignAccount}/orders/${order}/billing-documents`;
-  const unavailable = page.waitForResponse(response => response.url().endsWith(mismatched));
+  const outcome = Promise.withResolvers<{ status: number; code: string }>();
+  await page.route('**' + mismatched, async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    outcome.resolve({ status: response.status(), code: body.code });
+    await route.fulfill({ response });
+  });
   await page.goto(documents.replace(account, foreignAccount));
-  const response = await unavailable;
-  expect(response.status()).toBe(404);
-  expect((await response.json()).code).toBe('BillingDocument.OrderNotFound');
+  expect(await outcome.promise).toEqual({ status: 404, code: 'BillingDocument.OrderNotFound' });
   await expect(page.getByRole('alert')).toContainText('accepted order was not found for this account');
   await expect(page.getByRole('region', { name: 'Attached accounting invoice' })).toHaveCount(0);
   writeFileSync(join(evidence, 'browser-observations.json'), JSON.stringify({

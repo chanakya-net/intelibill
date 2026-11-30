@@ -17,6 +17,7 @@ public sealed record BillingDescriptorPage(List<BillingDescriptor> Items);
 
 public interface IBillingLookupReader
 {
+    Task<long> FinanceRevisionAsync(AdminSessionCaller caller, CancellationToken ct);
     Task<List<BillingDescriptor>> DescriptorsAsync(AdminSessionCaller caller, BillingDescriptorRequest request, DateTimeOffset at,
         CancellationToken ct);
     Task<List<BillingLookupItemV1>> PageAsync(
@@ -28,6 +29,18 @@ public sealed record BillingLookupScope(string Kind, string Purpose, Guid? Accou
 public sealed class BillingLookupQuery(ISubscriptionStatusStore store, IBillingDelegationAccess delegation, IBillingLookupReader reader,
     IReportingCursorProtector cursors, TimeProvider sessionClock, BillingLookupClock clock, IBillingAccountStore accounts)
 {
+    public Task<ErrorOr<long>> FinanceRevisionAsync(AdminSessionCaller caller, CancellationToken ct) =>
+        store.InReportingTransactionAsync<long>(async token =>
+        {
+            var grant = await ReportingReadScope.AuthorizeUntilAsync(store, sessionClock, caller, token);
+            if (grant.IsError)
+                return grant.Errors;
+            if (!grant.Value.Partitions.Contains(ReportingPartitions.Finance))
+                return MoneyReportErrors.FinanceDenied;
+            var revision = await reader.FinanceRevisionAsync(caller, token);
+            return sessionClock.GetUtcNow() < grant.Value.Deadline ? revision : AdminRefreshErrors.SessionEnded;
+        }, ct);
+
     public Task<ErrorOr<BillingLookupPageV1>> MerchantAsync(VerifiedBillingDelegation proof, MerchantOrderLookupV1 input,
         CancellationToken ct) => delegation.ExecuteAsync<BillingLookupPageV1>(proof, async (_, token) =>
         {
