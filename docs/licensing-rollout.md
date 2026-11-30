@@ -714,3 +714,7 @@ WHERE event_id = :'event_id'::uuid AND state = 'NeedsReview'
 RETURNING event_id, revision;
 COMMIT;
 ```
+
+## Live changes for open billing pages
+
+Apply the billing change versions migration and grant the runtime role execution on `billing_finance_change_revision(uuid,uuid)`. Merchant websockets at `/hubs/billing-updates` receive durable catalogue and account hints after the licensing transaction commits. Verify a signed-in, accountless customer sees a newly published public plan and an already-open payer checkout sees a newly confirmed receipt. Verify a foreign account is denied and a reconnect returns the latest committed stamps. No plan, price, receipt, member or customer details are carried on the channel.

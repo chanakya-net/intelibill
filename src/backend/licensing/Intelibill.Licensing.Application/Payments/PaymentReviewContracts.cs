@@ -39,6 +39,6 @@ public interface IPaymentReviewDecisionStore
     Task<UnmatchedPayment?> FindCaseAsync(Guid account, Guid id, CancellationToken ct);
     Task<PaymentReviewDecision?> FindDecisionAsync(Guid account, Guid key, bool byOperation, CancellationToken ct);
     Task<bool> SameDecisionAsync(Guid account, PaymentReviewDecision decision, ReviewPaymentCommand command, CancellationToken ct);
-    Task SaveDecisionAsync(Guid account, AdminSessionCaller caller, PaymentReviewDecision decision, ReviewPaymentCommand command,
+    Task SaveDecisionAsync(Guid account, Guid order, AdminSessionCaller caller, PaymentReviewDecision decision, ReviewPaymentCommand command,
         string? acceptedSourceHash, string? recoveryPolicy, CancellationToken ct);
 }

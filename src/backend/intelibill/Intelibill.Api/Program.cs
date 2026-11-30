@@ -66,6 +66,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(configuration);
 builder.Services.AddApplicationModelWarmup();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<BillingStreamSeats>();
 builder.Services.AddRealtimeAuthorization();
 builder.Services.AddSingleton<LicenceAuthorityNotifications>();
 builder.Services.AddHostedService(services => services.GetRequiredService<LicenceAuthorityNotifications>());
@@ -236,6 +237,8 @@ app.MapWolverineEndpoints();
 // CloseOnAuthenticationExpiration: without it a transport outlives the token that opened it,
 // because the handshake is the only time SignalR looks at authentication. The client reconnects
 // with whatever token it holds then, and that reconnect is admitted through the gate again.
+app.MapHub<BillingUpdatesHub>("/hubs/billing-updates", options => options.CloseOnAuthenticationExpiration = true)
+    .WithMetadata(new LicenceActionAttribute(LicenceAction.Billing));
 app.MapHub<ProductHub>("/hubs/products", options => options.CloseOnAuthenticationExpiration = true)
     .WithMetadata(new LicenceActionAttribute(LicenceAction.History));
 app.MapHub<ShopUpdatesHub>("/hubs/shop-updates", options => options.CloseOnAuthenticationExpiration = true)

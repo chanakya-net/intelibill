@@ -117,6 +117,7 @@ internal sealed class RefundApprovalStore(LicensingDbContext db, SubscriptionAcc
                 {access.NewAccessEndsAt}, {access.Shops.Length}, {JsonSerializer.Serialize(access.Shops, Json)}::jsonb,
                 {receipt.DecidedAt})
             """, ct);
+        await BillingChangeVersions.OrderAsync(db, receipt.AccountId, receipt.OrderId, ct);
         if (source.AttemptId is null)
         {
             await db.Database.ExecuteSqlAsync($"""

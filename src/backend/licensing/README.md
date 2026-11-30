@@ -338,3 +338,7 @@ Open provider directories receive SignalR change hints after the signed snapshot
 ## Billing references and scoped lookup
 
 Billing accounts and checkout orders receive permanent ACC and ORD references. Provider billing lookups require a live session and a workflow purpose. Order and shop options are scoped to the selected account. Signed merchant order history supports exact amount, billing date, state and reference filters. A Licensing Manager can select a named owner-issued CNS reference when reviewing a reopening.
+
+## Live commercial changes
+
+Publication and withdrawal update the current public catalogue stamp in the same transaction as the visible offer. Account stamps update on committed order, payment, confirmation, invoice version, refund and entitlement changes. A merchant replica can observe those stamps for an authorized actor. A Billing provider can read a separate global finance revision.

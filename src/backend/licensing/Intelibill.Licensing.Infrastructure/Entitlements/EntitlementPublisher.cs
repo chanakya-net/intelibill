@@ -92,6 +92,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, eventId ?? Guid.NewGuid(), account,
             shop, request, accountHead, shopHead);
         await AppendAsync(snapshot, ct);
+        if (!reconcile) await BillingChangeVersions.AccountAsync(db, account, ct);
         return snapshot;
     }
 

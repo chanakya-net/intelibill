@@ -27,6 +27,7 @@ public partial class LicensingPostgreSqlFixture
         GRANT EXECUTE ON FUNCTION public.account_notification_billing_members(uuid,uuid,integer) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
             TO licensing_runtime;
+        GRANT EXECUTE ON FUNCTION public.billing_finance_change_revision(uuid,uuid) TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
             TO licensing_runtime;
         GRANT EXECUTE ON FUNCTION public.finance_attention_facts(uuid,uuid,uuid,text,timestamptz,text,interval)

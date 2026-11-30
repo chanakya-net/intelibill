@@ -227,6 +227,9 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.billing_money_facts(uuid,uuid,uuid,text,timestamptz,timestamptz,timestamptz)
       TO intelibill_licensing_app;
   END IF;
+  IF to_regprocedure('public.billing_finance_change_revision(uuid,uuid)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.billing_finance_change_revision(uuid,uuid) TO intelibill_licensing_app;
+  END IF;
   IF to_regprocedure('public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.provider_billing_lookup(uuid,uuid,text,uuid,text,text,text,timestamptz,uuid,bigint,date,text,timestamptz)
       TO intelibill_licensing_app;

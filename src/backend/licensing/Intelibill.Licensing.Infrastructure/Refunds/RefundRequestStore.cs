@@ -44,9 +44,10 @@ internal sealed class RefundRequestStore(LicensingDbContext db) : IRefundRequest
             WHERE c.account_id = {account} AND c.order_id = {order} AND c.confirmation_id = {confirmation}
             """).SingleOrDefaultAsync(ct);
 
-    public Task SaveAsync(RefundRequestV1 request, RefundablePayment payment, Guid actor, Guid operationKey,
-        string requestHash, Guid replay, CancellationToken ct) =>
-        ReferenceInsert.RunAsync(db, "refund_requests", () => db.Database.ExecuteSqlAsync($"""
+    public async Task SaveAsync(RefundRequestV1 request, RefundablePayment payment, Guid actor, Guid operationKey,
+        string requestHash, Guid replay, CancellationToken ct)
+    {
+        await ReferenceInsert.RunAsync(db, "refund_requests", () => db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.refund_requests (account_id, refund_request_id, order_id, confirmation_id,
                 attempt_id, manual_receipt_id, actor_id, operation_key, request_hash, replay_id,
                 provider_id, provider_account_id, environment, configuration_version,
@@ -56,6 +57,8 @@ internal sealed class RefundRequestStore(LicensingDbContext db) : IRefundRequest
                 {payment.ProviderId}, {payment.ProviderAccountId}, {payment.Environment}, {payment.ConfigurationVersion},
                 {request.PaymentAmountPaise}, {request.AmountPaise}, {request.Currency}, {request.Reason}, {request.RequestedAt})
             """, ct), ct);
+        await BillingChangeVersions.OrderAsync(db, request.AccountId, request.OrderId, ct);
+    }
 
     public async Task<RefundRequestPageV1> PageAsync(Guid account, Guid? after, CancellationToken ct)
     {

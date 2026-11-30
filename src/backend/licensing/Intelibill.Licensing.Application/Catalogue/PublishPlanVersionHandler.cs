@@ -43,6 +43,7 @@ public sealed class PublishPlanVersionHandler(ICatalogueDraftStore drafts, ICata
         {
             await store.FlushAsync(token);
             var terms = snapshot.Value.Terms;
+            await store.MarkPublicCatalogueChangedAsync(terms.DevelopmentFixture, token);
             drafts.Add(new PublishedCatalogueOffer(terms.PlanId, terms.VersionId, terms.VersionNumber,
                 terms.DevelopmentFixture, JsonSerializer.Serialize(terms, CataloguePublicationOperation.Json)));
         }

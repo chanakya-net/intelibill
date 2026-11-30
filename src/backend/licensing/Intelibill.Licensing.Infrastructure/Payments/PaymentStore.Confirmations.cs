@@ -33,6 +33,7 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
         }, ct);
         if (count != 1)
             throw new InvalidOperationException("The confirmation could not be bound to its source.");
+        await BillingChangeVersions.OrderAsync(db, account, order, ct);
     }
 
     public async Task<PaymentConfirmationV1[]> ListConfirmationsAsync(Guid account, Guid order, Guid? after, CancellationToken ct)

@@ -54,6 +54,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
         Func<CancellationToken, Task<Guid?>>? counterparty,
         Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken cancellationToken)
     {
+        if (BillingChangeStampsV1.IsObservation(delegation.Action)) return BillingDelegationErrors.Invalid;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
         await db.Database.ExecuteSqlAsync($"""

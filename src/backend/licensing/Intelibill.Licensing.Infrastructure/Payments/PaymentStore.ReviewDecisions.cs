@@ -4,6 +4,7 @@ using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Payments;
+using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,17 +39,18 @@ internal sealed partial class PaymentStore
             Encoding.UTF8.GetBytes(Canonical(command)));
     }
 
-    public Task SaveDecisionAsync(Guid account, AdminSessionCaller caller, PaymentReviewDecision decision, ReviewPaymentCommand command,
+    public async Task SaveDecisionAsync(Guid account, Guid order, AdminSessionCaller caller, PaymentReviewDecision decision, ReviewPaymentCommand command,
         string? acceptedSourceHash, string? recoveryPolicy, CancellationToken ct)
     {
         var protectedPayload = ReviewProtector(account, decision.CaseId, decision.OperationKey).Protect(Canonical(command));
-        return db.Database.ExecuteSqlAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_review_decisions (account_id, case_id, operation_key, admin_id, session_id, action, disposition,
                 mfa_verified_at, decided_at, protected_payload, term_id, accepted_source_hash, reviewed_source_hash, recovery_policy)
             VALUES ({account}, {decision.CaseId}, {decision.OperationKey}, {caller.AdminId}, {caller.SessionId},
                 {decision.Action}, {decision.Disposition}, {decision.MfaVerifiedAt}, {decision.DecidedAt}, {protectedPayload},
                 {decision.TermId}, {acceptedSourceHash}, {command.SourceHash}, {recoveryPolicy})
             """, ct);
+        await BillingChangeVersions.OrderAsync(db, account, order, ct);
     }
 
     private Task<ReviewDecisionRow?> FindReviewDecisionRowAsync(Guid account, Guid key, bool byOperation, CancellationToken ct) =>

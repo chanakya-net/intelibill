@@ -1367,3 +1367,7 @@ during removal. The member edits their own optional display name in the billing 
 ## Merchant billing lookup and reopening authority
 
 Order history signs the current session, account, search filters and cursor for every request. The relay validates the returned account, references, rows and continuation. Downloaded confirmation attachments carry the frozen receipt reference in the filename and a separate canonical identity header. For reopening, the relay binds consent to the current membership and revision. The private signed closure validation endpoint rechecks the actor, membership, revision and current shop affiliation under the authority locks before a provider decision.
+
+## Live billing subscriptions
+
+Each merchant replica checks the session, verified user and access-token expiry before it signs a five-second GET assertion for one stamp scope. The hub observes active streams every two seconds, backs off to five seconds on transport failure and releases a seat on cancellation. Each replica permits 256 streams, six per actor and one per connection. The browser reloads its authorized resources when a stamp changes. An authenticated payer can observe the public catalogue without a shop or billing account.

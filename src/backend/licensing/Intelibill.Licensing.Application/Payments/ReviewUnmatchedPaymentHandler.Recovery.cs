@@ -41,7 +41,7 @@ public sealed partial class ReviewUnmatchedPaymentHandler
         if (preview.SourceHash != command.SourceHash)
             return PaymentReviewErrors.Stale;
         var recovered = decision with { TermId = term.TermId, Disposition = "AcceptedTermsRecovered" };
-        await reviews.SaveDecisionAsync(account, caller, recovered, command, quote.SourceHash, PaymentReviewRecoveryPolicy.Version, ct);
+        await reviews.SaveDecisionAsync(account, review.OrderId, caller, recovered, command, quote.SourceHash, PaymentReviewRecoveryPolicy.Version, ct);
         await reviews.UseReviewFundingAsync(review, ct);
         var fulfilled = await fulfilment.FulfilAsync(quote, preview.Decision, attempt, review.ManualReceiptId, ct);
         if (fulfilled.IsError)

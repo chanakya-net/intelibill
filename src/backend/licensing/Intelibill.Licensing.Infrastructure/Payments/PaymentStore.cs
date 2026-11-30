@@ -116,20 +116,28 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
             INSERT INTO public.pending_payment_attempts (attempt_id, account_id, next_attempt_at)
             VALUES ({a.AttemptId}, {a.AccountId}, {a.FirstCheckAt})
             """, ct);
+        await BillingChangeVersions.OrderAsync(db, a.AccountId, a.OrderId, ct);
     }
 
-    public async Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct) =>
-        await db.Database.ExecuteSqlAsync($"""
+    public async Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct)
+    {
+        var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_attempt_sessions (attempt_id, account_id, provider_order_reference, launcher_flow, recorded_at)
             VALUES ({attempt.AttemptId}, {attempt.AccountId}, {session.ProviderOrderReference}, {session.LauncherFlow}, {at})
             ON CONFLICT (attempt_id) DO NOTHING
             """, ct) == 1;
+        if (inserted) await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+        return inserted;
+    }
 
-    public Task AppendEventAsync(StoredPaymentAttempt attempt, string kind, Guid? actor, DateTimeOffset at, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
+    public async Task AppendEventAsync(StoredPaymentAttempt attempt, string kind, Guid? actor, DateTimeOffset at, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.payment_events (event_id, account_id, attempt_id, order_id, kind, actor_id, recorded_at)
             VALUES ({Guid.NewGuid()}, {attempt.AccountId}, {attempt.AttemptId}, {attempt.OrderId}, {kind}, {actor}, {at})
             """, ct);
+        await BillingChangeVersions.OrderAsync(db, attempt.AccountId, attempt.OrderId, ct);
+    }
 
     public Task<bool> HasDefinitiveFailureAsync(Guid attempt, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""

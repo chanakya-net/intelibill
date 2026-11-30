@@ -222,3 +222,7 @@ The shop registration publisher and receiver use the merchant signing key with t
 ## Billing lookup and confirmation contracts
 
 Lookup requests carry the parent account in the signed path, with the session and query in the signed body. The V1 page holds up to 25 options within 32 KiB. Each order descriptor contains its canonical ID, ORD reference, amount, currency, creation time and current state. The confirmation snapshot holds the frozen business references used in documents and filenames.
+
+## Billing change notifications
+
+A billing stamp is an opaque equality token, with distinct actions and exact GET paths for catalogue-only and account-specific views. Clients can reload their authorized data on the initial response and whenever the current token changes.

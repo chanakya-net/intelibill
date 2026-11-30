@@ -90,3 +90,7 @@ shared display name and member reference.
 ## Merchant order history and reopening
 
 The billing relay exposes signed account-scoped order lookup at `POST /api/billing/accounts/{account}/lookups/orders`. A current shop owner can list closed targets and explicitly issue a named reopening consent for one target under `/api/licensing/shops/{shop}/reopening-requests`.
+
+## Live billing screens
+
+Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.

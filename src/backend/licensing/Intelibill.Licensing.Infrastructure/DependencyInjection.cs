@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogueDraftStore, CatalogueDraftStore>();
         services.AddScoped<ICataloguePublicationStore, CataloguePublicationStore>();
         services.AddScoped<ICatalogueHistoryStore, CatalogueHistoryStore>();
+        services.AddScoped<BillingChangeStampReader>();
         services.AddScoped<IPublishedCatalogueReader, PublishedCatalogueReader>();
         services.AddScoped<ReadPublishedCatalogueHandler>();
         services.AddOptions<CataloguePublicationOptions>().Bind(configuration.GetSection("CataloguePublication"));

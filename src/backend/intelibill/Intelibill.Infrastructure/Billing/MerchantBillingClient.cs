@@ -23,7 +23,7 @@ internal sealed partial class MerchantBillingClient(
     TimeProvider clock, MerchantClosureConsentStore closures, CoverageSlotConsentStore slotConsents,
     ReplacementConsentStore replacementConsents, CoverageExceptionConsentStore exceptionConsents,
     CoverageTransferShopConsentStore transferConsents)
-    : IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
+    : IMerchantBillingChanges, IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
         IMerchantSubscriptionStatus, IMerchantShopTrials, IMerchantSubscriptionCancellations, IMerchantCheckoutOrders, IMerchantShopClosures
 {
     private const int MaximumResponseBytes = 4096;

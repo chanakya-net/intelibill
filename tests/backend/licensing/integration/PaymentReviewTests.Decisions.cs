@@ -56,6 +56,8 @@ public sealed partial class PaymentReviewTests
         Assert.Equal(HttpStatusCode.NotFound, crossAccount.StatusCode);
         using var noCsrf = await finance.SendAsync(HttpMethod.Post, path + "/decisions", command);
         Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
+        Task<object?> Revision() => rig.Fixture.Delivery.SourceScalarAsync($"SELECT public.billing_account_change_revision('{account:D}')");
+        var before = (long)(await Revision())!;
         using var first = await RaceDecisionsAsync(rig.Fixture, finance, path + "/decisions", command,
             command with { operationKey = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
@@ -68,6 +70,7 @@ public sealed partial class PaymentReviewTests
         using var replay = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(saved.GetRawText(), (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetRawText());
+        Assert.Equal(before + 1, await Revision());
         using var stale = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command with { operationKey = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         using var changed = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command with { evidence = "OTHER-REFERENCE" });

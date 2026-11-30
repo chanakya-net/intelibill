@@ -77,6 +77,7 @@ internal static class MerchantBillingRegistration
         services.AddScoped<ShopAffiliationDelivery>();
         services.AddHostedService<ShopAffiliationDeliveryWorker>();
         services.AddHttpClient(ClientName)
+            .AddTypedClient<IMerchantBillingChanges, MerchantBillingClient>()
             .AddTypedClient<IMerchantBillingAccess, MerchantBillingClient>()
             .AddTypedClient<IMerchantBillingInvitations, MerchantBillingClient>()
             .AddTypedClient<IMerchantCoverageSlots, MerchantBillingClient>()
