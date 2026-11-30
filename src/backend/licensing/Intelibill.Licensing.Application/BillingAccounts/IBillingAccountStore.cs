@@ -4,7 +4,7 @@ namespace Intelibill.Licensing.Application.BillingAccounts;
 
 public sealed record StoredBillingAccount(
     Guid Id, string Name, Guid CreatedByMerchantUserId, byte[] CreationRequestHash, DateTimeOffset CreatedAt,
-    BillingAccountRole Role);
+    BillingAccountRole Role, string Reference);
 
 /// <summary>
 /// Billing account persistence inside the open delegation transaction. Every read is filtered by

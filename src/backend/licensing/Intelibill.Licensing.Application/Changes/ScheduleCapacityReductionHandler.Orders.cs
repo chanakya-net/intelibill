@@ -58,7 +58,8 @@ public sealed partial class ScheduleCapacityReductionHandler
             var orderSource = new CheckoutSource(retainedCheckoutShops, priorTerm);
             if (!await orders.SaveAsync(order, orderSource, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
                 return CheckoutOrderErrors.Changed;
-            return order;
+            var saved = await orders.FindAsync(account, order.OrderId, false, token);
+            return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
         }, ct);
 
     public Task<ErrorOr<ScheduledCapacityReductionV1>> ResolveAsync(VerifiedBillingDelegation proof, Guid account,

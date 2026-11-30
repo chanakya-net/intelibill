@@ -31,7 +31,7 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(expectedState, coverage.ValueKind == JsonValueKind.Null
             ? "PendingActivation" : coverage.GetProperty("state").GetString());
         Assert.Equal(allowed, impact.GetProperty("coverageAdequate").GetBoolean());
-        using var response = await ComplimentaryGrantFixture.PostAsync(admin, route, Command(impact, owner));
+        using var response = await ComplimentaryGrantFixture.PostAsync(admin, route, await CommandAsync(impact, owner));
         if (allowed)
             Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         else
@@ -50,7 +50,7 @@ public sealed partial class ReviewedShopReopeningTests
         var closed = (await fixture.LatestSnapshotAsync(owner.ShopId)).Shop!;
         clock.Now = PaidThrough.AddTicks(-10);
         var impact = await PreviewAsync(admin, route);
-        var command = Command(impact, owner);
+        var command = await CommandAsync(impact, owner);
         clock.Now = PaidThrough;
         using var stale = await ComplimentaryGrantFixture.PostAsync(admin, route, command);
         Assert.Equal("Reopening.VersionConflict", await CatalogueAdminFixture.CodeAsync(stale));
@@ -89,7 +89,7 @@ public sealed partial class ReviewedShopReopeningTests
             var impact = await PreviewAsync(admin, route);
             Assert.Equal("Trial", impact.GetProperty("coverage").GetProperty("basis").GetString());
             Assert.Equal(state, impact.GetProperty("coverage").GetProperty("state").GetString());
-            using var refused = await ComplimentaryGrantFixture.PostAsync(admin, route, Command(impact, owner));
+            using var refused = await ComplimentaryGrantFixture.PostAsync(admin, route, await CommandAsync(impact, owner));
             Assert.Equal("Reopening.CoverageRequired", await CatalogueAdminFixture.CodeAsync(refused));
             clock.Now = clock.Now.AddDays(15);
         }

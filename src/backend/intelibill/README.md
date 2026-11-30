@@ -86,3 +86,7 @@ The merchant API relays account order history, display-name edits and owner-only
 Licensing. Manager lookup resolves a single exact verified email or phone, then asks Licensing if
 the resulting actor is an active manager of the selected account. The roster reply carries the
 shared display name and member reference.
+
+## Merchant order history and reopening
+
+The billing relay exposes signed account-scoped order lookup at `POST /api/billing/accounts/{account}/lookups/orders`. A current shop owner can list closed targets and explicitly issue a named reopening consent for one target under `/api/licensing/shops/{shop}/reopening-requests`.

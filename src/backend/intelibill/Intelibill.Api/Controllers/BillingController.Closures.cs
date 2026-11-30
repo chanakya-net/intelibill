@@ -9,6 +9,19 @@ namespace Intelibill.Api.Controllers;
 
 public sealed partial class BillingController
 {
+    [HttpGet("/api/licensing/shops/{shopId:guid}/reopening-requests")]
+    [LicenceAction(LicenceAction.History)]
+    public async Task<IActionResult> ReopeningTargets(Guid shopId, [FromServices] IMerchantShopClosures closures,
+        CancellationToken ct) => ReadCaller() is { } caller
+            ? ClosureResponse(await closures.ReopeningTargetsAsync(caller, shopId, ct)) : SessionInvalid();
+
+    [HttpPost("/api/licensing/shops/{shopId:guid}/reopening-requests/{closure:guid}")]
+    [RequestSizeLimit(2048)]
+    [LicenceAction(LicenceAction.History)]
+    public async Task<IActionResult> GiveReopeningConsent(Guid shopId, Guid closure, ReopeningConsentInputV1 input,
+        [FromServices] IMerchantShopClosures closures, CancellationToken ct) => ReadCaller() is { } caller
+            ? ClosureResponse(await closures.GiveReopeningConsentAsync(caller, shopId, closure, input, ct)) : SessionInvalid();
+
     [HttpGet("/api/licensing/shops/{shopId:guid}/closure-preview")]
     [LicenceAction(LicenceAction.History)]
     public async Task<IActionResult> ShopClosurePreview(Guid shopId, [FromServices] IMerchantShopClosures closures,

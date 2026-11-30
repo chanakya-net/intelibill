@@ -25,7 +25,7 @@ public sealed partial class SlotAssignmentTests
         await AssertViewsAsync(p, term, shop, assignment, "Closed", "Applied", "Closed");
 
         using var manager = await ReviewedShopReopeningTests.SignInAsync(delivery);
-        var command = ReviewedShopReopeningTests.Command(await ReviewedShopReopeningTests.PreviewAsync(manager, route), shop);
+        var command = await ReviewedShopReopeningTests.CommandAsync(await ReviewedShopReopeningTests.PreviewAsync(manager, route), shop);
         using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, command);
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         await AssertViewsAsync(p, term, shop, assignment, "Applying", "Applied", "Closed");

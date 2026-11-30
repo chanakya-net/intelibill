@@ -69,7 +69,7 @@ public sealed partial class BillingAccountsTests
         var created = new DateTimeOffset(2026, 11, 15, 12, 34, 56, TimeSpan.FromHours(5.5)).AddTicks(1234567);
         var accounts = Enumerable.Range(0, MerchantBillingDelegationV1.MaximumListedAccounts).Select(_ =>
             new BillingAccountV1(Guid.NewGuid(), BillingPaginationFixture.EscapedName,
-                MerchantBillingDelegationV1.ManagerRole, created)).ToArray();
+                MerchantBillingDelegationV1.ManagerRole, created, BusinessReferences.Create("ACC"))).ToArray();
         var page = JsonSerializer.SerializeToUtf8Bytes(new BillingAccountListV1(accounts, accounts[^1].AccountId),
             relaxed ? RelaxedJson : StrictJson);
 

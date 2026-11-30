@@ -15,9 +15,9 @@ public sealed partial class ReviewedShopReopeningTests
         using var alpha = await SignInAsync(fixture, ownerSession: platform, operatorEmail: "reopening-alpha@example.test");
         using var beta = await SignInAsync(fixture, ownerSession: platform, operatorEmail: "reopening-beta@example.test");
 
-        // Both managers review the same closure version, each with its own owner consent reference.
-        var first = Command(await PreviewAsync(alpha, route), owner);
-        var second = Command(await PreviewAsync(beta, route), owner) with { OwnerConsentReference = "REVIEW-898-002" };
+        // Both managers review the same closure version, using the same independently recorded owner consent.
+        var first = await CommandAsync(await PreviewAsync(alpha, route), owner);
+        var second = await CommandAsync(await PreviewAsync(beta, route), owner);
 
         Task<HttpResponseMessage> one, two;
         await using (var fence = await BillingAccountFence.HoldAsync(fixture.Hosts, account))

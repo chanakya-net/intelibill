@@ -10,6 +10,10 @@ internal static class AccessReportingRegistration
     /// <summary>Every reporting read evaluates on the keyed status clock and authorise on the application clock.</summary>
     internal static void AddAccessReporting(this IServiceCollection services)
     {
+        services.AddScoped<IBillingLookupReader, BillingLookupReader>();
+        services.AddScoped<BillingLookupQuery>();
+        services.AddScoped(provider => new BillingLookupClock(
+            provider.GetRequiredKeyedService<TimeProvider>(Intelibill.Shared.Contracts.V1.CheckoutOrdersV1.Policy)));
         services.AddScoped<IAccessReportingReader, AccessReportingReader>();
         services.AddSingleton<IReportingCursorProtector, ReportingCursorProtector>();
         services.AddScoped(provider => new AccessOverviewQuery(provider.GetRequiredService<ISubscriptionStatusStore>(),

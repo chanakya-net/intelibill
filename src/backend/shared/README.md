@@ -72,3 +72,7 @@ source files linked (`<Compile Include … Link>`) into the merchant and licensi
 ## Shop registration directory
 
 `ShopRegistrationV1` carries the merchant shop name, city, stable reference and revision. `ShopRegistrationReceiptV1` identifies the accepted event and body digest.
+
+## Readable billing references
+
+`BusinessReferences` generates and validates eight-character grouped references. `BillingLookupsV1` defines the signed order history request, page bounds, response and payment states. `ReopeningRequestsV1` defines signed owner consent issuance and review-time membership evidence.

@@ -35,7 +35,7 @@ public sealed partial class PaymentConfirmationTests
             using var document = await purchase.Payer.Client.GetAsync(path + $"/{row.ConfirmationId}/document");
             Assert.Equal(HttpStatusCode.OK, document.StatusCode);
             Assert.Equal("attachment", document.Content.Headers.ContentDisposition?.DispositionType);
-            Assert.Contains(row.ConfirmationId.ToString("D"), await document.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            Assert.Contains(row.Reference!, await document.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
     }
 

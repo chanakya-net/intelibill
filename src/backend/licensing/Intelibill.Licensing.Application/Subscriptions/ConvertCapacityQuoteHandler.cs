@@ -41,7 +41,8 @@ public sealed class ConvertCapacityQuoteHandler(IBillingDelegationAccess access,
             var order = Build(q, source, offer, pin, revision);
             if (!await orders.SaveAsync(order, source, proof.ActorId, request.OperationKey, hash, proof.ReplayId, token))
                 return CheckoutOrderErrors.Changed;
-            return order;
+            var saved = await orders.FindAsync(account, order.OrderId, false, token);
+            return saved is null ? CheckoutOrderErrors.Changed : saved.Quote;
         }, ct);
 
     internal static string PinHash(PaymentProviderPin pin) =>

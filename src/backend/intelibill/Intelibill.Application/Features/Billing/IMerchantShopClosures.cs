@@ -5,6 +5,10 @@ namespace Intelibill.Application.Features.Billing;
 
 public interface IMerchantShopClosures
 {
+    Task<ErrorOr<ReopeningChoiceV1[]>> ReopeningTargetsAsync(MerchantBillingCaller caller, Guid shop, CancellationToken ct);
+    Task<ErrorOr<ReopeningConsentV1>> GiveReopeningConsentAsync(MerchantBillingCaller caller, Guid shop, Guid closure,
+        ReopeningConsentInputV1 input, CancellationToken ct);
+
     Task<ErrorOr<ClosureSavedV1>> CloseAsync(MerchantBillingCaller caller, Guid shop, ShopClosureConfirmationV1 confirmation,
         CancellationToken ct);
 

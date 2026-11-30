@@ -26,10 +26,11 @@ internal static class AdminPaymentConfirmationEndpoints
         if (result.IsError) return CatalogueDraftEndpoints.Problem(context, result.FirstError);
         return Attachment(context, result.Value, id);
     }
-    internal static IResult Attachment(HttpContext context, byte[] bytes, Guid id)
+    internal static IResult Attachment(HttpContext context, PaymentConfirmationDocument document, Guid id)
     {
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        return Results.File(bytes, PaymentConfirmationsV1.MediaType, PaymentConfirmationsV1.FileName(id));
+        context.Response.Headers[PaymentConfirmationsV1.AttachmentIdHeader] = id.ToString("D");
+        return Results.File(document.Content, PaymentConfirmationsV1.MediaType, PaymentConfirmationsV1.FileName(id, document.Reference));
     }
 }

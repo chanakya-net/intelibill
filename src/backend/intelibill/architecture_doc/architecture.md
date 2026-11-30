@@ -1363,3 +1363,7 @@ Manager lookup checks the caller's live Billing Owner role before resolving a ve
 an actor. It sends only that actor to Licensing and returns the account-local member descriptor.
 Licensing checks live ownership again during the lookup and checks the selected member revision
 during removal. The member edits their own optional display name in the billing account.
+
+## Merchant billing lookup and reopening authority
+
+Order history signs the current session, account, search filters and cursor for every request. The relay validates the returned account, references, rows and continuation. Downloaded confirmation attachments carry the frozen receipt reference in the filename and a separate canonical identity header. For reopening, the relay binds consent to the current membership and revision. The private signed closure validation endpoint rechecks the actor, membership, revision and current shop affiliation under the authority locks before a provider decision.

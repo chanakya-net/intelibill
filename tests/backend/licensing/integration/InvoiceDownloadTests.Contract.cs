@@ -226,7 +226,7 @@ public sealed partial class InvoiceDownloadTests
         public Task<bool> HasConflictingPaidCoverageAsync(Guid account, Guid[] shops, Guid? excludeTerm,
             DateTimeOffset startsAt, DateTimeOffset endsAt, CancellationToken ct) => throw new NotSupportedException();
         public Task<StoredCheckoutQuote?> FindAsync(Guid account, Guid id, bool byOperation, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult<StoredCheckoutQuote?>(null);
         public Task<CheckoutSource?> SourceAsync(Guid account, Guid? term, Guid[] requested, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash,

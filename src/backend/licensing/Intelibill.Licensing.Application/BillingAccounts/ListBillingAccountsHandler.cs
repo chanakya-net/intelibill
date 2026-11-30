@@ -26,7 +26,7 @@ public sealed class ListBillingAccountsHandler(IBillingDelegationAccess access, 
             // A membership the actor can see must name an account it can read; anything else fails closed.
             if (await store.FindAsync(id, scope.ActorId, cancellationToken) is not { } account)
                 return BillingDelegationErrors.StorageUnavailable;
-            accounts.Add(CreateBillingAccountHandler.ToContract(account.Id, account.Name, account.Role, account.CreatedAt));
+            accounts.Add(CreateBillingAccountHandler.ToContract(account));
         }
         return new BillingAccountListV1([.. accounts],
             ids.Count > MerchantBillingDelegationV1.MaximumListedAccounts ? accounts[^1].AccountId : null);

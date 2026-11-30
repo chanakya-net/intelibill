@@ -30,6 +30,13 @@ internal sealed partial class MerchantClosureConsentStore
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
+            if (request.ReopeningOwner is { } owner)
+            {
+                var checkedOwner = await ValidateReopeningOwnerAsync(request, owner, proof, ct);
+                if (checkedOwner.IsError) return checkedOwner.Errors;
+                await transaction.CommitAsync(ct);
+                return checkedOwner;
+            }
             var entries = await LockTargetsAsync(request, ct);
             if (clock.GetUtcNow() >= request.ExpiresAt)
                 return ValidationUnavailable;
@@ -51,6 +58,33 @@ internal sealed partial class MerchantClosureConsentStore
             ct.ThrowIfCancellationRequested();
             return ValidationUnavailable;
         }
+    }
+
+    private async Task<ErrorOr<ClosureValidatedV1>> ValidateReopeningOwnerAsync(ClosureValidationV1 request,
+        ReopeningAuthorityV1 expected, VerifiedServiceAssertion proof, CancellationToken ct)
+    {
+        if (request.Targets is not [var target] || request.RequiredActor is not { } actor || actor == Guid.Empty ||
+            request.Recovering || expected.MembershipId == Guid.Empty || expected.Version < 0)
+            return Stale;
+        var lease = await fence.EnterProjectionAsync(request.AccountId, target.ShopId, ct);
+        if (lease.IsError) return lease.Errors;
+        await SetShopAsync(target.ShopId, ct);
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.current_user_id', {actor.ToString("D")}, true)", ct);
+        await memberships.LockUsersAsync([actor], ct);
+        if (!await memberships.LockShopAsync(target.ShopId, ct)) return Stale;
+        var owner = await memberships.LockMembershipAsync(target.ShopId, actor, ct);
+        if (owner is not { Role: ShopRole.Owner, Status: MembershipStatus.Active } ||
+            owner.Id != expected.MembershipId || owner.AuthorityVersion != expected.Version ||
+            !owner.User.IsLoginEnabled || !(owner.User.IsEmailVerified || owner.User.IsPhoneVerified))
+            return Stale;
+        if (!await db.Set<ShopLicenseState>().AsNoTracking().AnyAsync(row => row.ShopId == target.ShopId &&
+            row.AccountId == request.AccountId && row.AffiliationRequestId == target.AffiliationRequestId, ct))
+            return Stale;
+        if (!await ConsumeValidationAsync(proof, ct) || clock.GetUtcNow() >= request.ExpiresAt)
+            return ValidationUnavailable;
+        var digest = SignedServiceAssertion.Digest(JsonSerializer.SerializeToUtf8Bytes(expected, Json));
+        return new ClosureValidatedV1(request.AccountId, request.ProposalId, request.Challenge, request.ScopeDigest,
+            [new(target.ShopId, owner.Id, digest)]);
     }
 
     private async Task<ErrorOr<ValidationEntry[]>> LockTargetsAsync(ClosureValidationV1 request, CancellationToken ct)

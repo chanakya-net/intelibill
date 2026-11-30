@@ -26,7 +26,7 @@ internal static class EntitlementDeliveryRegistration
             provider.GetRequiredService<ISuspensionStore>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
             provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IMerchantClosureValidation>()));
         services.AddScoped(provider => new SuspendAccessHandler(provider.GetRequiredService<ISuspensionStore>(),
             provider.GetRequiredService<ISubscriptionStatusStore>(),
             provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),

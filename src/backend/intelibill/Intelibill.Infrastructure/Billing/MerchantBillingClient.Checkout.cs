@@ -9,6 +9,18 @@ namespace Intelibill.Infrastructure.Billing;
 
 internal sealed partial class MerchantBillingClient
 {
+    public Task<ErrorOr<BillingLookupPageV1>> LookupOrdersAsync(MerchantBillingCaller caller, Guid account,
+        BillingLookupRequestV1 request, CancellationToken ct)
+    {
+        var body = JsonSerializer.SerializeToUtf8Bytes(new MerchantOrderLookupV1(caller.Session.SessionId, request), Json);
+        return RunAsync<BillingLookupPageV1>(caller, new(BillingLookupsV1.History, HttpMethod.Post, BillingLookupsV1.Path(account),
+            account, body), BillingLookupsV1.MaxPageBytes, async (response, token) =>
+        {
+            var page = await ReadJsonAsync<BillingLookupPageV1>(response, token);
+            return page is not null && BillingLookupsV1.ValidHistory(page, account) ? page : Unavailable("InvalidOrderHistory");
+        }, ct);
+    }
+
     public Task<ErrorOr<MerchantCheckoutQuote>> CreateQuoteAsync(MerchantBillingCaller caller, Guid account,
         CreateCheckoutQuoteV1 request, CancellationToken ct) =>
         RunAsync<MerchantCheckoutQuote>(caller, new(CheckoutOrdersV1.Create, HttpMethod.Post, CheckoutOrdersV1.Path(account),
@@ -120,7 +132,11 @@ internal sealed partial class MerchantBillingClient
         foreach (var shop in shops)
         {
             if (shop is not { Name.Length: > 0 and <= CheckoutOrdersV1.MaxShopName } ||
-                shop.ShopId.CompareTo(prior) <= 0 || shop.TermId == Guid.Empty)
+                shop.ShopId.CompareTo(prior) <= 0 || shop.TermId == Guid.Empty ||
+                shop.City is { Length: > CheckoutOrdersV1.MaxShopCity } ||
+                (shop.ShopReference is not null && !BusinessReferences.IsValid(shop.ShopReference, "SHP")) ||
+                (shop.TermReference is not null && (shop.TermId is null || !BusinessReferences.IsValid(shop.TermReference, "TRM"))) ||
+                ((shop.TermStartsAt is not null || shop.TermEndsAt is not null) && shop.TermId is null))
                 return false;
             prior = shop.ShopId;
         }

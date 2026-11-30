@@ -40,6 +40,11 @@ public sealed partial class PaymentConfirmationTests
             Assert.DoesNotContain(command.Reference, text, StringComparison.Ordinal);
             Assert.DoesNotContain(command.Evidence, text, StringComparison.Ordinal);
             Assert.Contains(quote.PlanName, text, StringComparison.Ordinal);
+            Assert.True(BusinessReferences.IsValid(row.Reference, "RCT"));
+            Assert.True(BusinessReferences.IsValid(row.PaymentReference, row.Source == "Manual" ? "MAN" : "PAY"));
+            Assert.Contains(row.Reference!, text, StringComparison.Ordinal);
+            Assert.Contains(row.PaymentReference!, text, StringComparison.Ordinal);
+            Assert.Contains(quote.Reference!, text, StringComparison.Ordinal);
         }
     }
 

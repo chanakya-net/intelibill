@@ -401,3 +401,9 @@ entitlement or delegation seams change. Parallelism and test-host differences ar
 ## Shop registration directory
 
 The private registered-shop receiver verifies the merchant registration purpose, canonical path and exact request digest. A transaction serializes each event, shop and reference, retains the receipt, and applies the newest full snapshot. Event or revision conflicts are quarantined. Registration readers require an explicit grant and a live provider session at lookup time. Other workflows can read labels only for their own eligible shops. Discovery creates no affiliation, consent, trial or paid access.
+
+## Billing discovery and owner consent
+
+Account and order creation allocate stable references under database uniqueness constraints and retry a collision behind a savepoint. Provider lookups check live capabilities and workflow eligibility before matching names, references or canonical IDs. A batch descriptor read resolves at most 100 account/order pairs under the same scope. Lookup continuations bind the actor, session, purpose, parent account and filters. Verified payments and manual receipts freeze their PAY or MAN reference alongside the ACC, ORD and RCT references at issuance.
+
+Reopening consent records the signed merchant actor, membership ID and authority version for one closure target. Provider confirmation sends a signed challenge to the merchant to recheck the verified active owner and affiliation under the merchant authority locks. A replacement owner or a newer authority version requires fresh consent. An already committed operation recovers its original decision after the provider session and MFA checks.

@@ -23,7 +23,7 @@ public sealed partial class ReviewedShopReopeningTests
             """);
         using var manager = await SignInAsync(fixture);
         using var security = await SignInAsync(fixture, "security-administrator");
-        var before = Command(await PreviewAsync(manager, route), owner);
+        var before = await CommandAsync(await PreviewAsync(manager, route), owner);
         var path = $"/api/admin/accounts/{account:D}/restrictions";
         var racingReopening = race ? ComplimentaryGrantFixture.PostAsync(manager, route, before) : null;
         var restriction = scope == "Trading"
@@ -36,7 +36,7 @@ public sealed partial class ReviewedShopReopeningTests
             Assert.Equal("Reopening.VersionConflict", await CatalogueAdminFixture.CodeAsync(attempted));
             var impact = await PreviewAsync(manager, route);
             Assert.Equal(mode, impact.GetProperty("survivingSuspension").GetProperty("mode").GetString());
-            using var opened = await ComplimentaryGrantFixture.PostAsync(manager, route, Command(impact, owner));
+            using var opened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(impact, owner));
             Assert.True(opened.StatusCode == HttpStatusCode.Created, await opened.Content.ReadAsStringAsync());
         }
         var state = await fixture.LatestSnapshotAsync(owner.ShopId);

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
@@ -38,6 +39,17 @@ public sealed partial class FinanceAttentionTests(LicensingPostgreSqlFixture dat
         var claimedAttempt = await StartPaymentAsync(claimed.Package, claimed.Quote);
         AssertStatus(await VerifyAsync(claimed.Package.Payer.Client, claimed.Quote, claimedAttempt, "Success"),
             "PendingVerification", "NotFulfilled", "NotApplicable");
+
+        foreach (var (candidate, state) in new[] { (failed, "Failed"), (claimed, "PendingVerification") })
+        {
+            var path = $"/api/billing/accounts/{candidate.Package.Account:D}/lookups/orders";
+            using var history = await candidate.Package.Payer.Client.PostAsJsonAsync(path, new { state });
+            Assert.Equal(HttpStatusCode.OK, history.StatusCode);
+            var page = await history.Content.ReadFromJsonAsync<JsonElement>();
+            var row = Assert.Single(page.GetProperty("items").EnumerateArray());
+            Assert.Equal(state, row.GetProperty("state").GetString());
+            Assert.Equal(candidate.Quote.OrderId, row.GetProperty("id").GetGuid());
+        }
 
         var noSession = await AcceptedAsync(fixture, "No Session Branch");
         var noSessionAttempt = await StartPaymentAsync(noSession.Package, noSession.Quote);

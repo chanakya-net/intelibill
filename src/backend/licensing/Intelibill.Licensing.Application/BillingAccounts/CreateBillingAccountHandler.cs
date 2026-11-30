@@ -34,8 +34,7 @@ public sealed class CreateBillingAccountHandler(
         await scope.UseAccountAsync(accountId, cancellationToken);
         var (account, owner) = BillingAccount.Create(accountId, name, scope.ActorId, operationKey, hash,
             BillingAccountRules.StorageInstant(clock.GetUtcNow()));
-        if (await store.TryCreateAsync(account, owner, cancellationToken))
-            return new CreatedBillingAccount(ToContract(account.Id, account.Name, owner.Role, account.CreatedAt), true);
+        var created = await store.TryCreateAsync(account, owner, cancellationToken);
 
         var existing = await store.FindAsync(accountId, scope.ActorId, cancellationToken);
         if (existing is null || existing.CreatedByMerchantUserId != scope.ActorId)
@@ -43,9 +42,9 @@ public sealed class CreateBillingAccountHandler(
         if (!existing.CreationRequestHash.AsSpan().SequenceEqual(hash))
             return BillingAccountErrors.PayloadMismatch;
 
-        return new CreatedBillingAccount(ToContract(existing.Id, existing.Name, existing.Role, existing.CreatedAt), false);
+        return new CreatedBillingAccount(ToContract(existing), created);
     }
 
-    internal static BillingAccountV1 ToContract(Guid id, string name, BillingAccountRole role, DateTimeOffset createdAt) =>
-        new(id, name, BillingAccountRules.RoleName(role), createdAt);
+    internal static BillingAccountV1 ToContract(StoredBillingAccount account) =>
+        new(account.Id, account.Name, BillingAccountRules.RoleName(account.Role), account.CreatedAt, account.Reference);
 }

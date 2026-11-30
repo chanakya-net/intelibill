@@ -17,7 +17,7 @@ internal static class CheckoutOrderEvidenceAssertions
     internal static async Task AssertWrittenFromQuoteAsync(NpgsqlConnectionStringBuilder owner, CheckoutQuoteV1 quote)
     {
         var text = (string?)await LicensingPostgreSqlFixture.ReadScalarAsync(owner, $"""
-            SELECT json_build_object('snapshot', o.snapshot, 'accountId', o.account_id, 'orderId', o.order_id,
+            SELECT json_build_object('reference', o.business_reference, 'snapshot', o.snapshot, 'accountId', o.account_id, 'orderId', o.order_id,
                 'termId', o.term_id, 'revision', o.quote_revision, 'amountPaise', o.amount_paise,
                 'shopCount', o.shop_count, 'shopHash', o.shop_hash, 'snapshotHash', o.snapshot_hash,
                 'createdAt', o.created_at, 'expiresAt', o.expires_at,
@@ -33,7 +33,8 @@ internal static class CheckoutOrderEvidenceAssertions
         using var document = JsonDocument.Parse(text);
         var row = document.RootElement;
         var snapshot = row.GetProperty("snapshot").Deserialize<CheckoutQuoteV1>(Json)!;
-        Assert.Equal(quote with { Acceptance = null }, snapshot);
+        Assert.Equal(quote.Reference, row.GetProperty("reference").GetString());
+        Assert.Equal(quote with { Acceptance = null, Reference = null }, snapshot);
         AssertColumns(row, snapshot);
 
         var shops = row.GetProperty("shops").EnumerateArray().Select(shop => shop.GetGuid()).ToArray();

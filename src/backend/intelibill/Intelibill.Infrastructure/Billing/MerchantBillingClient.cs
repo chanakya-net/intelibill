@@ -328,7 +328,7 @@ internal sealed partial class MerchantBillingClient(
         account.Role is MerchantBillingDelegationV1.OwnerRole or MerchantBillingDelegationV1.ManagerRole;
 
     private static BillingAccountV1 Copy(BillingAccountV1 account) =>
-        new(account.AccountId, account.Name, account.Role, account.CreatedAt);
+        new(account.AccountId, account.Name, account.Role, account.CreatedAt, account.Reference);
 
     private static string FailureReason(Exception exception) => exception switch
     {

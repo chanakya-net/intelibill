@@ -29,7 +29,7 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.True(first.IsSuccessStatusCode, await first.Content.ReadAsStringAsync());
         var id = (await first.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         var route = $"/api/admin/accounts/{account:D}/closures/{id:D}/shops/{owner.ShopId:D}/reopening";
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, Command(await PreviewAsync(manager, route), owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         if (!deliveryBehind) await fixture.DrainAsync(source: true);
 
@@ -54,7 +54,7 @@ public sealed partial class ReviewedShopReopeningTests
         var delivery = checkout.Checkout.Delivery;
         var route = await CloseShopAsync(package.Payer, package.Account);
         using var manager = await SignInAsync(delivery);
-        var before = Command(await PreviewAsync(manager, route), package.Payer);
+        var before = await CommandAsync(await PreviewAsync(manager, route), package.Payer);
 
         var confirmation = ComplimentaryGrantFixture.PostAsync(manager, route, before);
         var payment = SimulatorPurchaseFixture.VerifyAsync(package.Payer.Client, quote, attempt);
@@ -74,7 +74,7 @@ public sealed partial class ReviewedShopReopeningTests
         await RestrictionPropagationTests.QueueReconciliationAsync(delivery, package.Payer.ShopId);
         var pendingClosed = await delivery.LatestSnapshotAsync(package.Payer.ShopId);
         Assert.Equal("Closed", pendingClosed.Shop?.State);
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, Command(await PreviewAsync(manager, route), package.Payer));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), package.Payer));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         var reopenedSnapshot = await delivery.LatestSnapshotAsync(package.Payer.ShopId);
         var active = reopenedSnapshot.Shop!;
@@ -106,7 +106,7 @@ public sealed partial class ReviewedShopReopeningTests
         var proposal = await ShopAccountClosureTests.ProposeAsync(owner, account);
         await ShopAccountClosureTests.ConsentAsync(owner, proposal.GetProperty("id").GetGuid());
         using var manager = await SignInAsync(fixture);
-        var command = Command(await PreviewAsync(manager, route), owner);
+        var command = await CommandAsync(await PreviewAsync(manager, route), owner);
 
         var reopening = ComplimentaryGrantFixture.PostAsync(manager, route, command);
         var closure = ShopAccountClosureTests.ConfirmAccountAsync(owner, account, proposal);
@@ -170,7 +170,7 @@ public sealed partial class ReviewedShopReopeningTests
         await delivery.DrainAsync(source: true);
         await ActivateAsync(delivery, owner);
         var closed = await delivery.LatestSnapshotAsync(owner.ShopId);
-        using var partialSaved = await ComplimentaryGrantFixture.PostAsync(manager, first.Route, Command(first.Impact, owner));
+        using var partialSaved = await ComplimentaryGrantFixture.PostAsync(manager, first.Route, await CommandAsync(first.Impact, owner));
         Assert.True(partialSaved.StatusCode == HttpStatusCode.Created, await partialSaved.Content.ReadAsStringAsync());
         var partial = await delivery.LatestSnapshotAsync(owner.ShopId);
         Assert.Equal("Closed", partial.Shop?.State);
@@ -185,14 +185,11 @@ public sealed partial class ReviewedShopReopeningTests
             Shop = partial.Shop with { Revision = partial.Shop.Revision + 1, State = "Active" } }, "ConflictingShopScope");
         await AssertAfterMerchantRestartAsync(delivery, owner);
 
-        using var stale = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, Command(second.Impact, owner));
+        using var stale = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, await CommandAsync(second.Impact, owner));
         Assert.Equal("Reopening.VersionConflict", await CatalogueAdminFixture.CodeAsync(stale));
         var remaining = await PreviewAsync(manager, second.Route);
         Assert.Equal(0, remaining.GetProperty("otherActiveClosures").GetInt64());
-        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, Command(remaining, owner) with
-        {
-            OwnerConsentReference = "REVIEW-898-FINAL",
-        });
+        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, second.Route, await CommandAsync(remaining, owner));
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
         await AssertMerchantStatusAsync(owner, received: false, enforced: false);
         var final = await delivery.LatestSnapshotAsync(owner.ShopId);

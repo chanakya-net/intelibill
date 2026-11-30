@@ -23,14 +23,15 @@ public static class CheckoutOrdersV1
     public const int MaxAcceptBytes = 2048;
     public const int PageSize = 40;
     public const int MaxShopName = SubscriptionCancellationsV1.MaximumShopNameLength;
-    public const int MaxPageBytes = PageSize * (MaxShopName * 6 + 120) + 512;
+    public const int MaxShopCity = 120;
+    public const int MaxPageBytes = PageSize * (MaxShopName * 6 + MaxShopCity * 6 + 512) + 512;
     public const string Invalid = "Billing.CheckoutInvalid";
     public const string SourceChanged = "Billing.CheckoutSourceChanged";
     public const string Expired = "Billing.CheckoutExpired";
     public const string AlreadyAccepted = "Billing.CheckoutAlreadyAccepted";
     public const string NotFound = "Billing.CheckoutNotFound";
 
-    public static bool IsAction(string action) => action is Create or Read or Accept or Recover or Candidates or Shops;
+    public static bool IsAction(string action) => action is Create or Read or Accept or Recover or Candidates or Shops or BillingLookupsV1.History;
     public static string Path(Guid account) => $"{MerchantBillingDelegationV1.AccountsPath}/{account:D}/orders";
     public static string DetailPath(Guid account, Guid order) => $"{Path(account)}/{order:D}";
     public static string AcceptPath(Guid account, Guid order) => $"{DetailPath(account, order)}/accept";
@@ -125,13 +126,17 @@ public sealed record CheckoutQuoteV1(Guid AccountId, Guid OrderId, int Revision,
 {
     [JsonRequired]
     public int SchemaVersion { get; init; } = 1;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Reference { get; init; }
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CheckoutFreshStartV1(string Policy, int TrialShopCount, string TrialSourceHash);
 
 public sealed record CheckoutAcceptanceV1(Guid OperationKey, int QuoteRevision, string SnapshotHash, DateTimeOffset AcceptedAt);
-public sealed record CheckoutShopV1(Guid ShopId, string Name, Guid? TermId);
+public sealed record CheckoutShopV1(Guid ShopId, string Name, Guid? TermId, string? City = null, string? ShopReference = null,
+    string? TermReference = null, DateTimeOffset? TermStartsAt = null, DateTimeOffset? TermEndsAt = null);
 public sealed record CheckoutShopPageV1(Guid AccountId, Guid? OrderId, CheckoutShopV1[] Items, Guid? NextCursor);
 
 public sealed record CapacityIncreaseOrderV1(string QuoteHash, string PinHash, long RoutingRevision, long SourceRevision)

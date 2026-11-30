@@ -27,7 +27,7 @@ public sealed partial class ReviewedShopReopeningTests
         }
         using var admin = await SignInAsync(fixture);
         var impact = await PreviewAsync(admin, route);
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(admin, route, Command(impact, owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(admin, route, await CommandAsync(impact, owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         await AssertPropagationAsync(admin, account, "Pending");
         await AssertMerchantStatusAsync(owner, received: false, activated ? false : null);

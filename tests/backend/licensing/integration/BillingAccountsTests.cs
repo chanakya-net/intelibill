@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -40,7 +41,8 @@ public sealed partial class BillingAccountsTests(LicensingPostgreSqlFixture data
         Assert.Equal("Acme Billing", account.GetProperty("name").GetString());
         Assert.Equal("Owner", account.GetProperty("role").GetString());
         Assert.Equal(fixture.Clock.Now, account.GetProperty("createdAt").GetDateTimeOffset());
-        Assert.Equal(4, account.EnumerateObject().Count());
+        Assert.True(BusinessReferences.IsValid(account.GetProperty("reference").GetString(), "ACC"));
+        Assert.Equal(5, account.EnumerateObject().Count());
 
         using var retried = await client.PostAsJsonAsync(MerchantAccounts, new { operationKey, name = "Acme Billing" });
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);

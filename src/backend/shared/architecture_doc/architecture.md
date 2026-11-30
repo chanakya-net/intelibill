@@ -218,3 +218,7 @@ How to run them is in the [README](../README.md).
 ## Shop registration directory
 
 The shop registration publisher and receiver use the merchant signing key with the dedicated `SignedServiceAssertion.ShopRegistrations` purpose. The signature binds method, canonical receiver path and exact body. The registration contract contains only name, city, reference and transport identities.
+
+## Billing lookup and confirmation contracts
+
+Lookup requests carry the parent account in the signed path, with the session and query in the signed body. The V1 page holds up to 25 options within 32 KiB. Each order descriptor contains its canonical ID, ORD reference, amount, currency, creation time and current state. The confirmation snapshot holds the frozen business references used in documents and filenames.
