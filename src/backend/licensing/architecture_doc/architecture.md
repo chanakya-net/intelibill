@@ -393,8 +393,11 @@ Details: [shared libraries doc](../../shared/architecture_doc/architecture.md).
 | --- | --- |
 | `tests/backend/licensing/integration/` | xUnit project `Intelibill.Licensing.Integration.Tests`. Classes are named for the behaviour they verify (`OwnerBootstrapTests`, `ComplimentaryGrantTests`, …) and split into partials by concern. It references both the licensing and merchant APIs and runs real hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) against Testcontainers PostgreSQL (`LicensingPostgreSqlFixture`), with `MailpitFixture` and `FakeRazorpay` as stand-ins. `*BrowserTests.cs` classes launch the Playwright specs with `bun x playwright test` |
 | `tests/backend/licensing/browser/` | Playwright specs and configs named for the behaviour they cover (`<behaviour>.spec.ts`, `playwright.<behaviour>.config.ts`) |
-| `tests/backend/licensing/acceptance/` | Acceptance criteria per slice (`*.md`), `run-<behaviour>-browser.sh` runners, `p01-foundation-harness.test.sh`, `p04-enforcement-inventory.tsv` |
+| `tests/backend/licensing/acceptance/` | Acceptance criteria per slice (`*.md`), `run-<behaviour>-browser.sh` runners, `p01-foundation-harness.test.sh` |
 | `tests/contracts/licensing/` | Versioned JSON contract fixtures shared with the merchant side (`*-v1.json`) and scenario notes |
+
+The P04 enforcement inventory lives with its consumer in the merchant integration suite.
+See [P04 online enforcement acceptance](../../../../tests/backend/licensing/acceptance/p04-enforcement.md).
 
 Run with `scripts/dev/test-integration.sh --licensing [--filter "..."]` from the repository root (Docker
 required). Run targeted filters for the touched area first; run the whole suite only when shared database,

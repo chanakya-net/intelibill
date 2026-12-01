@@ -32,7 +32,9 @@ public sealed partial class LicenceActionClassificationTests
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "global.json")))
             root = root.Parent;
         Assert.NotNull(root);
-        var path = Path.Combine(root.FullName, "tests/backend/licensing/acceptance/p04-enforcement-inventory.tsv");
+        var path = Path.Combine(
+            root.FullName,
+            "tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv");
         var expected = (await File.ReadAllLinesAsync(path)).Where(line => !line.StartsWith('#')).ToArray();
         AssertInventory(expected, actual);
     }

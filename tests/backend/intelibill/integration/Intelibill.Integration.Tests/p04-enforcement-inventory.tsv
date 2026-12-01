@@ -132,10 +132,12 @@ handler	Intelibill.Application.Features.Tills.Queries.GetTillSessions.GetTillSes
 handler	Intelibill.Application.Features.Tills.Queries.GetTills.GetTillsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Users.Commands.AcceptShopInvitation.AcceptShopInvitationCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Users.Commands.ChangeMyPassword.ChangeMyPasswordCommandHandler.HandleAsync	Authentication	M01	-
+handler	Intelibill.Application.Features.Users.Commands.CompleteInvitationOnboarding.CompleteInvitationOnboardingCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Users.Commands.InviteShopMember.InviteShopMemberCommandHandler.HandleAsync	OperationalCapacity	M04	-
 handler	Intelibill.Application.Features.Users.Commands.RevokeShopInvitation.RevokeShopInvitationCommandHandler.HandleAsync	MemberRemoval	M13	-
 handler	Intelibill.Application.Features.Users.Commands.UpdateMyProfile.UpdateMyProfileCommandHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Users.Commands.UpdateShopMembership.UpdateShopMembershipCommandHandler.HandleAsync	OperationalCapacity	M04	-
+handler	Intelibill.Application.Features.Users.Queries.GetInvitationOnboardingContext.GetInvitationOnboardingContextQueryHandler.HandleAsync	Authentication	M01	-
 handler	Intelibill.Application.Features.Users.Queries.GetShopInvitations.GetShopInvitationsQueryHandler.HandleAsync	History	M05	-
 handler	Intelibill.Application.Features.Users.Queries.GetShopUsers.GetShopUsersQueryHandler.HandleAsync	History	M05	-
 reconciliation	AcknowledgeVariance	Recovery	M12	-
@@ -358,6 +360,8 @@ route	POST api/inventory/inbound	NewTrading	M03	protected/request
 route	POST api/inventory/inbound/batch	NewTrading	M03	protected/recover-then-source
 route	POST api/inventory/receipts/{receiptValueId:guid}/cost-corrections	SourceCorrection	M09	protected/request
 route	POST api/invitations/{invitationId:guid}/accept	OperationalCapacity	M04	protected/source
+route	POST api/invitations/{invitationId:guid}/onboarding/complete	OperationalCapacity	M04	anonymous/source
+route	POST api/invitations/{invitationId:guid}/onboarding/context	Authentication	M01	anonymous/request
 route	POST api/items	OperationalCapacity	M04	protected/recover-then-source
 route	POST api/items/barcodes/generate	OperationalCapacity	M04	protected/request
 route	POST api/items/barcodes/labels	History	M05	protected/request
@@ -453,5 +457,6 @@ writer	Intelibill.Infrastructure.Data.RuntimeRoleGuard	InternalService	internal	
 writer	Intelibill.Infrastructure.Licensing.MerchantEntitlementDelivery	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Auth.IdentityMailWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Auth.IdentitySmsWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	M03	-
