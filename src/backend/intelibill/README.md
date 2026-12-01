@@ -45,6 +45,9 @@ dotnet test tests/backend/intelibill/unit/Intelibill.Api.Unit.Tests
 scripts/dev/test-integration.sh [--filter "..."]
 ```
 
+`LicenceActionClassificationTests` checks the [P04 enforcement inventory](../../../tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv).
+Update the inventory when adding or changing classified entry points.
+
 ## Migrations
 
 The API never applies migrations at startup. In Dev, the migration job runs

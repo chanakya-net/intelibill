@@ -1068,6 +1068,9 @@ automatically; owners close months after review.
 
 Integration tests use `WebApplicationFactory<Program>` backed by **Testcontainers** (`Testcontainers.PostgreSql`) — Docker required. Non-integration suite: 2493 passing.
 
+`LicenceActionClassificationTests` compares the P04 enforcement inventory in the merchant integration test
+directory with the live classifications of routes, Wolverine handlers, writers, and reconciliation actions.
+
 ### Integration test databases and parallelism
 
 One PostgreSQL container serves the whole run (`SharedPostgres`, durability off, data
