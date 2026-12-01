@@ -172,3 +172,12 @@ variable "bootstrap_image" {
     error_message = "bootstrap_image must end in a lowercase sha256 digest."
   }
 }
+
+variable "application_images" {
+  description = "Current API and web images to preserve when applying infrastructure"
+  type = object({
+    api = optional(string)
+    web = optional(string)
+  })
+  default = {}
+}

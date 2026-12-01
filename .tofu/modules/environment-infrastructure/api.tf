@@ -54,7 +54,7 @@ resource "azurerm_container_app" "api" {
 
     container {
       name   = "api"
-      image  = var.bootstrap_image
+      image  = coalesce(var.application_images.api, var.bootstrap_image)
       cpu    = local.api_resources[var.env].cpu
       memory = local.api_resources[var.env].memory
 
@@ -114,7 +114,4 @@ resource "azurerm_container_app" "api" {
     }
   }
 
-  lifecycle {
-    ignore_changes = [template[0].container[0].image]
-  }
 }

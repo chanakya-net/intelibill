@@ -3,10 +3,6 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number || git
 
 "on":
   workflow_call:
-    outputs:
-      ready:
-        description: The Dev plan is empty or its approved changes were applied
-        value: ${{ jobs.ready.outputs.ready }}
 
 permissions:
   contents: read
@@ -73,22 +69,3 @@ jobs:
         env:
           REVIEWED_PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
         run: bash .tofu/scripts/dev-infrastructure.sh apply
-
-  ready:
-    name: Confirm Dev infrastructure is ready
-    needs:
-      - plan
-      - apply
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      (
-        (needs.plan.outputs.has_changes == 'false' && needs.apply.result == 'skipped') ||
-        (needs.plan.outputs.has_changes == 'true' && needs.apply.result == 'success')
-      )
-    runs-on: ubuntu-latest
-    permissions: {}
-    outputs:
-      ready: ${{ steps.ready.outputs.ready }}
-    steps:
-      - id: ready
-        run: printf 'ready=true\n' >>"$GITHUB_OUTPUT"

@@ -19,8 +19,9 @@ through the `dev-infra` and `dev` GitHub environments respectively. Both
 approval jobs target the same Dev Azure environment. The infrastructure job
 manages resources, RBAC and Key Vault keys in the resource group. The image
 deployment identity has resource-scoped grants for the Merchant and Licensing
-apps and migration jobs. The image approval waits for a successful no-change
-plan or a successful approved infrastructure apply in the same workflow run.
+apps and migration jobs. The infrastructure review runs through the explicit
+`target=infra` dispatch. If a release depends on new infrastructure, operators
+complete that dispatch before requesting the application release.
 
 ## Dev workloads
 
@@ -41,13 +42,24 @@ DDL privileges. The migration job uses its own identity and applies schema
 changes before the API is deployed.
 
 GitHub Actions records the scanned digests in a manifest on each successful
-`main` publish. A separate Dev dispatch verifies the source run, commit and
-anonymous pulls before opening the infrastructure gate. The approved Dev job
+`main` publish. An application dispatch verifies the source run, commit and
+anonymous pulls before requesting Dev deployment approval. The approved Dev job
 uses the same digests for the selected stacks. Each migration execution runs
 the bundle and checks runtime grants using its own database identity. Both
 jobs must succeed before a combined release updates the Licensing API, Merchant
 API and their web apps. Image updates leave the existing runtime settings in
 place.
+
+Dev infrastructure automation plans from stored state with refresh disabled
+because the plan identity has read access without the provider's secret-listing
+permission. A read-only ARM query supplies current API and web images to the
+plan. The bootstrap image applies to new apps and migration job templates.
+Infrastructure plans require each existing app's latest revision to be ready.
+During preview and again before apply, the workflow checks revision readiness
+and compares the planned images for every changed existing app with Azure.
+It also verifies that a name planned for creation remains free. GitHub
+serializes infrastructure and application runs for Dev. Schedule direct Azure
+updates outside reviewed infrastructure applies so they cannot race the plan.
 
 Dev web and API each scale from zero to one replica on HTTP demand. Each
 returns to zero after a 60-minute idle cooldown. Dev uses built-in Azure
@@ -82,9 +94,10 @@ names. ASP.NET Core Data Protection uses a writable Azure Files directory
 shared across Licensing API revisions. The Dev environment identity mounts
 the dedicated share using SMB OAuth with shared-key access disabled.
 
-Dev binds the catalogue approval revision and the reviewed `Trial-v1` snapshot
-hash to the Licensing API through environment variables. The API compares the
-exact draft ID, terms version, and hash before preparing or confirming publication.
+Dev supplies the current catalogue approval revision, the reviewed `Trial-v1`
+and `Multi-Shop-5` snapshot hashes, and the paid-plan terms and pricing settings
+to the Licensing API. The API checks the exact draft ID, terms versions, and
+snapshot hash before preparing or confirming publication.
 
 ## Database networking and deployment
 

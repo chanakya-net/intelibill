@@ -3,12 +3,21 @@ locals {
   licensing_name           = "intelibill-${local.env}-licensing"
   licensing_api_origin     = "https://${local.licensing_name}-api.internal.${module.environment_infrastructure.environment_default_domain}"
   licensing_console_origin = "https://${local.licensing_name}-web.${module.environment_infrastructure.environment_default_domain}"
-  # Only the reviewed Dev trial snapshot is eligible for publication.
+  # Live mode matches a reviewed Dev draft by version ID and exact snapshot hash.
   licensing_catalogue_publication_environment = {
-    "CataloguePublication__Mode"                                                    = "Live"
-    "CataloguePublication__Revision"                                                = "dev-trial-v1"
-    "CataloguePublication__TrialTermsVersion"                                       = "Trial-v1"
-    "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+    "CataloguePublication__Mode"                         = "Live"
+    "CataloguePublication__Revision"                     = "dev-catalogue-v2"
+    "CataloguePublication__TrialTermsVersion"            = "Trial-v1"
+    "CataloguePublication__CustomerTermsVersion"         = "1"
+    "CataloguePublication__RefundPolicyVersion"          = "1"
+    "CataloguePublication__PriceBasis"                   = "TaxInclusiveFinal"
+    "CataloguePublication__AccountingTreatmentReference" = "dev-paid-plan-v1"
+    "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = (
+      "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+    )
+    "CataloguePublication__ApprovedSnapshots__01a2304a-7bce-750a-8b7d-40f177fbfc07" = (
+      "38D53514A1BFF07312D5D4FFB419E0FB1DBEF64537B3FFEC7D6BD67BF4BCC765"
+    )
   }
 
   licensing_app_specs = {
@@ -131,7 +140,7 @@ resource "azurerm_container_app" "licensing" {
 
     container {
       name   = each.key
-      image  = var.bootstrap_image
+      image  = lookup(local.deployed_app_images, "${local.licensing_name}-${each.key}", var.bootstrap_image)
       cpu    = each.value.cpu
       memory = each.value.memory
 
@@ -189,10 +198,6 @@ resource "azurerm_container_app" "licensing" {
         timeout                 = 5
       }
     }
-  }
-
-  lifecycle {
-    ignore_changes = [template[0].container[0].image]
   }
 
   depends_on = [azurerm_role_assignment.licensing_console_secret]

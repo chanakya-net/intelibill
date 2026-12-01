@@ -117,10 +117,12 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
     apps and signed requests, then bootstrap the first owner. See
     [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
 
-The Dev Licensing API pins catalogue approval to the initial `Trial-v1` policy
-with a 14-day duration, two active members, and one concurrent trial shop.
-For a later trial version, update the approved draft ID and snapshot hash
-in `envs/dev/licensing.tf` before preparing its publication preview.
+The Dev Licensing API approves the initial `Trial-v1` policy and the saved
+`Multi-Shop-5` plan. The paid draft uses version `1` for customer terms and
+refund policy, `TaxInclusiveFinal` prices, and the Dev accounting reference
+`dev-paid-plan-v1`. For a new or changed draft, review its exact terms and
+register the version ID and snapshot hash in `envs/dev/licensing.tf` before
+preparing its publication preview.
 
 Both backend roots accept the target as explicit init arguments.
 
@@ -175,21 +177,24 @@ stream for Dev troubleshooting.
    web and migration images for Azure's `linux/amd64` workloads, then records
    the digests and publish run ID. Routine `main` pushes publish each affected
    stack. Pull requests validate images locally on the runner.
-2. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
+2. If the release needs infrastructure changes, dispatch **Application
+   Release** from `main` with `target=infra` first. With
+   `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
+   requests `dev-infra` approval when changes are present. The plan and apply
+   jobs check live container images, SMTP references, the Merchant outbox key
+   reference and the paused PostgreSQL stop schedule. Apply also verifies the
+   reviewed plan digest and checks the firewall inventory. The plan reads
+   deployed images directly from Azure. Start a fresh infrastructure review
+   if an app's latest revision is still becoming ready or its image changes
+   before apply.
+3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
    successful publish run for the current `main` commit. Dispatch
    **Application Release** from `main` with `target=dev`, that
    `publish_run_id`, and `scope=both`, `merchant` or `licensing`. The
    workflow validates the manifest and checks anonymous pulls of the selected
-   digests before opening either approval.
-3. With `RELEASE_DEPLOYMENTS_ENABLED=true`, the workflow previews Dev
-   infrastructure from remote state. For changes, approve `dev-infra` after
-   reviewing the listed resources. The plan and apply jobs check the
-   live SMTP references, the Merchant outbox key reference and the paused
-   PostgreSQL stop schedule. Apply also verifies the reviewed plan digest and
-   checks the firewall inventory.
-   Reconcile a plan that would overwrite those settings before proceeding.
-   The `infra` dispatch target also runs this gate on its own.
-4. Approve `dev` after the plan is empty or the approved apply succeeds.
+   digests before opening the `dev` approval. This dispatch handles only the
+   selected application stacks.
+4. Approve `dev` after the manifest and pull checks succeed.
    Azure starts the selected migration jobs with the published digests,
    reconciles and checks each runtime role as its migrator, updates and checks
    Licensing API before Merchant API when releasing both, then updates the
@@ -210,6 +215,7 @@ tofu -chdir=.tofu/envs/dev test
 bash .github/scripts/tests/workflow-contracts.test.sh
 bash .tofu/scripts/tests/check-container-app-egress.test.sh
 bash .tofu/scripts/tests/guard-dev-egress-plan.test.sh
+bash .tofu/scripts/tests/guard-dev-live-settings.test.sh
 ```
 
 Keep real tfvars, state and saved plans out of Git. See the
