@@ -152,53 +152,85 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
                     join sr in _context.SaleReturns.AsNoTracking() on cn.SaleReturnId equals sr.Id
                     join s in _context.Sales.AsNoTracking() on sr.SaleId equals s.Id
                     where cn.ShopId == shopId
-                    select new { cn, sr, s };
+                    select new CreditNoteSearchProjection { Note = cn, SaleReturn = sr, Sale = s };
 
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
-            var pattern = $"%{searchTerm.Trim().ToLowerInvariant()}%";
-            query = query.Where(x =>
-                EF.Functions.Like(x.cn.Code.ToLowerInvariant(), pattern) ||
-                EF.Functions.Like(x.sr.ReturnNumber.ToLowerInvariant(), pattern) ||
-                EF.Functions.Like(x.s.InvoiceNumber.ToLowerInvariant(), pattern) ||
-                (x.s.CustomerName != null && EF.Functions.Like(x.s.CustomerName.ToLowerInvariant(), pattern)));
-        }
-
-        query = status switch
-        {
-            CreditNoteStatus.Active => query.Where(x =>
-                !x.cn.IsVoided && x.cn.AvailableBalance > 0 &&
-                (!x.cn.ExpiresAt.HasValue || x.cn.ExpiresAt >= now)),
-            CreditNoteStatus.Voided => query.Where(x => x.cn.IsVoided),
-            CreditNoteStatus.FullyRedeemed => query.Where(x =>
-                !x.cn.IsVoided && x.cn.AvailableBalance == 0m),
-            CreditNoteStatus.Expired => query.Where(x =>
-                !x.cn.IsVoided && x.cn.AvailableBalance > 0 &&
-                x.cn.ExpiresAt.HasValue && x.cn.ExpiresAt < now),
-            _ => query,
-        };
+        query = ApplySearchFilter(query, searchTerm);
+        query = ApplyStatusFilter(query, status, now);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
         var rows = await query
-            .OrderByDescending(x => x.cn.CreatedAt)
+            .OrderByDescending(x => x.Note.CreatedAt)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .Select(x => new CreditNoteListRow(
-                x.cn.Id,
-                x.cn.Code,
-                x.cn.OriginalAmount,
-                x.cn.AvailableBalance,
-                x.cn.ExpiresAt,
-                x.cn.IsVoided,
-                x.cn.CreatedAt,
-                x.sr.Id,
-                x.sr.ReturnNumber,
-                x.s.Id,
-                x.s.InvoiceNumber,
-                x.s.CustomerName))
+                x.Note.Id,
+                x.Note.Code,
+                x.Note.OriginalAmount,
+                x.Note.AvailableBalance,
+                x.Note.ExpiresAt,
+                x.Note.IsVoided,
+                x.Note.CreatedAt,
+                x.SaleReturn.Id,
+                x.SaleReturn.ReturnNumber,
+                x.Sale.Id,
+                x.Sale.InvoiceNumber,
+                x.Sale.CustomerName))
             .ToListAsync(cancellationToken);
 
         return (rows, totalCount);
+    }
+
+    private IQueryable<CreditNoteSearchProjection> ApplySearchFilter(
+        IQueryable<CreditNoteSearchProjection> query,
+        string? searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            return query;
+        }
+
+        var trimmed = searchTerm.Trim();
+        if (_context.Database.IsNpgsql())
+        {
+            var pattern = PartyDirectorySearch.Pattern(trimmed);
+            return query.Where(x =>
+                EF.Functions.ILike(x.Note.Code, pattern, "\\")
+                || EF.Functions.ILike(x.SaleReturn.ReturnNumber, pattern, "\\")
+                || EF.Functions.ILike(x.Sale.InvoiceNumber, pattern, "\\")
+                || (x.Sale.CustomerName != null && EF.Functions.ILike(x.Sale.CustomerName, pattern, "\\")));
+        }
+
+        var lowerPattern = PartyDirectorySearch.Pattern(trimmed.ToLowerInvariant());
+        return query.Where(x =>
+            EF.Functions.Like(x.Note.Code.ToLowerInvariant(), lowerPattern, "\\")
+            || EF.Functions.Like(x.SaleReturn.ReturnNumber.ToLowerInvariant(), lowerPattern, "\\")
+            || EF.Functions.Like(x.Sale.InvoiceNumber.ToLowerInvariant(), lowerPattern, "\\")
+            || (x.Sale.CustomerName != null && EF.Functions.Like(x.Sale.CustomerName.ToLowerInvariant(), lowerPattern, "\\")));
+    }
+
+    private static IQueryable<CreditNoteSearchProjection> ApplyStatusFilter(
+        IQueryable<CreditNoteSearchProjection> query,
+        CreditNoteStatus? status,
+        DateTimeOffset now) =>
+        status switch
+        {
+            CreditNoteStatus.Active => query.Where(x =>
+                !x.Note.IsVoided && x.Note.AvailableBalance > 0
+                && (!x.Note.ExpiresAt.HasValue || x.Note.ExpiresAt >= now)),
+            CreditNoteStatus.Voided => query.Where(x => x.Note.IsVoided),
+            CreditNoteStatus.FullyRedeemed => query.Where(x =>
+                !x.Note.IsVoided && x.Note.AvailableBalance == 0m),
+            CreditNoteStatus.Expired => query.Where(x =>
+                !x.Note.IsVoided && x.Note.AvailableBalance > 0
+                && x.Note.ExpiresAt.HasValue && x.Note.ExpiresAt < now),
+            _ => query,
+        };
+
+    private sealed class CreditNoteSearchProjection
+    {
+        public required CreditNote Note { get; init; }
+        public required SaleReturn SaleReturn { get; init; }
+        public required Sale Sale { get; init; }
     }
 }

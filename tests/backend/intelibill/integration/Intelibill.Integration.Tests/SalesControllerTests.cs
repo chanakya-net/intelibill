@@ -3812,6 +3812,22 @@ public sealed class SalesControllerTests(PostgreSqlTestFixture fixture) : IAsync
             fetchedCreditNote.GetProperty("expiresAt").GetDateTimeOffset().UtcDateTime,
             creditNoteExpiresAt.UtcDateTime.AddTicks(-9),
             creditNoteExpiresAt.UtcDateTime.AddTicks(9));
+
+        var partialCode = Uri.EscapeDataString(code[^4..].ToLowerInvariant());
+        using var searchByCodeRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/credit-notes?search={partialCode}");
+        searchByCodeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var searchByCodeResponse = await client.SendAsync(searchByCodeRequest);
+        Assert.Equal(HttpStatusCode.OK, searchByCodeResponse.StatusCode);
+        var searchByCodeBody = await searchByCodeResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, searchByCodeBody.GetProperty("totalCount").GetInt32());
+        Assert.Equal(code, searchByCodeBody.GetProperty("items")[0].GetProperty("code").GetString());
+
+        using var searchByCustomerRequest = new HttpRequestMessage(HttpMethod.Get, "/api/credit-notes?search=credit%20note%20customer");
+        searchByCustomerRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        var searchByCustomerResponse = await client.SendAsync(searchByCustomerRequest);
+        Assert.Equal(HttpStatusCode.OK, searchByCustomerResponse.StatusCode);
+        var searchByCustomerBody = await searchByCustomerResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, searchByCustomerBody.GetProperty("totalCount").GetInt32());
     }
 
     [Fact]
