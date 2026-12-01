@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ib-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ea580c" />
+      <stop offset="100%" stop-color="#9a3412" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#ib-bg)" />
+  <path
+    d="M18 14C18 12.343 19.343 11 21 11H43C44.657 11 46 12.343 46 14V51.5L41 48L36.5 51.5L32 48L27.5 51.5L23 48L18 51.5V14Z"
+    fill="#ffffff"
+  />
+  <rect x="23" y="20" width="12" height="3.6" rx="1.8" fill="#c2410c" />
+  <rect x="23" y="27.5" width="18" height="3.2" rx="1.6" fill="#cbd5e1" />
+  <rect x="23" y="34.5" width="14" height="3.2" rx="1.6" fill="#cbd5e1" />
+  <path
+    d="M40 18.5L41.1 21.4L44 22.5L41.1 23.6L40 26.5L38.9 23.6L36 22.5L38.9 21.4L40 18.5Z"
+    fill="#f59e0b"
+  />
+</svg>

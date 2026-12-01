@@ -117,7 +117,7 @@ export class TillSessionPageComponent {
   );
 
   readonly members = signal<
-    { userId: string; firstName: string; lastName: string; status: string }[]
+    { userId: string; firstName: string; lastName: string; email?: string | null; status: string }[]
   >([]);
   readonly tills = signal<Till[]>([]);
   readonly history = signal<TillSession[]>([]);

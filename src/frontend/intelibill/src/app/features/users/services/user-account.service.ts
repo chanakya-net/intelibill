@@ -74,6 +74,12 @@ export interface ShopInvitation {
   readonly createdAt: string;
 }
 
+export type InvitationOnboardingAction = 'SetPassword' | 'SignIn';
+
+export interface InvitationOnboardingContext {
+  readonly action: InvitationOnboardingAction;
+}
+
 @Injectable({ providedIn: 'root' })
 export class UserAccountService {
   private readonly http = inject(HttpClient);
@@ -128,5 +134,15 @@ export class UserAccountService {
     return this.http.post<Membership>(MEMBERSHIP_ENDPOINTS.acceptInvitation(invitationId), {
       token,
     });
+  }
+
+  getInvitationOnboardingContext(
+    invitationId: string,
+    token: string,
+  ): Observable<InvitationOnboardingContext> {
+    return this.http.post<InvitationOnboardingContext>(
+      MEMBERSHIP_ENDPOINTS.invitationOnboardingContext(invitationId),
+      { token },
+    );
   }
 }

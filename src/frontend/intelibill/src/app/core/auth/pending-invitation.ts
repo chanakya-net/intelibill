@@ -47,3 +47,24 @@ export function clearPendingInvitation(): void {
     // Nothing to clean up.
   }
 }
+
+export function parseInvitationFragment(fragment: string | null): PendingInvitation | null {
+  if (!fragment) {
+    return null;
+  }
+
+  const params = new URLSearchParams(fragment);
+  const invitationId = params.get('invitationId');
+  const token = params.get('token');
+
+  if (
+    params.getAll('invitationId').length !== 1 ||
+    params.getAll('token').length !== 1 ||
+    !invitationId ||
+    !token
+  ) {
+    return null;
+  }
+
+  return { invitationId, token };
+}

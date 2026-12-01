@@ -80,14 +80,14 @@
             <div class="user-card__main">
               <span
                 class="user-avatar"
-                [style.background-color]="userAvatarColor(user.firstName, user.lastName)"
+                [style.background-color]="userAvatarColor(user.firstName, user.lastName, user.email)"
                 aria-hidden="true"
               >
-                {{ userInitials(user.firstName, user.lastName) }}
+                {{ userInitials(user.firstName, user.lastName, user.email) }}
               </span>
 
               <div class="user-card__info">
-                <div class="user-card__name">{{ user.firstName }} {{ user.lastName }}</div>
+                <div class="user-card__name">{{ userDisplayName(user) }}</div>
                 <div class="user-card__meta">
                   @if (user.phoneNumber) {
                     <span class="user-card__phone">{{ user.phoneNumber }}</span>
@@ -221,12 +221,12 @@
                       <span class="user-name-cell">
                         <span
                           class="user-avatar user-avatar--sm"
-                          [style.background-color]="userAvatarColor(user.firstName, user.lastName)"
+                          [style.background-color]="userAvatarColor(user.firstName, user.lastName, user.email)"
                           aria-hidden="true"
                         >
-                          {{ userInitials(user.firstName, user.lastName) }}
+                          {{ userInitials(user.firstName, user.lastName, user.email) }}
                         </span>
-                        <span>{{ user.firstName }} {{ user.lastName }}</span>
+                        <span>{{ userDisplayName(user) }}</span>
                       </span>
                     </td>
                     <td>{{ user.phoneNumber || '—' }}</td>

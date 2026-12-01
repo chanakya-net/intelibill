@@ -1,0 +1,284 @@
+import { signal, Signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { TranslocoTestingModule } from '@jsverse/transloco';
+import { Store } from '@ngrx/store';
+import { BehaviorSubject, of } from 'rxjs';
+import { vi } from 'vitest';
+
+import { UserShop } from '../../../core/auth/auth.models';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ShopContextService } from '../../../core/context/shop-context.service';
+import { NetworkStatusService } from '../../../core/services/network-status.service';
+import {
+  OfflineSalesDeviceSettings,
+  OfflineSalesDeviceSettingsStorage,
+} from '../../../core/storage/offline-sales-device-settings.storage';
+import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
+import { OfflineSalesDeviceEnablementService } from '../../sales/services/offline-sales-device-enablement.service';
+import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
+import { ShopTillSettingsService } from '../services/shop-till-settings.service';
+import { ShopDetailsDto } from '../services/shop.service';
+import { ShopsActions } from '../state/shops.actions';
+import {
+  selectSelectedShopDetails,
+  selectShops,
+  selectShopsErrorMessage,
+  selectShopsLastMutationSucceeded,
+  selectShopsLastMutationType,
+  selectShopsLoadingDetails,
+  selectShopsSubmitting,
+} from '../state/shops.selectors';
+import { ShopSettingsPageComponent } from './shop-settings-page.component';
+
+describe('ShopSettingsPageComponent', () => {
+  const dispatch = vi.fn();
+  const shopsSignal = signal<readonly UserShop[]>([
+    { shopId: 'shop-1', shopName: 'Main', role: 'Owner', isDefault: true, lastUsedAt: null },
+    { shopId: 'shop-2', shopName: 'Branch', role: 'Manager', isDefault: false, lastUsedAt: null },
+    { shopId: 'shop-3', shopName: 'Outlet', role: 'Staff', isDefault: false, lastUsedAt: null },
+  ]);
+  const isSubmittingSignal = signal(false);
+  const isLoadingDetailsSignal = signal(false);
+  const errorSignal = signal('');
+  const lastMutationTypeSignal = signal<
+    'create' | 'update' | 'update-bank-details' | 'update-tax-profile' | 'set-default' | null
+  >(null);
+  const lastMutationSucceededSignal = signal(false);
+  const selectedDetailsSignal = signal<ShopDetailsDto | null>(null);
+  const queryParams$ = new BehaviorSubject(convertToParamMap({}));
+
+  const store = {
+    dispatch,
+    selectSignal: vi.fn((selector: unknown): Signal<unknown> => {
+      if (selector === selectShops) return shopsSignal;
+      if (selector === selectShopsSubmitting) return isSubmittingSignal;
+      if (selector === selectShopsLoadingDetails) return isLoadingDetailsSignal;
+      if (selector === selectShopsErrorMessage) return errorSignal;
+      if (selector === selectSelectedShopDetails) return selectedDetailsSignal;
+      if (selector === selectShopsLastMutationType) return lastMutationTypeSignal;
+      if (selector === selectShopsLastMutationSucceeded) return lastMutationSucceededSignal;
+      return signal(undefined);
+    }),
+  };
+
+  function baseDetails(overrides: Partial<ShopDetailsDto> = {}): ShopDetailsDto {
+    return {
+      shopId: 'shop-1',
+      setupAccess: {
+        contractVersion: 1,
+        shopId: 'shop-1',
+        status: 'ObserveOnly',
+        enforced: false,
+        writableProfileFields: [
+          'name',
+          'address',
+          'city',
+          'state',
+          'pincode',
+          'contactPerson',
+          'mobileNumber',
+          'gstNumber',
+        ],
+        canPrepareTax: true,
+        canSavePreferences: true,
+        canEditOperatingSettings: true,
+        hasOperatingAccess: true,
+        canCreateAdditionalShop: true,
+      },
+      name: 'Main',
+      address: '42 MG Road',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      pincode: '560001',
+      contactPerson: 'Chandra',
+      mobileNumber: '9876543210',
+      gstNumber: '29AAGCB7383J1Z4',
+      bankName: 'SBI',
+      bankAccountNumber: '1234567890',
+      bankAccountType: 'Current',
+      ifscCode: 'SBIN0001234',
+      accountHolderName: 'Main Shop',
+      logoUrl: null,
+      members: [],
+      taxProfile: {
+        legalName: null,
+        stateCode: '29',
+        taxRegime: 'Regular',
+        invoiceSeriesCode: 'A',
+        eInvoiceStatus: 'BelowThreshold',
+        eInvoiceAttestedAt: null,
+      },
+      ...overrides,
+    };
+  }
+
+  function setup(initialQuery: Record<string, string> = {}) {
+    queryParams$.next(convertToParamMap(initialQuery));
+    TestBed.configureTestingModule({
+      imports: [ShopSettingsPageComponent, TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true })],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable() } },
+        ...knownExpiryPolicyProviders(),
+        { provide: AuthService, useValue: { session: signal({ activeShopId: 'shop-1', shops: shopsSignal() }) } },
+        {
+          provide: ShopContextService,
+          useValue: { scope: signal({ shopId: 'shop-1', epoch: 1 }), dataRestricted: signal(false) },
+        },
+        {
+          provide: ShopTillSettingsService,
+          useValue: {
+            activeShopId: () => 'shop-1',
+            scopeIdentity: () => 'owner:shop-1:1',
+            role: () => 'owner',
+            read: () =>
+              of({
+                shopId: 'shop-1',
+                available: false,
+                enabled: false,
+                version: 0,
+                openSessionCount: 0,
+                awaitingReviewCount: 0,
+                pendingOfflineCount: 0,
+              }),
+          },
+        },
+        { provide: Store, useValue: store },
+        {
+          provide: NetworkStatusService,
+          useValue: {
+            isOnline: signal(true),
+            canReachApi: signal(true),
+            checkConnectivity: vi.fn(async () => {}),
+          },
+        },
+        {
+          provide: OfflineSalesDeviceSettingsStorage,
+          useValue: {
+            saved: signal<OfflineSalesDeviceSettings | null>(null),
+            loadSettings: vi.fn(() => null),
+            updateSettings: vi.fn(),
+          },
+        },
+        { provide: OfflineSalesDeviceEnablementService, useValue: { step: signal('idle') } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ShopSettingsPageComponent);
+    fixture.detectChanges();
+    return { fixture, component: fixture.componentInstance };
+  }
+
+  beforeEach(() => {
+    dispatch.mockReset();
+    isSubmittingSignal.set(false);
+    isLoadingDetailsSignal.set(false);
+    errorSignal.set('');
+    lastMutationTypeSignal.set(null);
+    lastMutationSucceededSignal.set(false);
+    selectedDetailsSignal.set(baseDetails());
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('loads the active shop on init and honours deep-linked tab query params', () => {
+    const { component } = setup({ tab: 'tax' });
+
+    expect(component.selectedShopId()).toBe('shop-1');
+    expect(component.activeTab()).toBe('tax');
+    expect(dispatch).toHaveBeenCalledWith(ShopsActions.selectShop({ shopId: 'shop-1' }));
+    expect(dispatch).toHaveBeenCalledWith(ShopsActions.loadShopDetailsRequested({ shopId: 'shop-1' }));
+  });
+
+  it('switches shop selection and loads new shop details', () => {
+    const { component } = setup();
+    dispatch.mockClear();
+
+    component.form.controls.shopId.setValue('shop-2');
+    component.onShopSelectionChange();
+
+    expect(component.selectedShopId()).toBe('shop-2');
+    expect(component.isSelectedShopOwner()).toBe(false);
+    expect(component.isSelectedShopOwnerOrManager()).toBe(true);
+    expect(dispatch).toHaveBeenCalledWith(ShopsActions.loadShopDetailsRequested({ shopId: 'shop-2' }));
+  });
+
+  it('submits profile updates for owners and rejects non-owners', () => {
+    const { component } = setup();
+    dispatch.mockClear();
+
+    component.onBasicInfoFormChange({
+      name: 'Main Updated',
+      address: '42 MG Road',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      pincode: '560001',
+      contactPerson: 'Chandra',
+      mobileNumber: '9876543210',
+    });
+    component.onSubmitProfile();
+
+    expect(dispatch).toHaveBeenCalledWith(
+      ShopsActions.updateShopRequested({
+        shopId: 'shop-1',
+        payload: expect.objectContaining({ name: 'Main Updated' }),
+      }),
+    );
+
+    component.form.controls.shopId.setValue('shop-2');
+    component.onShopSelectionChange();
+    dispatch.mockClear();
+
+    component.onSubmitProfile();
+    expect(dispatch).toHaveBeenCalledWith(
+      ShopsActions.updateShopFailed({ errorMessage: 'errors.shops.onlyOwnersCanUpdate' }),
+    );
+  });
+
+  it('submits tax profile and bank details independently', () => {
+    const { component } = setup({ tab: 'bank' });
+    dispatch.mockClear();
+
+    component.bankForm.patchValue({
+      bankName: 'HDFC',
+      accountNumber: '9988776655',
+      accountType: 'Current',
+      ifscCode: 'HDFC0001234',
+      accountHolderName: 'Main Shop',
+    });
+    component.onSaveBankDetails();
+
+    expect(dispatch).toHaveBeenCalledWith(
+      ShopsActions.updateShopBankDetailsRequested({
+        shopId: 'shop-1',
+        payload: expect.objectContaining({ bankName: 'HDFC', ifscCode: 'HDFC0001234' }),
+      }),
+    );
+
+    dispatch.mockClear();
+    component.onSaveTaxProfile({
+      legalName: null,
+      stateCode: '29',
+      taxRegime: 'Unregistered',
+      gstNumber: null,
+      invoiceSeriesCode: 'A',
+      eInvoiceStatus: null,
+    });
+    expect(dispatch).toHaveBeenCalledWith(
+      ShopsActions.updateShopTaxProfileRequested({
+        shopId: 'shop-1',
+        payload: expect.objectContaining({ taxRegime: 'Unregistered' }),
+      }),
+    );
+  });
+
+  it('triggers the add-shop overlay request from page header action', () => {
+    const { component } = setup();
+    const triggers = TestBed.inject(ShopOverlayTriggersService);
+    const before = triggers.openCreateShopTick();
+
+    component.onAddShopRequested();
+
+    expect(triggers.openCreateShopTick()).toBe(before + 1);
+  });
+});

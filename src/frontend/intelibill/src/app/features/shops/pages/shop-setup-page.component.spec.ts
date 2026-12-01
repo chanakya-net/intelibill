@@ -112,14 +112,12 @@ describe(ShopSetupPageComponent.name, () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const view = TestBed.createComponent(ShopSetupPageComponent);
     http.expectOne(url).flush(status);
-    view.componentInstance.settingsStep.set(1);
     view.componentInstance.leave('/sales/new');
 
     http.expectOne(`${url}/preferences`).flush({ code: 'Licence.SecuritySuspended' }, { status: 403, statusText: 'Forbidden' });
     const refresh = http.expectOne(url);
 
     expect(view.componentInstance.status()).toBeNull();
-    expect(view.componentInstance.settingsStep()).toBeNull();
     expect(view.componentInstance.canStartSale()).toBe(false);
     expect(view.componentInstance.saveError()).toBe('billing.status.suspension.enforcedSecurity');
     expect(navigate).not.toHaveBeenCalled();

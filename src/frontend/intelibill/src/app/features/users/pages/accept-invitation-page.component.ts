@@ -1,35 +1,39 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowRight, LucideCircleCheck, LucideMail, LucideShieldCheck } from '@lucide/angular';
-import { catchError, finalize, map, of, switchMap } from 'rxjs';
+import { Subject, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   PendingInvitation,
   clearPendingInvitation,
+  parseInvitationFragment,
   readPendingInvitation,
   storePendingInvitation,
 } from '../../../core/auth/pending-invitation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
-import { Membership, UserAccountService } from '../services/user-account.service';
+import { InvitationSetPasswordFormComponent } from '../components/invitation-set-password-form.component';
+import { InvitationOnboardingAction, Membership, UserAccountService } from '../services/user-account.service';
+
+type LinkCheckRequest = { readonly link: PendingInvitation; readonly generation: number };
 
 /**
- * Redeems a shop invitation from the invited person's own session.
+ * Redeems a shop invitation either by setting a first password for a pending invited account or
+ * from an existing account's signed-in session.
  *
- * The page shows the invitation's destination only once acceptance has succeeded. A link opened by
- * the wrong account is told that it belongs to a different address and nothing else: it does not
- * learn which shop was inviting, which role was offered, or whether the link is still live.
+ * The page never reveals the shop, role, or email before activation or acceptance succeeds.
  */
 @Component({
   selector: 'app-accept-invitation-page',
   standalone: true,
   imports: [
     AuthKitStylesComponent,
+    InvitationSetPasswordFormComponent,
     RouterLink,
     TranslocoPipe,
     IbButtonDirective,
@@ -51,35 +55,96 @@ export class AcceptInvitationPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly auth = inject(AuthService);
 
+  private readonly passwordForm = viewChild(InvitationSetPasswordFormComponent);
+  private readonly linkChecks$ = new Subject<LinkCheckRequest>();
+
   private invitationId: string | null = null;
   private token: string | null = null;
+  private linkGeneration = 0;
 
+  readonly checking = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly accepted = signal<Membership | null>(null);
+  readonly onboardingAction = signal<InvitationOnboardingAction | null>(null);
+  readonly requiresSignInNotice = signal(false);
+  readonly wrongAccount = signal(false);
 
   /** True once a usable link is in hand; the token itself is never rendered. */
   readonly ready = signal(false);
 
   ngOnInit(): void {
-    const fragment = this.route.snapshot.fragment;
+    this.linkChecks$
+      .pipe(
+        switchMap(({ link, generation }) => {
+          this.checking.set(true);
+          return this.users.getInvitationOnboardingContext(link.invitationId, link.token).pipe(
+            map((context) => ({ ok: true as const, context, generation })),
+            catchError((response: { error?: ApiErrorPayload }) =>
+              of({ ok: false as const, error: response?.error, generation }),
+            ),
+            finalize(() => {
+              if (generation === this.linkGeneration) {
+                this.checking.set(false);
+              }
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((outcome) => {
+        if (outcome.generation !== this.linkGeneration) {
+          return;
+        }
+        if (outcome.ok) {
+          this.onboardingAction.set(outcome.context.action);
+          this.ready.set(true);
+          return;
+        }
+        this.handleContextError(outcome.error);
+      });
 
-    // The token must not survive in the address bar, browser history or a referrer header. It is
-    // handed to this tab's session storage first, so that signing in — the normal state for
-    // someone being onboarded — does not throw the invitation away and force a second trip to
-    // the email.
-    const link = this.readLink(fragment) ?? readPendingInvitation();
-    this.location.replaceState('/invitations/accept');
+    const fragment$ = this.route.fragment ?? of(this.route.snapshot.fragment);
+    fragment$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((fragment) => {
+      this.loadFragment(fragment);
+    });
+  }
 
-    if (link === null) {
-      this.error.set('users.invitationLinkInvalid');
+  onSetPassword(password: string): void {
+    if (this.busy() || !this.invitationId || !this.token) {
       return;
     }
 
-    this.invitationId = link.invitationId;
-    this.token = link.token;
-    storePendingInvitation(link);
-    this.ready.set(true);
+    const generation = this.linkGeneration;
+    this.error.set('');
+    this.busy.set(true);
+
+    this.auth
+      .completeInvitationOnboarding(this.invitationId, this.token, password)
+      .pipe(
+        finalize(() => {
+          if (generation === this.linkGeneration) {
+            this.busy.set(false);
+            this.passwordForm()?.reset();
+          }
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          if (generation !== this.linkGeneration) {
+            return;
+          }
+          this.clearActiveLink();
+          void this.router.navigate(['/']);
+        },
+        error: (response: { error?: ApiErrorPayload }) => {
+          if (generation !== this.linkGeneration) {
+            return;
+          }
+          this.handleSetPasswordError(response?.error);
+        },
+      });
   }
 
   onAccept(): void {
@@ -87,79 +152,145 @@ export class AcceptInvitationPageComponent implements OnInit {
       return;
     }
 
+    const generation = this.linkGeneration;
     this.error.set('');
+    this.wrongAccount.set(false);
     this.busy.set(true);
 
     this.users
       .acceptInvitation(this.invitationId, this.token)
       .pipe(
-        // The new membership only reaches the app through a token, so renew the session before
-        // leaving this page; otherwise the new member lands with no active shop until their
-        // access token expires.
         switchMap((membership) =>
           this.auth.refreshAccessToken().pipe(
             catchError(() => of(null)),
             map(() => membership),
           ),
         ),
-        finalize(() => this.busy.set(false)),
+        finalize(() => {
+          if (generation === this.linkGeneration) {
+            this.busy.set(false);
+          }
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (membership) => {
+          if (generation !== this.linkGeneration) {
+            return;
+          }
           this.accepted.set(membership);
-          // The invitation is single use, so the link in hand is spent either way.
-          this.invitationId = null;
-          this.token = null;
-          this.ready.set(false);
-          clearPendingInvitation();
+          this.clearActiveLink();
         },
         error: (response: { error?: ApiErrorPayload }) => {
-          this.error.set(acceptInvitationError(response.error));
+          if (generation !== this.linkGeneration) {
+            return;
+          }
+          const code = errorCode(response?.error);
+          this.wrongAccount.set(code === 'Users.InvitationWrongAccount');
+          this.error.set(acceptInvitationError(response?.error));
         },
       });
+  }
+
+  onSwitchAccountForSetPassword(): void {
+    this.error.set('');
+    this.auth.clearSession();
+  }
+
+  onSwitchAccountForSignIn(): void {
+    this.error.set('');
+    this.wrongAccount.set(false);
+    this.auth.clearSession();
+    void this.router.navigate(['/login']);
   }
 
   onContinue(): void {
     void this.router.navigate(['/']);
   }
 
-  private readLink(fragment: string | null): PendingInvitation | null {
-    if (!fragment) {
-      return null;
+  private loadFragment(fragment: string | null): void {
+    this.linkGeneration += 1;
+    const generation = this.linkGeneration;
+    this.resetViewState();
+
+    // Strip the single-use token from the address bar immediately while holding it in sessionStorage
+    // for this tab so sign-in or account switching preserves the invitation.
+    const hasFragment = typeof fragment === 'string' && fragment.length > 0;
+    const link = hasFragment ? parseInvitationFragment(fragment) : readPendingInvitation();
+    this.location.replaceState('/invitations/accept');
+
+    if (link === null) {
+      this.invitationId = null;
+      this.token = null;
+      this.error.set('users.invitationLinkInvalid');
+      return;
     }
 
-    const params = new URLSearchParams(fragment);
-    const invitationId = params.get('invitationId');
-    const token = params.get('token');
+    this.invitationId = link.invitationId;
+    this.token = link.token;
+    storePendingInvitation(link);
+    this.linkChecks$.next({ link, generation });
+  }
 
-    if (
-      params.getAll('invitationId').length !== 1 ||
-      params.getAll('token').length !== 1 ||
-      !invitationId ||
-      !token
-    ) {
-      return null;
+  private handleContextError(payload: ApiErrorPayload | undefined): void {
+    if (errorCode(payload) === 'Users.InvitationOnboardingUnavailable') {
+      this.clearActiveLink();
     }
+    this.error.set('users.invitationUnavailable');
+  }
 
-    return { invitationId, token };
+  private handleSetPasswordError(payload: ApiErrorPayload | undefined): void {
+    const code = errorCode(payload);
+    if (code === 'Users.InvitationRequiresSignIn') {
+      this.onboardingAction.set('SignIn');
+      this.requiresSignInNotice.set(true);
+      this.error.set('');
+      return;
+    }
+    if (code === 'Licence.MemberCapacityReached') {
+      this.error.set('users.invitationShopFull');
+      return;
+    }
+    if (code === 'Users.InvitationOnboardingUnavailable') {
+      this.clearActiveLink();
+      this.error.set('users.invitationUnavailable');
+      return;
+    }
+    this.error.set('users.invitationUnavailable');
+  }
+
+  private resetViewState(): void {
+    this.checking.set(false);
+    this.busy.set(false);
+    this.error.set('');
+    this.accepted.set(null);
+    this.onboardingAction.set(null);
+    this.requiresSignInNotice.set(false);
+    this.wrongAccount.set(false);
+    this.ready.set(false);
+    this.passwordForm()?.reset();
+  }
+
+  private clearActiveLink(): void {
+    this.invitationId = null;
+    this.token = null;
+    this.ready.set(false);
+    clearPendingInvitation();
   }
 }
 
+const ACCEPT_INVITATION_ERRORS: Readonly<Record<string, string>> = {
+  'Users.InvitationWrongAccount': 'users.invitationWrongAccount',
+  'Users.InvitationRequiresVerifiedEmail': 'users.invitationRequiresVerifiedEmail',
+  'Users.InvitationNotAcceptable': 'users.invitationNotAcceptable',
+  'Users.InvitationNotFound': 'users.invitationNotFound',
+  'Licence.MemberCapacityReached': 'users.invitationShopFull',
+};
+
+function errorCode(error: ApiErrorPayload | undefined): string {
+  return error?.code ?? error?.title ?? '';
+}
+
 function acceptInvitationError(error: ApiErrorPayload | undefined): string {
-  switch (error?.code ?? error?.title ?? '') {
-    case 'Users.InvitationWrongAccount':
-      return 'users.invitationWrongAccount';
-    case 'Users.InvitationRequiresVerifiedEmail':
-      return 'users.invitationRequiresVerifiedEmail';
-    case 'Users.InvitationNotAcceptable':
-      return 'users.invitationNotAcceptable';
-    case 'Users.InvitationNotFound':
-      return 'users.invitationNotFound';
-    // The offer stays pending; the owner has to free a seat. Seat usage is the owner's to see.
-    case 'Licence.MemberCapacityReached':
-      return 'users.invitationShopFull';
-    default:
-      return 'users.invitationUnavailable';
-  }
+  return ACCEPT_INVITATION_ERRORS[errorCode(error)] ?? 'users.invitationUnavailable';
 }

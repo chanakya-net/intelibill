@@ -10,20 +10,19 @@
       <input id="shop-address" type="text" class="ib-input" formControlName="address" [disabled]="disabled" />
     </div>
 
-    <div class="ib-form-grid">
-      <div class="ib-field">
+    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
+      <div class="ib-field sm:col-span-5">
         <label for="shop-city">{{ 'shops.city' | transloco }}</label>
         <input id="shop-city" type="text" class="ib-input" formControlName="city" [disabled]="disabled" />
       </div>
-      <div class="ib-field">
+      <div class="ib-field sm:col-span-4">
         <label for="shop-state">{{ 'shops.state' | transloco }}</label>
         <input id="shop-state" type="text" class="ib-input" formControlName="state" [disabled]="disabled" />
       </div>
-    </div>
-
-    <div class="ib-field">
-      <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
-      <input id="shop-pincode" type="text" class="ib-input" formControlName="pincode" [disabled]="disabled" />
+      <div class="ib-field sm:col-span-3">
+        <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
+        <input id="shop-pincode" type="text" class="ib-input ib-num" formControlName="pincode" [disabled]="disabled" />
+      </div>
     </div>
   }
 

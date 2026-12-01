@@ -18,7 +18,6 @@ import { finalize, type Subscription } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import { ManageShopOverlayComponent } from '../components/manage-shop-overlay.component';
 import {
   SHOP_SECURITY_SUSPENDED_KEY,
   isSecuritySuspension,
@@ -44,7 +43,6 @@ import { ShopSetupService } from '../services/shop-setup.service';
     LucideArrowRight,
     LucideCheck,
     LucideRefreshCw,
-    ManageShopOverlayComponent,
     RouterLink,
     TranslocoPipe,
   ],
@@ -73,7 +71,6 @@ export class ShopSetupPageComponent {
   readonly loadError = signal<string | null>(null);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
-  readonly settingsStep = signal<1 | 2 | null>(null);
   readonly activeShops = computed(
     () => this.auth.session()?.shops.filter((shop) => shop.shopId === this.context.scope()?.shopId) ?? [],
   );
@@ -87,7 +84,6 @@ export class ShopSetupPageComponent {
       this.context.onDetach(() => {
         this.read?.unsubscribe();
         this.status.set(null);
-        this.settingsStep.set(null);
         this.loadFailed.set(false);
         this.saveError.set(null);
       }),
@@ -99,7 +95,6 @@ export class ShopSetupPageComponent {
         this.read?.unsubscribe();
         this.preferenceSave?.unsubscribe();
         this.status.set(null);
-        this.settingsStep.set(null);
         this.saveError.set(null);
         this.loadError.set(SHOP_SECURITY_SUSPENDED_KEY);
         this.loadFailed.set(true);
@@ -114,7 +109,7 @@ export class ShopSetupPageComponent {
           displayKeys: ['R'],
           label: this.transloco.translate('shopSetup.refresh'),
           group: this.transloco.translate('shell.shortcutGroups.screen'),
-          enabled: () => !this.loading() && !this.saving() && !this.settingsStep(),
+          enabled: () => !this.loading() && !this.saving(),
           run: () => this.refresh(),
         },
       ]);
@@ -173,11 +168,6 @@ export class ShopSetupPageComponent {
       });
   }
 
-  closeSettings(): void {
-    this.settingsStep.set(null);
-    this.refresh();
-  }
-
   leave(path: '/dashboard' | '/sales/new'): void {
     if (this.saving() || (path === '/sales/new' && !this.canStartSale())) {
       return;
@@ -223,7 +213,6 @@ export class ShopSetupPageComponent {
           // A security suspension withdraws the checklist at once. Only the fresh read below can bring it back.
           if (isSecuritySuspension(error.error)) {
             this.status.set(null);
-            this.settingsStep.set(null);
           }
           this.refresh();
         },

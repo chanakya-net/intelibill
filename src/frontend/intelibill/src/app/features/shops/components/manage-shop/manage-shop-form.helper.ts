@@ -143,3 +143,19 @@ export function isAnotherShop(change: SimpleChange): boolean {
   const current = change.currentValue as ShopDetailsDto | null | undefined;
   return previous?.shopId !== current?.shopId;
 }
+
+export type ShopSettingsTab = 'general' | 'tax' | 'bank' | 'operations' | 'offline-team';
+
+export const SHOP_SETTINGS_TABS: readonly { readonly id: ShopSettingsTab; readonly labelKey: string }[] = [
+  { id: 'general', labelKey: 'shops.settings.tabs.general' },
+  { id: 'tax', labelKey: 'shops.settings.tabs.tax' },
+  { id: 'bank', labelKey: 'shops.settings.tabs.bank' },
+  { id: 'operations', labelKey: 'shops.settings.tabs.operations' },
+  { id: 'offline-team', labelKey: 'shops.settings.tabs.offlineTeam' },
+];
+
+const VALID_SHOP_SETTINGS_TABS: ReadonlySet<string> = new Set(SHOP_SETTINGS_TABS.map((t) => t.id));
+
+export function parseShopSettingsTab(value: string | null | undefined): ShopSettingsTab | null {
+  return value && VALID_SHOP_SETTINGS_TABS.has(value) ? (value as ShopSettingsTab) : null;
+}

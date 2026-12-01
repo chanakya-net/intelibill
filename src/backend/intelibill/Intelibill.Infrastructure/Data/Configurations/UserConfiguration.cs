@@ -8,7 +8,16 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("users");
+        builder.ToTable("users", t => t.HasCheckConstraint(
+            "ck_users_pending_invitation_state",
+            "pending_invitation_email IS NULL OR ("
+            + "email IS NULL "
+            + "AND is_email_verified = FALSE "
+            + "AND phone_number IS NULL "
+            + "AND is_phone_verified = FALSE "
+            + "AND password_hash IS NULL "
+            + "AND is_login_enabled = FALSE "
+            + "AND requires_operator_recovery = FALSE)"));
 
         builder.HasKey(u => u.Id);
         builder.Property(u => u.SecurityVersion).IsConcurrencyToken();
@@ -19,6 +28,13 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(u => u.Email)
             .IsUnique()
             .HasFilter("email IS NOT NULL");
+
+        builder.Property(u => u.PendingInvitationEmail)
+            .HasMaxLength(256);
+
+        builder.HasIndex(u => u.PendingInvitationEmail)
+            .IsUnique()
+            .HasFilter("pending_invitation_email IS NOT NULL");
 
         builder.Property(u => u.PhoneNumber)
             .HasMaxLength(32);

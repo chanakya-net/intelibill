@@ -17,7 +17,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideArrowRight,
+  LucideCheck,
+  LucideCreditCard,
+  LucideFileText,
+  LucideRefreshCw,
+  LucideShield,
+  LucideStore,
+} from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -31,18 +40,24 @@ import {
   shopSetupAccessFor,
   shopSetupStatusKey,
 } from '../services/shop-setup-access';
-import { CreateShopRequest, ShopService } from '../services/shop.service';
+import { CreateShopRequest, DeclarableTaxRegime, ShopService } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import { selectShopsErrorMessage, selectShopsSubmitting } from '../state/shops.selectors';
 import {
   E_INVOICE_STATUS_OPTIONS,
   TAX_REGIME_OPTIONS,
+  applyTaxRegimeChoice,
   createTaxProfileControls,
+  isInvoiceSeriesExpanded,
+  matchGstStateCode,
+  shouldShowGstinField,
   taxRegistrationValidator,
   toCreateShopTaxProfileRequest,
   toOptionalGstin,
   translatedOptions,
 } from './manage-shop/shop-tax-profile-form.helper';
+
+export type CreateShopStep = 1 | 2;
 
 @Component({
   selector: 'app-create-shop-overlay',
@@ -53,8 +68,14 @@ import {
     IbButtonDirective,
     IbDialogComponent,
     IbErrorBannerComponent,
+    LucideArrowLeft,
     LucideArrowRight,
+    LucideCheck,
+    LucideCreditCard,
+    LucideFileText,
     LucideRefreshCw,
+    LucideShield,
+    LucideStore,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './create-shop-overlay.component.html',
@@ -69,6 +90,7 @@ export class CreateShopOverlayComponent implements OnInit {
 
   readonly sourceAccess = signal<ShopSetupAccess | null>(null);
   readonly checkingAccess = signal(false);
+  readonly activeStep = signal<CreateShopStep>(1);
   readonly isSubmitting = this.store.selectSignal(selectShopsSubmitting);
   readonly serverError = this.store.selectSignal(selectShopsErrorMessage);
 
@@ -116,6 +138,61 @@ export class CreateShopOverlayComponent implements OnInit {
     return this.sourceAccess()?.shopId === scope?.shopId && this.sourceAccess()?.canCreateAdditionalShop === true;
   }
 
+  isBasicsComplete(): boolean {
+    const c = this.shopForm.controls;
+    return c.name.valid && c.address.valid && c.city.valid && c.state.valid && c.pincode.valid;
+  }
+
+  isTaxComplete(): boolean {
+    const c = this.shopForm.controls;
+    return c.stateCode.valid && c.taxRegime.valid && c.gstNumber.valid && c.legalName.valid && c.invoiceSeriesCode.valid && !this.shopForm.errors;
+  }
+
+  selectStep(step: CreateShopStep): void {
+    if (this.isSubmitting()) {
+      return;
+    }
+    if (step === 2) {
+      this.syncStateToGstIfEmpty();
+    }
+    this.activeStep.set(step);
+  }
+
+  continueToTax(): void {
+    if (!this.isBasicsComplete()) {
+      const c = this.shopForm.controls;
+      for (const control of [c.name, c.address, c.city, c.state, c.pincode]) {
+        control.markAsTouched();
+      }
+      return;
+    }
+    this.syncStateToGstIfEmpty();
+    this.activeStep.set(2);
+  }
+
+  selectRegime(regime: DeclarableTaxRegime): void {
+    if (!this.canCreate() || this.isSubmitting()) {
+      return;
+    }
+    applyTaxRegimeChoice(this.shopForm, regime);
+  }
+
+  isRegularRegime(): boolean {
+    return this.shopForm.controls.taxRegime.value === 'Regular';
+  }
+
+  isUnregisteredRegime(): boolean {
+    return this.shopForm.controls.taxRegime.value === 'Unregistered';
+  }
+
+  showGstinField(): boolean {
+    return shouldShowGstinField(this.shopForm);
+  }
+
+  isSeriesExpanded(): boolean {
+    return isInvoiceSeriesExpanded(this.shopForm.controls.invoiceSeriesCode);
+  }
+
   ngOnInit(): void {
     this.store.dispatch(ShopsActions.clearError());
     this.store.dispatch(ShopsActions.clearMutationStatus());
@@ -159,22 +236,20 @@ export class CreateShopOverlayComponent implements OnInit {
   }
 
   onClose(): void {
-    if (this.isSubmitting()) {
-      return;
+    if (!this.isSubmitting()) {
+      this.closeRequested.emit();
     }
-    this.closeRequested.emit();
   }
 
   submit(): void {
     if (this.isSubmitting() || !this.canCreate()) {
       return;
     }
-
     if (this.shopForm.invalid) {
       this.shopForm.markAllAsTouched();
+      this.activeStep.set(this.isBasicsComplete() ? 2 : 1);
       return;
     }
-
     this.store.dispatch(ShopsActions.clearError());
     this.store.dispatch(ShopsActions.clearMutationStatus());
 
@@ -190,12 +265,17 @@ export class CreateShopOverlayComponent implements OnInit {
       gstNumber: toOptionalGstin(values.gstNumber) ?? undefined,
       taxProfile: toCreateShopTaxProfileRequest(values),
     };
-
     this.store.dispatch(ShopsActions.createShopRequested({ payload }));
   }
 
-  isRegularRegime(): boolean {
-    return this.shopForm.controls.taxRegime.value === 'Regular';
+  private syncStateToGstIfEmpty(): void {
+    if (this.shopForm.controls.stateCode.value) {
+      return;
+    }
+    const matched = matchGstStateCode(this.shopForm.controls.state.value);
+    if (matched) {
+      this.shopForm.controls.stateCode.setValue(matched, { emitEvent: false });
+    }
   }
 
   private toOptionalValue(value: string): string | undefined {

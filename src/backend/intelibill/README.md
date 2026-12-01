@@ -82,6 +82,10 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 
 The shop create and setup handlers queue name and city snapshots for Licensing. The owner can read delivery status in My Shops. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
 
+## Shop invitation onboarding
+
+Inviting an email without an existing account provisions a disabled, credential-free pending user row (`users.pending_invitation_email`, gated by `InvitationOnboarding:Enabled`) and links it to the `shop_invitations` row. Public fail-closed rate-limited endpoints (`POST /api/invitations/{id}/onboarding/context` and `POST /api/invitations/{id}/onboarding/complete`) validate the single-use invitation proof, let the recipient set their first password, activate the account, create the shop membership, and issue a session scoped to the inviting shop. Unused pending placeholders are retired after 30 days by `PendingInvitationUserCleanupWorker` while preserving invitation audit history. See [Architecture § Shop Invitation Onboarding](architecture_doc/architecture.md#shop-invitation-onboarding).
+
 
 ## Billing discovery and member names
 

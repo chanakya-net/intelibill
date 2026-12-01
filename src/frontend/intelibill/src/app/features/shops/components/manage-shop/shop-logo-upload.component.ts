@@ -25,6 +25,7 @@ import { LucideImage, LucideTrash2 } from '@lucide/angular';
 export class ShopLogoUploadComponent implements OnInit, OnChanges, OnDestroy {
   @Input() currentLogoUrl: string | null = null;
   @Input() disabled = false;
+  @Input() borderless = false;
   @Output() readonly logoSelected = new EventEmitter<File>();
   @Output() readonly logoRemoved = new EventEmitter<void>();
 

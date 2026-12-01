@@ -5,6 +5,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { map } from 'rxjs';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
+import { GST_STATES } from '../../../../shared/gst/gst-state-codes';
 import {
   AttestedEInvoiceStatus,
   CreateShopTaxProfileRequest,
@@ -22,11 +23,86 @@ export const DEFAULT_INVOICE_SERIES_CODE = 'A';
 export const LEGAL_NAME_MAX_LENGTH = 200;
 const INVOICE_SERIES_CODE_PATTERN = /^[A-Z0-9]{1,4}$/i;
 
-export const TAX_REGIME_OPTIONS: readonly { readonly value: DeclarableTaxRegime; readonly labelKey: string }[] = [
-  { value: 'Regular', labelKey: 'shops.taxProfile.regimes.regular' },
-  { value: 'Composition', labelKey: 'shops.taxProfile.regimes.composition' },
-  { value: 'Unregistered', labelKey: 'shops.taxProfile.regimes.unregistered' },
+export interface TaxRegimeOption {
+  readonly value: DeclarableTaxRegime;
+  readonly labelKey: string;
+  readonly descriptionKey: string;
+}
+
+export const TAX_REGIME_OPTIONS: readonly TaxRegimeOption[] = [
+  {
+    value: 'Unregistered',
+    labelKey: 'shops.taxProfile.regimes.unregistered',
+    descriptionKey: 'shops.taxProfile.regimeDescriptions.unregistered',
+  },
+  {
+    value: 'Composition',
+    labelKey: 'shops.taxProfile.regimes.composition',
+    descriptionKey: 'shops.taxProfile.regimeDescriptions.composition',
+  },
+  {
+    value: 'Regular',
+    labelKey: 'shops.taxProfile.regimes.regular',
+    descriptionKey: 'shops.taxProfile.regimeDescriptions.regular',
+  },
 ];
+
+const STATE_ABBREVIATIONS: Readonly<Record<string, string>> = {
+  jk: '01',
+  hp: '02',
+  pb: '03',
+  ch: '04',
+  uk: '05',
+  ut: '05',
+  hr: '06',
+  dl: '07',
+  rj: '08',
+  up: '09',
+  br: '10',
+  sk: '11',
+  ar: '12',
+  nl: '13',
+  mn: '14',
+  mz: '15',
+  tr: '16',
+  ml: '17',
+  as: '18',
+  wb: '19',
+  jh: '20',
+  od: '21',
+  or: '21',
+  cg: '22',
+  mp: '23',
+  gj: '24',
+  mh: '27',
+  ka: '29',
+  ga: '30',
+  ld: '31',
+  kl: '32',
+  tn: '33',
+  py: '34',
+  an: '35',
+  tg: '36',
+  ts: '36',
+  ap: '37',
+  la: '38',
+};
+
+/** Resolves a free-text state name or 2-letter postal abbreviation to its 2-digit GST state code. */
+export function matchGstStateCode(rawState: string | null | undefined): string | null {
+  const normalized = (rawState ?? '').trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  const byAbbrev = STATE_ABBREVIATIONS[normalized];
+  if (byAbbrev) {
+    return byAbbrev;
+  }
+  const byName = GST_STATES.find(
+    (state) => state.name.toLowerCase() === normalized || state.code === normalized,
+  );
+  return byName?.code ?? null;
+}
 
 export const E_INVOICE_STATUS_OPTIONS: readonly { readonly value: AttestedEInvoiceStatus; readonly labelKey: string }[] = [
   { value: 'BelowThreshold', labelKey: 'shops.taxProfile.eInvoiceStatuses.belowThreshold' },
@@ -124,4 +200,31 @@ export function toCreateShopTaxProfileRequest(value: TaxProfileFormValue): Creat
 export function toOptionalGstin(value: string): string | null {
   const gstin = value.trim().toUpperCase();
   return gstin.length > 0 ? gstin : null;
+}
+
+export function shouldShowGstinField(form: AbstractControl): boolean {
+  const regime = form.get('taxRegime')?.value as TaxRegimeSelection;
+  if (regime === 'Regular' || regime === 'Composition') {
+    return true;
+  }
+  const gst = String(form.get('gstNumber')?.value ?? '').trim();
+  return form.hasError('gstinNotAllowed') || gst.length > 0;
+}
+
+export function isInvoiceSeriesExpanded(seriesControl: AbstractControl): boolean {
+  const code = String(seriesControl.value ?? '').trim().toUpperCase();
+  return seriesControl.invalid || (code.length > 0 && code !== DEFAULT_INVOICE_SERIES_CODE);
+}
+
+export function applyTaxRegimeChoice(form: AbstractControl, regime: DeclarableTaxRegime): void {
+  const regimeControl = form.get('taxRegime');
+  regimeControl?.setValue(regime);
+  regimeControl?.markAsDirty();
+  regimeControl?.markAsTouched();
+  if (regime === 'Unregistered') {
+    form.get('gstNumber')?.setValue('');
+    form.get('eInvoiceStatus')?.setValue('');
+  } else if (regime !== 'Regular') {
+    form.get('eInvoiceStatus')?.setValue('');
+  }
 }

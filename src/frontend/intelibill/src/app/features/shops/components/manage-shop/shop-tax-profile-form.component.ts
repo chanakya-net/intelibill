@@ -17,12 +17,19 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../../shared/gst/gst-state-codes';
-import { ShopDetailsDto, UpdateShopTaxProfileRequest } from '../../services/shop.service';
+import {
+  DeclarableTaxRegime,
+  ShopDetailsDto,
+  UpdateShopTaxProfileRequest,
+} from '../../services/shop.service';
 import { isAnotherShop } from './manage-shop-form.helper';
 import {
   E_INVOICE_STATUS_OPTIONS,
   TAX_REGIME_OPTIONS,
+  applyTaxRegimeChoice,
   createTaxProfileControls,
+  isInvoiceSeriesExpanded,
+  shouldShowGstinField,
   taxProfileFormValue,
   taxRegistrationValidator,
   toCreateShopTaxProfileRequest,
@@ -52,6 +59,7 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
   @Input() submitting = false;
   @Input() errorMessage = '';
   @Input() saved = false;
+  @Input() showHeader = true;
   @Output() readonly saveRequested = new EventEmitter<UpdateShopTaxProfileRequest>();
 
   readonly stateOptions = [...GST_STATE_OPTIONS];
@@ -85,6 +93,24 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
 
   isRegular(): boolean {
     return this.form.controls.taxRegime.value === 'Regular';
+  }
+
+  isUnregistered(): boolean {
+    return this.form.controls.taxRegime.value === 'Unregistered';
+  }
+
+  showGstinField(): boolean {
+    return shouldShowGstinField(this.form);
+  }
+
+  isSeriesExpanded(): boolean {
+    return isInvoiceSeriesExpanded(this.form.controls.invoiceSeriesCode);
+  }
+
+  selectRegime(regime: DeclarableTaxRegime): void {
+    if (!this.form.disabled) {
+      applyTaxRegimeChoice(this.form, regime);
+    }
   }
 
   eInvoiceRequired(): boolean {

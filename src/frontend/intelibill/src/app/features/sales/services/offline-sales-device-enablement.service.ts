@@ -153,7 +153,8 @@ export class OfflineSalesDeviceEnablementService {
 
     // 4) Persist enabled state only once prerequisites succeed.
     const enabledAt = new Date().toISOString();
-    const enabledByUserName = `${session.user.firstName} ${session.user.lastName}`.trim();
+    const enabledByUserName =
+      `${session.user.firstName} ${session.user.lastName}`.trim() || session.user.email || '';
     const lastVerifiedAt = this.networkStatus.lastVerifiedAt()?.toISOString() ?? new Date().toISOString();
 
     const initialSettings = this.settingsStorage.updateSettings(shopId, (current) => ({

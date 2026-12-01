@@ -30,6 +30,17 @@ public sealed record AuthenticationProof(
     /// </summary>
     public static AuthenticationProof FromRegistration(Guid userId, DateTimeOffset verifiedAt) =>
         new(userId, CredentialKind.Registration, 0, verifiedAt);
+
+    /// <summary>
+    /// A pending invitation placeholder activated inside the same locked transaction that proved
+    /// the single-use invitation token and installed the account's first password.
+    /// </summary>
+    public static AuthenticationProof FromInvitationActivation(
+        Guid userId,
+        long verifiedSecurityVersion,
+        Guid invitationId,
+        DateTimeOffset verifiedAt) =>
+        new(userId, CredentialKind.InvitationActivation, verifiedSecurityVersion, verifiedAt, invitationId);
 }
 
 public enum CredentialKind
@@ -37,4 +48,5 @@ public enum CredentialKind
     Password = 1,
     Registration = 3,
     PhoneOwnership = 4,
+    InvitationActivation = 5,
 }

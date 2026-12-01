@@ -41,7 +41,11 @@ export class OwnerReopeningComponent {
     const session = this.auth.session();
     const shop = this.shop();
     if (!session || session.activeShopId !== shop || !session.shops.some(row => row.shopId === shop && row.role === 'Owner')) return null;
-    return { shop, actor: session.user.id, displayName: [session.user.firstName, session.user.lastName].filter(Boolean).join(' ').trim() };
+    return {
+      shop,
+      actor: session.user.id,
+      displayName: [session.user.firstName, session.user.lastName].filter(Boolean).join(' ').trim() || session.user.email || '',
+    };
   });
   protected readonly state = linkedSignal(() => {
     this.scope();

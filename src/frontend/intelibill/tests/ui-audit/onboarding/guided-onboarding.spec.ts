@@ -40,8 +40,10 @@ async function createShop(page: Page, name: string): Promise<string> {
   await page.locator('#shop-city').fill('Bengaluru');
   await page.locator('#shop-state').fill('Karnataka');
   await page.locator('#shop-pincode').fill('560001');
+  await page.getByTestId('create-continue-tax').click();
   await page.locator('#create-shop-state-code').selectOption('29');
-  await page.locator('#create-shop-regime').selectOption('Unregistered');
+  await page.locator('[data-regime="Unregistered"]').click();
+  await page.locator('.create-advanced-summary').click();
   await page.locator('#create-shop-series').fill('R');
   const scope = await postAndRead<{ activeShopId: string }>(
     page,

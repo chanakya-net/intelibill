@@ -19,7 +19,77 @@
   font-weight: 600;
 }
 
-.tax-profile-actions {
+.tax-regime-card {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--ib-primary-border);
+    background: var(--ib-surface-2);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.tax-regime-card--active {
+  border-color: var(--ib-primary);
+  background: var(--ib-primary-soft);
+
+  .tax-regime-card__title {
+    color: var(--ib-primary-ink);
+  }
+}
+
+.tax-regime-card__title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tax-regime-card__desc {
+  color: var(--ib-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.tax-registered-box {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.tax-unregistered-hint {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-size: 0.82rem;
+}
+
+.tax-advanced-details {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+}
+
+.tax-advanced-summary {
+  color: var(--ib-ink-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
 }

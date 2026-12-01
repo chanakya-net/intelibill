@@ -17,6 +17,13 @@ public interface IMembershipAuthorityRepository
 {
     Task<IAsyncDisposable> BeginAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Acquires the shared cross-replica identity advisory lock used by email enrollment, email
+    /// change, phone challenges, pending-user provisioning, activation, and abandoned cleanup.
+    /// Must be called before account or shop row locks.
+    /// </summary>
+    Task AcquireIdentityLockAsync(CancellationToken ct);
+
     /// <summary>Locks the given accounts in ascending id order. Missing ids are ignored.</summary>
     Task LockUsersAsync(IReadOnlyList<Guid> userIds, CancellationToken ct);
 
@@ -49,6 +56,28 @@ public interface IMembershipAuthorityRepository
     Task<int> CountActiveMembersAsync(Guid shopId, CancellationToken ct);
 
     Task<User?> FindUserAsync(Guid userId, CancellationToken ct);
+
+    Task<ShopMembership?> FindMembershipAsync(Guid shopId, Guid userId, CancellationToken ct);
+
+    Task<User?> FindUserByEmailAsync(string normalizedEmail, CancellationToken ct);
+
+    Task<User?> FindPendingUserByEmailAsync(string normalizedEmail, CancellationToken ct);
+
+    Task<Shop?> FindShopAsync(Guid shopId, CancellationToken ct);
+
+    void AddUser(User user);
+
+    /// <summary>
+    /// Retires abandoned invitation placeholder rows that have no live invitation, no credentials,
+    /// no memberships, and no sessions once their last linked invitation stopped being pending at
+    /// or before <paramref name="abandonedCutoff"/>. Clears nullable invitation references while
+    /// preserving invitation audit history.
+    /// </summary>
+    Task<int> CleanupAbandonedPendingUsersAsync(
+        DateTimeOffset now,
+        DateTimeOffset abandonedCutoff,
+        int batchSize,
+        CancellationToken ct);
 
     /// <summary>
     /// Reads one invitation without locking, so a caller can learn which accounts and shop the

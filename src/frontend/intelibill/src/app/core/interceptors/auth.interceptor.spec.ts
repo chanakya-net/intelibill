@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { API_BASE_URL, AUTH_ENDPOINTS, SHOP_ENDPOINTS } from '../auth/auth.constants';
+import { API_BASE_URL, AUTH_ENDPOINTS, MEMBERSHIP_ENDPOINTS, SHOP_ENDPOINTS } from '../auth/auth.constants';
 import { AuthService } from '../auth/auth.service';
 import { ScopeMismatchError, StaleScopeError, scopedRequestContext } from '../context/scoped-request';
 import { ShopContextService } from '../context/shop-context.service';
@@ -273,6 +273,33 @@ describe('authInterceptor', () => {
     expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('sends public invitation onboarding requests without Bearer token and never refreshes on 401', () => {
+    mockAuthService.getAccessToken.mockReturnValue('existing-user-token');
+    mockAuthService.hasRefreshToken.mockReturnValue(true);
+
+    const endpoints = [
+      MEMBERSHIP_ENDPOINTS.invitationOnboardingContext('inv-1'),
+      MEMBERSHIP_ENDPOINTS.completeInvitationOnboarding('inv-1'),
+    ];
+
+    for (const url of endpoints) {
+      let capturedReq: HttpRequest<unknown> | undefined;
+      let capturedError: HttpErrorResponse | undefined;
+
+      runInterceptor(new HttpRequest('POST', url, { token: 'SECRET' }), (r) => {
+        capturedReq = r;
+        return throwError(() => new HttpErrorResponse({ status: 401, url }));
+      }).subscribe({ error: (error: HttpErrorResponse) => (capturedError = error) });
+
+      expect(capturedReq?.headers.has('Authorization')).toBe(false);
+      expect(capturedError?.status).toBe(401);
+    }
+
+    expect(mockAuthService.refreshAccessToken).not.toHaveBeenCalled();
+    expect(mockAuthService.clearSession).not.toHaveBeenCalled();
+    expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('replays a request after refresh when the session stays in the same shop', () => {
     mockAuthService.getAccessToken.mockReturnValue('expired-token');
     mockAuthService.hasRefreshToken.mockReturnValue(true);
@@ -506,6 +533,26 @@ describe('authInterceptor', () => {
       });
       context.transition(shopB, 'cross-tab', () => undefined);
       pending.answer.next(new HttpResponse({ status: 200, body: {} }));
+
+      expect(values).toHaveLength(1);
+    });
+
+    it('treats invitation onboarding completion as session-installing across scope transitions', () => {
+      const context = enterShopA();
+      const pending = pendingAnswer();
+      const values: HttpEvent<unknown>[] = [];
+
+      runInterceptor(
+        new HttpRequest('POST', MEMBERSHIP_ENDPOINTS.completeInvitationOnboarding('inv-1'), {
+          token: 'SECRET',
+          password: 'NewPassword123!',
+        }),
+        pending.next,
+      ).subscribe({
+        next: (event) => values.push(event),
+      });
+      context.transition(shopB, 'cross-tab', () => undefined);
+      pending.answer.next(new HttpResponse({ status: 200, body: { accessToken: 'new-token' } }));
 
       expect(values).toHaveLength(1);
     });

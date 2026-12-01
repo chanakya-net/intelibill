@@ -49,7 +49,8 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
   readonly isSubmitting = this.store.selectSignal(selectUsersSubmitting);
   private readonly sharedError = this.store.selectSignal(selectUsersErrorMessage);
   private readonly refusal = this.store.selectSignal(selectUsersMembershipRefusal);
-  private readonly editedUserId = signal<string | null>(null);
+  private readonly editedUser = signal<ShopUser | null>(null);
+  private readonly editedUserId = computed(() => this.editedUser()?.userId ?? null);
 
   readonly activeShopId = computed(() => this.authService.session()?.activeShopId ?? null);
   /** A seat refusal is shown only by the edit it answered, in the shop it was sent for. */
@@ -74,7 +75,11 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
     const session = this.authService.session();
     return session?.shops.find((shop) => shop.shopId === session.activeShopId)?.shopName ?? '';
   });
-  readonly memberName = computed(() => `${this.user?.firstName ?? ''} ${this.user?.lastName ?? ''}`.trim());
+  readonly memberName = computed(() => {
+    const target = this.editedUser() ?? this.user;
+    const fullName = `${target?.firstName ?? ''} ${target?.lastName ?? ''}`.trim();
+    return fullName || target?.email?.trim() || target?.phoneNumber?.trim() || '';
+  });
 
   @Input({ required: true }) user!: ShopUser;
   @Output() readonly closeRequested = new EventEmitter<void>();
@@ -89,7 +94,7 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
   }
 
   ngOnInit(): void {
-    this.editedUserId.set(this.user?.userId ?? null);
+    this.editedUser.set(this.user ?? null);
     this.patchFormFromUser();
     this.store.dispatch(UsersActions.clearError());
     this.store.dispatch(UsersActions.clearMutationStatus());
@@ -100,7 +105,7 @@ export class EditShopUserOverlayComponent implements OnInit, OnChanges {
       return;
     }
     const previous = this.editedUserId();
-    this.editedUserId.set(this.user?.userId ?? null);
+    this.editedUser.set(this.user ?? null);
     if (previous !== null && previous !== this.editedUserId()) {
       this.store.dispatch(UsersActions.clearMembershipRefusal());
     }

@@ -34,9 +34,9 @@ export class TillService {
     return this.http.get<TillCapabilities>(`${this.base}/capabilities`);
   }
   members() {
-    return this.http.get<{ userId: string; firstName: string; lastName: string; status: string }[]>(
-      `${API_BASE_URL}/users`,
-    );
+    return this.http.get<
+      { userId: string; firstName: string; lastName: string; email?: string | null; status: string }[]
+    >(`${API_BASE_URL}/users`);
   }
   tills() {
     return this.http.get<Till[]>(this.base);

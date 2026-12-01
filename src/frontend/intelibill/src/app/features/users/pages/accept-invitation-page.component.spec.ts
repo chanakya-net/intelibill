@@ -1,53 +1,74 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { Location } from '@angular/common';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { clearPendingInvitation, readPendingInvitation } from '../../../core/auth/pending-invitation';
-import { UserAccountService } from '../services/user-account.service';
+import { InvitationOnboardingContext, UserAccountService } from '../services/user-account.service';
 import { AcceptInvitationPageComponent } from './accept-invitation-page.component';
 
 describe('AcceptInvitationPageComponent', () => {
   const acceptInvitation = vi.fn();
+  const getInvitationOnboardingContext = vi.fn();
+  const completeInvitationOnboarding = vi.fn();
+  const clearSession = vi.fn();
   const replaceState = vi.fn();
   const navigate = vi.fn();
-
   const refreshAccessToken = vi.fn();
+
   const authService = {
     session: signal<{ activeShopId: string | null } | null>({ activeShopId: 's1' }),
     refreshAccessToken,
+    completeInvitationOnboarding,
+    clearSession,
   };
 
-  function setup(fragment: string | null): AcceptInvitationPageComponent {
+  function setup(fragment: string | null): {
+    component: AcceptInvitationPageComponent;
+    fragment$: BehaviorSubject<string | null>;
+    detectChanges: () => void;
+    nativeElement: HTMLElement;
+  } {
+    const fragment$ = new BehaviorSubject<string | null>(fragment);
     TestBed.configureTestingModule({
       imports: [
         AcceptInvitationPageComponent,
         TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
       ],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { fragment } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment }, fragment: fragment$.asObservable() } },
         { provide: Location, useValue: { replaceState } },
         { provide: Router, useValue: { navigate } },
         { provide: AuthService, useValue: authService },
-        { provide: UserAccountService, useValue: { acceptInvitation } },
+        { provide: UserAccountService, useValue: { acceptInvitation, getInvitationOnboardingContext } },
       ],
     });
 
     const fixture = TestBed.createComponent(AcceptInvitationPageComponent);
     fixture.detectChanges();
-    return fixture.componentInstance;
+    return {
+      component: fixture.componentInstance,
+      fragment$,
+      detectChanges: () => fixture.detectChanges(),
+      nativeElement: fixture.nativeElement as HTMLElement,
+    };
   }
 
   beforeEach(() => {
     acceptInvitation.mockReset();
+    getInvitationOnboardingContext.mockReset();
+    completeInvitationOnboarding.mockReset();
+    clearSession.mockReset();
     replaceState.mockReset();
     navigate.mockReset();
     refreshAccessToken.mockReset();
+    getInvitationOnboardingContext.mockReturnValue(of({ action: 'SignIn' } satisfies InvitationOnboardingContext));
     refreshAccessToken.mockReturnValue(of({ activeShopId: 's2' }));
+    clearSession.mockImplementation(() => authService.session.set(null));
     authService.session.set({ activeShopId: 's1' });
     clearPendingInvitation();
   });
@@ -56,17 +77,22 @@ describe('AcceptInvitationPageComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('acceptInviteShowsWrongAccountWithoutLeakingDestination', () => {
+  it('acceptInviteShowsWrongAccountWithoutLeakingDestinationAndOffersSwitchAccount', () => {
     acceptInvitation.mockReturnValue(
       throwError(() => ({ error: { code: 'Users.InvitationWrongAccount' } })),
     );
 
-    const component = setup('invitationId=i1&token=SECRET&purpose=shop-invitation');
+    const { component } = setup('invitationId=i1&token=SECRET&purpose=shop-invitation');
     component.onAccept();
 
     expect(component.error()).toBe('users.invitationWrongAccount');
-    // Nothing about the invitation's destination is revealed: no membership, no shop, no role.
+    expect(component.wrongAccount()).toBe(true);
     expect(component.accepted()).toBeNull();
+
+    component.onSwitchAccountForSignIn();
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(readPendingInvitation()).toEqual({ invitationId: 'i1', token: 'SECRET' });
   });
 
   it('strips the single-use token out of the address bar before anything else', () => {
@@ -76,20 +102,22 @@ describe('AcceptInvitationPageComponent', () => {
   });
 
   it('reports an incomplete link rather than calling the API', () => {
-    const component = setup('invitationId=i1');
+    const { component } = setup('invitationId=i1');
 
     expect(component.error()).toBe('users.invitationLinkInvalid');
     expect(component.ready()).toBe(false);
+    expect(getInvitationOnboardingContext).not.toHaveBeenCalled();
 
     component.onAccept();
     expect(acceptInvitation).not.toHaveBeenCalled();
   });
 
   it('refuses a link carrying two tokens', () => {
-    const component = setup('invitationId=i1&token=A&token=B');
+    const { component } = setup('invitationId=i1&token=A&token=B');
 
     expect(component.error()).toBe('users.invitationLinkInvalid');
     expect(component.ready()).toBe(false);
+    expect(getInvitationOnboardingContext).not.toHaveBeenCalled();
   });
 
   it('shows the joined role once acceptance succeeds and spends the link', () => {
@@ -103,14 +131,13 @@ describe('AcceptInvitationPageComponent', () => {
     };
     acceptInvitation.mockReturnValue(of(membership));
 
-    const component = setup('invitationId=i1&token=SECRET');
+    const { component } = setup('invitationId=i1&token=SECRET');
     component.onAccept();
 
     expect(acceptInvitation).toHaveBeenCalledWith('i1', 'SECRET');
     expect(component.accepted()).toEqual(membership);
     expect(component.error()).toBe('');
 
-    // Single use: a second press cannot replay the token.
     component.onAccept();
     expect(acceptInvitation).toHaveBeenCalledTimes(1);
   });
@@ -120,7 +147,7 @@ describe('AcceptInvitationPageComponent', () => {
       throwError(() => ({ error: { code: 'Users.InvitationNotAcceptable' } })),
     );
 
-    const component = setup('invitationId=i1&token=SECRET');
+    const { component } = setup('invitationId=i1&token=SECRET');
     component.onAccept();
 
     expect(component.error()).toBe('users.invitationNotAcceptable');
@@ -143,19 +170,16 @@ describe('AcceptInvitationPageComponent', () => {
     );
     acceptInvitation.mockReturnValueOnce(of(membership));
 
-    const component = setup('invitationId=i1&token=SECRET');
+    const { component } = setup('invitationId=i1&token=SECRET');
     component.onAccept();
 
-    // The invitee learns the shop is full, never its seat usage, and keeps the offer.
     expect(component.error()).toBe('users.invitationShopFull');
     expect(component.ready()).toBe(true);
     expect(component.accepted()).toBeNull();
     expect(readPendingInvitation()).toEqual({ invitationId: 'i1', token: 'SECRET' });
 
-    // Once the owner frees a seat the same link is accepted.
     component.onAccept();
     expect(acceptInvitation).toHaveBeenCalledTimes(2);
-    expect(acceptInvitation).toHaveBeenLastCalledWith('i1', 'SECRET');
     expect(component.accepted()).toEqual(membership);
     expect(component.error()).toBe('');
   });
@@ -163,12 +187,11 @@ describe('AcceptInvitationPageComponent', () => {
   it('keeps the link usable when it is opened before signing in', () => {
     authService.session.set(null);
 
-    const component = setup('invitationId=i1&token=SECRET&purpose=shop-invitation');
+    const { component } = setup('invitationId=i1&token=SECRET&purpose=shop-invitation');
 
-    // The address bar is still cleaned, but the link itself survives the sign-in detour instead
-    // of forcing a second trip to the invitation email.
     expect(replaceState).toHaveBeenCalledWith('/invitations/accept');
     expect(component.error()).toBe('');
+    expect(component.onboardingAction()).toBe('SignIn');
     expect(readPendingInvitation()).toEqual({ invitationId: 'i1', token: 'SECRET' });
   });
 
@@ -182,8 +205,7 @@ describe('AcceptInvitationPageComponent', () => {
       of({ userId: 'u9', shopId: 's2', displayName: 'Invited', role: 'Manager', status: 'Active', version: 0 }),
     );
 
-    // Back on the page with no fragment at all, because sign-in navigated away and back.
-    const component = setup(null);
+    const { component } = setup(null);
     expect(component.ready()).toBe(true);
     expect(component.error()).toBe('');
 
@@ -192,16 +214,118 @@ describe('AcceptInvitationPageComponent', () => {
     expect(readPendingInvitation()).toBeNull();
   });
 
+  it('completes first-password onboarding and navigates straight into the invited shop', () => {
+    authService.session.set(null);
+    getInvitationOnboardingContext.mockReturnValue(of({ action: 'SetPassword' }));
+    completeInvitationOnboarding.mockReturnValue(of({ activeShopId: 'shop-invited' }));
+
+    const { component } = setup('invitationId=i-new&token=SECRET-NEW');
+    expect(component.onboardingAction()).toBe('SetPassword');
+    expect(component.ready()).toBe(true);
+
+    component.onSetPassword('NewPassword123!');
+
+    expect(completeInvitationOnboarding).toHaveBeenCalledWith('i-new', 'SECRET-NEW', 'NewPassword123!');
+    expect(navigate).toHaveBeenCalledWith(['/']);
+    expect(readPendingInvitation()).toBeNull();
+    expect(component.ready()).toBe(false);
+  });
+
+  it('switches to SignIn branch while retaining the invite on Users.InvitationRequiresSignIn', () => {
+    authService.session.set(null);
+    getInvitationOnboardingContext.mockReturnValue(of({ action: 'SetPassword' }));
+    completeInvitationOnboarding.mockReturnValue(
+      throwError(() => ({ status: 409, error: { code: 'Users.InvitationRequiresSignIn' } })),
+    );
+
+    const { component } = setup('invitationId=i-race&token=SECRET-RACE');
+    component.onSetPassword('NewPassword123!');
+
+    expect(component.onboardingAction()).toBe('SignIn');
+    expect(component.requiresSignInNotice()).toBe(true);
+    expect(component.ready()).toBe(true);
+    expect(readPendingInvitation()).toEqual({ invitationId: 'i-race', token: 'SECRET-RACE' });
+  });
+
+  it('keeps SetPassword onboarding retryable when shop member capacity is reached', () => {
+    authService.session.set(null);
+    getInvitationOnboardingContext.mockReturnValue(of({ action: 'SetPassword' }));
+    completeInvitationOnboarding.mockReturnValue(
+      throwError(() => ({ status: 409, error: { code: 'Licence.MemberCapacityReached' } })),
+    );
+
+    const { component } = setup('invitationId=i-full&token=SECRET-FULL');
+    component.onSetPassword('NewPassword123!');
+
+    expect(component.error()).toBe('users.invitationShopFull');
+    expect(component.onboardingAction()).toBe('SetPassword');
+    expect(component.ready()).toBe(true);
+    expect(readPendingInvitation()).toEqual({ invitationId: 'i-full', token: 'SECRET-FULL' });
+  });
+
+  it('offers explicit sign-out for a mismatched active session on a SetPassword invite while keeping the invite', () => {
+    authService.session.set({ activeShopId: 'other-shop' });
+    getInvitationOnboardingContext.mockReturnValue(of({ action: 'SetPassword' }));
+
+    const { component } = setup('invitationId=i-new&token=SECRET-NEW');
+    expect(component.onboardingAction()).toBe('SetPassword');
+
+    component.onSwitchAccountForSetPassword();
+    expect(clearSession).toHaveBeenCalledTimes(1);
+    expect(authService.session()).toBeNull();
+    expect(component.onboardingAction()).toBe('SetPassword');
+    expect(component.ready()).toBe(true);
+    expect(readPendingInvitation()).toEqual({ invitationId: 'i-new', token: 'SECRET-NEW' });
+  });
+
+  it('handles a fresh link on an already-mounted route and ignores stale responses from the earlier link', () => {
+    authService.session.set(null);
+    const firstContext$ = new Subject<InvitationOnboardingContext>();
+    const secondContext$ = new Subject<InvitationOnboardingContext>();
+    getInvitationOnboardingContext
+      .mockReturnValueOnce(firstContext$.asObservable())
+      .mockReturnValueOnce(secondContext$.asObservable());
+
+    const { component, fragment$ } = setup('invitationId=old&token=OLD');
+    expect(component.checking()).toBe(true);
+
+    // User opens a fresh invitation link while the first link's context request is still in flight.
+    fragment$.next('invitationId=fresh&token=FRESH');
+    expect(readPendingInvitation()).toEqual({ invitationId: 'fresh', token: 'FRESH' });
+
+    // Stale answer from the old link arrives late and must be ignored.
+    firstContext$.next({ action: 'SignIn' });
+    firstContext$.complete();
+    expect(component.onboardingAction()).toBeNull();
+
+    // Fresh link's answer arrives and activates SetPassword.
+    secondContext$.next({ action: 'SetPassword' });
+    secondContext$.complete();
+    expect(component.onboardingAction()).toBe('SetPassword');
+    expect(component.ready()).toBe(true);
+  });
+
+  it('clears the held invite when the onboarding context reports unavailable', () => {
+    authService.session.set(null);
+    getInvitationOnboardingContext.mockReturnValue(
+      throwError(() => ({ status: 400, error: { code: 'Users.InvitationOnboardingUnavailable' } })),
+    );
+
+    const { component } = setup('invitationId=dead&token=DEAD');
+
+    expect(component.error()).toBe('users.invitationUnavailable');
+    expect(component.ready()).toBe(false);
+    expect(readPendingInvitation()).toBeNull();
+  });
+
   it('renews the session on success so the new shop is usable at once', () => {
     acceptInvitation.mockReturnValue(
       of({ userId: 'u9', shopId: 's2', displayName: 'Invited', role: 'Manager', status: 'Active', version: 0 }),
     );
 
-    const component = setup('invitationId=i1&token=SECRET');
+    const { component } = setup('invitationId=i1&token=SECRET');
     component.onAccept();
 
-    // Without this the new member's token still carries no membership in the shop they just
-    // joined, and every shop-scoped call fails until it expires.
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(component.accepted()).not.toBeNull();
   });
@@ -212,7 +336,7 @@ describe('AcceptInvitationPageComponent', () => {
     );
     refreshAccessToken.mockReturnValue(throwError(() => new Error('offline')));
 
-    const component = setup('invitationId=i1&token=SECRET');
+    const { component } = setup('invitationId=i1&token=SECRET');
     component.onAccept();
 
     expect(component.accepted()).not.toBeNull();

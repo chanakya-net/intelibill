@@ -1,0 +1,141 @@
+<div class="grid gap-4">
+  @if (!networkStatus.canReachApi()) {
+    <p class="offline-notice">{{ 'offlineSalesDevice.apiUnreachable' | transloco }}</p>
+  }
+
+  <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+    <div class="offline-stat">
+      <span class="offline-stat__label">{{ 'offlineSalesDevice.status' | transloco }}</span>
+      <div class="mt-1">
+        <ib-tag [tone]="statusTone()" [dot]="readinessState() === 'enabled'">
+          @if (readinessState() === 'enabled') {
+            {{
+              (isPackIncomplete()
+                ? 'offlineSalesDevice.statusPackIncomplete'
+                : 'offlineSalesDevice.statusEnabled') | transloco
+            }}
+          } @else {
+            {{ 'offlineSalesDevice.statusNeedsSetup' | transloco }}
+          }
+        </ib-tag>
+      </div>
+    </div>
+
+    <div class="offline-stat">
+      <span class="offline-stat__label">{{ 'offlineSalesDevice.invoiceRemaining' | transloco }}</span>
+      <span class="offline-stat__value ib-num">
+        {{ invoiceRemainingCount() !== null ? invoiceRemainingCount() : '—' }}
+      </span>
+    </div>
+
+    <div class="offline-stat">
+      <span class="offline-stat__label">{{ 'offlineSalesDevice.snapshotAge' | transloco }}</span>
+      <span class="offline-stat__value">{{ snapshotAgeLabel() || '—' }}</span>
+    </div>
+  </div>
+
+  <div class="ib-field">
+    <label for="offline-device-label">{{ 'offlineSalesDevice.deviceLabel' | transloco }}</label>
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        id="offline-device-label"
+        type="text"
+        class="ib-input flex-1"
+        [disabled]="disabled"
+        [placeholder]="'offlineSalesDevice.deviceLabelPlaceholder' | transloco"
+        [ngModel]="deviceLabel()"
+        (ngModelChange)="deviceLabel.set($event)"
+      />
+      <button
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        [disabled]="disabled"
+        (click)="onSaveLabel()"
+      >
+        {{ 'offlineSalesDevice.saveLabel' | transloco }}
+      </button>
+    </div>
+  </div>
+
+  @if (permitNotice(); as notice) {
+    <p class="offline-notice" role="status">{{ 'offlineSalesDevice.permit.' + notice | transloco }}</p>
+  }
+  @if (offlinePackNeedsUpdate()) {
+    <p class="offline-notice" role="status">{{ 'offlineSalesDevice.pack.needsUpdate' | transloco }}</p>
+  }
+  @if (offlinePackStatus()?.persisted === false) {
+    <p class="offline-notice">{{ 'offlineSalesDevice.pack.notPersisted' | transloco }}</p>
+  }
+  @if (isEnablePending()) {
+    <p class="offline-notice" role="status">{{ enablementProgressKey() | transloco }}</p>
+  }
+  @if (enablementErrorKey()) {
+    <ib-error-banner [message]="enablementErrorKey() | transloco" />
+  }
+
+  @if (permitDisplay().kind !== 'none' || permitLastVerifiedLabel() || offlinePackStatus()) {
+    <details class="offline-diagnostics" [attr.open]="permitDisplay().kind !== 'none' ? '' : null">
+      <summary class="offline-diagnostics__summary">{{ 'shops.settings.offlineDiagnostics' | transloco }}</summary>
+      <div class="grid gap-1.5 pt-2.5">
+        @if (permitDisplay().kind === 'deadline') {
+          <div class="offline-diag-row offline-permit-row">
+            <span class="offline-diag-label">{{ 'offlineSalesDevice.permit.reconnectBy' | transloco }}</span>
+            <span class="offline-diag-value">{{ permitDeadlineLabel() }}</span>
+          </div>
+        } @else if (permitDisplay().kind === 'notReceived') {
+          <div class="offline-diag-row offline-permit-row">
+            <span class="offline-diag-label">{{ 'offlineSalesDevice.permit.reconnectBy' | transloco }}</span>
+            <span class="offline-diag-value">{{ 'offlineSalesDevice.permit.notReceived' | transloco }}</span>
+          </div>
+        }
+        @if (permitLastVerifiedLabel(); as verified) {
+          <div class="offline-diag-row offline-authority-row">
+            <span class="offline-diag-label">{{ 'offlineSalesDevice.permit.lastVerified' | transloco }}</span>
+            <span class="offline-diag-value">{{ verified }}</span>
+          </div>
+        }
+        @if (offlinePackStatus(); as pack) {
+          <div class="offline-diag-row offline-pack-row">
+            <span class="offline-diag-label">{{ 'offlineSalesDevice.pack.title' | transloco }}</span>
+            <span class="offline-diag-value">
+              {{ (pack.state === 'ready' ? 'offlineSalesDevice.pack.ready' : 'offlineSalesDevice.pack.incomplete') | transloco }}
+            </span>
+          </div>
+          @if (offlinePackVersion()) {
+            <div class="offline-diag-row">
+              <span class="offline-diag-label">{{ 'offlineSalesDevice.pack.version' | transloco }}</span>
+              <span class="offline-diag-value">{{ offlinePackVersion() }}</span>
+            </div>
+          }
+          @if (pack.lastCheckedAt) {
+            <div class="offline-diag-row">
+              <span class="offline-diag-label">{{ 'offlineSalesDevice.pack.lastChecked' | transloco }}</span>
+              <span class="offline-diag-value">{{ pack.lastCheckedAt | localeInstant }}</span>
+            </div>
+          }
+          @if (pack.lastUpdatedAt) {
+            <div class="offline-diag-row">
+              <span class="offline-diag-label">{{ 'offlineSalesDevice.pack.lastUpdated' | transloco }}</span>
+              <span class="offline-diag-value">{{ pack.lastUpdatedAt | localeInstant }}</span>
+            </div>
+          }
+        }
+      </div>
+    </details>
+  }
+
+  <div class="flex justify-end pt-2 border-t border-[var(--ib-border)]">
+    <button
+      ibButton
+      variant="primary"
+      type="button"
+      [loading]="isEnablePending()"
+      [disabled]="!canEnable() || isEnablePending() || disabled"
+      (click)="onEnableOfflineBilling()"
+    >
+      {{ (isEnablePending() ? 'offlineSalesDevice.enabling' : 'offlineSalesDevice.enable') | transloco }}
+    </button>
+  </div>
+</div>

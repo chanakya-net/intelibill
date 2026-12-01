@@ -26,6 +26,11 @@ public sealed class ShopInvitation : BaseEntity
     public DateTimeOffset? AcceptedAt { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
     public Guid? AcceptedByUserId { get; private set; }
+    /// <summary>
+    /// Bound placeholder user created for a previously unknown email address. Null for invitations
+    /// sent to an existing account or legacy links that use the sign-in acceptance flow.
+    /// </summary>
+    public Guid? PendingUserId { get; private set; }
 
     private ShopInvitation() { }
 
@@ -36,7 +41,8 @@ public sealed class ShopInvitation : BaseEntity
         string tokenHash,
         Guid invitedByUserId,
         long inviterAuthorityVersion,
-        DateTimeOffset expiresAt) => new()
+        DateTimeOffset expiresAt,
+        Guid? pendingUserId = null) => new()
         {
             ShopId = shopId,
             Email = email.Trim().ToLowerInvariant(),
@@ -45,7 +51,13 @@ public sealed class ShopInvitation : BaseEntity
             InvitedByUserId = invitedByUserId,
             InviterAuthorityVersion = inviterAuthorityVersion,
             ExpiresAt = expiresAt,
+            PendingUserId = pendingUserId,
         };
+
+    public void ClearPendingUser()
+    {
+        PendingUserId = null;
+    }
 
     public bool IsPending(DateTimeOffset now) =>
         AcceptedAt is null && RevokedAt is null && ExpiresAt > now;

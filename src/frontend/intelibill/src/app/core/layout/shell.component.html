@@ -153,6 +153,11 @@
                       </button>
                     }
                     <div class="shop-menu-divider"></div>
+                    @if (canManageOfflineSales()) {
+                      <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenManageShop()">
+                        {{ 'shops.settings.title' | transloco }}
+                      </button>
+                    }
                     <button type="button" role="menuitem" class="shop-menu-item" (click)="onOpenShopSetup()">
                       {{ 'shopSetup.title' | transloco }}
                     </button>
@@ -263,13 +268,6 @@
       (accountSecurityRequested)="onOpenAccountSecurity()"
       (billingRequested)="onOpenBilling()"
     ></app-create-shop-overlay>
-  }
-
-  @if (showManageShopOverlay() && !isShopDataRestricted()) {
-    <app-manage-shop-overlay
-      [shops]="shops()"
-      (closeRequested)="onManageShopOverlayClose()"
-    ></app-manage-shop-overlay>
   }
 
   @if (showChangePasswordOverlay()) {

@@ -1,0 +1,308 @@
+<section class="shop-settings-page" [attr.aria-busy]="isLoadingDetails() || isSubmitting()">
+  <ib-page-header
+    [eyebrow]="'shops.shopManagement' | transloco"
+    [title]="'shops.settings.title' | transloco"
+    [subtitle]="'shops.settings.subtitle' | transloco"
+  >
+    <div ibHeaderActions class="flex flex-wrap items-center gap-2">
+      <div [formGroup]="form" class="shop-switcher-field">
+        <select
+          id="manage-shop-id"
+          formControlName="shopId"
+          class="ib-select shop-switcher-select"
+          [attr.aria-label]="'shops.selectShop' | transloco"
+          [attr.disabled]="isSubmitting() || isLoadingDetails() ? true : null"
+          (change)="onShopSelectionChange()"
+        >
+          @for (shop of shops(); track shop.shopId) {
+            <option [value]="shop.shopId">
+              {{ shop.shopName }} ({{ roleLabelKey(shop.role) | transloco }})
+            </option>
+          }
+        </select>
+      </div>
+
+      @if (isSelectedShopOwner() && selectedShopId()) {
+        <a
+          ibButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="['/billing/share/shop', selectedShopId()]"
+        >
+          <span>{{ 'billing.labels.shareAction' | transloco }}</span>
+          <svg lucideExternalLink [size]="14" aria-hidden="true" />
+        </a>
+
+        <button
+          ibButton
+          variant="primary"
+          size="sm"
+          type="button"
+          (click)="onAddShopRequested()"
+        >
+          <svg lucidePlus [size]="15" aria-hidden="true" />
+          <span>{{ 'shell.addShop' | transloco }}</span>
+        </button>
+      }
+    </div>
+  </ib-page-header>
+
+  @if (!isSelectedShopOwner() && selectedShopId()) {
+    <p class="shop-settings-notice">
+      {{ 'shops.selectedShopRoleIs' | transloco }} {{ roleLabelKey(selectedShopRole()) | transloco }}.
+      {{ 'shops.onlyOwnersCanSave' | transloco }}
+    </p>
+  }
+
+  @if (licenceStatusKey(); as key) {
+    <div class="shop-settings-notice" role="status">
+      <span>{{ key | transloco }}</span>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (!setupAccess() && !isLoadingDetails()) {
+          <button ibButton variant="ghost" size="sm" type="button" (click)="refreshAccess()">
+            <svg lucideRefreshCw [size]="14" />
+            <span>{{ 'billing.status.refresh' | transloco }}</span>
+          </button>
+        }
+        @if (setupAccess()?.enforced && isSelectedShopOwner()) {
+          <a class="shop-settings-link" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+        }
+      </div>
+    </div>
+  } @else if (!setupAccess() && !isLoadingDetails() && selectedShopId()) {
+    <div>
+      <button ibButton variant="ghost" size="sm" type="button" (click)="refreshAccess()">
+        <svg lucideRefreshCw [size]="14" />
+        <span>{{ 'billing.status.refresh' | transloco }}</span>
+      </button>
+    </div>
+  }
+
+  <div [brnTabs]="activeTab()" (tabActivated)="onTabActivated($event)">
+    <div
+      brnTabsList
+      class="shop-settings-tabs"
+      [attr.aria-label]="'shops.settings.tabsLabel' | transloco"
+    >
+      @for (tab of tabs; track tab.id) {
+        <button
+          [brnTabsTrigger]="tab.id"
+          type="button"
+          class="shop-settings-tab"
+          [class.shop-settings-tab--active]="activeTab() === tab.id"
+          [attr.data-testid]="'shop-tab-' + tab.id"
+        >
+          {{ tab.labelKey | transloco }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (activeTab() === 'general') {
+    <div class="grid gap-4">
+      <section class="settings-row-card">
+        <div class="settings-row-meta">
+          <h2 class="ib-panel__title">{{ 'shops.settings.sections.profileTitle' | transloco }}</h2>
+          <p class="ib-field__hint">{{ 'shops.settings.sections.profileDescription' | transloco }}</p>
+          @if (canEditProfile() && setupAccess()?.canPrepareTax === false) {
+            <p class="ib-field__hint">{{ 'shopSetup.contactRecovery' | transloco }}</p>
+          }
+        </div>
+
+        <form
+          id="manage-shop-details-form"
+          [formGroup]="form"
+          (ngSubmit)="onSubmitProfile()"
+          class="settings-row-body"
+        >
+          @if (details(); as selected) {
+            <app-shop-basic-info-form
+              [initialValues]="selected"
+              [allowedFields]="canEditProfile() ? (setupAccess()?.writableProfileFields ?? []) : null"
+              [disabled]="isSubmitting() || isLoadingDetails() || !canEditProfile()"
+              [showGstNumber]="false"
+              (formChange)="onBasicInfoFormChange($event)"
+            />
+          }
+
+          @if (profileError()) {
+            <ib-error-banner [message]="profileError() | transloco" />
+          }
+
+          @if (profileSaved()) {
+            <p class="shop-settings-saved" role="status">{{ 'shopSetup.profileSaved' | transloco }}</p>
+          }
+
+          <div class="settings-row-actions">
+            <button
+              ibButton
+              variant="primary"
+              type="submit"
+              form="manage-shop-details-form"
+              class="save-button"
+              [loading]="isSubmitting() && isUpdatePending()"
+              [disabled]="form.controls.name.invalid || isSubmitting() || isLoadingDetails() || !canEditProfile()"
+            >
+              {{
+                (isSubmitting() && isUpdatePending()
+                  ? 'shops.savingChanges'
+                  : 'shopSetup.saveProfile') | transloco
+              }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      @if (details()?.logoUrl !== undefined) {
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'shops.settings.sections.logoTitle' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.logoDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-shop-logo-upload
+              [currentLogoUrl]="details()?.logoUrl ?? null"
+              [disabled]="isSubmitting() || isLoadingDetails() || !canEditProfile()"
+              [borderless]="true"
+            />
+          </div>
+        </section>
+      }
+    </div>
+  } @else if (activeTab() === 'tax') {
+    <section class="settings-row-card">
+      <div class="settings-row-meta">
+        <h2 class="ib-panel__title">{{ 'shops.taxProfile.title' | transloco }}</h2>
+        <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
+      </div>
+
+      <div class="settings-row-body">
+        @if (showTaxProfile()) {
+          <app-shop-tax-profile-form
+            [details]="details()"
+            [canEdit]="canEditTax()"
+            [disabled]="isSubmitting() || isLoadingDetails()"
+            [submitting]="isTaxProfilePending()"
+            [errorMessage]="taxProfileError()"
+            [saved]="taxProfileSaved()"
+            [showHeader]="false"
+            (saveRequested)="onSaveTaxProfile($event)"
+          />
+        } @else if (details()) {
+          <p class="shop-settings-notice">{{ 'shopSetup.contactRecovery' | transloco }}</p>
+        }
+      </div>
+    </section>
+  } @else if (activeTab() === 'bank') {
+    <section class="settings-row-card">
+      <div class="settings-row-meta">
+        <h2 class="ib-panel__title">{{ 'shops.bankDetails' | transloco }}</h2>
+        <p class="ib-field__hint">{{ 'shops.settings.sections.bankDescription' | transloco }}</p>
+      </div>
+
+      <form [formGroup]="bankForm" (ngSubmit)="onSaveBankDetails()" class="settings-row-body">
+        <app-bank-account-form [form]="bankForm" idPrefix="manage" />
+
+        @if (bankError()) {
+          <ib-error-banner [message]="bankError() | transloco" />
+        }
+
+        @if (bankSaved()) {
+          <p class="shop-settings-saved" role="status">{{ 'shops.settings.bankSaved' | transloco }}</p>
+        }
+
+        <div class="settings-row-actions">
+          <button
+            ibButton
+            variant="primary"
+            type="submit"
+            class="save-button"
+            [loading]="isSubmitting() && isBankDetailsPending()"
+            [disabled]="bankForm.invalid || isSubmitting() || isLoadingDetails() || !canEditOperating()"
+          >
+            {{
+              (isSubmitting() && isBankDetailsPending()
+                ? 'shops.savingBankDetails'
+                : 'shops.saveBankDetails') | transloco
+            }}
+          </button>
+        </div>
+      </form>
+    </section>
+  } @else if (activeTab() === 'operations') {
+    @if (setupAccess()?.hasOperatingAccess && isSelectedShopOwnerOrManager()) {
+      <div class="grid gap-4">
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'tills.title' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.tillsDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-shop-till-settings
+              [shopId]="selectedShopId()"
+              [canEdit]="canEditOperating()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+              (licenceRefused)="onOperatingSettingsRefused($event)"
+            />
+          </div>
+        </section>
+
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.expiryDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-expiry-policy-form
+              [shopId]="selectedShopId()"
+              [canEdit]="canEditOperating()"
+              (licenceRefused)="onOperatingSettingsRefused($event)"
+            />
+          </div>
+        </section>
+      </div>
+    } @else {
+      <div class="shop-settings-notice" role="status">
+        <span>{{ 'shops.settings.operatingUnavailable' | transloco }}</span>
+        @if (setupAccess()?.enforced && isSelectedShopOwner()) {
+          <a class="shop-settings-link" routerLink="/billing">{{ 'billing.title' | transloco }}</a>
+        }
+      </div>
+    }
+  } @else {
+    <div class="grid gap-4">
+      @if (isSelectedShopOwnerOrManager()) {
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'offlineSalesDevice.title' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'offlineSalesDevice.description' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-shop-offline-device-settings
+              [shopId]="selectedShopId()"
+              [canManage]="isSelectedShopOwnerOrManager()"
+              [hasOperatingAccess]="setupAccess()?.hasOperatingAccess === true"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+            />
+          </div>
+        </section>
+      }
+
+      @if (details()?.members !== undefined) {
+        <section class="settings-row-card">
+          <div class="settings-row-meta">
+            <h2 class="ib-panel__title">{{ 'shops.members.title' | transloco }}</h2>
+            <p class="ib-field__hint">{{ 'shops.settings.sections.teamDescription' | transloco }}</p>
+          </div>
+          <div class="settings-row-body">
+            <app-shop-members-table
+              [members]="details()?.members ?? []"
+              [currentUserRole]="selectedShopRole()"
+              [disabled]="isSubmitting() || isLoadingDetails()"
+            />
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>
