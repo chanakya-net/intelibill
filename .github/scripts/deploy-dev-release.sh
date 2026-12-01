@@ -13,15 +13,15 @@ image_for() {
 }
 
 save_rollback_image() {
-  local app="$1" revisions attempt
-  for ((attempt = 1; attempt <= 12; attempt++)); do
+  local app="$1" revisions attempt max_attempts=60
+  for ((attempt = 1; attempt <= max_attempts; attempt++)); do
     revisions="$(az containerapp revision list --resource-group "$group" --name "intelibill-dev-$app" \
       --query '[?properties.active].properties.template.containers[0].image' -o json)" || return
     if jq -er 'select(type == "array" and length == 1) | .[0] | select(type == "string" and length > 0)' \
       <<<"$revisions" >"$work/$app.previous"; then
       return 0
     fi
-    if ((attempt < 12)); then
+    if ((attempt < max_attempts)); then
       sleep "${POLL_INTERVAL_SECONDS:-5}"
     fi
   done

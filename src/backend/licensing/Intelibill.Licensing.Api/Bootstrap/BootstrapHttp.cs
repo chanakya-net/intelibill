@@ -16,7 +16,7 @@ internal static class BootstrapHttp
     {
         if (!BootstrapValidation.IsOriginAllowed(origin, AllowsLoopbackHttp(environment))) return false;
         var uri = new Uri(origin!);
-        // The browser authority is preserved by the admin proxy. Cookie security is
+        // The request boundary supplies the configured browser authority on Azure Dev. Cookie security is
         // based on the prepared origin and environment, not forwarded scheme headers.
         return string.Equals(context.Request.Host.Value, uri.Authority, StringComparison.OrdinalIgnoreCase);
     }

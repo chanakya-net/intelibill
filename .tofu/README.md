@@ -103,8 +103,9 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
    signed-message checks once the real images run.
 10. Prepare Provider Console authentication before publishing the Licensing API
     image. Dev configures the Console's public HTTPS origin and both workloads
-    use the same private Licensing API origin. The Dev root creates a dedicated Standard vault and gives the
-    Licensing API identity read access to the two named Console secrets. Use an
+    use the same private Licensing API origin. The Dev root creates a dedicated
+    Standard vault and gives the Licensing API identity read access to the two
+    named Console secrets. Use an
     authorized operator to set `console-mfa-v1` and `console-session-signing` in
     that vault to two independently generated base64-encoded 32-byte keys before
     applying the API revision. The repository supplies versionless references.
