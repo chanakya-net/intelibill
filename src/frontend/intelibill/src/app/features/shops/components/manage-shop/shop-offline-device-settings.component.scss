@@ -1,0 +1,62 @@
+.offline-stat {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.offline-stat__label {
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.offline-stat__value {
+  color: var(--ib-ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.offline-notice {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-warn-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+  font-size: 0.84rem;
+}
+
+.offline-diagnostics {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.offline-diagnostics__summary {
+  color: var(--ib-ink-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.offline-diag-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+}
+
+.offline-diag-label {
+  color: var(--ib-muted);
+  font-weight: 600;
+}
+
+.offline-diag-value {
+  color: var(--ib-ink);
+  font-weight: 600;
+  text-align: right;
+}

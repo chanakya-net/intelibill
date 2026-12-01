@@ -41,7 +41,7 @@ import {
   offlineEnablementErrorKeyForReason,
   offlineEnablementProgressKey,
 } from '../../features/shops/components/manage-shop/manage-shop-offline.helper';
-import { ManageShopOverlayComponent } from '../../features/shops/components/manage-shop-overlay.component';
+import { ShopOverlayTriggersService } from '../../features/shops/services/shop-overlay-triggers.service';
 import { ShopsActions } from '../../features/shops/state/shops.actions';
 import {
   selectShopDetailsEntities,
@@ -85,7 +85,6 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
     RouterLink,
     RouterOutlet,
     CreateShopOverlayComponent,
-    ManageShopOverlayComponent,
     ChangePasswordOverlayComponent,
     MobileNavComponent,
     SidebarNavComponent,
@@ -177,9 +176,9 @@ export class ShellComponent {
   readonly offlineDeviceSettings = signal<OfflineSalesDeviceSettings | null>(null);
   readonly isOfflineSalesEnablePending = signal(false);
   readonly offlineSalesToggleErrorKey = signal('');
+  private readonly shopOverlayTriggers = inject(ShopOverlayTriggersService);
   readonly showCreateShopOverlayManual = signal(false);
   readonly showCreateShopOverlayAuto = signal(false);
-  readonly showManageShopOverlay = signal(false);
   readonly showChangePasswordOverlay = signal(false);
   readonly currentLanguage = this.localizationService.currentLanguage;
 
@@ -274,8 +273,8 @@ export class ShellComponent {
 
     this.store.dispatch(ShopsActions.loadShopsRequested());
     effect(() => {
-      if (this.isShopDataRestricted()) {
-        this.showManageShopOverlay.set(false);
+      if (this.shopOverlayTriggers.openCreateShopTick() > 0) {
+        untracked(() => this.showCreateShopOverlayManual.set(true));
       }
     });
   }
@@ -415,7 +414,8 @@ export class ShellComponent {
   }
 
   onOpenManageShop(): void {
-    this.showManageShopOverlay.set(true);
+    this.onCloseMenus();
+    void this.router.navigateByUrl('/shops/settings');
   }
 
   onOpenShopSetup(): void {
@@ -425,10 +425,6 @@ export class ShellComponent {
 
   onProfileOverlayClose(): void {
     this.showChangePasswordOverlay.set(false);
-  }
-
-  onManageShopOverlayClose(): void {
-    this.showManageShopOverlay.set(false);
   }
 
   onOpenAccountSecurity(): void {

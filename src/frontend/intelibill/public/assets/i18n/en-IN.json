@@ -1193,7 +1193,48 @@
         "gstinNotAllowed": "Remove the GSTIN: a shop not registered under GST cannot have one.",
         "seriesCodeInvalid": "Use 1 to 4 letters or digits.",
         "legalNameMaxLength": "The legal name must be 200 characters or fewer."
+      },
+      "unregisteredHint": "No GSTIN needed — invoices will be issued as non-GST bills.",
+      "advancedNumbering": "Advanced invoice numbering (optional)",
+      "regimeDescriptions": {
+        "regular": "Full tax invoice & ITC",
+        "composition": "Fixed turnover scheme",
+        "unregistered": "Unregistered / below threshold"
       }
+    },
+    "createFlow": {
+      "stepBasics": "Basics & Address",
+      "stepBasicsHint": "Shop name, address and optional contact",
+      "stepTax": "GST & Invoicing",
+      "stepTaxHint": "Tax status and invoice numbering",
+      "continueToTax": "Continue to GST",
+      "afterCreationHint": "Bank details, logo and tills can be configured after creation.",
+      "stepsLabel": "Shop creation steps"
+    },
+    "settings": {
+      "title": "Shop Settings",
+      "subtitle": "Configure shop profile, GST registration, banking, tills, expiry rules, offline billing and team access.",
+      "tabsLabel": "Shop settings sections",
+      "tabs": {
+        "general": "General & Logo",
+        "tax": "GST & Invoicing",
+        "bank": "Bank Account",
+        "operations": "Tills & Expiry",
+        "offlineTeam": "Offline & Team"
+      },
+      "sections": {
+        "profileTitle": "Business Profile",
+        "profileDescription": "Appears on thermal receipts, PDF invoices, and the shop switcher.",
+        "logoTitle": "Shop Logo",
+        "logoDescription": "Displayed on printed bills and customer invoices.",
+        "bankDescription": "Optional bank details printed on tax invoices for bank transfers.",
+        "tillsDescription": "Shift-based cash counting and till reconciliation.",
+        "expiryDescription": "Control how near-expiry and expired batches behave at checkout.",
+        "teamDescription": "Review people and roles with access to this shop."
+      },
+      "bankSaved": "Bank details saved.",
+      "operatingUnavailable": "Operating settings are unavailable for this shop right now.",
+      "offlineDiagnostics": "Technical diagnostics (pack & permit)"
     }
   },
   "notFound": {

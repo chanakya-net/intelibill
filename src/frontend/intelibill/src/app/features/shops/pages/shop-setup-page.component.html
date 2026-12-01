@@ -93,16 +93,16 @@
               }
               @case ('business') {
                 @if (setup.permissions.canEditShop) {
-                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(1)">
+                  <a routerLink="/shops/settings" [queryParams]="{ tab: 'general' }" class="setup-link">
                     {{ 'shell.manageShop' | transloco }}
-                  </button>
+                  </a>
                 }
               }
               @case ('tax') {
                 @if (setupAccess()?.canPrepareTax) {
-                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(1)">
+                  <a routerLink="/shops/settings" [queryParams]="{ tab: 'tax' }" class="setup-link">
                     {{ 'shopSetup.editTax' | transloco }}
-                  </button>
+                  </a>
                 }
               }
               @case ('catalog') {
@@ -123,9 +123,9 @@
               }
               @case ('bank') {
                 @if (setupAccess()?.canEditOperatingSettings) {
-                  <button ibButton variant="ghost" size="sm" type="button" (click)="settingsStep.set(2)">
+                  <a routerLink="/shops/settings" [queryParams]="{ tab: 'bank' }" class="setup-link">
                     {{ 'shopSetup.editBank' | transloco }}
-                  </button>
+                  </a>
                 }
               }
             }
@@ -167,7 +167,3 @@
     }
   </footer>
 </section>
-
-@if (settingsStep(); as step) {
-  <app-manage-shop-overlay [shops]="activeShops()" [initialStep]="step" (closeRequested)="closeSettings()" />
-}

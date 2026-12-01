@@ -125,11 +125,15 @@ follow the server's `availableActions`. Backend rules: `src/backend/intelibill/a
   document, which carries the "posted without a GST document" note (the API reports every such sale as
   legacy, including an offline sale posted under review). A redeemed credit note counts toward part
   payment; the settlement row lists the credit notes redeemed on this sale (`creditNoteRedemptions`).
-- **Tax profile.** `shop-tax-profile-form` (manage shop, owner only) saves through `PUT
-  shops/{id}/tax-profile` on its own; the create-shop overlay sends the same fields as `taxProfile`. The
-  manage-shop details step hides the GSTIN and sends the shop's current one back, since the server
-  refuses a different GSTIN once a profile is declared. Both forms keep unsaved edits when the other's
-  save refreshes the shop details.
+- **Tax profile & shop settings.** Shop management lives on a dedicated routed page (`/shops/settings`,
+  deep-linkable via `?tab=general|tax|bank|operations|offline-team`) with Stripe-style two-column setting
+  cards. `shop-tax-profile-form` (owner only) uses progressive GST disclosure (hiding GSTIN and e-invoicing
+  for unregistered shops and tucking the invoice series code under an advanced toggle) and saves through
+  `PUT shops/{id}/tax-profile` on its own. Adding a shop uses a left-rail two-step `ib-dialog`
+  (`create-shop-overlay`: Step 1 Basics & Address, Step 2 GST & Invoicing) that syncs state to GST state
+  and sends the tax fields as `taxProfile`. The general profile section hides the GSTIN and sends the
+  shop's current one back, since the server refuses a different GSTIN once a profile is declared. Both
+  forms keep unsaved edits when the other's save refreshes the shop details.
 - **Customer GSTIN.** Add/edit customer validate the GSTIN check digit and state prefix and that it
   matches the chosen state. Edit sends `''` to clear a GSTIN or state: the server keeps a field that is
   absent or null.

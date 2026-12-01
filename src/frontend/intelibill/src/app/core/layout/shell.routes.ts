@@ -63,6 +63,13 @@ export const shellRoutes: Routes = [
           ),
       },
       {
+        path: 'shops/settings',
+        loadComponent: () =>
+          import('../../features/shops/pages/shop-settings-page.component').then(
+            (m) => m.ShopSettingsPageComponent,
+          ),
+      },
+      {
         path: 'payments/:receiptId',
         loadComponent: () =>
           import('../../features/tills/pages/till-payment-receipt-page.component').then(

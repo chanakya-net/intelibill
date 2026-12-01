@@ -250,15 +250,14 @@ describe('ShellComponent', () => {
     expect(component.showChangePasswordOverlay()).toBe(false);
   });
 
-  it('opens and closes manage shop overlay', () => {
+  it('navigates to shop settings when manage shop is opened', () => {
     const component = setup();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     component.onOpenManageShop();
 
-    expect(component.showManageShopOverlay()).toBe(true);
-
-    component.onManageShopOverlayClose();
-    expect(component.showManageShopOverlay()).toBe(false);
+    expect(navigateSpy).toHaveBeenCalledWith('/shops/settings');
   });
 
   it('switches language and updates user profile language', () => {

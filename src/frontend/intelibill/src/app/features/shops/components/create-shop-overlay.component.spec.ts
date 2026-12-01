@@ -266,4 +266,29 @@ describe('CreateShopOverlayComponent', () => {
     expect(component.shopForm.invalid).toBe(true);
     expect(component.shopForm.controls.name.hasError('required')).toBe(true);
   });
+
+  it('guides through basics to GST step and syncs state name to GST state code', () => {
+    const { component } = setup();
+
+    component.continueToTax();
+    expect(component.activeStep()).toBe(1);
+    expect(component.shopForm.controls.name.touched).toBe(true);
+
+    fillShopDetails(component);
+    component.continueToTax();
+
+    expect(component.activeStep()).toBe(2);
+    expect(component.shopForm.controls.stateCode.value).toBe('27');
+  });
+
+  it('hides GSTIN when unregistered is selected via choice card and clears previous GSTIN', () => {
+    const { component } = setup();
+    component.selectRegime('Regular');
+    component.shopForm.controls.gstNumber.setValue('27AAPFU0939F1ZV');
+    expect(component.showGstinField()).toBe(true);
+
+    component.selectRegime('Unregistered');
+    expect(component.shopForm.controls.gstNumber.value).toBe('');
+    expect(component.showGstinField()).toBe(false);
+  });
 });

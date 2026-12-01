@@ -118,6 +118,7 @@ async function setup(
     .getByText(tr(language, 'shell.manageShop'), { exact: true })
     .filter({ visible: true })
     .click();
+  await page.getByTestId('shop-tab-operations').click();
   const card = page.locator('app-shop-till-settings');
   await expect(card.locator('.settings-status')).toBeVisible();
   await card.scrollIntoViewIfNeeded();

@@ -13,26 +13,29 @@ const securityStatus = 'Security suspension is enforced for this shop.';
 async function openManageShop(page: Page, origin: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/shops/setup');
-  return openShellDialog(page);
+  return openShopSettings(page);
 }
 
-async function openShellDialog(page: Page) {
+async function openShopSettings(page: Page) {
   const menu = page.locator('app-sidebar-profile-menu');
   await menu.getByText(/Receiving/).click();
   await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
-  return page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/shops\/settings/);
+  return page.locator('app-shop-settings-page');
 }
 
-const saveExpiry = async (dialog: Locator) => {
-  await dialog.locator('#expiry-reason').fill('Owner review');
-  await dialog
+const saveExpiry = async (settings: Locator) => {
+  await settings.getByTestId('shop-tab-operations').click();
+  await settings.locator('#expiry-reason').fill('Owner review');
+  await settings
     .locator('app-expiry-policy-form')
     .getByRole('button', { name: 'Save expiry policy', exact: true })
     .click();
 };
 
-const saveTill = async (dialog: Locator) => {
-  const card = dialog.locator('app-shop-till-settings');
+const saveTill = async (settings: Locator) => {
+  await settings.getByTestId('shop-tab-operations').click();
+  const card = settings.locator('app-shop-till-settings');
   await card.locator('[data-testid="till-settings-change"]').click();
   await card.locator('textarea').fill('Owner review');
   await card.getByRole('checkbox').check();
@@ -50,37 +53,37 @@ for (const [layout, viewport] of [['desktop', { width: 1440, height: 900 }], ['m
       await page.goto(server.origin + '/shops/setup');
       await expect(page.getByText(pendingStatus)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start billing', exact: true })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Add bank details' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Edit tax and numbering' }).click();
-      const dialog = page.getByRole('dialog');
-      const tax = dialog.locator('app-shop-tax-profile-form');
+      await expect(page.getByRole('link', { name: 'Add bank details' })).toHaveCount(0);
+      await page.getByRole('link', { name: 'Edit tax and numbering' }).click();
+      const settings = page.locator('app-shop-settings-page');
+      const tax = settings.locator('app-shop-tax-profile-form');
       await expect(tax).toBeVisible();
       await tax.locator('input[formControlName="legalName"]').fill('Prepared legal name');
       await tax.locator('.tax-profile-save').click();
       await expect.poll(() => fixture.saved[SHOP_A].taxProfile.legalName).toBe('Prepared legal name');
-      await dialog.locator('#shop-address').fill('Prepared business location');
-      await dialog.getByRole('button', { name: 'Save shop profile' }).click();
-      await expect(dialog.getByText('Shop profile saved.')).toBeVisible();
-      await expect(dialog.getByText(pendingStatus)).toBeVisible();
-      await expect(dialog.locator('app-shop-till-settings')).toHaveCount(0);
+      await settings.getByTestId('shop-tab-general').click();
+      await settings.locator('#shop-address').fill('Prepared business location');
+      await settings.getByRole('button', { name: 'Save shop profile' }).click();
+      await expect(settings.getByText('Shop profile saved.')).toBeVisible();
+      await expect(settings.getByText(pendingStatus)).toBeVisible();
+      await expect(settings.locator('app-shop-till-settings')).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`pending-${layout}.png`) });
 
       fixture.phases[SHOP_A] = 'TradingRestricted';
-      await dialog.locator('#shop-address').fill('Uncommitted expansion');
-      await dialog.getByRole('button', { name: 'Save shop profile' }).click();
-      await expect(dialog.getByRole('alert')).toContainText(restrictedStatus);
+      await settings.locator('#shop-address').fill('Uncommitted expansion');
+      await settings.getByRole('button', { name: 'Save shop profile' }).click();
+      await expect(settings.getByRole('alert')).toContainText(restrictedStatus);
       expect(fixture.saved[SHOP_A].address).toBe('Prepared business location');
-      await dialog.getByRole('button', { name: 'Check again' }).click();
-      await expect(dialog.getByText('You can update the shop name and contact details.')).toBeVisible();
-      await expect(dialog.locator('#shop-address')).toHaveCount(0);
-      await expect(tax).toHaveCount(0);
-      await dialog.locator('#shop-contact-person').fill('Recovered contact');
-      await dialog.getByRole('button', { name: 'Save shop profile' }).click();
+      await settings.getByRole('button', { name: 'Check again' }).click();
+      await expect(settings.getByText('You can update the shop name and contact details.')).toBeVisible();
+      await expect(settings.locator('#shop-address')).toHaveCount(0);
+      await settings.locator('#shop-contact-person').fill('Recovered contact');
+      await settings.getByRole('button', { name: 'Save shop profile' }).click();
       await expect.poll(() => fixture.saved[SHOP_A].contactPerson).toBe('Recovered contact');
       expect(fixture.saved[SHOP_A].address).toBe('Prepared business location');
       await page.screenshot({ path: info.outputPath(`recovery-${layout}.png`) });
       expect(fixture.puts().map(({ status }) => status)).toEqual([200, 200, 403, 200]);
-      await dialog.getByRole('link', { name: 'Billing accounts', exact: true }).click();
+      await settings.getByRole('link', { name: 'Billing accounts', exact: true }).click();
       await expect(page).toHaveURL(/\/billing$/);
     } finally {
       mkdirSync(info.outputDir, { recursive: true });
@@ -100,25 +103,24 @@ test('manage and create use the selected target and authenticated source respect
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(server.origin + '/shops/setup');
     const menu = page.locator('app-sidebar-profile-menu');
-    await menu.getByText(/Receiving/).click();
-    await page.getByRole('menu').getByText('Manage Shop', { exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(pendingStatus)).toBeVisible();
-    await dialog.locator('#manage-shop-id').selectOption(SHOP_B);
-    await expect(dialog.getByText('Active', { exact: true })).toBeVisible();
-    await expect(dialog.locator('.tax-profile-save')).toBeEnabled();
+    const settings = await openShopSettings(page);
+    await expect(settings.getByText(pendingStatus)).toBeVisible();
+    await settings.locator('#manage-shop-id').selectOption(SHOP_B);
+    await expect(settings.getByText('Active', { exact: true })).toBeVisible();
+    await settings.getByTestId('shop-tab-tax').click();
+    await expect(settings.locator('.tax-profile-save')).toBeEnabled();
     await page.screenshot({ path: info.outputPath('selected-operating-shop.png') });
-    await dialog.locator('#manage-shop-id').selectOption(SHOP_A);
-    await expect(dialog.getByText(pendingStatus)).toBeVisible();
-    await expect(dialog.locator('app-shop-till-settings')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await settings.locator('#manage-shop-id').selectOption(SHOP_A);
+    await expect(settings.getByText(pendingStatus)).toBeVisible();
+    await expect(settings.locator('app-shop-till-settings')).toHaveCount(0);
 
     const addShop = page.getByRole('menu').getByText('Add Shop', { exact: true });
     if (!await addShop.isVisible()) await menu.getByText(/Receiving/).click();
     await addShop.click({ timeout: 5_000 });
+    const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(pendingStatus)).toBeVisible();
     await expect(dialog.locator('form')).toHaveAttribute('inert', '');
-    await expect(dialog.locator('button[type=submit]')).toBeDisabled();
+    await expect(dialog.getByTestId('create-continue-tax')).toBeDisabled();
     expect(fixture.requests.filter(({ method }) => method === 'POST' || method === 'PUT')).toHaveLength(0);
     await page.screenshot({ path: info.outputPath('source-shop-pending.png') });
   } finally {
@@ -219,10 +221,11 @@ test.describe('licence refusals reach what is already on screen', () => {
       const fixture = await installShopSetup(page, 'Owner', 'Active');
       try {
         fixture.refusals[read] = 'Licence.SecuritySuspended';
-        const dialog = await openManageShop(page, server.origin);
-        // ProtectedHistoryAccess withdraws the manage-shop overlay and displays the shell-level security restriction alert.
+        const settings = await openManageShop(page, server.origin);
+        await settings.getByTestId('shop-tab-operations').click();
+        // ProtectedHistoryAccess withdraws the routed view and displays the shell-level security restriction alert.
         await expect(page.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
-        await expect(dialog).toHaveCount(0);
+        await expect(settings).toHaveCount(0);
         await expect(page.locator('#shop-contact-person')).toHaveCount(0);
         await expect(page.locator('app-shop-tax-profile-form')).toHaveCount(0);
         await expect(page.locator('app-shop-till-settings')).toHaveCount(0);
@@ -342,23 +345,20 @@ for (const [view, route, content, action] of [
           fixture.authority[SHOP_A] = 'SecuritySuspended';
           mountedFixture.authority[SHOP_A] = 'SecuritySuspended';
         }
-        const dialog = await openShellDialog(page);
+        const settings = await openShopSettings(page);
         if (target === 'other shop') {
           await page.route(`**/api/shops/${SHOP_B}`, intercepted =>
             intercepted.fulfill({ status: 403, json: { code: 'Licence.SecuritySuspended' } }));
-          await dialog.locator('#manage-shop-id').selectOption(SHOP_B);
-          await expect(dialog.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
+          await settings.locator('#manage-shop-id').selectOption(SHOP_B);
+          await expect(settings.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
         } else {
-          // ProtectedHistoryAccess withdraws the manage-shop overlay and the mounted view for the restricted active shop.
+          await settings.getByTestId('shop-tab-operations').click();
+          // ProtectedHistoryAccess withdraws the routed view for the restricted active shop.
           await expect(page.getByRole('alert').filter({ hasText: securityStatus }).first()).toBeVisible();
-          await expect(dialog).toHaveCount(0);
+          await expect(settings).toHaveCount(0);
         }
         const count = target === 'current shop' ? 0 : 1;
-        await expect(data).toHaveCount(count);
-        await expect(button).toHaveCount(count);
-        if (target === 'other shop') {
-          await dialog.getByRole('button', { name: 'Close' }).click();
-          await expect(dialog).toHaveCount(0);
+        if (mounted !== page) {
           await expect(data).toHaveCount(count);
           await expect(button).toHaveCount(count);
         }

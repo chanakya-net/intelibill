@@ -1,40 +1,44 @@
-<section class="ib-form-section logo-upload-card">
-  <div class="ib-field">
-    <label for="shop-logo">{{ 'shops.logo.label' | transloco }}</label>
+<section [class.ib-form-section]="!borderless" class="logo-upload-card">
+  <div class="logo-row">
     <div class="logo-preview">
       @if (previewUrl()) {
         <img [src]="previewUrl()" [alt]="'shops.logo.previewAlt' | transloco" />
       } @else {
         <div class="logo-placeholder">
           <svg lucideImage [size]="20" aria-hidden="true" />
-          <span>{{ 'shops.logo.empty' | transloco }}</span>
         </div>
       }
     </div>
-    <input
-      #fileInput
-      id="shop-logo"
-      type="file"
-      class="ib-input logo-file-input"
-      accept="image/*"
-      [disabled]="disabled"
-      (change)="onFileSelected($event)"
-    />
-    @if (selectedFileName()) {
-      <p class="ib-field__hint">{{ selectedFileName() }}</p>
-    }
-    <div class="logo-actions">
-      <button
-        ibButton
-        variant="ghost"
-        size="sm"
-        type="button"
-        [disabled]="disabled"
-        (click)="onRemoveLogo(fileInput)"
-      >
-        <svg lucideTrash2 [size]="15" />
-        <span>{{ 'shops.logo.remove' | transloco }}</span>
-      </button>
+
+    <div class="ib-field flex-1">
+      <label for="shop-logo">{{ 'shops.logo.label' | transloco }}</label>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          #fileInput
+          id="shop-logo"
+          type="file"
+          class="ib-input logo-file-input flex-1"
+          accept="image/*"
+          [disabled]="disabled"
+          (change)="onFileSelected($event)"
+        />
+        <button
+          ibButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="disabled"
+          (click)="onRemoveLogo(fileInput)"
+        >
+          <svg lucideTrash2 [size]="15" />
+          <span>{{ 'shops.logo.remove' | transloco }}</span>
+        </button>
+      </div>
+      @if (selectedFileName()) {
+        <p class="ib-field__hint">{{ selectedFileName() }}</p>
+      } @else if (!previewUrl()) {
+        <p class="ib-field__hint">{{ 'shops.logo.empty' | transloco }}</p>
+      }
     </div>
   </div>
 </section>

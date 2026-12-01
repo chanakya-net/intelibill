@@ -1,7 +1,8 @@
 <ib-dialog
   [open]="true"
-  size="lg"
+  size="xl"
   panelClass="create-shop-dialog"
+  [flushBody]="true"
   [eyebrow]="'shops.workspaceSetup' | transloco"
   [title]="(firstShop ? 'shops.createFirstShop' : 'shops.createShop') | transloco"
   [subtitle]="firstShop ? ('shops.createFirstShopDescription' | transloco) : ''"
@@ -10,289 +11,413 @@
   [showFooter]="false"
   (closed)="onClose()"
 >
-  <div class="create-shop-body">
-    <div class="flex flex-wrap gap-2">
-      <button
-        ibButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        [disabled]="isSubmitting()"
-        (click)="accountSecurityRequested.emit()"
-      >
-        {{ 'identity.manageIdentity' | transloco }}
-      </button>
-      @if (firstShop || sourceAccess()?.enforced) {
+  <div class="create-shop-shell">
+    <aside class="create-shop-rail">
+      <nav class="create-shop-steps" [attr.aria-label]="'shops.createFlow.stepsLabel' | transloco">
         <button
-          ibButton
-          variant="secondary"
-          size="sm"
           type="button"
-          [disabled]="isSubmitting()"
-          (click)="billingRequested.emit()"
+          class="create-step-item"
+          [class.create-step-item--active]="activeStep() === 1"
+          [attr.aria-current]="activeStep() === 1 ? 'step' : null"
+          data-testid="create-step-basics"
+          (click)="selectStep(1)"
         >
-          {{ 'billing.title' | transloco }}
+          <span
+            class="create-step-badge"
+            [class.create-step-badge--done]="isBasicsComplete() && activeStep() !== 1"
+            aria-hidden="true"
+          >
+            @if (isBasicsComplete() && activeStep() !== 1) {
+              <svg lucideCheck [size]="13" />
+            } @else {
+              <svg lucideStore [size]="14" />
+            }
+          </span>
+          <span class="create-step-copy">
+            <span class="create-step-title">{{ 'shops.createFlow.stepBasics' | transloco }}</span>
+            <span class="create-step-hint">{{ 'shops.createFlow.stepBasicsHint' | transloco }}</span>
+          </span>
         </button>
-      }
-    </div>
 
-    @if (licenceStatusKey(); as key) {
-      <div class="create-shop-notice" role="status">
-        <span>{{ key | transloco }}</span>
+        <button
+          type="button"
+          class="create-step-item"
+          [class.create-step-item--active]="activeStep() === 2"
+          [attr.aria-current]="activeStep() === 2 ? 'step' : null"
+          data-testid="create-step-tax"
+          (click)="selectStep(2)"
+        >
+          <span
+            class="create-step-badge"
+            [class.create-step-badge--done]="isTaxComplete() && activeStep() !== 2"
+            aria-hidden="true"
+          >
+            @if (isTaxComplete() && activeStep() !== 2) {
+              <svg lucideCheck [size]="13" />
+            } @else {
+              <svg lucideFileText [size]="14" />
+            }
+          </span>
+          <span class="create-step-copy">
+            <span class="create-step-title">{{ 'shops.createFlow.stepTax' | transloco }}</span>
+            <span class="create-step-hint">{{ 'shops.createFlow.stepTaxHint' | transloco }}</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="create-shop-rail-links">
         <button
           ibButton
           variant="ghost"
           size="sm"
           type="button"
-          [disabled]="isSubmitting() || checkingAccess()"
-          (click)="refreshAccess()"
+          class="w-full justify-start"
+          [disabled]="isSubmitting()"
+          (click)="accountSecurityRequested.emit()"
         >
-          <svg lucideRefreshCw [size]="14" />
-          <span>{{ 'billing.status.refresh' | transloco }}</span>
+          <svg lucideShield [size]="14" />
+          <span>{{ 'identity.manageIdentity' | transloco }}</span>
         </button>
-      </div>
-    }
-
-    @if (serverError(); as error) {
-      <ib-error-banner [message]="error | transloco" />
-    }
-
-    <form
-      [formGroup]="shopForm"
-      (ngSubmit)="submit()"
-      class="create-shop-form"
-      [attr.inert]="canCreate() ? null : ''"
-    >
-      <div class="ib-field">
-        <label for="shop-name">{{ 'shops.shopName' | transloco }}</label>
-        <input
-          id="shop-name"
-          type="text"
-          class="ib-input"
-          formControlName="name"
-          autocomplete="organization"
-          [placeholder]="'shops.placeholders.shopName' | transloco"
-          [attr.aria-invalid]="shopForm.controls.name.invalid && shopForm.controls.name.touched"
-        />
-        @if (shopForm.controls.name.hasError('required') && shopForm.controls.name.touched) {
-          <p class="ib-field__error">{{ 'shops.validation.shopNameRequired' | transloco }}</p>
-        }
-        @if (shopForm.controls.name.hasError('maxlength') && shopForm.controls.name.touched) {
-          <p class="ib-field__error">{{ 'shops.validation.shopNameMaxLength' | transloco }}</p>
+        @if (firstShop || sourceAccess()?.enforced) {
+          <button
+            ibButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            class="w-full justify-start"
+            [disabled]="isSubmitting()"
+            (click)="billingRequested.emit()"
+          >
+            <svg lucideCreditCard [size]="14" />
+            <span>{{ 'billing.title' | transloco }}</span>
+          </button>
         }
       </div>
+    </aside>
 
-      <div class="ib-field">
-        <label for="shop-address">{{ 'shops.address' | transloco }}</label>
-        <input
-          id="shop-address"
-          type="text"
-          class="ib-input"
-          formControlName="address"
-          autocomplete="street-address"
-          [placeholder]="'shops.placeholders.address' | transloco"
-          [attr.aria-invalid]="shopForm.controls.address.invalid && shopForm.controls.address.touched"
-        />
-        @if (shopForm.controls.address.hasError('required') && shopForm.controls.address.touched) {
-          <p class="ib-field__error">{{ 'shops.validation.addressRequired' | transloco }}</p>
-        }
-      </div>
-
-      <div class="ib-form-grid">
-        <div class="ib-field">
-          <label for="shop-city">{{ 'shops.city' | transloco }}</label>
-          <input
-            id="shop-city"
-            type="text"
-            class="ib-input"
-            formControlName="city"
-            autocomplete="address-level2"
-            [placeholder]="'shops.placeholders.city' | transloco"
-            [attr.aria-invalid]="shopForm.controls.city.invalid && shopForm.controls.city.touched"
-          />
-          @if (shopForm.controls.city.hasError('required') && shopForm.controls.city.touched) {
-            <p class="ib-field__error">{{ 'shops.validation.cityRequired' | transloco }}</p>
-          }
-        </div>
-
-        <div class="ib-field">
-          <label for="shop-state">{{ 'shops.state' | transloco }}</label>
-          <input
-            id="shop-state"
-            type="text"
-            class="ib-input"
-            formControlName="state"
-            autocomplete="address-level1"
-            [placeholder]="'shops.placeholders.state' | transloco"
-            [attr.aria-invalid]="shopForm.controls.state.invalid && shopForm.controls.state.touched"
-          />
-          @if (shopForm.controls.state.hasError('required') && shopForm.controls.state.touched) {
-            <p class="ib-field__error">{{ 'shops.validation.stateRequired' | transloco }}</p>
-          }
-        </div>
-      </div>
-
-      <div class="ib-field">
-        <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
-        <input
-          id="shop-pincode"
-          type="text"
-          class="ib-input"
-          formControlName="pincode"
-          autocomplete="postal-code"
-          [placeholder]="'shops.placeholders.pincode' | transloco"
-          [attr.aria-invalid]="shopForm.controls.pincode.invalid && shopForm.controls.pincode.touched"
-        />
-        @if (shopForm.controls.pincode.hasError('required') && shopForm.controls.pincode.touched) {
-          <p class="ib-field__error">{{ 'shops.validation.pincodeRequired' | transloco }}</p>
-        }
-      </div>
-
-      <div class="ib-form-grid">
-        <div class="ib-field">
-          <label for="shop-contact-person">{{ 'shops.contactPersonOptional' | transloco }}</label>
-          <input
-            id="shop-contact-person"
-            type="text"
-            class="ib-input"
-            formControlName="contactPerson"
-            autocomplete="name"
-            [placeholder]="'shops.placeholders.contactPerson' | transloco"
-          />
-        </div>
-
-        <div class="ib-field">
-          <label for="shop-mobile">{{ 'shops.mobileNumberOptional' | transloco }}</label>
-          <input
-            id="shop-mobile"
-            type="text"
-            class="ib-input"
-            formControlName="mobileNumber"
-            autocomplete="tel"
-            [placeholder]="'shops.placeholders.mobileNumber' | transloco"
-          />
-        </div>
-      </div>
-
-      <fieldset class="ib-form-section create-shop-tax">
-        <legend class="ib-section-label">{{ 'shops.taxProfile.title' | transloco }}</legend>
-        <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
-
-        <div class="ib-field">
-          <label for="create-shop-legal-name">{{ 'shops.taxProfile.legalNameOptional' | transloco }}</label>
-          <input
-            id="create-shop-legal-name"
-            type="text"
-            class="ib-input"
-            formControlName="legalName"
-            [placeholder]="'shops.taxProfile.legalNamePlaceholder' | transloco"
-          />
-          @if (shopForm.controls.legalName.hasError('maxlength') && shopForm.controls.legalName.touched) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.legalNameMaxLength' | transloco }}</p>
-          }
-        </div>
-
-        <div class="ib-form-grid">
-          <div class="ib-field">
-            <label for="create-shop-state-code">{{ 'shops.taxProfile.stateCode' | transloco }}</label>
-            <select id="create-shop-state-code" class="ib-select" formControlName="stateCode">
-              <option value="">{{ 'shops.taxProfile.statePlaceholder' | transloco }}</option>
-              @for (option of stateOptions; track option.value) {
-                <option [value]="option.value">{{ option.name }}</option>
-              }
-            </select>
-            @if (shopForm.controls.stateCode.hasError('required') && shopForm.controls.stateCode.touched) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.stateRequired' | transloco }}</p>
-            }
-          </div>
-
-          <div class="ib-field">
-            <label for="create-shop-regime">{{ 'shops.taxProfile.taxRegime' | transloco }}</label>
-            <select id="create-shop-regime" class="ib-select" formControlName="taxRegime">
-              <option value="">{{ 'shops.taxProfile.regimePlaceholder' | transloco }}</option>
-              @for (option of regimeOptions(); track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-            @if (shopForm.controls.taxRegime.hasError('required') && shopForm.controls.taxRegime.touched) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.regimeRequired' | transloco }}</p>
-            }
-          </div>
-        </div>
-
-        <div class="ib-field">
-          <label for="shop-gst">{{ 'shops.taxProfile.gstin' | transloco }}</label>
-          <input
-            id="shop-gst"
-            type="text"
-            class="ib-input"
-            formControlName="gstNumber"
-            [placeholder]="'shops.placeholders.gst' | transloco"
-            [attr.aria-invalid]="shopForm.controls.gstNumber.invalid && shopForm.controls.gstNumber.touched"
-          />
-          @if (shopForm.controls.gstNumber.touched) {
-            @if (shopForm.controls.gstNumber.hasError('pattern') || shopForm.controls.gstNumber.hasError('gstinChecksum')) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinInvalid' | transloco }}</p>
-            }
-            @if (shopForm.hasError('gstinRequired')) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinRequired' | transloco }}</p>
-            }
-            @if (shopForm.hasError('gstinStateMismatch')) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinStateMismatch' | transloco }}</p>
-            }
-            @if (shopForm.hasError('gstinNotAllowed')) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinNotAllowed' | transloco }}</p>
-            }
-          }
-        </div>
-
-        @if (isRegularRegime()) {
-          <div id="create-shop-einvoice" class="ib-field">
-            <label for="create-shop-einvoice-input">{{ 'shops.taxProfile.eInvoiceStatus' | transloco }}</label>
-            <select id="create-shop-einvoice-input" class="ib-select" formControlName="eInvoiceStatus">
-              <option value="">{{ 'shops.taxProfile.eInvoicePlaceholder' | transloco }}</option>
-              @for (option of eInvoiceOptions(); track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-            @if (shopForm.hasError('eInvoiceStatusRequired') && shopForm.controls.eInvoiceStatus.touched) {
-              <p class="ib-field__error">{{ 'shops.taxProfile.validation.eInvoiceRequired' | transloco }}</p>
-            }
-            @if (shopForm.controls.eInvoiceStatus.value === 'Required') {
-              <p class="create-shop-notice">{{ 'shops.taxProfile.eInvoiceRequiredWarning' | transloco }}</p>
-            }
+    <div class="create-shop-main">
+      <div class="create-shop-content">
+        @if (licenceStatusKey(); as key) {
+          <div class="create-shop-notice" role="status">
+            <span>{{ key | transloco }}</span>
+            <button
+              ibButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="isSubmitting() || checkingAccess()"
+              (click)="refreshAccess()"
+            >
+              <svg lucideRefreshCw [size]="14" />
+              <span>{{ 'billing.status.refresh' | transloco }}</span>
+            </button>
           </div>
         }
 
-        <div class="ib-field">
-          <label for="create-shop-series">{{ 'shops.taxProfile.seriesCodeOptional' | transloco }}</label>
-          <input
-            id="create-shop-series"
-            type="text"
-            class="ib-input"
-            formControlName="invoiceSeriesCode"
-            maxlength="4"
-          />
-          <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
-          @if (shopForm.controls.invoiceSeriesCode.invalid && shopForm.controls.invoiceSeriesCode.touched) {
-            <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
-          }
-        </div>
-      </fieldset>
+        @if (serverError(); as error) {
+          <ib-error-banner [message]="error | transloco" />
+        }
 
-      <div class="create-shop-actions">
-        <button
-          ibButton
-          variant="primary"
-          size="lg"
-          type="submit"
-          [loading]="isSubmitting()"
-          [disabled]="shopForm.invalid || isSubmitting() || !canCreate()"
+        <form
+          id="create-shop-form"
+          [formGroup]="shopForm"
+          (ngSubmit)="submit()"
+          class="create-shop-form"
+          [attr.inert]="canCreate() ? null : ''"
         >
-          <span>{{ (isSubmitting() ? 'shops.creatingShop' : 'shops.createShop') | transloco }}</span>
-          <svg lucideArrowRight [size]="16" />
-        </button>
+          <div class="grid gap-4" [hidden]="activeStep() !== 1">
+            <div class="pb-3 border-b border-[var(--ib-border)]">
+              <h3 class="ib-panel__title">{{ 'shops.createFlow.stepBasics' | transloco }}</h3>
+              <p class="ib-field__hint">{{ 'shops.createFlow.stepBasicsHint' | transloco }}</p>
+            </div>
+
+            <div class="ib-field">
+              <label for="shop-name">{{ 'shops.shopName' | transloco }}</label>
+              <input
+                id="shop-name"
+                type="text"
+                class="ib-input"
+                formControlName="name"
+                autocomplete="organization"
+                [placeholder]="'shops.placeholders.shopName' | transloco"
+                [attr.aria-invalid]="shopForm.controls.name.invalid && shopForm.controls.name.touched"
+              />
+              @if (shopForm.controls.name.hasError('required') && shopForm.controls.name.touched) {
+                <p class="ib-field__error">{{ 'shops.validation.shopNameRequired' | transloco }}</p>
+              }
+              @if (shopForm.controls.name.hasError('maxlength') && shopForm.controls.name.touched) {
+                <p class="ib-field__error">{{ 'shops.validation.shopNameMaxLength' | transloco }}</p>
+              }
+            </div>
+
+            <div class="ib-field">
+              <label for="shop-address">{{ 'shops.address' | transloco }}</label>
+              <input
+                id="shop-address"
+                type="text"
+                class="ib-input"
+                formControlName="address"
+                autocomplete="street-address"
+                [placeholder]="'shops.placeholders.address' | transloco"
+                [attr.aria-invalid]="shopForm.controls.address.invalid && shopForm.controls.address.touched"
+              />
+              @if (shopForm.controls.address.hasError('required') && shopForm.controls.address.touched) {
+                <p class="ib-field__error">{{ 'shops.validation.addressRequired' | transloco }}</p>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
+              <div class="ib-field sm:col-span-5">
+                <label for="shop-city">{{ 'shops.city' | transloco }}</label>
+                <input
+                  id="shop-city"
+                  type="text"
+                  class="ib-input"
+                  formControlName="city"
+                  autocomplete="address-level2"
+                  [placeholder]="'shops.placeholders.city' | transloco"
+                  [attr.aria-invalid]="shopForm.controls.city.invalid && shopForm.controls.city.touched"
+                />
+                @if (shopForm.controls.city.hasError('required') && shopForm.controls.city.touched) {
+                  <p class="ib-field__error">{{ 'shops.validation.cityRequired' | transloco }}</p>
+                }
+              </div>
+
+              <div class="ib-field sm:col-span-4">
+                <label for="shop-state">{{ 'shops.state' | transloco }}</label>
+                <input
+                  id="shop-state"
+                  type="text"
+                  class="ib-input"
+                  formControlName="state"
+                  autocomplete="address-level1"
+                  [placeholder]="'shops.placeholders.state' | transloco"
+                  [attr.aria-invalid]="shopForm.controls.state.invalid && shopForm.controls.state.touched"
+                />
+                @if (shopForm.controls.state.hasError('required') && shopForm.controls.state.touched) {
+                  <p class="ib-field__error">{{ 'shops.validation.stateRequired' | transloco }}</p>
+                }
+              </div>
+
+              <div class="ib-field sm:col-span-3">
+                <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
+                <input
+                  id="shop-pincode"
+                  type="text"
+                  class="ib-input ib-num"
+                  formControlName="pincode"
+                  autocomplete="postal-code"
+                  [placeholder]="'shops.placeholders.pincode' | transloco"
+                  [attr.aria-invalid]="shopForm.controls.pincode.invalid && shopForm.controls.pincode.touched"
+                />
+                @if (shopForm.controls.pincode.hasError('required') && shopForm.controls.pincode.touched) {
+                  <p class="ib-field__error">{{ 'shops.validation.pincodeRequired' | transloco }}</p>
+                }
+              </div>
+            </div>
+
+            <div class="ib-form-grid">
+              <div class="ib-field">
+                <label for="shop-contact-person">{{ 'shops.contactPersonOptional' | transloco }}</label>
+                <input
+                  id="shop-contact-person"
+                  type="text"
+                  class="ib-input"
+                  formControlName="contactPerson"
+                  autocomplete="name"
+                  [placeholder]="'shops.placeholders.contactPerson' | transloco"
+                />
+              </div>
+
+              <div class="ib-field">
+                <label for="shop-mobile">{{ 'shops.mobileNumberOptional' | transloco }}</label>
+                <input
+                  id="shop-mobile"
+                  type="text"
+                  class="ib-input ib-num"
+                  formControlName="mobileNumber"
+                  autocomplete="tel"
+                  [placeholder]="'shops.placeholders.mobileNumber' | transloco"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid gap-4" [hidden]="activeStep() !== 2">
+            <div class="pb-3 border-b border-[var(--ib-border)]">
+              <h3 class="ib-panel__title">{{ 'shops.taxProfile.title' | transloco }}</h3>
+              <p class="ib-field__hint">{{ 'shops.taxProfile.description' | transloco }}</p>
+            </div>
+
+            <div class="ib-field">
+              <span class="ib-label" id="create-shop-regime-label">{{ 'shops.taxProfile.taxRegime' | transloco }}</span>
+              <div
+                class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                role="radiogroup"
+                aria-labelledby="create-shop-regime-label"
+              >
+                @for (option of regimeOptions(); track option.value) {
+                  <button
+                    type="button"
+                    role="radio"
+                    class="create-regime-card"
+                    [class.create-regime-card--active]="shopForm.controls.taxRegime.value === option.value"
+                    [attr.aria-checked]="shopForm.controls.taxRegime.value === option.value"
+                    [attr.data-regime]="option.value"
+                    (click)="selectRegime(option.value)"
+                  >
+                    <span class="create-regime-card__title">{{ option.label }}</span>
+                    <span class="create-regime-card__desc">{{ option.descriptionKey | transloco }}</span>
+                  </button>
+                }
+              </div>
+              @if (shopForm.controls.taxRegime.hasError('required') && shopForm.controls.taxRegime.touched) {
+                <p class="ib-field__error">{{ 'shops.taxProfile.validation.regimeRequired' | transloco }}</p>
+              }
+            </div>
+
+            <div class="ib-form-grid">
+              <div class="ib-field">
+                <label for="create-shop-state-code">{{ 'shops.taxProfile.stateCode' | transloco }}</label>
+                <select id="create-shop-state-code" class="ib-select" formControlName="stateCode">
+                  <option value="">{{ 'shops.taxProfile.statePlaceholder' | transloco }}</option>
+                  @for (option of stateOptions; track option.value) {
+                    <option [value]="option.value">{{ option.name }}</option>
+                  }
+                </select>
+                @if (shopForm.controls.stateCode.hasError('required') && shopForm.controls.stateCode.touched) {
+                  <p class="ib-field__error">{{ 'shops.taxProfile.validation.stateRequired' | transloco }}</p>
+                }
+              </div>
+
+              <div class="ib-field">
+                <label for="create-shop-legal-name">{{ 'shops.taxProfile.legalNameOptional' | transloco }}</label>
+                <input
+                  id="create-shop-legal-name"
+                  type="text"
+                  class="ib-input"
+                  formControlName="legalName"
+                  [placeholder]="'shops.taxProfile.legalNamePlaceholder' | transloco"
+                />
+                @if (shopForm.controls.legalName.hasError('maxlength') && shopForm.controls.legalName.touched) {
+                  <p class="ib-field__error">{{ 'shops.taxProfile.validation.legalNameMaxLength' | transloco }}</p>
+                }
+              </div>
+            </div>
+
+            @if (showGstinField()) {
+              <div class="create-registered-box grid gap-3.5" [class.ib-form-grid]="isRegularRegime()">
+                <div class="ib-field">
+                  <label for="shop-gst">{{ 'shops.taxProfile.gstin' | transloco }}</label>
+                  <input
+                    id="shop-gst"
+                    type="text"
+                    class="ib-input ib-num uppercase"
+                    formControlName="gstNumber"
+                    [placeholder]="'shops.placeholders.gst' | transloco"
+                    [attr.aria-invalid]="shopForm.controls.gstNumber.invalid && shopForm.controls.gstNumber.touched"
+                  />
+                  @if (shopForm.controls.gstNumber.touched) {
+                    @if (
+                      shopForm.controls.gstNumber.hasError('pattern') ||
+                      shopForm.controls.gstNumber.hasError('gstinChecksum')
+                    ) {
+                      <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinInvalid' | transloco }}</p>
+                    }
+                    @if (shopForm.hasError('gstinRequired')) {
+                      <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinRequired' | transloco }}</p>
+                    }
+                    @if (shopForm.hasError('gstinStateMismatch')) {
+                      <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinStateMismatch' | transloco }}</p>
+                    }
+                    @if (shopForm.hasError('gstinNotAllowed')) {
+                      <p class="ib-field__error">{{ 'shops.taxProfile.validation.gstinNotAllowed' | transloco }}</p>
+                    }
+                  }
+                </div>
+
+                @if (isRegularRegime()) {
+                  <div id="create-shop-einvoice" class="ib-field">
+                    <label for="create-shop-einvoice-input">{{ 'shops.taxProfile.eInvoiceStatus' | transloco }}</label>
+                    <select id="create-shop-einvoice-input" class="ib-select" formControlName="eInvoiceStatus">
+                      <option value="">{{ 'shops.taxProfile.eInvoicePlaceholder' | transloco }}</option>
+                      @for (option of eInvoiceOptions(); track option.value) {
+                        <option [value]="option.value">{{ option.label }}</option>
+                      }
+                    </select>
+                    @if (shopForm.hasError('eInvoiceStatusRequired') && shopForm.controls.eInvoiceStatus.touched) {
+                      <p class="ib-field__error">{{ 'shops.taxProfile.validation.eInvoiceRequired' | transloco }}</p>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (isRegularRegime() && shopForm.controls.eInvoiceStatus.value === 'Required') {
+                <p class="create-shop-notice">{{ 'shops.taxProfile.eInvoiceRequiredWarning' | transloco }}</p>
+              }
+            } @else if (isUnregisteredRegime()) {
+              <p class="create-unregistered-hint">{{ 'shops.taxProfile.unregisteredHint' | transloco }}</p>
+            }
+
+            <details class="create-advanced-details" [attr.open]="isSeriesExpanded() ? '' : null">
+              <summary class="create-advanced-summary">{{ 'shops.taxProfile.advancedNumbering' | transloco }}</summary>
+              <div class="ib-field mt-3 max-w-xs">
+                <label for="create-shop-series">{{ 'shops.taxProfile.seriesCodeOptional' | transloco }}</label>
+                <input
+                  id="create-shop-series"
+                  type="text"
+                  class="ib-input ib-num uppercase"
+                  formControlName="invoiceSeriesCode"
+                  maxlength="4"
+                />
+                <p class="ib-field__hint">{{ 'shops.taxProfile.seriesCodeHint' | transloco }}</p>
+                @if (shopForm.controls.invoiceSeriesCode.invalid && shopForm.controls.invoiceSeriesCode.touched) {
+                  <p class="ib-field__error">{{ 'shops.taxProfile.validation.seriesCodeInvalid' | transloco }}</p>
+                }
+              </div>
+            </details>
+          </div>
+        </form>
       </div>
-    </form>
+
+      <footer class="create-shop-footer">
+        @if (activeStep() === 1) {
+          <span class="ib-field__hint">{{ 'shops.createFlow.afterCreationHint' | transloco }}</span>
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            data-testid="create-continue-tax"
+            [disabled]="isSubmitting() || !canCreate()"
+            (click)="continueToTax()"
+          >
+            <span>{{ 'shops.createFlow.continueToTax' | transloco }}</span>
+            <svg lucideArrowRight [size]="15" />
+          </button>
+        } @else {
+          <button
+            ibButton
+            variant="secondary"
+            type="button"
+            [disabled]="isSubmitting()"
+            (click)="selectStep(1)"
+          >
+            <svg lucideArrowLeft [size]="15" />
+            <span>{{ 'shops.previousStep' | transloco }}</span>
+          </button>
+          <button
+            ibButton
+            variant="primary"
+            type="submit"
+            form="create-shop-form"
+            [loading]="isSubmitting()"
+            [disabled]="shopForm.invalid || isSubmitting() || !canCreate()"
+          >
+            <span>{{ (isSubmitting() ? 'shops.creatingShop' : 'shops.createShop') | transloco }}</span>
+            <svg lucideArrowRight [size]="15" />
+          </button>
+        }
+      </footer>
+    </div>
   </div>
 </ib-dialog>
