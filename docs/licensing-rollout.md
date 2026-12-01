@@ -11,7 +11,7 @@ with pre-generated Wolverine handlers in the merchant test hosts, as CI does.
 Add `--filter 'FullyQualifiedName~CommerceContinuityTests'` to run the lifecycle checks alone.
 
 Local runs use the CPU- and memory-based concurrency limit shared with the
-Merchant suite. The GitHub Actions Licensing job sets the limit to six classes.
+Merchant suite. The GitHub Actions Licensing job sets the limit to four classes.
 One PostgreSQL container serves ordinary test classes. Each class owns its
 databases; routine licensing databases are cloned from per-slot copies of
 migrated and pre-seeded provider templates (avoiding template-lock contention
@@ -695,7 +695,7 @@ The operator signs in after the grant changes and opens **Registered shops**. Op
 first 25 rows ordered by shop name and ID. A name prefix or an exact shop reference narrows the choices.
 The merchant owner can reopen the shop switcher to see whether Licensing acknowledged the latest name and city.
 
-The open directory receives live updates through a same-origin WebSocket at `/api/admin/live/registered-shops`. Enable WebSocket upgrades on the provider frontend and Licensing API ingress. The admin proxy preserves the browser Origin and Host. Each connection rechecks the registered provider origin, current session and explicit read grant. Replica routing requires no connection affinity because the browser connects directly over WebSockets and the commit-ordered revision lives in PostgreSQL. A reconnect triggers a fresh authorized snapshot.
+The open directory receives live updates through a same-origin WebSocket at `/api/admin/live/registered-shops`. Enable WebSocket upgrades on the provider frontend and Licensing API ingress. The admin proxy preserves the browser `Origin`. Azure Dev routes to the private API `Host`, and the API applies the configured public console authority to provider requests. Each connection rechecks the registered provider origin, current session and explicit read grant. Replica routing requires no connection affinity because the browser connects directly over WebSockets and the commit-ordered revision lives in PostgreSQL. A reconnect triggers a fresh authorized snapshot.
 
 ### Diagnose and replay a retained registration
 

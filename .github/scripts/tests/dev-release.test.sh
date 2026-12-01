@@ -93,6 +93,18 @@ case "$operation" in
     ;;
   "revision list")
     if [[ "$query" == '[?properties.active].properties.template.containers[0].image' ]]; then
+      if [[ "$name" == intelibill-dev-api ]]; then
+        case "${ROLLBACK_STATE:-ready}" in
+          missing) printf '[]\n'; exit ;;
+          starting)
+            if [[ ! -f "$RELEASE_TEST_WORK/rollback-started" ]]; then
+              touch "$RELEASE_TEST_WORK/rollback-started"
+              printf '[]\n'
+              exit
+            fi
+            ;;
+        esac
+      fi
       printf '["previous"]\n'
       exit
     fi
@@ -116,7 +128,7 @@ export PATH="$work/bin:$PATH" RESOURCE_GROUP=test GITHUB_STEP_SUMMARY="$work/sum
 deploy="$scripts/deploy-dev-release.sh"
 
 export IMAGES="$both"
-bash "$deploy" >/dev/null
+ROLLBACK_STATE=starting bash "$deploy" >/dev/null
 sed -E 's/ ghcr.io\/[^ ]+//' "$work/events" >"$work/order"
 cat >"$work/expected" <<'TXT'
 start intelibill-dev-licensing-migrate
@@ -129,6 +141,10 @@ update intelibill-dev-licensing-web
 update intelibill-dev-web
 TXT
 diff -u "$work/expected" "$work/order"
+
+: >"$work/events"
+ROLLBACK_STATE=missing reject bash "$deploy"
+[[ ! -s "$work/events" ]]
 
 : >"$work/events"
 EXECUTION_STATUS=Failed reject bash "$deploy"

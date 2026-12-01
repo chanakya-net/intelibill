@@ -287,6 +287,9 @@ Resolved by `tsconfig.json` path aliases to source under `src/frontend/shared` (
 - **Static files**: `GET`/`HEAD` only (`405` otherwise); paths are confined to the web root; a
   missing path with a file extension is `404`, one without falls back to `index.html`.
 - **`API_ORIGIN`** must be a bare `http(s)` origin; the server throws at start-up otherwise.
+- **`ADMIN_PUBLIC_ORIGIN`** pins the browser-facing HTTPS authority in Azure Dev.
+  HTTP and WebSocket proxy requests require that public host, use the private API
+  host for ingress routing and preserve the browser `Origin` for API validation.
 
 Browser side:
 

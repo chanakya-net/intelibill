@@ -8,7 +8,8 @@
 // merchant API, and a merchant session in the same browser confers nothing here.
 //
 //   PORT        listening port (default 4000)
-//   API_ORIGIN  licensing API origin, e.g. http://licensing-api:8080
+//   API_ORIGIN           licensing API origin, e.g. http://licensing-api:8080
+//   ADMIN_PUBLIC_ORIGIN  public console HTTPS origin when the private ingress routes by Host
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import http from 'node:http';
@@ -43,16 +44,16 @@ const PROXY_TIMEOUT_MS = 15_000;
 const ADMIN_API = /^\/api\/admin(\/|$)/;
 const RESERVED = /^\/(api|hubs)(\/|$)/;
 
-export function parseApiOrigin(value) {
+export function parseApiOrigin(value, setting = 'API_ORIGIN') {
   let url;
   try {
     url = new URL(value ?? '');
   } catch {
-    throw new Error('API_ORIGIN must be an absolute http(s) origin.');
+    throw new Error(`${setting} must be an absolute http(s) origin.`);
   }
   const bare = url.pathname === '/' && !url.search && !url.hash && !url.username && !url.password;
   if (!['http:', 'https:'].includes(url.protocol) || !bare || String(value).replace(/\/$/, '') !== url.origin) {
-    throw new Error('API_ORIGIN must be a bare http(s) origin without credentials, path or query.');
+    throw new Error(`${setting} must be a bare http(s) origin without credentials, path or query.`);
   }
   return url;
 }
@@ -119,12 +120,11 @@ async function serveStatic(root, request, response, pathname) {
   createReadStream(target).pipe(response);
 }
 
-function forward(target, request, response) {
+function forward(target, request, response, host) {
   const headers = Object.fromEntries(
     Object.entries(request.headers).filter(([name]) => !HOP_BY_HOP.has(name.toLowerCase())),
   );
-  // Bootstrap binds its proof and cookie to the browser-facing authority.
-  if (request.headers.host) headers.host = request.headers.host;
+  if (host) headers.host = host;
   headers['x-forwarded-proto'] = 'http';
   headers['x-forwarded-for'] = request.socket.remoteAddress ?? '';
   const client = target.protocol === 'https:' ? https : http;
@@ -158,9 +158,15 @@ function adminTarget(rawPath, requestUrl, apiOrigin) {
   return target.origin === apiOrigin.origin && ADMIN_API.test(target.pathname) ? target : null;
 }
 
-export function createAdminServer({ root, apiOrigin }) {
+export function createAdminServer({ root, apiOrigin, publicOrigin }) {
   const webRoot = resolve(root);
   const upstream = parseApiOrigin(typeof apiOrigin === 'string' ? apiOrigin : apiOrigin?.origin);
+  const consoleOrigin = publicOrigin === undefined ? null : parseApiOrigin(publicOrigin, 'ADMIN_PUBLIC_ORIGIN');
+  if (consoleOrigin && consoleOrigin.protocol !== 'https:') {
+    throw new Error('ADMIN_PUBLIC_ORIGIN must use HTTPS.');
+  }
+  const acceptsHost = request => !consoleOrigin || request.headers.host?.toLowerCase() === consoleOrigin.host;
+  const upstreamHost = request => consoleOrigin ? upstream.host : request.headers.host;
   const server = http.createServer((request, response) => {
     const rawPath = (request.url ?? '/').split('?')[0];
     if (!rawPath.startsWith('/')) {
@@ -169,8 +175,8 @@ export function createAdminServer({ root, apiOrigin }) {
     }
     if (RESERVED.test(rawPath)) {
       const target = adminTarget(rawPath, request.url, upstream);
-      if (target) {
-        forward(target, request, response);
+      if (target && acceptsHost(request)) {
+        forward(target, request, response, upstreamHost(request));
       } else {
         plain(response, 404);
       }
@@ -180,21 +186,27 @@ export function createAdminServer({ root, apiOrigin }) {
       if (!response.headersSent) plain(response, 500);
     });
   });
-  server.on('upgrade', (request, socket, head) => forwardLiveSocket(upstream, request, socket, head));
+  server.on('upgrade', (request, socket, head) => {
+    if (!acceptsHost(request)) {
+      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      return;
+    }
+    forwardLiveSocket(upstream, request, socket, head, upstreamHost(request));
+  });
   return server;
 }
 
 const LIVE_PATHS = new Set(['/api/admin/live/registered-shops', '/api/admin/live/finance']);
 
-function forwardLiveSocket(upstream, request, socket, head) {
-  // Preserve the browser-facing host and exact Origin for provider session validation in Licensing.
+function forwardLiveSocket(upstream, request, socket, head, host) {
   if (!LIVE_PATHS.has(request.url) || request.method !== 'GET' || request.headers.upgrade?.toLowerCase() !== 'websocket') {
     socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     return;
   }
   const target = new URL(request.url, upstream);
   const client = upstream.protocol === 'https:' ? https : http;
-  const headers = { host: request.headers.host, upgrade: 'websocket', connection: 'Upgrade' };
+  const headers = { upgrade: 'websocket', connection: 'Upgrade' };
+  if (host) headers.host = host;
   for (const name of ['cookie', 'origin', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol', 'sec-websocket-extensions']) {
     if (request.headers[name]) headers[name] = request.headers[name];
   }
@@ -226,7 +238,7 @@ function forwardLiveSocket(upstream, request, socket, head) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number.parseInt(process.env.PORT ?? '4000', 10);
   const root = process.env.ADMIN_WEB_ROOT ?? join(fileURLToPath(new URL('.', import.meta.url)), 'browser');
-  const server = createAdminServer({ root, apiOrigin: process.env.API_ORIGIN });
+  const server = createAdminServer({ root, apiOrigin: process.env.API_ORIGIN, publicOrigin: process.env.ADMIN_PUBLIC_ORIGIN });
   server.listen(port, () => console.log(`Admin web listening on ${port}`));
   const stop = () => server.close(() => process.exit(0));
   process.on('SIGTERM', stop);
