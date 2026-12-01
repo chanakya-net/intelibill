@@ -395,6 +395,24 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
     )
     error_message = "Licensing must send requests to the private API origin and validate the public console origin."
   }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "CataloguePublication__")
+        } == {
+        "CataloguePublication__Mode"                                                    = "Live"
+        "CataloguePublication__Revision"                                                = "dev-trial-v1"
+        "CataloguePublication__TrialTermsVersion"                                       = "Trial-v1"
+        "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+      } &&
+      alltrue([
+        for setting in azurerm_container_app.licensing["web"].template[0].container[0].env :
+        !startswith(setting.name, "CataloguePublication__")
+      ])
+    )
+    error_message = "The Dev Licensing API must retain the approved Trial-v1 snapshot and publication settings."
+  }
 }
 
 run "owns_foundation_and_wires_dev_workloads" {

@@ -82,6 +82,10 @@ names. ASP.NET Core Data Protection uses a writable Azure Files directory
 shared across Licensing API revisions. The Dev environment identity mounts
 the dedicated share using SMB OAuth with shared-key access disabled.
 
+Dev binds the catalogue approval revision and the reviewed `Trial-v1` snapshot
+hash to the Licensing API through environment variables. The API compares the
+exact draft ID, terms version, and hash before preparing or confirming publication.
+
 ## Database networking and deployment
 
 The Dev PostgreSQL region is India South Central (Hyderabad). The Dev

@@ -117,6 +117,11 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
     apps and signed requests, then bootstrap the first owner. See
     [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
 
+The Dev Licensing API pins catalogue approval to the initial `Trial-v1` policy
+with a 14-day duration, two active members, and one concurrent trial shop.
+For a later trial version, update the approved draft ID and snapshot hash
+in `envs/dev/licensing.tf` before preparing its publication preview.
+
 Both backend roots accept the target as explicit init arguments.
 
 ```bash
