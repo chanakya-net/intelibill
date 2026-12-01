@@ -3,6 +3,14 @@ locals {
   licensing_name           = "intelibill-${local.env}-licensing"
   licensing_api_origin     = "https://${local.licensing_name}-api.internal.${module.environment_infrastructure.environment_default_domain}"
   licensing_console_origin = "https://${local.licensing_name}-web.${module.environment_infrastructure.environment_default_domain}"
+  # Only the reviewed Dev trial snapshot is eligible for publication.
+  licensing_catalogue_publication_environment = {
+    "CataloguePublication__Mode"                                                    = "Live"
+    "CataloguePublication__Revision"                                                = "dev-trial-v1"
+    "CataloguePublication__TrialTermsVersion"                                       = "Trial-v1"
+    "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+  }
+
   licensing_app_specs = {
     api = {
       port      = 8080
@@ -24,7 +32,7 @@ locals {
         AdminConsole__PublicOrigin                 = local.licensing_console_origin
         AdminMfa__ActiveKeyId                      = local.console_mfa_key_id
         AdminBootstrap__DataProtectionKeyDirectory = local.console_key_ring_directory
-      }, local.licensing_peer_environment, local.licensing_mail_environment)
+      }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
     }
     web = {
       port      = 4000
