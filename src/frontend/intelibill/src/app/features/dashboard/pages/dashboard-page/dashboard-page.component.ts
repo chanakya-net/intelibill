@@ -11,20 +11,15 @@ import {
   IbErrorBannerComponent,
   IbKbdComponent,
   IbPageHeaderComponent,
+  IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
   type IbTagTone,
 } from '@intelibill/ui';
 import {
   LucideArrowRight,
-  LucideClipboardList,
   LucideDynamicIcon,
-  type LucideIconData,
-  LucidePlus,
   LucideRefreshCw,
-  LucideShoppingCart,
-  LucideTrendingUp,
-  LucideWallet,
 } from '@lucide/angular';
 
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
@@ -34,65 +29,15 @@ import { DashboardService } from '../../services/dashboard.service';
 import { DashboardChartComponent } from './components/dashboard-chart.component';
 import { DashboardKpiCardsComponent } from './components/dashboard-kpi-cards.component';
 import { OfflineSalesQueueSyncService } from '../../../sales/services/offline-sales-queue-sync.service';
-import type { OfflineSalesVisibleQueueCounts } from '../../../sales/utils/offline-sale-sync.mapper';
-
-type DashboardPeriod = 'last7' | 'last30' | 'custom';
-
-interface DashboardQuickAction {
-  readonly labelKey: string;
-  readonly icon: LucideIconData;
-  readonly route: string;
-  readonly testId: string;
-  readonly primary?: boolean;
-  readonly shortcut?: string;
-}
-
-interface DashboardDisplayAlert {
-  readonly id: string;
-  readonly badgeLabel?: string;
-  readonly badgeLabelKey?: string;
-  readonly tagTone: IbTagTone;
-  readonly message: string;
-  readonly actionRoute: string;
-  readonly testId: string;
-}
-
-interface TranslatableText {
-  readonly key: string;
-  readonly params?: Record<string, unknown>;
-}
-
-function formatDateOnly(date: Date): string {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function parseDateOnly(value: string): Date | null {
-  if (!value) {
-    return null;
-  }
-  const parsed = new Date(`${value}T00:00:00`);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function formatOfflineQueueSummary(counts: OfflineSalesVisibleQueueCounts): string {
-  const parts: string[] = [];
-  if (counts.pending > 0) {
-    parts.push(`${counts.pending} pending`);
-  }
-  if (counts.failed > 0) {
-    parts.push(`${counts.failed} failed sync`);
-  }
-  if (counts.warning > 0) {
-    parts.push(`${counts.warning} warning`);
-  }
-  if (counts.needsReview > 0) {
-    parts.push(`${counts.needsReview} needs review`);
-  }
-  return parts.join(', ');
-}
+import {
+  DASHBOARD_QUICK_ACTIONS,
+  type DashboardDisplayAlert,
+  type DashboardPeriod,
+  type TranslatableText,
+  formatDateOnly,
+  formatOfflineQueueSummary,
+  parseDateOnly,
+} from './dashboard-page.util';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -108,6 +53,7 @@ function formatOfflineQueueSummary(counts: OfflineSalesVisibleQueueCounts): stri
     IbErrorBannerComponent,
     IbKbdComponent,
     IbPageHeaderComponent,
+    IbPaginationComponent,
     IbTagComponent,
     LucideArrowRight,
     LucideDynamicIcon,
@@ -177,40 +123,25 @@ export class DashboardPageComponent {
     return alerts;
   });
 
-  readonly quickActions: readonly DashboardQuickAction[] = [
-    {
-      labelKey: 'dashboard.quickActions.newSale',
-      icon: LucideShoppingCart.icon,
-      route: '/sales/new',
-      testId: 'dashboard-quick-action-sales-new',
-      primary: true,
-      shortcut: 'N',
-    },
-    {
-      labelKey: 'dashboard.quickActions.addInventory',
-      icon: LucidePlus.icon,
-      route: '/inventory/batch',
-      testId: 'dashboard-quick-action-inventory-batch',
-    },
-    {
-      labelKey: 'dashboard.quickActions.expenses',
-      icon: LucideWallet.icon,
-      route: '/expenses',
-      testId: 'dashboard-quick-action-expenses',
-    },
-    {
-      labelKey: 'dashboard.quickActions.purchaseOrders',
-      icon: LucideClipboardList.icon,
-      route: '/inventory/purchase-orders',
-      testId: 'dashboard-quick-action-purchase-orders',
-    },
-    {
-      labelKey: 'dashboard.quickActions.profitLoss',
-      icon: LucideTrendingUp.icon,
-      route: '/sales/profit-loss',
-      testId: 'dashboard-quick-action-profit-loss',
-    },
-  ];
+  readonly alertsPageSize = 5;
+  readonly alertsPage = signal(1);
+  readonly alertsTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.displayAlerts().length / this.alertsPageSize)),
+  );
+  readonly currentAlertsPage = computed(() => Math.min(this.alertsPage(), this.alertsTotalPages()));
+  readonly pagedAlerts = computed(() => {
+    const start = (this.currentAlertsPage() - 1) * this.alertsPageSize;
+    return this.displayAlerts().slice(start, start + this.alertsPageSize);
+  });
+  readonly alertsPaginationSummary = computed(() => {
+    const total = this.displayAlerts().length;
+    if (total === 0) return '';
+    const start = (this.currentAlertsPage() - 1) * this.alertsPageSize + 1;
+    const end = Math.min(total, start + this.alertsPageSize - 1);
+    return `${start}–${end} / ${total}`;
+  });
+
+  readonly quickActions = DASHBOARD_QUICK_ACTIONS;
 
   readonly greeting = computed<TranslatableText>(() => {
     const shopName = this.permissions.activeShop()?.shopName ?? '';
@@ -298,6 +229,10 @@ export class DashboardPageComponent {
     void this.router.navigateByUrl(route);
   }
 
+  onAlertsPageChange(page: number): void {
+    this.alertsPage.set(Math.min(Math.max(1, page), this.alertsTotalPages()));
+  }
+
   private registerShortcuts(): void {
     const group = this.transloco.translate('shell.shortcutGroups.screen');
     this.shortcuts.registerMany(
@@ -326,6 +261,7 @@ export class DashboardPageComponent {
   private loadDashboard(): void {
     this.isLoading.set(true);
     this.errorMessage.set('');
+    this.alertsPage.set(1);
     this.dashboardService
       .getDashboard(this.buildQueryParams())
       .pipe(takeUntilDestroyed(this.destroyRef))

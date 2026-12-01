@@ -416,75 +416,76 @@
         }}
       </div>
 
-      <div class="page-size">
-        <label class="page-size-label" for="sales-page-size">
-          {{ 'sales.history.pagination.pageSize' | transloco }}
-        </label>
-        <select
-          id="sales-page-size"
-          class="ib-select w-24"
-          [ngModel]="pageSize()"
-          (ngModelChange)="pageSize.set($event)"
-          [disabled]="isLoading()"
-        >
-          @for (option of pageSizeOptions; track option.value) {
-            <option [ngValue]="option.value">{{ option.label }}</option>
-          }
-        </select>
-      </div>
-
-      <nav class="pager" [attr.aria-label]="'sales.history.pagination.ariaLabel' | transloco">
-        <button
-          type="button"
-          ibButton
-          variant="outline"
-          size="icon"
-          class="pager-btn"
-          [disabled]="pageNumber() === 1"
-          (click)="onPageChange(pageNumber() - 1)"
-          [attr.aria-label]="'sales.history.pagination.prev' | transloco"
-        >
-          <svg lucideChevronLeft [size]="16" aria-hidden="true" />
-        </button>
-
-        <div class="page-status ib-num">
-          {{
-            'sales.history.pagination.pageStatus'
-              | transloco: { page: pageNumber(), totalPages: totalPages() }
-          }}
+      <div class="pagination-controls">
+        <div class="page-size">
+          <label class="page-size-label" for="sales-page-size">
+            {{ 'sales.history.pagination.pageSize' | transloco }}
+          </label>
+          <ib-select
+            triggerId="sales-page-size"
+            size="sm"
+            align="end"
+            [options]="pageSizeOptions"
+            [value]="pageSize()"
+            [disabled]="isLoading()"
+            [ariaLabel]="'sales.history.pagination.pageSize' | transloco"
+            (valueChange)="pageSize.set($event)"
+          />
         </div>
 
-        <div class="page-buttons">
-          @for (item of paginationItems(); track item) {
-            @if (item === 'ellipsis') {
-              <span class="ellipsis">…</span>
-            } @else {
-              <button
-                type="button"
-                class="page-btn ib-num"
-                [class.active]="item === pageNumber()"
-                (click)="onPageChange(item)"
-                [attr.aria-label]="'sales.history.pagination.page' | transloco: { page: item }"
-              >
-                {{ item }}
-              </button>
+        <nav class="pager" [attr.aria-label]="'sales.history.pagination.ariaLabel' | transloco">
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="icon"
+            class="pager-btn"
+            [disabled]="pageNumber() === 1"
+            (click)="onPageChange(pageNumber() - 1)"
+            [attr.aria-label]="'sales.history.pagination.prev' | transloco"
+          >
+            <svg lucideChevronLeft [size]="16" aria-hidden="true" />
+          </button>
+
+          <div class="page-status ib-num">
+            {{
+              'sales.history.pagination.pageStatus'
+                | transloco: { page: pageNumber(), totalPages: totalPages() }
+            }}
+          </div>
+
+          <div class="page-buttons">
+            @for (item of paginationItems(); track item) {
+              @if (item === 'ellipsis') {
+                <span class="ellipsis">…</span>
+              } @else {
+                <button
+                  type="button"
+                  class="page-btn ib-num"
+                  [class.active]="item === pageNumber()"
+                  (click)="onPageChange(item)"
+                  [attr.aria-label]="'sales.history.pagination.page' | transloco: { page: item }"
+                >
+                  {{ item }}
+                </button>
+              }
             }
-          }
-        </div>
+          </div>
 
-        <button
-          type="button"
-          ibButton
-          variant="outline"
-          size="icon"
-          class="pager-btn"
-          [disabled]="pageNumber() >= totalPages()"
-          (click)="onPageChange(pageNumber() + 1)"
-          [attr.aria-label]="'sales.history.pagination.next' | transloco"
-        >
-          <svg lucideChevronRight [size]="16" aria-hidden="true" />
-        </button>
-      </nav>
+          <button
+            type="button"
+            ibButton
+            variant="outline"
+            size="icon"
+            class="pager-btn"
+            [disabled]="pageNumber() >= totalPages()"
+            (click)="onPageChange(pageNumber() + 1)"
+            [attr.aria-label]="'sales.history.pagination.next' | transloco"
+          >
+            <svg lucideChevronRight [size]="16" aria-hidden="true" />
+          </button>
+        </nav>
+      </div>
     </footer>
   </section>
 

@@ -106,15 +106,6 @@
   font-weight: 700;
 }
 
-.loading-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 2rem;
-  color: var(--ib-muted);
-}
-
 .desktop-table {
   width: 100%;
   overflow-x: auto;
@@ -146,6 +137,32 @@
   text-align: right;
 }
 
+.expand-chevron {
+  transition: transform 160ms ease;
+}
+
+.expand-chevron--open {
+  transform: rotate(180deg);
+}
+
+.credit-note-row--expanded td {
+  background: var(--ib-surface-2);
+  border-bottom-color: transparent;
+}
+
+.credit-note-detail-row:hover td {
+  background: var(--ib-surface-2);
+}
+
+.credit-note-detail-cell {
+  padding: 0.45rem 0.85rem 0.85rem;
+  background: var(--ib-surface-2);
+}
+
+.credit-note-expand-content {
+  width: 100%;
+}
+
 .empty-cell {
   padding: 1.5rem;
 }
@@ -166,6 +183,10 @@
   border-radius: var(--ib-radius-md);
   background: var(--ib-surface-2);
   min-width: 0;
+}
+
+.credit-note-card--expanded {
+  border-color: var(--ib-primary-border);
 }
 
 .mobile-card__header {
@@ -226,64 +247,9 @@
   color: var(--ib-ink);
 }
 
-.detail-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.detail-code,
 .detail-mono {
   font-family: var(--ib-font-mono);
   word-break: break-all;
-}
-
-.detail-code {
-  margin: 0.2rem 0 0;
-  font-size: 1.25rem;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.65rem;
-}
-
-.metric-card {
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--ib-border);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface-2);
-
-  p {
-    margin: 0;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--ib-muted);
-  }
-
-  strong {
-    display: block;
-    margin-top: 0.3rem;
-    color: var(--ib-ink);
-    overflow-wrap: anywhere;
-  }
-}
-
-.detail-notes {
-  display: grid;
-  gap: 0.65rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--ib-border);
-
-  p {
-    margin: 0.2rem 0 0;
-    color: var(--ib-ink-2);
-  }
 }
 
 .void-dialog {

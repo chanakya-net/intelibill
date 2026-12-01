@@ -48,7 +48,7 @@
         type="button"
         ibButton
         variant="secondary"
-        size="sm"
+        class="dashboard-header__refresh"
         [disabled]="isLoading()"
         (click)="refreshDashboard()"
       >
@@ -184,28 +184,42 @@
           @if (displayAlerts().length === 0) {
             <ib-empty-state [description]="'dashboard.alerts.empty' | transloco" />
           } @else {
-            <ul class="alerts-list">
-              @for (alert of displayAlerts(); track alert.id) {
-                <li class="alerts-list__item" [attr.data-testid]="alert.testId">
-                  <ib-tag [tone]="alert.tagTone">
-                    {{
-                      alert.badgeLabelKey ? (alert.badgeLabelKey | transloco) : alert.badgeLabel
-                    }}
-                  </ib-tag>
-                  <p class="alerts-list__message">{{ alert.message }}</p>
-                  <button
-                    type="button"
-                    ibButton
-                    variant="ghost"
-                    size="sm"
-                    class="alerts-list__action"
-                    (click)="openAlertRoute(alert.actionRoute)"
-                  >
-                    {{ 'dashboard.alerts.view' | transloco }}
-                  </button>
-                </li>
+            <div class="alerts-card-body">
+              <ul class="alerts-list">
+                @for (alert of pagedAlerts(); track alert.id) {
+                  <li class="alerts-list__item" [attr.data-testid]="alert.testId">
+                    <ib-tag [tone]="alert.tagTone">
+                      {{
+                        alert.badgeLabelKey ? (alert.badgeLabelKey | transloco) : alert.badgeLabel
+                      }}
+                    </ib-tag>
+                    <p class="alerts-list__message">{{ alert.message }}</p>
+                    <button
+                      type="button"
+                      ibButton
+                      variant="ghost"
+                      size="sm"
+                      class="alerts-list__action"
+                      (click)="openAlertRoute(alert.actionRoute)"
+                    >
+                      {{ 'dashboard.alerts.view' | transloco }}
+                    </button>
+                  </li>
+                }
+              </ul>
+              @if (displayAlerts().length > alertsPageSize) {
+                <ib-pagination
+                  class="alerts-pagination"
+                  [page]="currentAlertsPage()"
+                  [pageSize]="alertsPageSize"
+                  [total]="displayAlerts().length"
+                  [summaryText]="alertsPaginationSummary()"
+                  [prevLabel]="'tills.previous' | transloco"
+                  [nextLabel]="'tills.next' | transloco"
+                  (pageChange)="onAlertsPageChange($event)"
+                />
               }
-            </ul>
+            </div>
           }
         </ib-card>
       </div>

@@ -1,0 +1,85 @@
+@if (loading() && !detail()) {
+  <div class="detail-loading" [class.detail-loading--inline]="inline()">
+    <app-page-skeleton variant="detail" [rows]="2" [label]="'common.loading' | transloco" />
+  </div>
+} @else if (detail(); as item) {
+  <section
+    class="detail-panel credit-note-detail"
+    [class.ib-panel]="!inline()"
+    [class.detail-panel--inline]="inline()"
+  >
+    <header class="ib-panel__header detail-header">
+      <div>
+        <p class="ib-eyebrow">{{ 'sales.creditNotes.detail.eyebrow' | transloco }}</p>
+        <h2 class="detail-code">{{ item.code }}</h2>
+        <p class="ib-panel__subtitle">{{ 'sales.creditNotes.detail.subtitle' | transloco }}</p>
+      </div>
+      <div class="detail-header__right">
+        <ib-tag [tone]="getStatusTone(item.status)">
+          {{ getStatusTranslationKey(item.status) | transloco }}
+        </ib-tag>
+        @if (showClose()) {
+          <button
+            type="button"
+            ibButton
+            variant="ghost"
+            size="icon"
+            [attr.aria-label]="'common.close' | transloco"
+            (click)="closeRequested.emit()"
+          >
+            <svg lucideX [size]="16" aria-hidden="true" />
+          </button>
+        }
+      </div>
+    </header>
+
+    @if (canVoid()) {
+      <div class="detail-actions">
+        <button type="button" ibButton variant="danger-soft" size="sm" (click)="voidRequested.emit()">
+          <svg lucideBan [size]="15" aria-hidden="true" />
+          <span>{{ 'sales.creditNotes.void.action' | transloco }}</span>
+        </button>
+      </div>
+    }
+
+    <div class="detail-grid">
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.balance' | transloco }}</p>
+        <strong class="ib-num">{{ formatCurrency(item.availableBalance) }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.originalAmount' | transloco }}</p>
+        <strong class="ib-num">{{ formatCurrency(item.originalAmount ?? 0) }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.expiresAt' | transloco }}</p>
+        <strong class="ib-num">{{ formatDateTime(item.expiresAt) }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.customer' | transloco }}</p>
+        <strong>{{ item.customerName || ('sales.history.walkIn' | transloco) }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.invoice' | transloco }}</p>
+        <strong class="detail-mono">{{ item.invoiceNumber || '--' }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>{{ 'sales.creditNotes.detail.returnNumber' | transloco }}</p>
+        <strong class="detail-mono">{{ item.returnNumber || '--' }}</strong>
+      </article>
+    </div>
+
+    <div class="detail-notes">
+      <article>
+        <p class="detail-notes__label">{{ 'sales.creditNotes.detail.reason' | transloco }}</p>
+        <p>{{ item.reason || '--' }}</p>
+      </article>
+      @if (item.voidReason) {
+        <article>
+          <p class="detail-notes__label">{{ 'sales.creditNotes.detail.voidReason' | transloco }}</p>
+          <p>{{ item.voidReason }}</p>
+        </article>
+      }
+    </div>
+  </section>
+}

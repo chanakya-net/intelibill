@@ -521,6 +521,37 @@ describe('PurchaseOrdersListPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).not.toContain('purchaseOrders.editPo');
   });
+
+  it('does not refresh orders in the background when closing the new PO dialog without saving', async () => {
+    canManagePurchaseOrdersSignal.set(true);
+    const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
+    fixture.detectChanges();
+    facade.loadOrders.mockClear();
+
+    fixture.componentInstance['openNewOrder']();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const closeBtn = fixture.nativeElement.querySelector(
+      'app-purchase-order-builder-page .ib-overlay__close',
+    ) as HTMLButtonElement | null;
+    expect(closeBtn).toBeTruthy();
+    closeBtn?.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-purchase-order-builder-page')).toBeNull();
+    expect(facade.loadOrders).not.toHaveBeenCalled();
+  });
+
+  it('refreshes orders when closing the builder after a server mutation', () => {
+    const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
+    fixture.detectChanges();
+    facade.loadOrders.mockClear();
+
+    fixture.componentInstance['closeBuilder'](true);
+
+    expect(facade.loadOrders).toHaveBeenCalledTimes(1);
+  });
 });
 
 function makeDetail(overrides: Partial<PurchaseOrderDetail> = {}): PurchaseOrderDetail {

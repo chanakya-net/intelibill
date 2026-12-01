@@ -25,6 +25,14 @@ class SaleDetailOverlayStubComponent {
   @Output() visibleChange = new EventEmitter<boolean>();
 }
 
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+}
+
 beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [{ provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } }],
@@ -525,5 +533,17 @@ describe('SalesPageComponent', () => {
       expect.objectContaining({ status: 'cancelled' }),
     );
     expect(c.statusLabelKey('cancelled')).toBe('sales.history.status.cancelled');
+  });
+
+  it('groups Spartan ib-select page-size control with the pagination navigation', () => {
+    const fixture = TestBed.createComponent(SalesPageComponent);
+    salesPaginationSignal.set({ totalCount: 100, pageNumber: 1, pageSize: 20 });
+    fixture.detectChanges();
+
+    const controls = fixture.nativeElement.querySelector('.pagination-controls') as HTMLElement | null;
+    expect(controls).toBeTruthy();
+    expect(controls?.querySelector('ib-select')).toBeTruthy();
+    expect(controls?.querySelector('nav.pager')).toBeTruthy();
+    expect(controls?.querySelector('button#sales-page-size[role="combobox"]')).toBeTruthy();
   });
 });

@@ -89,6 +89,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
   private restoreSubscription: Subscription | undefined;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private clearLocalDraftAfterCreate = false;
+  private hasServerMutation = false;
 
   protected readonly supplierSearchLoading = this.supplierSearch.loading;
   protected readonly supplierSearchError = this.supplierSearch.error;
@@ -100,7 +101,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
 
   @Input() purchaseOrderId: string | null = null;
-  @Output() readonly closeRequested = new EventEmitter<void>();
+  @Output() readonly closeRequested = new EventEmitter<boolean>();
 
   readonly form = this.fb.group({
     supplierName: [''],
@@ -130,7 +131,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     if (!this.permissions.canManagePurchaseOrders()) {
-      this.closeRequested.emit();
+      this.closeRequested.emit(false);
       return;
     }
     await this.draftState.loadDraft(this.activeShopId(), this.purchaseOrderId);
@@ -216,6 +217,10 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  requestClose(): void {
+    this.closeRequested.emit(this.hasServerMutation);
+  }
+
   saveDraft(): void {
     if (!this.permissions.canManagePurchaseOrders() || this.operatingAccess.blockingMessage()) {
       return;
@@ -226,6 +231,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     }
     const payload = this.draftState.toPayload();
     if (this.purchaseOrderId) {
+      this.hasServerMutation = true;
       this.facade.updateDraft(this.purchaseOrderId, payload);
     } else {
       this.clearLocalDraftAfterCreate = true;
@@ -241,12 +247,13 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
+    this.hasServerMutation = true;
     this.facade.placeOrder(this.purchaseOrderId);
   }
 
   async discardDraft(): Promise<void> {
     await this.draftState.clearDraft(this.activeShopId());
-    this.closeRequested.emit();
+    this.closeRequested.emit(this.hasServerMutation);
   }
 
   private registerServerHydrationEffects(): void {
@@ -256,7 +263,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
         return;
       }
       if (order.status !== 'Draft') {
-        this.closeRequested.emit();
+        this.closeRequested.emit(true);
         return;
       }
       if (

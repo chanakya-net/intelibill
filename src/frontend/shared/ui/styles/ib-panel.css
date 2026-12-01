@@ -13,6 +13,16 @@
     box-shadow: var(--ib-shadow-xs);
   }
 
+  ib-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  ib-card > .ib-panel {
+    flex: 1 1 auto;
+  }
+
   .ib-panel--compact {
     padding: 0.75rem 0.9rem;
     gap: 0.65rem;

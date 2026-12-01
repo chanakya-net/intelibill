@@ -35,6 +35,15 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.kpi-context--legacy .kpi-context__summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.65rem 1rem;
+}
+
 .kpi-context__summary {
   display: grid;
   align-content: start;

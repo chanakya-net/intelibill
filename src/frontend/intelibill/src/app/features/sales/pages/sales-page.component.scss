@@ -268,11 +268,25 @@
   font-weight: 600;
 }
 
+.pagination-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
 .page-size,
 .pager {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+}
+
+.pager-btn {
+  width: 2.25rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  min-height: 2.25rem;
 }
 
 .page-status {

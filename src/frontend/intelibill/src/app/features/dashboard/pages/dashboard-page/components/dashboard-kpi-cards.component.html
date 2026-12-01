@@ -68,22 +68,20 @@
   </article>
 </div>
 
-<div class="kpi-context" [class.kpi-context--legacy]="!dashboard()?.economics">
+<div class="kpi-context" [class.kpi-context--legacy]="!hasOperatingProfit()">
   <div class="kpi-context__summaries">
     @if (dashboard()?.economics; as e) {
-      <aside class="kpi-context__summary" data-testid="dashboard-economics">
-        <span class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</span>
-        <strong class="kpi-context__value ib-num">
-          @if (e.operatingProfit !== null) {
+      @if (e.operatingProfit !== null) {
+        <aside class="kpi-context__summary" data-testid="dashboard-economics">
+          <span class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</span>
+          <strong class="kpi-context__value ib-num">
             {{ e.operatingProfit | currency: 'INR' : 'symbol' : '1.2-2' }}
-          } @else {
-            {{ 'sales.profitLoss.economics.notAvailable' | transloco }}
-          }
-        </strong>
-        <p class="kpi-context__status">
-          {{ 'sales.profitLoss.status.' + e.operatingProfitStatus | transloco }}
-        </p>
-      </aside>
+          </strong>
+          <p class="kpi-context__status">
+            {{ 'sales.profitLoss.status.' + e.operatingProfitStatus | transloco }}
+          </p>
+        </aside>
+      }
     }
     <div class="kpi-context__summary" data-testid="cancellation-summary">
       <span class="ib-kpi__label">{{ 'sales.cancellation.summary' | transloco }}</span>

@@ -364,7 +364,7 @@
 @if (showBuilderOverlay() && !receivingAccess.securityHidden()) {
   <app-purchase-order-builder-page
     [purchaseOrderId]="editingPoId()"
-    (closeRequested)="closeBuilder()"
+    (closeRequested)="closeBuilder($event)"
   />
 }
 
