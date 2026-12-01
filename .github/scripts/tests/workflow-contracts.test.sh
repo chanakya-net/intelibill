@@ -286,6 +286,11 @@ detect_script = File.read(File.join(root, ".github", "scripts", "detect-changed-
 
 backend_job = deploy_jobs.fetch("backend")
 backend_commands = commands(backend_job)
+backend_test = backend_job.fetch("steps").find { |step| step["name"] == "Test backend" }
+assert(
+  backend_test.dig("env", "INTEGRATION_TEST_PARALLELISM") == "${{ matrix.suite.name == 'licensing' && '6' || '' }}",
+  "Only the Licensing CI job should override integration test parallelism to six",
+)
 assert(
   backend_job.dig("strategy", "matrix", "suite").to_s.include?("needs.changes.outputs.backend_suites"),
   "backend suites must come from change detection",
