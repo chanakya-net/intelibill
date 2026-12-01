@@ -377,6 +377,24 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
     )
     error_message = "Licensing must use the Dev environment with an internal API, HTTPS Console and manual migrator."
   }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "AdminConsole__")
+        } == {
+        AdminConsole__PrivateOrigin = "https://intelibill-dev-licensing-api.internal.${module.environment_infrastructure.environment_default_domain}"
+        AdminConsole__PublicOrigin  = "https://intelibill-dev-licensing-web.${module.environment_infrastructure.environment_default_domain}"
+      } &&
+      { for setting in azurerm_container_app.licensing["web"].template[0].container[0].env :
+        setting.name => setting.value if contains(["API_ORIGIN", "ADMIN_PUBLIC_ORIGIN"], setting.name)
+        } == {
+        API_ORIGIN          = "https://intelibill-dev-licensing-api.internal.${module.environment_infrastructure.environment_default_domain}"
+        ADMIN_PUBLIC_ORIGIN = "https://intelibill-dev-licensing-web.${module.environment_infrastructure.environment_default_domain}"
+      }
+    )
+    error_message = "Licensing must send requests to the private API origin and validate the public console origin."
+  }
 }
 
 run "owns_foundation_and_wires_dev_workloads" {

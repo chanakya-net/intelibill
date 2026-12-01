@@ -141,8 +141,11 @@ dotnet run --project src/backend/licensing/Intelibill.Licensing.Api -- \
 
 The admin origin must be HTTPS. The local fixture permits HTTP loopback in
 Development or Testing. Run the command with `DOTNET_ENVIRONMENT=Development`
-for a loopback fixture. Terminate HTTPS at a trusted ingress, preserve the
-external Host header through the admin proxy, and keep the API upstream private.
+for a loopback fixture. Terminate HTTPS at a trusted ingress and keep the API
+upstream private. Azure Dev sets `AdminConsole__PrivateOrigin` to the API
+ingress and `AdminConsole__PublicOrigin` to the browser-facing console origin.
+The API accepts provider requests on the configured private authority and uses
+the configured public authority for the origin and cookie checks.
 For multiple API replicas, configure a shared, access-controlled ASP.NET Core
 Data Protection key ring for the bootstrap CSRF tokens. Set
 `AdminBootstrap__DataProtectionKeyDirectory` to its protected mount path when

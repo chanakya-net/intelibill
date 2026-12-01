@@ -19,12 +19,13 @@ const close = (server) =>
     server.close(() => resolve());
   });
 
-function rawGet(origin, path) {
+function rawGet(origin, path, headers = {}) {
   // Write the request target literally. Some HTTP clients normalize mixed path separators.
   const { hostname, port, host } = new URL(origin);
   return new Promise((resolve, reject) => {
     const socket = net.connect(Number(port), hostname, () => {
-      socket.write(`GET ${path} HTTP/1.0\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+      const fields = Object.entries({ Host: host, Connection: 'close', ...headers });
+      socket.write(`GET ${path} HTTP/1.0\r\n${fields.map(([name, value]) => `${name}: ${value}\r\n`).join('')}\r\n`);
     });
     socket.setEncoding('utf8');
     let raw = '';
@@ -42,6 +43,19 @@ function rawGet(origin, path) {
       });
     });
     socket.on('error', reject);
+  });
+}
+
+function upgrade(origin, pathname, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const call = http.request(origin + pathname, {
+      headers: { connection: 'Upgrade', upgrade: 'websocket', origin, ...headers },
+    }, (answer) => {
+      answer.resume();
+      resolve(answer.statusCode);
+    });
+    call.on('error', reject);
+    call.end();
   });
 }
 
@@ -94,19 +108,9 @@ describe('admin web runtime server', () => {
   });
 
   test('allows WebSocket upgrades only on the two explicit provider live routes', async () => {
-    const upgrade = pathname => new Promise((resolve, reject) => {
-      const call = http.request(origin + pathname, {
-        headers: { connection: 'Upgrade', upgrade: 'websocket', origin },
-      }, answer => {
-        answer.resume();
-        resolve(answer.statusCode);
-      });
-      call.on('error', reject);
-      call.end();
-    });
     for (const pathname of ['/hubs/shop-updates', '/api/admin/users', '/api/admin/live/other',
       '/api/admin/live/registered-shops?access_token=unused', '/api/admin/live/%66inance']) {
-      assert.equal(await upgrade(pathname), 404);
+      assert.equal(await upgrade(origin, pathname), 404);
     }
     for (const pathname of ['/api/admin/live/registered-shops', '/api/admin/live/finance']) {
       let forwarded = false;
@@ -114,8 +118,44 @@ describe('admin web runtime server', () => {
         forwarded = request.url === pathname && request.headers.origin === origin && request.headers.host === new URL(origin).host;
         socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       });
-      assert.equal(await upgrade(pathname), 403);
+      assert.equal(await upgrade(origin, pathname), 403);
       assert.ok(forwarded);
+    }
+  });
+
+  test('routes provider HTTP and WebSocket requests with the private host and the original browser origin', async () => {
+    const publicOrigin = 'https://console.example.test';
+    const publicHost = new URL(publicOrigin).host;
+    const privateHost = new URL(upstreamOrigin).host;
+    const hosted = createAdminServer({ root, apiOrigin: upstreamOrigin, publicOrigin });
+    const address = await listen(hosted);
+    const upgrades = [];
+    const captureUpgrade = (request, socket) => {
+      upgrades.push(request.headers);
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    };
+    upstream.on('upgrade', captureUpgrade);
+
+    try {
+      upstreamRequests.length = 0;
+      const path = '/api/admin/auth/bootstrap/context';
+      const allowed = await rawGet(address, path, { Host: publicHost, Origin: publicOrigin });
+      const wrongHost = await rawGet(address, path, { Host: 'elsewhere.test', Origin: publicOrigin });
+      assert.equal(allowed.status, 418);
+      assert.equal(wrongHost.status, 404);
+      assert.equal(upstreamRequests.length, 1);
+      assert.equal(upstreamRequests[0].headers.host, privateHost);
+      assert.equal(upstreamRequests[0].headers.origin, publicOrigin);
+
+      const live = '/api/admin/live/finance';
+      assert.equal(await upgrade(address, live, { host: publicHost, origin: publicOrigin }), 403);
+      assert.equal(await upgrade(address, live, { host: 'elsewhere.test', origin: publicOrigin }), 404);
+      assert.equal(upgrades.length, 1);
+      assert.equal(upgrades[0].host, privateHost);
+      assert.equal(upgrades[0].origin, publicOrigin);
+    } finally {
+      upstream.off('upgrade', captureUpgrade);
+      await close(hosted);
     }
   });
 

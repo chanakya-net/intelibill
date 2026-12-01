@@ -81,6 +81,7 @@ answers `404`.
 |---|---|---|
 | `PORT` | `4000` | Listening port |
 | `API_ORIGIN` | none (required) | Licensing API origin; must be a bare `http(s)` origin without credentials, path or query |
+| `ADMIN_PUBLIC_ORIGIN` | unset | Public console HTTPS origin for a private ingress that routes on `Host`, as in Azure Dev |
 | `ADMIN_WEB_ROOT` | `./browser` next to `server.mjs` | Directory of built files |
 
 `Dockerfile` (build context is the repository root) installs the root Bun workspace with

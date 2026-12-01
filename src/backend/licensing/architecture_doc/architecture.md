@@ -88,6 +88,12 @@ transaction, set transaction-local `app.*` settings that row-level security poli
 | Gateway webhooks | `/api/payments/webhooks/{provider}` | `AllowAnonymous`; the provider adapter validates the signature. Body limit 64 KiB (413 above it); a disabled receipt answers 404, a rejected signature 401 |
 | Probes | `/health/live`, `/health/ready` | Anonymous |
 
+On Azure Dev, provider requests arrive with the private API `Host` for ingress
+routing. The admin request boundary requires that authority and supplies the
+configured public HTTPS authority to the existing authentication and CSRF
+checks. The original `Origin` header remains the value checked for browser
+requests. Both authorities come from API configuration.
+
 Admin authorization policies (`ProviderSessions`) all require the `provider_business_session` claim; some
 add a capability claim. The default policy equals `ProviderBusinessAccess`, so a bare `[Authorize]` cannot
 be weaker than the business routes. Policy claims are necessary but not sufficient: handlers re-check the

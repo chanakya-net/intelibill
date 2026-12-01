@@ -71,6 +71,11 @@ affiliation consent and trial consent. Merchant's session signing key has its
 own scope. Each receiver reads the peer's public key indexed by version from
 its runtime environment at startup.
 
+The public Provider Console sends HTTP and WebSocket requests to the private
+Licensing API ingress. Dev supplies the private and public HTTPS origins to
+the API and Console so routing uses the private host and browser security uses
+the public host.
+
 Provider Console MFA and session signing use two separate secrets in the
 Licensing Console vault. The Licensing API identity gets access at the secret
 names. ASP.NET Core Data Protection uses a writable Azure Files directory

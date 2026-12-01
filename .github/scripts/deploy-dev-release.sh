@@ -12,6 +12,23 @@ image_for() {
   jq -r --arg name "$1" '.[$name] // empty' <<<"$images"
 }
 
+save_rollback_image() {
+  local app="$1" revisions attempt
+  for ((attempt = 1; attempt <= 12; attempt++)); do
+    revisions="$(az containerapp revision list --resource-group "$group" --name "intelibill-dev-$app" \
+      --query '[?properties.active].properties.template.containers[0].image' -o json)" || return
+    if jq -er 'select(type == "array" and length == 1) | .[0] | select(type == "string" and length > 0)' \
+      <<<"$revisions" >"$work/$app.previous"; then
+      return 0
+    fi
+    if ((attempt < 12)); then
+      sleep "${POLL_INTERVAL_SECONDS:-5}"
+    fi
+  done
+  printf 'Could not capture a single active rollback image for intelibill-dev-%s.\n' "$app" >&2
+  return 1
+}
+
 update_app() {
   az containerapp update --resource-group "$group" --name "intelibill-dev-$1" \
     --image "$2" --output none --only-show-errors
@@ -78,9 +95,7 @@ smoke_stack() {
 printf '## Dev application release\n\n' >>"${GITHUB_STEP_SUMMARY:?}"
 for app in "${apps[@]}"; do
   if [[ -n "$(image_for "$app")" ]]; then
-    az containerapp revision list --resource-group "$group" --name "intelibill-dev-$app" \
-      --query '[?properties.active].properties.template.containers[0].image' -o json |
-      jq -er 'select(length == 1) | .[0] | select(type == "string" and length > 0)' >"$work/$app.previous"
+    save_rollback_image "$app"
   fi
 done
 

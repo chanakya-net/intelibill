@@ -1,6 +1,8 @@
 locals {
-  licensing_database_name = "intelibill_licensing_dev"
-  licensing_name          = "intelibill-${local.env}-licensing"
+  licensing_database_name  = "intelibill_licensing_dev"
+  licensing_name           = "intelibill-${local.env}-licensing"
+  licensing_api_origin     = "https://${local.licensing_name}-api.internal.${module.environment_infrastructure.environment_default_domain}"
+  licensing_console_origin = "https://${local.licensing_name}-web.${module.environment_infrastructure.environment_default_domain}"
   licensing_app_specs = {
     api = {
       port      = 8080
@@ -18,6 +20,8 @@ locals {
         LicensingDatabase__Database                = local.licensing_database_name
         LicensingDatabase__Username                = module.licensing_identities.identities.app.name
         LicensingDatabase__UseEntraAuth            = "true"
+        AdminConsole__PrivateOrigin                = local.licensing_api_origin
+        AdminConsole__PublicOrigin                 = local.licensing_console_origin
         AdminMfa__ActiveKeyId                      = local.console_mfa_key_id
         AdminBootstrap__DataProtectionKeyDirectory = local.console_key_ring_directory
       }, local.licensing_peer_environment, local.licensing_mail_environment)
@@ -30,10 +34,11 @@ locals {
       cpu       = 0.25
       memory    = "0.5Gi"
       environment = {
-        HTTP_PORT  = "4000"
-        PORT       = "4000"
-        NODE_ENV   = "production"
-        API_ORIGIN = "https://${local.licensing_name}-api.internal.${module.environment_infrastructure.environment_default_domain}"
+        HTTP_PORT           = "4000"
+        PORT                = "4000"
+        NODE_ENV            = "production"
+        API_ORIGIN          = local.licensing_api_origin
+        ADMIN_PUBLIC_ORIGIN = local.licensing_console_origin
       }
     }
   }
