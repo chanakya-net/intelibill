@@ -1,8 +1,12 @@
 <section class="billing-shell billing-shell--narrow">
   <div>
-    <a class="billing-back-link" routerLink="/billing">
+    <a
+      class="billing-back-link"
+      routerLink="/billing"
+      [queryParams]="paymentComplete() ? { tab: 'status' } : (cameFromHub() ? { tab: 'plans' } : null)"
+    >
       <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      {{ 'billing.title' | transloco }}
+      {{ 'billing.hub.title' | transloco }}
     </a>
     <ib-page-header
       [eyebrow]="'billing.eyebrow' | transloco"
@@ -19,11 +23,8 @@
       {{ 'billing.checkout.errors.expired' | transloco }}
     </p>
   }
-  @if (busy()) {
-    <p class="billing-status-line" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      {{ 'billing.loading' | transloco }}
-    </p>
+  @if (busy() && !quote() && (plans().length === 0 || !!createDraft())) {
+    <app-page-skeleton variant="detail" [label]="'billing.loading' | transloco" />
   }
 
   @if (quote(); as review) {
@@ -132,10 +133,28 @@
         </div>
       }
 
-      @if ((!acceptDraft() || acceptDraft()?.settled) && !blocksNewQuote()) {
+      @if (paymentComplete()) {
+        <div class="billing-actions">
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            data-testid="checkout-done-subscription"
+            [disabled]="busy()"
+            (click)="finishAndReturn()"
+          >
+            {{ 'billing.hub.checkout.viewSubscription' | transloco }}
+          </button>
+          @if ((!acceptDraft() || acceptDraft()?.settled) && !blocksNewQuote()) {
+            <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="startOver()">
+              {{ 'billing.hub.checkout.chooseAnotherPlan' | transloco }}
+            </button>
+          }
+        </div>
+      } @else if ((!acceptDraft() || acceptDraft()?.settled) && !blocksNewQuote()) {
         <div class="billing-actions">
           <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="startOver()">
-            {{ 'billing.checkout.newQuote' | transloco }}
+            {{ (cameFromHub() ? 'billing.hub.checkout.chooseAnotherPlan' : 'billing.checkout.newQuote') | transloco }}
           </button>
         </div>
       }
@@ -147,26 +166,28 @@
         <div class="ib-field">
           <label for="checkout-plan">{{ 'billing.checkout.plan' | transloco }}</label>
           <select class="ib-select" id="checkout-plan" [value]="planId()" (change)="choose($event, 'plan')">
-            <option value="">{{ 'billing.checkout.selectPlan' | transloco }}</option>
+            <option value="" [selected]="planId() === ''">{{ 'billing.checkout.selectPlan' | transloco }}</option>
             @for (plan of plans(); track plan.versionId) {
-              <option [value]="plan.versionId">{{ plan.name }} · {{ 'billing.checkout.planVersion' | transloco: { version: plan.versionNumber } }}</option>
+              <option [value]="plan.versionId" [selected]="plan.versionId === planId()">
+                {{ plan.name }} · {{ 'billing.checkout.planVersion' | transloco: { version: plan.versionNumber } }}
+              </option>
             }
           </select>
         </div>
         <div class="ib-field">
           <label for="checkout-period">{{ 'billing.checkout.period' | transloco }}</label>
           <select class="ib-select" id="checkout-period" [value]="period()" (change)="choose($event, 'period')">
-            <option value="Month">{{ 'billing.plans.monthly' | transloco }}</option>
-            <option value="Year">{{ 'billing.plans.annual' | transloco }}</option>
+            <option value="Month" [selected]="period() === 'Month'">{{ 'billing.plans.monthly' | transloco }}</option>
+            <option value="Year" [selected]="period() === 'Year'">{{ 'billing.plans.annual' | transloco }}</option>
           </select>
         </div>
         @if (renewals().size) {
           <div class="ib-field">
             <label for="checkout-renewal">{{ 'billing.checkout.package' | transloco }}</label>
             <select class="ib-select" id="checkout-renewal" [value]="term()" (change)="choose($event, 'term')">
-              <option value="">{{ 'billing.checkout.newPackage' | transloco }}</option>
+              <option value="" [selected]="term() === ''">{{ 'billing.checkout.newPackage' | transloco }}</option>
               @for (package of renewals() | keyvalue; track package.key) {
-                <option [value]="package.key">{{ renewalLabel(package.value) }}</option>
+                <option [value]="package.key" [selected]="package.key === term()">{{ renewalLabel(package.value) }}</option>
               }
             </select>
           </div>

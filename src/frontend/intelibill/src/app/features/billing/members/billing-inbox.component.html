@@ -35,11 +35,8 @@
   }
 
   <section class="ib-panel">
-    @if (loading()) {
-      <p class="billing-status-line" role="status">
-        <span class="ib-spinner" aria-hidden="true"></span>
-        {{ 'billing.invitations.loading' | transloco }}
-      </p>
+    @if (loading() && invitations().length === 0) {
+      <app-page-skeleton variant="panel" [label]="'billing.invitations.loading' | transloco" />
     }
     @if (loadFailed()) {
       <div class="billing-banner billing-banner--danger">

@@ -72,10 +72,7 @@
   </div>
 
   @if (isLoading()) {
-    <div class="bank-accounts-page__loading" role="status" aria-live="polite">
-      <span class="ib-spinner"></span>
-      <span>{{ 'common.loading' | transloco }}</span>
-    </div>
+    <app-page-skeleton variant="cards" [rows]="3" [label]="'common.loading' | transloco" />
   } @else if (filteredAccounts().length === 0) {
     <div class="ib-table-wrap">
       <ib-empty-state

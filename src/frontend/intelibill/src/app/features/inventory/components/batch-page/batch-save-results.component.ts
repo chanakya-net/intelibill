@@ -18,6 +18,7 @@ import {
 } from '@lucide/angular';
 
 import { OPERATING_ACCESS_ERROR_KEYS } from '../../../billing/status/operating-access-hint.service';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { BatchDraftStateService } from '../../services/batch-draft-state.service';
 import type {
   AddInventoryBatchResponse,
@@ -41,6 +42,7 @@ import {
     LucidePrinter,
     LucideTrash,
     LucideX,
+    PageSkeletonComponent,
     TranslocoPipe,
   ],
   templateUrl: './batch-save-results.component.html',

@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+.sub-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem clamp(0.75rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--ib-primary-border);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.sub-ribbon__body {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.sub-ribbon__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--ib-primary);
+  flex: 0 0 auto;
+}
+
+.sub-ribbon__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sub-ribbon__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-primary);
+  color: var(--ib-primary-fg);
+  font-family: var(--ib-font-display);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background: var(--ib-primary-hover);
+    color: var(--ib-primary-fg);
+    text-decoration: none;
+  }
+}

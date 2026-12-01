@@ -22,9 +22,7 @@
   </div>
 
   @if (loadingDraft() || isSaving) {
-    <div class="loading" role="status" aria-live="polite">
-      <span class="ib-spinner loading-spinner"></span>
-    </div>
+    <app-page-skeleton variant="table" [rows]="4" [label]="'common.loading' | transloco" />
   }
 
   @if (!loadingDraft()) {

@@ -397,3 +397,17 @@
     padding-bottom: 5.5rem;
   }
 }
+
+@media print {
+  .shell-sidebar,
+  .shell-header,
+  .shell-banner,
+  app-shop-subscription-ribbon,
+  app-mobile-nav {
+    display: none;
+  }
+
+  .shell-main {
+    padding: 0;
+  }
+}

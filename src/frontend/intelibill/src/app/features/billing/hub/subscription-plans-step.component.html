@@ -1,0 +1,253 @@
+<div class="billing-list">
+  @if (!setupComplete()) {
+    <div class="billing-banner billing-banner--warn" data-testid="hub-plans-needs-setup">
+      <span>{{ 'billing.hub.plans.needsSetup' | transloco }}</span>
+      <button
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="goToStep.emit(nextIncompleteStep())"
+      >
+        {{ 'billing.hub.plans.goNextIncomplete' | transloco }}
+      </button>
+    </div>
+  }
+
+  @if (showTrialSection()) {
+    <section class="sub-card sub-card--spotlight" aria-labelledby="hub-trial-heading">
+      <div class="sub-card__head">
+        <div>
+          <h2 id="hub-trial-heading" class="sub-card__title">
+            {{ 'billing.hub.plans.trialHeading' | transloco }}
+          </h2>
+          <p class="sub-card__desc">{{ 'billing.hub.plans.trialSubtitle' | transloco }}</p>
+        </div>
+        <div class="sub-price-callout">
+          <span class="sub-price-callout__amount">{{ 0 | localeMoney }}</span>
+          <span class="sub-price-callout__period">{{ 'billing.hub.plans.noCardNeeded' | transloco }}</span>
+        </div>
+      </div>
+
+      @if (trialError()) {
+        <p role="alert" class="billing-banner billing-banner--danger">{{ trialError() | transloco }}</p>
+      }
+
+      @if (trialBusy() && !trialPreview() && !trialOperation()) {
+        <app-page-skeleton variant="panel" [label]="'common.loading' | transloco" />
+      }
+
+      @if (trialOperation(); as op) {
+        <p
+          role="status"
+          class="billing-banner"
+          [class.billing-banner--success]="op.status === 'Applied'"
+          [class.billing-banner--warn]="op.status !== 'Applied'"
+          data-testid="hub-trial-operation"
+        >
+          {{ 'billing.trial.outcomes.' + op.status | transloco }}
+        </p>
+      }
+
+      @if (trialDraft() && trialError()) {
+        <div class="billing-actions">
+          <button ibButton variant="secondary" type="button" [disabled]="trialBusy()" (click)="retryTrial()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.trial.retry' | transloco }}
+          </button>
+        </div>
+      } @else if (!trialDraft() && (trialError() || trialOperation()?.status === 'NeedsReview')) {
+        <div class="billing-actions">
+          <button ibButton variant="secondary" type="button" [disabled]="trialBusy()" (click)="reloadTrial()">
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.status.refresh' | transloco }}
+          </button>
+        </div>
+      }
+
+      @if (trialPreview(); as trial) {
+        @if (!trial.eligible) {
+          <p class="billing-banner billing-banner--warn" data-testid="hub-trial-ineligible">
+            {{ 'billing.trial.reasons.' + trial.reason | transloco }}
+          </p>
+        }
+
+        @if (trial.policy; as policy) {
+          <div class="sub-facts-grid">
+            <div>
+              <span class="sub-fact__label">{{ 'billing.hub.plans.shopsIncluded' | transloco }}</span>
+              <strong class="sub-fact__value">
+                {{ 'billing.hub.plans.oneShop' | transloco: { shop: activeShopName() } }}
+              </strong>
+            </div>
+            <div>
+              <span class="sub-fact__label">{{ 'billing.hub.plans.staffLogins' | transloco }}</span>
+              <strong class="sub-fact__value">
+                {{ 'billing.hub.plans.upToStaff' | transloco: { count: policy.memberCap } }}
+              </strong>
+            </div>
+            @if (trial.eligible) {
+              <div>
+                <span class="sub-fact__label">{{ 'billing.hub.plans.freeUntil' | transloco }}</span>
+                <strong class="sub-fact__value">{{ friendlyDate(trial.prospectiveEnd) }}</strong>
+              </div>
+            }
+          </div>
+
+          @if (trial.eligible && !trialDraft()) {
+            <label class="billing-check">
+              <input
+                type="checkbox"
+                data-testid="hub-trial-terms-check"
+                [checked]="trialChecked()"
+                [disabled]="trialBusy()"
+                (change)="onTrialCheckedChange($event)"
+              />
+              <span>
+                {{
+                  'billing.hub.plans.trialAgree'
+                    | transloco: { date: friendlyDate(trial.prospectiveEnd) }
+                }}
+              </span>
+            </label>
+
+            <div class="billing-actions">
+              <button
+                ibButton
+                variant="primary"
+                type="button"
+                data-testid="hub-start-trial-btn"
+                [disabled]="!trialChecked() || trialBusy()"
+                (click)="confirmTrial()"
+              >
+                <svg lucideSparkles [size]="15" aria-hidden="true" />
+                {{ 'billing.hub.plans.startTrialCta' | transloco }}
+              </button>
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+
+  <section class="sub-card" aria-labelledby="hub-paid-plans-heading">
+    <div class="sub-card__head">
+      <div>
+        <h2 id="hub-paid-plans-heading" class="sub-card__title">
+          {{ 'billing.hub.plans.paidHeading' | transloco }}
+        </h2>
+        <p class="sub-card__desc">{{ 'billing.hub.plans.paidSubtitle' | transloco }}</p>
+      </div>
+      <div class="sub-cycle-toggle" role="group" [attr.aria-label]="'billing.checkout.period' | transloco">
+        <button
+          type="button"
+          class="sub-cycle-toggle__btn"
+          [class.is-active]="cycle() === 'Month'"
+          (click)="setCycle('Month')"
+        >
+          {{ 'billing.plans.monthly' | transloco }}
+        </button>
+        <button
+          type="button"
+          class="sub-cycle-toggle__btn"
+          [class.is-active]="cycle() === 'Year'"
+          (click)="setCycle('Year')"
+        >
+          {{ 'billing.plans.annual' | transloco }}
+        </button>
+      </div>
+    </div>
+
+    @if (plansLoading()) {
+      <app-page-skeleton variant="cards" [rows]="2" [label]="'common.loading' | transloco" />
+    } @else if (plansUnavailable()) {
+      <div class="billing-banner billing-banner--danger">
+        <span role="alert">{{ 'billing.unavailable' | transloco }}</span>
+        <button ibButton variant="danger-soft" size="sm" type="button" (click)="reloadPlans()">
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.retry' | transloco }}
+        </button>
+      </div>
+    } @else if (plans().length === 0) {
+      <p class="billing-muted">{{ 'billing.plans.empty' | transloco }}</p>
+    } @else {
+      <ul class="sub-plans-grid" [attr.aria-label]="'billing.plans.heading' | transloco">
+        @for (plan of plans(); track plan.planId) {
+          <li class="sub-plan-tile" data-testid="hub-plan-card">
+            <div>
+              <div class="sub-card__head">
+                <h3 class="sub-card__title">{{ plan.name }}</h3>
+                @if (plan.developmentFixture) {
+                  <ib-tag tone="warn">{{ 'billing.plans.fixture' | transloco }}</ib-tag>
+                }
+              </div>
+
+              <div class="sub-plan-tile__price">
+                <strong class="sub-plan-tile__amount">
+                  {{
+                    rupees(cycle() === 'Month' ? plan.monthlyPricePaise : plan.annualPricePaise)
+                      | localeMoney
+                  }}
+                </strong>
+                <span class="sub-plan-tile__unit">
+                  {{
+                    (cycle() === 'Month' ? 'billing.hub.plans.perMonth' : 'billing.hub.plans.perYear')
+                      | transloco
+                  }}
+                </span>
+              </div>
+
+              <ul class="sub-bullet-list">
+                <li>
+                  {{ 'billing.hub.plans.coversShops' | transloco: { count: plan.includedShops } }}
+                </li>
+                <li>
+                  {{ 'billing.hub.plans.staffPerShop' | transloco: { count: plan.membersPerShop } }}
+                </li>
+                @if (plan.eligiblePaidGraceDays > 0) {
+                  <li>
+                    {{ 'billing.hub.plans.graceIncluded' | transloco: { days: plan.eligiblePaidGraceDays } }}
+                  </li>
+                }
+              </ul>
+            </div>
+
+            <div class="billing-actions">
+              @if (selectedAccount(); as account) {
+                <a
+                  ibButton
+                  variant="primary"
+                  size="sm"
+                  [routerLink]="['/billing/accounts', account.accountId, 'checkout']"
+                  [queryParams]="{ plan: plan.versionId, period: cycle(), auto: '1' }"
+                >
+                  <span>{{ 'billing.hub.plans.choosePlan' | transloco: { name: plan.name } }}</span>
+                  <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                </a>
+              } @else {
+                <button
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="goToStep.emit('account')"
+                >
+                  {{ 'billing.hub.plans.createAccountFirst' | transloco }}
+                </button>
+              }
+              <a
+                ibButton
+                variant="ghost"
+                size="sm"
+                routerLink="/billing/plans"
+                [queryParams]="{ version: plan.versionId }"
+              >
+                {{ 'billing.plans.viewTerms' | transloco }}
+              </a>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</div>

@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import type { CheckoutScope } from '../checkout/checkout.models';
 import { CheckoutService } from '../checkout/checkout.service';
 import type { PublishedPlan } from '../plans/billing-plans.service';
@@ -46,7 +47,7 @@ const knownCodes: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-capacity-change-preview',
   standalone: true,
-  imports: [FormsModule, RouterLink, TranslocoPipe, LocaleMoneyPipe, IbButtonDirective, IbTagComponent],
+  imports: [FormsModule, RouterLink, TranslocoPipe, LocaleMoneyPipe, PageSkeletonComponent, IbButtonDirective, IbTagComponent],
   templateUrl: './capacity-change-preview.component.html',
   styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

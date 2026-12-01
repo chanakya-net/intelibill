@@ -22,6 +22,7 @@ import { ClosureConfirmationComponent } from '../closure/closure-confirmation.co
 import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import {
   BILLING_TIME_ZONE,
   formatBillingInstant,
@@ -64,6 +65,7 @@ type TradingAuthorityView =
     RouterLink,
     TranslocoPipe,
     LocaleMoneyPipe,
+    PageSkeletonComponent,
     EntitlementSynchronizationComponent,
     LicenseNoticeComponent,
     SubscriptionCancellationComponent,
@@ -146,14 +148,17 @@ export class SubscriptionStatusPageComponent {
   protected load(keepCurrent = false) {
     this.request?.unsubscribe();
     this.authorityRequest?.unsubscribe();
-    this.trading.set(null);
     const generation = ++this.generation;
-    if (!keepCurrent) this.view.set({ kind: 'loading' });
+    if (!keepCurrent) {
+      this.trading.set(null);
+      this.view.set({ kind: 'loading' });
+    }
     const settle = (view: StatusView) => generation === this.generation && this.view.set(view);
     const fail = (error: unknown) =>
       settle({ kind: 'failed', failure: error instanceof StatusReadError ? error.failure : 'unavailable' });
     const account = this.accountId();
     if (account) {
+      this.trading.set(null);
       this.request = this.api
         .account(account)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -165,10 +170,11 @@ export class SubscriptionStatusPageComponent {
     }
     const shopId = this.auth.session()?.activeShopId;
     if (!shopId) {
+      this.trading.set(null);
       this.view.set({ kind: 'noShop' });
       return;
     }
-    this.loadTradingAuthority(shopId, generation);
+    this.loadTradingAuthority(shopId, generation, keepCurrent);
     this.request = this.api
       .shop(shopId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -178,8 +184,10 @@ export class SubscriptionStatusPageComponent {
       });
   }
 
-  private loadTradingAuthority(shopId: string, generation: number) {
-    this.trading.set({ kind: 'loading' });
+  private loadTradingAuthority(shopId: string, generation: number, keepCurrent = false) {
+    if (!keepCurrent || !this.trading()) {
+      this.trading.set({ kind: 'loading' });
+    }
     const settle = (view: TradingAuthorityView) => generation === this.generation && this.trading.set(view);
     this.authorityRequest = this.api
       .tradingAuthority(shopId)
@@ -204,7 +212,7 @@ export class SubscriptionStatusPageComponent {
       return;
     }
     if (document.visibilityState === 'visible') {
-      this.load();
+      this.load(true);
     }
   }
 

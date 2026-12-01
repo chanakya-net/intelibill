@@ -19,12 +19,14 @@ import { LucideArrowLeft, LucideCreditCard, LucideRefreshCw } from '@lucide/angu
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import type { PublishedPlan } from '../plans/billing-plans.service';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import { SubscriptionRenewalPreviewComponent } from '../subscriptions/subscription-renewal-preview.component';
 import { CheckoutDrafts } from './checkout-drafts';
 import { CheckoutPaymentComponent } from './checkout-payment.component';
+import { buildAutoQuoteSelection, resolveCheckoutDefaults, shouldReplaceHubDraft } from './checkout-prefill.util';
 import { CheckoutReview, DraftError, checkoutFailure, type Failure, type Invocation } from './checkout-review';
 import { isUuid, type CheckoutShop, type Period } from './checkout.models';
 import { CheckoutService } from './checkout.service';
@@ -40,6 +42,7 @@ import { CheckoutService } from './checkout.service';
     RouterLink,
     TranslocoPipe,
     LocaleMoneyPipe,
+    PageSkeletonComponent,
     CheckoutPaymentComponent,
     SubscriptionRenewalPreviewComponent,
     LucideArrowLeft,
@@ -75,6 +78,10 @@ export class CheckoutPageComponent {
   protected readonly blocksNewQuote = computed(
     () => !!this.quote()?.acceptance && (this.checkoutPayment()?.blocksNewQuote() ?? true),
   );
+  protected readonly paymentComplete = computed(
+    () => !!this.quote()?.acceptance && (this.checkoutPayment()?.paymentComplete() ?? false),
+  );
+  protected readonly cameFromHub = signal(false);
 
   protected readonly quote = this.review.quote;
   protected readonly covered = this.review.covered;
@@ -116,8 +123,14 @@ export class CheckoutPageComponent {
     });
     effect(() => {
       this.scope();
-      const order = this.orderParam()?.get('order');
-      untracked(() => this.load(order));
+      const query = this.orderParam();
+      const order = query?.get('order');
+      untracked(() => {
+        if (query?.has('plan') || query?.get('auto') === '1') {
+          this.cameFromHub.set(true);
+        }
+        void this.load(order);
+      });
     });
     watchBillingChanges(() => this.scope()?.account, update => {
       const quote = this.quote();
@@ -202,6 +215,21 @@ export class CheckoutPageComponent {
     await this.perform((invocation) => this.review.retry(invocation), 'unknown');
   }
 
+  protected async finishAndReturn() {
+    const quote = this.quote();
+    if (this.busy()) {
+      return;
+    }
+    await this.perform(async (invocation) => {
+      if (quote && this.paymentComplete()) {
+        await this.drafts.startOver(invocation.scope, quote.orderId);
+      }
+      if (invocation.current()) {
+        await this.router.navigate(['/billing'], { queryParams: { tab: 'status' } });
+      }
+    }, 'storage');
+  }
+
   protected async startOver() {
     const quote = this.quote();
     if (!quote || this.busy() || (this.acceptDraft() && !this.acceptDraft()?.settled)) {
@@ -215,10 +243,19 @@ export class CheckoutPageComponent {
       if (!invocation.current()) {
         return;
       }
-      if (this.orderParam()?.has('order')) {
+      if (this.cameFromHub() || this.paymentComplete()) {
+        await this.router.navigate(['/billing'], { queryParams: { tab: 'plans' } });
+        return;
+      }
+      if (
+        this.orderParam()?.has('order') ||
+        this.orderParam()?.has('auto') ||
+        this.orderParam()?.has('plan') ||
+        this.orderParam()?.has('period')
+      ) {
         await this.router.navigate([], {
           relativeTo: this.route,
-          queryParams: { order: null },
+          queryParams: { order: null, auto: null, plan: null, period: null },
           queryParamsHandling: 'merge',
         });
       } else {
@@ -272,23 +309,57 @@ export class CheckoutPageComponent {
     this.term.set('');
     this.busy.set(false);
     await this.perform(async (invocation) => {
-      if (!(await this.review.restore(invocation, order))) {
+      const restored = await this.review.restore(invocation, order);
+      if (!restored) {
+        await this.loadOptions(invocation);
+        return;
+      }
+      const existing = this.quote();
+      if (
+        !order &&
+        existing &&
+        this.createDraft() &&
+        shouldReplaceHubDraft(
+          this.orderParam(),
+          existing,
+          this.drafts.readPayment(invocation.scope, existing.orderId),
+          Date.now(),
+        )
+      ) {
+        await this.drafts.startOver(invocation.scope, existing.orderId);
+        if (!invocation.current()) {
+          return;
+        }
+        this.review.reset();
         await this.loadOptions(invocation);
       }
     }, 'unavailable');
   }
 
-  private async loadOptions({ scope, current }: Invocation) {
+  private async loadOptions(invocation: Invocation) {
+    const { scope, current } = invocation;
     const [plans, shops] = await Promise.all([this.api.plans(current), this.api.shops(scope, null, current)]);
     if (!current()) {
       return;
     }
     this.plans.set(plans);
     this.candidates.set(shops);
-    if (!plans.some(plan => plan.versionId === this.planId())) this.planId.set('');
-    const eligible = new Set(shops.map(shop => shop.shopId));
-    this.selected.update(selected => new Set([...selected].filter(shop => eligible.has(shop))));
-    if (!shops.some(shop => shop.termId === this.term())) this.term.set('');
+    const defaults = resolveCheckoutDefaults(this.orderParam(), scope, plans, shops, {
+      planId: this.planId(),
+      period: this.period(),
+      selectedShops: this.selected(),
+      termId: this.term(),
+    });
+    this.planId.set(defaults.planId);
+    this.period.set(defaults.period);
+    this.selected.set(defaults.selectedShops);
+    this.term.set(defaults.termId);
+    if (!this.createDraft()) {
+      const autoCommand = buildAutoQuoteSelection(this.orderParam(), plans, shops, defaults);
+      if (autoCommand) {
+        await this.review.create(invocation, autoCommand);
+      }
+    }
   }
 
   private async perform(work: (invocation: Invocation) => Promise<void>, onError: Failure, clearProblem = true) {

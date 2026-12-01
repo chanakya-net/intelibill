@@ -21,10 +21,7 @@
   </ib-page-header>
 
   @if (loading() && !status()) {
-    <div class="setup-loading" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      <span>{{ 'shopSetup.loading' | transloco }}</span>
-    </div>
+    <app-page-skeleton variant="panel" [label]="'shopSetup.loading' | transloco" />
   }
 
   @if (loadFailed()) {

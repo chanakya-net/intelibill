@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { LocalizationService } from '../../../core/i18n/localization.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import { ShopTrialDrafts } from './shop-trial-drafts';
 import { ShopTrialService, type TrialAcceptance, type TrialOperation, type TrialPreview } from './shop-trial.service';
@@ -19,6 +20,7 @@ import { ShopTrialService, type TrialAcceptance, type TrialOperation, type Trial
   imports: [
     RouterLink,
     TranslocoPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbPageHeaderComponent,
     IbTagComponent,

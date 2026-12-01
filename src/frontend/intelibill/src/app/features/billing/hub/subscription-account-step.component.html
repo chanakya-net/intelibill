@@ -1,0 +1,201 @@
+<section class="sub-card" aria-labelledby="hub-account-heading">
+  <div>
+    <h2 id="hub-account-heading" class="sub-card__title">
+      {{ 'billing.hub.account.heading' | transloco }}
+    </h2>
+    <p class="sub-card__desc">{{ 'billing.hub.account.description' | transloco }}</p>
+  </div>
+
+  @if (error()) {
+    <p role="alert" class="billing-banner billing-banner--danger">{{ error() | transloco }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="billing-banner billing-banner--success">{{ notice() | transloco }}</p>
+  }
+
+  @if (loadFailed()) {
+    <div class="billing-banner billing-banner--danger">
+      <p role="alert">{{ 'billing.loadFailed' | transloco }}</p>
+      <button
+        ibButton
+        variant="danger-soft"
+        size="sm"
+        type="button"
+        data-testid="billing-accounts-reload"
+        (click)="reloadRequested.emit()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        {{ 'billing.reload' | transloco }}
+      </button>
+    </div>
+  }
+
+  @if (loading() && accounts().length === 0) {
+    <app-page-skeleton variant="panel" [label]="'billing.loading' | transloco" />
+  } @else if (accounts().length > 0) {
+    <ul class="billing-list" [attr.aria-label]="'billing.listHeading' | transloco">
+      @for (account of accounts(); track account.accountId) {
+        <li
+          class="sub-account-choice"
+          [class.is-selected]="account.accountId === selectedAccountId()"
+          data-testid="billing-account-row"
+          [attr.data-account-id]="account.accountId"
+          (click)="selectAccount(account.accountId)"
+        >
+          <div>
+            <div class="billing-actions">
+              <strong>{{ account.name }}</strong>
+              <ib-tag [tone]="account.role === 'Owner' ? 'primary' : 'neutral'">
+                {{ 'billing.roles.' + account.role | transloco }}
+              </ib-tag>
+            </div>
+            <p class="billing-muted ib-num">
+              {{ account.reference }} · {{ 'billing.createdOn' | transloco: { date: (account.createdAt | date: 'mediumDate') } }}
+            </p>
+          </div>
+          @if (account.accountId === selectedAccountId()) {
+            <ib-tag tone="success" [dot]="true">{{ 'billing.hub.account.readyTag' | transloco }}</ib-tag>
+          } @else {
+            <button
+              ibButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="$event.stopPropagation(); selectAccount(account.accountId)"
+            >
+              {{ 'billing.hub.account.useThis' | transloco }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (hasActiveShop()) {
+      <div class="sub-footer-row">
+        <p class="billing-muted">{{ 'billing.hub.account.readyHint' | transloco }}</p>
+        <button
+          ibButton
+          variant="primary"
+          type="button"
+          data-testid="hub-next-permission"
+          (click)="nextStep.emit()"
+        >
+          <span>{{ 'billing.hub.account.nextCta' | transloco }}</span>
+          <svg lucideArrowRight [size]="15" aria-hidden="true" />
+        </button>
+      </div>
+    }
+
+    <details class="sub-details" [open]="pending() !== null">
+      <summary class="sub-details__summary">
+        {{ 'billing.hub.account.createAnother' | transloco }}
+      </summary>
+      <div class="sub-details__body">
+        <form
+          class="billing-form-stack"
+          data-testid="billing-account-form"
+          (submit)="$event.preventDefault(); submit()"
+        >
+          <div class="ib-field">
+            <label for="billing-account-name">{{ 'billing.hub.account.nameLabel' | transloco }}</label>
+            <input
+              class="ib-input"
+              id="billing-account-name"
+              name="name"
+              data-testid="billing-account-name"
+              autocomplete="organization"
+              [attr.maxlength]="nameLimit"
+              [readOnly]="pending() !== null"
+              [value]="name()"
+              (input)="onNameInput($event)"
+            />
+          </div>
+          @if (pending()) {
+            <p data-testid="billing-account-pending" class="billing-banner billing-banner--warn">
+              {{ 'billing.pendingNotice' | transloco }}
+            </p>
+          }
+          <div class="billing-actions">
+            <button
+              ibButton
+              variant="secondary"
+              type="submit"
+              data-testid="billing-account-create"
+              [disabled]="!canSubmit()"
+              [loading]="submitting()"
+            >
+              <svg lucidePlus [size]="15" aria-hidden="true" />
+              {{ (submitting() ? 'billing.creating' : pending() ? 'billing.retry' : 'billing.create') | transloco }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </details>
+  } @else if (!loadFailed()) {
+    <form
+      class="billing-form-stack"
+      data-testid="billing-account-form"
+      (submit)="$event.preventDefault(); submit()"
+    >
+      <div class="ib-field">
+        <label for="billing-account-name">{{ 'billing.hub.account.nameLabel' | transloco }}</label>
+        <input
+          class="ib-input"
+          id="billing-account-name"
+          name="name"
+          data-testid="billing-account-name"
+          autocomplete="organization"
+          [attr.maxlength]="nameLimit"
+          [attr.placeholder]="'billing.hub.account.namePlaceholder' | transloco"
+          [readOnly]="pending() !== null"
+          [value]="name()"
+          (input)="onNameInput($event)"
+        />
+        <p class="billing-muted">{{ 'billing.hub.account.nameHelp' | transloco }}</p>
+      </div>
+
+      @if (pending()) {
+        <p data-testid="billing-account-pending" class="billing-banner billing-banner--warn">
+          {{ 'billing.pendingNotice' | transloco }}
+        </p>
+      }
+
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="primary"
+          type="submit"
+          data-testid="billing-account-create"
+          [disabled]="!canSubmit()"
+          [loading]="submitting()"
+        >
+          <svg lucidePlus [size]="16" aria-hidden="true" />
+          {{
+            (submitting()
+              ? 'billing.creating'
+              : pending()
+                ? 'billing.retry'
+                : 'billing.hub.account.createAndContinue') | transloco
+          }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <div class="sub-footer-row">
+    <div class="billing-actions">
+      <a class="billing-nav-link" routerLink="/billing/invitations" data-testid="billing-inbox-link">
+        <svg lucideInbox [size]="14" aria-hidden="true" />
+        {{ 'billing.invitations.heading' | transloco }}
+      </a>
+      <a
+        class="billing-nav-link"
+        routerLink="/billing/ownership-transfers"
+        data-testid="billing-transfer-inbox-link"
+      >
+        <svg lucideArrowRightLeft [size]="14" aria-hidden="true" />
+        {{ 'billing.transfer.inbox' | transloco }}
+      </a>
+    </div>
+  </div>
+</section>

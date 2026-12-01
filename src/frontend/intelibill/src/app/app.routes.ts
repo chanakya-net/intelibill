@@ -23,33 +23,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'purchase-receipts/:receiptValueId',
-    data: { standaloneShopData: true },
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/supplier-returns/pages/supplier-return-page.component').then(
-        (m) => m.SupplierReturnPageComponent,
-      ),
-  },
-  {
-    path: 'supplier-returns/:returnId',
-    data: { standaloneShopData: true },
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/supplier-returns/pages/supplier-return-page.component').then(
-        (m) => m.SupplierReturnPageComponent,
-      ),
-  },
-  {
-    path: 'supplier-returns',
-    data: { standaloneShopData: true },
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/supplier-returns/pages/supplier-return-page.component').then(
-        (m) => m.SupplierReturnPageComponent,
-      ),
-  },
-  {
     path: 'auth/verify-email',
     loadComponent: () =>
       import('./features/auth/pages/verify-email-page.component').then(

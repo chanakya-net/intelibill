@@ -1,7 +1,5 @@
 @if (loading) {
-  <div class="ledger-loading">
-    <span class="ib-spinner" role="status"></span>
-  </div>
+  <app-page-skeleton variant="table" [rows]="4" [label]="'common.loading' | transloco" />
 } @else {
   <div class="mobile-ledger-container">
     <div class="ledger-search-field">

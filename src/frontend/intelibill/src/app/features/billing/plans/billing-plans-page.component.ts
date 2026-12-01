@@ -14,6 +14,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { catchError, distinctUntilChanged, finalize, firstValueFrom, from, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { BillingPlansService, type PublishedPlan, type PublishedPlanVersion } from './billing-plans.service';
@@ -32,6 +33,7 @@ const versionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
     RouterLink,
     TranslocoPipe,
     LocaleMoneyPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbPageHeaderComponent,

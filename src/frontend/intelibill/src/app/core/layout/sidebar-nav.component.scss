@@ -160,6 +160,20 @@
   opacity: 0.9;
 }
 
+.ib-nav-link__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--ib-primary);
+  flex: 0 0 auto;
+}
+
+.ib-nav-link__dot--collapsed {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+}
+
 .ib-sidebar-nav.is-collapsed .ib-nav-link {
   justify-content: center;
   width: 2.75rem;

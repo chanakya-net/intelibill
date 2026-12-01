@@ -30,6 +30,7 @@ import {
 } from '@lucide/angular';
 
 import { BatchDispositionDialogComponent } from '../../../expiry/components/batch-disposition-dialog.component';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { expiryStatusKey } from '../../../expiry/services/expiry-policy-evaluator';
 import type { InventoryBatchDto } from '../../services/inventory.models';
 
@@ -67,6 +68,7 @@ export interface RowMenuHandle {
     IbTagComponent,
     LucideDynamicIcon,
     LucideEllipsisVertical,
+    PageSkeletonComponent,
     TranslocoPipe,
   ],
   templateUrl: './batches-table.component.html',

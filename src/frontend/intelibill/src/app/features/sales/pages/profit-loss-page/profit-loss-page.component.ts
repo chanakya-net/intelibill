@@ -31,6 +31,7 @@ import {
   LucideX,
 } from '@lucide/angular';
 
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { formatLocalIsoDate } from '../../../../shared/utils/date-time.util';
 import type {
   ProfitLossReportItemDto,
@@ -59,6 +60,7 @@ import { SalesFacade } from '../../state/sales.facade';
     LucideTrendingUp,
     LucideUpload,
     LucideX,
+    PageSkeletonComponent,
     TranslocoPipe,
   ],
   templateUrl: './profit-loss-page.component.html',

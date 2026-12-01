@@ -1,0 +1,473 @@
+<div class="billing-list">
+  @if (statusLoading() && !shopStatus()) {
+    <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
+  } @else if (noShop()) {
+    <section class="sub-card">
+      <p class="billing-banner billing-banner--warn" role="alert">
+        {{ 'billing.status.noShop' | transloco }}
+      </p>
+    </section>
+  } @else if (statusError(); as failure) {
+    <section class="sub-card">
+      @if (failure === 'unavailable') {
+        <p class="billing-banner billing-banner--danger" role="alert" data-testid="verification-unavailable">
+          {{ 'billing.status.unavailable' | transloco }}
+        </p>
+      } @else {
+        <p class="billing-banner billing-banner--danger" role="alert">
+          {{ 'billing.status.' + failure | transloco }}
+        </p>
+      }
+      <div class="billing-actions">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          data-testid="status-retry"
+          (click)="reloadRequested.emit()"
+        >
+          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+          {{ 'billing.status.refresh' | transloco }}
+        </button>
+      </div>
+    </section>
+  } @else if (shopStatus(); as status) {
+    @if (status.closedAt; as closedAt) {
+      <p class="billing-banner billing-banner--warn ib-num" role="status" data-testid="shop-closure-status">
+        {{ 'billing.closure.closedAt' | transloco: { time: instant(closedAt, true) } }}
+        {{ (status.closureEnforced ? 'billing.closure.enforced' : 'billing.closure.enforcementUnconfirmed') | transloco }}
+      </p>
+      @if (isShopOwner() && status.enforcedSuspensionMode !== 'Security') {
+        <app-owner-reopening [shop]="status.shopId" />
+      }
+    }
+
+    @if (status.reopenedAt; as reopenedAt) {
+      <p class="billing-banner billing-banner--info ib-num" role="status" data-testid="shop-reopening-status">
+        {{ 'billing.reopening.reopenedAt' | transloco: { time: instant(reopenedAt, true) } }}
+        {{
+          (status.reopeningEnforced
+            ? 'billing.reopening.applied'
+            : status.reopeningReceived
+              ? 'billing.reopening.received'
+              : 'billing.reopening.pending') | transloco
+        }}
+      </p>
+    }
+
+    @if (status.enforcedSuspensionMode; as mode) {
+      <p class="billing-banner billing-banner--danger" role="status" data-testid="enforced-suspension">
+        {{
+          (mode === 'Security'
+            ? 'billing.status.suspension.enforcedSecurity'
+            : 'billing.status.suspension.enforcedTrading') | transloco
+        }}
+      </p>
+    }
+
+    @if (status.suspension; as suspension) {
+      <section class="sub-card" data-testid="shop-suspension" aria-labelledby="hub-suspension-heading">
+        <h2 id="hub-suspension-heading" class="sub-card__title">
+          {{ 'billing.status.suspension.' + suspension.mode | transloco }}
+        </h2>
+        <p class="sub-card__desc">{{ suspension.customerExplanation }}</p>
+        <p class="billing-muted ib-num">
+          {{ 'billing.status.suspension.effective' | transloco: { time: instant(suspension.effectiveAt, true) } }}
+        </p>
+      </section>
+    }
+
+    <!-- Plain-English Everyday Summary Card -->
+    <section class="sub-card" aria-labelledby="hub-status-summary-heading">
+      <div class="sub-card__head">
+        <div>
+          <div class="billing-actions">
+            <span data-testid="status-state">
+              <ib-tag [tone]="stateTone(status.state)" [dot]="true">
+                <strong>{{ 'billing.status.states.' + status.state | transloco }}</strong>
+              </ib-tag>
+            </span>
+            @if (term()?.basis; as basis) {
+              <ib-tag tone="neutral">
+                {{ 'billing.status.bases.' + basis | transloco }}
+              </ib-tag>
+            }
+            @if (remainingDays(); as days) {
+              @if (status.state === 'Active' && days > 0) {
+                <span class="billing-muted ib-num">
+                  {{ 'billing.hub.status.daysLeft' | transloco: { count: days } }}
+                </span>
+              }
+            }
+          </div>
+
+          <h2 id="hub-status-summary-heading" class="sub-card__title">
+            {{
+              summaryHeadlineKey()
+                | transloco: { date: friendlyEndDate() ?? '', shop: activeShopName() }
+            }}
+          </h2>
+
+          @if (term(); as activeTerm) {
+            @if (activeTerm.basis === 'Trial') {
+              <p class="sub-card__desc">
+                {{ 'billing.hub.status.trialFriendlyNote' | transloco: { date: friendlyEndDate() ?? '' } }}
+              </p>
+            } @else if (status.state === 'Grace' && friendlyGraceDate()) {
+              <p class="sub-card__desc">
+                {{ 'billing.hub.status.graceFriendlyNote' | transloco: { date: friendlyGraceDate() ?? '' } }}
+              </p>
+            } @else if (activeTerm.basis === 'Paid') {
+              <p class="sub-card__desc">
+                {{ 'billing.hub.status.paidFriendlyNote' | transloco: { date: friendlyEndDate() ?? '' } }}
+              </p>
+            } @else if (activeTerm.basis === 'Complimentary') {
+              <p class="sub-card__desc">{{ 'billing.status.courtesyNote' | transloco }}</p>
+            }
+          } @else {
+            <p class="sub-card__desc">
+              {{
+                (isShopOwner()
+                  ? 'billing.hub.status.noPlanOwnerNote'
+                  : 'billing.hub.status.noPlanMemberNote') | transloco
+              }}
+            </p>
+          }
+        </div>
+
+        @if (isShopOwner() && !status.closedAt) {
+          @if (!term() || status.state === 'PendingActivation') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              data-testid="hub-status-setup-cta"
+              (click)="goToStep.emit(selectedAccount() ? (status.accountId ? 'plans' : 'permission') : 'account')"
+            >
+              <span>{{ 'billing.hub.status.continueSetup' | transloco }}</span>
+              <svg lucideArrowRight [size]="15" aria-hidden="true" />
+            </button>
+          } @else if (term()?.basis === 'Trial' || status.state === 'Expired' || status.state === 'Grace') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              data-testid="hub-status-upgrade-cta"
+              (click)="goToStep.emit('plans')"
+            >
+              <span>{{ 'billing.hub.status.upgradeCta' | transloco }}</span>
+              <svg lucideArrowRight [size]="15" aria-hidden="true" />
+            </button>
+          } @else {
+            <button
+              ibButton
+              variant="secondary"
+              type="button"
+              (click)="goToStep.emit('plans')"
+            >
+              {{ 'billing.hub.status.changePlanCta' | transloco }}
+            </button>
+          }
+        }
+      </div>
+
+      @if (progressPercent(); as percent) {
+        @if (status.state === 'Active') {
+          <div class="sub-progress-track" aria-hidden="true">
+            <div class="sub-progress-bar" [style.width.%]="percent"></div>
+          </div>
+        }
+      }
+
+      @if (term(); as activeTerm) {
+        @if (activeTerm.evidenceState === 'Incomplete') {
+          <p class="billing-banner billing-banner--warn">{{ 'billing.status.incomplete' | transloco }}</p>
+        }
+        @if (activeTerm.evidenceState === 'NeedsReview') {
+          <p class="billing-banner billing-banner--warn">{{ 'billing.status.needsReview' | transloco }}</p>
+        }
+        @if (activeTerm.cancellation; as cancel) {
+          <p class="billing-banner billing-banner--warn ib-num" data-testid="shop-cancellation-end">
+            {{ 'billing.cancellation.scheduled' | transloco: { time: instant(cancel.effectiveAt, true) } }}
+          </p>
+        }
+
+        <div class="sub-facts-grid">
+          <div>
+            <span class="sub-fact__label">{{ 'billing.hub.status.shopsCovered' | transloco }}</span>
+            <strong class="sub-fact__value">
+              {{ 'billing.hub.status.shopCount' | transloco: { count: activeTerm.purchasedCapacity } }}
+            </strong>
+          </div>
+          <div>
+            <span class="sub-fact__label">{{ 'billing.hub.status.staffAllowed' | transloco }}</span>
+            <strong class="sub-fact__value">
+              @if (activeTerm.memberAllowance !== null) {
+                {{ 'billing.hub.plans.upToStaff' | transloco: { count: activeTerm.memberAllowance } }}
+              } @else {
+                {{ 'billing.status.notRecorded' | transloco }}
+              }
+            </strong>
+          </div>
+          <div>
+            <span class="sub-fact__label">
+              {{
+                (selectedAccount()
+                  ? 'billing.hub.permission.billingAccountLabel'
+                  : 'billing.hub.status.validUntilLabel') | transloco
+              }}
+            </span>
+            <strong class="sub-fact__value">
+              {{ selectedAccount()?.name ?? friendlyEndDate() ?? ('billing.status.notRecorded' | transloco) }}
+            </strong>
+          </div>
+        </div>
+      }
+    </section>
+
+    @if (timelineEntries().length > 0) {
+      <section class="sub-card" aria-labelledby="hub-what-happens-next" data-testid="what-happens-next">
+        <h2 id="hub-what-happens-next" class="sub-card__title">
+          {{ 'billing.hub.timeline.heading' | transloco }}
+        </h2>
+        <ul class="sub-timeline">
+          @for (entry of timelineEntries(); track entry.whenKey + entry.textKey) {
+            <li class="sub-timeline__row">
+              <span
+                class="sub-timeline__when"
+                [class.is-good]="entry.tone === 'good'"
+                [class.is-action]="entry.tone === 'action'"
+                [class.is-warn]="entry.tone === 'warn'"
+              >
+                {{ entry.whenKey | transloco: entry.params }}
+              </span>
+              <p class="sub-timeline__text">
+                {{ entry.textKey | transloco: entry.params }}
+              </p>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <!-- Commercial Receipts, Refunds & Billing Team (Owners / Billing Members only; never shown to Staff) -->
+  @if (selectedAccount(); as account) {
+    <section class="sub-card" aria-labelledby="hub-bills-heading">
+      <div>
+        <h2 id="hub-bills-heading" class="sub-card__title">
+          {{ 'billing.hub.bills.heading' | transloco }}
+        </h2>
+        <p class="sub-card__desc">
+          {{ 'billing.hub.bills.description' | transloco: { account: account.name } }}
+        </p>
+      </div>
+
+      <div class="sub-quick-links">
+        <div class="sub-quick-row">
+          <div>
+            <strong>{{ 'billing.orders.heading' | transloco }}</strong>
+            <p class="billing-muted">{{ 'billing.hub.bills.ordersHint' | transloco }}</p>
+          </div>
+          <a
+            ibButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/billing/accounts', account.accountId, 'orders']"
+            data-testid="billing-orders-link"
+          >
+            <svg lucideReceipt [size]="14" aria-hidden="true" />
+            {{ 'billing.orders.heading' | transloco }}
+          </a>
+        </div>
+
+        <div class="sub-quick-row">
+          <div>
+            <strong>{{ 'billing.invitations.members' | transloco }}</strong>
+            <p class="billing-muted">{{ 'billing.hub.bills.membersHint' | transloco }}</p>
+          </div>
+          <a
+            ibButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/billing/accounts', account.accountId, 'members']"
+            data-testid="billing-members-link"
+          >
+            <svg lucideUsers [size]="14" aria-hidden="true" />
+            {{ 'billing.invitations.members' | transloco }}
+          </a>
+        </div>
+
+        <div class="sub-quick-row">
+          <div>
+            <strong>{{ 'billing.refunds.link' | transloco }}</strong>
+            <p class="billing-muted">{{ 'billing.hub.bills.refundsHint' | transloco }}</p>
+          </div>
+          <a
+            ibButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/billing/accounts', account.accountId, 'refunds']"
+            data-testid="billing-refunds-link"
+          >
+            <svg lucideCreditCard [size]="14" aria-hidden="true" />
+            {{ 'billing.refunds.link' | transloco }}
+          </a>
+        </div>
+
+        <div class="sub-quick-row">
+          <div>
+            <strong>{{ 'billing.hub.bills.accountTermsLabel' | transloco }}</strong>
+            <p class="billing-muted">{{ 'billing.hub.bills.accountTermsHint' | transloco }}</p>
+          </div>
+          <div class="billing-actions">
+            <a
+              ibButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="['/billing/accounts', account.accountId, 'status']"
+              data-testid="account-status-link"
+            >
+              <svg lucideShieldCheck [size]="14" aria-hidden="true" />
+              {{ 'billing.hub.bills.accountTermsAction' | transloco }}
+            </a>
+            @if (account.role === 'Owner') {
+              <a
+                ibButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/billing/share/account', account.accountId]"
+              >
+                <svg lucideShare2 [size]="14" aria-hidden="true" />
+                {{ 'billing.labels.shareAction' | transloco }}
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- Tucked-away Technical Sync Details & Shop Closure (collapsed by default!) -->
+  @if (shopStatus() || tradingAuthority()) {
+    <details class="sub-details" data-testid="technical-details">
+      <summary class="sub-details__summary" data-testid="technical-details-toggle">
+        {{
+          (isShopOwner()
+            ? 'billing.hub.technical.summaryOwner'
+            : 'billing.hub.technical.summaryMember') | transloco
+        }}
+      </summary>
+
+      <div class="sub-details__body">
+        @if (tradingAuthority(); as local) {
+          <div class="billing-subcard">
+            <strong>{{ 'billing.status.tradingAuthority.heading' | transloco }}</strong>
+            @switch (local.kind) {
+              @case ('loading') {
+                <app-page-skeleton variant="panel" [label]="'common.loading' | transloco" />
+              }
+              @case ('verified') {
+                <p class="billing-banner billing-banner--success ib-num" role="status" data-testid="trading-authority-deadline">
+                  {{
+                    'billing.status.tradingAuthority.verified'
+                      | transloco: { time: instant(local.authority.validUntil, true) }
+                  }}
+                </p>
+              }
+              @case ('failed') {
+                <p
+                  class="billing-banner billing-banner--danger"
+                  role="alert"
+                  [attr.data-testid]="'trading-authority-' + local.failure"
+                >
+                  @switch (local.failure) {
+                    @case ('scope') { {{ 'billing.status.scope' | transloco }} }
+                    @case ('session') { {{ 'billing.status.session' | transloco }} }
+                    @case ('denied') { {{ 'billing.status.denied' | transloco }} }
+                    @case ('securitySuspended') { {{ 'billing.status.suspension.enforcedSecurity' | transloco }} }
+                    @default { {{ 'billing.status.tradingAuthority.' + local.failure | transloco }} }
+                  }
+                </p>
+              }
+            }
+          </div>
+        }
+
+        @if (shopStatus(); as status) {
+          @if (status.term; as activeTerm) {
+            <div class="billing-subcard" data-testid="status-term" [attr.data-term-id]="activeTerm.termId">
+              <dl class="billing-dl">
+                <dt>{{ 'billing.status.startsAt' | transloco }}</dt>
+                <dd class="ib-num" data-testid="starts-at">{{ instant(activeTerm.startsAt, exact(activeTerm)) }}</dd>
+                <dt>{{ endLabel(activeTerm) | transloco }}</dt>
+                <dd class="ib-num" data-testid="paid-through">
+                  <ib-zoned-instant
+                    [value]="activeTerm.paidThrough"
+                    [locale]="language()"
+                    [timeZone]="zone"
+                    zoneLabel="IST"
+                    precision="exact"
+                    [fallback]="'billing.status.notRecorded' | transloco"
+                  />
+                </dd>
+                <dt>{{ 'billing.status.graceEndsAt' | transloco }}</dt>
+                <dd class="ib-num" data-testid="grace-ends">
+                  <ib-zoned-instant
+                    [value]="activeTerm.graceEndsAt"
+                    [locale]="language()"
+                    [timeZone]="zone"
+                    zoneLabel="IST"
+                    precision="exact"
+                    [fallback]="
+                      (activeTerm.evidenceState === 'Complete' && !activeTerm.graceEndsAt
+                        ? 'billing.status.noGrace'
+                        : 'billing.status.notRecorded') | transloco
+                    "
+                  />
+                </dd>
+                <dt>{{ 'billing.status.timeZone' | transloco }}</dt>
+                <dd data-testid="status-zone">{{ 'billing.status.zone' | transloco }}</dd>
+                @if (activeTerm.commercial; as commercial) {
+                  <dt>{{ 'billing.status.price' | transloco }}</dt>
+                  <dd class="ib-num" data-testid="commercial-price">
+                    {{
+                      commercial.pricePaise === null
+                        ? ('billing.status.notRecorded' | transloco)
+                        : (rupees(commercial.pricePaise) | localeMoney)
+                    }}
+                  </dd>
+                }
+              </dl>
+              <p class="billing-muted">{{ 'billing.status.endExclusive' | transloco }}</p>
+            </div>
+          }
+
+          <app-entitlement-synchronization [synchronization]="status.synchronization ?? null" />
+
+          @if (isShopOwner() && status.enforcedSuspensionMode !== 'Security') {
+            <div class="sub-danger-zone">
+              <div>
+                <h3 class="sub-danger-zone__title">{{ 'billing.hub.technical.closureHeading' | transloco }}</h3>
+                <p class="billing-muted">{{ 'billing.hub.technical.closureHint' | transloco }}</p>
+              </div>
+              <app-closure-confirmation
+                mode="shop"
+                [shop]="status.shopId"
+                [account]="status.accountId"
+                [closed]="!!status.closedAt || (!!status.reopenedAt && !status.reopeningReceived)"
+                [reopenedVersion]="status.reopenedVersion"
+              />
+              <app-closure-confirmation
+                mode="account"
+                [shop]="status.shopId"
+                [account]="status.accountId"
+              />
+            </div>
+          }
+        }
+      </div>
+    </details>
+  }
+</div>

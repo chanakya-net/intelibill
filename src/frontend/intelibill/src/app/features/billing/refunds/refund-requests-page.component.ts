@@ -16,6 +16,7 @@ import { LucideArrowLeft, LucideRefreshCw, LucideSend } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { isUuid, type CheckoutScope } from '../checkout/checkout.models';
 import type { PaymentConfirmation } from '../payments/payment-confirmation.models';
 import { PaymentConfirmationService } from '../payments/payment-confirmation.service';
@@ -39,6 +40,7 @@ import { findRefundTargetPayment } from './refund-target-payment';
     RouterLink,
     TranslocoPipe,
     LocaleMoneyPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbPageHeaderComponent,

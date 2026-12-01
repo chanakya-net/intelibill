@@ -7,6 +7,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { ShopService } from '../../shops/services/shop.service';
 import { isUuid } from '../checkout/checkout.models';
 import type { BillingAccount } from '../services/billing-account.models';
@@ -15,7 +16,7 @@ import { BillingAccountService } from '../services/billing-account.service';
 
 @Component({
   selector: 'app-coverage-share',
-  imports: [RouterLink, TranslocoPipe, IbButtonDirective, IbPageHeaderComponent],
+  imports: [RouterLink, TranslocoPipe, PageSkeletonComponent, IbButtonDirective, IbPageHeaderComponent],
   templateUrl: './coverage-share.component.html',
   styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

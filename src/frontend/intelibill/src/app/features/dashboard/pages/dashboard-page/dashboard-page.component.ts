@@ -28,6 +28,7 @@ import {
 } from '@lucide/angular';
 
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { DashboardAlertDto, DashboardDto } from '../../services/dashboard.models';
 import { DashboardService } from '../../services/dashboard.service';
 import { DashboardChartComponent } from './components/dashboard-chart.component';
@@ -100,6 +101,7 @@ function formatOfflineQueueSummary(counts: OfflineSalesVisibleQueueCounts): stri
     CurrencyPipe,
     DatePipe,
     FormsModule,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbCardComponent,
     IbEmptyStateComponent,

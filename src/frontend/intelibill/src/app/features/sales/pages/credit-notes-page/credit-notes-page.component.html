@@ -128,10 +128,7 @@
     </header>
 
     @if (loadingNotes()) {
-      <div class="loading-state" role="status">
-        <span class="ib-spinner" aria-hidden="true"></span>
-        <span>{{ 'sales.creditNotes.loading' | transloco }}</span>
-      </div>
+      <app-page-skeleton variant="table" [rows]="5" [label]="'sales.creditNotes.loading' | transloco" />
     } @else if (listErrorMessage()) {
       <div class="ib-error-banner error-state error" role="alert">
         <span class="error-state__copy">

@@ -8,6 +8,7 @@ import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angu
 
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { BillingOwnershipTransferDrafts } from './billing-ownership-transfer-drafts';
 import {
   BillingOwnershipTransfers,
@@ -21,6 +22,7 @@ import {
   imports: [
     RouterLink,
     TranslocoPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbPageHeaderComponent,
     LucideArrowLeft,

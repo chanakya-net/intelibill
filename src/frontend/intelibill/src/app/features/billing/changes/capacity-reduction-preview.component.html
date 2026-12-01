@@ -8,10 +8,7 @@
     </div>
   }
   @case ('loading') {
-    <p class="billing-status-line" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      {{ 'common.loading' | transloco }}
-    </p>
+    <app-page-skeleton variant="panel" [label]="'common.loading' | transloco" />
   }
   @case ('form') {
     <form

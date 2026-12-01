@@ -39,11 +39,8 @@
   }
 
   <section class="ib-panel">
-    @if (loading()) {
-      <p class="billing-status-line" role="status">
-        <span class="ib-spinner" aria-hidden="true"></span>
-        {{ 'billing.loading' | transloco }}
-      </p>
+    @if (loading() && transfers().length === 0) {
+      <app-page-skeleton variant="panel" [label]="'billing.loading' | transloco" />
     }
     @if (error()) {
       <div class="billing-banner billing-banner--danger">

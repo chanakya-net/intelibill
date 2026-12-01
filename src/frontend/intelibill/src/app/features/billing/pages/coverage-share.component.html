@@ -10,7 +10,7 @@
   @if (error()) {
     <p class="billing-banner billing-banner--danger" role="alert">{{ error() | transloco }}</p>
   } @else if (loading()) {
-    <p class="billing-status-line" role="status">{{ 'billing.loading' | transloco }}</p>
+    <app-page-skeleton variant="detail" [label]="'billing.loading' | transloco" />
   } @else {
     @if (mine()) {
       <section class="ib-panel">

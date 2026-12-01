@@ -20,6 +20,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideBan, LucidePrinter, LucideUndo2 } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { getPaymentMethodLabel, type SaleReturnDto } from '../services/sale.models';
 import { SalesFacade } from '../state/sales.facade';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
@@ -47,6 +48,7 @@ import { SaleVoidReturnDialogComponent } from './sale-detail/sale-void-return-di
     SaleReturnPreviewDialogComponent,
     SaleSummaryPanelComponent,
     SaleVoidReturnDialogComponent,
+    PageSkeletonComponent,
     TranslocoPipe,
   ],
   templateUrl: './sale-detail-overlay.component.html',

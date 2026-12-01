@@ -1,0 +1,181 @@
+<section class="sub-hub" aria-labelledby="subscription-hub-heading">
+  <header class="sub-hub__header">
+    <div>
+      <h1 id="subscription-hub-heading" class="sub-hub__title">
+        {{ 'billing.hub.title' | transloco }}
+      </h1>
+      <p class="sub-hub__subtitle">
+        @if (hub.activeShopName()) {
+          {{ 'billing.hub.subtitleShop' | transloco: { shop: hub.activeShopName() } }}
+        } @else {
+          {{ 'billing.hub.subtitleNoShop' | transloco }}
+        }
+      </p>
+    </div>
+
+    <div class="sub-hub__header-right">
+      @if (hub.shopStatus(); as status) {
+        <ib-tag [tone]="hub.headerPillTone()" [dot]="true" data-testid="hub-header-status">
+          <strong>{{ 'billing.status.states.' + status.state | transloco }}</strong>
+        </ib-tag>
+      }
+      <button
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        data-testid="status-retry"
+        [disabled]="(hub.accountsLoading() && hub.accounts().length === 0) || (hub.statusLoading() && !hub.shopStatus())"
+        (click)="hub.reloadAll()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'billing.status.refresh' | transloco }}</span>
+        <ib-kbd keys="R" />
+      </button>
+    </div>
+  </header>
+
+  @if (hub.showGuidedSteps()) {
+    <div
+      class="sub-steps"
+      role="tablist"
+      [attr.aria-label]="'billing.hub.stepsAria' | transloco"
+      data-testid="subscription-step-tabs"
+    >
+      <button
+        type="button"
+        role="tab"
+        class="sub-step"
+        [class.is-active]="hub.activeTab() === 'account'"
+        [class.is-done]="hub.step1Done()"
+        [attr.aria-selected]="hub.activeTab() === 'account'"
+        data-testid="hub-tab-account"
+        (click)="selectTab('account')"
+      >
+        <span class="sub-step__badge" aria-hidden="true">{{ hub.step1Done() ? '✓' : '1' }}</span>
+        <span class="sub-step__copy">
+          <span class="sub-step__label">{{ 'billing.hub.tabs.account' | transloco }}</span>
+          <span class="sub-step__meta">
+            {{ hub.selectedAccount()?.name ?? ('billing.hub.tabs.accountMeta' | transloco) }}
+          </span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="sub-step"
+        [class.is-active]="hub.activeTab() === 'permission'"
+        [class.is-done]="hub.step2Done()"
+        [attr.aria-selected]="hub.activeTab() === 'permission'"
+        data-testid="hub-tab-permission"
+        (click)="selectTab('permission')"
+      >
+        <span class="sub-step__badge" aria-hidden="true">{{ hub.step2Done() ? '✓' : '2' }}</span>
+        <span class="sub-step__copy">
+          <span class="sub-step__label">{{ 'billing.hub.tabs.permission' | transloco }}</span>
+          <span class="sub-step__meta">
+            {{
+              (hub.step2Done() ? 'billing.hub.tabs.permissionDone' : 'billing.hub.tabs.permissionMeta')
+                | transloco
+            }}
+          </span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="sub-step"
+        [class.is-active]="hub.activeTab() === 'plans'"
+        [class.is-done]="hub.step3Done()"
+        [attr.aria-selected]="hub.activeTab() === 'plans'"
+        data-testid="hub-tab-plans"
+        (click)="selectTab('plans')"
+      >
+        <span class="sub-step__badge" aria-hidden="true">{{ hub.step3Done() ? '✓' : '3' }}</span>
+        <span class="sub-step__copy">
+          <span class="sub-step__label">{{ 'billing.hub.tabs.plans' | transloco }}</span>
+          <span class="sub-step__meta">
+            {{
+              (hub.step3Done() ? 'billing.hub.tabs.plansDone' : 'billing.hub.tabs.plansMeta')
+                | transloco
+            }}
+          </span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="sub-step"
+        [class.is-active]="hub.activeTab() === 'status'"
+        [attr.aria-selected]="hub.activeTab() === 'status'"
+        data-testid="hub-tab-status"
+        (click)="selectTab('status')"
+      >
+        <span class="sub-step__badge" aria-hidden="true">4</span>
+        <span class="sub-step__copy">
+          <span class="sub-step__label">{{ 'billing.hub.tabs.status' | transloco }}</span>
+          <span class="sub-step__meta">
+            {{
+              (hub.step3Done() ? 'billing.hub.tabs.statusActiveMeta' : 'billing.hub.tabs.statusMeta')
+                | transloco
+            }}
+          </span>
+        </span>
+      </button>
+    </div>
+  }
+
+  @switch (hub.showGuidedSteps() ? hub.activeTab() : 'status') {
+    @case ('account') {
+      <app-subscription-account-step
+        [accounts]="hub.accounts()"
+        [selectedAccountId]="hub.selectedAccount()?.accountId ?? null"
+        [loading]="hub.accountsLoading()"
+        [loadFailed]="hub.accountsLoadFailed()"
+        [hasActiveShop]="!!hub.activeShopId()"
+        (accountSelected)="hub.selectAccount($event)"
+        (accountCreated)="onAccountCreated($event)"
+        (reloadRequested)="hub.reloadAccounts()"
+        (nextStep)="selectTab('permission')"
+      />
+    }
+    @case ('permission') {
+      <app-subscription-permission-step
+        [selectedAccount]="hub.selectedAccount()"
+        [shopStatus]="hub.shopStatus()"
+        [activeShopId]="hub.activeShopId()"
+        [activeShopName]="hub.activeShopName()"
+        (linked)="onShopLinked()"
+        (goToStep)="selectTab($event)"
+      />
+    }
+    @case ('plans') {
+      <app-subscription-plans-step
+        [selectedAccount]="hub.selectedAccount()"
+        [shopLinked]="hub.step2Done()"
+        [shopStatus]="hub.shopStatus()"
+        [isShopOwner]="hub.isShopOwner()"
+        [activeShopName]="hub.activeShopName()"
+        (activated)="onPlanActivated()"
+        (goToStep)="selectTab($event)"
+      />
+    }
+    @case ('status') {
+      <app-subscription-status-step
+        [shopStatus]="hub.shopStatus()"
+        [tradingAuthority]="hub.tradingAuthority()"
+        [statusLoading]="hub.statusLoading()"
+        [statusError]="hub.statusError()"
+        [noShop]="!hub.activeShopId()"
+        [selectedAccount]="hub.showGuidedSteps() ? hub.selectedAccount() : null"
+        [isShopOwner]="hub.isShopOwner()"
+        [activeShopName]="hub.activeShopName()"
+        (reloadRequested)="hub.reloadStatus()"
+        (goToStep)="selectTab($event)"
+      />
+    }
+  }
+</section>

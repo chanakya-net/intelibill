@@ -2,11 +2,7 @@
   <app-definition-access-notice />
   @if (!receivingAccess.securityHidden()) {
     @if (facade.isLoadingDetail() && !facade.selectedOrder()) {
-      <section class="directory-panel ib-panel directory-panel--loading" aria-busy="true">
-        <div class="po-loading">
-          <span class="ib-spinner" role="status"></span>
-        </div>
-      </section>
+      <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
     } @else if (facade.selectedOrder(); as order) {
       <header class="po-hero ib-page-header">
         <div class="po-hero__copy ib-page-header__copy">

@@ -10,6 +10,7 @@ import { LucideArrowLeft, LucideRefreshCw, LucideSend } from '@lucide/angular';
 import { finalize, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { BillingMembersService, type BillingRoster } from './billing-members.service';
 import { BillingOwnershipTransferDrafts } from './billing-ownership-transfer-drafts';
 import {
@@ -22,6 +23,7 @@ import {
   imports: [
     RouterLink,
     TranslocoPipe,
+    PageSkeletonComponent,
     DatePipe,
     NgTemplateOutlet,
     IbButtonDirective,

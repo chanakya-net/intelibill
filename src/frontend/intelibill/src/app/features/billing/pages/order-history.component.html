@@ -9,7 +9,7 @@
       {{ (denied() ? 'billing.denied' : error()) | transloco }}
     </p>
   } @else if (loading()) {
-    <p class="billing-status-line" role="status">{{ 'billing.loading' | transloco }}</p>
+    <app-page-skeleton variant="table" [rows]="4" [label]="'billing.loading' | transloco" />
   } @else {
     <section class="ib-panel" [attr.aria-label]="'billing.orders.heading' | transloco">
       <div class="ib-field">

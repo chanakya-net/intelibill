@@ -1,7 +1,5 @@
 @if (listLoading) {
-  <div class="discounts-table-loading" aria-busy="true">
-    <span class="ib-spinner" role="status"></span>
-  </div>
+  <app-page-skeleton variant="table" [rows]="5" [label]="'common.loading' | transloco" />
 } @else {
   @if (listItems.length === 0) {
     <div class="discounts-empty" data-testid="discounts-empty">

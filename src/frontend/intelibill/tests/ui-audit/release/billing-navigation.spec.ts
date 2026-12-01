@@ -197,25 +197,31 @@ async function press(page: Page, target: Locator, key = 'Tab', limit = 100) {
   throw new Error('Target not reachable by keyboard');
 }
 
-async function openStatusByKeyboard(page: Page, dict: Dictionary, narrow: boolean) {
-  const label = tr(dict, 'shell.shopStatus');
+async function openSubscriptionByKeyboard(page: Page, dict: Dictionary, narrow: boolean) {
+  const label = tr(dict, 'shell.subscription');
   if (narrow) {
-    const trigger = page.getByRole('button', { name: tr(dict, 'shell.appName') }).first();
+    const trigger = page.locator('.mobile-menu-trigger').first();
     await press(page, trigger);
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.mobile-nav-drawer')).toBeVisible();
+    const link = page.locator('.mobile-nav-drawer').getByRole('link', { name: label });
+    await press(page, link);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/billing(?:\?.*)?$/);
+    await expect(page.locator('.mobile-nav-drawer')).toHaveCount(0);
+    return;
   }
-  // PanelMenu exposes each top-level destination as a focusable header (role button) wrapping its link.
-  const scope = narrow ? page.locator('.mobile-nav-drawer') : page.locator('app-sidebar-nav');
-  const link = scope.getByRole('navigation', { name: tr(dict, 'shell.mainNavigation') }).getByRole('button', { name: label });
+  const storeToggle = page.locator('app-sidebar-nav [data-nav-group="store"]');
+  const expanded = await storeToggle.getAttribute('aria-expanded');
+  if (expanded !== 'true') {
+    await press(page, storeToggle);
+    await page.keyboard.press('Enter');
+  }
+  const link = page.locator('app-sidebar-nav').getByRole('link', { name: label });
   await press(page, link);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/billing\/status$/);
-  if (narrow) {
-    await expect(page.locator('.mobile-nav-drawer')).toHaveCount(0);
-    await expect(page.locator('.mobile-menu-trigger')).toBeFocused();
-  }
+  await expect(page).toHaveURL(/\/billing(?:\?.*)?$/);
 }
 
 async function noOverflow(page: Page, width: number) {
@@ -240,18 +246,24 @@ test.describe('BillingNavigation merchant billing navigation matrix', () => {
       test(`staff reaches shop access status by keyboard in ${lang} at ${width}px`, async ({ page }, info) => {
         const dict = dictionary(lang);
         expect(isProviderRequest(RAZORPAY_SCRIPT_URL, server.origin)).toBe(true);
-        const ledger = await installStaff(page, server.origin, lang, width, 1);
+        const ledger = await installStaff(page, server.origin, lang, width, 2);
         await page.goto(`${server.origin}/sales/new`);
         await page.locator('.shell-main').waitFor();
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
-        await openStatusByKeyboard(page, dict, width <= 768);
-        await expect(page.getByRole('heading', { level: 1, name: tr(dict, 'billing.status.heading') })).toBeVisible();
+        await openSubscriptionByKeyboard(page, dict, width <= 768);
+        await expect(page.getByRole('heading', { level: 1, name: tr(dict, 'billing.hub.title') })).toBeVisible();
         await expect(page.getByTestId('verification-unavailable')).toHaveText(tr(dict, 'billing.status.unavailable'));
 
-        const retry = page.getByTestId('status-retry');
+        const retry = page.getByTestId('status-retry').first();
         await press(page, retry);
         await page.keyboard.press('Enter');
         await expect(page.getByTestId('status-state')).toContainText(tr(dict, 'billing.status.states.Active'));
+        await expect(page.getByTestId('what-happens-next')).toBeVisible();
+
+        const techToggle = page.getByTestId('technical-details-toggle');
+        await press(page, techToggle);
+        await page.keyboard.press('Enter');
+
         const expected = exactIst(lang, paidThrough, '123456');
         const deadline = page.getByTestId('paid-through');
         await expect(deadline.locator('time')).toHaveAttribute('datetime', paidThrough);
@@ -264,8 +276,9 @@ test.describe('BillingNavigation merchant billing navigation matrix', () => {
         await noOverflow(page, width);
 
         // Ordinary staff: operational status only, no prices, payment actions, commercial reads or provider scripts.
-        const text = await page.locator('main, app-subscription-status-page').first().innerText();
+        const text = await page.locator('main, app-subscription-hub-page').first().innerText();
         expect(text).not.toMatch(/₹|INR/);
+        await expect(page.getByTestId('subscription-step-tabs')).toHaveCount(0);
         await expect(page.getByTestId('commercial-price')).toHaveCount(0);
         await expect(page.getByTestId('confirmation-list')).toHaveCount(0);
         await expect(page.locator('script[src*="razorpay"]')).toHaveCount(0);

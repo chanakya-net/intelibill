@@ -8,10 +8,7 @@
   (closed)="onClose()"
 >
   @if (loading) {
-    <div class="batch-picker-loading" role="status" aria-live="polite">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      <span>{{ 'sales.newSale.searching' | transloco }}</span>
-    </div>
+    <app-page-skeleton variant="table" [rows]="4" [label]="'sales.newSale.searching' | transloco" />
   } @else {
     <div class="batch-picker">
       <div class="batch-picker-options">

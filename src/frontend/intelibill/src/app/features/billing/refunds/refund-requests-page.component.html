@@ -173,10 +173,7 @@
     </h2>
 
     @if (loading() && items().length === 0) {
-      <p class="billing-status-line" role="status">
-        <span class="ib-spinner" aria-hidden="true"></span>
-        {{ 'common.loading' | transloco }}
-      </p>
+      <app-page-skeleton variant="table" [rows]="4" [label]="'common.loading' | transloco" />
     } @else if (items().length > 0) {
       <ul class="billing-list" data-testid="refund-request-list">
         @for (item of items(); track item.refundRequestId) {

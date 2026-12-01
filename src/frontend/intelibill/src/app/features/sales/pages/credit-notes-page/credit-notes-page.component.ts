@@ -36,6 +36,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import type {
   CreditNoteDetailDto,
   CreditNoteListItemDto,
@@ -73,6 +74,7 @@ type CreditNoteStatusOption = {
     LucideRefreshCw,
     LucideSearch,
     LucideUndo2,
+    PageSkeletonComponent,
     TranslocoPipe,
   ],
   templateUrl: './credit-notes-page.component.html',
