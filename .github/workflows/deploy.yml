@@ -559,12 +559,11 @@ jobs:
 
   infra:
     name: Review Dev infrastructure
-    needs: [contracts, prepare_dev]
+    needs: contracts
     if: >-
       !cancelled() && needs.contracts.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
-      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
-      (inputs.target == 'infra' || (inputs.target == 'dev' && needs.prepare_dev.result == 'success'))
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' && inputs.target == 'infra'
     permissions:
       contents: read
       id-token: write
@@ -572,13 +571,12 @@ jobs:
 
   dev:
     name: Release applications to Dev
-    needs: [prepare_dev, infra]
+    needs: prepare_dev
     if: >-
       !cancelled() &&
       github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'dev' &&
       vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
       needs.prepare_dev.result == 'success' &&
-      needs.infra.result == 'success' && needs.infra.outputs.ready == 'true' &&
       vars.AZURE_RESOURCE_GROUP != ''
     runs-on: ubuntu-latest
     timeout-minutes: 110

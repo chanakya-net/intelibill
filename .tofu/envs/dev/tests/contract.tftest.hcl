@@ -1,4 +1,8 @@
-mock_provider "azapi" {}
+mock_provider "azapi" {
+  mock_data "azapi_resource_list" {
+    defaults = { output = { apps = [] } }
+  }
+}
 
 mock_provider "azurerm" {
   mock_resource "azurerm_automation_account" {
@@ -401,18 +405,115 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
       { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
         setting.name => setting.value if startswith(setting.name, "CataloguePublication__")
         } == {
-        "CataloguePublication__Mode"                                                    = "Live"
-        "CataloguePublication__Revision"                                                = "dev-trial-v1"
-        "CataloguePublication__TrialTermsVersion"                                       = "Trial-v1"
-        "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+        "CataloguePublication__Mode"                         = "Live"
+        "CataloguePublication__Revision"                     = "dev-catalogue-v2"
+        "CataloguePublication__TrialTermsVersion"            = "Trial-v1"
+        "CataloguePublication__CustomerTermsVersion"         = "1"
+        "CataloguePublication__RefundPolicyVersion"          = "1"
+        "CataloguePublication__PriceBasis"                   = "TaxInclusiveFinal"
+        "CataloguePublication__AccountingTreatmentReference" = "dev-paid-plan-v1"
+        "CataloguePublication__ApprovedSnapshots__01a2304a-7bce-750a-8b7d-40f177fbfc07" = (
+          "38D53514A1BFF07312D5D4FFB419E0FB1DBEF64537B3FFEC7D6BD67BF4BCC765"
+        )
+        "CataloguePublication__ApprovedSnapshots__01a22f84-de2b-70cf-92ad-4a217e1600a9" = (
+          "36FEE9EE3769C65704ED74966251F6BB98581853FE699414D881E2FDF21B9E98"
+        )
       } &&
       alltrue([
         for setting in azurerm_container_app.licensing["web"].template[0].container[0].env :
         !startswith(setting.name, "CataloguePublication__")
       ])
     )
-    error_message = "The Dev Licensing API must retain the approved Trial-v1 snapshot and publication settings."
+    error_message = "The Dev Licensing API must retain the reviewed trial and paid-plan approvals and publication settings."
   }
+}
+
+run "preserves_deployed_images_on_infrastructure_plans" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  override_data {
+    target = data.azapi_resource_list.dev_apps
+    values = {
+      output = {
+        apps = [for name, image in {
+          api           = "merchant-api:deployed"
+          web           = "merchant-web:deployed"
+          licensing-api = "licensing-api:deployed"
+          licensing-web = "licensing-web:deployed"
+          } : {
+          name       = "intelibill-dev-${name}"
+          latest     = "${name}--1"
+          ready      = "${name}--1"
+          containers = [{ name = name == "api" || name == "licensing-api" ? "api" : "web", image = image }]
+        }]
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      module.environment_infrastructure.resolved_contract.application_images == {
+        api = "merchant-api:deployed"
+        web = "merchant-web:deployed"
+      } &&
+      azurerm_container_app.licensing["api"].template[0].container[0].image == "licensing-api:deployed" &&
+      azurerm_container_app.licensing["web"].template[0].container[0].image == "licensing-web:deployed" &&
+      azurerm_container_app_job.licensing_migrate.template[0].container[0].image == var.bootstrap_image
+    )
+    error_message = "Infrastructure must preserve live API and web images while retaining the migration job bootstrap image."
+  }
+}
+
+run "rejects_an_existing_app_without_its_expected_container" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  override_data {
+    target = data.azapi_resource_list.dev_apps
+    values = {
+      output = {
+        apps = [{
+          name       = "intelibill-dev-licensing-api"
+          latest     = "licensing-api--1"
+          ready      = "licensing-api--1"
+          containers = [{ name = "unexpected", image = "sidecar:deployed" }]
+        }]
+      }
+    }
+  }
+
+  expect_failures = [data.azapi_resource_list.dev_apps]
+}
+
+run "rejects_a_pending_azure_revision" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  override_data {
+    target = data.azapi_resource_list.dev_apps
+    values = {
+      output = {
+        apps = [{
+          name       = "intelibill-dev-licensing-api"
+          latest     = "licensing-api--2"
+          ready      = "licensing-api--1"
+          containers = [{ name = "api", image = "licensing-api:pending" }]
+        }]
+      }
+    }
+  }
+
+  expect_failures = [data.azapi_resource_list.dev_apps]
 }
 
 run "owns_foundation_and_wires_dev_workloads" {

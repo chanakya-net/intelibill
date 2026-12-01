@@ -75,6 +75,10 @@ output "outbound_ip_addresses" {
 output "resolved_contract" {
   description = "Non-sensitive planned resource attributes used by environment root contract tests"
   value = {
+    application_images = {
+      api = azurerm_container_app.api.template[0].container[0].image
+      web = azurerm_container_app.web.template[0].container[0].image
+    }
     api = {
       identity_ids = azurerm_container_app.api.identity[0].identity_ids
       env = [

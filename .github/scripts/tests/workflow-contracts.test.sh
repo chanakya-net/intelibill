@@ -161,21 +161,13 @@ assert(
 )
 
 apply_jobs = apply.fetch("jobs")
-assert(triggers(apply).keys == ["workflow_call"], "infrastructure approval must run inside the release")
-assert(apply_jobs.keys == %w[plan apply ready], "infrastructure must plan, conditionally apply, then report readiness")
+assert(triggers(apply).keys == ["workflow_call"], "infrastructure approval must use the explicit dispatch target")
+assert(apply_jobs.keys == %w[plan apply], "infrastructure must plan and conditionally apply")
 assert(!apply_jobs.fetch("plan").key?("environment"), "the plan must run before approvals")
 assert(apply_jobs.dig("apply", "environment") == "dev-infra", "changed infrastructure needs its own approval")
 assert(apply_jobs.dig("apply", "needs") == "plan", "approval must follow the plan")
 assert(apply_jobs.dig("apply", "if").include?("needs.plan.outputs.has_changes == 'true'"),
        "a no-change plan must never request infrastructure approval")
-assert(apply_jobs.dig("ready", "needs") == %w[plan apply], "readiness must evaluate both plan and apply")
-ready_condition = apply_jobs.dig("ready", "if")
-assert(ready_condition.include?("needs.plan.result == 'success'") &&
-       ready_condition.include?("needs.plan.outputs.has_changes == 'false' && needs.apply.result == 'skipped'") &&
-       ready_condition.include?("needs.plan.outputs.has_changes == 'true' && needs.apply.result == 'success'"),
-       "rejected, missing or failed infrastructure approval must block deployment")
-assert(triggers(apply).dig("workflow_call", "outputs", "ready", "value") == '${{ jobs.ready.outputs.ready }}',
-       "the caller must receive a positive readiness result")
 apply_commands = apply_jobs.values.map { |job| commands(job) }.join("\n")
 assert(commands(apply_jobs.fetch("plan")).include?("vars.AZURE_CLIENT_ID_PLAN"), "infra plan identity missing")
 assert(commands(apply_jobs.fetch("apply")).include?("vars.AZURE_CLIENT_ID_INFRA"), "infra apply identity missing")
@@ -469,11 +461,13 @@ assert(
   deploy_jobs.values.none? { |job| job.dig("permissions", "contents") == "write" || commands(job).include?("git push") },
   "Application delivery jobs must leave main under pull request protection",
 )
-assert(deploy_jobs.dig("dev", "needs") == %w[prepare_dev infra], "Dev consumes a previously published release")
-assert(deploy_jobs.dig("infra", "uses") == "./.github/workflows/infra-apply.yml", "Release must call the infrastructure gate")
-assert(deploy_jobs.dig("infra", "needs") == %w[contracts prepare_dev], "Check the artifact before requesting approval")
-assert(deploy_jobs.dig("infra", "if").include?("needs.prepare_dev.result == 'success'"), "Invalid promotion must block infra")
-assert(deploy_jobs.dig("dev", "if").include?("needs.infra.outputs.ready == 'true'"), "Image approval requires infra readiness")
+assert(Array(deploy_jobs.dig("dev", "needs")) == %w[prepare_dev], "Dev application delivery must skip the infrastructure workflow")
+assert(deploy_jobs.dig("dev", "if").include?("needs.prepare_dev.result == 'success'"), "Dev requires a verified manifest")
+assert(deploy_jobs.dig("infra", "uses") == "./.github/workflows/infra-apply.yml", "Infra dispatch must use the reviewed workflow")
+assert(Array(deploy_jobs.dig("infra", "needs")) == %w[contracts], "Infra dispatch must run independently of images")
+infra_condition = deploy_jobs.dig("infra", "if")
+assert(infra_condition.include?("inputs.target == 'infra'") && !infra_condition.include?("inputs.target == 'dev'"),
+       "A Dev application dispatch must never plan or apply shared infrastructure")
 %w[prepare_dev infra dev].each do |job|
   condition = deploy_jobs.dig(job, "if")
   assert(condition.include?("github.ref == 'refs/heads/main'") && condition.include?("github.event_name == 'workflow_dispatch'"),
