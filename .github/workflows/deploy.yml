@@ -462,7 +462,8 @@ jobs:
   publish_manifest:
     name: Record the Dev release manifest
     needs: publish_images
-    if: github.ref == 'refs/heads/main' && needs.publish_images.result == 'success'
+    # Scoped validation can skip ancestor jobs even when the publish matrix succeeds.
+    if: "!cancelled() && github.ref == 'refs/heads/main' && needs.publish_images.result == 'success'"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

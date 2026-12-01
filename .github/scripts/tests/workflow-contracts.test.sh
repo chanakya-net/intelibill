@@ -222,6 +222,11 @@ assert(scan.dig("with", "image-ref").include?("steps.reference.outputs.image") &
        "Scan the published digest and fail on findings before recording it")
 assert(publisher_steps.index(scan) < publisher_steps.index(record), "Only record scanned digests")
 assert(deploy_jobs.dig("publish_manifest", "needs") == "publish_images", "Manifest follows the entire publish matrix")
+manifest_condition = deploy_jobs.dig("publish_manifest", "if")
+assert(manifest_condition.include?("!cancelled()") &&
+       manifest_condition.include?("github.ref == 'refs/heads/main'") &&
+       manifest_condition.include?("needs.publish_images.result == 'success'"),
+       "Manifest creation must accept skipped upstream checks after all main image jobs succeed")
 assert(!deploy_jobs.fetch("publish_manifest").key?("environment"), "Publishing cannot request deployment approval")
 # Validation is scoped: each project is built and tested by its own job, and
 # only when a change can affect it. detect-changed-projects.sh owns the mapping
