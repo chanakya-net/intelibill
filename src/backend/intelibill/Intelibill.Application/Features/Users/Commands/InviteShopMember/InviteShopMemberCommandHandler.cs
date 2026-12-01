@@ -13,6 +13,7 @@ public sealed class InviteShopMemberCommandHandler(
     IMembershipAuthorityRepository authority,
     IShopRepository shopRepository,
     IIdentityMailOutbox mail,
+    IInvitationOnboardingPolicy onboardingPolicy,
     TimeProvider clock)
 {
     private const int InvitationLifetimeDays = 7;
@@ -39,7 +40,22 @@ public sealed class InviteShopMemberCommandHandler(
 
         await using var transaction = await authority.BeginAsync(cancellationToken);
 
-        await authority.LockUsersAsync([command.ActorUserId], cancellationToken);
+        // Shared identity serialization lock first (before account and shop row locks) so
+        // concurrent signup, email change, cleanup, resend, and activation never race.
+        await authority.AcquireIdentityLockAsync(cancellationToken);
+
+        var existingUser = await authority.FindUserByEmailAsync(email, cancellationToken);
+        var pendingUser = existingUser is null
+            ? await authority.FindPendingUserByEmailAsync(email, cancellationToken)
+            : null;
+
+        var usersToLock = new List<Guid> { command.ActorUserId };
+        if (existingUser is not null)
+            usersToLock.Add(existingUser.Id);
+        if (pendingUser is not null)
+            usersToLock.Add(pendingUser.Id);
+
+        await authority.LockUsersAsync(usersToLock, cancellationToken);
         if (!await authority.LockShopAsync(command.ShopId, cancellationToken))
             return Errors.Shop.ShopNotFound;
 
@@ -68,6 +84,18 @@ public sealed class InviteShopMemberCommandHandler(
         // A resend supersedes: at most one link for this shop and address is ever redeemable.
         await authority.RevokePendingInvitationsAsync(command.ShopId, email, now, cancellationToken);
 
+        Guid? pendingUserId = null;
+        if (existingUser is null && onboardingPolicy.ProvisionPendingUsersEnabled)
+        {
+            if (pendingUser is null)
+            {
+                pendingUser = User.CreatePendingForInvitation(email);
+                authority.AddUser(pendingUser);
+            }
+
+            pendingUserId = pendingUser.Id;
+        }
+
         var token = InvitationTokens.New();
         var invitation = ShopInvitation.Create(
             command.ShopId,
@@ -76,7 +104,8 @@ public sealed class InviteShopMemberCommandHandler(
             InvitationTokens.Hash(token),
             command.ActorUserId,
             actorMembership.AuthorityVersion,
-            now.AddDays(InvitationLifetimeDays));
+            now.AddDays(InvitationLifetimeDays),
+            pendingUserId);
 
         authority.AddInvitation(invitation);
         mail.QueueShopInvitation(

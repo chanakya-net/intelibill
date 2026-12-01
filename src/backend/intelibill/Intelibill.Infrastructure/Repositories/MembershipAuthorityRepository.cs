@@ -13,9 +13,13 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
     : IMembershipAuthorityRepository
 {
     private const string LockSavepoint = "membership_authority_lock";
+    private const long SharedIdentityLockKey = 7463218941;
 
     public async Task<IAsyncDisposable> BeginAsync(CancellationToken ct) =>
         await db.Database.BeginTransactionAsync(ct);
+
+    public Task AcquireIdentityLockAsync(CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync($"SELECT pg_advisory_xact_lock({SharedIdentityLockKey})", ct);
 
     public async Task LockUsersAsync(IReadOnlyList<Guid> userIds, CancellationToken ct)
     {
@@ -85,6 +89,79 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     public Task<User?> FindUserAsync(Guid userId, CancellationToken ct) =>
         db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+    public Task<ShopMembership?> FindMembershipAsync(Guid shopId, Guid userId, CancellationToken ct) =>
+        db.ShopMemberships.AsNoTracking().FirstOrDefaultAsync(m => m.ShopId == shopId && m.UserId == userId, ct);
+
+    public Task<User?> FindUserByEmailAsync(string normalizedEmail, CancellationToken ct) =>
+        db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, ct);
+
+    public Task<User?> FindPendingUserByEmailAsync(string normalizedEmail, CancellationToken ct) =>
+        db.Users.FirstOrDefaultAsync(u => u.PendingInvitationEmail == normalizedEmail, ct);
+
+    public Task<Shop?> FindShopAsync(Guid shopId, CancellationToken ct) =>
+        db.Shops.FirstOrDefaultAsync(s => s.Id == shopId, ct);
+
+    public void AddUser(User user) => db.Users.Add(user);
+
+    public async Task<int> CleanupAbandonedPendingUsersAsync(
+        DateTimeOffset now,
+        DateTimeOffset abandonedCutoff,
+        int batchSize,
+        CancellationToken ct)
+    {
+        if (batchSize <= 0)
+            return 0;
+
+        var candidates = await db.Users
+            .Where(u => u.PendingInvitationEmail != null
+                && u.Email == null
+                && !u.IsEmailVerified
+                && u.PhoneNumber == null
+                && !u.IsPhoneVerified
+                && u.PasswordHash == null
+                && !u.IsLoginEnabled
+                && !u.RequiresOperatorRecovery
+                && !db.ShopMemberships.Any(m => m.UserId == u.Id)
+                && !db.AuthSessions.Any(s => s.UserId == u.Id)
+                && !db.RefreshTokens.Any(r => r.UserId == u.Id)
+                && !db.Set<ShopInvitation>().Any(i =>
+                    i.PendingUserId == u.Id
+                    && i.AcceptedAt == null
+                    && i.RevokedAt == null
+                    && i.ExpiresAt > now)
+                && (db.Set<ShopInvitation>().Any(i => i.PendingUserId == u.Id)
+                    ? db.Set<ShopInvitation>()
+                        .Where(i => i.PendingUserId == u.Id)
+                        .All(i => (i.AcceptedAt ?? i.RevokedAt ?? i.ExpiresAt) <= abandonedCutoff)
+                    : u.CreatedAt <= abandonedCutoff))
+            .OrderBy(u => u.Id)
+            .Take(batchSize)
+            .Select(u => u.Id)
+            .ToListAsync(ct);
+
+        if (candidates.Count == 0)
+            return 0;
+
+        // Same authority lock order as activation and resend: account rows in ascending id order.
+        await LockUsersAsync(candidates, ct);
+
+        var invitations = await db.Set<ShopInvitation>()
+            .Where(i => i.PendingUserId != null && candidates.Contains(i.PendingUserId.Value))
+            .ToListAsync(ct);
+
+        foreach (var invitation in invitations)
+        {
+            invitation.ClearPendingUser();
+        }
+
+        var usersToDelete = await db.Users
+            .Where(u => candidates.Contains(u.Id) && u.PendingInvitationEmail != null && !u.IsLoginEnabled)
+            .ToListAsync(ct);
+
+        db.Users.RemoveRange(usersToDelete);
+        return usersToDelete.Count;
+    }
 
     public Task<ShopInvitation?> PeekInvitationAsync(Guid invitationId, CancellationToken ct) =>
         db.Set<ShopInvitation>().AsNoTracking().FirstOrDefaultAsync(x => x.Id == invitationId, ct);

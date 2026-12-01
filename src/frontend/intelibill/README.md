@@ -75,4 +75,8 @@ bun run build && bun run audit:ui:release
 
 The shop switcher lists each shop’s name, city and stable reference. Owners see whether the latest registration has reached Licensing.
 
+## Shop invitation onboarding
+
+Opening an invitation link at `/invitations/accept` strips the single-use token from the URL fragment into same-tab `sessionStorage` and checks `POST /api/invitations/{id}/onboarding/context`. New recipients see **Set password and join shop** (`InvitationSetPasswordFormComponent`), complete onboarding via `POST /api/invitations/{id}/onboarding/complete`, and land directly in the inviting shop; existing accounts sign in and accept via `POST /api/invitations/{id}/accept` with explicit account-switching prompts when another account is signed in. Screens fall back to the verified email wherever a member has not yet added a name in Profile & security.
+
 Receiving history identifies a lot by its receipt and batch. Till printouts lead with the recorded cashier, till name and business date. Expand the technical references on these screens to correlate a transaction with its stored evidence. A shop owner can request reopening from subscription status and receive a reference for the provider review.

@@ -25,7 +25,13 @@
           </div>
           <p class="ib-auth-kicker">{{ 'users.teamAccess' | transloco }}</p>
           <h1 id="accept-invitation-title">
-            {{ (accepted() ? 'users.invitationAccepted' : 'users.acceptInvitationTitle') | transloco }}
+            @if (accepted()) {
+              {{ 'users.invitationAccepted' | transloco }}
+            } @else if (onboardingAction() === 'SetPassword' && !auth.session()) {
+              {{ 'users.invitationSetPasswordTitle' | transloco }}
+            } @else {
+              {{ 'users.acceptInvitationTitle' | transloco }}
+            }
           </h1>
         </header>
 
@@ -45,16 +51,48 @@
               <span>{{ 'users.invitationContinue' | transloco }}</span>
               <svg lucideArrowRight [size]="16" />
             </button>
+          } @else if (checking()) {
+            <p class="ib-auth-hint" role="status">{{ 'users.invitationChecking' | transloco }}</p>
           } @else {
-            @if (!auth.session()) {
-              <p class="ib-auth-hint">{{ 'users.invitationSignInFirst' | transloco }}</p>
-              <a routerLink="/login" ibButton variant="primary" size="lg" class="w-full">
-                {{ 'auth.loginCta' | transloco }}
-              </a>
-            } @else {
-              <p class="ib-auth-hint">{{ 'users.acceptInvitationDescription' | transloco }}</p>
+            @if (ready() && onboardingAction() === 'SetPassword') {
+              @if (!auth.session()) {
+                <p class="ib-auth-hint">{{ 'users.invitationSetPasswordDescription' | transloco }}</p>
+                <app-invitation-set-password-form
+                  [busy]="busy()"
+                  (submitted)="onSetPassword($event)"
+                />
+              } @else {
+                <p class="ib-auth-hint">{{ 'users.invitationSwitchAccountHint' | transloco }}</p>
+                <button
+                  ibButton
+                  variant="primary"
+                  size="lg"
+                  type="button"
+                  class="w-full"
+                  (click)="onSwitchAccountForSetPassword()"
+                >
+                  {{ 'users.invitationSwitchToSetPassword' | transloco }}
+                </button>
+              }
+            } @else if (ready() && onboardingAction() === 'SignIn') {
+              @if (!auth.session()) {
+                <p class="ib-auth-hint">
+                  {{
+                    (requiresSignInNotice()
+                      ? 'users.invitationRequiresSignIn'
+                      : 'users.invitationSignInFirst') | transloco
+                  }}
+                </p>
+                <a routerLink="/login" ibButton variant="primary" size="lg" class="w-full">
+                  {{ 'auth.loginCta' | transloco }}
+                </a>
+              } @else {
+                @if (requiresSignInNotice()) {
+                  <p class="ib-auth-hint">{{ 'users.invitationRequiresSignIn' | transloco }}</p>
+                } @else {
+                  <p class="ib-auth-hint">{{ 'users.acceptInvitationDescription' | transloco }}</p>
+                }
 
-              @if (ready()) {
                 <button
                   ibButton
                   variant="primary"
@@ -68,6 +106,19 @@
                   <svg lucideShieldCheck [size]="16" />
                   <span>{{ 'users.acceptInvitation' | transloco }}</span>
                 </button>
+
+                @if (wrongAccount()) {
+                  <button
+                    ibButton
+                    variant="secondary"
+                    type="button"
+                    class="w-full"
+                    [disabled]="busy()"
+                    (click)="onSwitchAccountForSignIn()"
+                  >
+                    {{ 'identity.switchAccount' | transloco }}
+                  </button>
+                }
               }
             }
 
@@ -88,7 +139,13 @@
       </div>
       <div class="ib-auth-visual__copy">
         <p class="ib-auth-visual__eyebrow">{{ 'users.teamAccess' | transloco }}</p>
-        <p class="ib-auth-visual__title">{{ 'users.acceptInvitationTitle' | transloco }}</p>
+        <p class="ib-auth-visual__title">
+          {{
+            (onboardingAction() === 'SetPassword' && !auth.session()
+              ? 'users.invitationSetPasswordTitle'
+              : 'users.acceptInvitationTitle') | transloco
+          }}
+        </p>
       </div>
       <p class="ib-auth-visual__meta">{{ 'shell.enterpriseSuite' | transloco }}</p>
     </aside>

@@ -435,7 +435,7 @@
     "statusRemoved": "Removed",
     "inviteMember": "Invite Member",
     "inviteMemberDescription": "Invite someone to {{shop}}. They accept from their own account.",
-    "inviteMemberNoCredentials": "You choose the address and the role. They choose their own password, and this shop never gains control of their sign-in details.",
+    "inviteMemberNoCredentials": "You choose the email and role. New recipients will set their first password from the link; existing accounts will sign in to accept. This shop never gains control of their sign-in details.",
     "sendInvitation": "Send Invitation",
     "editMembership": "Edit Membership",
     "editMembershipDescription": "Change the role and membership status of {{name}} in {{shop}}.",
@@ -458,7 +458,15 @@
     "invitationShopFull": "This shop has no free member seat right now. Your invitation is still valid: ask the shop owner to free a seat, then accept again.",
     "invitationNotFound": "This invitation is no longer available.",
     "invitationLinkInvalid": "This invitation link is incomplete. Open the link from the invitation email again.",
-    "invitationUnavailable": "This invitation cannot be accepted right now. Please try again later."
+    "invitationUnavailable": "This invitation cannot be accepted right now. Please try again later.",
+    "invitationChecking": "Checking your invitation...",
+    "invitationSetPasswordTitle": "Set password and join shop",
+    "invitationSetPasswordDescription": "Choose a password for your new account. You can add your name anytime in Profile & security.",
+    "invitationSetPasswordCta": "Set password and join shop",
+    "invitationPasswordInvalid": "Enter a password of at least 8 characters and confirm that both fields match.",
+    "invitationRequiresSignIn": "An account already exists for this email address. Sign in to accept this invitation.",
+    "invitationSwitchAccountHint": "You are currently signed in to another account. Switch accounts to continue with this invitation.",
+    "invitationSwitchToSetPassword": "Sign out and set password"
   },
   "suppliers": {
     "supplierDirectory": "Supplier Directory",

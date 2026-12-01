@@ -147,14 +147,21 @@ public sealed class AcceptShopInvitationCommandHandler(
         return membership;
     }
 
-    private static MembershipDto ToDto(User actor, ShopMembership membership) =>
-        new(
+    private static MembershipDto ToDto(User actor, ShopMembership membership)
+    {
+        var fullName = $"{actor.FirstName} {actor.LastName}".Trim();
+        var displayName = string.IsNullOrWhiteSpace(fullName)
+            ? actor.Email ?? actor.PhoneNumber ?? string.Empty
+            : fullName;
+
+        return new(
             membership.UserId,
             membership.ShopId,
-            $"{actor.FirstName} {actor.LastName}".Trim(),
+            displayName,
             MembershipAuthority.ToRoleLabel(membership.Role),
             membership.Status.ToString(),
             membership.AuthorityVersion);
+    }
 
     private async Task<bool> IsLiveAsync(AcceptShopInvitationCommand command, CancellationToken ct) =>
         command.Session is { } session && session.UserId == command.ActorUserId

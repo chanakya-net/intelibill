@@ -90,15 +90,17 @@ function sendWithRefresh(
   path: string,
   scopeMoved: () => boolean,
 ): Observable<HttpEvent<unknown>> {
+  const onboardingAction = invitationOnboardingAction(request.method, path);
   const sessionAtRequest = auth.session();
-  const accessToken = auth.getAccessToken();
+  const accessToken = onboardingAction ? '' : auth.getAccessToken();
   const authorized = request.clone({
     setHeaders: accessToken ? { ...workerBypass, Authorization: `Bearer ${accessToken}` } : workerBypass,
   });
 
   return next(authorized).pipe(catchError((error: unknown) => {
     if (!(error instanceof HttpErrorResponse) || error.status !== 401 || scopeMoved() ||
-        request.context.get(REFRESH_ATTEMPTED) || isRefreshExcludedEndpointRequest(path) || !auth.hasRefreshToken()) {
+        onboardingAction !== null || request.context.get(REFRESH_ATTEMPTED) ||
+        isRefreshExcludedEndpointRequest(path) || !auth.hasRefreshToken()) {
       return throwError(() => error);
     }
 
@@ -177,7 +179,28 @@ function canonicalPath(url: string): string {
 }
 
 function isSessionInstalling(method: string, path: string): boolean {
-  return method === 'POST' && SESSION_INSTALLING_ENDPOINTS.some((endpoint) => canonicalPath(endpoint) === path);
+  if (method !== 'POST') {
+    return false;
+  }
+  return (
+    SESSION_INSTALLING_ENDPOINTS.some((endpoint) => canonicalPath(endpoint) === path) ||
+    invitationOnboardingAction(method, path) === 'complete'
+  );
+}
+
+function invitationOnboardingAction(method: string, path: string): 'context' | 'complete' | null {
+  if (method !== 'POST') {
+    return null;
+  }
+  const prefix = `${canonicalPath(API_BASE_URL)}/invitations/`;
+  if (!path.startsWith(prefix)) {
+    return null;
+  }
+  const parts = path.slice(prefix.length).split('/');
+  if (parts.length !== 3 || !parts[0] || parts[1] !== 'onboarding') {
+    return null;
+  }
+  return parts[2] === 'context' || parts[2] === 'complete' ? parts[2] : null;
 }
 
 function isTradingAuthorityRead(method: string, path: string, shopId: string): boolean {

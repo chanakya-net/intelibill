@@ -345,7 +345,12 @@ export class UsersPageComponent {
     this.editingUser.set(null);
   }
 
-  userInitials(firstName: string, lastName: string): string {
+  userDisplayName(user: ShopUser): string {
+    const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim();
+    return fullName || user.email?.trim() || user.phoneNumber?.trim() || '';
+  }
+
+  userInitials(firstName: string, lastName: string, fallback?: string | null): string {
     const f = (firstName ?? '').trim();
     const l = (lastName ?? '').trim();
     if (f && l) {
@@ -354,12 +359,16 @@ export class UsersPageComponent {
     if (f) {
       return f.substring(0, 2).toUpperCase();
     }
+    const label = (fallback ?? '').trim();
+    if (label) {
+      return label.substring(0, 2).toUpperCase();
+    }
     return '?';
   }
 
-  userAvatarColor(firstName: string, lastName: string): string {
+  userAvatarColor(firstName: string, lastName: string, fallback?: string | null): string {
     const colors = ['#c2410c', '#0369a1', '#047857', '#6d28d9', '#be123c', '#b45309', '#0f766e', '#1d4ed8'];
-    const name = `${firstName}${lastName}`;
+    const name = `${firstName}${lastName}`.trim() || (fallback ?? '').trim();
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -464,7 +473,7 @@ export class UsersPageComponent {
 
   private sortKeyFor(user: ShopUser, column: UserSortColumn): string {
     if (column === 'firstName') {
-      return `${user.firstName} ${user.lastName}`.trim();
+      return this.userDisplayName(user);
     }
     return String(user[column] ?? '');
   }

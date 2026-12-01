@@ -27,7 +27,7 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         var baseUrl = configuration["App:BaseUrl"]?.TrimEnd('/') ?? throw new InvalidOperationException("App:BaseUrl is required.");
         var link = $"{baseUrl}/invitations/accept#invitationId={invitationId}&token={Uri.EscapeDataString(token)}&purpose=shop-invitation";
         var subject = $"You are invited to {shopName} on Intelibill";
-        var body = $"{subject}\n\n{link}\n\nYou have been invited as {role}. Sign in to the Intelibill account that uses this email address, then open the single-use link above; it expires at {expiresAt:O}.\nAccepting adds this shop to your account. It does not give the shop control of your sign-in details.\nIf you did not expect this, ignore this email.";
+        var body = $"{subject}\n\n{link}\n\nYou have been invited as {role}. Open the single-use link above to set a first password for this email address, or sign in with your existing Intelibill account; it expires at {expiresAt:O}.\nAccepting adds this shop to your account. It does not give the shop control of your sign-in details.\nIf you did not expect this, ignore this email.";
         QueueInvitation(invitationId, destination, subject, body, expiresAt);
     }
 

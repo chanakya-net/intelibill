@@ -65,7 +65,7 @@
                 <option value="">{{ 'tills.choose' | transloco }}</option>
                 @for (member of members(); track member.userId) {
                   <option [value]="member.userId">
-                    {{ member.firstName }} {{ member.lastName }}
+                    {{ (member.firstName + ' ' + member.lastName).trim() || member.email || '' }}
                   </option>
                 }
               </select>

@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 
 import { catchError, map, Observable, of, switchMap, tap } from 'rxjs';
 
-import { AUTH_ENDPOINTS } from './auth.constants';
+import { AUTH_ENDPOINTS, MEMBERSHIP_ENDPOINTS } from './auth.constants';
 import {
   AccessScopeResult,
   AuthResult,
@@ -117,6 +117,22 @@ export class AuthSessionService {
   confirmEmailEnrollment(payload: ConfirmEmailEnrollmentRequest): Observable<AuthSession> {
     return this.http
       .post<AuthResult>(AUTH_ENDPOINTS.confirmEmailEnrollment, payload)
+      .pipe(
+        map((result) => this.toSession(result, false)),
+        tap((session) => this.setSession(session)),
+      );
+  }
+
+  completeInvitationOnboarding(
+    invitationId: string,
+    token: string,
+    password: string,
+  ): Observable<AuthSession> {
+    return this.http
+      .post<AuthResult>(MEMBERSHIP_ENDPOINTS.completeInvitationOnboarding(invitationId), {
+        token,
+        password,
+      })
       .pipe(
         map((result) => this.toSession(result, false)),
         tap((session) => this.setSession(session)),

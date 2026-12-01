@@ -17,6 +17,12 @@ public sealed class User : BaseEntity
     ];
 
     public string? Email { get; private set; }
+    /// <summary>
+    /// Normalized invitation destination held by a disabled placeholder account until the
+    /// recipient sets their first password. Kept distinct from <see cref="Email"/> so ordinary
+    /// signup and verified email change remain free to claim the sign-in namespace first.
+    /// </summary>
+    public string? PendingInvitationEmail { get; private set; }
     public string? PhoneNumber { get; private set; }
     public string? PasswordHash { get; private set; }
     public string FirstName { get; private set; } = string.Empty;
@@ -40,6 +46,8 @@ public sealed class User : BaseEntity
     public DateTimeOffset? PhoneVerifiedAt { get; private set; }
 
     public bool IsLoginEnabled { get; private set; } = true;
+
+    public bool IsPendingInvitation => PendingInvitationEmail is not null;
 
     private readonly List<ShopMembership> _shopMemberships = [];
     public IReadOnlyList<ShopMembership> ShopMemberships => _shopMemberships.AsReadOnly();
@@ -77,8 +85,58 @@ public sealed class User : BaseEntity
         return user;
     }
 
+    /// <summary>
+    /// Provisions a disabled, credential-free placeholder for an invited email address that has no
+    /// account yet. Emits no registration event until <see cref="ActivateFromInvitation"/> runs.
+    /// </summary>
+    public static User CreatePendingForInvitation(string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        return new User
+        {
+            PendingInvitationEmail = email.Trim().ToLowerInvariant(),
+            Email = null,
+            IsEmailVerified = false,
+            PhoneNumber = null,
+            IsPhoneVerified = false,
+            PasswordHash = null,
+            FirstName = string.Empty,
+            LastName = string.Empty,
+            IsLoginEnabled = false,
+            RequiresOperatorRecovery = false,
+        };
+    }
+
+    /// <summary>
+    /// Explicit transition from an invite placeholder to a live verified email-and-password account.
+    /// </summary>
+    public void ActivateFromInvitation(string email, string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+
+        var normalized = email.Trim().ToLowerInvariant();
+        if (!IsPendingInvitation
+            || IsLoginEnabled
+            || Email is not null
+            || PasswordHash is not null
+            || !string.Equals(PendingInvitationEmail, normalized, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Only a matching pending invitation user can be activated.");
+        }
+
+        Email = normalized;
+        PendingInvitationEmail = null;
+        IsEmailVerified = true;
+        PasswordHash = passwordHash;
+        IsLoginEnabled = true;
+        SecurityVersion++;
+        AddDomainEvent(new UserRegisteredEvent(Id, Email));
+    }
+
     public void VerifyEmail(string email)
     {
+        EnsureNotPendingInvitation();
         Email = email.Trim().ToLowerInvariant();
         IsEmailVerified = true;
         SecurityVersion++;
@@ -89,6 +147,7 @@ public sealed class User : BaseEntity
     /// </summary>
     public void VerifyPhone(string phoneNumber, DateTimeOffset verifiedAt)
     {
+        EnsureNotPendingInvitation();
         PhoneNumber = phoneNumber.Trim();
         IsPhoneVerified = true;
         PhoneVerifiedAt = verifiedAt;
@@ -113,6 +172,7 @@ public sealed class User : BaseEntity
     /// <summary>Every new membership is added through here, so it also records business history.</summary>
     public void AddShopMembership(ShopMembership membership)
     {
+        EnsureNotPendingInvitation();
         RequiresOperatorRecovery = true;
         membership.AttachUser(this);
         _shopMemberships.Add(membership);
@@ -120,18 +180,21 @@ public sealed class User : BaseEntity
 
     public void UpdatePassword(string passwordHash)
     {
+        EnsureNotPendingInvitation();
         PasswordHash = passwordHash;
         SecurityVersion++;
     }
 
     public void SetLoginEnabled(bool isLoginEnabled)
     {
+        EnsureNotPendingInvitation();
         if (IsLoginEnabled != isLoginEnabled) SecurityVersion++;
         IsLoginEnabled = isLoginEnabled;
     }
 
     public void UpdateProfile(string email, string? phoneNumber, string firstName, string lastName, string? language)
     {
+        EnsureNotPendingInvitation();
         // A verified number is a credential, and editing a profile is not proof of holding it.
         // Changing one goes through the phone-change flow, which proves the new number first.
         if (!IsPhoneVerified)
@@ -139,6 +202,12 @@ public sealed class User : BaseEntity
         FirstName = firstName.Trim();
         LastName = lastName.Trim();
         SetLanguage(language);
+    }
+
+    private void EnsureNotPendingInvitation()
+    {
+        if (IsPendingInvitation)
+            throw new InvalidOperationException("A pending invitation placeholder must be activated first.");
     }
 
     public void SetLanguage(string? language)

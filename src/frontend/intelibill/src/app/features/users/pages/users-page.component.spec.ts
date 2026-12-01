@@ -408,4 +408,25 @@ describe('UsersPageComponent', () => {
     expect(component.activeMemberCount()).toBe(2);
     expect(component.summaryCards().map((card) => card.value)).toEqual([3, 1, 1, 2]);
   });
+
+  it('falls back to verified email for display name and initials when a member has no name yet', () => {
+    const namelessMember: ShopUser = {
+      userId: 'u-nameless',
+      firstName: '',
+      lastName: '',
+      email: 'new.staff@test.com',
+      phoneNumber: null,
+      role: 'Staff',
+      status: 'Active',
+      membershipVersion: 0,
+      shopIds: ['shop-1'],
+    };
+    shopUsersSignal.set([namelessMember]);
+
+    const fixture = TestBed.createComponent(UsersPageComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.userDisplayName(namelessMember)).toBe('new.staff@test.com');
+    expect(component.userInitials(namelessMember.firstName, namelessMember.lastName, namelessMember.email)).toBe('NE');
+  });
 });

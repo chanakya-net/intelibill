@@ -107,7 +107,7 @@ public sealed class UpdateShopMembershipCommandHandler(
         return new MembershipDto(
             target.UserId,
             target.ShopId,
-            DisplayName(target.User?.FirstName, target.User?.LastName),
+            DisplayName(target.User?.FirstName, target.User?.LastName, target.User?.Email, target.User?.PhoneNumber),
             MembershipAuthority.ToRoleLabel(target.Role),
             target.Status.ToString(),
             target.AuthorityVersion)
@@ -126,6 +126,11 @@ public sealed class UpdateShopMembershipCommandHandler(
             ? MemberSeatPolicy.AdmissionDenial(lease, await authority.CountActiveMembersAsync(shopId, ct), discloseUsage: true)
             : null;
 
-    private static string DisplayName(string? firstName, string? lastName) =>
-        $"{firstName} {lastName}".Trim();
+    private static string DisplayName(string? firstName, string? lastName, string? email, string? phoneNumber)
+    {
+        var fullName = $"{firstName} {lastName}".Trim();
+        return string.IsNullOrWhiteSpace(fullName)
+            ? email ?? phoneNumber ?? string.Empty
+            : fullName;
+    }
 }

@@ -72,6 +72,12 @@ The status and sample share the candidate evaluation. A service can support setu
 
 See [Guided merchant onboarding rollout](../../../../docs/guided-merchant-onboarding-rollout.md) for the endpoints and release order.
 
+## Shop Invitation Onboarding
+
+When an owner invites an email that does not match an existing `users.email`, `InviteShopMemberCommandHandler` (when `InvitationOnboarding:Enabled` is true) acquires the shared cross-replica identity advisory lock (`7463218941`) before taking account and shop locks, creates or reuses a disabled, credential-free placeholder in `users` (`pending_invitation_email`, unique filtered index, guarded by `ck_users_pending_invitation_state`), binds `shop_invitations.pending_user_id`, and commits the invitation and outbox row together. The sign-in `email` namespace remains open for ordinary signup and verified email change; if either claims the address first, onboarding falls back to `SignIn` (`Users.InvitationRequiresSignIn`) without touching the winning account.
+
+Two public, fail-closed rate-limited `POST` endpoints under `/api/invitations/{invitationId}/onboarding` (`context` and `complete`) accept the single-use token in the request body and return non-cacheable responses (`Cache-Control: no-store`, `Pragma: no-cache`) with a generic `Users.InvitationOnboardingUnavailable` error for invalid, expired, withdrawn, used, or authority-revoked proofs. `CompleteInvitationOnboardingCommandHandler` serializes on the shared identity lock, enters transaction-local tenant scope only after proof validation, enforces the shop licence fence and `users` → `shop` → `invitation` → `membership` lock order, rechecks inviter authority, expiry, email ownership, pending placeholder binding, and member seat capacity, and in one transaction activates the user (`User.ActivateFromInvitation`), adds the shop membership, consumes the invitation, and issues a session via `IAuthSessionService.IssueForProvedAccountAsync` with `preferredShopId = invitation.ShopId`. `PendingInvitationUserCleanupWorker` retires abandoned placeholder rows once 30 days have passed since their last linked invitation stopped being pending, clearing `pending_user_id` while preserving invitation audit history.
+
 ## Refresh Credentials
 
 A refresh credential renews one device session (`AuthSession`) and is single-use.

@@ -49,5 +49,15 @@ public static partial class Errors
             Error.Failure(
                 "Users.InvitationDeliveryUnavailable",
                 "Email delivery is temporarily unavailable, so invitations cannot be sent.");
+
+        public static Error InvitationOnboardingUnavailable =>
+            Error.Validation(
+                "Users.InvitationOnboardingUnavailable",
+                "This invitation is no longer available.");
+
+        public static Error InvitationRequiresSignIn =>
+            Error.Conflict(
+                "Users.InvitationRequiresSignIn",
+                "An account already exists for this email address. Sign in to accept this invitation.");
     }
 }

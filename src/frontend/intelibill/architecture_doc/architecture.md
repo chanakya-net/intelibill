@@ -49,9 +49,10 @@ Outside `src/app`: `src/server.ts` (static file server and `/api` + `/hubs` prox
 1. Public routes: `/login`, `/register/*`, `/auth/verify-email`, `/invitations/accept`
 2. Shell and all app routes protected by `authGuard`
 3. On bootstrap, `APP_INITIALIZER` restores auth session from storage
-4. `authInterceptor` attaches bearer token; on 401 attempts one silent refresh (loop prevention included)
+4. `authInterceptor` attaches bearer token; on 401 attempts one silent refresh (loop prevention included). Public invitation onboarding endpoints (`POST /api/invitations/{id}/onboarding/context` and `/complete`) omit the Bearer header and skip 401 refresh; `/complete` is classified as session-installing so the returned session passes through the standard `ShopContextService` transition.
 5. Failed refresh clears session and redirects to `/login`
 6. Default authenticated route redirects to `/users`
+7. `AcceptInvitationPageComponent` observes `ActivatedRoute.fragment` with a monotonic generation guard to handle fresh links on an already-mounted route and discard stale responses, rendering `InvitationSetPasswordFormComponent` for `SetPassword` invites and retaining same-tab `sessionStorage` state across login or explicit account switches.
 
 ## State Architecture
 

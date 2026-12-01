@@ -237,7 +237,7 @@ export class ShellComponent {
     }
     const first = user.firstName?.trim().charAt(0).toUpperCase() ?? '';
     const last = user.lastName?.trim().charAt(0).toUpperCase() ?? '';
-    return `${first}${last}`.trim() || 'U';
+    return `${first}${last}`.trim() || user.email?.trim().charAt(0).toUpperCase() || 'U';
   });
 
   readonly profileDisplayName = computed(() => {

@@ -187,7 +187,7 @@ public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = nu
                 .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
 
             // Tests inspect encrypted durable mail; never connect to real SMTP.
-            foreach (var descriptor in services.Where(x => x.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker").ToArray())
+            foreach (var descriptor in services.Where(x => x.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "PendingInvitationUserCleanupWorker").ToArray())
                 services.Remove(descriptor);
             services.RemoveAll<Intelibill.Application.Common.Interfaces.IEmailService>();
             services.AddSingleton<Intelibill.Application.Common.Interfaces.IEmailService, TestEmailService>();

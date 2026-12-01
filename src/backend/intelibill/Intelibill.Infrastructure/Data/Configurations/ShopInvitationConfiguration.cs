@@ -27,6 +27,16 @@ internal sealed class ShopInvitationConfiguration : IEntityTypeConfiguration<Sho
             .HasFilter("accepted_at IS NULL AND revoked_at IS NULL")
             .IsUnique();
 
+        builder.Property(x => x.PendingUserId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.PendingUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(x => x.PendingUserId)
+            .HasFilter("pending_user_id IS NOT NULL");
+
         builder.HasIndex(x => new { x.ShopId, x.CreatedAt });
     }
 }

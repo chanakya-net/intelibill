@@ -120,6 +120,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PhoneAuthOptions>, PhoneAuthOptionsValidator>();
 
+        services.AddOptions<InvitationOnboardingOptions>()
+            .Bind(configuration.GetSection(InvitationOnboardingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddOptions<ProductLookupOptions>()
             .Bind(configuration.GetSection(ProductLookupOptions.SectionName));
 
@@ -236,7 +241,9 @@ public static class DependencyInjection
         services.AddScoped<IEmailOwnershipService, Intelibill.Application.Features.Auth.Services.EmailOwnershipService>();
         services.AddScoped<IdentityMailOutbox>();
         services.AddScoped<IIdentityMailOutbox>(sp => sp.GetRequiredService<IdentityMailOutbox>());
+        services.AddScoped<IInvitationOnboardingPolicy, InvitationOnboardingPolicy>();
         services.AddHostedService<IdentityMailWorker>();
+        services.AddHostedService<PendingInvitationUserCleanupWorker>();
         services.AddSingleton<IPhoneAuthPolicy, PhoneAuthPolicy>();
         services.AddSingleton<IPhoneCodeHasher, PhoneCodeHasher>();
         services.AddScoped<IPhoneOwnershipService, Intelibill.Application.Features.Auth.Services.PhoneOwnershipService>();

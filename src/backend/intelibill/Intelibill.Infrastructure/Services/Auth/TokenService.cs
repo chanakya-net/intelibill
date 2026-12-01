@@ -34,8 +34,25 @@ internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner sign
             throw new UnauthorizedAccessException("This account requires verified sign-in ownership.");
         if (db is not null && db.Entry(user).State != EntityState.Added)
         {
-            var snapshot = db.Entry(user).Property(x => x.SecurityVersion).OriginalValue;
-            if (!await db.Users.AsNoTracking().AnyAsync(x => x.Id == user.Id && x.SecurityVersion == snapshot && x.IsLoginEnabled, cancellationToken))
+            var entry = db.Entry(user);
+            var snapshot = entry.Property(x => x.SecurityVersion).OriginalValue;
+            var activatingPendingInvitation = entry.Property(x => x.PendingInvitationEmail).OriginalValue is not null
+                && user.PendingInvitationEmail is null
+                && !entry.Property(x => x.IsLoginEnabled).OriginalValue
+                && user.IsLoginEnabled;
+
+            var matchesDatabase = activatingPendingInvitation
+                ? await db.Users.AsNoTracking().AnyAsync(
+                    x => x.Id == user.Id
+                        && x.SecurityVersion == snapshot
+                        && x.PendingInvitationEmail != null
+                        && !x.IsLoginEnabled,
+                    cancellationToken)
+                : await db.Users.AsNoTracking().AnyAsync(
+                    x => x.Id == user.Id && x.SecurityVersion == snapshot && x.IsLoginEnabled,
+                    cancellationToken);
+
+            if (!matchesDatabase)
                 throw new UnauthorizedAccessException("Credentials changed. Authenticate again.");
         }
         var issuedAt = timeProvider.GetUtcNow();

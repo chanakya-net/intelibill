@@ -47,6 +47,10 @@ export const MEMBERSHIP_ENDPOINTS = {
   invitation: (shopId: string, invitationId: string) =>
     `${API_BASE_URL}/shops/${shopId}/invitations/${invitationId}`,
   acceptInvitation: (invitationId: string) => `${API_BASE_URL}/invitations/${invitationId}/accept`,
+  invitationOnboardingContext: (invitationId: string) =>
+    `${API_BASE_URL}/invitations/${invitationId}/onboarding/context`,
+  completeInvitationOnboarding: (invitationId: string) =>
+    `${API_BASE_URL}/invitations/${invitationId}/onboarding/complete`,
 } as const;
 
 export const SESSION_ENDPOINTS = {
