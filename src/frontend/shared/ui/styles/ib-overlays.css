@@ -131,6 +131,27 @@
     font-weight: 600;
   }
 
+  .ib-select-panel {
+    min-width: max(5.5rem, var(--brn-select-trigger-width, 0px));
+  }
+
+  .ib-select-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .ib-select-item {
+    justify-content: space-between;
+    gap: 0.5rem;
+    user-select: none;
+  }
+
+  .ib-select-item__check {
+    color: var(--ib-primary-ink);
+    flex-shrink: 0;
+  }
+
   .cdk-overlay-pane[data-state='closed'] *,
   .cdk-overlay-backdrop[data-state='closed'] {
     animation: none !important;

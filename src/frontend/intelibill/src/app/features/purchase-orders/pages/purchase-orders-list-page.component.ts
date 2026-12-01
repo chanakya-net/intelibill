@@ -323,10 +323,12 @@ export class PurchaseOrdersListPageComponent implements OnInit {
     this.facade.deleteDraft(purchaseOrderId);
   }
 
-  protected closeBuilder(): void {
+  protected closeBuilder(shouldRefresh = false): void {
     this.showBuilderOverlay.set(false);
     this.editingPoId.set(null);
-    this.facade.loadOrders(this.facade.filters());
+    if (shouldRefresh) {
+      this.facade.loadOrders(this.facade.filters());
+    }
   }
 
   protected receivedProgress(receivedQuantity: number, expectedQuantity: number): string {

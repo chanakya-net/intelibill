@@ -1,5 +1,5 @@
 <section class="ib-overlay po-builder-overlay" aria-modal="true" role="dialog">
-  <div class="ib-overlay__backdrop" (click)="closeRequested.emit()"></div>
+  <div class="ib-overlay__backdrop" (click)="requestClose()"></div>
 
   <div class="ib-overlay__card po-builder__card">
     <header class="ib-overlay__header">
@@ -19,7 +19,7 @@
         type="button"
         class="ib-overlay__close"
         [attr.aria-label]="'common.close' | transloco"
-        (click)="closeRequested.emit()"
+        (click)="requestClose()"
       >
         <svg lucideX [size]="18" />
       </button>

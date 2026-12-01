@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +10,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
   IbButtonDirective,
@@ -18,14 +19,12 @@ import {
   IbPageHeaderComponent,
   IbShortcutRegistryService,
   IbTagComponent,
-  type IbTagTone,
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideAlertCircle,
-  LucideArrowUpRight,
-  LucideBan,
   LucideCheck,
+  LucideChevronDown,
   LucideChevronLeft,
   LucideChevronRight,
   LucideFileText,
@@ -33,7 +32,8 @@ import {
   LucideSearch,
   LucideUndo2,
 } from '@lucide/angular';
-import { firstValueFrom } from 'rxjs';
+import { BrnCollapsible, BrnCollapsibleContent } from '@spartan-ng/brain/collapsible';
+import { firstValueFrom, map } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -46,18 +46,24 @@ import type {
   VoidCreditNoteRequest,
 } from '../../services/sale.models';
 import { SaleService } from '../../services/sale.service';
-
-type CreditNoteStatusOption = {
-  readonly label: string;
-  readonly value: CreditNoteListStatusFilter;
-};
+import { CreditNoteDetailPanelComponent } from './credit-note-detail-panel.component';
+import {
+  CREDIT_NOTE_PAGE_SIZE_OPTIONS,
+  CREDIT_NOTE_STATUS_OPTIONS,
+  creditNoteStatusKey,
+  creditNoteStatusTone,
+  formatCreditNoteCurrency,
+  formatCreditNoteDateTime,
+} from './credit-notes.util';
 
 @Component({
   selector: 'app-credit-notes-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
+    BrnCollapsible,
+    BrnCollapsibleContent,
+    CreditNoteDetailPanelComponent,
     FormsModule,
     IbButtonDirective,
     IbDialogComponent,
@@ -65,9 +71,8 @@ type CreditNoteStatusOption = {
     IbPageHeaderComponent,
     IbTagComponent,
     LucideAlertCircle,
-    LucideArrowUpRight,
-    LucideBan,
     LucideCheck,
+    LucideChevronDown,
     LucideChevronLeft,
     LucideChevronRight,
     LucideFileText,
@@ -83,11 +88,13 @@ type CreditNoteStatusOption = {
 export class CreditNotesPageComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly saleService = inject(SaleService);
+  private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly shortcuts = inject(IbShortcutRegistryService, { optional: true });
   private readonly transloco = inject(TranslocoService, { optional: true });
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private detailRequestId = 0;
 
   readonly notes = signal<CreditNoteListItemDto[]>([]);
   readonly totalCount = signal(0);
@@ -97,6 +104,7 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   readonly debouncedSearchValue = signal('');
   readonly statusFilter = signal<CreditNoteListStatusFilter>('all');
   readonly verifyCode = signal('');
+  readonly expandedNoteCode = signal<string | null>(null);
   readonly selectedCreditNote = signal<CreditNoteDetailDto | null>(null);
   readonly loadingNotes = signal(false);
   readonly loadingDetail = signal(false);
@@ -108,11 +116,25 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   readonly voidLoading = signal(false);
   readonly voidErrorMessage = signal('');
 
+  readonly isMobileViewport = toSignal(
+    this.breakpointObserver.observe('(max-width: 720px)').pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
+  readonly isSelectedInVisibleList = computed(() => {
+    const code = this.expandedNoteCode();
+    return !!code && this.notes().some((item) => item.code === code);
+  });
+
+  readonly showStandaloneDetail = computed(
+    () =>
+      !this.isSelectedInVisibleList() &&
+      (!!this.selectedCreditNote() || (this.loadingDetail() && !!this.expandedNoteCode())),
+  );
+
   readonly activeShopRole = computed(() => {
     const session = this.authService.session();
-    if (!session) {
-      return '';
-    }
+    if (!session) return '';
     const activeShop =
       session.shops.find((shop) => shop.shopId === session.activeShopId) ??
       session.shops.find((shop) => shop.isDefault);
@@ -123,19 +145,12 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     ['owner', 'manager'].includes(this.activeShopRole().toLowerCase()),
   );
 
-  readonly statusOptions: CreditNoteStatusOption[] = [
-    { label: 'sales.creditNotes.filters.all', value: 'all' },
-    { label: 'sales.creditNotes.filters.active', value: 'Active' },
-    { label: 'sales.creditNotes.filters.fullyRedeemed', value: 'FullyRedeemed' },
-    { label: 'sales.creditNotes.filters.expired', value: 'Expired' },
-    { label: 'sales.creditNotes.filters.voided', value: 'Voided' },
-  ];
-
-  readonly pageSizeOptions = [
-    { label: '10', value: 10 },
-    { label: '20', value: 20 },
-    { label: '50', value: 50 },
-  ];
+  readonly statusOptions = CREDIT_NOTE_STATUS_OPTIONS;
+  readonly pageSizeOptions = CREDIT_NOTE_PAGE_SIZE_OPTIONS;
+  readonly getStatusTone = creditNoteStatusTone;
+  readonly getStatusTranslationKey = creditNoteStatusKey;
+  readonly formatCurrency = formatCreditNoteCurrency;
+  readonly formatDateTime = formatCreditNoteDateTime;
 
   ngOnInit(): void {
     this.registerScreenShortcuts();
@@ -146,42 +161,8 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     this.clearSearchTimer();
   }
 
-  getStatusSeverity(status: CreditNoteStatus): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
-    switch (status) {
-      case 'Active':
-        return 'success';
-      case 'FullyRedeemed':
-        return 'info';
-      case 'Expired':
-        return 'warn';
-      case 'Voided':
-        return 'danger';
-      default:
-        return 'secondary';
-    }
-  }
-
-  getStatusTone(status: CreditNoteStatus): IbTagTone {
-    const sev = this.getStatusSeverity(status);
-    return sev === 'secondary' ? 'neutral' : sev;
-  }
-
-  getStatusTranslationKey(status: CreditNoteStatus): string {
-    return `sales.creditNotes.status.${status}`;
-  }
-
-  formatCurrency(value: number): string {
-    return `₹${value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-
-  formatDateTime(value: string | null | undefined): string {
-    if (!value) {
-      return '--';
-    }
-    return new Date(value).toLocaleString('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+  isNoteExpanded(code: string): boolean {
+    return this.expandedNoteCode() === code;
   }
 
   onSearchChange(value: string): void {
@@ -229,15 +210,29 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
     void this.loadNotes();
   }
 
+  closeDetail(): void {
+    ++this.detailRequestId;
+    this.expandedNoteCode.set(null);
+    this.selectedCreditNote.set(null);
+    this.loadingDetail.set(false);
+    this.detailErrorMessage.set('');
+  }
+
   async onVerifyCode(): Promise<void> {
     const code = this.verifyCode().trim();
     if (!code) {
       return;
     }
+    this.expandedNoteCode.set(code);
     await this.loadCreditNoteDetail(code);
   }
 
   async openCreditNoteFromList(note: CreditNoteListItemDto): Promise<void> {
+    if (this.expandedNoteCode() === note.code) {
+      this.closeDetail();
+      return;
+    }
+    this.expandedNoteCode.set(note.code);
     await this.loadCreditNoteDetail(note.code);
   }
 
@@ -308,9 +303,7 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   }
 
   private registerScreenShortcuts(): void {
-    if (!this.shortcuts) {
-      return;
-    }
+    if (!this.shortcuts) return;
     const group = this.t('shell.shortcutGroups.screen');
     this.shortcuts.registerMany(
       [
@@ -321,9 +314,7 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
           label: this.t('sales.creditNotes.controls.search'),
           group,
           run: () => {
-            const input = this.element.nativeElement.querySelector<HTMLInputElement>(
-              '.credit-note-search-input',
-            );
+            const input = this.element.nativeElement.querySelector<HTMLInputElement>('.credit-note-search-input');
             input?.focus();
             input?.select();
           },
@@ -348,10 +339,8 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
       page: this.pageNumber(),
       pageSize: this.pageSize(),
     };
-
     this.loadingNotes.set(true);
     this.listErrorMessage.set('');
-
     try {
       const response = await firstValueFrom(this.saleService.getCreditNotes(params));
       this.notes.set([...response.items]);
@@ -366,18 +355,22 @@ export class CreditNotesPageComponent implements OnInit, OnDestroy {
   }
 
   private async loadCreditNoteDetail(code: string): Promise<void> {
+    const requestId = ++this.detailRequestId;
     this.loadingDetail.set(true);
     this.detailErrorMessage.set('');
     this.selectedCreditNote.set(null);
-
     try {
       const detail = await firstValueFrom(this.saleService.verifyCreditNote(code));
+      if (requestId !== this.detailRequestId) return;
+      this.expandedNoteCode.set(detail.code);
       this.selectedCreditNote.set(detail);
     } catch {
+      if (requestId !== this.detailRequestId) return;
+      this.expandedNoteCode.set(null);
       this.selectedCreditNote.set(null);
       this.detailErrorMessage.set('sales.creditNotes.errors.verifyFailed');
     } finally {
-      this.loadingDetail.set(false);
+      if (requestId === this.detailRequestId) this.loadingDetail.set(false);
     }
   }
 

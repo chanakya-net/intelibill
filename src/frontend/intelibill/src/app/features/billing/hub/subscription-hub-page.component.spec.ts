@@ -3,20 +3,22 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
+import { stubMemoryStorage } from '../billing.test-utils';
 import { BillingPlansService } from '../plans/billing-plans.service';
 import type { BillingAccount } from '../services/billing-account.models';
 import { BillingAccountService } from '../services/billing-account.service';
-import { BillingRealtime } from '../services/billing-realtime.service';
+import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { ShopSubscriptionCueService } from '../status/shop-subscription-cue.service';
 import type { ShopSubscriptionStatus, SubscriptionTermStatus } from '../status/subscription-status.models';
 import { SubscriptionStatusService } from '../status/subscription-status.service';
-import { ShopTrialService } from '../trial/shop-trial.service';
+import { ShopTrialService, type TrialPreview } from '../trial/shop-trial.service';
 import { SubscriptionHubPageComponent } from './subscription-hub-page.component';
 
 const shopA = '11111111-1111-4111-8111-111111111111';
@@ -66,15 +68,42 @@ const sampleAccount: BillingAccount = {
   createdAt: '2026-12-01T00:00:00Z',
 };
 
+function trialPreviewFixture(overrides: Partial<TrialPreview> = {}): TrialPreview {
+  return {
+    shopId: shopA,
+    policy: {
+      policyId: '55555555-5555-4555-8555-555555555555',
+      policyRevision: 1,
+      termsVersion: '2026-12-01',
+      memberCap: 1,
+      accountTrialCap: 3,
+      developmentFixture: false,
+    },
+    eligible: true,
+    reason: null,
+    prospectiveEnd: '2026-12-15T03:15:55.115983Z',
+    activeMembers: 1,
+    ...overrides,
+  };
+}
+
 describe('SubscriptionHubPageComponent', () => {
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
 
   function renderHub(options: {
     role?: 'Owner' | 'Manager' | 'Staff';
     accounts?: readonly BillingAccount[];
     shopStatus?: ShopSubscriptionStatus;
+    shopStatusProvider?: () => ShopSubscriptionStatus;
+    trialPreviewProvider?: () => TrialPreview;
+    realtime$?: Subject<BillingInvalidation>;
     queryParams?: Record<string, string>;
   } = {}) {
+    stubMemoryStorage();
     const role = options.role ?? 'Owner';
     const session = signal({
       user: { id: 'u1' },
@@ -82,7 +111,10 @@ describe('SubscriptionHubPageComponent', () => {
       shops: [{ shopId: shopA, shopName: 'Sharma Kirana Store', role, isDefault: true, lastUsedAt: null }],
     });
     const listAccounts = vi.fn(() => of(options.accounts ?? []));
-    const shopStatusSpy = vi.fn(() => of(options.shopStatus ?? statusFixture()));
+    const shopStatusSpy = vi.fn(() => of(options.shopStatusProvider ? options.shopStatusProvider() : (options.shopStatus ?? statusFixture())));
+    const previewTrialSpy = vi.fn(() =>
+      options.trialPreviewProvider ? of(options.trialPreviewProvider()) : EMPTY,
+    );
     const syncFromStatus = vi.fn();
 
     TestBed.configureTestingModule({
@@ -107,9 +139,9 @@ describe('SubscriptionHubPageComponent', () => {
         { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
         { provide: AuthService, useValue: { session } },
         { provide: BillingAccountService, useValue: { list: listAccounts } },
-        { provide: BillingRealtime, useValue: { watch: () => EMPTY } },
+        { provide: BillingRealtime, useValue: { watch: () => options.realtime$ ?? EMPTY } },
         { provide: BillingPlansService, useValue: { list: () => of({ items: [], nextCursor: null }) } },
-        { provide: ShopTrialService, useValue: { preview: () => EMPTY } },
+        { provide: ShopTrialService, useValue: { preview: previewTrialSpy } },
         { provide: ShopSubscriptionCueService, useValue: { syncFromStatus } },
         {
           provide: SubscriptionStatusService,
@@ -121,9 +153,19 @@ describe('SubscriptionHubPageComponent', () => {
       ],
     });
 
+    TestBed.inject(ShopContextService).initialize({ userId: 'u1', shopId: shopA });
+
     const fixture = TestBed.createComponent(SubscriptionHubPageComponent);
     fixture.detectChanges();
-    return { fixture, page: fixture.nativeElement as HTMLElement, listAccounts, shopStatusSpy, syncFromStatus };
+    fixture.detectChanges();
+    return {
+      fixture,
+      page: fixture.nativeElement as HTMLElement,
+      listAccounts,
+      shopStatusSpy,
+      previewTrialSpy,
+      syncFromStatus,
+    };
   }
 
   it('starts an owner with no billing account on Step 1 (Billing account)', () => {
@@ -168,5 +210,97 @@ describe('SubscriptionHubPageComponent', () => {
     expect(page.querySelector('[data-testid="subscription-step-tabs"]')).toBeNull();
     expect(page.querySelector('[data-testid="billing-orders-link"]')).toBeNull();
     expect(page.querySelector('[data-testid="what-happens-next"]')).not.toBeNull();
+  });
+
+  it('reloads trial preview and renders trial controls when shop linking completes on Step 3', () => {
+    let linked = false;
+    const realtime$ = new Subject<BillingInvalidation>();
+
+    const { fixture, page, previewTrialSpy } = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      queryParams: { tab: 'plans' },
+      realtime$,
+      shopStatusProvider: () =>
+        statusFixture({
+          state: 'PendingActivation',
+          term: null,
+          accountId: linked ? accountA : null,
+        }),
+      trialPreviewProvider: () =>
+        linked
+          ? trialPreviewFixture()
+          : trialPreviewFixture({ eligible: false, reason: 'AffiliationRequired' }),
+    });
+
+    expect(previewTrialSpy).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('[data-testid="hub-trial-ineligible"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="hub-trial-terms-check"]')).toBeNull();
+    expect(page.querySelector('[data-testid="hub-start-trial-btn"]')).toBeNull();
+
+    linked = true;
+    realtime$.next({ catalogue: false, account: true });
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(previewTrialSpy).toHaveBeenCalledTimes(2);
+    expect(page.querySelector('[data-testid="hub-trial-ineligible"]')).toBeNull();
+    expect(page.querySelector('[data-testid="hub-trial-terms-check"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="hub-start-trial-btn"]')).not.toBeNull();
+  });
+
+  it('waits for async affiliation delivery after Step 2 handoff and loads eligible trial controls once linked', () => {
+    vi.useFakeTimers();
+    let statusCalls = 0;
+
+    const { fixture, page, previewTrialSpy } = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatusProvider: () => {
+        statusCalls += 1;
+        return statusFixture({
+          state: 'PendingActivation',
+          term: null,
+          accountId: statusCalls >= 3 ? accountA : null,
+        });
+      },
+      trialPreviewProvider: () => trialPreviewFixture(),
+    });
+
+    // Starts on Step 2 (unlinked). Simulate Step 2 completing consent acceptance.
+    expect(page.querySelector('[data-testid="hub-tab-permission"]')?.getAttribute('aria-selected')).toBe('true');
+    (fixture.componentInstance as unknown as { onShopLinked(): void }).onShopLinked();
+    fixture.detectChanges();
+
+    // Still awaiting async delivery: should not flash AffiliationRequired or query preview prematurely.
+    expect(page.querySelector('[data-testid="hub-tab-plans"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(previewTrialSpy).not.toHaveBeenCalled();
+    expect(page.querySelector('[data-testid="hub-trial-ineligible"]')).toBeNull();
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(previewTrialSpy).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('[data-testid="hub-trial-terms-check"]')).not.toBeNull();
+    expect(page.querySelector('[data-testid="hub-start-trial-btn"]')).not.toBeNull();
+  });
+
+  it('refreshes trial preview when Check again is clicked on Step 3', () => {
+    const { fixture, page, previewTrialSpy } = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({ state: 'PendingActivation', term: null, accountId: accountA }),
+      trialPreviewProvider: () => trialPreviewFixture(),
+    });
+
+    expect(page.querySelector('[data-testid="hub-tab-plans"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(previewTrialSpy).toHaveBeenCalledTimes(1);
+
+    page.querySelector<HTMLButtonElement>('[data-testid="status-retry"]')?.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(previewTrialSpy).toHaveBeenCalledTimes(2);
   });
 });

@@ -22,6 +22,11 @@ export class DashboardKpiCardsComponent {
       : dashboard.grossTradingProfitChangePercent;
   });
 
+  readonly hasOperatingProfit = computed(() => {
+    const operatingProfit = this.dashboard()?.economics?.operatingProfit;
+    return operatingProfit !== null && operatingProfit !== undefined;
+  });
+
   readonly formattedExpenses = computed(() => this.formatCurrency(this.dashboard()?.netExpense ?? 0));
   readonly formattedSupplierPayables = computed(() => this.formatCurrency(this.dashboard()?.supplierPayables ?? 0));
   readonly formattedStockValue = computed(() => this.formatCurrency(this.dashboard()?.stockValue ?? 0));

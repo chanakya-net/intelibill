@@ -77,7 +77,7 @@ describe('DashboardKpiCardsComponent', () => {
     expect(card?.textContent).toContain('dashboard.kpis.salesRevenue');
   });
 
-  it('prefers shared trading economics over legacy net profit and exposes incomplete operating status', () => {
+  it('prefers shared trading economics over legacy net profit and hides operating profit when unavailable', () => {
     const fixture = TestBed.createComponent(DashboardKpiCardsComponent);
     fixture.componentRef.setInput('dashboard', { ...stubDashboard, netProfit: 999,
       economics: { version: 2, costBasis: 'recorded-sale-cost/1', netSalesExcludingTax: 200, cogs: 100, stockLoss: 0,
@@ -86,10 +86,37 @@ describe('DashboardKpiCardsComponent', () => {
         operatingProfitStatus: 'UnclassifiedExpenses', limitations: ['unclassified-expenses'] } });
     fixture.detectChanges();
     const value = fixture.nativeElement.querySelector('[data-testid="net-profit-value"]').textContent;
-    expect(value).toContain('100'); expect(value).not.toContain('999');
-    const notes = fixture.nativeElement.querySelector('[data-testid="dashboard-economics"]').textContent;
-    expect(notes).toContain('sales.profitLoss.status.UnclassifiedExpenses');
-    expect(notes).toContain('sales.profitLoss.economics.notAvailable');
+    expect(value).toContain('100');
+    expect(value).not.toContain('999');
+    expect(fixture.nativeElement.querySelector('[data-testid="dashboard-economics"]')).toBeNull();
+  });
+
+  it('shows operating profit summary when operatingProfit is available', () => {
+    const fixture = TestBed.createComponent(DashboardKpiCardsComponent);
+    fixture.componentRef.setInput('dashboard', {
+      ...stubDashboard,
+      economics: {
+        version: 2,
+        costBasis: 'recorded-sale-cost/1',
+        netSalesExcludingTax: 200,
+        cogs: 100,
+        stockLoss: 0,
+        returnedGoodsWastageIncludedInCogs: 0,
+        grossTradingProfit: 100,
+        operatingExpenses: 20,
+        operatingProfit: 80,
+        grossMarginPercent: 50,
+        markupPercent: 100,
+        unclassifiedExpenseCount: 0,
+        unclassifiedExpenseAmount: 0,
+        operatingProfitStatus: 'Complete',
+        limitations: [],
+      },
+    });
+    fixture.detectChanges();
+    const notes = fixture.nativeElement.querySelector('[data-testid="dashboard-economics"]')?.textContent;
+    expect(notes).toContain('80.00');
+    expect(notes).toContain('sales.profitLoss.status.Complete');
   });
 
   it('preserves an explicit v2 null comparison instead of showing legacy growth', () => {

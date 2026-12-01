@@ -30,6 +30,8 @@ export { IbPageHeaderComponent } from './kit/ib-page-header.component';
 export { IbPaginationComponent } from './kit/ib-pagination.component';
 export { IbSegmentedControlComponent } from './kit/ib-segmented-control.component';
 export type { IbSegmentedOption } from './kit/ib-segmented-control.component';
+export { IbSelectComponent } from './kit/ib-select.component';
+export type { IbSelectOption } from './kit/ib-select.component';
 export { IbTagComponent } from './kit/ib-tag.component';
 export type { IbTagTone } from './kit/ib-tag.component';
 export { IbThemeToggleComponent } from './kit/ib-theme-toggle.component';

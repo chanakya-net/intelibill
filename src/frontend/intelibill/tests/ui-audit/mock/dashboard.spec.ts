@@ -63,7 +63,7 @@ test.describe('dashboard', () => {
     });
   }
 
-  test('keeps unavailable operating profit and its review reason visible', async ({ page }) => {
+  test('hides operating profit summary when unavailable', async ({ page }) => {
     const base = createDashboardScenario();
     const scenario: DashboardScenario = {
       ...base,
@@ -79,8 +79,8 @@ test.describe('dashboard', () => {
       },
     };
     await openDashboard(page, scenario);
-    await expect(page.getByTestId('dashboard-economics')).toContainText('Not available');
-    await expect(page.getByText('Classify remaining expenses to see operating profit')).toBeVisible();
+    await expect(page.getByTestId('dashboard-economics')).toHaveCount(0);
+    await expect(page.getByTestId('cancellation-summary')).toBeVisible();
     await assertDashboardBounds(page, page.viewportSize()!.width);
   });
 

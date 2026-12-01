@@ -18,8 +18,23 @@
 .dashboard-header__controls {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.dashboard-header__controls .ib-segmented {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.dashboard-header__controls .ib-segmented__item {
+  white-space: nowrap;
+  padding-inline: 0.85rem;
+}
+
+.dashboard-header__refresh {
+  flex: 0 0 auto;
 }
 
 .dashboard-custom-range {
@@ -61,8 +76,21 @@
 .dashboard-panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 0.75rem;
   min-width: 0;
+}
+
+.alerts-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.alerts-pagination {
+  margin-top: auto;
 }
 
 .latest-sales-list,
@@ -150,6 +178,16 @@
 }
 
 @media (max-width: 640px) {
+  .dashboard-header__controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .dashboard-header__controls .ib-segmented {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
   .dashboard-custom-range {
     grid-template-columns: 1fr;
   }

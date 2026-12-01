@@ -67,7 +67,8 @@ Interactive UI primitives follow the **Spartan/UI (`@spartan-ng/brain` 1.11) + B
 | `BrnAlertDialog` | `@intelibill/ui` `IbConfirmHostComponent` / `IbConfirmService` |
 | `BrnCommand` | `@intelibill/ui` `IbCommandPaletteComponent` |
 | `BrnToggleGroup` | `@intelibill/ui` `IbSegmentedControlComponent` |
-| `BrnCollapsible` | `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (collapsible batch details) |
+| `BrnSelect` | `@intelibill/ui` `IbSelectComponent` (`SalesPageComponent` rows-per-page selector) |
+| `BrnCollapsible` | `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (collapsible batch details), `CreditNotesPageComponent` (expandable row details) |
 | `BrnSheet` | `MobileNavComponent` (mobile navigation drawer) |
 | `BrnPopover` | `ShellComponent` (active shop switcher), `SidebarProfileMenuComponent` (profile/language menu), `SalesExportToolbarComponent` (export menu) |
 | `BrnTabs` | `PhoneVerificationPageComponent` (verification method tabs) |

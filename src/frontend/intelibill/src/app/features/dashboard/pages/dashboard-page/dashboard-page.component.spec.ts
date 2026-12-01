@@ -661,4 +661,32 @@ describe('DashboardPageComponent', () => {
     const kpiValue = fixture.nativeElement.querySelector('[data-testid="stock-value-kpi"] .kpi-value');
     expect(kpiValue?.textContent).toContain('₹0');
   });
+
+  it('paginates alerts at 5 items per page and navigates across pages', () => {
+    const alerts = Array.from({ length: 7 }, (_, index) => ({
+      alertType: 'LowStock' as const,
+      priority: index,
+      title: 'Low stock',
+      message: `Item ${index + 1} is running low.`,
+      actionLabel: 'Manage inventory',
+      actionRoute: '/inventory',
+    }));
+    dashboardService.getDashboard.mockReturnValue(of(createDashboard({ alerts })));
+
+    fixture = TestBed.createComponent(DashboardPageComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.alerts-list__item')).toHaveLength(5);
+    expect(host.querySelector('ib-pagination')).toBeTruthy();
+    expect(host.textContent).toContain('Item 1 is running low.');
+    expect(host.textContent).not.toContain('Item 6 is running low.');
+
+    fixture.componentInstance.onAlertsPageChange(2);
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('.alerts-list__item')).toHaveLength(2);
+    expect(host.textContent).toContain('Item 6 is running low.');
+    expect(host.textContent).toContain('Item 7 is running low.');
+  });
 });

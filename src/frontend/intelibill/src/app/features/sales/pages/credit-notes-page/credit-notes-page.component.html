@@ -31,6 +31,7 @@
             type="text"
             [ngModel]="verifyCode()"
             (ngModelChange)="verifyCode.set($event)"
+            (keydown.enter)="onVerifyCode()"
             [placeholder]="'sales.creditNotes.verify.placeholder' | transloco"
           />
         </div>
@@ -116,6 +117,17 @@
     </div>
   </section>
 
+  @if (showStandaloneDetail()) {
+    <app-credit-note-detail-panel
+      [detail]="selectedCreditNote()"
+      [loading]="loadingDetail()"
+      [canVoid]="canVoidCreditNote(selectedCreditNote())"
+      [showClose]="true"
+      (voidRequested)="openVoidDialog()"
+      (closeRequested)="closeDetail()"
+    />
+  }
+
   <section class="ib-panel ledger-panel credit-notes-list" [attr.aria-busy]="loadingNotes()">
     <header class="ledger-header">
       <div>
@@ -173,7 +185,9 @@
               @for (note of notes(); track note.creditNoteId) {
                 <tr
                   class="ib-table__row--clickable credit-note-row"
+                  [class.credit-note-row--expanded]="isNoteExpanded(note.code)"
                   tabindex="0"
+                  [attr.aria-expanded]="isNoteExpanded(note.code)"
                   (click)="openCreditNoteFromList(note)"
                   (keydown.enter)="openCreditNoteFromList(note)"
                   (keydown.space)="$event.preventDefault(); openCreditNoteFromList(note)"
@@ -229,12 +243,36 @@
                       variant="ghost"
                       size="icon"
                       [attr.aria-label]="note.code"
+                      [attr.aria-expanded]="isNoteExpanded(note.code)"
                       (click)="$event.stopPropagation(); openCreditNoteFromList(note)"
                     >
-                      <svg lucideArrowUpRight [size]="16" aria-hidden="true" />
+                      <svg
+                        lucideChevronDown
+                        [size]="16"
+                        class="expand-chevron"
+                        [class.expand-chevron--open]="isNoteExpanded(note.code)"
+                        aria-hidden="true"
+                      />
                     </button>
                   </td>
                 </tr>
+                @if (!isMobileViewport() && isNoteExpanded(note.code)) {
+                  <tr class="credit-note-detail-row">
+                    <td colspan="9" class="credit-note-detail-cell">
+                      <div brnCollapsible [expanded]="true">
+                        <div brnCollapsibleContent class="credit-note-expand-content">
+                          <app-credit-note-detail-panel
+                            [detail]="selectedCreditNote()"
+                            [loading]="loadingDetail()"
+                            [canVoid]="canVoidCreditNote(selectedCreditNote())"
+                            [inline]="true"
+                            (voidRequested)="openVoidDialog()"
+                          />
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                }
               }
             }
           </tbody>
@@ -243,7 +281,13 @@
 
       <div class="mobile-list">
         @for (note of notes(); track note.creditNoteId) {
-          <article class="mobile-card credit-note-card" (click)="openCreditNoteFromList(note)">
+          <article
+            brnCollapsible
+            [expanded]="isNoteExpanded(note.code)"
+            class="mobile-card credit-note-card"
+            [class.credit-note-card--expanded]="isNoteExpanded(note.code)"
+            (click)="openCreditNoteFromList(note)"
+          >
             <header class="mobile-card__header">
               <div class="mobile-card__title">
                 <h3 class="truncate-value" data-audit-long-value="code" [title]="note.code">
@@ -302,11 +346,34 @@
               ibButton
               variant="outline"
               size="sm"
+              [attr.aria-expanded]="isNoteExpanded(note.code)"
               (click)="$event.stopPropagation(); openCreditNoteFromList(note)"
             >
               <span>{{ 'sales.creditNotes.detail.eyebrow' | transloco }}</span>
-              <svg lucideArrowUpRight [size]="15" aria-hidden="true" />
+              <svg
+                lucideChevronDown
+                [size]="15"
+                class="expand-chevron"
+                [class.expand-chevron--open]="isNoteExpanded(note.code)"
+                aria-hidden="true"
+              />
             </button>
+
+            @if (isMobileViewport() && isNoteExpanded(note.code)) {
+              <div
+                brnCollapsibleContent
+                class="credit-note-expand-content"
+                (click)="$event.stopPropagation()"
+              >
+                <app-credit-note-detail-panel
+                  [detail]="selectedCreditNote()"
+                  [loading]="loadingDetail()"
+                  [canVoid]="canVoidCreditNote(selectedCreditNote())"
+                  [inline]="true"
+                  (voidRequested)="openVoidDialog()"
+                />
+              </div>
+            }
           </article>
         }
 
@@ -356,70 +423,6 @@
       </footer>
     }
   </section>
-
-  @if (selectedCreditNote(); as detail) {
-    <section class="ib-panel detail-panel credit-note-detail">
-      <header class="detail-header">
-        <div>
-          <p class="ib-eyebrow">{{ 'sales.creditNotes.detail.eyebrow' | transloco }}</p>
-          <h2 class="detail-code">{{ detail.code }}</h2>
-          <p class="ib-panel__subtitle">{{ 'sales.creditNotes.detail.subtitle' | transloco }}</p>
-        </div>
-        <ib-tag [tone]="getStatusTone(detail.status)">
-          {{ getStatusTranslationKey(detail.status) | transloco }}
-        </ib-tag>
-      </header>
-
-      @if (canVoidCreditNote(detail)) {
-        <div class="detail-actions">
-          <button type="button" ibButton variant="danger-soft" (click)="openVoidDialog()">
-            <svg lucideBan [size]="15" aria-hidden="true" />
-            <span>{{ 'sales.creditNotes.void.action' | transloco }}</span>
-          </button>
-        </div>
-      }
-
-      <div class="detail-grid">
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.balance' | transloco }}</p>
-          <strong class="ib-num">{{ formatCurrency(detail.availableBalance) }}</strong>
-        </article>
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.originalAmount' | transloco }}</p>
-          <strong class="ib-num">{{ formatCurrency(detail.originalAmount ?? 0) }}</strong>
-        </article>
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.expiresAt' | transloco }}</p>
-          <strong class="ib-num">{{ formatDateTime(detail.expiresAt) }}</strong>
-        </article>
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.customer' | transloco }}</p>
-          <strong>{{ detail.customerName || ('sales.history.walkIn' | transloco) }}</strong>
-        </article>
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.invoice' | transloco }}</p>
-          <strong class="detail-mono">{{ detail.invoiceNumber || '--' }}</strong>
-        </article>
-        <article class="metric-card">
-          <p>{{ 'sales.creditNotes.detail.returnNumber' | transloco }}</p>
-          <strong class="detail-mono">{{ detail.returnNumber || '--' }}</strong>
-        </article>
-      </div>
-
-      <div class="detail-notes">
-        <article>
-          <p class="control-label">{{ 'sales.creditNotes.detail.reason' | transloco }}</p>
-          <p>{{ detail.reason || '--' }}</p>
-        </article>
-        @if (detail.voidReason) {
-          <article>
-            <p class="control-label">{{ 'sales.creditNotes.detail.voidReason' | transloco }}</p>
-            <p>{{ detail.voidReason }}</p>
-          </article>
-        }
-      </div>
-    </section>
-  }
 </section>
 
 <ib-dialog

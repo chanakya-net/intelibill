@@ -467,4 +467,51 @@ describe('CreditNotesPageComponent', () => {
     expect(text).toContain('INV-009');
     expect(text).toContain('RET-009');
   });
+
+  it('expands the detail inline directly beneath the clicked row and collapses on second click', async () => {
+    const fixture = TestBed.createComponent(CreditNotesPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    await component.openCreditNoteFromList(note);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const rows = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0].classList.contains('credit-note-row--expanded')).toBe(true);
+    expect(rows[1].classList.contains('credit-note-detail-row')).toBe(true);
+    expect(rows[1].querySelector('.credit-note-detail')).toBeTruthy();
+
+    await component.openCreditNoteFromList(note);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.credit-note-detail-row')).toBeNull();
+    expect(component.selectedCreditNote()).toBeNull();
+  });
+
+  it('renders verified credit note above the list when code is not on the current page', async () => {
+    const fixture = TestBed.createComponent(CreditNotesPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    component.verifyCode.set('CN-999');
+    await component.onVerifyCode();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const detailPanel = host.querySelector('.credit-note-detail');
+    const listSection = host.querySelector('.credit-notes-list');
+    expect(detailPanel).toBeTruthy();
+    expect(listSection).toBeTruthy();
+    expect(detailPanel!.compareDocumentPosition(listSection!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

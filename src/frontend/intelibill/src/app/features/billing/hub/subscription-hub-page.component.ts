@@ -95,7 +95,7 @@ export class SubscriptionHubPageComponent {
   }
 
   protected onShopLinked(): void {
-    this.hub.reloadStatus(true);
+    this.hub.awaitShopLink();
     this.selectTab('plans');
   }
 
