@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,28 +15,22 @@ import { RouterLink } from '@angular/router';
 import { IbButtonDirective, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw, LucideSparkles } from '@lucide/angular';
-import { finalize, firstValueFrom } from 'rxjs';
+import { finalize } from 'rxjs';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import type { ShopScope } from '../../../core/context/shop-scope';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { BillingPlansService, type PublishedPlan } from '../plans/billing-plans.service';
 import type { BillingAccount } from '../services/billing-account.models';
 import type { ShopSubscriptionStatus } from '../status/subscription-status.models';
-import { ShopTrialDrafts } from '../trial/shop-trial-drafts';
-import {
-  ShopTrialService,
-  type TrialAcceptance,
-  type TrialOperation,
-  type TrialPreview,
-} from '../trial/shop-trial.service';
 import { formatFriendlyBillingDate } from './subscription-date.util';
+import { SubscriptionTrialController } from './subscription-trial.controller';
 
 @Component({
   selector: 'app-subscription-plans-step',
   standalone: true,
+  providers: [SubscriptionTrialController],
   imports: [
     RouterLink,
     TranslocoPipe,
@@ -54,8 +47,7 @@ import { formatFriendlyBillingDate } from './subscription-date.util';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubscriptionPlansStepComponent {
-  private readonly trialApi = inject(ShopTrialService);
-  private readonly trialDrafts = inject(ShopTrialDrafts);
+  private readonly trial = inject(SubscriptionTrialController);
   private readonly plansApi = inject(BillingPlansService);
   private readonly context = inject(ShopContextService);
   private readonly locale = inject(LocalizationService);
@@ -63,29 +55,31 @@ export class SubscriptionPlansStepComponent {
 
   readonly selectedAccount = input<BillingAccount | null>(null);
   readonly shopLinked = input(false);
+  readonly linkingPending = input(false);
   readonly shopStatus = input<ShopSubscriptionStatus | null>(null);
   readonly isShopOwner = input(false);
   readonly activeShopName = input('');
+  readonly refreshTick = input(0);
 
   readonly activated = output<void>();
   readonly goToStep = output<'account' | 'permission'>();
 
-  protected readonly trialPreview = signal<TrialPreview | null>(null);
-  protected readonly trialDraft = signal<TrialAcceptance | null>(null);
-  protected readonly trialOperation = signal<TrialOperation | null>(null);
-  protected readonly trialChecked = signal(false);
-  protected readonly trialBusy = signal(false);
-  protected readonly trialError = signal('');
+  protected readonly trialPreview = this.trial.preview;
+  protected readonly trialDraft = this.trial.draft;
+  protected readonly trialOperation = this.trial.operation;
+  protected readonly trialChecked = this.trial.checked;
+  protected readonly trialBusy = this.trial.busy;
+  protected readonly trialError = this.trial.error;
 
   protected readonly plans = signal<readonly PublishedPlan[]>([]);
   protected readonly plansLoading = signal(false);
   protected readonly plansUnavailable = signal(false);
   protected readonly cycle = signal<'Month' | 'Year'>('Month');
 
-  private loadedScope: ShopScope | null = null;
-  private pollTimer?: ReturnType<typeof setTimeout>;
-
-  protected readonly setupComplete = computed(() => !!this.selectedAccount() && this.shopLinked());
+  protected readonly awaitingLink = computed(() => this.linkingPending() && !this.shopLinked());
+  protected readonly setupComplete = computed(
+    () => !!this.selectedAccount() && (this.shopLinked() || this.linkingPending()),
+  );
 
   protected readonly showTrialSection = computed(() => {
     if (!this.isShopOwner()) {
@@ -99,18 +93,38 @@ export class SubscriptionPlansStepComponent {
     this.selectedAccount() ? 'permission' : 'account',
   );
 
+  private readonly trialLoadKey = computed<string | null>(() => {
+    const scope = this.context.scope();
+    if (!this.showTrialSection() || !scope?.shopId) {
+      return null;
+    }
+    if (this.awaitingLink()) {
+      return 'awaiting-link';
+    }
+    const accountId = (this.shopStatus()?.accountId ?? '').toLowerCase();
+    return `${scope.userId}|${scope.shopId}|${scope.epoch}|${this.shopLinked() ? '1' : '0'}|${accountId}|${this.refreshTick()}`;
+  });
+
   constructor() {
+    this.trial.registerActivationCallback(() => this.activated.emit());
+
     effect((cleanup) => {
-      const scope = this.context.scope();
-      const canTry = this.showTrialSection();
+      const key = this.trialLoadKey();
+      const scope = untracked(() => this.context.scope());
       untracked(() => {
-        if (canTry && scope?.shopId) {
-          this.loadTrial(scope);
+        if (key === 'awaiting-link' || !key || !scope?.shopId) {
+          this.trial.clear();
         } else {
-          this.clearTrialState();
+          this.trial.load(scope);
         }
       });
-      cleanup(() => clearTimeout(this.pollTimer));
+      cleanup(() => this.trial.cancelPending());
+    });
+
+    effect(() => {
+      if (this.refreshTick() > 0) {
+        untracked(() => this.loadPlans());
+      }
     });
 
     this.loadPlans();
@@ -137,147 +151,15 @@ export class SubscriptionPlansStepComponent {
   }
 
   protected confirmTrial(): void {
-    const scope = this.context.scope();
-    const preview = this.trialPreview();
-    if (
-      !scope?.shopId ||
-      this.loadedScope?.epoch !== scope.epoch ||
-      preview?.shopId !== scope.shopId ||
-      !preview.eligible ||
-      !preview.policy ||
-      !this.trialChecked() ||
-      this.trialDraft() ||
-      this.trialBusy()
-    ) {
-      return;
-    }
-    try {
-      const saved = this.trialDrafts.freeze(scope, preview.policy);
-      this.trialDraft.set(saved.acceptance);
-      this.trialChecked.set(false);
-      void this.sendTrial(scope, saved.acceptance, saved.created);
-    } catch {
-      this.trialError.set('billing.trial.storageUnavailable');
-    }
+    this.trial.confirm();
   }
 
   protected retryTrial(): void {
-    const scope = this.context.scope();
-    const draft = this.trialDraft();
-    if (scope?.shopId && this.loadedScope?.epoch === scope.epoch && draft && !this.trialBusy()) {
-      void this.sendTrial(scope, draft, true);
-    }
+    this.trial.retry();
   }
 
   protected reloadTrial(): void {
-    const scope = this.context.scope();
-    if (scope?.shopId) {
-      this.loadTrial(scope);
-    }
-  }
-
-  private clearTrialState(): void {
-    clearTimeout(this.pollTimer);
-    this.trialPreview.set(null);
-    this.trialDraft.set(null);
-    this.trialOperation.set(null);
-    this.trialChecked.set(false);
-    this.trialError.set('');
-    this.trialBusy.set(false);
-  }
-
-  private current(scope: ShopScope): boolean {
-    return !this.destroyRef.destroyed && this.context.isCurrent(scope) && this.context.epoch() === scope.epoch;
-  }
-
-  private loadTrial(scope: ShopScope): void {
-    this.loadedScope = scope;
-    this.clearTrialState();
-    try {
-      const draft = this.trialDrafts.read(scope);
-      this.trialDraft.set(draft);
-      if (draft) {
-        void this.sendTrial(scope, draft, false);
-      } else {
-        void this.readTrialPreview(scope);
-      }
-    } catch {
-      this.trialError.set('billing.trial.storageUnavailable');
-    }
-  }
-
-  private async readTrialPreview(scope: ShopScope): Promise<void> {
-    this.trialBusy.set(true);
-    try {
-      const preview = await firstValueFrom(this.trialApi.preview(scope).pipe(takeUntilDestroyed(this.destroyRef)));
-      if (this.current(scope) && preview.shopId === scope.shopId) {
-        this.trialPreview.set(preview);
-      }
-    } catch (error) {
-      if (this.current(scope)) {
-        this.trialError.set(this.trialRequestError(error));
-      }
-    } finally {
-      if (this.current(scope)) {
-        this.trialBusy.set(false);
-      }
-    }
-  }
-
-  private async sendTrial(scope: ShopScope, draft: TrialAcceptance, post: boolean): Promise<void> {
-    clearTimeout(this.pollTimer);
-    this.trialBusy.set(true);
-    this.trialError.set('');
-    try {
-      const req = post ? this.trialApi.accept(scope, draft) : this.trialApi.recover(scope, draft.operationKey);
-      const result = await firstValueFrom(req.pipe(takeUntilDestroyed(this.destroyRef)));
-      if (!this.current(scope)) {
-        return;
-      }
-      if (result.operationKey !== draft.operationKey) {
-        throw new Error('Invalid trial operation');
-      }
-      this.settleTrial(scope, result);
-    } catch (error) {
-      if (this.current(scope)) {
-        this.trialError.set(this.trialRequestError(error));
-      }
-    } finally {
-      if (this.current(scope)) {
-        this.trialBusy.set(false);
-      }
-    }
-  }
-
-  private settleTrial(scope: ShopScope, result: TrialOperation): void {
-    this.trialOperation.set(result);
-    if (result.status === 'Pending') {
-      this.pollTimer = setTimeout(() => {
-        const draft = this.trialDraft();
-        if (draft && this.current(scope)) {
-          void this.sendTrial(scope, draft, false);
-        }
-      }, 1500);
-      return;
-    }
-    try {
-      this.trialDrafts.settle(scope, result.operationKey);
-      this.trialDraft.set(this.trialDrafts.read(scope));
-      this.trialPreview.set(null);
-      if (result.status === 'Applied') {
-        this.activated.emit();
-      }
-    } catch {
-      this.trialError.set('billing.trial.storageUnavailable');
-    }
-  }
-
-  private trialRequestError(error: unknown): string {
-    return error instanceof HttpErrorResponse && error.status === 403
-      ? 'billing.trial.ownerRequired'
-      : this.trialDraft()
-        ? 'billing.trial.outcomeUnknown'
-        : 'billing.unavailable';
+    this.trial.reload();
   }
 
   private loadPlans(): void {

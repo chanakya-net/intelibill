@@ -20,15 +20,23 @@ import {
   SubscriptionStatusService,
   TradingAuthorityReadError,
 } from '../status/subscription-status.service';
+import {
+  chooseInitialHubTab,
+  hasActiveSubscriptionTerm,
+  type HubTab,
+  isSessionShopOwner,
+  isShopLinkedToAccount,
+  parseHubTab,
+  resolveActiveShopName,
+  resolveHeaderPillTone,
+  resolveSelectedBillingAccount,
+} from './subscription-hub.util';
 import type { HubTradingAuthorityView } from './subscription-status-step.component';
 
-export type HubTab = 'account' | 'permission' | 'plans' | 'status';
+export { type HubTab, parseHubTab };
 
-const VALID_TABS = new Set<HubTab>(['account', 'permission', 'plans', 'status']);
-
-export function parseHubTab(raw: string | null | undefined): HubTab | null {
-  return raw && VALID_TABS.has(raw as HubTab) ? (raw as HubTab) : null;
-}
+const SHOP_LINK_POLL_INTERVAL_MS = 1000;
+const SHOP_LINK_MAX_POLLS = 10;
 
 @Injectable()
 export class SubscriptionHubStore {
@@ -50,32 +58,24 @@ export class SubscriptionHubStore {
   readonly statusError = signal<StatusFailure | null>(null);
   readonly tradingAuthority = signal<HubTradingAuthorityView | null>(null);
   readonly activeTab = signal<HubTab>('status');
+  readonly linkingPending = signal(false);
+  readonly refreshTick = signal(0);
 
   private userPickedTab = false;
   private accountsSettled = false;
   private statusSettled = false;
   private accountsGeneration = 0;
   private statusGeneration = 0;
+  private linkPollAttempts = 0;
+  private linkPollTimer?: ReturnType<typeof setTimeout>;
   private accountsSub?: Subscription;
   private statusSub?: Subscription;
   private authoritySub?: Subscription;
 
   private readonly ownerUserId = computed(() => this.auth.session()?.user.id ?? null);
   readonly activeShopId = computed(() => this.auth.session()?.activeShopId ?? null);
-  readonly activeShopName = computed(() => {
-    const session = this.auth.session();
-    const shop = session?.shops?.find((row) => row.shopId === session.activeShopId);
-    return shop?.shopName ?? '';
-  });
-
-  readonly isShopOwner = computed(() => {
-    const session = this.auth.session();
-    return (
-      !!session?.activeShopId &&
-      !!session.shops?.some((shop) => shop.shopId === session.activeShopId && shop.role === 'Owner')
-    );
-  });
-
+  readonly activeShopName = computed(() => resolveActiveShopName(this.auth.session()));
+  readonly isShopOwner = computed(() => isSessionShopOwner(this.auth.session()));
   /** Only owners (or users without an active shop) see and query commercial billing accounts. */
   readonly showGuidedSteps = computed(() => !this.activeShopId() || this.isShopOwner());
 
@@ -85,52 +85,13 @@ export class SubscriptionHubStore {
     ),
   );
 
-  readonly selectedAccount = computed<BillingAccount | null>(() => {
-    const list = this.accounts();
-    if (list.length === 0) {
-      return null;
-    }
-    const explicit = this.explicitAccountId();
-    if (explicit) {
-      const match = list.find((item) => item.accountId === explicit);
-      if (match) {
-        return match;
-      }
-    }
-    const linkedId = this.shopStatus()?.accountId?.toLowerCase();
-    if (linkedId) {
-      const linked = list.find((item) => item.accountId.toLowerCase() === linkedId);
-      if (linked) {
-        return linked;
-      }
-    }
-    return list[0];
-  });
-
+  readonly selectedAccount = computed<BillingAccount | null>(() =>
+    resolveSelectedBillingAccount(this.accounts(), this.explicitAccountId(), this.shopStatus()?.accountId),
+  );
   readonly step1Done = computed(() => this.accounts().length > 0);
-  readonly step2Done = computed(() => {
-    const status = this.shopStatus();
-    if (!status?.accountId) {
-      return false;
-    }
-    const selected = this.selectedAccount();
-    return !selected || status.accountId.toLowerCase() === selected.accountId.toLowerCase();
-  });
-  readonly step3Done = computed(() => {
-    const status = this.shopStatus();
-    return !!status?.term && (status.state === 'Active' || status.state === 'Grace' || status.state === 'Scheduled');
-  });
-
-  readonly headerPillTone = computed<IbTagTone>(() => {
-    const state = this.shopStatus()?.state;
-    if (!state || state === 'PendingActivation' || state === 'Grace') {
-      return 'warn';
-    }
-    if (state === 'Active' || state === 'Scheduled') {
-      return 'success';
-    }
-    return 'danger';
-  });
+  readonly step2Done = computed(() => isShopLinkedToAccount(this.shopStatus(), this.selectedAccount()));
+  readonly step3Done = computed(() => hasActiveSubscriptionTerm(this.shopStatus()));
+  readonly headerPillTone = computed<IbTagTone>(() => resolveHeaderPillTone(this.shopStatus()));
 
   private readonly scopeKey = computed(() => {
     const session = this.auth.session();
@@ -156,11 +117,14 @@ export class SubscriptionHubStore {
       { blocked: () => this.accountsLoading() || this.statusLoading() },
     );
 
-    this.destroyRef.onDestroy(() => {
-      this.accountsSub?.unsubscribe();
-      this.statusSub?.unsubscribe();
-      this.authoritySub?.unsubscribe();
-    });
+    this.destroyRef.onDestroy(() => this.cancelActiveReads());
+  }
+
+  private cancelActiveReads(): void {
+    this.stopLinkPolling();
+    this.accountsSub?.unsubscribe();
+    this.statusSub?.unsubscribe();
+    this.authoritySub?.unsubscribe();
   }
 
   applyRequestedTab(tab: HubTab | null): void {
@@ -193,12 +157,9 @@ export class SubscriptionHubStore {
   }
 
   reloadAll(): void {
-    if (this.showGuidedSteps()) {
-      this.loadAccounts();
-    }
-    if (this.activeShopId()) {
-      this.loadShopStatus();
-    }
+    this.refreshTick.update((tick) => tick + 1);
+    this.reloadAccounts();
+    this.reloadStatus();
   }
 
   reloadAccounts(background = false): void {
@@ -211,6 +172,17 @@ export class SubscriptionHubStore {
     if (this.activeShopId()) {
       this.loadShopStatus(background);
     }
+  }
+
+  awaitShopLink(): void {
+    if (!this.activeShopId() || this.step2Done()) {
+      this.stopLinkPolling();
+      this.reloadStatus(true);
+      return;
+    }
+    this.linkingPending.set(true);
+    this.linkPollAttempts = 0;
+    this.loadShopStatus(true);
   }
 
   revalidate(): void {
@@ -226,9 +198,7 @@ export class SubscriptionHubStore {
   }
 
   private resetForScope(): void {
-    this.accountsSub?.unsubscribe();
-    this.statusSub?.unsubscribe();
-    this.authoritySub?.unsubscribe();
+    this.cancelActiveReads();
     this.listedAccounts.set([]);
     this.explicitAccountId.set(null);
     this.accountsLoadFailed.set(false);
@@ -293,6 +263,10 @@ export class SubscriptionHubStore {
       });
   }
 
+  private isCurrentStatus(shopId: string, generation: number): boolean {
+    return generation === this.statusGeneration && this.activeShopId() === shopId;
+  }
+
   private loadShopStatus(keepCurrent = false): void {
     const shopId = this.activeShopId();
     if (!shopId) {
@@ -312,7 +286,7 @@ export class SubscriptionHubStore {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (status) => {
-          if (generation !== this.statusGeneration || this.activeShopId() !== shopId) {
+          if (!this.isCurrentStatus(shopId, generation)) {
             return;
           }
           if (status.shopId !== shopId) {
@@ -322,19 +296,23 @@ export class SubscriptionHubStore {
             this.statusError.set(null);
             this.cue.syncFromStatus(status);
           }
-          this.statusLoading.set(false);
-          this.statusSettled = true;
+          this.finishStatusRead();
           this.chooseInitialTabIfNeeded();
         },
         error: (error: unknown) => {
-          if (generation !== this.statusGeneration || this.activeShopId() !== shopId) {
+          if (!this.isCurrentStatus(shopId, generation)) {
             return;
           }
           this.statusError.set(error instanceof StatusReadError ? error.failure : 'unavailable');
-          this.statusLoading.set(false);
-          this.statusSettled = true;
+          this.finishStatusRead();
         },
       });
+  }
+
+  private finishStatusRead(): void {
+    this.statusLoading.set(false);
+    this.statusSettled = true;
+    this.settleShopLinkPoll();
   }
 
   private loadTradingAuthority(shopId: string, generation: number, keepCurrent = false): void {
@@ -346,7 +324,7 @@ export class SubscriptionHubStore {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (authority) => {
-          if (generation !== this.statusGeneration || this.activeShopId() !== shopId) {
+          if (!this.isCurrentStatus(shopId, generation)) {
             return;
           }
           this.tradingAuthority.set(
@@ -356,7 +334,7 @@ export class SubscriptionHubStore {
           );
         },
         error: (error: unknown) => {
-          if (generation !== this.statusGeneration || this.activeShopId() !== shopId) {
+          if (!this.isCurrentStatus(shopId, generation)) {
             return;
           }
           this.tradingAuthority.set({
@@ -367,22 +345,51 @@ export class SubscriptionHubStore {
       });
   }
 
+  private settleShopLinkPoll(): void {
+    if (!this.linkingPending()) {
+      return;
+    }
+    if (this.step2Done()) {
+      this.stopLinkPolling();
+    } else {
+      this.scheduleLinkPoll();
+    }
+  }
+
+  private scheduleLinkPoll(): void {
+    clearTimeout(this.linkPollTimer);
+    if (!this.linkingPending() || this.step2Done() || this.linkPollAttempts >= SHOP_LINK_MAX_POLLS) {
+      this.stopLinkPolling();
+      return;
+    }
+    this.linkPollTimer = setTimeout(() => {
+      this.linkPollAttempts += 1;
+      if (this.linkingPending() && !this.step2Done()) {
+        this.loadShopStatus(true);
+      } else {
+        this.stopLinkPolling();
+      }
+    }, SHOP_LINK_POLL_INTERVAL_MS);
+  }
+
+  private stopLinkPolling(): void {
+    clearTimeout(this.linkPollTimer);
+    this.linkPollTimer = undefined;
+    this.linkPollAttempts = 0;
+    this.linkingPending.set(false);
+  }
+
   private chooseInitialTabIfNeeded(): void {
     if (this.userPickedTab || !this.showGuidedSteps() || !this.accountsSettled || !this.statusSettled) {
       return;
     }
-    if (!this.activeShopId()) {
-      this.activeTab.set('account');
-      return;
-    }
-    if (this.step3Done()) {
-      this.activeTab.set('status');
-    } else if (!this.step1Done()) {
-      this.activeTab.set('account');
-    } else if (!this.step2Done()) {
-      this.activeTab.set('permission');
-    } else {
-      this.activeTab.set('plans');
-    }
+    this.activeTab.set(
+      chooseInitialHubTab({
+        activeShopId: this.activeShopId(),
+        step1Done: this.step1Done(),
+        step2Done: this.step2Done(),
+        step3Done: this.step3Done(),
+      }),
+    );
   }
 }

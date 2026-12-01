@@ -33,7 +33,7 @@
         <p role="alert" class="billing-banner billing-banner--danger">{{ trialError() | transloco }}</p>
       }
 
-      @if (trialBusy() && !trialPreview() && !trialOperation()) {
+      @if ((awaitingLink() || trialBusy()) && !trialPreview() && !trialOperation()) {
         <app-page-skeleton variant="panel" [label]="'common.loading' | transloco" />
       }
 

@@ -156,9 +156,11 @@
       <app-subscription-plans-step
         [selectedAccount]="hub.selectedAccount()"
         [shopLinked]="hub.step2Done()"
+        [linkingPending]="hub.linkingPending()"
         [shopStatus]="hub.shopStatus()"
         [isShopOwner]="hub.isShopOwner()"
         [activeShopName]="hub.activeShopName()"
+        [refreshTick]="hub.refreshTick()"
         (activated)="onPlanActivated()"
         (goToStep)="selectTab($event)"
       />
