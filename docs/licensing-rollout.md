@@ -10,7 +10,8 @@ Use `scripts/dev/test-integration.sh --licensing` to run the licensing suite
 with pre-generated Wolverine handlers in the merchant test hosts, as CI does.
 Add `--filter 'FullyQualifiedName~CommerceContinuityTests'` to run the lifecycle checks alone.
 
-The suite uses the merchant suite's CPU- and memory-based concurrency limit.
+Local runs use the CPU- and memory-based concurrency limit shared with the
+Merchant suite. The GitHub Actions Licensing job sets the limit to six classes.
 One PostgreSQL container serves ordinary test classes. Each class owns its
 databases; routine licensing databases are cloned from per-slot copies of
 migrated and pre-seeded provider templates (avoiding template-lock contention

@@ -218,6 +218,7 @@ jobs:
       - name: Test backend
         env:
           INTEGRATION_TEST_PREGENERATED_HANDLERS: "1"
+          INTEGRATION_TEST_PARALLELISM: ${{ matrix.suite.name == 'licensing' && '6' || '' }}
           SUITE_ROOTS: ${{ matrix.suite.roots }}
         run: |
           set -euo pipefail
