@@ -138,9 +138,7 @@
           }
 
           @if (detailLoading()) {
-            <div class="detail-loading" aria-busy="true">
-              <span class="ib-spinner" role="status"></span>
-            </div>
+            <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
           }
 
           @if (!detailLoading() && selectedRule(); as rule) {

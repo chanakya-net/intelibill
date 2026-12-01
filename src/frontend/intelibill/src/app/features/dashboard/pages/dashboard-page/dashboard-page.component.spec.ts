@@ -275,7 +275,7 @@ describe('DashboardPageComponent', () => {
     expect(fixture.componentInstance.isLoading()).toBe(true);
     expect(loadingEl).not.toBeNull();
     expect(loadingEl?.getAttribute('aria-busy')).toBe('true');
-    expect(loadingEl?.querySelector('.ib-spinner')).toBeTruthy();
+    expect(loadingEl?.querySelector('.ib-skeleton')).toBeTruthy();
   });
 
   it('renders localized dashboard load errors', () => {

@@ -46,9 +46,14 @@
                 <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
                 @if (!collapsed()) {
                   <span class="ib-nav-link__label">{{ item.label }}</span>
+                  @if (item.badgeDot) {
+                    <span class="ib-nav-link__dot" aria-hidden="true"></span>
+                  }
                   @if (item.shortcut?.length) {
                     <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
                   }
+                } @else if (item.badgeDot) {
+                  <span class="ib-nav-link__dot ib-nav-link__dot--collapsed" aria-hidden="true"></span>
                 }
               </a>
             </li>
@@ -81,9 +86,14 @@
                 <svg [lucideIcon]="item.icon" [size]="18" class="ib-nav-link__icon" />
                 @if (!collapsed()) {
                   <span class="ib-nav-link__label">{{ item.label }}</span>
+                  @if (item.badgeDot) {
+                    <span class="ib-nav-link__dot" aria-hidden="true"></span>
+                  }
                   @if (item.shortcut?.length) {
                     <ib-kbd [keys]="item.shortcut!" class="ib-nav-link__kbd" />
                   }
+                } @else if (item.badgeDot) {
+                  <span class="ib-nav-link__dot ib-nav-link__dot--collapsed" aria-hidden="true"></span>
                 }
               </a>
             </li>

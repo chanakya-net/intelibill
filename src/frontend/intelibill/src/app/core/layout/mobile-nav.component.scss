@@ -108,6 +108,14 @@
   color: var(--ib-danger-fg);
 }
 
+.mobile-nav-drawer__dot {
+  margin-left: auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--ib-primary);
+}
+
 @media (max-width: 960px) {
   .mobile-menu-trigger {
     display: inline-flex;

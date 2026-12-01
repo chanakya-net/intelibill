@@ -163,6 +163,27 @@ export const shellRoutes: Routes = [
           ),
       },
       {
+        path: 'purchase-receipts/:receiptValueId',
+        loadComponent: () =>
+          import('../../features/supplier-returns/pages/supplier-return-page.component').then(
+            (m) => m.SupplierReturnPageComponent,
+          ),
+      },
+      {
+        path: 'supplier-returns/:returnId',
+        loadComponent: () =>
+          import('../../features/supplier-returns/pages/supplier-return-page.component').then(
+            (m) => m.SupplierReturnPageComponent,
+          ),
+      },
+      {
+        path: 'supplier-returns',
+        loadComponent: () =>
+          import('../../features/supplier-returns/pages/supplier-return-page.component').then(
+            (m) => m.SupplierReturnPageComponent,
+          ),
+      },
+      {
         path: 'inventory/purchase-orders/builder',
         redirectTo: '/inventory/purchase-orders',
       },

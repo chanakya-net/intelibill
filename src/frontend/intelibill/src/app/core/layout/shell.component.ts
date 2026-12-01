@@ -35,6 +35,7 @@ import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/br
 import { filter, map } from 'rxjs';
 
 import { LicenseNoticeComponent } from '../../features/billing/status/license-notice.component';
+import { ShopSubscriptionRibbonComponent } from '../../features/billing/status/shop-subscription-ribbon.component';
 import { OfflineSalesDeviceEnablementService } from '../../features/sales/services/offline-sales-device-enablement.service';
 import { CreateShopOverlayComponent } from '../../features/shops/components/create-shop-overlay.component';
 import {
@@ -93,6 +94,7 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
     UiKitStylesComponent,
     ShellGlobalStylesComponent,
     LicenseNoticeComponent,
+    ShopSubscriptionRibbonComponent,
     IbCommandPaletteComponent,
     IbConfirmHostComponent,
     IbKbdComponent,
@@ -169,6 +171,11 @@ export class ShellComponent {
     const primary = this.router.parseUrl(this.routedUrl()).root.children[PRIMARY_OUTLET];
     const segments = primary?.segments.map((segment) => segment.path);
     return segments?.[0] === 'billing' || segments?.join('/') === 'account/security';
+  });
+
+  readonly isBillingRoute = computed(() => {
+    const primary = this.router.parseUrl(this.routedUrl()).root.children[PRIMARY_OUTLET];
+    return primary?.segments[0]?.path === 'billing';
   });
 
   readonly isSigningOut = signal(false);

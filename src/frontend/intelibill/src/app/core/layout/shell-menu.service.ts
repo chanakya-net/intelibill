@@ -20,7 +20,6 @@ import {
   LucideRefreshCw,
   LucideRotateCcw,
   LucideShield,
-  LucideShieldCheck,
   LucideTrendingUp,
   LucideTruck,
   LucideUsers,
@@ -43,6 +42,7 @@ import {
   type SupportedLanguage,
 } from '../i18n/language.constants';
 import { LocalizationService } from '../i18n/localization.service';
+import { ShopSubscriptionCueService } from '../../features/billing/status/shop-subscription-cue.service';
 import { ShopPermissionsService } from './shop-permissions.service';
 
 export interface ShellNavItem {
@@ -52,6 +52,7 @@ export interface ShellNavItem {
   readonly icon: LucideIconData;
   readonly exact?: boolean;
   readonly shortcut?: readonly string[];
+  readonly badgeDot?: boolean;
 }
 
 export interface ShellNavGroup {
@@ -86,6 +87,7 @@ export class ShellMenuService {
   private readonly permissions = inject(ShopPermissionsService);
   private readonly router = inject(Router);
   private readonly localizationService = inject(LocalizationService);
+  private readonly subscriptionCue = inject(ShopSubscriptionCueService);
   private readonly currentLanguage = this.localizationService.currentLanguage;
 
   readonly panelMenuPt = {
@@ -160,9 +162,7 @@ export class ShellMenuService {
       items.push(this.menuLink('shell.manageExpenses', 'pi pi-wallet', '/expenses'));
     }
     items.push(this.menuLink('tills.title', 'pi pi-money-bill', '/tills'));
-    if (this.permissions.activeShopId()) {
-      items.push(this.menuLink('shell.shopStatus', 'pi pi-verified', '/billing/status'));
-    }
+    items.push(this.menuLink('shell.subscription', 'pi pi-credit-card', '/billing'));
     return items;
   });
 
@@ -194,15 +194,6 @@ export class ShellMenuService {
         run: () => {
           actions.closeMenus();
           actions.navigate('/account/security');
-        },
-      },
-      {
-        id: 'billing',
-        label: this.t('shell.billingAccounts'),
-        icon: LucideCreditCard.icon,
-        run: () => {
-          actions.closeMenus();
-          actions.navigate('/billing');
         },
       },
       {
@@ -440,14 +431,13 @@ export class ShellMenuService {
         icon: LucideLandmark.icon,
       });
     }
-    if (this.permissions.activeShopId()) {
-      items.push({
-        id: 'shop-status',
-        label: this.t('shell.shopStatus'),
-        route: '/billing/status',
-        icon: LucideShieldCheck.icon,
-      });
-    }
+    items.push({
+      id: 'subscription',
+      label: this.t('shell.subscription'),
+      route: '/billing',
+      icon: LucideCreditCard.icon,
+      badgeDot: this.subscriptionCue.needsAttention(),
+    });
     return items;
   }
 

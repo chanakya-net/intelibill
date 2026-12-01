@@ -9,6 +9,7 @@ import { LucideArrowLeft, LucideArrowRightLeft, LucideRefreshCw, LucideUserMinus
 import { firstValueFrom, from, map } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { isUuid } from '../checkout/checkout.models';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { readVisibleBillingPages } from '../services/visible-billing-pages';
@@ -26,6 +27,7 @@ import { BillingMember, BillingMembersService, BillingRoster, IssueInvitation, b
     BillingMemberLookupComponent,
     BillingMemberNameComponent,
     TranslocoPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbDialogComponent,
     IbPageHeaderComponent,

@@ -11,7 +11,7 @@
 }
 
 @if (loading) {
-  <div class="loading" aria-live="polite">{{ 'common.loading' | transloco }}</div>
+  <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
 }
 
 <div class="mobile-grid-container">

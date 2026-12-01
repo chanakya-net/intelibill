@@ -1,6 +1,6 @@
 @if (loading) {
   <div class="summary-loading" role="status" aria-live="polite">
-    <span class="ib-spinner" aria-hidden="true"></span>
+    <app-page-skeleton variant="kpi" [label]="'common.loading' | transloco" />
   </div>
 } @else {
   <div

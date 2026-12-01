@@ -48,15 +48,8 @@
 }
 
 .dashboard-page__loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 280px;
-}
-
-.dashboard-page__spinner {
-  width: 2rem;
-  height: 2rem;
+  display: block;
+  width: 100%;
 }
 
 .dashboard-page__status {

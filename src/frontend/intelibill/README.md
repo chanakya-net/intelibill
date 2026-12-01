@@ -2,11 +2,11 @@
 
 The merchant web app of intelibill: point of sale, inventory, purchasing, customers and suppliers, tills, billing and offline selling for shop owners and staff. It is a client-rendered Angular PWA that talks to the merchant API ([`src/backend/intelibill`](../../backend/intelibill/README.md)).
 
-In Billing, open an account's **Orders and payments** to find quotes and orders by plan, amount, date
+In **Store → Subscription** (`/billing`), shop owners follow a single guided step-tabs hub (Billing account → Shop permission → Trial & plans → Status & bills), while staff see only operational shop access status with no commercial billing calls or pricing. Open an account's **Orders and payments** to find quotes and orders by plan, amount, date
 and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
 refund requests. Shop and billing account owners can share a coverage link from their authorized
 page. The requester can sign in from the link, select a billing account and continue to the consent workflow.
-Open billing screens update after catalogue publication, payment confirmation and membership changes.
+Open billing screens update silently in place after catalogue publication, payment confirmation and membership changes.
 
 ## Stack
 
@@ -58,7 +58,7 @@ Never ship Angular's bare `ngsw-worker.js`. `bun run build` wraps it with `servi
 # Templates, copy or public/assets/i18n/*.json changed: validates all 9 locales
 bun run test --run src/app/core/i18n
 
-# Duplicate style ceiling (17; only goes down)
+# Duplicate style ceiling (16; only goes down)
 bun run audit:styles:duplicates
 
 # Service worker and release audit

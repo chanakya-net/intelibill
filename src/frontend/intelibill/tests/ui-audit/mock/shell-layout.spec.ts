@@ -18,9 +18,9 @@ const ROLE_PROFILES = [
   { role: 'Staff', offlineEnabled: false, profileLabels: [], absentLabels: ['Add Shop', 'Manage Shop', 'Discounts', 'Bank Accounts'] },
 ] as const;
 const OVERLAYS = [
-  { actionIndex: 4, root: '.cdk-overlay-pane.create-shop-dialog .ib-modal' },
-  { actionIndex: 5, root: '.cdk-overlay-pane.manage-shop-dialog .ib-modal' },
-  { actionIndex: 3, root: '.cdk-overlay-pane.change-password-dialog .ib-modal' },
+  { actionIndex: 3, root: '.cdk-overlay-pane.create-shop-dialog .ib-modal' },
+  { actionIndex: 4, root: '.cdk-overlay-pane.manage-shop-dialog .ib-modal' },
+  { actionIndex: 2, root: '.cdk-overlay-pane.change-password-dialog .ib-modal' },
 ] as const;
 type OverlayForm = 'none' | 'create' | 'password';
 
@@ -133,16 +133,16 @@ test.describe('shell', () => {
       { width: 360, height: 640 },
       createShellScenario({ role: 'Owner', apiStates: { shopDetails: 'loading' } }),
       async (page) => {
-        const drawerZIndex = await openMobileOverlay(page, 5);
+        const drawerZIndex = await openMobileOverlay(page, 4);
         await assertOverlayFit(page, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', drawerZIndex);
         await expect(page.locator('.cdk-overlay-pane.manage-shop-dialog .ib-modal__busy')).toBeVisible();
       },
     );
 
     for (const errorCase of [
-      overlayError(5, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
-      overlayError(4, '.cdk-overlay-pane.create-shop-dialog .ib-modal', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
-      overlayError(3, '.cdk-overlay-pane.change-password-dialog .ib-modal', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
+      overlayError(4, '.cdk-overlay-pane.manage-shop-dialog .ib-modal', 'GET', 'shops/shop-primary', 503, 'Shop.ShopNotFound', 'none'),
+      overlayError(3, '.cdk-overlay-pane.create-shop-dialog .ib-modal', 'POST', 'shops', 422, 'Shop.NameRequired', 'create'),
+      overlayError(2, '.cdk-overlay-pane.change-password-dialog .ib-modal', 'POST', 'users/me/change-password', 422, 'User.CurrentPasswordInvalid', 'password'),
     ]) {
       await withShellPage(
         chromium,

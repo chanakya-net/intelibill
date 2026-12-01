@@ -37,6 +37,7 @@ import {
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
@@ -61,6 +62,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     CommonModule,
     FormsModule,
     TranslocoPipe,
+    PageSkeletonComponent,
     LocaleMoneyPipe,
     LocaleInstantPipe,
     IbButtonDirective,

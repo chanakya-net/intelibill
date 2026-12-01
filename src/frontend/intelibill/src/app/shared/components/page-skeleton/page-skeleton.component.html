@@ -1,0 +1,103 @@
+<div
+  class="ib-page-sk"
+  role="status"
+  aria-live="polite"
+  aria-busy="true"
+  [attr.data-skeleton-variant]="variant()"
+>
+  @if (label()) {
+    <span class="sr-only">{{ label() }}</span>
+  }
+
+  @switch (variant()) {
+    @case ('dashboard') {
+      <div class="ib-page-sk__kpi-grid">
+        @for (item of kpiIndexes; track item) {
+          <div class="ib-page-sk__card">
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--sm"></span>
+            <span class="ib-skeleton ib-page-sk__metric"></span>
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--md"></span>
+          </div>
+        }
+      </div>
+      <div class="ib-page-sk__card ib-page-sk__chart">
+        <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--sm"></span>
+        <span class="ib-skeleton ib-page-sk__chart-body"></span>
+      </div>
+      <div class="ib-page-sk__split">
+        <div class="ib-page-sk__card">
+          <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--md"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+        </div>
+        <div class="ib-page-sk__card">
+          <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--md"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+        </div>
+      </div>
+    }
+
+    @case ('kpi') {
+      <div class="ib-page-sk__summary-grid">
+        @for (item of summaryIndexes; track item) {
+          <div class="ib-page-sk__card">
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--sm"></span>
+            <span class="ib-skeleton ib-page-sk__metric"></span>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('table') {
+      <div class="ib-page-sk__table">
+        <span class="ib-skeleton ib-page-sk__table-head"></span>
+        @for (row of rowIndexes(); track row) {
+          <div class="ib-page-sk__table-row">
+            <span class="ib-skeleton ib-page-sk__cell ib-page-sk__cell--sm"></span>
+            <span class="ib-skeleton ib-page-sk__cell ib-page-sk__cell--lg"></span>
+            <span class="ib-skeleton ib-page-sk__cell ib-page-sk__cell--md"></span>
+            <span class="ib-skeleton ib-page-sk__cell ib-page-sk__cell--sm"></span>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('cards') {
+      <div class="ib-page-sk__cards-grid">
+        @for (card of rowIndexes(); track card) {
+          <div class="ib-page-sk__card">
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--md"></span>
+            <span class="ib-skeleton ib-page-sk__metric"></span>
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--full"></span>
+            <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--lg"></span>
+          </div>
+        }
+      </div>
+    }
+
+    @case ('detail') {
+      <div class="ib-page-sk__card">
+        <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--sm"></span>
+        <span class="ib-skeleton ib-page-sk__title"></span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+          <span class="ib-skeleton ib-page-sk__row"></span>
+        </div>
+        <span class="ib-skeleton ib-page-sk__block"></span>
+      </div>
+    }
+
+    @default {
+      <div class="ib-page-sk__card">
+        <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--md"></span>
+        <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--full"></span>
+        <span class="ib-skeleton ib-page-sk__line ib-page-sk__line--lg"></span>
+      </div>
+    }
+  }
+</div>

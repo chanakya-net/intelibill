@@ -108,6 +108,6 @@ export const billingRoutes: Routes = [
   {
     path: '',
     loadComponent: () =>
-      import('./pages/billing-accounts-page.component').then((m) => m.BillingAccountsPageComponent),
+      import('./hub/subscription-hub-page.component').then((m) => m.SubscriptionHubPageComponent),
   },
 ];

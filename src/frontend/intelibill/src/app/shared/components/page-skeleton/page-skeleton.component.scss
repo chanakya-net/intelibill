@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.ib-page-sk {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+}
+
+.ib-page-sk__kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.ib-page-sk__summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.ib-page-sk__cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.9rem;
+}
+
+.ib-page-sk__split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.ib-page-sk__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.ib-page-sk__title {
+  height: 1.45rem;
+  width: 42%;
+}
+
+.ib-page-sk__metric {
+  height: 1.75rem;
+  width: 52%;
+}
+
+.ib-page-sk__line {
+  height: 0.85rem;
+
+  &--sm {
+    width: 34%;
+  }
+
+  &--md {
+    width: 55%;
+  }
+
+  &--lg {
+    width: 78%;
+  }
+
+  &--full {
+    width: 100%;
+  }
+}
+
+.ib-page-sk__chart-body {
+  height: 13rem;
+  width: 100%;
+}
+
+.ib-page-sk__row {
+  height: 2.35rem;
+  width: 100%;
+}
+
+.ib-page-sk__block {
+  height: 7.5rem;
+  width: 100%;
+}
+
+.ib-page-sk__table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.ib-page-sk__table-head {
+  height: 2rem;
+  width: 100%;
+}
+
+.ib-page-sk__table-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1.3fr 0.9fr;
+  gap: 0.75rem;
+  padding-block: 0.35rem;
+}
+
+.ib-page-sk__cell {
+  height: 1.1rem;
+  width: 100%;
+
+  &--sm {
+    width: 72%;
+  }
+
+  &--md {
+    width: 86%;
+  }
+
+  &--lg {
+    width: 96%;
+  }
+}
+
+@media (max-width: 1024px) {
+  .ib-page-sk__kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ib-page-sk__split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .ib-page-sk__kpi-grid,
+  .ib-page-sk__summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ib-page-sk__table-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

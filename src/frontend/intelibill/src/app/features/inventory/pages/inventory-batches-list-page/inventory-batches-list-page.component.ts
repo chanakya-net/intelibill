@@ -42,6 +42,7 @@ import {
 } from '../../services/inventory.models';
 import { InventoryService } from '../../services/inventory.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import type { ShopScope } from '../../../../core/context/shop-scope';
 import {
   OPERATING_ACCESS_ERROR_KEYS,
@@ -121,6 +122,7 @@ interface SelectOption<T extends string | boolean> {
     BatchesFilterBarComponent,
     BatchesTableComponent,
     BarcodeLabelPrintDialogComponent,
+    PageSkeletonComponent,
   ],
   templateUrl: './inventory-batches-list-page.component.html',
   styleUrl: './inventory-batches-list-page.component.scss',

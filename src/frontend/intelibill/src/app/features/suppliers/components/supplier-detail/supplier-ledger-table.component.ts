@@ -10,6 +10,7 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideFunnelX, LucideSearch } from '@lucide/angular';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 
 type LedgerSortKey = 'entryTypeLabel' | 'displayAmount' | 'balance' | 'entryDate' | 'notes';
 
@@ -33,6 +34,7 @@ type LedgerRow = {
   imports: [
     CommonModule,
     CurrencyPipe,
+    PageSkeletonComponent,
     FormsModule,
     RouterLink,
     TranslocoPipe,

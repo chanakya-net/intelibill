@@ -64,10 +64,7 @@
         />
 
         @if (loading()) {
-          <div class="batches-table-loading" role="status" aria-live="polite">
-            <span class="ib-spinner" aria-hidden="true"></span>
-            <span>{{ 'common.loading' | transloco }}</span>
-          </div>
+          <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
         } @else if (loadError()) {
           <ib-error-banner
             [message]="'inventory.loadBatchesError' | transloco"

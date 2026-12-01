@@ -243,6 +243,7 @@
     }
 
     @if (session() && activeShopId() && !isScopeTransitioning() && !hideShopData()) {
+      <app-shop-subscription-ribbon [hiddenOnCurrentRoute]="isBillingRoute()"></app-shop-subscription-ribbon>
       <app-license-notice mode="shop"></app-license-notice>
     }
 

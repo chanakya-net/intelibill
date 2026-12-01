@@ -5,6 +5,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocalizationService } from '../i18n/localization.service';
+import { ShopSubscriptionCueService } from '../../features/billing/status/shop-subscription-cue.service';
 import { ShopPermissionsService } from './shop-permissions.service';
 import { ShellMenuService, type ShellMenuItem as MenuItem } from './shell-menu.service';
 
@@ -12,6 +13,7 @@ describe('ShellMenuService', () => {
   const roleSignal = signal('Owner');
   const activeShopId = signal<string | null>('shop-a');
   const currentLanguage = signal('en');
+  const needsAttention = signal(false);
 
   const permissionsService = {
     isOwnerOfActiveShop: computed(() => ['owner'].includes(roleSignal().toLowerCase())),
@@ -38,6 +40,7 @@ describe('ShellMenuService', () => {
     roleSignal.set('Owner');
     activeShopId.set('shop-a');
     currentLanguage.set('en');
+    needsAttention.set(false);
     TestBed.resetTestingModule();
   });
 
@@ -48,6 +51,7 @@ describe('ShellMenuService', () => {
         ShellMenuService,
         { provide: ShopPermissionsService, useValue: permissionsService },
         { provide: LocalizationService, useValue: localizationService },
+        { provide: ShopSubscriptionCueService, useValue: { needsAttention } },
       ],
     });
 
@@ -190,7 +194,6 @@ describe('ShellMenuService', () => {
       role: 'Owner',
       labels: [
         'i18n:identity.profileAndSecurity',
-        'i18n:shell.billingAccounts',
         'i18n:shell.manageUsers',
         'i18n:shell.changePassword',
         'i18n:shell.addShop',
@@ -203,7 +206,6 @@ describe('ShellMenuService', () => {
       role: 'Manager',
       labels: [
         'i18n:identity.profileAndSecurity',
-        'i18n:shell.billingAccounts',
         'i18n:shell.manageUsers',
         'i18n:shell.changePassword',
         'i18n:shell.manageShop',
@@ -215,41 +217,47 @@ describe('ShellMenuService', () => {
       role: 'Staff',
       labels: [
         'i18n:identity.profileAndSecurity',
-        'i18n:shell.billingAccounts',
         'i18n:shell.manageUsers',
         'i18n:shell.changePassword',
         'i18n:shell.language',
         'i18n:shell.logout',
       ],
     },
-  ])('builds exact $role profile controls', ({ role, labels }) => {
+  ])('builds exact $role profile controls without duplicate billing accounts entry', ({ role, labels }) => {
     const service = createService();
     roleSignal.set(role);
 
     expect(profileLabels(service)).toEqual(labels);
   });
 
-  it.each(['Owner', 'Manager', 'Staff'])('active shop has a direct localized status destination for %s', (role) => {
+  it.each(['Owner', 'Manager', 'Staff'])('exposes one unified Subscription entry under Store for %s', (role) => {
     const service = createService();
     roleSignal.set(role);
 
-    const status = service.mainMenuItems().find((item) => item.label === 'i18n:shell.shopStatus');
-    expect(status?.routerLink).toEqual(['/billing/status']);
-    expect(status?.items).toBeUndefined();
+    const storeGroup = service.navGroups().find((group) => group.id === 'store');
+    const subItem = storeGroup?.items.find((item) => item.id === 'subscription');
+    expect(subItem?.label).toBe('i18n:shell.subscription');
+    expect(subItem?.route).toBe('/billing');
+    expect(subItem?.badgeDot).toBe(false);
+
+    needsAttention.set(true);
+    const updatedSub = service.navGroups().find((group) => group.id === 'store')?.items.find((item) => item.id === 'subscription');
+    expect(updatedSub?.badgeDot).toBe(true);
+
+    const legacySub = service.mainMenuItems().find((item) => item.label === 'i18n:shell.subscription');
+    expect(legacySub?.routerLink).toEqual(['/billing']);
     const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
-    status?.command?.({} as any);
-    expect(navigateSpy).toHaveBeenCalledWith(['/billing/status']);
-    expect(profileLabels(service)).toContain('i18n:shell.billingAccounts');
+    legacySub?.command?.({} as any);
+    expect(navigateSpy).toHaveBeenCalledWith(['/billing']);
+    expect(profileLabels(service)).not.toContain('i18n:shell.billingAccounts');
   });
 
-  it('offers no shop status destination without an active shop but keeps person-scoped billing', () => {
+  it('keeps the unified Store Subscription destination reachable even without an active shop', () => {
     const service = createService();
     activeShopId.set(null);
 
-    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.shopStatus')).toBe(false);
-    expect(profileLabels(service)).toContain('i18n:shell.billingAccounts');
-
-    activeShopId.set('shop-b');
-    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.shopStatus')).toBe(true);
+    const storeGroup = service.navGroups().find((group) => group.id === 'store');
+    expect(storeGroup?.items.some((item) => item.id === 'subscription' && item.route === '/billing')).toBe(true);
+    expect(hasLabel(service.mainMenuItems(), 'i18n:shell.subscription')).toBe(true);
   });
 });

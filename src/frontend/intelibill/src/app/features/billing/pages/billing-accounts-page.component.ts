@@ -26,6 +26,7 @@ import {
 } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingAccountDraftStore } from '../services/billing-account-draft.store';
 import { BillingAccount, BillingAccountDraft } from '../services/billing-account.models';
@@ -54,6 +55,7 @@ const DEFINITIVE_FAILURES: Readonly<Record<string, string>> = {
     DatePipe,
     RouterLink,
     TranslocoPipe,
+    PageSkeletonComponent,
     IbButtonDirective,
     IbCardComponent,
     IbKbdComponent,
@@ -161,7 +163,7 @@ export class BillingAccountsPageComponent {
 
   revalidate(): void {
     if (!document.hidden && !this.listing()) {
-      this.reload();
+      this.reload(true);
     }
   }
 

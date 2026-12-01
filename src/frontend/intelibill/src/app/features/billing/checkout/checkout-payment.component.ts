@@ -154,6 +154,11 @@ export class CheckoutPaymentComponent {
     }
   }
 
+  paymentComplete(): boolean {
+    const status = this.payment();
+    return !!status && (status.payment === 'Verified' || !!status.manualPayment);
+  }
+
   protected onStorage(event: StorageEvent) {
     const scope = this.scope();
     if (!scope || event.key !== this.drafts.paymentKey(scope, this.quote().orderId)) return;

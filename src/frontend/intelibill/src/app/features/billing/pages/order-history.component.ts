@@ -9,6 +9,7 @@ import { EMPTY, map, tap } from 'rxjs';
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { isUuid } from '../checkout/checkout.models';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
@@ -33,7 +34,7 @@ interface OrderPage {
 
 @Component({
   selector: 'app-order-history',
-  imports: [RouterLink, TranslocoPipe, IbButtonDirective, IbPageHeaderComponent, IbRecordPickerComponent],
+  imports: [RouterLink, TranslocoPipe, PageSkeletonComponent, IbButtonDirective, IbPageHeaderComponent, IbRecordPickerComponent],
   templateUrl: './order-history.component.html',
   styleUrl: '../_billing-shared.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

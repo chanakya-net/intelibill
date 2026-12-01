@@ -12,6 +12,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideShoppingCart } from '@lucide/angular';
 
 import { LocaleBusinessDatePipe } from '../../../../shared/pipes/locale-business-date.pipe';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { QuantityFieldComponent } from '../../../../shared/quantity/quantity-field.component';
 import { expiryStatusKey } from '../../../expiry/services/expiry-policy-evaluator';
@@ -33,6 +34,7 @@ let batchPickerSequence = 0;
     IbButtonDirective,
     IbDialogComponent,
     IbTagComponent,
+    PageSkeletonComponent,
     LocaleBusinessDatePipe,
     LocaleMoneyPipe,
     LucideShoppingCart,

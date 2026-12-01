@@ -8,6 +8,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRightLeft, LucideCheck, LucideRefreshCw } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { watchBillingChanges } from '../services/billing-realtime.service';
 import { BillingAccount } from '../services/billing-account.models';
 import { BillingInvitation, BillingMembersService } from './billing-members.service';
@@ -18,6 +19,7 @@ import { BillingInvitation, BillingMembersService } from './billing-members.serv
   imports: [
     RouterLink,
     TranslocoPipe,
+    PageSkeletonComponent,
     DatePipe,
     IbButtonDirective,
     IbPageHeaderComponent,

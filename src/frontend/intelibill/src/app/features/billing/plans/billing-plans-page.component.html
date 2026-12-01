@@ -29,11 +29,8 @@
 
   @let current = selection();
   @if (current.status === 'catalogue') {
-    @if (loading()) {
-      <p class="billing-status-line" role="status">
-        <span class="ib-spinner" aria-hidden="true"></span>
-        {{ 'common.loading' | transloco }}
-      </p>
+    @if (loading() && plans().length === 0) {
+      <app-page-skeleton variant="cards" [rows]="2" [label]="'common.loading' | transloco" />
     }
     @if (unavailable()) {
       <div class="billing-banner billing-banner--danger">
@@ -81,10 +78,7 @@
     </a>
     @switch (current.status) {
       @case ('loading') {
-        <p class="billing-status-line" role="status">
-          <span class="ib-spinner" aria-hidden="true"></span>
-          {{ 'common.loading' | transloco }}
-        </p>
+        <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
       }
       @case ('missing') {
         <p class="billing-banner billing-banner--danger" role="alert">{{ 'billing.plans.versionMissing' | transloco }}</p>

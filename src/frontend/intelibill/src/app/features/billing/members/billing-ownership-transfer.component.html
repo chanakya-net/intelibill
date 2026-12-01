@@ -72,10 +72,7 @@
       </div>
     </section>
   } @else if (busy()) {
-    <p class="billing-status-line" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      {{ 'billing.loading' | transloco }}
-    </p>
+    <app-page-skeleton variant="panel" [label]="'billing.loading' | transloco" />
   } @else if (!result()) {
     @if (preview(); as issue) {
       <section class="ib-panel" data-testid="billing-transfer-preview">

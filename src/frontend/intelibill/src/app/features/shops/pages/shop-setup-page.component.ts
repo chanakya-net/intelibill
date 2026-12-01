@@ -29,6 +29,7 @@ import { setupReasonKey } from '../services/shop-setup-reason';
 import { ShopSetupSecurityEvents } from '../services/shop-setup-security-events';
 import type { ShopSetupStatus } from '../services/shop-setup.models';
 import { ShopSetupService } from '../services/shop-setup.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 
 @Component({
   selector: 'app-shop-setup-page',
@@ -43,6 +44,7 @@ import { ShopSetupService } from '../services/shop-setup.service';
     LucideArrowRight,
     LucideCheck,
     LucideRefreshCw,
+    PageSkeletonComponent,
     RouterLink,
     TranslocoPipe,
   ],

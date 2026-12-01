@@ -35,6 +35,7 @@ import {
   DiscountsFilterBarComponent,
 } from '../components/discounts-filter-bar.component';
 import { DiscountsTableComponent } from '../components/discounts-table.component';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import {
   DiscountRuleDto,
   DiscountRuleListItemDto,
@@ -59,6 +60,7 @@ type DiscountDirectoryMetric = {
   standalone: true,
   imports: [
     DecimalPipe,
+    PageSkeletonComponent,
     TranslocoPipe,
     IbButtonDirective,
     IbCardComponent,

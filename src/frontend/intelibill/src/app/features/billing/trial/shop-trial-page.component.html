@@ -14,10 +14,7 @@
     <p role="alert" class="billing-banner billing-banner--danger">{{ error() | transloco }}</p>
   }
   @if (busy() && !preview() && !operation()) {
-    <p class="billing-status-line" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      {{ 'common.loading' | transloco }}
-    </p>
+    <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
   }
   @if (operation(); as result) {
     <section class="ib-panel">

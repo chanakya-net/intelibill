@@ -16,6 +16,7 @@ import { setupReasonKey } from '../services/shop-setup-reason';
 import { ShopSetupSecurityEvents } from '../services/shop-setup-security-events';
 import type { ShopSetupPreferences, ShopSetupSample } from '../services/shop-setup.models';
 import { ShopSetupService } from '../services/shop-setup.service';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({
@@ -28,6 +29,7 @@ import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-style
     LucideCheck,
     LucidePrinter,
     LucideRefreshCw,
+    PageSkeletonComponent,
     RouterLink,
     SaleInvoiceA4Component,
     SaleInvoiceThermalComponent,

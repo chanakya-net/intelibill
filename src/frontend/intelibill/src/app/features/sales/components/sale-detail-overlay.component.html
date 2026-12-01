@@ -17,8 +17,7 @@
     </div>
   } @else if (isLoading()) {
     <div class="sale-detail-loading" role="status" aria-live="polite" aria-busy="true">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      <span>{{ 'common.loading' | transloco }}</span>
+      <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
     </div>
   } @else if (!sale() && errorMessage()) {
     <div class="sale-detail-error" role="alert">

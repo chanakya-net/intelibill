@@ -47,6 +47,7 @@ import {
 import {
   PendingFinancialOperationComponent,
 } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import {
   DEFAULT_DIRECTORY_QUERY,
   EMPTY_CUSTOMER_SUMMARY,
@@ -127,6 +128,7 @@ const LEDGER_LABEL_KEYS: Record<string, string> = {
     IbKpiStripComponent,
     IbPageHeaderComponent,
     IbTagComponent,
+    PageSkeletonComponent,
     LocaleBusinessDatePipe,
     LocaleInstantPipe,
     LocaleMoneyPipe,

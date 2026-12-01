@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import {
   AdjustmentRowDto,
   InventoryAdjustmentDirection,
@@ -11,7 +12,7 @@ import {
   selector: 'app-adjustment-summary',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, TranslocoPipe],
+  imports: [DecimalPipe, PageSkeletonComponent, TranslocoPipe],
   templateUrl: './adjustment-summary.component.html',
   styleUrl: './adjustment-summary.component.scss',
 })

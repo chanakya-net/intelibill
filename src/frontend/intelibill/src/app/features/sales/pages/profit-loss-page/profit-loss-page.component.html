@@ -211,18 +211,8 @@
 
       @if (isLoading()) {
         <section class="loading-state" role="status" aria-live="polite" aria-busy="true">
-          <span class="ib-spinner" aria-hidden="true"></span>
+          <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
         </section>
-
-        <div class="loading-cards">
-          @for (_ of loadingRows; track $index) {
-            <article class="mobile-report-card">
-              <span class="ib-skeleton pl-sk pl-sk--title"></span>
-              <span class="ib-skeleton pl-sk pl-sk--mid"></span>
-              <span class="ib-skeleton pl-sk pl-sk--wide"></span>
-            </article>
-          }
-        </div>
       } @else {
         <div class="report-content">
           <div

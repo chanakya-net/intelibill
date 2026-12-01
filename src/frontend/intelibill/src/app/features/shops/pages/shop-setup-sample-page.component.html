@@ -34,7 +34,7 @@
   </header>
 
   @if (loading()) {
-    <p class="sample-status" role="status">{{ 'shopSetup.loading' | transloco }}</p>
+    <app-page-skeleton variant="detail" [label]="'shopSetup.loading' | transloco" />
   }
 
   @if (failureKey(); as key) {

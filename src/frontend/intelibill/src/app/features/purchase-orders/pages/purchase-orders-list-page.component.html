@@ -195,13 +195,7 @@
       </div>
 
       @if (facade.isLoadingList()) {
-        <div
-          class="po-loading"
-          aria-busy="true"
-          [attr.aria-label]="'common.loading' | transloco"
-        >
-          <span class="ib-spinner" role="status"></span>
-        </div>
+        <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
       } @else {
         @if (facade.errorMessage()) {
           <div class="ib-error-banner" role="alert">

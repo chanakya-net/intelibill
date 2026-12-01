@@ -27,10 +27,12 @@
   </header>
 
   @if (busy()) {
-    <p class="returns-notice" role="status" aria-live="polite">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      <span>{{ 'supplierReturns.loading' | transloco }}</span>
-    </p>
+    <app-page-skeleton
+      class="no-print"
+      [variant]="document() ? 'detail' : 'table'"
+      [rows]="4"
+      [label]="'supplierReturns.loading' | transloco"
+    />
   }
 
   @if (securityNotice(); as notice) {

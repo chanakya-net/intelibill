@@ -33,11 +33,8 @@
       {{ notice() | transloco }}
     </p>
   }
-  @if (loading()) {
-    <p class="billing-status-line" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      {{ 'billing.invitations.loading' | transloco }}
-    </p>
+  @if (loading() && !roster()) {
+    <app-page-skeleton variant="table" [rows]="4" [label]="'billing.invitations.loading' | transloco" />
   } @else if (!roster()) {
     <div class="billing-actions">
       <button ibButton variant="secondary" type="button" (click)="load()">

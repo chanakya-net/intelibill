@@ -70,10 +70,7 @@
 
     @if (accounts().length === 0) {
       @if (loading()) {
-        <p class="billing-status-line" role="status">
-          <span class="ib-spinner" aria-hidden="true"></span>
-          {{ 'billing.loading' | transloco }}
-        </p>
+        <app-page-skeleton variant="cards" [rows]="2" [label]="'billing.loading' | transloco" />
       } @else if (!loadFailed()) {
         <p class="billing-muted" data-testid="billing-accounts-empty">{{ 'billing.empty' | transloco }}</p>
       }

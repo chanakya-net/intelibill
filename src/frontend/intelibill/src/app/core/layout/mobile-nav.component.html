@@ -108,6 +108,9 @@
               >
                 <svg [lucideIcon]="item.icon" [size]="18" />
                 <span>{{ item.label }}</span>
+                @if (item.badgeDot) {
+                  <span class="mobile-nav-drawer__dot" aria-hidden="true"></span>
+                }
               </a>
             }
           </section>

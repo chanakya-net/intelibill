@@ -112,7 +112,7 @@
 
   @if (isLoading()) {
     <div class="dashboard-page__loading" aria-busy="true">
-      <span class="ib-spinner dashboard-page__spinner" role="status"></span>
+      <app-page-skeleton variant="dashboard" [label]="'common.loading' | transloco" />
     </div>
   } @else {
     @if (errorMessage()) {

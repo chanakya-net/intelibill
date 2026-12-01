@@ -181,10 +181,7 @@
     }
 
     @if (accountLoading()) {
-      <div class="account-statement__loading" role="status" aria-live="polite">
-        <span class="ib-spinner"></span>
-        <span>{{ 'common.loading' | transloco }}</span>
-      </div>
+      <app-page-skeleton variant="detail" [label]="'common.loading' | transloco" />
     }
 
     @if (hasAccount()) {

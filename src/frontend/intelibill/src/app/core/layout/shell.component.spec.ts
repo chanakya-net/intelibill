@@ -29,6 +29,8 @@ import type { OfflinePackStatus } from '../storage/offline-pack-status.storage';
 import { ProtectedCacheSafetyService } from '../service-worker/protected-cache-safety.service';
 import { selectSidebarCollapsed, selectSidebarPinned } from '../state/app-shell.selectors';
 import { LicenseNoticeService } from '../../features/billing/status/license-notice.service';
+import { SubscriptionStatusService } from '../../features/billing/status/subscription-status.service';
+import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.service';
 
 @Component({ standalone: true, template: '<p>Account content</p>' })
 class AccountRouteStub {}
@@ -137,6 +139,8 @@ describe('ShellComponent', () => {
         { provide: LocalizationService, useValue: localizationService },
         { provide: AppReloadService, useValue: { restartAtAppRoot: vi.fn() } },
         { provide: LicenseNoticeService, useValue: { shop: () => EMPTY, account: () => EMPTY } },
+        { provide: SubscriptionStatusService, useValue: { shop: () => EMPTY, tradingAuthority: () => EMPTY, account: () => EMPTY } },
+        { provide: ShopUpdatesSignalRService, useValue: { authorityChanged$: EMPTY } },
       ],
     });
   }

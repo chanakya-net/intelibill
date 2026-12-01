@@ -50,6 +50,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { AdjustmentRowFormComponent } from '../../components/adjustments/adjustment-row-form.component';
 import { AdjustmentSummaryComponent } from '../../components/adjustments/adjustment-summary.component';
 import { InputValidators } from '../../../../shared/forms/input-validation';
+import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import { hasProblemCode } from '../../../../shared/utils/problem-code.util';
 
 interface SelectOption<T extends string | boolean> {
@@ -63,6 +64,7 @@ interface SelectOption<T extends string | boolean> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DatePipe,
+    PageSkeletonComponent,
     DecimalPipe,
     ReactiveFormsModule,
     TranslocoPipe,

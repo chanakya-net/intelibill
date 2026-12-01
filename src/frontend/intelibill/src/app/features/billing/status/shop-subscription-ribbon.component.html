@@ -1,0 +1,23 @@
+@if (visible()) {
+  <div
+    class="sub-ribbon"
+    role="status"
+    data-testid="shop-subscription-cue"
+  >
+    <div class="sub-ribbon__body">
+      <span class="sub-ribbon__dot" aria-hidden="true"></span>
+      <span class="sub-ribbon__text">
+        {{ messageKey() | transloco: { shop: shopName() } }}
+      </span>
+    </div>
+    <a
+      class="sub-ribbon__cta"
+      routerLink="/billing"
+      [queryParams]="queryParams()"
+      data-testid="shop-subscription-cue-cta"
+    >
+      <span>{{ ctaKey() | transloco }}</span>
+      <svg lucideArrowRight [size]="14" aria-hidden="true" />
+    </a>
+  </div>
+}

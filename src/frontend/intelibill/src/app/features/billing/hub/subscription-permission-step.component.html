@@ -1,0 +1,205 @@
+<section class="sub-card" aria-labelledby="hub-permission-heading">
+  <div>
+    <h2 id="hub-permission-heading" class="sub-card__title">
+      {{ 'billing.hub.permission.heading' | transloco }}
+    </h2>
+    <p class="sub-card__desc">{{ 'billing.hub.permission.description' | transloco }}</p>
+  </div>
+
+  @if (readError() || operation.error()) {
+    <p role="alert" class="billing-banner billing-banner--danger">
+      {{ (readError() || operation.error()) | transloco }}
+    </p>
+  }
+
+  @if (!selectedAccount()) {
+    <div class="billing-banner billing-banner--warn" data-testid="hub-permission-needs-account">
+      <span>{{ 'billing.hub.permission.needsAccount' | transloco }}</span>
+      <button
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="goToStep.emit('account')"
+      >
+        {{ 'billing.hub.permission.goStep1' | transloco }}
+      </button>
+    </div>
+  } @else if (isAlreadyLinked()) {
+    <div class="billing-banner billing-banner--success" data-testid="hub-permission-confirmed">
+      <span>
+        {{
+          'billing.hub.permission.confirmed'
+            | transloco: { shop: activeShopName(), account: selectedAccount()!.name }
+        }}
+      </span>
+      <button
+        ibButton
+        variant="primary"
+        size="sm"
+        type="button"
+        data-testid="hub-next-plans"
+        (click)="goToStep.emit('plans')"
+      >
+        <span>{{ 'billing.hub.permission.nextCta' | transloco }}</span>
+        <svg lucideArrowRight [size]="14" aria-hidden="true" />
+      </button>
+    </div>
+  } @else {
+    @if (linkedToOtherAccount()) {
+      <p class="billing-banner billing-banner--info">
+        {{ 'billing.hub.permission.linkedElsewhere' | transloco }}
+      </p>
+    }
+
+    <div class="sub-link-bridge">
+      <div>
+        <span class="sub-fact__label">{{ 'billing.hub.permission.billingAccountLabel' | transloco }}</span>
+        <strong class="sub-fact__value">{{ selectedAccount()!.name }}</strong>
+      </div>
+      <div class="sub-link-bridge__arrow">
+        <svg lucideArrowRight [size]="15" aria-hidden="true" />
+        <span>{{ 'billing.hub.permission.paysFor' | transloco }}</span>
+      </div>
+      <div>
+        <span class="sub-fact__label">{{ 'billing.hub.permission.shopLabel' | transloco }}</span>
+        <strong class="sub-fact__value">{{ activeShopName() }}</strong>
+      </div>
+    </div>
+
+    <ul class="sub-bullet-list">
+      <li>
+        {{
+          'billing.hub.permission.bulletTrial'
+            | transloco: { shop: activeShopName(), account: selectedAccount()!.name }
+        }}
+      </li>
+      <li>{{ 'billing.hub.permission.bulletReceipts' | transloco: { account: selectedAccount()!.name } }}</li>
+      <li>{{ 'billing.hub.permission.bulletFlexible' | transloco }}</li>
+    </ul>
+
+    @if (loading() && !data()) {
+      <app-page-skeleton variant="panel" [label]="'billing.loading' | transloco" />
+    } @else if (consent(); as currentConsent) {
+      <div class="billing-subcard" data-testid="hub-inline-consent">
+        <div class="sub-card__head">
+          <strong>{{ 'billing.hub.permission.pendingApproval' | transloco }}</strong>
+          <ib-tag tone="info" [dot]="true">
+            {{ 'billing.affiliation.status.' + currentConsent.status | transloco }}
+          </ib-tag>
+        </div>
+
+        <div class="billing-actions">
+          @if (operation.pending(); as draft) {
+            @if (draft.decision; as action) {
+              <button
+                ibButton
+                variant="primary"
+                type="button"
+                [disabled]="operation.saving()"
+                (click)="decideConsent(action, draft.operationKey)"
+              >
+                <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                {{ ('billing.retry' | transloco) + ' · ' + ('billing.affiliation.' + action | transloco) }}
+              </button>
+            }
+          } @else if (currentConsent.status === 'AwaitingConsent') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              data-testid="hub-consent-grant"
+              [disabled]="operation.saving()"
+              (click)="decideConsent('grant')"
+            >
+              <svg lucideCheck [size]="15" aria-hidden="true" />
+              {{ 'billing.hub.permission.confirmButton' | transloco: { shop: activeShopName() } }}
+            </button>
+          } @else if (currentConsent.status === 'Granted') {
+            <button
+              ibButton
+              variant="primary"
+              type="button"
+              data-testid="hub-consent-accept"
+              [disabled]="operation.saving()"
+              (click)="decideConsent('accept')"
+            >
+              <svg lucideCheck [size]="15" aria-hidden="true" />
+              {{ 'billing.hub.permission.finishButton' | transloco: { shop: activeShopName() } }}
+            </button>
+            <button
+              ibButton
+              variant="danger-soft"
+              type="button"
+              [disabled]="operation.saving()"
+              (click)="decideConsent('revoke')"
+            >
+              {{ 'billing.affiliation.revoke' | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else if (data()) {
+      @if (eligibleTerms().length > 0) {
+        <div class="ib-field">
+          <label for="hub-permission-term">{{ 'billing.hub.permission.existingPlanLabel' | transloco }}</label>
+          <select
+            id="hub-permission-term"
+            class="ib-select"
+            [disabled]="operation.pending() !== null"
+            [ngModel]="selectedTermId()"
+            (ngModelChange)="selectedTermId.set($event)"
+          >
+            <option value="none">{{ 'billing.hub.permission.linkWithoutPlan' | transloco }}</option>
+            @for (term of eligibleTerms(); track term.termId) {
+              <option [value]="term.termId">
+                @if (term.planName) { {{ term.planName }} · }
+                {{ 'billing.affiliation.mode.' + term.mode | transloco }}
+              </option>
+            }
+          </select>
+        </div>
+      }
+
+      <div class="billing-actions">
+        @if (operation.pending(); as draft) {
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            [disabled]="operation.saving()"
+            (click)="requestLink(draft.operationKey)"
+          >
+            <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+            {{ 'billing.retry' | transloco }}
+          </button>
+        } @else {
+          <button
+            ibButton
+            variant="primary"
+            type="button"
+            data-testid="hub-request-link"
+            [disabled]="operation.saving()"
+            (click)="requestLink()"
+          >
+            <svg lucideCheck [size]="15" aria-hidden="true" />
+            {{ 'billing.hub.permission.linkButton' | transloco: { shop: activeShopName() } }}
+          </button>
+        }
+      </div>
+    }
+  }
+
+  @if (selectedAccount(); as account) {
+    <div class="sub-footer-row">
+      <span class="billing-muted">{{ 'billing.hub.permission.multiShopHint' | transloco }}</span>
+      <a
+        class="billing-nav-link"
+        [routerLink]="['/billing/accounts', account.accountId, 'coverage']"
+      >
+        <svg lucideExternalLink [size]="14" aria-hidden="true" />
+        {{ 'billing.hub.permission.manageAllShops' | transloco }}
+      </a>
+    </div>
+  }
+</section>

@@ -187,7 +187,7 @@
   cursor: pointer;
 }
 
-.loading-state { display: flex; justify-content: center; padding: 2rem; }
+.loading-state { display: block; padding: 0.75rem 1rem 1rem; }
 .loading-cards { display: none; flex-direction: column; gap: 0.65rem; padding: 0 1rem 1rem; }
 
 .desktop-table {

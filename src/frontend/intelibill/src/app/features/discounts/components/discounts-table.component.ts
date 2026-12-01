@@ -3,12 +3,13 @@ import { IbButtonDirective, IbTagComponent, type IbTagTone } from '@intelibill/u
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronLeft, LucideChevronRight } from '@lucide/angular';
 
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { DiscountRuleListItemDto } from '../services/discount.service';
 
 @Component({
   selector: 'app-discounts-table',
   standalone: true,
-  imports: [IbButtonDirective, IbTagComponent, LucideChevronLeft, LucideChevronRight, TranslocoPipe],
+  imports: [IbButtonDirective, IbTagComponent, LucideChevronLeft, LucideChevronRight, PageSkeletonComponent, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './discounts-table.component.html',
   styleUrl: './discounts-table.component.scss',
