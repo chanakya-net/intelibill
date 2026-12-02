@@ -312,8 +312,8 @@
         <app-sale-payment-section
           [paymentMethods]="vm.paymentMethodsForSelection()"
           [selectedMethod]="vm.selectedPaymentMethod()"
-          [paidAmount]="vm.paymentForm.controls.paidAmount.value"
-          [dueAmount]="vm.paymentForm.controls.dueAmount.value"
+          [paidAmount]="vm.paidAmountValue()"
+          [dueAmount]="vm.dueAmountValue()"
           [isOfflineMode]="vm.isOfflineMode()"
           [totalAmount]="vm.totalAmount()"
           [canUseCredit]="vm.canUseCredit()"
@@ -350,7 +350,7 @@
 
         <app-sale-credit-panel
           [customerId]="vm.selectedCustomerId()"
-          [dueAmount]="vm.paymentForm.controls.dueAmount.value"
+          [dueAmount]="vm.dueAmountValue()"
           [isOfflineMode]="vm.isOfflineMode()"
           [canOverride]="vm.canOverrideCredit()"
           [serverError]="vm.serverError()"
@@ -412,7 +412,7 @@
           [isDiscountEditorOpen]="vm.isSaleDiscountEditorOpen()"
           [instantDiscountTypeOptions]="vm.instantDiscountTypeOptions"
           [saleDiscountError]="vm.saleDiscountError()"
-          [balanceDue]="vm.paymentForm.controls.dueAmount.value"
+          [balanceDue]="vm.dueAmountValue()"
           [paymentSplitError]="vm.paymentSplitError()"
           [isSubmitting]="vm.isOfflineMode() ? vm.isOfflineSubmitting() : vm.isSubmitting()"
           [tradingBlocked]="!!licenceMessage"

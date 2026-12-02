@@ -94,12 +94,15 @@ test.describe('new-sale-pos', () => {
       await expect(
         page.locator('app-sale-payment-section input[type="number"].ib-currency-input__control'),
       ).toHaveCount(2);
-      await page.locator('app-sale-payment-section select.ib-select').selectOption({ label: 'UPI' });
       const payment = page.locator('app-sale-payment-section');
+      await expect(payment.locator('select')).toHaveCount(0);
+      const upiPill = payment.locator('.payment-mode-pill', { hasText: 'UPI' });
+      await upiPill.click();
+      await expect(upiPill).toHaveAttribute('aria-pressed', 'true');
       const paymentInputs = payment.locator('input[type="number"].ib-currency-input__control');
       await paymentInputs.first().fill('100');
       await paymentInputs.first().press('Tab');
-      await expect(payment.locator('select.ib-select option:checked')).toHaveText('UPI');
+      await expect(upiPill).toHaveAttribute('aria-pressed', 'true');
       await expect(paymentInputs.first()).toHaveValue('100');
       await expect(paymentInputs.nth(1)).toHaveValue('237.5');
 

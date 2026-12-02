@@ -406,8 +406,11 @@ export abstract class NewSalePageStateService {
       (method) => method.value !== 4 || this.canSelectCreditPaymentMethod(),
     ),
   );
+  readonly paymentMethodValue = signal(1);
+  readonly paidAmountValue = signal(0);
+  readonly dueAmountValue = signal(0);
   readonly selectedPaymentMethod = computed(() =>
-    this.getPaymentMethodLabel(this.paymentForm.controls.paymentMethod.value),
+    this.getPaymentMethodLabel(this.paymentMethodValue()),
   );
   readonly loadingCustomers = computed(() => this.onlineCustomerSearch.loading());
 

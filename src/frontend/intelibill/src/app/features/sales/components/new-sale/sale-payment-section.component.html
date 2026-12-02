@@ -3,10 +3,17 @@
 @if (paymentMethods.length > 0) {
   <div class="payment-quick-modes">
     <div class="payment-quick-modes__header">
-      <span class="ib-label">{{ 'sales.newSale.paymentMethod' | transloco }}</span>
+      <span class="ib-label" [id]="controlPrefix + '-method-label'">
+        {{ 'sales.newSale.paymentMethod' | transloco }}
+      </span>
       <ib-kbd keys="F8" />
     </div>
-    <div class="payment-mode-pills" role="group" [attr.aria-label]="'sales.newSale.paymentMethod' | transloco">
+    <div
+      class="payment-mode-pills"
+      [id]="controlPrefix + '-method'"
+      role="group"
+      [attr.aria-labelledby]="controlPrefix + '-method-label'"
+    >
       @for (option of paymentMethods; track option.value) {
         <button
           type="button"
@@ -38,26 +45,6 @@
 }
 
 <div class="payment-fields">
-  <div class="ib-field payment-field">
-    <label [id]="controlPrefix + '-method-label'" [for]="controlPrefix + '-method'">
-      {{ 'sales.newSale.paymentMethod' | transloco }}
-    </label>
-    <select
-      class="ib-select"
-      [id]="controlPrefix + '-method'"
-      [attr.aria-labelledby]="controlPrefix + '-method-label'"
-      [disabled]="isSubmitting"
-      [ngModel]="selectedMethod"
-      (ngModelChange)="onMethodChange($event)"
-    >
-      @for (option of paymentMethods; track option.value) {
-        <option [ngValue]="option.label">
-          {{ paymentMethodLabelKey(option.label) | transloco }}
-        </option>
-      }
-    </select>
-  </div>
-
   <div class="ib-field payment-field">
     <label [for]="controlPrefix + '-paid'">
       {{ 'sales.newSale.paidAmount' | transloco }}

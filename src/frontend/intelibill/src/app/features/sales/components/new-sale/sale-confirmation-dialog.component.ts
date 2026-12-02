@@ -1,10 +1,12 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   EventEmitter,
   Input,
   Output,
+  inject,
   signal,
 } from '@angular/core';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
@@ -57,7 +59,17 @@ export interface CreateSaleResponse {
   styleUrl: './sale-confirmation-dialog.component.scss',
 })
 export class SaleConfirmationDialogComponent {
-  @Input() visible = false;
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly visibleSignal = signal(false);
+
+  @Input()
+  get visible(): boolean {
+    return this.visibleSignal();
+  }
+  set visible(value: boolean) {
+    this.visibleSignal.set(value);
+  }
   @Input() saleResult: CreateSaleResponse | null = null;
   @Input() titleKey = 'sales.newSale.confirmation.title';
   @Input() saleTypeLabel = 'sales.invoice.invoiceNumber';
@@ -78,6 +90,18 @@ export class SaleConfirmationDialogComponent {
   @Output() closed = new EventEmitter<void>();
   @Output() printA4Requested = new EventEmitter<void>();
   @Output() printThermalRequested = new EventEmitter<void>();
+
+  constructor() {
+    const onKeydown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && this.visibleSignal()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.onClose();
+      }
+    };
+    this.document.addEventListener('keydown', onKeydown);
+    this.destroyRef.onDestroy(() => this.document.removeEventListener('keydown', onKeydown));
+  }
 
   onClose(): void {
     this.closed.emit();

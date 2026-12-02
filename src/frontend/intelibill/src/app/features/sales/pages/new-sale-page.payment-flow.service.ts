@@ -30,10 +30,12 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
       if (!this.areAmountsEqual(Number(paidControl.value ?? 0), normalizedPaid)) {
         paidControl.setValue(normalizedPaid, { emitEvent: false });
       }
+      this.paidAmountValue.set(paidControl.value);
 
       if (!this.areAmountsEqual(Number(dueControl.value ?? 0), normalizedDue)) {
         dueControl.setValue(normalizedDue, { emitEvent: false });
       }
+      this.dueAmountValue.set(dueControl.value);
     } finally {
       this.isSyncingPaymentControls = false;
     }
@@ -51,10 +53,12 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
       if (!this.areAmountsEqual(Number(dueControl.value ?? 0), normalizedDue)) {
         dueControl.setValue(normalizedDue, { emitEvent: false });
       }
+      this.dueAmountValue.set(dueControl.value);
 
       if (!this.areAmountsEqual(Number(paidControl.value ?? 0), normalizedPaid)) {
         paidControl.setValue(normalizedPaid, { emitEvent: false });
       }
+      this.paidAmountValue.set(paidControl.value);
     } finally {
       this.isSyncingPaymentControls = false;
     }
@@ -93,6 +97,7 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
     const dueControl = this.paymentForm.controls.dueAmount;
 
     if (this.paymentForm.controls.paymentMethod.value === 4) {
+      this.paymentMethodValue.set(1);
       this.paymentForm.controls.paymentMethod.setValue(1);
     }
 
@@ -226,6 +231,9 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
     this.selectedCustomerId.set(null);
     this.selectedCustomerName.set(null);
     this.paymentForm.reset({ paymentMethod: 1, paidAmount: 0, dueAmount: 0 });
+    this.paymentMethodValue.set(1);
+    this.paidAmountValue.set(0);
+    this.dueAmountValue.set(0);
     this.paymentSplitError.set('');
     this.offlinePermitEndedAt.set('');
     this.salePreview.clearPreviewState();
@@ -233,8 +241,8 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
 
   onDone(): void {
     this.showConfirmation.set(false);
-    this.salesFacade.clearLastRecordedSale();
     this.salesFacade.clearMutationStatus();
+    this.salesFacade.clearLastRecordedSale();
     void Promise.resolve(this.router.navigate(['/sales'])).then((navigated) => {
       if (!navigated) return;
       const heading = document.querySelector<HTMLElement>('main h1');

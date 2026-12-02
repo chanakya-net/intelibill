@@ -947,4 +947,36 @@ describe('SaleInvoiceThermalComponent', () => {
     expect(text).toContain('Commercial cancellation record — not a GST credit note.');
     expect(text).not.toContain('Cash refund is recorded');
   });
+
+  it('does not inject a degenerate 4mm @page rule when scrollHeight is 0, and updates on beforeprint', () => {
+    component.sale = makeSale();
+    component.shop = makeShop();
+    fixture.detectChanges();
+
+    const pageStyles = () =>
+      Array.from(document.head.querySelectorAll('style')).filter((el) =>
+        el.textContent?.includes('@page { size: 80mm'),
+      );
+
+    expect(pageStyles()).toHaveLength(0);
+
+    Object.defineProperty(fixture.nativeElement, 'scrollHeight', {
+      configurable: true,
+      value: 20,
+    });
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(pageStyles()).toHaveLength(1);
+    expect(pageStyles()[0].textContent).toContain('size: 80mm 40mm;');
+
+    Object.defineProperty(fixture.nativeElement, 'scrollHeight', {
+      configurable: true,
+      value: 400,
+    });
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(pageStyles()).toHaveLength(1);
+    expect(pageStyles()[0].textContent).toContain('size: 80mm 110mm;');
+
+    fixture.destroy();
+    expect(pageStyles()).toHaveLength(0);
+  });
 });

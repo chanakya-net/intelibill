@@ -13,13 +13,32 @@ describe('new-sale-page: payment section', () => {
     TestBed.resetTestingModule();
   });
 
-  it('updates selected payment method control', () => {
+  it('updates selected payment method control and active pill when UPI is clicked', () => {
     const fixture = TestBed.createComponent(NewSalePageComponent);
     fixture.detectChanges();
     const vm = fixture.componentInstance.vm;
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('app-sale-payment-section select')).toBeNull();
+    const pills = [...root.querySelectorAll<HTMLButtonElement>('.payment-mode-pill')];
+    expect(pills.length).toBe(3);
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true');
+    expect(pills[1].getAttribute('aria-pressed')).toBe('false');
+
+    pills[1].click();
+    fixture.detectChanges();
+
+    expect(vm.paymentForm.controls.paymentMethod.value).toBe(2);
+    expect(vm.selectedPaymentMethod()).toBe('UPI');
+    expect(pills[0].getAttribute('aria-pressed')).toBe('false');
+    expect(pills[1].getAttribute('aria-pressed')).toBe('true');
+    expect(pills[1].classList.contains('payment-mode-pill--active')).toBe(true);
 
     vm.onPaymentMethodChanged('Card');
+    fixture.detectChanges();
     expect(vm.paymentForm.controls.paymentMethod.value).toBe(3);
+    expect(vm.selectedPaymentMethod()).toBe('Card');
+    expect(pills[2].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('submit event fires via onPaymentSubmitRequested', async () => {
