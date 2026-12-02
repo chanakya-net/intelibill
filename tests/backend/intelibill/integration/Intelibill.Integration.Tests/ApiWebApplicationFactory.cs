@@ -51,8 +51,29 @@ public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = nu
     /// What every API request authenticates as: DML only, no ownership, no
     /// BYPASSRLS — the same shape as the deployed runtime identity.
     /// </summary>
-    public string RuntimeConnectionString =>
-        RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
+    public string RuntimeConnectionString
+    {
+        get
+        {
+            var direct = RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
+            if (RuntimePooler is not { } pooler)
+                return direct;
+
+            // Behind a pooler a client connection is not one server session, so there is nothing to reset on close.
+            return new Npgsql.NpgsqlConnectionStringBuilder(direct)
+            {
+                Host = pooler.Host,
+                Port = pooler.Port,
+                NoResetOnClose = true,
+            }.ConnectionString;
+        }
+    }
+
+    /// <summary>
+    /// When set, API requests reach PostgreSQL through this connection pooler instead of directly. The owner
+    /// identity a test inspects rows with stays on the direct connection.
+    /// </summary>
+    public (string Host, int Port)? RuntimePooler { get; init; }
 
     public async Task InitializeAsync()
     {

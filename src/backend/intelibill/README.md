@@ -8,6 +8,8 @@ ASP.NET Core 11 (controllers + SignalR hubs), C# latest, EF Core 11 on PostgreSQ
 
 EF Core tracing uses `OpenTelemetry.Instrumentation.EntityFrameworkCore` 1.21.0-beta.2, the latest published version at the .NET 11 upgrade. The package has no stable release.
 
+In Azure, Key Vault signs merchant access tokens. The API verifies them locally with versioned RSA public keys. See [JWT verification and rotation](architecture_doc/architecture.md#merchant-jwt-verification).
+
 ## Layout
 
 Dependencies flow inward: `Domain ← Application ← Infrastructure ← Api`. Each layer registers itself through its `DependencyInjection.cs`.
@@ -72,7 +74,7 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - ErrorOr results, not exceptions, for expected failures; FluentValidation for requests.
 - Repository abstractions plus `IUnitOfWork` for writes; no data annotations on entities.
 - Warnings are errors: every build must be analyzer-clean.
-- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`.
+- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`. Both are set per statement or per transaction and never left on the connection, so the API is also safe behind a transaction-mode pooler.
 - Never log exception messages, tokens, links or DTOs by hand; logging goes through `LogEventRedactor`.
 
 ## Documentation
@@ -107,4 +109,4 @@ The billing relay exposes signed account-scoped order lookup at `POST /api/billi
 
 ## Live billing screens
 
-Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.
+Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp. Each stamp read is a signed call to Licensing. By default a stream rereads every 2 seconds. With `BillingChangeHints:Enabled`, `BillingChangeHintListener` holds one connection per replica to Licensing (one signed connect, replaced every 30 minutes) and a stream rereads only when a `BillingChangeHintV1` names its account or actor, when the catalogue changes, when that connection opens or drops, or every `BillingChangeHints:IdleRecheckSeconds` (300). While the connection is down the stream polls as before. `EntitlementDelivery:ReconciliationSeconds` (50 to 86400, default 50) sets how often a shop asks Licensing for a fresh snapshot; Licensing still retries undelivered snapshots itself and republishes at licence boundaries and every 47 hours.

@@ -28,6 +28,8 @@ locals {
       external  = false
       cpu       = 1
       memory    = "2Gi"
+      # Licensing timers (reminders, entitlement verification, payment retries) have no inbound request to wake them.
+      min_replicas = 1
       environment = merge({
         ASPNETCORE_HTTP_PORTS                      = "8080"
         ASPNETCORE_ENVIRONMENT                     = "Production"
@@ -41,15 +43,20 @@ locals {
         AdminConsole__PublicOrigin                 = local.licensing_console_origin
         AdminMfa__ActiveKeyId                      = local.console_mfa_key_id
         AdminBootstrap__DataProtectionKeyDirectory = local.console_key_ring_directory
+        # A pass plans only accounts with a committed change or a reminder about to fall due.
+        Notifications__ChangeDriven = "true"
+        # The pass itself is a database read; a minute is prompt enough for reminders planned days ahead.
+        Notifications__IntervalMilliseconds = "60000"
       }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
     }
     web = {
-      port      = 4000
-      health    = "/"
-      readiness = "/"
-      external  = true
-      cpu       = 0.25
-      memory    = "0.5Gi"
+      port         = 4000
+      health       = "/"
+      readiness    = "/"
+      external     = true
+      cpu          = 0.25
+      memory       = "0.5Gi"
+      min_replicas = 0
       environment = {
         HTTP_PORT           = "4000"
         PORT                = "4000"
@@ -118,7 +125,7 @@ resource "azurerm_container_app" "licensing" {
   }
 
   template {
-    min_replicas               = 0
+    min_replicas               = each.value.min_replicas
     max_replicas               = 1
     cooldown_period_in_seconds = 3600
 

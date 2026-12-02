@@ -55,6 +55,9 @@ public sealed class JwtOptions
     /// </summary>
     public string? KeyVaultKeyId { get; init; }
 
+    /// <summary>Public verification PEMs indexed by immutable Key Vault version.</summary>
+    public Dictionary<string, string> ValidationPublicKeys { get; init; } = [];
+
     /// <summary>
     /// Client ID of the user-assigned managed identity used to reach Key Vault.
     /// Only needed when the host does not already carry <c>AZURE_CLIENT_ID</c>.

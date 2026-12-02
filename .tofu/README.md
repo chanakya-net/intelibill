@@ -98,6 +98,7 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
    Each API identity has crypto access at its own named keys. `peer_api_environment`
    renders the runtime variables from the Container Apps DNS suffix and the Key
    Vault key versions and public PEMs. Private key material stays in Key Vault.
+   The Merchant API also receives the JWT public PEM as `Jwt__ValidationPublicKeys__<version>`.
    Verify HTTPS and signing access. See
    [entitlement delivery](../docs/licensing-entitlement-delivery.md) for the
    signed-message checks once the real images run.
@@ -168,7 +169,8 @@ images. See the
 ### Dev operations
 
 Dev web and API start on demand and scale to zero after a 60-minute idle
-cooldown. Use Azure Monitor resource metrics and the Container Apps live log
+cooldown. The Licensing API keeps one replica so its deadline timers run
+without inbound traffic. Use Azure Monitor resource metrics and the Container Apps live log
 stream for Dev troubleshooting.
 
 - **Dev PostgreSQL** starts daily at 10:00 AM IST and stops daily at 1:30 AM IST

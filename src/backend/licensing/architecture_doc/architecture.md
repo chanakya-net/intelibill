@@ -218,6 +218,19 @@ transfer logic also reads these observations.
   paid and grace thresholds. Recipient identities and `(shop, account, affiliation)` proofs are fetched
   outside SQL transactions via signed RS256 requests to merchant's
   `POST /internal/merchant/v1/licensing/notice-recipients`, then re-checked under the account lock.
+  Every pass re-plans each account that still has a future threshold, and each lookup costs one Key Vault
+  signature on each side, so `Notifications:IntervalMilliseconds` (default 5000, at most 300000) sets the
+  signing rate. Thresholds are planned days ahead; a threshold that becomes due less than one interval
+  after the change that created it is not planned. Dev runs at 60000.
+- **Change-driven planning** (`Notifications:ChangeDriven`, off by default, on in Dev): a pass plans only the
+  accounts that are due in `notification_planning_schedule`, so a quiet account costs no merchant lookup.
+  `BillingChangeVersions` marks every changed account `change_pending` in the committing transaction.
+  `ScheduledNotificationPlanning` plans each due account and reschedules it `PreDueMinutes` (10) before its next
+  reminder, when the merchant-owned recipients are read again; the row is removed when no reminder remains. The
+  row's `revision` advances on every change, so a change committed while the account is being planned keeps it
+  due. The first pass after a start and then every `SweepIntervalMinutes` (60) mark every account with a live
+  term, which backfills accounts planned before the schedule existed and covers a threshold that appears only
+  with the passage of time. Turning the switch off restores the full pass; the schedule rows stay.
 - **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
   commercial account notices and paged billing contacts (`GET /api/billing/accounts/{accountId}/notices`,
   `notice-contacts`), and live capability-filtered provider previews
@@ -339,7 +352,7 @@ The two services share no database. Three signed channels exist:
 | --- | --- | --- |
 | Merchant to licensing, on behalf of a user | Billing delegation assertion (`MerchantBillingDelegationV1`): RS256 JWT, issuer `InteliBill.Merchant.Billing`, audience `InteliBill.Licensing.Customer`, lifetime at most 60 seconds | `MerchantBillingDelegationVerifier` checks exact header and payload fields against `MerchantBillingVerification:PublicKeys`. The endpoint requires the assertion's action, method, path, `X-Billing-Request-Id` and body SHA-256 to match the request. `PostgresBillingDelegationAccess` then authorizes membership and records the `jti` in `merchant_billing_delegation_uses` inside the operation's transaction, so an assertion is used once |
 | Merchant to licensing, service events | `SignedServiceAssertion.MerchantEvents` (RS256, 60 seconds) over path and body | `EntitlementIntegrationEndpoints` + `EntitlementMerchantEvents`: snapshot acknowledgement and reconciliation, capacity and reduction receipts, coverage slot, replacement, exception and transfer consents and receipts, offline device observations |
-| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
+| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing. `LicensingVaultSigningKeys` (singleton) keeps one vault client for the pinned key version, so a signature is one vault call; it reads the key again every 10 minutes to recheck that it is enabled, 2048 to 4096 bits and distinct from the other purposes' keys (every 30 seconds while refused) | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
 
 Additional points:
 
@@ -442,3 +455,17 @@ Each committed billing change marks its account. The EF transaction interceptor 
 The two observation actions accept a five-second signed GET bound to its exact action, path, request and empty-body digest. Licensing opens a PostgreSQL read-only transaction and checks the current billing membership on every account observation. An actor-only request reads the active catalogue partition. These actions cannot enter generic billing mutation or replay-consumption paths. Reuse during the five-second window permits only another live-authorized opaque stamp read. Ordinary billing delegations retain their single-use replay ledger and expiry checks. Each stamp is durable and indexed, so a reconnect can catch up from another service instance. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.
 
 The provider finance hub accepts the configured same-origin WebSocket with a live Billing grant. Its database reader checks the operator and session in the reporting transaction before returning a revision. The hub sends an initial hint and a further hint when that revision advances. If authorization ends, the client drops protected finance results. Provider clients share one connection per tab while a finance view is active.
+
+**Billing change hints for the merchant.** The interceptor's flush also calls `pg_notify` on
+`billing_change_hints` with the changed accounts, actors and catalogue flag, inside the changing transaction, so
+PostgreSQL delivers it only on commit and to every Licensing replica. `BillingChangeHintRelay` listens on that
+channel and hands each notification to `IBillingChangeHintPublisher`; `BillingChangeHintsHub`
+(`/internal/licensing/v1/billing-change-hints`) sends it as `BillingChangeHintV1` to the merchant replicas connected
+to this replica. A commit on any replica therefore reaches every connected merchant. The relay holds its
+connection only while a merchant is connected, takes it from `LicensingDbContext`, and after every (re)connect
+sends an `Everything` hint because changes committed meanwhile were not heard; a change too wide for the 8000-byte
+payload is announced the same way. A merchant connection is admitted in `OnConnectedAsync` by a
+`SignedServiceAssertion.MerchantEvents` assertion over that path and an empty body; a failed or replayed assertion
+is closed before it joins the group. A hint carries identifiers only and grants nothing: the merchant answers with
+the signed observation above, which rechecks the live membership and audience. LISTEN needs a session connection,
+so it does not work through a transaction-mode connection pooler.

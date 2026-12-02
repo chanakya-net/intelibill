@@ -151,12 +151,16 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         var jwt = new JwtSecurityToken(client.DefaultRequestHeaders.Authorization!.Parameter);
         var actor = Guid.Parse(jwt.Subject);
         await using var scope = host.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<Intelibill.Infrastructure.Data.ApplicationDbContext>();
-        await db.Database.OpenConnectionAsync(Ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.current_user_id', {actor.ToString("D")}, false),
-                   set_config('app.active_shop_id', {source.Shop.ToString("D")}, false)
-            """, Ct);
+        // The handlers run outside a request here, so give them the signed-in user and shop the way a request
+        // does. The tenant context is taken from there for every statement and transaction.
+        var http = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>();
+        http.HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            RequestServices = scope.ServiceProvider,
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new("sub", actor.ToString("D")), new("active_shop_id", source.Shop.ToString("D"))],
+                "Test")),
+        };
         var count = ActivatorUtilities.CreateInstance<CorrectStockCountCommandHandler>(scope.ServiceProvider);
         var result = await count.HandleAsync(new(source.Batch, actor, source.Shop, version, 7, "Receipt labelled count", null), Ct);
         Assert.Equal("Licence.Expired", result.FirstError.Code);

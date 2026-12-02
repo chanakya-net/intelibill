@@ -41,9 +41,10 @@ variables {
   }
 
   key_vault = {
-    id                 = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/intelibill-shared/providers/Microsoft.KeyVault/vaults/intelibill-dev-kv"
-    vault_uri          = "https://intelibill-dev-kv.vault.azure.net/"
-    jwt_signing_key_id = "https://intelibill-dev-kv.vault.azure.net/keys/jwt-signing"
+    id                         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/intelibill-shared/providers/Microsoft.KeyVault/vaults/intelibill-dev-kv"
+    vault_uri                  = "https://intelibill-dev-kv.vault.azure.net/"
+    jwt_signing_key_id         = "https://intelibill-dev-kv.vault.azure.net/keys/jwt-signing"
+    jwt_validation_public_keys = { "version1" = "merchant-public-pem" }
   }
 
   database = {
@@ -245,6 +246,7 @@ run "dev_contract" {
       Database__MaxPoolSize                 = tostring(var.database.max_pool_size)
       Jwt__SigningMode                      = "KeyVault"
       Jwt__KeyVaultKeyId                    = var.key_vault.jwt_signing_key_id
+      Jwt__ValidationPublicKeys__version1   = "merchant-public-pem"
       Jwt__Issuer                           = "Intelibill-dev"
       Jwt__Audience                         = "Intelibill-dev"
       App__BaseUrl                          = "https://${azurerm_container_app.web.ingress[0].fqdn}"
