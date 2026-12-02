@@ -15,13 +15,13 @@ reject() {
 
 jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '{
   head_repository: {full_name: $repo}, repository: {full_name: $repo}, head_sha: $sha,
-  head_branch: "main", path: ".github/workflows/deploy.yml@main",
+  head_branch: "main", path: ".github/workflows/build.yml@main",
   event: "workflow_dispatch", status: "completed", conclusion: "success", run_attempt: 2
 }' >"$work/run.json"
 manifest="$scripts/dev-release-manifest.sh"
 [[ "$(bash "$manifest" verify-run "$work/run.json")" == 2 ]]
 for changed_field in '.head_branch = "feature"' '.event = "pull_request"' '.conclusion = "failure"' \
-  '.status = "in_progress"' '.path = ".github/workflows/other.yml"' \
+  '.status = "in_progress"' '.path = ".github/workflows/other.yml"' '.path = ".github/workflows/deploy-dev.yml@main"' \
   '.head_repository.full_name = "fork/intelibill"' '.head_sha = "different"'; do
   jq "$changed_field" "$work/run.json" >"$work/other.json"
   reject bash "$manifest" verify-run "$work/other.json"

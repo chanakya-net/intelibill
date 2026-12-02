@@ -3,6 +3,8 @@
 From the repository root, use the .NET 11 SDK to run
 `dotnet build src/backend/licensing/Intelibill.Licensing.slnx -warnaserror`.
 The root `Intelibill.slnx` builds merchant and licensing projects together.
+To verify live delivery fixture teardown against PostgreSQL, run
+`scripts/dev/test-integration.sh --licensing --filter FullyQualifiedName~LiveDeliveryFixtureTests` with Docker running.
 
 ## Documentation
 

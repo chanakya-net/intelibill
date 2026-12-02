@@ -1698,9 +1698,10 @@ behind `environment: shared`, then `dev` behind `environment: dev`, then
 
 Each job runs in its own layer directory, so it picks up that layer's backend container and can only reach its own state. A job that needs to touch another layer's resources is telling you the resource is in the wrong layer.
 
-### 11.3 `deploy.yml`
+### 11.3 `build.yml` and `deploy-dev.yml`
 
-Uses `vars.AZURE_CLIENT_ID_DEPLOY`, never `AZURE_CLIENT_ID_INFRA` — the audit's "routine deploy identity must not be a broad infra identity" is enforced by which variable this workflow names.
+`build.yml` (**Build**) builds, scans and publishes images and never signs in to Azure.
+`deploy-dev.yml` (**Infra and App Deployment**) deploys them. It uses `vars.AZURE_CLIENT_ID_DEPLOY`, never `AZURE_CLIENT_ID_INFRA` — the audit's "routine deploy identity must not be a broad infra identity" is enforced by which variable this workflow names.
 
 Build/test/scan the backend and frontend, create the API, web, and migration
 images once, and capture **three digests**. The implemented workflow publishes
@@ -1758,7 +1759,7 @@ image changes.
 
 The first merge creates private GHCR packages. Confirm all three build/scan
 jobs pass, make `api`, `web`, and `migrate` public in GitHub package settings,
-then set repository variable `GHCR_PUBLIC=true`. Run `deploy.yml` manually with
+then set repository variable `GHCR_PUBLIC=true`. Run `deploy-dev.yml` manually with
 target `prod`; it deploys dev first and then waits at the protected production
 environment. Confirm both environments use digest references and no unmanaged
 firewall rule was introduced:
@@ -1855,7 +1856,7 @@ Work through all of these before calling it done.
 | # | Check | How | Expected |
 |---|---|---|---|
 | 1 | No Azure secrets in GitHub | `gh secret list` | No `AZURE_*` entries |
-| 2 | Prod gate enforced | Open a PR, watch `deploy.yml` | Pauses for approval |
+| 2 | Prod gate enforced | Open a PR, watch `deploy-dev.yml` | Pauses for approval |
 | 3 | Dev cannot reach prod DB | `has_database_privilege('id-app-dev','intelibill','CONNECT')` | `false` |
 | 4 | Entra auth survives token expiry | Leave dev idle 70min, then request | Succeeds |
 | 5 | Pool size applied | Query `pg_stat_activity` under load | ≤ 20 per replica |

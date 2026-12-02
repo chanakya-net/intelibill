@@ -32,14 +32,13 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         TimeProvider? statusClock,
         TimeProvider? checkoutClock,
         bool useDelivery,
-        bool liveDelivery,
         bool publishEntitlements,
         EntitlementDeliveryTransport? transport,
         EntitlementDeliveryTraffic? traffic,
         HttpMessageHandler? razorpayHandler = null)
     {
         var useRazorpayHandler = razorpayHandler is not null;
-        var key = BuildKey(useRazorpayHandler ? "cat-rzp" : "cat", settings, useDelivery, liveDelivery, publishEntitlements);
+        var key = BuildKey(useRazorpayHandler ? "cat-rzp" : "cat", settings, useDelivery, publishEntitlements);
         var pooledConn = BuildPooledLicensingConnectionString(runtime, maxPoolSize: 8);
         if (!_catalogueHosts.TryGetValue(key, out var host))
         {
@@ -72,7 +71,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     if (!publishEntitlements)
                         services.AddPreEntitlementPublisher();
                     if (useDelivery)
-                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot, liveDelivery);
+                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
                     if (useRazorpayHandler)
                         services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpaySlot);
                 });
@@ -114,14 +113,13 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         TimeProvider businessClock,
         TimeProvider? checkoutClock,
         bool useDelivery,
-        bool liveDelivery,
         bool publishEntitlements,
         EntitlementDeliveryTransport? transport,
         EntitlementDeliveryTraffic? traffic,
         HttpMessageHandler? razorpayHandler = null)
     {
         var useRazorpayHandler = razorpayHandler is not null;
-        var key = BuildKey(useRazorpayHandler ? "lic-rzp" : "lic", settings, useDelivery, liveDelivery, publishEntitlements);
+        var key = BuildKey(useRazorpayHandler ? "lic-rzp" : "lic", settings, useDelivery, publishEntitlements);
         var maxPool = settings.TryGetValue("LicensingDatabase:MaxPoolSize", out var raw) && int.TryParse(raw, out var parsed)
             ? parsed
             : 8;
@@ -153,7 +151,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     if (!publishEntitlements)
                         services.AddPreEntitlementPublisher();
                     if (useDelivery)
-                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot, liveDelivery);
+                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
                     if (useRazorpayHandler)
                         services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpaySlot);
                 });
@@ -195,11 +193,10 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         TimeProvider businessClock,
         HttpMessageHandler delegationHandler,
         bool useDelivery,
-        bool liveDelivery,
         EntitlementDeliveryTransport? transport,
         EntitlementDeliveryTraffic? traffic)
     {
-        var key = BuildKey("mer", settings, useDelivery, liveDelivery, flag3: false);
+        var key = BuildKey("mer", settings, useDelivery, publishEntitlements: false);
         if (!_merchantHosts.TryGetValue(key, out var host))
         {
             var clockSlot = new SwappableTimeProvider(clock);
@@ -217,7 +214,7 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                     services.AddSingleton<TimeProvider>(clockSlot);
                     services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, trialClockSlot);
                     if (useDelivery)
-                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot, liveDelivery);
+                        ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
                 },
                 settings: settings);
 
@@ -254,17 +251,13 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
         IServiceCollection services,
         SwappableHttpMessageHandler entitlementSlot,
         SwappableTimeProvider leaseClockSlot,
-        SwappableTrafficFilter trafficSlot,
-        bool liveDelivery)
+        SwappableTrafficFilter trafficSlot)
     {
         var worker = services.Single(service => service.ServiceType == typeof(IHostedService)
             && service.ImplementationType == typeof(LeasedHttpDeliveryWorker));
-        if (!liveDelivery)
-        {
-            services.Remove(worker);
-            EntitlementDeliveryFixture.DisableRegistrationWorker(services);
-            services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, leaseClockSlot);
-        }
+        services.Remove(worker);
+        EntitlementDeliveryFixture.DisableRegistrationWorker(services);
+        services.AddKeyedSingleton<TimeProvider>(LeasedHttpDeliveryPump.LeaseClockKey, leaseClockSlot);
 
         services.AddHttpClient(LeasedHttpDeliveryPump.ClientName)
             .ConfigurePrimaryHttpMessageHandler(() => entitlementSlot);
@@ -274,14 +267,12 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
     private static string BuildKey(
         string prefix,
         IReadOnlyDictionary<string, string?> settings,
-        bool flag1,
-        bool flag2,
-        bool flag3)
+        bool useDelivery,
+        bool publishEntitlements)
     {
         var builder = new StringBuilder(prefix)
-            .Append('|').Append(flag1)
-            .Append('|').Append(flag2)
-            .Append('|').Append(flag3);
+            .Append('|').Append(useDelivery)
+            .Append('|').Append(publishEntitlements);
         foreach (var pair in settings.OrderBy(entry => entry.Key, StringComparer.Ordinal))
         {
             if (pair.Key.StartsWith("LicensingDatabase:", StringComparison.Ordinal)

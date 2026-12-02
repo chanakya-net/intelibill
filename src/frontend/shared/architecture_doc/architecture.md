@@ -114,7 +114,7 @@ There is nothing to build or test inside `src/frontend/shared/`. A change is ver
 3. For `ui/styles/` changes, `bun run audit:styles:duplicates` in `src/frontend/intelibill` (it resolves custom properties against `ui/styles/tokens.css`; ceiling is `17`).
 4. For cascade or layer changes, the merchant UI audit spec named above.
 
-CI: `.github/workflows/deploy.yml` lists `src/frontend/shared/**` among its trigger paths and builds and tests both web apps.
+CI: `.github/workflows/build.yml` lists `src/frontend/shared/**` among its trigger paths and builds and tests both web apps.
 
 ## References
 

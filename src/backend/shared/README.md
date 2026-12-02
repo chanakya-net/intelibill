@@ -47,7 +47,7 @@ dotnet test tests/backend/shared/SharedSecurityConsumerRegressionTests   # Share
 - `scripts/dev/test-integration.sh` does not run them; it runs the merchant or licensing integration
   project. It does include `src/backend/shared` in its Wolverine codegen cache fingerprint, so a
   change here regenerates the merchant handlers on the next run.
-- CI (`.github/workflows/deploy.yml`) runs every test project found under `tests/backend/shared`.
+- CI (`.github/workflows/build.yml`) runs every test project found under `tests/backend/shared`.
 - Merchant unit tests in `tests/backend/intelibill/unit/Intelibill.Api.Unit.Tests` (`Logging/`,
   `Middleware/ExceptionHandlingMiddlewareTests.cs`) also exercise `Shared.Web` types.
 

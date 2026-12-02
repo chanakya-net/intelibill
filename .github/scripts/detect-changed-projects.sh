@@ -58,7 +58,12 @@ classify() {
   esac
 
   case "${path}" in
-    .github/workflows/deploy.yml | .github/scripts/* | \
+    # The deployment workflow builds nothing; the contracts job checks it on every run.
+    .github/workflows/deploy-dev.yml) return ;;
+  esac
+
+  case "${path}" in
+    .github/workflows/build.yml | .github/scripts/* | \
       Directory.Build.props | Directory.Packages.props | global.json | \
       Intelibill.slnx | .dockerignore)
       select_all

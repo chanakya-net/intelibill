@@ -130,7 +130,7 @@ docker build -f src/backend/hsn-finder-ai/Dockerfile -t hsn-finder-ai .
 
 ## Deployment (Azure Dev)
 
-The service ships with the merchant stack. **Application Release** (`.github/workflows/deploy.yml`) validates the `hsn-finder` image on pull requests, publishes it with the merchant API, web and migration images on `main`, and its `deploy-dev-apps` action updates `intelibill-dev-hsn-finder` when **HSN finder** is ticked, before the Merchant API. OpenTofu (`.tofu/envs/dev/hsn-finder.tf`) runs it as an internal Container App with 0.25 vCPU and 0.5 GiB, zero to one replica, its own managed identity and TCP probes on port 8080 (the service has no health endpoint).
+The service ships with the merchant stack. **Build** (`.github/workflows/build.yml`) validates the `hsn-finder` image on pull requests and publishes it with the merchant API, web and migration images on `main`. **Infra and App Deployment** (`.github/workflows/deploy-dev.yml`) and its `deploy-dev-apps` action update `intelibill-dev-hsn-finder` when **HSN finder** is ticked, before the Merchant API. OpenTofu (`.tofu/envs/dev/hsn-finder.tf`) runs it as an internal Container App with 0.25 vCPU and 0.5 GiB, zero to one replica, its own managed identity and TCP probes on port 8080 (the service has no health endpoint).
 
 An operator enters five secrets in the Dev vault; OpenTofu holds only their names and attaches versionless references.
 

@@ -101,7 +101,7 @@ expect 'shared regressions' images '[]' \
   tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
 
 # Repository-wide inputs select everything.
-for path in .github/workflows/deploy.yml .github/scripts/detect-changed-projects.sh \
+for path in .github/workflows/build.yml .github/scripts/detect-changed-projects.sh \
   Directory.Build.props Directory.Packages.props global.json Intelibill.slnx .dockerignore; do
   expect "${path}" backend_suites "${all_suites}" "${path}"
   expect "${path}" images "${all_images}" "${path}"
@@ -118,6 +118,10 @@ for path in README.md docs/licensing-rollout.md src/backend/intelibill/README.md
   expect "${path}" merchant_web false "${path}"
   expect "${path}" admin_web false "${path}"
 done
+
+# The deployment workflow builds nothing; the contracts job still checks it.
+expect 'deployment workflow' backend_suites '[]' .github/workflows/deploy-dev.yml
+expect 'deployment workflow' images '[]' .github/workflows/deploy-dev.yml
 
 # Projects with their own workflows select nothing here.
 expect 'mobile' backend_suites '[]' src/mobile/android/intelibill_mobile/lib/main.dart

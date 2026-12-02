@@ -396,6 +396,9 @@ Details: [shared libraries doc](../../shared/architecture_doc/architecture.md).
 | `tests/backend/licensing/acceptance/` | Acceptance criteria per slice (`*.md`), `run-<behaviour>-browser.sh` runners, `p01-foundation-harness.test.sh` |
 | `tests/contracts/licensing/` | Versioned JSON contract fixtures shared with the merchant side (`*-v1.json`) and scenario notes |
 
+Shop trials with live entitlement delivery own their catalogue, licensing and merchant hosts. Fixture teardown
+awaits all three hosts before dropping the trial database, so an in-flight delivery poll can finish.
+
 The P04 enforcement inventory lives with its consumer in the merchant integration suite.
 See [P04 online enforcement acceptance](../../../../tests/backend/licensing/acceptance/p04-enforcement.md).
 

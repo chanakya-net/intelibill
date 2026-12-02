@@ -69,7 +69,6 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
                 statusClock: null,
                 checkoutClock: null,
                 useDelivery: false,
-                liveDelivery: false,
                 publishEntitlements: true,
                 transport: null,
                 traffic: null);
@@ -127,7 +126,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
         var mailer = new AuditHistoryTests.FixtureMailer();
         var settings = BuildTemplateSettings(template, overrides);
 
-        if (customConfigure is null)
+        if (customConfigure is null && !liveDelivery)
         {
             var pooled = database.HostPool.AcquireCatalogueHost(
                 runtime,
@@ -137,7 +136,6 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
                 statusClock,
                 checkoutClock,
                 useDelivery,
-                liveDelivery,
                 publishEntitlements,
                 transport,
                 traffic,
@@ -175,7 +173,7 @@ internal sealed class CatalogueAdminFixture : IAsyncDisposable
                     EntitlementDeliveryFixture.Configure(services, transport, traffic, licensing: true, liveDelivery);
                 if (razorpayHandler is not null)
                     services.AddHttpClient("razorpay-gateway").ConfigurePrimaryHttpMessageHandler(() => razorpayHandler);
-                customConfigure(services);
+                customConfigure?.Invoke(services);
             });
         return (new CatalogueAdminFixture(
             database,

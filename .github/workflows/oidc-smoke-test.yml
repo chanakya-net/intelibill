@@ -19,7 +19,7 @@ jobs:
       POSTGRES_SERVER: ${{ vars.TOFU_DEV_POSTGRES_SERVER_NAME }}
     steps:
       - name: Sign in to Azure with the Dev plan identity
-        uses: azure/login@eec3c95657c1536435858eda1f3ff5437fee8474 # v2.3.0
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID_PLAN }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}

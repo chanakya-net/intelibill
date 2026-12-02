@@ -50,7 +50,7 @@ The zoned instant formatter consistently uses Bengali digits for the supported `
 
 ## Rules for changing them
 
-- A change here changes both apps: build and test both before merging. The merchant release workflow (`.github/workflows/deploy.yml`) is triggered by `src/frontend/shared/**`.
+- A change here changes both apps: build and test both before merging. The **Build** workflow (`.github/workflows/build.yml`) is triggered by `src/frontend/shared/**`.
 - Add a new TypeScript entry point in three places: the package `exports`, and `paths` in both apps' `tsconfig.json`.
 - Shared code must not import from either app or from merchant-only libraries; dependencies are declared as `peerDependencies` only. See the architecture document for the full list.
 - After touching `ui/styles/`, run `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`; the audit reads `ui/styles/tokens.css`.
