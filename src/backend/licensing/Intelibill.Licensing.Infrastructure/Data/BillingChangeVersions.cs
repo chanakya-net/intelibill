@@ -1,19 +1,19 @@
 using System.Data.Common;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Data;
 
 /// <summary>
 /// Coalesces notifications by account in the owning transaction. Flushes after business locks and before commit.
-/// The same flush marks each changed account as due for reminder planning. Once the transaction has committed,
-/// the changed scopes go to <see cref="IBillingChangeHintPublisher"/> so open merchant billing pages can refresh.
+/// The same flush marks each changed account as due for reminder planning and notifies
+/// <see cref="BillingChangeHintV1.Channel"/>. PostgreSQL delivers that notification to every Licensing replica, and
+/// only if the transaction commits, so open merchant billing pages can refresh (<see cref="BillingChangeHintRelay"/>).
 /// </summary>
 internal sealed class BillingChangeVersions : DbTransactionInterceptor
 {
@@ -23,7 +23,6 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
 
     internal static BillingChangeVersions Instance { get; } = new();
     private readonly ConditionalWeakTable<DbTransaction, PendingChanges> pending = new();
-    private readonly ConditionalWeakTable<DbTransaction, BillingChangeHintV1> flushed = new();
 
     internal static Task AccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
@@ -95,44 +94,9 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         return result;
     }
 
-    public override Task TransactionCommittedAsync(
-        DbTransaction transaction,
-        TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default)
-    {
-        PublishHint(transaction, eventData.Context);
-        return Task.CompletedTask;
-    }
+    private const string NotifySql = $"SELECT pg_notify('{BillingChangeHintV1.Channel}', @hint);";
 
-    public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) =>
-        PublishHint(transaction, eventData.Context);
-
-    private void PublishHint(DbTransaction transaction, DbContext? context)
-    {
-        if (!flushed.TryGetValue(transaction, out var hint))
-            return;
-
-        flushed.Remove(transaction);
-        context?.GetService<IDbContextOptions>()
-            .FindExtension<CoreOptionsExtension>()
-            ?.ApplicationServiceProvider
-            ?.GetService<IBillingChangeHintPublisher>()
-            ?.Publish(hint);
-    }
-
-    private NpgsqlCommand? Command(DbTransaction transaction, Guid transactionId)
-    {
-        if (!pending.TryGetValue(transaction, out var changes)) return null;
-        pending.Remove(transaction);
-        if (changes.TransactionId != transactionId) return null;
-        var accounts = changes.Accounts;
-        flushed.AddOrUpdate(transaction, new BillingChangeHintV1([.. accounts.Keys], [.. changes.Actors], changes.Catalogue));
-        // A catalogue-only change wrote its own stamp and has no account or actor rows to flush.
-        if (accounts.Count == 0 && changes.Actors.Count == 0 && changes.PrivateOrders.Count == 0)
-            return null;
-
-        var tx = (NpgsqlTransaction)transaction;
-        var command = new NpgsqlCommand("""
+    private const string FlushSql = """
             SELECT set_config('app.billing_change_writer','on',true),
                 set_config('app.billing_changed_accounts',array_to_string(@accounts,','),true),
                 set_config('app.billing_changed_actors',array_to_string(@actors,','),true),
@@ -153,7 +117,33 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
             INSERT INTO public.notification_planning_schedule AS s(account_id,change_pending)
             SELECT account,true FROM unnest(@accounts) account ORDER BY account
             ON CONFLICT(account_id) DO UPDATE SET change_pending=true,revision=s.revision+1;
-            """, tx.Connection, tx);
+            """;
+
+    // A notification payload is limited to 8000 bytes. A change too wide to name is announced as everything.
+    private static string HintPayload(BillingChangeHintV1 hint)
+    {
+        var payload = JsonSerializer.Serialize(hint, BillingChangeHintRelay.Json);
+        return payload.Length <= 7000 ? payload : JsonSerializer.Serialize(BillingChangeHintV1.All, BillingChangeHintRelay.Json);
+    }
+
+    private NpgsqlCommand? Command(DbTransaction transaction, Guid transactionId)
+    {
+        if (!pending.TryGetValue(transaction, out var changes)) return null;
+        pending.Remove(transaction);
+        if (changes.TransactionId != transactionId) return null;
+        var accounts = changes.Accounts;
+        var tx = (NpgsqlTransaction)transaction;
+        var hint = HintPayload(new BillingChangeHintV1([.. accounts.Keys], [.. changes.Actors], changes.Catalogue));
+        // A catalogue-only change wrote its own stamp and has no account or actor rows to flush.
+        if (accounts.Count == 0 && changes.Actors.Count == 0 && changes.PrivateOrders.Count == 0)
+        {
+            var notify = new NpgsqlCommand(NotifySql, tx.Connection, tx);
+            notify.Parameters.AddWithValue("hint", hint);
+            return notify;
+        }
+
+        var command = new NpgsqlCommand(FlushSql + NotifySql, tx.Connection, tx);
+        command.Parameters.AddWithValue("hint", hint);
         command.Parameters.AddWithValue("accounts", accounts.Keys.ToArray());
         command.Parameters.AddWithValue("actors", changes.Actors.ToArray());
         command.Parameters.AddWithValue("audiences", accounts.Values.ToArray());

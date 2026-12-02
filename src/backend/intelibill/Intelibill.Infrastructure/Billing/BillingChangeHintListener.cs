@@ -106,7 +106,7 @@ internal sealed partial class BillingChangeHintListener(
     }
 
     private void Publish(BillingChangeHintV1 hint) =>
-        signals.Publish(new BillingChangeSignal(hint.Accounts ?? [], hint.Actors ?? [], hint.Catalogue, Everything: false));
+        signals.Publish(new BillingChangeSignal(hint.Accounts ?? [], hint.Actors ?? [], hint.Catalogue, hint.Everything));
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Billing change hints unavailable ({Cause}); billing streams poll meanwhile.")]
     private static partial void LogUnavailable(ILogger logger, string cause);

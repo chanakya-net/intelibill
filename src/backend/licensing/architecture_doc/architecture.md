@@ -453,11 +453,16 @@ The two observation actions accept a five-second signed GET bound to its exact a
 
 The provider finance hub accepts the configured same-origin WebSocket with a live Billing grant. Its database reader checks the operator and session in the reporting transaction before returning a revision. The hub sends an initial hint and a further hint when that revision advances. If authorization ends, the client drops protected finance results. Provider clients share one connection per tab while a finance view is active.
 
-**Billing change hints for the merchant.** After a billing transaction commits, the same interceptor hands its
-changed accounts, actors and catalogue flag to `IBillingChangeHintPublisher`. `BillingChangeHintsHub`
-(`/internal/licensing/v1/billing-change-hints`) sends them as `BillingChangeHintV1` to every connected merchant
-replica. A connection is admitted in `OnConnectedAsync` by a `SignedServiceAssertion.MerchantEvents` assertion over
-that path and an empty body; a failed or replayed assertion is closed before it joins the group. A hint carries
-identifiers only and grants nothing: the merchant answers with the signed observation above, which rechecks the
-live membership and audience. Publication is in-process, so a hint reaches only merchants connected to the replica
-that committed; the merchant's idle reread bounds what a second Licensing replica would miss.
+**Billing change hints for the merchant.** The interceptor's flush also calls `pg_notify` on
+`billing_change_hints` with the changed accounts, actors and catalogue flag, inside the changing transaction, so
+PostgreSQL delivers it only on commit and to every Licensing replica. `BillingChangeHintRelay` listens on that
+channel and hands each notification to `IBillingChangeHintPublisher`; `BillingChangeHintsHub`
+(`/internal/licensing/v1/billing-change-hints`) sends it as `BillingChangeHintV1` to the merchant replicas connected
+to this replica. A commit on any replica therefore reaches every connected merchant. The relay holds its
+connection only while a merchant is connected, takes it from `LicensingDbContext`, and after every (re)connect
+sends an `Everything` hint because changes committed meanwhile were not heard; a change too wide for the 8000-byte
+payload is announced the same way. A merchant connection is admitted in `OnConnectedAsync` by a
+`SignedServiceAssertion.MerchantEvents` assertion over that path and an empty body; a failed or replayed assertion
+is closed before it joins the group. A hint carries identifiers only and grants nothing: the merchant answers with
+the signed observation above, which rechecks the live membership and audience. LISTEN needs a session connection,
+so it does not work through a transaction-mode connection pooler.

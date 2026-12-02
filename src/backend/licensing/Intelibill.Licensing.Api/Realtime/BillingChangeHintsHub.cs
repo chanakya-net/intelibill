@@ -26,16 +26,33 @@ internal sealed class BillingChangeHintsHub(LicensingEntitlementTransport transp
         }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, BillingChangeHintPublisher.Group);
+        publisher.Joined(Context.ConnectionId);
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        publisher.Left(Context.ConnectionId);
+        return Task.CompletedTask;
     }
 }
 
-/// <summary>Sends committed billing change scopes to the merchant replicas connected to this Licensing replica.</summary>
+/// <summary>
+/// Sends committed billing change scopes to the merchant replicas connected to this Licensing replica. The scopes
+/// arrive from <c>BillingChangeHintRelay</c>, which hears commits from every replica.
+/// </summary>
 internal sealed class BillingChangeHintPublisher(IHubContext<BillingChangeHintsHub> hub, TimeProvider clock)
     : IBillingChangeHintPublisher
 {
     internal const string Group = "merchant-services";
     private static readonly TimeSpan AssertionMemory = TimeSpan.FromMinutes(2);
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _admitted = new();
+    private readonly ConcurrentDictionary<string, bool> _listeners = new(StringComparer.Ordinal);
+
+    public bool HasListeners => !_listeners.IsEmpty;
+
+    internal void Joined(string connection) => _listeners[connection] = true;
+
+    internal void Left(string connection) => _listeners.TryRemove(connection, out _);
 
     public void Publish(BillingChangeHintV1 hint) =>
         _ = hub.Clients.Group(Group)

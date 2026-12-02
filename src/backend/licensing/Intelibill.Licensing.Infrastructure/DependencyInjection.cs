@@ -38,6 +38,7 @@ public static class DependencyInjection
                 npgsql => npgsql.MigrationsAssembly(typeof(LicensingDbContext).Assembly.GetName().Name))
             .UseSnakeCaseNamingConvention());
         services.AddSingleton<LicensingDatabaseReadiness>();
+        services.AddHostedService<BillingChangeHintRelay>();
         services.AddBillingDelegation();
         services.AddSingleton<IBootstrapRateBudget, PostgresBootstrapRateBudget>();
         services.AddOptions<AdminMailOptions>().Bind(configuration.GetSection(AdminMailOptions.SectionName));
