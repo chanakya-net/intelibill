@@ -69,6 +69,7 @@ Sources, in order (later sources override earlier ones): `appsettings.json`, the
 | `Ai:Api` | `Responses` | `Responses` or `ChatCompletions` |
 | `Ai:ReasoningEffort` | `low` in `appsettings.json` | Optional: `None`, `Low`, `Medium`, `High` or `ExtraHigh` (case-insensitive); any other value stops the host |
 | `Ai:Verbosity` | `low` in `appsettings.json` | Optional: `low`, `medium`, `high` (Responses only) |
+| `Ai:Store` | `false` | Whether the provider may keep the request and its answer. Sent as `store` on every Responses request (Responses only) |
 | `Ai:WebSearch:Enabled` | `true` in `appsettings.json` (`false` if unset) | Adds the hosted web search tool |
 | `Ai:WebSearch:Country` | `IN` in `appsettings.json` | Optional ISO country code for the search location (Responses only) |
 | `Ai:WebSearch:ContextSize` | `low` in `appsettings.json` | Optional: `low`, `medium`, `high` (Responses only) |
@@ -101,12 +102,25 @@ Changing the model in Azure Dev means setting the secret and restarting the app 
 
 The request the service sends needed no change for `gpt-6-luna`: OpenAI's model page lists the Responses API, `reasoning.effort` `low` and the hosted `web_search` tool as supported. It does not mention `text.verbosity`; if the provider rejects it, lookups answer `503` and the fix is to clear `Ai:Verbosity`.
 
+What the request carries, compared with the OpenAI playground's settings:
+
+| Playground setting | Sent by this service |
+|---|---|
+| Web search: on | `web_search` tool, `user_location.country` and `search_context_size` from `Ai:WebSearch:*` |
+| Reasoning effort | `reasoning.effort` from `Ai:ReasoningEffort` |
+| Verbosity | `text.verbosity` from `Ai:Verbosity` |
+| Store logs: off | `store: false` from `Ai:Store` |
+| Reasoning mode: standard | not sent; `standard` is the API default |
+| Text format: text | not sent; plain text is the API default |
+| Summary | not sent, so no reasoning summary is produced; the service reads only the answer text |
+
 ### Switching provider
 
 Change `Ai:Endpoint`, `Ai:ApiKey` and `Ai:Model` to the new provider's values; no code change is needed for any OpenAI-compatible API (for example Azure OpenAI v1, OpenRouter, Groq, Ollama).
 
 - For a provider without the Responses API, set `Ai:Api=ChatCompletions`.
 - For a provider without hosted web search, set `Ai:WebSearch:Enabled=false`. It is `true` in `appsettings.json`. Under `ChatCompletions` with it enabled the request carries an empty `web_search_options` object (the country and context size are not sent); `Ai:Verbosity`, the web search country and the context size are sent only when `Ai:Api=Responses`.
+- `Ai:Store` is sent as `store` only when `Ai:Api=Responses`. It is `false` by default, so the provider is asked not to keep the product name or the answer; without the field the Responses API stores them. Nothing in this service reads a stored response back. Under `ChatCompletions` the field is not sent.
 - For a model or provider without reasoning support, clear `Ai:ReasoningEffort` (set it to empty). Under `ChatCompletions` it is sent as `reasoning_effort`, and `appsettings.json` ships `low`.
 - Without web search the answer comes from the model's own knowledge and may be out of date for GST rates.
 - A provider with a native, non-OpenAI-compatible API needs one more registration branch in `Configuration/AiServiceCollectionExtensions.cs`; the lookup service only depends on `IChatClient`.
@@ -128,7 +142,7 @@ Launch profiles listen on `http://localhost:5000` (and `https://localhost:5001` 
 dotnet test src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 ```
 
-`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the reply parser (the prompt's example replies, replies that are not a JSON array, item validation), the lookup service (caching, retries, cancellation, the exact system prompt and the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200` with pairs, `200` with an empty list, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
+`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the reply parser (the prompt's example replies, replies that are not a JSON array, item validation), the lookup service (caching, retries, cancellation, the exact system prompt and the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200` with pairs, `200` with an empty list, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, store, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
 
 ## Docker
 
@@ -158,7 +172,7 @@ An operator enters five secrets in the Dev vault; OpenTofu holds only their name
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
 | `hsn-service-base-url` | — | `HsnService:BaseUrl` (the internal origin from `tofu output -json hsn_finder`) |
 
-`hsn-ai-model` must hold `gpt-6-luna`. Everything else uses the `appsettings.json` defaults (Responses API, web search on, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
+`hsn-ai-model` must hold `gpt-6-luna`. Everything else uses the `appsettings.json` defaults (Responses API, web search on, `store` off, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
 
 Set all five secrets before the infrastructure apply that attaches them; for first-time placeholder provisioning set `enable_hsn_finder_secrets = false` and remove it once they exist. See [the Dev runbook](../../../.tofu/README.md).
 

@@ -20,7 +20,8 @@ public sealed class HsnEndpointTests
 
     // PostConfigure runs after every configuration source, so a developer's local appsettings.secrets.json
     // or user secrets cannot change what these tests see. It overrides the whole AiSettings object
-    // (Endpoint, ApiKey, Model, Api, ReasoningEffort, Verbosity, WebSearch), CacheSettings.TtlDays and ApiKeySettings.Key.
+    // (Endpoint, ApiKey, Model, Api, ReasoningEffort, Verbosity, Store, WebSearch), CacheSettings.TtlDays and
+    // ApiKeySettings.Key.
     private static WebApplicationFactory<Program> CreateFactory(IChatClient chatClient, string aiModel = "test")
         => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -35,6 +36,7 @@ public sealed class HsnEndpointTests
                     settings.Api = AiApi.Responses;
                     settings.ReasoningEffort = null;
                     settings.Verbosity = null;
+                    settings.Store = false;
                     settings.WebSearch = new AiWebSearchSettings();
                 });
                 services.PostConfigure<CacheSettings>(settings => settings.TtlDays = 30);

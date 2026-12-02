@@ -159,6 +159,7 @@ public sealed class HsnLookupServiceTests : IDisposable
         Assert.Equal("system", input[0]!["role"]!.GetValue<string>());
         var systemText = string.Concat(input[0]!["content"]!.AsArray().Select(part => part!["text"]!.GetValue<string>()));
         Assert.Equal(ExpectedSystemPrompt(), systemText);
+        Assert.False(JsonNode.Parse(handler.RequestBody!)!["store"]!.GetValue<bool>());
         Assert.Equal("user", input[1]!["role"]!.GetValue<string>());
         var userPart = Assert.Single(input[1]!["content"]!.AsArray())!;
         Assert.Equal("basmati rice", userPart["text"]!.GetValue<string>());
@@ -265,6 +266,7 @@ public sealed class HsnLookupServiceTests : IDisposable
         Assert.False(body.ContainsKey("text"));
         Assert.False(body.ContainsKey("tools"));
         Assert.False(body.ContainsKey("web_search_options"));
+        Assert.False(body.ContainsKey("store"));
     }
 
     [Fact]

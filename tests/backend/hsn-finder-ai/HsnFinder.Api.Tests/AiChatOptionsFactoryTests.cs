@@ -108,6 +108,34 @@ public sealed class AiChatOptionsFactoryTests
         Assert.Equal("low", tool["search_context_size"]!.GetValue<string>());
         Assert.Equal("approximate", tool["user_location"]!["type"]!.GetValue<string>());
         Assert.Equal("IN", tool["user_location"]!["country"]!.GetValue<string>());
+        Assert.False(body["store"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Create_ResponsesApi_ByDefault_AsksTheProviderNotToStoreTheRequest()
+    {
+        var handler = new StubResponsesHandler();
+        using var chatClient = handler.CreateResponsesChatClient();
+
+        await chatClient.GetResponseAsync("Find HSN for rice", AiChatOptionsFactory.Create(CreateSettings()));
+
+        var body = JsonNode.Parse(handler.RequestBody!)!.AsObject();
+        Assert.False(body["store"]!.GetValue<bool>());
+        Assert.False(body.ContainsKey("text"));
+    }
+
+    [Fact]
+    public async Task Create_ResponsesApi_StoreTurnedOn_SendsStoreTrue()
+    {
+        var settings = CreateSettings();
+        settings.Store = true;
+        var handler = new StubResponsesHandler();
+        using var chatClient = handler.CreateResponsesChatClient();
+
+        await chatClient.GetResponseAsync("Find HSN for rice", AiChatOptionsFactory.Create(settings));
+
+        var body = JsonNode.Parse(handler.RequestBody!)!.AsObject();
+        Assert.True(body["store"]!.GetValue<bool>());
     }
 
     private static AiSettings CreateSettings() => new()
