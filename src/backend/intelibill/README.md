@@ -18,7 +18,7 @@ Dependencies flow inward: `Domain ← Application ← Infrastructure ← Api`. E
 | `Intelibill.Application/` | Wolverine handlers and FluentValidation validators under `Features/<Area>/`, shared errors in `Common/Errors/Errors.cs`. |
 | `Intelibill.Infrastructure/` | EF Core DbContexts, `IEntityTypeConfiguration<T>` mappings, repositories, migrations, options. |
 | `Intelibill.Api/` | Controllers, SignalR hubs, middleware, health checks, startup. |
-| `Intelibill.slnx` | Solution: the four projects, the shared libraries and the merchant test projects. |
+| `Intelibill.slnx` | Solution: the four projects, the shared libraries, the merchant test projects and, in the `hsn-finder-ai` folder, the HSN finder service and its tests (built with that service's own settings). |
 | `Dockerfile`, `Dockerfile.migrate` | API image and EF migration-bundle image. |
 | `architecture_doc/` | Architecture and pattern docs for this project. |
 
@@ -80,6 +80,10 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - [Architecture](architecture_doc/architecture.md): tenancy, auth and sessions, rate limiting, safe errors, financial operations, stock and purchase receipts, returns, credit, posting periods, offline reconciliation, tills, expiry, test structure, migration baselines.
 - [Patterns](architecture_doc/patterns.md): implementation patterns with canonical file references.
 - Rollout, setup and operations notes that span projects are in the repo-root [`docs/`](../../../docs).
+
+## HSN lookup
+
+`POST /api/hsn/lookup` returns HSN codes and tax scenarios for a product name. `LookupHsnHandler` answers from the `hsn_cache` table first; on a miss `ExternalHsnLookupService` posts to the HSN finder (`HsnService:BaseUrl` + `HsnService:LookupPath`, default `/api/Hsn`) with the shared `X-Api-Key` from `HsnService:ApiKey`, retries timeouts, 429 and 5xx twice, and caches the answer. Docker Compose points it at `http://hsn-finder:8080`; Azure Dev resolves `HsnService__BaseUrl` and `HsnService__ApiKey` from the Key Vault secrets `hsn-service-base-url` and `hsn-service-api-key`. See the [HSN finder README](../hsn-finder-ai/README.md).
 
 ## Shop registration directory
 

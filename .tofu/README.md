@@ -117,6 +117,20 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
     apps and signed requests, then bootstrap the first owner. See
     [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
 
+11. Prepare the HSN finder before applying its secret references. Use an authorized operator to set five secrets in the Dev vault: `hsn-ai-endpoint`, `hsn-ai-api-key` and `hsn-ai-model` (the OpenAI-compatible provider), `hsn-service-api-key` (a random shared key; the HSN finder accepts it and the Merchant API sends it) and `hsn-service-base-url` (the URL the Merchant API calls, normally the internal origin that `tofu output -json hsn_finder` reports). The repository holds only the names. For first-time placeholder provisioning set `enable_hsn_finder_secrets = false` in local Dev tfvars, then remove the override. A changed value reaches a running app after a restart.
+
+    ```bash
+    kv="$TOFU_DEV_KEY_VAULT_NAME"
+    domain="$(az containerapp env show -g "$AZURE_RESOURCE_GROUP" -n intelibill-dev-env --query properties.defaultDomain -o tsv)"
+    az keyvault secret set --vault-name "$kv" --name hsn-ai-endpoint --value "https://api.openai.com/v1" -o none
+    az keyvault secret set --vault-name "$kv" --name hsn-ai-model --value "<model>" -o none
+    az keyvault secret set --vault-name "$kv" --name hsn-service-base-url \
+      --value "https://intelibill-dev-hsn-finder.internal.$domain" -o none
+    openssl rand -base64 48 | tr -d '\n' | az keyvault secret set --vault-name "$kv" --name hsn-service-api-key --file /dev/stdin -o none
+    printf 'Provider key: ' && read -rs key && printf '%s' "$key" |
+      az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key
+    ```
+
 The Dev Licensing API approves the initial `Trial-v1` policy and the saved
 `Multi-Shop-5` plan. The paid draft uses version `1` for customer terms and
 refund policy, `TaxInclusiveFinal` prices, and the Dev accounting reference
@@ -171,14 +185,23 @@ stream for Dev troubleshooting.
 
 ### Publish and deploy the applications
 
+**Application Release** has three manual actions, run from `main`:
+
+| Action | What it does |
+|---|---|
+| `build-images` | Builds, scans and publishes images and records their digests. Deploys nothing. |
+| `apply-dev-infrastructure` | Plans Dev infrastructure and applies it after `dev-infra` approval. Changes no app image. |
+| `deploy-dev-apps` | Deploys the ticked apps from one `build-images` run to Dev after `dev` approval. |
+
 1. Merge the release changes to `main` and enable **Application Release** if
-   it was paused for the cutover. Run it from `main` with `target=publish` for
-   the first release. It publishes and scans the Merchant and Licensing API,
-   web and migration images for Azure's `linux/amd64` workloads, then records
-   the digests and publish run ID. Routine `main` pushes publish each affected
-   stack. Pull requests validate images locally on the runner.
-2. If the release needs infrastructure changes, dispatch **Application
-   Release** from `main` with `target=infra` first. With
+   it was paused for the cutover. Run the `build-images` action for the first
+   release. It publishes and scans the Merchant and Licensing API, web and
+   migration images and the HSN finder image (part of the merchant stack) for
+   Azure's `linux/amd64` workloads, then records the digests and the run ID.
+   Routine `main` pushes publish each affected stack. Pull requests validate
+   images locally on the runner.
+2. If the release needs infrastructure changes, run the
+   `apply-dev-infrastructure` action first. With
    `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
    requests `dev-infra` approval when changes are present. The plan and apply
    jobs check live container images, SMTP references, the Merchant outbox key
@@ -188,17 +211,21 @@ stream for Dev troubleshooting.
    if an app's latest revision is still becoming ready or its image changes
    before apply.
 3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
-   successful publish run for the current `main` commit. Dispatch
-   **Application Release** from `main` with `target=dev`, that
-   `publish_run_id`, and `scope=both`, `merchant` or `licensing`. The
-   workflow validates the manifest and checks anonymous pulls of the selected
-   digests before opening the `dev` approval. This dispatch handles only the
-   selected application stacks.
+   successful `build-images` run for the current `main` commit. Run the
+   `deploy-dev-apps` action with that run as `images_run_id` and tick the apps
+   to deploy: Merchant API, Merchant web app, HSN finder, Licensing API and
+   Provider Console. Ticking an API also runs its database migrations first.
+   The run is refused when nothing is ticked or the build lacks a ticked app (a
+   build contains only the stacks it changed). Apps you leave unticked keep
+   their current image, so deploy an API and its web app together when a
+   change spans both. The workflow validates the manifest and checks anonymous
+   pulls of the selected digests before opening the `dev` approval.
 4. Approve `dev` after the manifest and pull checks succeed.
    Azure starts the selected migration jobs with the published digests,
-   reconciles and checks each runtime role as its migrator, updates and checks
-   Licensing API before Merchant API when releasing both, then updates the
-   selected web apps. The workflow checks the expected active revisions,
+   reconciles and checks each runtime role as its migrator, then updates the
+   ticked apps in a fixed order: Licensing API, HSN finder, Merchant API,
+   Provider Console, Merchant web app. A stack whose API or web app changed is
+   checked end to end through its web app. The workflow checks the expected active revisions,
    public routes and the Console's database-backed setup endpoint. If an app
    rollout fails, the workflow attempts to restore the previous app images.
    Database migrations are forward-only.

@@ -120,8 +120,13 @@ internal static class ProjectBoundaryAssertions
         Assert.Equal(merchant.Union(licensingSolution, StringComparer.Ordinal).Union(crossConsumerTests, StringComparer.Ordinal)
             .Union(standalone, StringComparer.Ordinal).Order(StringComparer.Ordinal), aggregate.Order(StringComparer.Ordinal));
 
-        // The standalone services are part of the root solution only: neither backend sub-solution builds them.
-        Assert.DoesNotContain(merchant, standalone.Contains);
+        // The merchant solution also opens the HSN finder service and its tests; the licensing solution builds no
+        // standalone service, and the barcode service stays in the root solution only.
+        var hsnFinder = StandaloneServiceRoots.Where(root => root.EndsWith("/hsn-finder-ai", StringComparison.Ordinal))
+            .Select(root => Path.Combine(ProjectPaths.Root, root)).ToArray();
+        var merchantStandalone = standalone.Where(path => hsnFinder.Any(root => IsUnder(path, root))).ToArray();
+        Assert.NotEmpty(merchantStandalone);
+        Assert.Equal(merchantStandalone, merchant.Where(standalone.Contains).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(licensingSolution, standalone.Contains);
     }
 

@@ -163,6 +163,23 @@ variable "mail_delivery" {
   }
 }
 
+variable "hsn_service" {
+  description = "Optional HSN finder connection for the API: Key Vault secret names holding its base URL and the shared X-Api-Key value."
+  type = object({
+    base_url_secret_name = string
+    api_key_secret_name  = string
+  })
+  default  = null
+  nullable = true
+
+  validation {
+    condition = var.hsn_service == null ? true : alltrue([
+      for name in values(var.hsn_service) : can(regex("^[0-9A-Za-z-]{1,127}$", name))
+    ])
+    error_message = "hsn_service secret names must each be a single 1-127 character Key Vault name containing only letters, numbers, and hyphens."
+  }
+}
+
 variable "bootstrap_image" {
   description = "Immutable public multi-architecture image used until pipelines publish application images"
   type        = string

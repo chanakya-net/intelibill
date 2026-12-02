@@ -29,28 +29,38 @@ done
 
 digest="$(printf '%064d' 1)"
 image_files=()
-for image in api web migrate licensing-api licensing-web licensing-migrate; do
+for image in api web migrate hsn-finder licensing-api licensing-web licensing-migrate; do
   image_files+=("$work/$image.json")
   jq -n --arg key "$image" --arg ref "ghcr.io/$GITHUB_REPOSITORY/$image@sha256:$digest" \
     '{($key): $ref}' >"$work/$image.json"
 done
 bash "$manifest" write "$work/release.json" "${image_files[@]}"
-both="$(bash "$manifest" select "$work/release.json" both 2)"
-merchant="$(bash "$manifest" select "$work/release.json" merchant 2)"
-licensing="$(bash "$manifest" select "$work/release.json" licensing 2)"
-jq -e 'keys == ["api","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null
-jq -e 'keys == ["api","migrate","web"]' <<<"$merchant" >/dev/null
+all_apps=(merchant-api merchant-web hsn-finder licensing-api provider-console)
+both="$(bash "$manifest" select "$work/release.json" 2 "${all_apps[@]}")"
+merchant="$(bash "$manifest" select "$work/release.json" 2 merchant-api merchant-web hsn-finder)"
+licensing="$(bash "$manifest" select "$work/release.json" 2 licensing-api provider-console)"
+jq -e 'keys == ["api","hsn-finder","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null
+jq -e 'keys == ["api","hsn-finder","migrate","web"]' <<<"$merchant" >/dev/null
 jq -e 'keys == ["licensing-api","licensing-migrate","licensing-web"]' <<<"$licensing" >/dev/null
-reject bash "$manifest" select "$work/release.json" both 1
+# Each app brings only its own images; an API brings its migration image.
+jq -e 'keys == ["web"]' <<<"$(bash "$manifest" select "$work/release.json" 2 merchant-web)" >/dev/null
+jq -e 'keys == ["hsn-finder"]' <<<"$(bash "$manifest" select "$work/release.json" 2 hsn-finder)" >/dev/null
+jq -e 'keys == ["licensing-web"]' <<<"$(bash "$manifest" select "$work/release.json" 2 provider-console)" >/dev/null
+jq -e 'keys == ["api","migrate"]' <<<"$(bash "$manifest" select "$work/release.json" 2 merchant-api)" >/dev/null
+jq -e 'keys == ["licensing-api","licensing-migrate"]' <<<"$(bash "$manifest" select "$work/release.json" 2 licensing-api)" >/dev/null
+reject bash "$manifest" select "$work/release.json" 1 "${all_apps[@]}"
+reject bash "$manifest" select "$work/release.json" 2
+reject bash "$manifest" select "$work/release.json" 2 merchant
+reject bash "$manifest" select "$work/release.json" 2 hsn-finder hsn-finder
 for invalid_manifest in '.commit = "old"' '.images.api = "ghcr.io/other/app:tag"' \
-  '.images.api = .images.web' 'del(.images.migrate)' '.images.other = .images.api'; do
+  '.images.api = .images.web' 'del(.images.migrate)' 'del(.images."hsn-finder")' '.images.other = .images.api'; do
   jq "$invalid_manifest" "$work/release.json" >"$work/other.json"
-  reject bash "$manifest" select "$work/other.json" both 2
+  reject bash "$manifest" select "$work/other.json" 2 "${all_apps[@]}"
 done
-bash "$manifest" write "$work/merchant.json" "${image_files[@]:0:3}"
-[[ "$(bash "$manifest" select "$work/merchant.json" merchant 2)" == "$merchant" ]]
-reject bash "$manifest" select "$work/merchant.json" licensing 2
-reject bash "$manifest" select "$work/merchant.json" both 2
+bash "$manifest" write "$work/merchant.json" "${image_files[@]:0:4}"
+[[ "$(bash "$manifest" select "$work/merchant.json" 2 merchant-api merchant-web hsn-finder)" == "$merchant" ]]
+reject bash "$manifest" select "$work/merchant.json" 2 provider-console
+reject bash "$manifest" select "$work/merchant.json" 2 hsn-finder licensing-api
 
 mkdir "$work/bin"
 export RELEASE_TEST_WORK="$work"
@@ -136,6 +146,7 @@ complete intelibill-dev-licensing-migrate
 start intelibill-dev-migrate
 complete intelibill-dev-migrate
 update intelibill-dev-licensing-api
+update intelibill-dev-hsn-finder
 update intelibill-dev-api
 update intelibill-dev-licensing-web
 update intelibill-dev-web
@@ -153,10 +164,21 @@ EXECUTION_STATUS=Failed reject bash "$deploy"
 : >"$work/events"
 export IMAGES="$merchant"
 SMOKE_STATUS=503 reject bash "$deploy"
-[[ "$(tail -n 2 "$work/events")" == $'update intelibill-dev-web previous\nupdate intelibill-dev-api previous' ]]
+[[ "$(tail -n 3 "$work/events")" == $'update intelibill-dev-web previous\nupdate intelibill-dev-api previous\nupdate intelibill-dev-hsn-finder previous' ]]
 if grep -q licensing "$work/events"; then
   printf 'Merchant-only release touched Licensing.\n' >&2
   exit 1
 fi
+
+# A single app updates only itself; the merchant web app still gets the end-to-end check.
+: >"$work/events"
+export IMAGES="$(bash "$manifest" select "$work/release.json" 2 hsn-finder)"
+bash "$deploy" >/dev/null
+[[ "$(cat "$work/events")" == "update intelibill-dev-hsn-finder ghcr.io/$GITHUB_REPOSITORY/hsn-finder@sha256:$digest" ]]
+
+: >"$work/events"
+export IMAGES="$(bash "$manifest" select "$work/release.json" 2 merchant-web)"
+SMOKE_STATUS=503 reject bash "$deploy"
+[[ "$(sed -E 's/ ghcr.io\/[^ ]+//' "$work/events")" == $'update intelibill-dev-web\nupdate intelibill-dev-web previous' ]]
 
 printf 'Dev release manifest, rollout order and rollback passed.\n'

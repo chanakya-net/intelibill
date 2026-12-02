@@ -4,6 +4,7 @@ locals {
     "intelibill-${local.env}-web"           = "web"
     "intelibill-${local.env}-licensing-api" = "api"
     "intelibill-${local.env}-licensing-web" = "web"
+    "intelibill-${local.env}-hsn-finder"    = "hsn-finder"
   }
   deployed_app_images = {
     for app in data.azapi_resource_list.dev_apps.output.apps :

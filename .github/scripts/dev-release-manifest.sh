@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# select picks the images of the ticked apps. An API brings its migration image,
+# so its migrations run before it starts.
 mode="${1:?Expected write, verify-run, or select}"
 file="${2:?Expected JSON path}"
 image_prefix="ghcr.io/${GITHUB_REPOSITORY:?}/"
@@ -27,26 +29,35 @@ case "$mode" in
     }
     ;;
   select)
-    scope="${3:?Expected release scope}"
-    attempt="${4:?Expected publish attempt}"
-    jq -ec --arg sha "${GITHUB_SHA:?}" --arg attempt "$attempt" --arg scope "$scope" --arg prefix "$image_prefix" '
-      def merchant: ["api", "web", "migrate"];
+    attempt="${3:?Expected publish attempt}"
+    (($# > 3)) || {
+      printf 'Select at least one app.\n' >&2
+      exit 1
+    }
+    apps="$(printf '%s\n' "${@:4}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
+    jq -ec --arg sha "${GITHUB_SHA:?}" --arg attempt "$attempt" --argjson apps "$apps" --arg prefix "$image_prefix" '
+      def merchant: ["api", "web", "migrate", "hsn-finder"];
       def licensing: ["licensing-api", "licensing-web", "licensing-migrate"];
       def known_keys: [merchant, licensing, (merchant + licensing)] | map(sort);
-      select(.commit == $sha and .attempt == $attempt)
+      def app_images: {
+        "merchant-api": ["api", "migrate"],
+        "merchant-web": ["web"],
+        "hsn-finder": ["hsn-finder"],
+        "licensing-api": ["licensing-api", "licensing-migrate"],
+        "provider-console": ["licensing-web"]
+      };
+      select(all($apps[]; app_images[.] != null) and ($apps | length) == ($apps | unique | length))
+      | ([$apps[] | app_images[.][]]) as $wanted
+      | select(.commit == $sha and .attempt == $attempt)
       | .images
       | select(type == "object" and (keys as $keys | any(known_keys[]; . == $keys)))
       | select(all(to_entries[]; .key as $key | .value
           | type == "string" and startswith($prefix + $key + "@")
             and (split("@") | length == 2 and (.[1] | test("^sha256:[a-f0-9]{64}$")))))
-      | if $scope == "merchant" then with_entries(select(.key as $key | merchant | index($key) != null))
-        elif $scope == "licensing" then with_entries(select(.key as $key | licensing | index($key) != null))
-        elif $scope == "both" then .
-        else error("Invalid Dev release scope")
-        end
-      | select(length == (if $scope == "both" then 6 else 3 end))
+      | with_entries(select(.key as $key | $wanted | index($key) != null))
+      | select(length == ($wanted | length))
     ' "$file" || {
-      printf 'The manifest lacks the selected stack or has invalid image digests.\n' >&2
+      printf 'The build-images run lacks a ticked app, the app name is unknown, or an image digest is invalid.\n' >&2
       exit 1
     }
     ;;

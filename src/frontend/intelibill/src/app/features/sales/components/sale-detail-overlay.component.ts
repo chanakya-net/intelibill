@@ -23,6 +23,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { getPaymentMethodLabel, type SaleReturnDto } from '../services/sale.models';
 import { SalesFacade } from '../state/sales.facade';
+import { openDetachedPrintWindow } from '../utils/print-window';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { SaleCancellationDialogComponent } from './sale-detail/sale-cancellation-dialog.component';
 import { SaleLineItemsTableComponent } from './sale-detail/sale-line-items-table.component';
@@ -166,14 +167,14 @@ export class SaleDetailOverlayComponent {
   printA4(): void {
     const saleId = this.sale()?.saleId;
     if (saleId) {
-      window.open(`/sales/${saleId}/print?template=a4`, '_blank');
+      openDetachedPrintWindow(`/sales/${saleId}/print?template=a4`);
     }
   }
 
   printThermal(): void {
     const saleId = this.sale()?.saleId;
     if (saleId) {
-      window.open(`/sales/${saleId}/print?template=thermal`, '_blank');
+      openDetachedPrintWindow(`/sales/${saleId}/print?template=thermal`);
     }
   }
 

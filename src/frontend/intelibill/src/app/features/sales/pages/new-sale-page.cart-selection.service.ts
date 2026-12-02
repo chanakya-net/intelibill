@@ -80,6 +80,7 @@ export abstract class NewSalePageCartSelectionService extends NewSalePageSearchC
 
   onPaymentMethodChanged(method: PaymentMethod): void {
     const nextValue = this.getPaymentMethodValue(method);
+    this.paymentMethodValue.set(nextValue);
     this.paymentForm.controls.paymentMethod.setValue(nextValue, { emitEvent: true });
   }
 

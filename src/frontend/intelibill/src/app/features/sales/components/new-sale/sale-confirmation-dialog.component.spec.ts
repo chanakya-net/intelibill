@@ -188,4 +188,33 @@ describe('SaleConfirmationDialogComponent', () => {
     expect(link?.getAttribute('rel')).toBe('opener');
     expect(document.body.textContent).toContain('sales.invoice.printBlocked');
   });
+
+  it('emits closed when Done button is clicked or Escape is pressed while visible', async () => {
+    TestBed.configureTestingModule({
+      imports: [
+        SaleConfirmationDialogComponent,
+        TranslocoTestingModule.forRoot({
+          langs: { 'en-IN': enIN },
+          translocoConfig: { defaultLang: 'en-IN', availableLangs: ['en-IN'] },
+          preloadLangs: true,
+        }),
+      ],
+    });
+
+    const fixture = TestBed.createComponent(SaleConfirmationDialogComponent);
+    const closeSpy = vi.fn();
+    fixture.componentInstance.closed.subscribe(closeSpy);
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('saleResult', sale);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const doneButton = document.querySelector<HTMLButtonElement>('button.sale-confirmation__done');
+    expect(doneButton).toBeTruthy();
+    doneButton!.click();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(closeSpy).toHaveBeenCalledTimes(2);
+  });
 });

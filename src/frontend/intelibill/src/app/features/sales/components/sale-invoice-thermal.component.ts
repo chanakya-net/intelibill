@@ -7,10 +7,13 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
   Input,
   OnDestroy,
   Renderer2,
+  afterNextRender,
   inject,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -34,6 +37,8 @@ import {
 } from './sale-invoice-document.util';
 
 const THERMAL_PAGE_WIDTH_MM = 80;
+// Guards against degenerate zero/tiny page heights if measured before layout settles.
+const THERMAL_MIN_SINGLE_PAGE_HEIGHT_MM = 40;
 // A receipt shorter than this fits on one content-sized page with no blank
 // tail. Longer content falls back to this height per page so Chromium keeps
 // pagination behavior for long receipts instead of forcing one giant page.
@@ -61,7 +66,10 @@ export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
   private readonly transloco = inject(TranslocoService);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly renderer = inject(Renderer2);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private pageSizeStyleElement: HTMLStyleElement | null = null;
+  private readonly onBeforePrint = () => this.applyContentFittedPageSize();
 
   @Input() sale!: SaleDto;
   /** The live shop: used only for a sale without an issued document. An issued document carries its own seller. */
@@ -76,24 +84,49 @@ export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.applyContentFittedPageSize();
+    window.addEventListener('beforeprint', this.onBeforePrint);
+    afterNextRender(
+      () => {
+        this.applyContentFittedPageSize();
+        const fonts = (document as { fonts?: { ready?: Promise<unknown> } }).fonts;
+        void fonts?.ready?.then(() => {
+          if (!this.destroyRef.destroyed) {
+            this.applyContentFittedPageSize();
+          }
+        });
+      },
+      { injector: this.injector },
+    );
   }
 
   ngOnDestroy(): void {
+    window.removeEventListener('beforeprint', this.onBeforePrint);
     this.pageSizeStyleElement?.remove();
     this.pageSizeStyleElement = null;
   }
 
   private applyContentFittedPageSize(): void {
-    const contentHeightMm = this.elementRef.nativeElement.scrollHeight * PX_TO_MM;
+    const contentHeightPx = this.elementRef.nativeElement.scrollHeight;
+    if (contentHeightPx <= 0) {
+      return;
+    }
+
+    const contentHeightMm = contentHeightPx * PX_TO_MM;
     const pageHeightMm = Math.min(
-      Math.ceil(contentHeightMm) + THERMAL_PAGE_HEIGHT_BUFFER_MM,
+      Math.max(
+        Math.ceil(contentHeightMm) + THERMAL_PAGE_HEIGHT_BUFFER_MM,
+        THERMAL_MIN_SINGLE_PAGE_HEIGHT_MM,
+      ),
       THERMAL_MAX_SINGLE_PAGE_HEIGHT_MM,
     );
 
-    const style = this.renderer.createElement('style') as HTMLStyleElement;
-    style.textContent = `@page { size: ${THERMAL_PAGE_WIDTH_MM}mm ${pageHeightMm}mm; margin: 0; }`;
-    this.renderer.appendChild(document.head, style);
-    this.pageSizeStyleElement = style;
+    if (!this.pageSizeStyleElement) {
+      const style = this.renderer.createElement('style') as HTMLStyleElement;
+      this.renderer.appendChild(document.head, style);
+      this.pageSizeStyleElement = style;
+    }
+    this.pageSizeStyleElement.textContent =
+      `@page { size: ${THERMAL_PAGE_WIDTH_MM}mm ${pageHeightMm}mm; margin: 0; }`;
   }
 
   getCreditNoteSettlementCodes(): string[] {

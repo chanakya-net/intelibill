@@ -28,8 +28,9 @@ licensing_api_image='{"name":"licensing-api","dockerfile":"src/backend/licensing
 licensing_migrate_image='{"name":"licensing-migrate","dockerfile":"src/backend/licensing/Dockerfile.migrate","tag":"intelibill-licensing-migrate-pr"}'
 web_image='{"name":"web","dockerfile":"src/frontend/intelibill/Dockerfile","tag":"intelibill-web-pr"}'
 admin_image='{"name":"admin-web","dockerfile":"src/frontend/licensing/Dockerfile","tag":"intelibill-admin-web-pr"}'
+hsn_image='{"name":"hsn-finder","dockerfile":"src/backend/hsn-finder-ai/Dockerfile","tag":"intelibill-hsn-finder-pr"}'
 all_suites="[${merchant_suite},${licensing_only_suite}]"
-all_images="[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image},${web_image},${admin_image}]"
+all_images="[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image},${web_image},${admin_image},${hsn_image}]"
 
 # A merchant API change runs the merchant suite and nothing else.
 merchant_change=src/backend/intelibill/Intelibill.Api/Program.cs
@@ -60,10 +61,12 @@ expect 'admin web' merchant_web false "${admin_web_change}"
 expect 'admin web' backend_suites '[]' "${admin_web_change}"
 expect 'admin web' images "[${admin_image}]" "${admin_web_change}"
 
-# Publication keeps the three images for a service together.
+# Publication keeps the images for a service together. The HSN finder ships
+# with the merchant stack.
 merchant_release='[{"name":"api","dockerfile":"src/backend/intelibill/Dockerfile"},'
 merchant_release+='{"name":"migrate","dockerfile":"src/backend/intelibill/Dockerfile.migrate"},'
-merchant_release+='{"name":"web","dockerfile":"src/frontend/intelibill/Dockerfile"}]'
+merchant_release+='{"name":"web","dockerfile":"src/frontend/intelibill/Dockerfile"},'
+merchant_release+='{"name":"hsn-finder","dockerfile":"src/backend/hsn-finder-ai/Dockerfile"}]'
 licensing_release='[{"name":"licensing-api","dockerfile":"src/backend/licensing/Dockerfile"},'
 licensing_release+='{"name":"licensing-migrate","dockerfile":"src/backend/licensing/Dockerfile.migrate"},'
 licensing_release+='{"name":"licensing-web","dockerfile":"src/frontend/licensing/Dockerfile"}]'
@@ -71,6 +74,14 @@ expect 'Merchant API publication' release_images "$merchant_release" "$merchant_
 expect 'Merchant web publication' release_images "$merchant_release" "$merchant_web_change"
 expect 'Licensing API publication' release_images "$licensing_release" "$licensing_change"
 expect 'Licensing web publication' release_images "$licensing_release" "$admin_web_change"
+
+# An HSN finder change validates its image only and republishes the merchant stack.
+hsn_change=src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/Program.cs
+expect 'HSN finder' images "[${hsn_image}]" "${hsn_change}"
+expect 'HSN finder' backend_suites '[]' "${hsn_change}"
+expect 'HSN finder' merchant_web false "${hsn_change}"
+expect 'HSN finder tests' images "[${hsn_image}]" tests/backend/hsn-finder-ai/HsnFinder.Api.Tests/HsnEndpointTests.cs
+expect 'HSN finder publication' release_images "$merchant_release" "$hsn_change"
 
 # Shared code reaches every consumer.
 expect 'shared backend library' backend_suites "${all_suites}" \

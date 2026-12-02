@@ -122,14 +122,16 @@ describe('SalePaymentSectionComponent', () => {
     const controls = [first, second].map((fixture) => {
       const root = fixture.nativeElement as HTMLElement;
       const inputs = [...root.querySelectorAll<HTMLInputElement>('input[type="number"]')];
-      const method = root.querySelector<HTMLElement>('select');
-      expect(method).toBeTruthy();
-      expect(method?.id).toBeTruthy();
-      expect(method?.getAttribute('aria-labelledby')).toBeTruthy();
-      expect(root.querySelector(`#${method?.getAttribute('aria-labelledby')}`)).toBeTruthy();
+      const methodGroup = root.querySelector<HTMLElement>('.payment-mode-pills[role="group"]');
+      expect(root.querySelector('select')).toBeNull();
+      expect(methodGroup).toBeTruthy();
+      expect(methodGroup?.id).toBeTruthy();
+      expect(methodGroup?.getAttribute('aria-labelledby')).toBeTruthy();
       expect(
-        root.querySelector<HTMLLabelElement>(`label[for="${method?.id}"]`)?.textContent,
+        root.querySelector(`#${methodGroup?.getAttribute('aria-labelledby')}`)?.textContent,
       ).toContain('Payment method');
+      const pills = [...root.querySelectorAll<HTMLButtonElement>('.payment-mode-pill')];
+      expect(pills).toHaveLength(4);
       expect(inputs.length).toBe(4);
       for (const input of inputs) {
         expect(input.id).toBeTruthy();
@@ -141,14 +143,17 @@ describe('SalePaymentSectionComponent', () => {
       ).toContain('invalidSplit');
       expect(inputs[0].getAttribute('aria-invalid')).toBe('true');
       expect(inputs[1].getAttribute('aria-invalid')).toBe('true');
-      return inputs.map((input) => input.id);
+      return [methodGroup!.id, ...inputs.map((input) => input.id)];
     });
-    expect(new Set(controls.flat()).size).toBe(8);
+    expect(new Set(controls.flat()).size).toBe(10);
     second.componentRef.setInput('isSubmitting', true);
     second.detectChanges();
     expect(
       (second.nativeElement.querySelector('input[type="number"]') as HTMLInputElement)
         .disabled,
+    ).toBe(true);
+    expect(
+      (second.nativeElement.querySelector('.payment-mode-pill') as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 

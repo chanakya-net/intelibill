@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/hsn-finder-ai/">
+    <Project Path="../hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj" />
+    <Project Path="../../../tests/backend/hsn-finder-ai/HsnFinder.Api.Tests/HsnFinder.Api.Tests.csproj" />
+  </Folder>
   <Project Path="../../../tests/backend/intelibill/integration/Intelibill.Integration.Tests/Intelibill.Integration.Tests.csproj" />
   <Project Path="../../../tests/backend/intelibill/unit/Intelibill.Api.Unit.Tests/Intelibill.Api.Unit.Tests.csproj" />
   <Project Path="../../../tests/backend/intelibill/unit/Intelibill.Application.Unit.Tests/Intelibill.Application.Unit.Tests.csproj" />

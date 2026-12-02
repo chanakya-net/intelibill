@@ -84,7 +84,7 @@ Read `.agents/rules/maintainability.md` (rules and checklist) before writing or 
 
 ## NuGet Packages & Supporting Services
 
-- **Supporting services** (`barcode-master-api`, `hsn-finder-ai` under `src/backend/` and `tests/backend/`): separate deployables with their own solutions (`BarcodeAPI.sln`, `Sankra.HsnFinder.sln`), also listed in the root `Intelibill.slnx` but not in the merchant or licensing solutions; a new project there must be added to the root solution (`ProjectBoundaryAssertions` enforces it). Their local `Directory.Build.props` / `Directory.Packages.props` disable root CPM: keep those copies identical and **never** add service packages to the root `Directory.Packages.props`.
+- **Supporting services** (`barcode-master-api`, `hsn-finder-ai` under `src/backend/` and `tests/backend/`): separate deployables with their own solutions (`BarcodeAPI.sln`, `Sankra.HsnFinder.sln`), also in the root `Intelibill.slnx`; HSN projects also in the merchant solution, neither in licensing (`ProjectBoundaryAssertions` enforces this). Their local `Directory.Build.props` / `Directory.Packages.props` disable root CPM: keep those copies identical and **never** add service packages to the root `Directory.Packages.props`.
 
 ## CodeGraph
 

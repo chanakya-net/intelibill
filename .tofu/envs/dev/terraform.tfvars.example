@@ -20,3 +20,7 @@ new_relic_api_key_secret_name = null
 // Only for first-time placeholder provisioning before the Dev vault is populated.
 // Remove this override after the SMTP and outbox secrets and grants are ready.
 // enable_mail_delivery = false
+
+// Same, for the HSN finder: remove after hsn-ai-endpoint, hsn-ai-api-key,
+// hsn-ai-model, hsn-service-api-key and hsn-service-base-url are set in the Dev vault.
+// enable_hsn_finder_secrets = false

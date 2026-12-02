@@ -50,6 +50,13 @@ variable "enable_mail_delivery" {
   nullable    = false
 }
 
+variable "enable_hsn_finder_secrets" {
+  description = "Attach the HSN finder Key Vault references to it and to the Merchant API. Set false only for first-time placeholder provisioning before the five hsn-* secrets exist."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 variable "postgres_server_name" {
   description = "Globally unique name for the dev PostgreSQL server"
   type        = string

@@ -1,7 +1,7 @@
 import { NewSalePagePaymentFlowService } from './new-sale-page.payment-flow.service';
 import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
 import { CartItem } from '../services/sale-cart-state.service';
-import { openPrintWindow } from '../utils/print-window';
+import { openDetachedPrintWindow, openPrintWindow } from '../utils/print-window';
 
 export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFlowService {
   async searchOfflineCatalog(term: string): Promise<void> {
@@ -133,11 +133,11 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
   }
 
   printA4(saleId: string): void {
-    window.open(`/sales/${saleId}/print?template=a4`, '_blank');
+    openDetachedPrintWindow(`/sales/${saleId}/print?template=a4`);
   }
 
   printThermal(saleId: string): void {
-    window.open(`/sales/${saleId}/print?template=thermal`, '_blank');
+    openDetachedPrintWindow(`/sales/${saleId}/print?template=thermal`);
   }
 
   printOfflineA4(): void {

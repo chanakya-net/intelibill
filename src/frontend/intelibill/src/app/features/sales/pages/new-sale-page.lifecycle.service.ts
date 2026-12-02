@@ -36,9 +36,20 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => this.onCustomerNameEdited(value));
 
+    this.paymentMethodValue.set(this.paymentForm.controls.paymentMethod.value);
+    this.paidAmountValue.set(this.paymentForm.controls.paidAmount.value);
+    this.dueAmountValue.set(this.paymentForm.controls.dueAmount.value);
+
+    this.paymentForm.controls.paymentMethod.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => {
+        this.paymentMethodValue.set(value);
+      });
+
     this.paymentForm.controls.paidAmount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
+        this.paidAmountValue.set(value);
         if (this.isSyncingPaymentControls) {
           return;
         }
@@ -50,6 +61,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     this.paymentForm.controls.dueAmount.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
+        this.dueAmountValue.set(value);
         if (this.isSyncingPaymentControls) {
           return;
         }
