@@ -357,14 +357,15 @@ export interface ProductDetailsDto {
   readonly purchaseTaxIncluded: boolean | null;
 }
 
-export interface HsnTaxScenario {
-  readonly condition: string;
-  readonly taxPercentage: string;
+/** One HSN code a product can be classified under, with the total GST rate in percent. */
+export interface HsnSuggestion {
+  readonly hsnCode: string;
+  readonly gstRate: number;
 }
 
+/** Answer of `POST /api/hsn/lookup`: every plausible pair, most likely first; empty when nothing matched. */
 export interface HsnLookupResult {
-  readonly hsnCodes: readonly string[];
-  readonly taxScenarios: readonly HsnTaxScenario[];
+  readonly suggestions: readonly HsnSuggestion[];
 }
 
 export interface GenerateItemBarcodeResponse {

@@ -30,8 +30,7 @@ describe('BatchHsnPickerDialogComponent', () => {
     ),
     lookupHsn: vi.fn(() =>
       of({
-        hsnCodes: ['0401'],
-        taxScenarios: [{ condition: 'General dairy', taxPercentage: '18%' }],
+        suggestions: [{ hsnCode: '0401', gstRate: 18 }],
       }),
     ),
   };
@@ -76,8 +75,7 @@ describe('BatchHsnPickerDialogComponent', () => {
     component.state.form.controls.taxRatePercent.setValue(18);
     component.state.pickerOpen.set(true);
     component.state.hsnResult.set({
-      hsnCodes: ['0401'],
-      taxScenarios: [{ condition: 'General dairy', taxPercentage: '18%' }],
+      suggestions: [{ hsnCode: '0401', gstRate: 18 }],
     });
     fixture.detectChanges();
 

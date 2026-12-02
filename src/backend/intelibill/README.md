@@ -85,7 +85,19 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 
 ## HSN lookup
 
-`POST /api/hsn/lookup` returns HSN codes and tax scenarios for a product name. `LookupHsnHandler` answers from the `hsn_cache` table first; on a miss `ExternalHsnLookupService` posts to the HSN finder (`HsnService:BaseUrl` + `HsnService:LookupPath`, default `/api/Hsn`) with the shared `X-Api-Key` from `HsnService:ApiKey`, retries timeouts, 429 and 5xx twice, and caches the answer. Docker Compose points it at `http://hsn-finder:8080`; Azure Dev resolves `HsnService__BaseUrl` and `HsnService__ApiKey` from the Key Vault secrets `hsn-service-base-url` and `hsn-service-api-key`. See the [HSN finder README](../hsn-finder-ai/README.md).
+`POST /api/hsn/lookup` takes `{ "productName": "..." }` and returns every HSN code the product is plausibly classified under, each with its GST rate, most likely first:
+
+```json
+{ "suggestions": [{ "hsnCode": "10063020", "gstRate": 5 }, { "hsnCode": "10063020", "gstRate": 0 }] }
+```
+
+`hsnCode` is 4, 6 or 8 digits and `gstRate` is the total GST rate in percent as a number (`0.25` for 0.25%). A code appears more than once when its rate depends on a condition. `suggestions` is empty when there is no match. `LookupHsnResult` / `HsnSuggestionResult` are the one definition of this shape.
+
+`LookupHsnHandler` answers from the `hsn_cache` table first (`HsnCache.Suggestions`, a `jsonb` column of pairs in order). On a miss `ExternalHsnLookupService` posts to the HSN finder (`HsnService:BaseUrl` + `HsnService:LookupPath`, default `/api/Hsn`) with the shared `X-Api-Key` from `HsnService:ApiKey` and retries timeouts, 429 and 5xx twice. The finder answers with `{hsn_number, gst_rate}` pairs where the rate is text such as `"18%"`; `ExternalHsnSuggestionReader` checks each pair again (4, 6 or 8 ASCII digits; a number from 0 to 100 followed by `%`), drops the ones that fail, removes repeats and turns the rate into a number. The handler caches a non-empty answer. An empty answer is not cached, because the table never expires and the finder also answers with an empty list when the model's reply could not be read. A finder response in any other shape fails the lookup (`hsn.lookup.invalid_response`) and is not cached.
+
+The `HsnCacheSuggestions` migration empties `hsn_cache` when it changes the columns: rows cached as separate code and tax-scenario lists cannot be turned into pairs, and the cache refills on the next lookup.
+
+Docker Compose points the client at `http://hsn-finder:8080`; Azure Dev resolves `HsnService__BaseUrl` and `HsnService__ApiKey` from the Key Vault secrets `hsn-service-base-url` and `hsn-service-api-key`. Deploy the HSN finder before the Merchant API when the pair format changes (the `deploy-dev-apps` action already does). See the [HSN finder README](../hsn-finder-ai/README.md).
 
 ## Shop registration directory
 

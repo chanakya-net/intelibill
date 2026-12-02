@@ -25,10 +25,11 @@ public static class AiChatOptionsFactory
             options.Tools = [CreateWebSearchTool(settings)];
         }
 
-        if (settings.Api == AiApi.Responses && !string.IsNullOrWhiteSpace(settings.Verbosity))
+        if (settings.Api == AiApi.Responses)
         {
+            var store = settings.Store;
             var verbosity = settings.Verbosity;
-            options.RawRepresentationFactory = _ => CreateResponsesOptions(verbosity);
+            options.RawRepresentationFactory = _ => CreateResponsesOptions(store, verbosity);
         }
 
         return options;
@@ -72,14 +73,21 @@ public static class AiChatOptionsFactory
 
     // CreateResponseOptions and ResponseTextOptions are [Experimental("OPENAI001")], and JsonPatch is
     // [Experimental("SCME0001")]. OpenAI 2.15.0 has no typed text.verbosity member, so it is set through the
-    // SDK's JsonPatch extension point on the text options.
+    // SDK's JsonPatch extension point on the text options. store is always sent: the provider keeps a
+    // response when the field is missing.
 #pragma warning disable OPENAI001, SCME0001
-    private static CreateResponseOptions CreateResponsesOptions(string verbosity)
+    private static CreateResponseOptions CreateResponsesOptions(bool store, string? verbosity)
     {
-        var textOptions = new ResponseTextOptions();
-        textOptions.Patch.Set("$.verbosity"u8, verbosity);
+        var responseOptions = new CreateResponseOptions { StoredOutputEnabled = store };
 
-        return new CreateResponseOptions { TextOptions = textOptions };
+        if (!string.IsNullOrWhiteSpace(verbosity))
+        {
+            var textOptions = new ResponseTextOptions();
+            textOptions.Patch.Set("$.verbosity"u8, verbosity);
+            responseOptions.TextOptions = textOptions;
+        }
+
+        return responseOptions;
     }
 #pragma warning restore OPENAI001, SCME0001
 }

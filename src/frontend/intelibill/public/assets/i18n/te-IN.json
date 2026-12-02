@@ -983,8 +983,8 @@
     "chip": "HSN: {{ hsnCode }} · {{ taxPercentage }}%",
     "change": "మార్చండి",
     "loading": "వెతుకుతోంది HSN...",
-    "hsnSuggestions": "HSN సూచనలు",
-    "taxSuggestions": "పన్ను సూచనలు"
+    "suggestionListLabel": "HSN కోడ్ మరియు GST రేటు సూచనలు",
+    "suggestionOption": "{{ hsnCode }} · GST {{ gstRate }}%"
   },
   "profile": {
     "account": "ఖాతా",

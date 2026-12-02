@@ -23,6 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="ExpectedSystemPrompt.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\..\src\backend\hsn-finder-ai\Sankra.HsnFinder.Api\HsnFinder.Api.csproj" />
   </ItemGroup>
 

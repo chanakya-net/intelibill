@@ -172,7 +172,7 @@ nothing waits on it (the merchant API is configured to call it at
 without a provider key. Until you supply one, HSN lookups answer `503`. Put the
 real values in the git-ignored root `.env` (or export them in your shell), not in
 `docker-compose.yml`: `INTELIBILL_HSN_AI_API_KEY` (provider key),
-`INTELIBILL_HSN_AI_MODEL`, `INTELIBILL_HSN_AI_ENDPOINT` and
+`INTELIBILL_HSN_AI_MODEL` (default `gpt-6-luna`), `INTELIBILL_HSN_AI_ENDPOINT` and
 `INTELIBILL_HSN_SERVICE_KEY` (the shared `X-Api-Key` value, used by both
 services). A developer's local `appsettings.secrets.json` is kept out of the
 image. See [src/backend/hsn-finder-ai/README.md](src/backend/hsn-finder-ai/README.md#docker).

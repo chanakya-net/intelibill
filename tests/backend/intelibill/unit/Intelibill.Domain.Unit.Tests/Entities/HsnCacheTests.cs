@@ -5,50 +5,40 @@ namespace Intelibill.Domain.Unit.Tests.Entities;
 public class HsnCacheTests
 {
     [Fact]
-    public void Create_WithValidData_SetsAllProperties()
+    public void Create_WithOnePair_StoresTheProductNameAndThePair()
     {
-        var hsnCodes = new List<string> { "30049069" };
-        var taxScenarios = new List<HsnTaxScenario>
-        {
-            new("General", "12%")
-        };
-
-        var cache = HsnCache.Create("Paracetamol", hsnCodes, taxScenarios);
+        var cache = HsnCache.Create("Paracetamol", [new HsnSuggestion("30049069", 5m)]);
 
         Assert.Equal("Paracetamol", cache.ProductName);
-        Assert.Single(cache.HsnCodes);
-        Assert.Equal("30049069", cache.HsnCodes[0]);
-        Assert.Single(cache.TaxScenarios);
-        Assert.Equal("General", cache.TaxScenarios[0].Condition);
-        Assert.Equal("12%", cache.TaxScenarios[0].TaxPercentage);
+        var suggestion = Assert.Single(cache.Suggestions);
+        Assert.Equal("30049069", suggestion.HsnCode);
+        Assert.Equal(5m, suggestion.GstRate);
     }
 
     [Fact]
-    public void Create_WithMultipleHsnCodes_StoresAll()
+    public void Create_WithSeveralPairs_KeepsThemInTheGivenOrder()
     {
-        var hsnCodes = new List<string> { "30049069", "30049070", "30049071" };
-
-        var cache = HsnCache.Create("Paracetamol", hsnCodes, []);
-
-        Assert.Equal(3, cache.HsnCodes.Count);
-        Assert.Contains("30049069", cache.HsnCodes);
-        Assert.Contains("30049070", cache.HsnCodes);
-        Assert.Contains("30049071", cache.HsnCodes);
-    }
-
-    [Fact]
-    public void Create_WithMultipleTaxScenarios_StoresAll()
-    {
-        var taxScenarios = new List<HsnTaxScenario>
+        var suggestions = new List<HsnSuggestion>
         {
-            new("General", "12%"),
-            new("Essential medicines", "0%"),
-            new("Luxury", "18%")
+            new("10063020", 5m),
+            new("10063020", 0m),
+            new("10063090", 0.25m)
         };
 
-        var cache = HsnCache.Create("Paracetamol", [], taxScenarios);
+        var cache = HsnCache.Create("Basmati rice", suggestions);
 
-        Assert.Equal(3, cache.TaxScenarios.Count);
+        Assert.Equal(suggestions, cache.Suggestions);
+    }
+
+    [Fact]
+    public void Create_CopiesThePairs_SoLaterChangesToTheSourceListDoNotReachTheEntry()
+    {
+        var suggestions = new List<HsnSuggestion> { new("84713010", 18m) };
+
+        var cache = HsnCache.Create("Laptop", suggestions);
+        suggestions.Add(new HsnSuggestion("84713090", 18m));
+
+        Assert.Single(cache.Suggestions);
     }
 
     [Fact]
@@ -56,7 +46,7 @@ public class HsnCacheTests
     {
         var before = DateTime.UtcNow.AddSeconds(-1);
 
-        var cache = HsnCache.Create("Paracetamol", [], []);
+        var cache = HsnCache.Create("Paracetamol", [new HsnSuggestion("30049069", 5m)]);
 
         var after = DateTime.UtcNow.AddSeconds(1);
         Assert.True(cache.CachedAt >= before && cache.CachedAt <= after);

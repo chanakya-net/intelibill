@@ -350,7 +350,7 @@ services:
   # INTELIBILL_HSN_AI_MODEL, INTELIBILL_HSN_AI_ENDPOINT, INTELIBILL_HSN_SERVICE_KEY.
   # The image excludes appsettings.secrets.json, so environment variables are
   # the only configuration channel here. Other Ai settings (API, reasoning
-  # effort, verbosity, web search) come from the image's appsettings.json.
+  # effort, verbosity, store, web search) come from the image's appsettings.json.
   hsn-finder:
     profiles: [full]
     build:
@@ -364,7 +364,7 @@ services:
       - ASPNETCORE_HTTP_PORTS=8080
       - Ai__Endpoint=${INTELIBILL_HSN_AI_ENDPOINT:-https://api.openai.com/v1}
       - Ai__ApiKey=${INTELIBILL_HSN_AI_API_KEY:-not-configured}
-      - Ai__Model=${INTELIBILL_HSN_AI_MODEL:-gpt-6.1-terra}
+      - Ai__Model=${INTELIBILL_HSN_AI_MODEL:-gpt-6-luna}
       # The shared key callers send in X-Api-Key; the merchant API sends the
       # same value (HsnService__ApiKey above).
       - ApiKey__Key=${INTELIBILL_HSN_SERVICE_KEY:-dev-hsn-key-change-in-production}

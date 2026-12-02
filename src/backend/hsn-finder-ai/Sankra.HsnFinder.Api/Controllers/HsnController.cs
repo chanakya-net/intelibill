@@ -16,7 +16,7 @@ public sealed class HsnController(IHsnLookupService hsnLookupService, ILogger<Hs
 {
     [HttpPost]
     [EnableRateLimiting("api-key-policy")]
-    [ProducesResponseType(typeof(ApiResponse<HsnLookupResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<HsnSuggestion>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status429TooManyRequests)]
@@ -34,7 +34,7 @@ public sealed class HsnController(IHsnLookupService hsnLookupService, ILogger<Hs
 
         if (!result.IsError)
         {
-            return Ok(ApiResponse<HsnLookupResponse>.Ok(result.Value));
+            return Ok(ApiResponse<IReadOnlyList<HsnSuggestion>>.Ok(result.Value));
         }
 
         var error = result.FirstError;

@@ -161,7 +161,7 @@ export async function installPurchaseOrdersFixture(
     });
   });
   await page.route(`${API_BASE}/hsn/lookup`, (route) =>
-    fulfillJson(route, { hsnCodes: [], taxScenarios: [] }),
+    fulfillJson(route, { suggestions: [] }),
   );
   await page.route(`${API_BASE}/purchase-orders**`, (route) =>
     handlePurchaseOrderRoute(route, state),

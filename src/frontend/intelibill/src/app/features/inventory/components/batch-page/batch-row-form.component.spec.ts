@@ -29,7 +29,7 @@ describe('BatchRowFormComponent', () => {
       }),
     ),
     lookupHsn: vi.fn(() =>
-      of({ hsnCodes: [] as string[], taxScenarios: [] as { condition: string; taxPercentage: string }[] }),
+      of({ suggestions: [] as { hsnCode: string; gstRate: number }[] }),
     ),
     generateItemBarcode: vi.fn(() => of({ barcode: 'GEN-BATCH-001' })),
   };

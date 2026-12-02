@@ -1,6 +1,6 @@
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { signal, Signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
@@ -59,10 +59,34 @@ describe('AddProductOverlayComponent', () => {
     ),
   };
 
-  const emptyLookupResult: HsnLookupResult = {
-    hsnCodes: [],
-    taxScenarios: [],
+  const emptyLookupResult: HsnLookupResult = { suggestions: [] };
+  const riceLookupResult: HsnLookupResult = {
+    suggestions: [
+      { hsnCode: '10063020', gstRate: 5 },
+      { hsnCode: '10063020', gstRate: 0 },
+      { hsnCode: '10063090', gstRate: 0.25 },
+    ],
   };
+
+  let fixture: ComponentFixture<AddProductOverlayComponent>;
+
+  const suggestionListbox = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('[role="listbox"][id^="hsn-suggestion-list-"]');
+
+  /** Lets the lookup promise and the popup that follows it settle. */
+  async function settleLookup(): Promise<void> {
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function pressInPopup(key: string): Promise<void> {
+    suggestionListbox()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    await settleLookup();
+  }
 
   const inventoryService = {
     lookupHsn: vi.fn(() => of(emptyLookupResult)),
@@ -83,7 +107,7 @@ describe('AddProductOverlayComponent', () => {
       ],
     });
 
-    const fixture = TestBed.createComponent(AddProductOverlayComponent);
+    fixture = TestBed.createComponent(AddProductOverlayComponent);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -256,58 +280,141 @@ describe('AddProductOverlayComponent', () => {
   it('looks up HSN and tax on name blur and autofills when there is a single match', async () => {
     const component = setup();
     const singleLookupResult: HsnLookupResult = {
-      hsnCodes: ['0902'],
-      taxScenarios: [{ condition: 'General', taxPercentage: '18%' }],
+      suggestions: [{ hsnCode: '0902', gstRate: 18 }],
     };
     inventoryService.lookupHsn.mockReturnValue(of(singleLookupResult));
 
     component.form.controls.name.setValue('Premium Tea');
     component.onNameBlur();
 
-    await Promise.resolve();
+    await settleLookup();
 
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Premium Tea');
     expect(component.form.controls.hsnCode.value).toBe('0902');
     expect(component.form.controls.defaultTaxRatePercent.value).toBe(18);
   });
 
-  it('keeps multiple returned HSN and tax slabs as selectable suggestions', async () => {
+  it('opens the suggestion popup and leaves the fields unchanged when there are several matches', async () => {
     const component = setup();
-    const multiLookupResult: HsnLookupResult = {
-      hsnCodes: ['0902', '2106'],
-      taxScenarios: [
-        { condition: 'General', taxPercentage: '5%' },
-        { condition: 'Premium', taxPercentage: '18%' },
-      ],
-    };
-    inventoryService.lookupHsn.mockReturnValue(of(multiLookupResult));
+    inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
 
-    component.form.controls.name.setValue('Premium Tea');
+    component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
+    await settleLookup();
 
-    await Promise.resolve();
-
-    expect(component.suggestedHsnCodes()).toEqual(['0902', '2106']);
-    expect(component.suggestedTaxSlabs()).toEqual(['5%', '18%']);
+    const rows = Array.from(suggestionListbox()!.querySelectorAll('[role="option"]'));
+    expect(rows.map((row) => row.getAttribute('data-hsn-code'))).toEqual([
+      '10063020',
+      '10063020',
+      '10063090',
+    ]);
+    expect(rows.map((row) => row.getAttribute('data-gst-rate'))).toEqual(['5', '0', '0.25']);
+    expect(rows[0].getAttribute('aria-selected')).toBe('true');
     expect(component.form.controls.hsnCode.value).toBe('');
     expect(component.form.controls.defaultTaxRatePercent.value).toBe(0);
   });
 
-  it('allows selecting HSN and tax from suggestion list', () => {
+  it('fills HSN and GST rate from the row chosen with the arrow keys and Enter', async () => {
     const component = setup();
+    inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
 
-    component.selectSuggestedHsnCode('3004');
-    component.selectSuggestedTaxSlab('12%');
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+    await pressInPopup('ArrowDown');
+    await pressInPopup('ArrowDown');
+    await pressInPopup('Enter');
 
-    expect(component.form.controls.hsnCode.value).toBe('3004');
+    expect(component.form.controls.hsnCode.value).toBe('10063090');
+    expect(component.form.controls.defaultTaxRatePercent.value).toBe(0.25);
+    expect(suggestionListbox()).toBeNull();
+    expect(dispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: InventoryActions.addItemRequested.type }),
+    );
+  });
+
+  it('fills HSN and GST rate from a row chosen with the mouse', async () => {
+    const component = setup();
+    inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
+
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+    suggestionListbox()!.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
+    await settleLookup();
+
+    expect(component.form.controls.hsnCode.value).toBe('10063020');
+    expect(component.form.controls.defaultTaxRatePercent.value).toBe(0);
+    expect(suggestionListbox()).toBeNull();
+  });
+
+  it('changes nothing and keeps the dialog open when Escape closes the popup', async () => {
+    const component = setup();
+    const closed = vi.fn();
+    component.closeRequested.subscribe(closed);
+    inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
+    component.form.controls.hsnCode.setValue('1006');
+    component.form.controls.defaultTaxRatePercent.setValue(12);
+
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+    await pressInPopup('Escape');
+
+    expect(suggestionListbox()).toBeNull();
+    expect(component.form.controls.hsnCode.value).toBe('1006');
     expect(component.form.controls.defaultTaxRatePercent.value).toBe(12);
+    expect(closed).not.toHaveBeenCalled();
+    expect(document.querySelector('.cdk-overlay-pane.add-product-dialog')).toBeTruthy();
+  });
+
+  it('does not reopen the popup when the unchanged name loses focus again', async () => {
+    const component = setup();
+    inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
+
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+    await pressInPopup('Escape');
+    component.onNameBlur();
+    await settleLookup();
+
+    expect(suggestionListbox()).toBeNull();
+    expect(inventoryService.lookupHsn).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the fields unchanged and shows no popup when nothing is found', async () => {
+    const component = setup();
+    component.form.controls.hsnCode.setValue('1006');
+    component.form.controls.defaultTaxRatePercent.setValue(12);
+
+    component.form.controls.name.setValue('Unknown thing');
+    component.onNameBlur();
+    await settleLookup();
+
+    expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Unknown thing');
+    expect(suggestionListbox()).toBeNull();
+    expect(component.form.controls.hsnCode.value).toBe('1006');
+    expect(component.form.controls.defaultTaxRatePercent.value).toBe(12);
+  });
+
+  it('leaves the fields unchanged when the lookup fails', async () => {
+    const component = setup();
+    inventoryService.lookupHsn.mockReturnValue(throwError(() => new Error('offline')));
+    component.form.controls.hsnCode.setValue('1006');
+
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+
+    expect(suggestionListbox()).toBeNull();
+    expect(component.form.controls.hsnCode.value).toBe('1006');
   });
 
   it('looks up HSN and tax when a product name is selected', async () => {
     const component = setup();
     const singleLookupResult: HsnLookupResult = {
-      hsnCodes: ['2106'],
-      taxScenarios: [{ condition: 'General', taxPercentage: '12%' }],
+      suggestions: [{ hsnCode: '2106', gstRate: 12 }],
     };
     inventoryService.lookupHsn.mockReturnValue(of(singleLookupResult));
     productCatalogSync.findByName.mockReturnValue({ name: 'Mix', barcode: 'BAR-12' });
@@ -315,7 +422,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Mix');
     component.onNameSelected('Mix');
 
-    await Promise.resolve();
+    await settleLookup();
 
     expect(component.form.controls.barcode.value).toBe('BAR-12');
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Mix');
@@ -326,15 +433,14 @@ describe('AddProductOverlayComponent', () => {
   it('looks up HSN and tax when barcode selection resolves to catalog item name', async () => {
     const component = setup();
     const singleLookupResult: HsnLookupResult = {
-      hsnCodes: ['3004'],
-      taxScenarios: [{ condition: 'General', taxPercentage: '5%' }],
+      suggestions: [{ hsnCode: '3004', gstRate: 5 }],
     };
     inventoryService.lookupHsn.mockReturnValue(of(singleLookupResult));
     productCatalogSync.findByBarcode.mockReturnValue({ name: 'Syrup', barcode: 'B-5' });
 
     component.onBarcodeSelected('B-5');
 
-    await Promise.resolve();
+    await settleLookup();
 
     expect(component.form.controls.name.value).toBe('Syrup');
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Syrup');
@@ -424,7 +530,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('AB');
     component.onNameBlur();
 
-    await Promise.resolve();
+    await settleLookup();
 
     expect(inventoryService.lookupHsn).not.toHaveBeenCalled();
   });
@@ -432,8 +538,7 @@ describe('AddProductOverlayComponent', () => {
   it('does not override manually edited HSN and tax values', async () => {
     const component = setup();
     const singleLookupResult: HsnLookupResult = {
-      hsnCodes: ['0902'],
-      taxScenarios: [{ condition: 'General', taxPercentage: '18%' }],
+      suggestions: [{ hsnCode: '0902', gstRate: 18 }],
     };
     inventoryService.lookupHsn.mockReturnValue(of(singleLookupResult));
 
@@ -445,7 +550,7 @@ describe('AddProductOverlayComponent', () => {
 
     component.onNameBlur();
 
-    await Promise.resolve();
+    await settleLookup();
 
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Premium Tea');
     expect(component.form.controls.hsnCode.value).toBe('9999');

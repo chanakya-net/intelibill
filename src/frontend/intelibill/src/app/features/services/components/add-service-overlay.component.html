@@ -138,27 +138,12 @@
                 }
               </p>
             }
-            @if (suggestedTaxSlabs().length > 0) {
-              <div class="suggestion-list" [attr.aria-label]="'hsn.taxSuggestions' | transloco">
-                @for (taxPercentage of suggestedTaxSlabs(); track taxPercentage) {
-                  <button
-                    type="button"
-                    ibButton
-                    variant="outline"
-                    size="sm"
-                    class="suggestion-chip"
-                    (click)="selectSuggestedTaxSlab(taxPercentage)"
-                  >
-                    {{ taxPercentage }}
-                  </button>
-                }
-              </div>
-            }
           </div>
 
           <div class="ib-field">
             <label for="add-service-hsn">{{ 'services.hsnSac' | transloco }}</label>
             <input
+              #hsnInput
               id="add-service-hsn"
               type="text"
               class="ib-input"
@@ -177,22 +162,11 @@
                 {{ 'services.validation.hsnSacPattern' | transloco }}
               </p>
             }
-            @if (suggestedHsnCodes().length > 0) {
-              <div class="suggestion-list" [attr.aria-label]="'hsn.hsnSuggestions' | transloco">
-                @for (hsnCode of suggestedHsnCodes(); track hsnCode) {
-                  <button
-                    type="button"
-                    ibButton
-                    variant="outline"
-                    size="sm"
-                    class="suggestion-chip"
-                    (click)="selectSuggestedHsnCode(hsnCode)"
-                  >
-                    {{ hsnCode }}
-                  </button>
-                }
-              </div>
-            }
+            <app-hsn-suggestion-popup
+              [anchor]="hsnInput"
+              [suggestions]="hsnLookup.choices()"
+              (selected)="onHsnSuggestionPicked($event)"
+            />
           </div>
 
           <div class="ib-field ib-checkbox-field ib-form-grid__wide">
