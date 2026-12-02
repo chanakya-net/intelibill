@@ -7,11 +7,16 @@ using Intelibill.Application.Features.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 
 namespace Intelibill.Api.Hubs;
 
 [Authorize]
-public sealed class BillingUpdatesHub(BillingStreamSeats seats, IServiceScopeFactory scopes) : Hub
+public sealed class BillingUpdatesHub(
+    BillingStreamSeats seats,
+    IServiceScopeFactory scopes,
+    BillingChangeSignals signals,
+    IOptions<BillingChangeHintOptions> hints) : Hub
 {
     public async IAsyncEnumerable<BillingChangeStampsV1> WatchBilling(Guid? account, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -25,6 +30,8 @@ public sealed class BillingUpdatesHub(BillingStreamSeats seats, IServiceScopeFac
         BillingChangeStampsV1? last = null;
         while (!lifetime.IsCancellationRequested)
         {
+            // Taken before the read, so a change Licensing commits while it runs still ends the wait below.
+            var position = signals.Current;
             ErrorOr<BillingChangeStampsV1> current;
             await using (var scope = scopes.CreateAsyncScope())
             {
@@ -38,8 +45,18 @@ public sealed class BillingUpdatesHub(BillingStreamSeats seats, IServiceScopeFac
                 last = current.Value;
                 yield return last;
             }
-            await Task.Delay(current.IsError ? TimeSpan.FromSeconds(5) : TimeSpan.FromSeconds(2), lifetime.Token);
+            await BillingChangeSignals.WaitAsync(position, account, session.UserId, NextReadIn(current.IsError), lifetime.Token);
         }
+    }
+
+    // Each read is a signed call to Licensing. While Licensing announces changes the stream only rereads as a
+    // safety net; without that connection it polls.
+    private TimeSpan NextReadIn(bool failed)
+    {
+        if (failed)
+            return TimeSpan.FromSeconds(5);
+
+        return signals.Connected ? hints.Value.IdleRecheck : TimeSpan.FromSeconds(2);
     }
 }
 

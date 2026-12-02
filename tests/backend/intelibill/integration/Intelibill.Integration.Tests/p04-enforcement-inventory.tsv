@@ -450,6 +450,7 @@ writer	Intelibill.Api.Internal.LicenceAuthorityNotifications	InternalService	int
 writer	Intelibill.Api.Services.Realtime.RealtimeRevocationWorker	InternalService	internal	-
 writer	Intelibill.Api.Startup.ApplicationModelWarmupService	InternalService	internal	-
 writer	Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSalePoster	Recovery	M12	-
+writer	Intelibill.Infrastructure.Billing.BillingChangeHintListener	InternalService	internal	-
 writer	Intelibill.Infrastructure.Billing.ShopAffiliationDeliveryWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Billing.ShopRegistrationWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Billing.TrialActivationDeliveryWorker	InternalService	internal	-

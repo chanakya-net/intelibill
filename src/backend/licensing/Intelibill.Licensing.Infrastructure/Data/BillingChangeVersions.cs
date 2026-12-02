@@ -1,15 +1,19 @@
 using System.Data.Common;
 using System.Runtime.CompilerServices;
+using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Data;
 
 /// <summary>
 /// Coalesces notifications by account in the owning transaction. Flushes after business locks and before commit.
-/// The same flush marks each changed account as due for reminder planning.
+/// The same flush marks each changed account as due for reminder planning. Once the transaction has committed,
+/// the changed scopes go to <see cref="IBillingChangeHintPublisher"/> so open merchant billing pages can refresh.
 /// </summary>
 internal sealed class BillingChangeVersions : DbTransactionInterceptor
 {
@@ -19,6 +23,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
 
     internal static BillingChangeVersions Instance { get; } = new();
     private readonly ConditionalWeakTable<DbTransaction, PendingChanges> pending = new();
+    private readonly ConditionalWeakTable<DbTransaction, BillingChangeHintV1> flushed = new();
 
     internal static Task AccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
@@ -33,6 +38,9 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         Changes(db).Actors.Add(actor);
         return Task.CompletedTask;
     }
+
+    /// <summary>The caller has written the public catalogue stamp in this transaction.</summary>
+    internal static void CatalogueChanged(LicensingDbContext db) => Changes(db).Catalogue = true;
 
     internal static async Task OrderAsync(LicensingDbContext db, Guid account, Guid order, CancellationToken ct)
     {
@@ -60,6 +68,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
             changes.Accounts.Clear();
             changes.Actors.Clear();
             changes.PrivateOrders.Clear();
+            changes.Catalogue = false;
             changes.TransactionId = active.TransactionId;
         }
         return changes;
@@ -86,12 +95,42 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         return result;
     }
 
+    public override Task TransactionCommittedAsync(
+        DbTransaction transaction,
+        TransactionEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        PublishHint(transaction, eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData) =>
+        PublishHint(transaction, eventData.Context);
+
+    private void PublishHint(DbTransaction transaction, DbContext? context)
+    {
+        if (!flushed.TryGetValue(transaction, out var hint))
+            return;
+
+        flushed.Remove(transaction);
+        context?.GetService<IDbContextOptions>()
+            .FindExtension<CoreOptionsExtension>()
+            ?.ApplicationServiceProvider
+            ?.GetService<IBillingChangeHintPublisher>()
+            ?.Publish(hint);
+    }
+
     private NpgsqlCommand? Command(DbTransaction transaction, Guid transactionId)
     {
         if (!pending.TryGetValue(transaction, out var changes)) return null;
         pending.Remove(transaction);
         if (changes.TransactionId != transactionId) return null;
         var accounts = changes.Accounts;
+        flushed.AddOrUpdate(transaction, new BillingChangeHintV1([.. accounts.Keys], [.. changes.Actors], changes.Catalogue));
+        // A catalogue-only change wrote its own stamp and has no account or actor rows to flush.
+        if (accounts.Count == 0 && changes.Actors.Count == 0 && changes.PrivateOrders.Count == 0)
+            return null;
+
         var tx = (NpgsqlTransaction)transaction;
         var command = new NpgsqlCommand("""
             SELECT set_config('app.billing_change_writer','on',true),
@@ -131,5 +170,6 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         public HashSet<Guid> Actors { get; } = [];
         public HashSet<(Guid Account, Guid Actor)> PrivateOrders { get; } = [];
         public Dictionary<Guid, int> Accounts { get; } = [];
+        public bool Catalogue { get; set; }
     }
 }

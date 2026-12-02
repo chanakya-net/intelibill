@@ -14,10 +14,12 @@ using Intelibill.Licensing.Api.Grants;
 using Intelibill.Licensing.Api.Notifications;
 using Intelibill.Licensing.Api.Observability;
 using Intelibill.Licensing.Api.Status;
+using Intelibill.Licensing.Api.Realtime;
 using Intelibill.Licensing.Api.Reporting;
 using Intelibill.Licensing.Application;
 using Intelibill.Licensing.Infrastructure;
 using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Web;
 using Intelibill.Shared.Web.Middleware;
 using Microsoft.AspNetCore.DataProtection;
@@ -57,6 +59,9 @@ public sealed class Program
         builder.Services.AddLicensingInfrastructure(builder.Configuration);
 
         builder.Services.AddSignalR();
+        builder.Services.AddSingleton<BillingChangeHintPublisher>();
+        builder.Services.AddSingleton<IBillingChangeHintPublisher>(
+            provider => provider.GetRequiredService<BillingChangeHintPublisher>());
         builder.Services.AddBootstrapAuthorization();
         builder.Services.AddScoped<BootstrapRequestGate>();
         builder.Services.AddProviderSessions(builder.Environment);
@@ -90,6 +95,7 @@ public sealed class Program
         app.UseMiddleware<AdminRequestBoundary>();
         app.MapCustomerBilling();
         app.MapEntitlementIntegration();
+        app.MapHub<BillingChangeHintsHub>(BillingChangeHintV1.Path).AllowAnonymous();
         app.MapShopRegistrations();
         app.UseAuthentication();
         app.UseAuthorization();

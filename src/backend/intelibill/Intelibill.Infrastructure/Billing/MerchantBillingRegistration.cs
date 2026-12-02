@@ -39,6 +39,9 @@ internal static class MerchantBillingRegistration
         services.AddScoped<MerchantEntitlementTransport>();
         services.AddScoped<ShopRegistrationDelivery>();
         services.AddHostedService<ShopRegistrationWorker>();
+        services.AddOptions<BillingChangeHintOptions>().BindConfiguration(BillingChangeHintOptions.Section);
+        services.AddSingleton<BillingChangeSignals>();
+        services.AddHostedService<BillingChangeHintListener>();
         services.AddSingleton<ILicenceActionPolicy, LicenceActionPolicy>();
         services.AddScoped<ShopLicenceFence>();
         services.AddScoped<IShopLicenceFence>(provider => provider.GetRequiredService<ShopLicenceFence>());
