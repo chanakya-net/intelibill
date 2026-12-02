@@ -169,7 +169,8 @@ images. See the
 ### Dev operations
 
 Dev web and API start on demand and scale to zero after a 60-minute idle
-cooldown. Use Azure Monitor resource metrics and the Container Apps live log
+cooldown. The Licensing API keeps one replica so its deadline timers run
+without inbound traffic. Use Azure Monitor resource metrics and the Container Apps live log
 stream for Dev troubleshooting.
 
 - **Dev PostgreSQL** starts daily at 10:00 AM IST and stops daily at 1:30 AM IST

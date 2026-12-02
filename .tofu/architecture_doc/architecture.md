@@ -66,7 +66,9 @@ serializes infrastructure and application runs for Dev. Schedule direct Azure
 updates outside reviewed infrastructure applies so they cannot race the plan.
 
 Dev web and API each scale from zero to one replica on HTTP demand. Each
-returns to zero after a 60-minute idle cooldown. Dev uses built-in Azure
+returns to zero after a 60-minute idle cooldown. The Licensing API is the
+exception and keeps one replica: its reminder, entitlement verification and
+payment retry timers have no inbound request to wake them. Dev uses built-in Azure
 Monitor resource metrics and live Container Apps logs.
 
 The Licensing workloads start on placeholder images. The Console points its

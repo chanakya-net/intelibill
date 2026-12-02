@@ -302,6 +302,31 @@ run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
   }
 }
 
+run "licensing_api_stays_awake_for_its_timers_and_plans_reminders_slowly" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app.licensing["api"].template[0].min_replicas == 1 &&
+      azurerm_container_app.licensing["web"].template[0].min_replicas == 0
+    )
+    error_message = "The Licensing API runs deadline timers with no inbound request, so it must keep one replica."
+  }
+
+  assert {
+    condition = (
+      { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[
+        "Notifications__IntervalMilliseconds"
+      ] == "60000"
+    )
+    error_message = "Dev plans licence reminders once a minute to limit signed recipient lookups."
+  }
+}
+
 run "console_keys_and_persistent_storage_belong_to_licensing_api" {
   command = plan
 
@@ -385,7 +410,6 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
         for app in values(azurerm_container_app.licensing) :
         app.container_app_environment_id == module.environment_infrastructure.environment_id &&
         !app.ingress[0].allow_insecure_connections &&
-        app.template[0].min_replicas == 0 &&
         app.template[0].max_replicas == 1 &&
         app.template[0].cooldown_period_in_seconds == 3600 &&
         app.template[0].container[0].image == var.bootstrap_image
