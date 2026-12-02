@@ -24,6 +24,8 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - tests/backend/licensing/**
       - tests/backend/shared/**
       - tests/contracts/licensing/**
+      - src/backend/hsn-finder-ai/**
+      - tests/backend/hsn-finder-ai/**
       - Intelibill.slnx
       - package.json
       - bun.lock
@@ -51,6 +53,8 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - tests/backend/licensing/**
       - tests/backend/shared/**
       - tests/contracts/licensing/**
+      - src/backend/hsn-finder-ai/**
+      - tests/backend/hsn-finder-ai/**
       - Intelibill.slnx
       - package.json
       - bun.lock

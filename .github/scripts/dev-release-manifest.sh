@@ -30,7 +30,7 @@ case "$mode" in
     scope="${3:?Expected release scope}"
     attempt="${4:?Expected publish attempt}"
     jq -ec --arg sha "${GITHUB_SHA:?}" --arg attempt "$attempt" --arg scope "$scope" --arg prefix "$image_prefix" '
-      def merchant: ["api", "web", "migrate"];
+      def merchant: ["api", "web", "migrate", "hsn-finder"];
       def licensing: ["licensing-api", "licensing-web", "licensing-migrate"];
       def known_keys: [merchant, licensing, (merchant + licensing)] | map(sort);
       select(.commit == $sha and .attempt == $attempt)
@@ -44,7 +44,7 @@ case "$mode" in
         elif $scope == "both" then .
         else error("Invalid Dev release scope")
         end
-      | select(length == (if $scope == "both" then 6 else 3 end))
+      | select(length == (if $scope == "both" then 7 elif $scope == "merchant" then 4 else 3 end))
     ' "$file" || {
       printf 'The manifest lacks the selected stack or has invalid image digests.\n' >&2
       exit 1

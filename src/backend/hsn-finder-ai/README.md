@@ -2,7 +2,7 @@
 
 Small ASP.NET Core API that returns the GST HSN code(s) and tax-rate scenarios for a product name in India. It sends the product name to an AI model through any OpenAI-compatible endpoint (OpenAI by default; the provider, endpoint, key and model are configuration) and returns the model's JSON answer in a fixed response envelope.
 
-It is a separately deployable service inside the [intelibill monorepo](../../../README.md) with its own solution; the root `Intelibill.slnx` also lists its projects, but it shares no code with the other backend projects.
+It is a separately deployable service inside the [intelibill monorepo](../../../README.md) with its own solution; the root `Intelibill.slnx` and the merchant `src/backend/intelibill/Intelibill.slnx` also list its projects, but it shares no code with the other backend projects.
 
 ## Stack
 
@@ -126,7 +126,25 @@ docker build -f src/backend/hsn-finder-ai/Dockerfile -t hsn-finder-ai .
 
 ## CI
 
-[`.github/workflows/hsn-finder-ai-ci.yml`](../../../.github/workflows/hsn-finder-ai-ci.yml) restores, builds (`Release`) and runs `dotnet test` on the solution for pull requests to and pushes on `main` that touch `src/backend/hsn-finder-ai/**`, `tests/backend/hsn-finder-ai/**`, the workflow file, or `global.json`. The workflow also builds the container image (`docker build`, no push) and re-runs when `.dockerignore` changes. The repository has no deployment workflow for this service.
+[`.github/workflows/hsn-finder-ai-ci.yml`](../../../.github/workflows/hsn-finder-ai-ci.yml) restores, builds (`Release`) and runs `dotnet test` on the solution for pull requests to and pushes on `main` that touch `src/backend/hsn-finder-ai/**`, `tests/backend/hsn-finder-ai/**`, the workflow file, or `global.json`. The workflow also builds the container image (`docker build`, no push) and re-runs when `.dockerignore` changes.
+
+## Deployment (Azure Dev)
+
+The service ships with the merchant stack. **Application Release** (`.github/workflows/deploy.yml`) validates the `hsn-finder` image on pull requests, publishes it with the merchant API, web and migration images on `main`, and its `merchant` and `both` Dev releases update `intelibill-dev-hsn-finder` before the Merchant API. OpenTofu (`.tofu/envs/dev/hsn-finder.tf`) runs it as an internal Container App with 0.25 vCPU and 0.5 GiB, zero to one replica, its own managed identity and TCP probes on port 8080 (the service has no health endpoint).
+
+An operator enters five secrets in the Dev vault; OpenTofu holds only their names and attaches versionless references.
+
+| Key Vault secret | HSN finder setting | Merchant API setting |
+|---|---|---|
+| `hsn-ai-endpoint` | `Ai:Endpoint` | — |
+| `hsn-ai-api-key` | `Ai:ApiKey` | — |
+| `hsn-ai-model` | `Ai:Model` | — |
+| `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
+| `hsn-service-base-url` | — | `HsnService:BaseUrl` (the internal origin from `tofu output -json hsn_finder`) |
+
+Everything else uses the `appsettings.json` defaults (Responses API, web search on, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
+
+Set all five secrets before the infrastructure apply that attaches them; for first-time placeholder provisioning set `enable_hsn_finder_secrets = false` and remove it once they exist. See [the Dev runbook](../../../.tofu/README.md).
 
 ## Docs
 

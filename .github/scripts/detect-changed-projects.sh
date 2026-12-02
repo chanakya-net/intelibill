@@ -22,6 +22,9 @@
 #   both backends       src/backend/shared, scripts/db, scripts/dev,
 #                       docker-compose.yml
 #   merchant web        src/frontend/intelibill
+#   HSN finder          src/backend/hsn-finder-ai, tests/backend/hsn-finder-ai
+#                       (image only: its tests run in hsn-finder-ai-ci.yml; it
+#                       is released with the merchant stack)
 #   admin web           src/frontend/licensing
 #   both web apps       src/frontend/shared, package.json, bun.lock
 #   everything          the workflow and its scripts, root MSBuild/SDK files,
@@ -36,6 +39,7 @@ licensing_backend=false
 shared_regressions=false
 merchant_web=false
 admin_web=false
+hsn_finder=false
 
 select_all() {
   merchant_backend=true
@@ -43,6 +47,7 @@ select_all() {
   shared_regressions=true
   merchant_web=true
   admin_web=true
+  hsn_finder=true
 }
 
 classify() {
@@ -81,6 +86,9 @@ classify() {
     src/frontend/licensing/*)
       admin_web=true
       ;;
+    src/backend/hsn-finder-ai/* | tests/backend/hsn-finder-ai/*)
+      hsn_finder=true
+      ;;
   esac
 }
 
@@ -114,7 +122,7 @@ images=()
 release_images=()
 merchant_release=false
 licensing_release=false
-if [ "$merchant_backend" = true ] || [ "$merchant_web" = true ]; then
+if [ "$merchant_backend" = true ] || [ "$merchant_web" = true ] || [ "$hsn_finder" = true ]; then
   merchant_release=true
 fi
 if [ "$licensing_backend" = true ] || [ "$admin_web" = true ]; then
@@ -136,6 +144,7 @@ image licensing-api src/backend/licensing/Dockerfile intelibill-licensing-api-pr
 image licensing-migrate src/backend/licensing/Dockerfile.migrate intelibill-licensing-migrate-pr "$licensing_backend" "$licensing_release"
 image web src/frontend/intelibill/Dockerfile intelibill-web-pr "$merchant_web" "$merchant_release"
 image admin-web src/frontend/licensing/Dockerfile intelibill-admin-web-pr "$admin_web" "$licensing_release" licensing-web
+image hsn-finder src/backend/hsn-finder-ai/Dockerfile intelibill-hsn-finder-pr "$hsn_finder" "$merchant_release"
 
 join() {
   local IFS=,

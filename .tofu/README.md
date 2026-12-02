@@ -117,6 +117,20 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
     apps and signed requests, then bootstrap the first owner. See
     [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
 
+11. Prepare the HSN finder before applying its secret references. Use an authorized operator to set five secrets in the Dev vault: `hsn-ai-endpoint`, `hsn-ai-api-key` and `hsn-ai-model` (the OpenAI-compatible provider), `hsn-service-api-key` (a random shared key; the HSN finder accepts it and the Merchant API sends it) and `hsn-service-base-url` (the URL the Merchant API calls, normally the internal origin that `tofu output -json hsn_finder` reports). The repository holds only the names. For first-time placeholder provisioning set `enable_hsn_finder_secrets = false` in local Dev tfvars, then remove the override. A changed value reaches a running app after a restart.
+
+    ```bash
+    kv="$TOFU_DEV_KEY_VAULT_NAME"
+    domain="$(az containerapp env show -g "$AZURE_RESOURCE_GROUP" -n intelibill-dev-env --query properties.defaultDomain -o tsv)"
+    az keyvault secret set --vault-name "$kv" --name hsn-ai-endpoint --value "https://api.openai.com/v1" -o none
+    az keyvault secret set --vault-name "$kv" --name hsn-ai-model --value "<model>" -o none
+    az keyvault secret set --vault-name "$kv" --name hsn-service-base-url \
+      --value "https://intelibill-dev-hsn-finder.internal.$domain" -o none
+    openssl rand -base64 48 | tr -d '\n' | az keyvault secret set --vault-name "$kv" --name hsn-service-api-key --file /dev/stdin -o none
+    printf 'Provider key: ' && read -rs key && printf '%s' "$key" |
+      az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key
+    ```
+
 The Dev Licensing API approves the initial `Trial-v1` policy and the saved
 `Multi-Shop-5` plan. The paid draft uses version `1` for customer terms and
 refund policy, `TaxInclusiveFinal` prices, and the Dev accounting reference
@@ -174,7 +188,8 @@ stream for Dev troubleshooting.
 1. Merge the release changes to `main` and enable **Application Release** if
    it was paused for the cutover. Run it from `main` with `target=publish` for
    the first release. It publishes and scans the Merchant and Licensing API,
-   web and migration images for Azure's `linux/amd64` workloads, then records
+   web and migration images and the HSN finder image (part of the merchant
+   stack) for Azure's `linux/amd64` workloads, then records
    the digests and publish run ID. Routine `main` pushes publish each affected
    stack. Pull requests validate images locally on the runner.
 2. If the release needs infrastructure changes, dispatch **Application

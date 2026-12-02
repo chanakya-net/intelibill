@@ -31,9 +31,9 @@ complete that dispatch before requesting the application release.
 | Databases | `intelibill_dev` and `intelibill_licensing_dev` on the same server, with separate runtime and migration identities for each service |
 | Azure Automation | Central India cloud runbook and two daily PostgreSQL compute schedules |
 | Key Vault | RBAC, session and interservice signing keys, SMTP credential and mail outbox encryption key |
-| Container Apps environment | Consumption, separate Merchant and Licensing web apps, APIs and manual migration jobs |
-| Ingress | Public HTTPS for the Merchant web app and Provider Console, internal HTTPS for both APIs |
-| Container images | Digest-pinned Merchant and Licensing API, web and migration artifacts from GHCR |
+| Container Apps environment | Consumption, separate Merchant and Licensing web apps, APIs and manual migration jobs, and the HSN finder |
+| Ingress | Public HTTPS for the Merchant web app and Provider Console, internal HTTPS for both APIs and the HSN finder |
+| Container images | Digest-pinned Merchant (API, web, migration, HSN finder) and Licensing (API, web, migration) artifacts from GHCR |
 
 The API lives on port 8080. The web app proxies `/api` and `/hubs` on the same
 origin. API liveness is independent of PostgreSQL. Readiness proves the API can
@@ -98,6 +98,8 @@ Dev supplies the current catalogue approval revision, the reviewed `Trial-v1`
 and `Multi-Shop-5` snapshot hashes, and the paid-plan terms and pricing settings
 to the Licensing API. The API checks the exact draft ID, terms versions, and
 snapshot hash before preparing or confirming publication.
+
+The HSN finder (`envs/dev/hsn-finder.tf`) is an internal app with 0.25 vCPU and 0.5 GiB that scales from zero to one replica. It has no database identity or firewall rule. Its own managed identity reads only its `hsn-ai-endpoint`, `hsn-ai-api-key`, `hsn-ai-model` and `hsn-service-api-key` secrets in the Dev vault. The Merchant API resolves `hsn-service-base-url` as `HsnService__BaseUrl` and `hsn-service-api-key` as `HsnService__ApiKey`, so the URL can change without an infrastructure apply. The image is released with the merchant stack and is updated before the Merchant API.
 
 ## Database networking and deployment
 

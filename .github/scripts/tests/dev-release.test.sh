@@ -29,7 +29,7 @@ done
 
 digest="$(printf '%064d' 1)"
 image_files=()
-for image in api web migrate licensing-api licensing-web licensing-migrate; do
+for image in api web migrate hsn-finder licensing-api licensing-web licensing-migrate; do
   image_files+=("$work/$image.json")
   jq -n --arg key "$image" --arg ref "ghcr.io/$GITHUB_REPOSITORY/$image@sha256:$digest" \
     '{($key): $ref}' >"$work/$image.json"
@@ -38,16 +38,16 @@ bash "$manifest" write "$work/release.json" "${image_files[@]}"
 both="$(bash "$manifest" select "$work/release.json" both 2)"
 merchant="$(bash "$manifest" select "$work/release.json" merchant 2)"
 licensing="$(bash "$manifest" select "$work/release.json" licensing 2)"
-jq -e 'keys == ["api","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null
-jq -e 'keys == ["api","migrate","web"]' <<<"$merchant" >/dev/null
+jq -e 'keys == ["api","hsn-finder","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null
+jq -e 'keys == ["api","hsn-finder","migrate","web"]' <<<"$merchant" >/dev/null
 jq -e 'keys == ["licensing-api","licensing-migrate","licensing-web"]' <<<"$licensing" >/dev/null
 reject bash "$manifest" select "$work/release.json" both 1
 for invalid_manifest in '.commit = "old"' '.images.api = "ghcr.io/other/app:tag"' \
-  '.images.api = .images.web' 'del(.images.migrate)' '.images.other = .images.api'; do
+  '.images.api = .images.web' 'del(.images.migrate)' 'del(.images."hsn-finder")' '.images.other = .images.api'; do
   jq "$invalid_manifest" "$work/release.json" >"$work/other.json"
   reject bash "$manifest" select "$work/other.json" both 2
 done
-bash "$manifest" write "$work/merchant.json" "${image_files[@]:0:3}"
+bash "$manifest" write "$work/merchant.json" "${image_files[@]:0:4}"
 [[ "$(bash "$manifest" select "$work/merchant.json" merchant 2)" == "$merchant" ]]
 reject bash "$manifest" select "$work/merchant.json" licensing 2
 reject bash "$manifest" select "$work/merchant.json" both 2
@@ -136,6 +136,7 @@ complete intelibill-dev-licensing-migrate
 start intelibill-dev-migrate
 complete intelibill-dev-migrate
 update intelibill-dev-licensing-api
+update intelibill-dev-hsn-finder
 update intelibill-dev-api
 update intelibill-dev-licensing-web
 update intelibill-dev-web
@@ -153,7 +154,7 @@ EXECUTION_STATUS=Failed reject bash "$deploy"
 : >"$work/events"
 export IMAGES="$merchant"
 SMOKE_STATUS=503 reject bash "$deploy"
-[[ "$(tail -n 2 "$work/events")" == $'update intelibill-dev-web previous\nupdate intelibill-dev-api previous' ]]
+[[ "$(tail -n 3 "$work/events")" == $'update intelibill-dev-web previous\nupdate intelibill-dev-api previous\nupdate intelibill-dev-hsn-finder previous' ]]
 if grep -q licensing "$work/events"; then
   printf 'Merchant-only release touched Licensing.\n' >&2
   exit 1

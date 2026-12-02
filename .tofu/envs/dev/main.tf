@@ -66,6 +66,7 @@ module "environment_infrastructure" {
   new_relic_otlp_endpoint       = "https://otlp.eu01.nr-data.net:4318"
   mail_delivery                 = local.merchant_mail_delivery
   new_relic_api_key_secret_name = var.new_relic_api_key_secret_name
+  hsn_service                   = local.merchant_hsn_service
   bootstrap_image               = var.bootstrap_image
   application_images = {
     api = lookup(local.deployed_app_images, "intelibill-${local.env}-api", var.bootstrap_image)

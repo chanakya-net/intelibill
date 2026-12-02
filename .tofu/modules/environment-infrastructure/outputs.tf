@@ -94,6 +94,7 @@ output "resolved_contract" {
           contains(keys(var.peer_environment), setting.name) ||
           startswith(setting.name, "Email__") ||
           setting.name == "Identity__OutboxKey" ||
+          startswith(setting.name, "HsnService__") ||
           setting.name == "Observability__NewRelic__ApiKey"
         )
       ]

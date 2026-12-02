@@ -219,6 +219,21 @@ override_resource {
   }
 }
 
+override_resource {
+  target = azurerm_user_assigned_identity.hsn_finder
+  values = {
+    id           = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-hsn-finder-app-dev"
+    principal_id = "00000000-0000-0000-0000-000000000014"
+  }
+}
+
+override_resource {
+  target = azurerm_container_app.hsn_finder
+  values = {
+    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.App/containerApps/intelibill-dev-hsn-finder"
+  }
+}
+
 run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
   command = plan
 
@@ -705,7 +720,7 @@ run "owns_foundation_and_wires_dev_workloads" {
       {
         for setting in module.environment_infrastructure.resolved_contract.api.env :
         setting.name => setting.secret_name
-        if setting.secret_name != null
+        if setting.secret_name != null && !startswith(setting.name, "HsnService__")
         } == {
         Observability__NewRelic__ApiKey = "new-relic-api-key"
       } &&
@@ -714,7 +729,7 @@ run "owns_foundation_and_wires_dev_workloads" {
         secret.name => {
           identity            = secret.identity
           key_vault_secret_id = secret.key_vault_secret_id
-        }
+        } if !startswith(secret.name, "hsn-")
         } == {
         new-relic-api-key = {
           identity            = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-intelibill-app-dev"
@@ -743,6 +758,7 @@ run "placeholder_mail_delivery_can_be_disabled" {
   variables {
     subscription_id               = "00000000-0000-0000-0000-000000000001"
     new_relic_api_key_secret_name = null
+    enable_hsn_finder_secrets     = false
   }
   assert {
     condition = {
@@ -787,7 +803,7 @@ run "mail_delivery_references_reach_both_apis" {
   assert {
     condition = {
       for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
-      secret.name => secret.key_vault_secret_id
+      secret.name => secret.key_vault_secret_id if !startswith(secret.name, "hsn-")
       } == {
       dotplus-smtp-host   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-host"
       dotplus-smtp-user   = "https://kv-intelibill-dev.vault.azure.net/secrets/dotplus-smtp-username"
@@ -831,6 +847,129 @@ run "mail_delivery_references_reach_both_apis" {
         if startswith(secret.name, "admin-mail-")
     ])
     error_message = "Licensing must resolve the same SMTP secrets with its own identity and no literal values."
+  }
+}
+
+run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app.hsn_finder.name == "intelibill-dev-hsn-finder" &&
+      !azurerm_container_app.hsn_finder.ingress[0].external_enabled &&
+      azurerm_container_app.hsn_finder.ingress[0].target_port == 8080 &&
+      azurerm_container_app.hsn_finder.template[0].max_replicas == 1 &&
+      azurerm_container_app.hsn_finder.template[0].container[0].name == "hsn-finder" &&
+      azurerm_container_app.hsn_finder.template[0].container[0].cpu == 0.25 &&
+      azurerm_container_app.hsn_finder.template[0].container[0].memory == "0.5Gi" &&
+      azurerm_container_app.hsn_finder.template[0].container[0].image == var.bootstrap_image &&
+      azurerm_container_app.hsn_finder.identity[0].identity_ids == toset([azurerm_user_assigned_identity.hsn_finder.id])
+    )
+    error_message = "The HSN finder must be one internal 0.25 vCPU / 0.5 GiB replica on its own identity."
+  }
+
+  assert {
+    condition = (
+      {
+        for setting in azurerm_container_app.hsn_finder.template[0].container[0].env :
+        setting.name => setting.secret_name if setting.secret_name != null
+        } == {
+        Ai__Endpoint = "hsn-ai-endpoint"
+        Ai__ApiKey   = "hsn-ai-api-key"
+        Ai__Model    = "hsn-ai-model"
+        ApiKey__Key  = "hsn-service-api-key"
+      } &&
+      {
+        for secret in azurerm_container_app.hsn_finder.secret : secret.name => secret.key_vault_secret_id
+        } == {
+        hsn-ai-endpoint     = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-endpoint"
+        hsn-ai-api-key      = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-api-key"
+        hsn-ai-model        = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-model"
+        hsn-service-api-key = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
+      } &&
+      length([
+        for setting in azurerm_container_app.hsn_finder.template[0].container[0].env : setting
+        if startswith(setting.name, "Ai__") && setting.value != null
+      ]) == 0 &&
+      alltrue([
+        for secret in azurerm_container_app.hsn_finder.secret :
+        secret.identity == azurerm_user_assigned_identity.hsn_finder.id && secret.value == null
+      ])
+    )
+    error_message = "The HSN finder must read its endpoint, model and keys from the Dev vault with its own identity."
+  }
+
+  assert {
+    condition = (
+      toset([for assignment in azurerm_role_assignment.hsn_finder_secret : assignment.scope]) == toset([
+        "${module.key_vault.id}/secrets/hsn-ai-endpoint",
+        "${module.key_vault.id}/secrets/hsn-ai-api-key",
+        "${module.key_vault.id}/secrets/hsn-ai-model",
+        "${module.key_vault.id}/secrets/hsn-service-api-key",
+      ]) &&
+      alltrue([
+        for assignment in azurerm_role_assignment.hsn_finder_secret :
+        assignment.principal_id == azurerm_user_assigned_identity.hsn_finder.principal_id &&
+        assignment.role_definition_name == "Key Vault Secrets User"
+      ]) &&
+      azurerm_role_assignment.hsn_finder_deploy.scope == azurerm_container_app.hsn_finder.id &&
+      azurerm_role_assignment.hsn_finder_deploy.principal_id == data.azurerm_user_assigned_identity.deploy.principal_id
+    )
+    error_message = "The HSN identity may read only its four secrets, and the deploy identity may release only this app."
+  }
+
+  assert {
+    condition = (
+      {
+        for setting in module.environment_infrastructure.resolved_contract.api.env :
+        setting.name => setting.secret_name if startswith(setting.name, "HsnService__") && setting.value == null
+        } == {
+        HsnService__BaseUrl = "hsn-service-base-url"
+        HsnService__ApiKey  = "hsn-service-api-key"
+      } &&
+      {
+        for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
+        secret.name => secret.key_vault_secret_id if startswith(secret.name, "hsn-")
+        } == {
+        hsn-service-base-url = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-base-url"
+        hsn-service-api-key  = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
+      } &&
+      alltrue([
+        for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
+        secret.identity == module.workload_identities.identities.app.id if startswith(secret.name, "hsn-")
+      ]) &&
+      output.hsn_finder.origin == "https://intelibill-dev-hsn-finder.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io"
+    )
+    error_message = "The Merchant API must read the HSN URL and shared key from the Dev vault; the output must report the internal origin."
+  }
+}
+
+run "placeholder_hsn_finder_can_skip_secrets" {
+  command = plan
+
+  variables {
+    subscription_id           = "00000000-0000-0000-0000-000000000001"
+    enable_hsn_finder_secrets = false
+  }
+
+  assert {
+    condition = (
+      length(azurerm_container_app.hsn_finder.secret) == 0 &&
+      length(azurerm_role_assignment.hsn_finder_secret) == 0 &&
+      length([
+        for setting in module.environment_infrastructure.resolved_contract.api.env : setting
+        if startswith(setting.name, "HsnService__")
+      ]) == 0 &&
+      length([
+        for secret in module.environment_infrastructure.resolved_contract.api.secret_references : secret
+        if startswith(secret.name, "hsn-")
+      ]) == 0
+    )
+    error_message = "Placeholder provisioning must not reference HSN secrets that do not exist yet."
   }
 }
 

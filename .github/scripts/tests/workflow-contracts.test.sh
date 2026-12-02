@@ -323,6 +323,8 @@ licensing_and_shared_paths = %w[
   tests/backend/licensing/**
   tests/backend/shared/**
   tests/contracts/licensing/**
+  src/backend/hsn-finder-ai/**
+  tests/backend/hsn-finder-ai/**
   Intelibill.slnx
   package.json
   bun.lock
@@ -437,6 +439,7 @@ assert(
   src/backend/licensing/Dockerfile
   src/backend/licensing/Dockerfile.migrate
   src/frontend/licensing/Dockerfile
+  src/backend/hsn-finder-ai/Dockerfile
 ].each do |dockerfile|
   assert(
     detect_script.include?(" #{dockerfile} "),
@@ -446,6 +449,7 @@ end
 %w[
   intelibill-api-pr intelibill-migrate-pr intelibill-web-pr
   intelibill-licensing-api-pr intelibill-licensing-migrate-pr intelibill-admin-web-pr
+  intelibill-hsn-finder-pr
 ].each do |local_tag|
   assert(detect_script.include?(local_tag), "pull-request validation does not build #{local_tag}")
 end
