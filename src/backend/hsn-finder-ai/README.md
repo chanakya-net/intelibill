@@ -65,7 +65,7 @@ Sources, in order (later sources override earlier ones): `appsettings.json`, the
 |---|---|---|
 | `Ai:Endpoint` | `https://api.openai.com/v1` | Base URL of an OpenAI-compatible API |
 | `Ai:ApiKey` | empty | Provider key (secret; never commit it) |
-| `Ai:Model` | empty | Model or deployment name |
+| `Ai:Model` | empty | Model or deployment name. The service is run with `gpt-6-luna` (see [Model](#model)) |
 | `Ai:Api` | `Responses` | `Responses` or `ChatCompletions` |
 | `Ai:ReasoningEffort` | `low` in `appsettings.json` | Optional: `None`, `Low`, `Medium`, `High` or `ExtraHigh` (case-insensitive); any other value stops the host |
 | `Ai:Verbosity` | `low` in `appsettings.json` | Optional: `low`, `medium`, `high` (Responses only) |
@@ -86,6 +86,20 @@ dotnet user-secrets set "Ai:ApiKey" "<provider key>" --project src/backend/hsn-f
 dotnet user-secrets set "Ai:Model" "<model name>" --project src/backend/hsn-finder-ai/Sankra.HsnFinder.Api
 # or: export Ai__ApiKey=... Ai__Model=...
 ```
+
+### Model
+
+The finder is run with OpenAI `gpt-6-luna`. The name is configuration, not code, and is set in three places:
+
+| Where | Value |
+|---|---|
+| `appsettings.secrets.json.example` (local runs) | `gpt-6-luna` |
+| `docker-compose.yml` default for `INTELIBILL_HSN_AI_MODEL` | `gpt-6-luna` |
+| Azure Dev: Key Vault secret `hsn-ai-model` | set by an operator; the repository holds only the secret's name |
+
+Changing the model in Azure Dev means setting the secret and restarting the app (see [Deployment](#deployment-azure-dev)); merging a change to this repository does not do it.
+
+The request the service sends needed no change for `gpt-6-luna`: OpenAI's model page lists the Responses API, `reasoning.effort` `low` and the hosted `web_search` tool as supported. It does not mention `text.verbosity`; if the provider rejects it, lookups answer `503` and the fix is to clear `Ai:Verbosity`.
 
 ### Switching provider
 
@@ -144,7 +158,7 @@ An operator enters five secrets in the Dev vault; OpenTofu holds only their name
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
 | `hsn-service-base-url` | — | `HsnService:BaseUrl` (the internal origin from `tofu output -json hsn_finder`) |
 
-Everything else uses the `appsettings.json` defaults (Responses API, web search on, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
+`hsn-ai-model` must hold `gpt-6-luna`. Everything else uses the `appsettings.json` defaults (Responses API, web search on, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
 
 Set all five secrets before the infrastructure apply that attaches them; for first-time placeholder provisioning set `enable_hsn_finder_secrets = false` and remove it once they exist. See [the Dev runbook](../../../.tofu/README.md).
 
