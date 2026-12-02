@@ -6,7 +6,7 @@ The merchant authenticates each request, binds the snapshot to retained owner co
 
 Both workers claim short PostgreSQL leases before making HTTP calls and fence completion by lease token. Retries send the same bytes with a new short-lived assertion. Pending acknowledgements retry with capped backoff. Exhausted events retain a `DeadLetter` status and failure code. Use the durable outbox and receipt to identify the affected event before retrying or requesting a fresh reconciliation.
 
-The source worker scans existing affiliations and due selection boundaries. Merchant reconciliation sends affiliation identity and the two known revisions. Licensing re-evaluates both scopes under the existing account fence. Merchant diagnostics stop asserting permission at the earliest known deadline, the next source boundary or 48 hours after either required scope was verified. Retries preserve upstream verification time.
+The source worker scans existing affiliations and due selection boundaries. Merchant reconciliation sends affiliation identity and the two known revisions. It runs per shop every `EntitlementDelivery:ReconciliationSeconds` (50 by default, spread up to a tenth later by shop; 900 in Dev) and at each known boundary. Licensing retries an undelivered snapshot itself, so a longer interval only delays recovery of a snapshot Licensing gave up on. Licensing re-evaluates both scopes under the existing account fence. Merchant diagnostics stop asserting permission at the earliest known deadline, the next source boundary or 48 hours after either required scope was verified. Retries preserve upstream verification time.
 
 ## Local integration setup
 

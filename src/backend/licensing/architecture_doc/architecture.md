@@ -222,6 +222,15 @@ transfer logic also reads these observations.
   signature on each side, so `Notifications:IntervalMilliseconds` (default 5000, at most 300000) sets the
   signing rate. Thresholds are planned days ahead; a threshold that becomes due less than one interval
   after the change that created it is not planned. Dev runs at 60000.
+- **Change-driven planning** (`Notifications:ChangeDriven`, off by default, on in Dev): a pass plans only the
+  accounts that are due in `notification_planning_schedule`, so a quiet account costs no merchant lookup.
+  `BillingChangeVersions` marks every changed account `change_pending` in the committing transaction.
+  `ScheduledNotificationPlanning` plans each due account and reschedules it `PreDueMinutes` (10) before its next
+  reminder, when the merchant-owned recipients are read again; the row is removed when no reminder remains. The
+  row's `revision` advances on every change, so a change committed while the account is being planned keeps it
+  due. The first pass after a start and then every `SweepIntervalMinutes` (60) mark every account with a live
+  term, which backfills accounts planned before the schedule existed and covers a threshold that appears only
+  with the passage of time. Turning the switch off restores the full pass; the schedule rows stay.
 - **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
   commercial account notices and paged billing contacts (`GET /api/billing/accounts/{accountId}/notices`,
   `notice-contacts`), and live capability-filtered provider previews
@@ -443,3 +452,12 @@ Each committed billing change marks its account. The EF transaction interceptor 
 The two observation actions accept a five-second signed GET bound to its exact action, path, request and empty-body digest. Licensing opens a PostgreSQL read-only transaction and checks the current billing membership on every account observation. An actor-only request reads the active catalogue partition. These actions cannot enter generic billing mutation or replay-consumption paths. Reuse during the five-second window permits only another live-authorized opaque stamp read. Ordinary billing delegations retain their single-use replay ledger and expiry checks. Each stamp is durable and indexed, so a reconnect can catch up from another service instance. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.
 
 The provider finance hub accepts the configured same-origin WebSocket with a live Billing grant. Its database reader checks the operator and session in the reporting transaction before returning a revision. The hub sends an initial hint and a further hint when that revision advances. If authorization ends, the client drops protected finance results. Provider clients share one connection per tab while a finance view is active.
+
+**Billing change hints for the merchant.** After a billing transaction commits, the same interceptor hands its
+changed accounts, actors and catalogue flag to `IBillingChangeHintPublisher`. `BillingChangeHintsHub`
+(`/internal/licensing/v1/billing-change-hints`) sends them as `BillingChangeHintV1` to every connected merchant
+replica. A connection is admitted in `OnConnectedAsync` by a `SignedServiceAssertion.MerchantEvents` assertion over
+that path and an empty body; a failed or replayed assertion is closed before it joins the group. A hint carries
+identifiers only and grants nothing: the merchant answers with the signed observation above, which rechecks the
+live membership and audience. Publication is in-process, so a hint reaches only merchants connected to the replica
+that committed; the merchant's idle reread bounds what a second Licensing replica would miss.

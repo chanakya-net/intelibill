@@ -302,7 +302,7 @@ run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
   }
 }
 
-run "licensing_api_stays_awake_for_its_timers_and_plans_reminders_slowly" {
+run "dev_replaces_signed_polling_between_the_apis" {
   command = plan
 
   variables {
@@ -318,12 +318,25 @@ run "licensing_api_stays_awake_for_its_timers_and_plans_reminders_slowly" {
   }
 
   assert {
-    condition = (
-      { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[
-        "Notifications__IntervalMilliseconds"
-      ] == "60000"
-    )
-    error_message = "Dev plans licence reminders once a minute to limit signed recipient lookups."
+    condition = alltrue([
+      for name, value in {
+        Notifications__ChangeDriven         = "true"
+        Notifications__IntervalMilliseconds = "60000"
+      } :
+      { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[name] == value
+    ])
+    error_message = "Dev plans licence reminders from changes and due times, checking once a minute."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, value in {
+        EntitlementDelivery__ReconciliationSeconds = "900"
+        BillingChangeHints__Enabled                = "true"
+      } :
+      { for env in module.environment_infrastructure.resolved_contract.api.env : env.name => env.value }[name] == value
+    ])
+    error_message = "The Dev Merchant API reconciles every 15 minutes and listens for billing change hints."
   }
 }
 

@@ -43,7 +43,9 @@ locals {
         AdminConsole__PublicOrigin                 = local.licensing_console_origin
         AdminMfa__ActiveKeyId                      = local.console_mfa_key_id
         AdminBootstrap__DataProtectionKeyDirectory = local.console_key_ring_directory
-        # Each planning pass signs recipient lookups with Key Vault; reminders are planned days ahead.
+        # A pass plans only accounts with a committed change or a reminder about to fall due.
+        Notifications__ChangeDriven = "true"
+        # The pass itself is a database read; a minute is prompt enough for reminders planned days ahead.
         Notifications__IntervalMilliseconds = "60000"
       }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
     }

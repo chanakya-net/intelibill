@@ -17,9 +17,13 @@ locals {
   licensing_entitlement_key = azurerm_key_vault_key.peer_signing["licensing-entitlement-signing"]
 
   merchant_peer_environment = {
-    EntitlementDelivery__Enabled                                                  = "true"
-    EntitlementDelivery__PeerOrigin                                               = local.licensing_origin
-    EntitlementDelivery__KeyVaultKeyId                                            = local.merchant_entitlement_key.id
+    EntitlementDelivery__Enabled       = "true"
+    EntitlementDelivery__PeerOrigin    = local.licensing_origin
+    EntitlementDelivery__KeyVaultKeyId = local.merchant_entitlement_key.id
+    # Licensing retries an undelivered snapshot itself; this routine request only recovers one it gave up on.
+    EntitlementDelivery__ReconciliationSeconds = "900"
+    # Licensing announces billing changes over one connection, so an open billing page does not poll.
+    BillingChangeHints__Enabled                                                   = "true"
     "EntitlementDelivery__PublicKeys__${local.licensing_entitlement_key.version}" = local.licensing_entitlement_key.public_key_pem
     MerchantBillingDelegation__LicensingOrigin                                    = local.licensing_origin
     MerchantBillingDelegation__KeyVaultKeyId                                      = local.merchant_billing_key.id
