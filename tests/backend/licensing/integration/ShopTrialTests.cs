@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Intelibill.Domain.Enums;
+using Intelibill.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
+using Microsoft.Extensions.DependencyInjection;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -70,6 +72,11 @@ public sealed partial class ShopTrialTests(LicensingPostgreSqlFixture database) 
     {
         using var post = await owner.Client.PostAsJsonAsync(Path(owner.ShopId), request);
         Assert.True(post.IsSuccessStatusCode, await post.Content.ReadAsStringAsync());
+        if (owner.Services is not null)
+        {
+            await using var scope = owner.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<TrialActivationDelivery>().DrainAsync(CancellationToken.None);
+        }
         return await WaitAsync(owner, request.OperationKey);
     }
 

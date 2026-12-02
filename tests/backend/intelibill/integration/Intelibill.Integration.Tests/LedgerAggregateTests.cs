@@ -7,8 +7,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture)
+public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
     [Fact]
     public async Task LedgerBalances_AllEntryTypesAgree_AndAggregateInSql()
     {
@@ -111,10 +116,10 @@ public sealed class LedgerAggregateTests(PostgreSqlTestFixture fixture)
         await transaction.RollbackAsync();
     }
 
-    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
     private async Task<ApplicationDbContext> Runtime(Guid shop, Guid user, Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? commands = null)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(fixture.RuntimeConnectionString).UseSnakeCaseNamingConvention();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
         if (commands is not null) options.AddInterceptors(commands);
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();

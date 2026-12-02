@@ -11,11 +11,11 @@ public sealed class BankAccountsControllerTests(PostgreSqlTestFixture fixture) :
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
-    public Task DisposeAsync()
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

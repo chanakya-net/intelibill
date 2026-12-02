@@ -1,13 +1,15 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -19,8 +21,8 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
         await using var host = await StartAsync();
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var request = await RequestAsync(payer, account, shop);
         var path = ConsentPath(account, shop, request);
@@ -32,22 +34,84 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
         Assert.Equal("Granted", (await owner.GetFromJsonAsync<JsonElement>(path)).GetProperty("status").GetString());
     }
 
-    private async Task<Hosts> StartAsync(Func<HttpMessageHandler, HttpMessageHandler>? transport = null, RSA? deliveryKey = null,
-        int licensingPoolSize = 1)
+    private async Task<Hosts> StartAsync(
+        Func<HttpMessageHandler, HttpMessageHandler>? transport = null,
+        RSA? deliveryKey = null,
+        int licensingPoolSize = 1,
+        LicensingSlotLease? slot = null)
     {
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
-            "TRUNCATE public.rate_limit_buckets");
-        var fixture = await BillingDelegationFixture.CreateAsync(database);
-        fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
-        using var generatedKey = deliveryKey is null ? RSA.Create(2048) : null;
-        var delivery = deliveryKey ?? generatedKey!;
-        var settings = LicensingSettings(fixture, delivery);
-        settings["LicensingDatabase:MaxPoolSize"] = licensingPoolSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
-        var merchant = fixture.MerchantApi(handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
-            configure: services => services.AddSingleton<TimeProvider>(fixture.Clock), settings: MerchantSettings(delivery));
-        return new Hosts(fixture, licensing, merchant);
+        var ownsSlot = slot is null;
+        var leasedSlot = slot ?? await database.AcquireSlotAsync();
+        BillingDelegationFixture? fixture = null;
+        try
+        {
+            await database.PrepareMerchantAsync(leasedSlot);
+            await LicensingPostgreSqlFixture.ExecuteAsync(
+                database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
+                "TRUNCATE public.rate_limit_buckets");
+            fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+            fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+            using var generatedKey = deliveryKey is null ? TestRsaKeys.Create(TestRsaKeyPurpose.ShopAffiliation) : null;
+            var delivery = deliveryKey ?? generatedKey!;
+            var settings = LicensingSettings(fixture, delivery);
+            settings["LicensingDatabase:MaxPoolSize"] = licensingPoolSize.ToString(CultureInfo.InvariantCulture);
+
+            if (leasedSlot.CanUseHostPool && deliveryKey is null)
+            {
+                settings.TryAdd("Payments:ReconcileInBackground", "false");
+                var hostPool = leasedSlot.HostPool;
+                var pooledLicensing = hostPool.AcquireLicensingHost(
+                    fixture.Runtime,
+                    settings,
+                    fixture.Clock,
+                    fixture.Clock,
+                    checkoutClock: null,
+                    useDelivery: false,
+                    publishEntitlements: true,
+                    transport: null,
+                    traffic: null);
+                var delegationHandler = transport?.Invoke(pooledLicensing.Api.Server.CreateHandler())
+                    ?? pooledLicensing.Api.Server.CreateHandler();
+                var pooledMerchant = hostPool.AcquireMerchantHost(
+                    fixture,
+                    MerchantSettings(delivery),
+                    fixture.Clock,
+                    fixture.Clock,
+                    delegationHandler,
+                    useDelivery: false,
+                    transport: null,
+                    traffic: null);
+                return new Hosts(
+                    fixture,
+                    pooledLicensing.Api,
+                    pooledMerchant.Api,
+                    database,
+                    leasedSlot,
+                    ownsSlot,
+                    OwnsLicensing: false,
+                    OwnsMerchant: false,
+                    OnDispose: async () =>
+                    {
+                        LicensingClassHostPool.ReleaseMerchantHost(pooledMerchant);
+                        await hostPool.ReleaseLicensingHostAsync(pooledLicensing);
+                    });
+            }
+
+            var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+            var merchant = fixture.MerchantApi(
+                handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
+                configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
+                settings: MerchantSettings(delivery));
+            return new Hosts(fixture, licensing, merchant, database, leasedSlot, ownsSlot);
+        }
+        catch
+        {
+            if (fixture is not null)
+                await fixture.DisposeAsync();
+            if (ownsSlot)
+                leasedSlot.Dispose();
+            throw;
+        }
     }
 
     internal static Dictionary<string, string?> LicensingSettings(BillingDelegationFixture fixture, RSA key)
@@ -63,15 +127,15 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
         ["ShopAffiliationDelivery:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
     };
 
-    private async Task<Guid> SignInAsync(MerchantStartupProbeFactory merchant, HttpClient client, bool withShop = false)
+    private static async Task<Guid> SignInAsync(Hosts host, HttpClient client, bool withShop = false)
     {
         var email = BillingAccountsFixture.UniqueEmail();
-        var user = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, email);
+        var user = await BillingDelegationTests.SeedMerchantAsync(host.Merchant.Services, email);
         var shopId = Guid.Empty;
         if (withShop)
         {
             await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+                .UseNpgsql(host.MerchantDb.ConnectionString)
                 .UseSnakeCaseNamingConvention().Options);
             var shop = Shop.Create("Fixture Shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
             db.Shops.Add(shop);
@@ -79,13 +143,17 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
             await db.SaveChangesAsync();
             shopId = shop.Id;
         }
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
         return shopId;
     }
 
     private static async Task<Guid> CreateAccountAsync(HttpClient payer)
     {
-        using var response = await payer.PostAsJsonAsync("/api/billing/accounts", new { operationKey = Guid.NewGuid(), name = "Fixture Payer" });
+        using var response = await payer.PostAsJsonAsync(
+            "/api/billing/accounts",
+            new { operationKey = Guid.NewGuid(), name = "Fixture Payer" });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accountId").GetGuid();
     }
@@ -94,7 +162,10 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
     {
         using var response = await payer.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations", new
         {
-            operationKey = Guid.NewGuid(), shopId = shop, termId, withoutCoverage = termId is null,
+            operationKey = Guid.NewGuid(),
+            shopId = shop,
+            termId,
+            withoutCoverage = termId is null,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestId").GetGuid();
@@ -103,13 +174,37 @@ public sealed partial class ShopAffiliationTests(LicensingPostgreSqlFixture data
     private static string ConsentPath(Guid account, Guid shop, Guid request) =>
         $"/api/billing/accounts/{account:D}/affiliations/{shop:D}/{request:D}/consent";
 
-    private sealed record Hosts(BillingDelegationFixture Fixture, LicensingApiFactory Licensing, MerchantStartupProbeFactory Merchant) : IAsyncDisposable
+    private sealed record Hosts(
+        BillingDelegationFixture Fixture,
+        LicensingApiFactory Licensing,
+        MerchantStartupProbeFactory Merchant,
+        LicensingPostgreSqlFixture Database,
+        LicensingSlotLease Slot,
+        bool OwnsSlot,
+        bool OwnsLicensing = true,
+        bool OwnsMerchant = true,
+        Func<ValueTask>? OnDispose = null) : IAsyncDisposable
     {
+        internal NpgsqlConnectionStringBuilder MerchantDb =>
+            Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, Slot);
+
         public async ValueTask DisposeAsync()
         {
-            await Merchant.DisposeAsync();
-            await Licensing.DisposeAsync();
-            Fixture.Dispose();
+            try
+            {
+                if (OnDispose is not null)
+                    await OnDispose();
+                if (OwnsMerchant)
+                    await Merchant.DisposeAsync();
+                if (OwnsLicensing)
+                    await Licensing.DisposeAsync();
+                await Fixture.DisposeAsync();
+            }
+            finally
+            {
+                if (OwnsSlot)
+                    Slot.Dispose();
+            }
         }
     }
 }

@@ -10,8 +10,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task InvalidVaultReference_DoesNotSendADelegation()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         await using var loginHost = fixture.MerchantApi();
         using var loginClient = loginHost.CreateClient();
         await SeedMerchantAsync(loginHost.Services);
@@ -54,8 +54,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task MembershipStorageFailure_IsUnavailableAndDoesNotConsumeAnAssertion()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         fixture.Clock.Now = DateTimeOffset.UtcNow;
         var logs = new AdminInvitationTests.CapturedLogs();
         await using var licensing = fixture.LicensingApi(

@@ -17,12 +17,12 @@ public sealed class AtomicRateLimitTests(PostgreSqlTestFixture fixture) : IAsync
     private readonly ApiWebApplicationFactory _factory = new(fixture);
     private readonly List<NpgsqlDataSource> _dataSources = [];
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

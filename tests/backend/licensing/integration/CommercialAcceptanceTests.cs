@@ -12,7 +12,8 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// receipt identity through the production HTTP, signed delivery and worker paths. Real PostgreSQL for both stores,
 /// fixed business clocks and the local payment simulator only; never claims live provider behavior.
 /// </summary>
-public sealed partial class CommercialAcceptanceTests(LicensingPostgreSqlFixture database) : IClassFixture<LicensingPostgreSqlFixture>
+public sealed partial class CommercialAcceptanceTests(IsolatedLicensingPostgreSqlFixture database)
+    : IClassFixture<IsolatedLicensingPostgreSqlFixture>
 {
     /// <summary>
     /// Stories 2–4: a spare paid slot consumed after the owner reviewed a reduction invalidates that selection (stale

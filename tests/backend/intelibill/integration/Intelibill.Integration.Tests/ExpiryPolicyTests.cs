@@ -10,8 +10,8 @@ namespace Intelibill.Integration.Tests;
 public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
 
     [Fact]

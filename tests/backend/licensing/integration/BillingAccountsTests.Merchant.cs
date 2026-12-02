@@ -19,8 +19,8 @@ public sealed partial class BillingAccountsTests
     {
         await using var host = await MerchantHostAsync();
         var a = await host.SignInAsync();
-        await SeedShopAsync(a.Actor, ShopRole.Owner, isDefault: true, gstin: "29ABCDE1234F1Z5");
-        await SeedShopAsync(a.Actor, ShopRole.Owner, isDefault: false, gstin: "29ABCDE1234F1Z5");
+        await SeedShopAsync(host, a.Actor, ShopRole.Owner, isDefault: true, gstin: "29ABCDE1234F1Z5");
+        await SeedShopAsync(host, a.Actor, ShopRole.Owner, isDefault: false, gstin: "29ABCDE1234F1Z5");
         var b = await host.SignInAsync();
         a.Client.DefaultRequestHeaders.Add("X-Actor-Id", b.Actor.ToString("D"));
         a.Client.DefaultRequestHeaders.Add("X-Billing-Request-Id", Guid.NewGuid().ToString("D"));
@@ -51,8 +51,8 @@ public sealed partial class BillingAccountsTests
         await using var host = await MerchantHostAsync();
         var a = await host.SignInAsync();
         var b = await host.SignInAsync();
-        var foreignShop = await SeedShopAsync(b.Actor, ShopRole.Owner, isDefault: true);
-        var memberships = await CountMerchantAsync("SELECT count(*) FROM shop_memberships");
+        var foreignShop = await SeedShopAsync(host, b.Actor, ShopRole.Owner, isDefault: true);
+        var memberships = await CountMerchantAsync(host, "SELECT count(*) FROM shop_memberships");
         var before = await a.Client.GetStringAsync(new Uri("/api/shops/me", UriKind.Relative));
 
         var account = await CreateThroughMerchantAsync(a.Client, Guid.NewGuid(), "Billing only");
@@ -67,7 +67,7 @@ public sealed partial class BillingAccountsTests
         using (var switched = await a.Client.PostAsJsonAsync(new Uri("/api/shops/switch", UriKind.Relative),
             new { shopId = foreignShop }))
             Assert.NotEqual(HttpStatusCode.OK, switched.StatusCode);
-        Assert.Equal(memberships, await CountMerchantAsync("SELECT count(*) FROM shop_memberships"));
+        Assert.Equal(memberships, await CountMerchantAsync(host, "SELECT count(*) FROM shop_memberships"));
     }
 
     [Fact]
@@ -149,20 +149,28 @@ public sealed partial class BillingAccountsTests
 
     private async Task<MerchantHost> MerchantHostAsync()
     {
-        await database.PrepareMerchantAsync();
         var fixture = await BillingDelegationFixture.CreateAsync(database);
-        fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
-        var licensing = BillingAccountsFixture.LicensingApi(fixture);
-        var capture = new ConcurrentQueue<CapturedDelegation>();
-        var merchant = fixture.MerchantApi(
-            handler: () => new CapturingHandler(capture) { InnerHandler = licensing.Server.CreateHandler() },
-            configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
-        return new MerchantHost(fixture, licensing, merchant, capture);
+        try
+        {
+            await database.PrepareMerchantAsync(fixture.Slot!);
+            fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+            var licensing = BillingAccountsFixture.LicensingApi(fixture);
+            var capture = new ConcurrentQueue<CapturedDelegation>();
+            var merchant = fixture.MerchantApi(
+                handler: () => new CapturingHandler(capture) { InnerHandler = licensing.Server.CreateHandler() },
+                configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+            return new MerchantHost(fixture, licensing, merchant, capture);
+        }
+        catch
+        {
+            await fixture.DisposeAsync();
+            throw;
+        }
     }
 
-    private async Task<Guid> SeedShopAsync(Guid actor, ShopRole role, bool isDefault, string? gstin = null)
+    private static async Task<Guid> SeedShopAsync(MerchantHost host, Guid actor, ShopRole role, bool isDefault, string? gstin = null)
     {
-        await using var db = MerchantOwnerContext();
+        await using var db = MerchantOwnerContext(host);
         var shop = Shop.Create("Billing fixture shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, gstin);
         db.Shops.Add(shop);
         db.ShopMemberships.Add(ShopMembership.Create(shop.Id, actor, role, isDefault));
@@ -170,11 +178,11 @@ public sealed partial class BillingAccountsTests
         return shop.Id;
     }
 
-    private async Task<long> CountMerchantAsync(string sql) => (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), sql))!;
+    private static async Task<long> CountMerchantAsync(MerchantHost host, string sql) =>
+        (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(host.Fixture.MerchantBootstrap, sql))!;
 
-    private ApplicationDbContext MerchantOwnerContext() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+    private static ApplicationDbContext MerchantOwnerContext(MerchantHost host) => new(new DbContextOptionsBuilder<ApplicationDbContext>()
+        .UseNpgsql(host.Fixture.MerchantBootstrap.ConnectionString)
         .UseSnakeCaseNamingConvention().Options);
 
     private static async Task<Guid> CreateThroughMerchantAsync(HttpClient client, Guid operationKey, string name)
@@ -235,7 +243,7 @@ public sealed partial class BillingAccountsTests
             _clients.ForEach(client => client.Dispose());
             await merchant.DisposeAsync();
             await licensing.DisposeAsync();
-            fixture.Dispose();
+            await fixture.DisposeAsync();
         }
     }
 }

@@ -19,8 +19,8 @@ public sealed class ProfitEconomicsTests(PostgreSqlTestFixture fixture) : IAsync
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
     private static DateOnly Today => BusinessCalendar.DateOf(DateTimeOffset.UtcNow);
-    public Task InitializeAsync() => _factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
 
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new("https://localhost"), AllowAutoRedirect = false });

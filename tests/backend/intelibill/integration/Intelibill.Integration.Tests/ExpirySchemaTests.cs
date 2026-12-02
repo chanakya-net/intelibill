@@ -13,11 +13,17 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture)
+public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
     private static readonly string[] NewTables = ["shop_expiry_states", "expiry_policy_revisions", "batch_expiry_revisions", "offline_expiry_evidence", "batch_disposition_changes"];
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     private ApplicationDbContext Db() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private async Task<(Guid Shop, Guid Actor, Guid Item, Guid Batch, Guid Sale)> SeedAsync()
     {
@@ -64,7 +70,7 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture)
             var day = readiness.Value.BusinessDate;
             await db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET expiry_date = {day} WHERE id = {own.Batch}");
             readiness = await service.ReadinessAsync(own.Shop, own.Actor, 1, 100, default);
-            await using var connection = new NpgsqlConnection(fixture.RuntimeConnectionString);
+            await using var connection = new NpgsqlConnection(_database!.RuntimeConnectionString);
             await connection.OpenAsync();
             await using (var scope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", connection))
             { scope.Parameters.AddWithValue("shop", own.Shop.ToString()); await scope.ExecuteNonQueryAsync(); }
@@ -96,8 +102,8 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture)
     public async Task EveryNewTable_RestrictedRoleScopesReadsAndRefusesForeignInsert_AndFactsRejectUpdateAndDelete()
     {
         var own = await SeedRetainedFactsAsync(); var foreign = await SeedRetainedFactsAsync();
-        await using var admin = new NpgsqlConnection(fixture.MigratorConnectionString); await admin.OpenAsync();
-        await using var runtime = new NpgsqlConnection(fixture.RuntimeConnectionString); await runtime.OpenAsync();
+        await using var admin = new NpgsqlConnection(_database!.MigratorConnectionString); await admin.OpenAsync();
+        await using var runtime = new NpgsqlConnection(_database!.RuntimeConnectionString); await runtime.OpenAsync();
         foreach (var table in NewTables)
         {
             await using (var scope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", runtime))
@@ -143,7 +149,7 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture)
     [InlineData("INSERT INTO expiry_policy_revisions SELECT gen_random_uuid(),shop_id,item_id,2,0,false,true,-1,false,actor_user_id,'invalid warning days',effective_at,false FROM expiry_policy_revisions WHERE shop_id=@shop")]
     public async Task DatabaseConstraints_RejectInvalidPolicyAndPhysicalSubsetRanges(string sql)
     {
-        var seed = await SeedAsync(); await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString); await connection.OpenAsync();
+        var seed = await SeedAsync(); await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString); await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection); command.Parameters.AddWithValue("shop", seed.Shop); command.Parameters.AddWithValue("batch", seed.Batch);
         var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
     }
@@ -159,7 +165,7 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture)
     [InlineData("batch_disposition_changes", "{\"action\":\"Release\"}")]
     public async Task RetainedEvidenceConstraints_RejectInvalidNewFacts(string table, string patch)
     {
-        var shop = await SeedRetainedFactsAsync(); await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString); await connection.OpenAsync();
+        var shop = await SeedRetainedFactsAsync(); await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString); await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop", connection);
         command.Parameters.AddWithValue("shop", shop); command.Parameters.AddWithValue("patch", patch);
         var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync()); Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);

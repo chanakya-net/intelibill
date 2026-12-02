@@ -12,10 +12,15 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture, Xunit.Abstractions.ITestOutputHelper output)
+public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture, ITestOutputHelper output) : IAsyncLifetime
 {
     private static readonly ExportWindow June = new(new(2026, 6, 1), new(2026, 6, 30));
     private static readonly DateTimeOffset SoldAt = new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero);
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     [Fact]
     public async Task LineCountBoundary_UsesSqlPreflight_AndCapsEveryDetailQuery()
@@ -130,11 +135,11 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         Assert.Contains(commands.Sql, sql => sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase) && sql.Contains("sum(", StringComparison.OrdinalIgnoreCase));
     }
 
-    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private async Task<ApplicationDbContext> RuntimeAsync(Guid shop, Guid user, DbCommandInterceptor? commands = null)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(fixture.RuntimeConnectionString).UseSnakeCaseNamingConvention();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
         if (commands is not null) options.AddInterceptors(commands);
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();

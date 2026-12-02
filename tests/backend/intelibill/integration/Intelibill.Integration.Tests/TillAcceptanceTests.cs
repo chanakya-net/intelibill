@@ -23,7 +23,7 @@ public sealed partial class SaleCancellationTests
         var s = await SeedAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         options.Enabled = true; options.AllowedShopIds = [s.ShopId];
-        await TillTestContext.OptInAsync(fixture.MigratorConnectionString, s.ShopId);
+        await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         using var created = await s.Client.PostAsJsonAsync("/api/tills", new { name = "Explicit count", operationKey = "create-count" });
         created.EnsureSuccessStatusCode();
         var till = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -49,8 +49,8 @@ public sealed partial class SaleCancellationTests
         var s = await SeedAsync();
         var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         options.Enabled = true; options.AllowedShopIds = [s.ShopId];
-        await TillTestContext.OptInAsync(fixture.MigratorConnectionString, s.ShopId);
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, s.ShopId,
+        await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
+        await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
             new TillTestClock { Now = factory.Services.GetRequiredService<Intelibill.Application.Common.Time.IBusinessClock>().UtcNow });
         var shop = await app.Db.Shops.SingleAsync(x => x.Id == s.ShopId);
         TillTestContext.Success(shop.DeclareTaxProfile(null, "29", TaxRegime.Unregistered, null, "B", EInvoiceStatus.BelowThreshold, s.ActorId, app.Clock.UtcNow));
@@ -132,7 +132,7 @@ public sealed partial class SaleCancellationTests
         var id = await app.Db.SaleReturns.Select(x => x.Id).SingleAsync();
         async Task RejectAsync(string sql)
         {
-            await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString);
+            await using var connection = new NpgsqlConnection(factory.MigratorConnectionString);
             await connection.OpenAsync();
             await using var command = new NpgsqlCommand(sql, connection);
             var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
@@ -157,7 +157,7 @@ public sealed partial class SaleCancellationTests
         var s = await SeedAsync();
         using var returned = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", new { payoutDestination = "Refund", items = new[] { new { saleItemId = s.Sale.Items[0].Id, quantity = 2m, condition = "Restockable" } } });
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, s.ShopId);
+        await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId);
         var id = await app.Db.SaleReturns.Select(x => x.Id).SingleAsync();
         using var voided = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new { reason = "Legacy correction" });
         Assert.True(voided.IsSuccessStatusCode, await voided.Content.ReadAsStringAsync());
@@ -168,8 +168,8 @@ public sealed partial class SaleCancellationTests
     public async Task TillHttpBoundaries_RejectForeignCashierTenderAndForgedFinancialSource()
     {
         var (s, app, session) = await TillReturnSetupAsync(); await using var owned = app;
-        var foreign = await TillTestContext.SeedAsync(fixture.MigratorConnectionString);
-        await using var other = new TillTestContext(fixture.MigratorConnectionString, foreign.ShopId, new() { Now = app.Clock.UtcNow });
+        var foreign = await TillTestContext.SeedAsync(factory.MigratorConnectionString);
+        await using var other = new TillTestContext(factory.MigratorConnectionString, foreign.ShopId, new() { Now = app.Clock.UtcNow });
         var otherSession = await other.OpenAsync(foreign.ShopId, foreign.Owner, (await other.CreateAsync(foreign.ShopId, foreign.Owner)).Id);
         using var hidden = await s.Client.GetAsync($"/api/tills/sessions/{otherSession.Id}");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);

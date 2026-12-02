@@ -11,12 +11,12 @@ public sealed class InventoryAdjustmentPersistenceTests(PostgreSqlTestFixture fi
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

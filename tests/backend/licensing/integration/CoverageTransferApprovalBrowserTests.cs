@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.CoverageTransferConsentTests;
 
@@ -128,7 +127,10 @@ public sealed class CoverageTransferApprovalBrowserTests(LicensingPostgreSqlFixt
 
 internal sealed class CoverageTransferApprovalBrowserFactAttribute : FactAttribute
 {
-    public CoverageTransferApprovalBrowserFactAttribute()
+    public CoverageTransferApprovalBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_TRANSFER_APPROVAL_RUN_BROWSER") != "1") Skip = "Requires both shipping builds and COVERAGE_TRANSFER_APPROVAL_RUN_BROWSER=1.";
     }

@@ -9,7 +9,6 @@ using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -21,8 +20,8 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
     [Trait("Category", "Browser")]
     public async Task OwnerConsentAndPayerIsolation()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         using var key = RSA.Create(2048);
         await using var licensing = BillingAccountsFixture.LicensingApi(fixture, clock: TimeProvider.System,
             settings: ShopAffiliationTests.LicensingSettings(fixture, key));
@@ -34,9 +33,9 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
         var payerEmail = BillingAccountsFixture.UniqueEmail();
         var ownerEmail = BillingAccountsFixture.UniqueEmail();
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, payerEmail);
-        var shop = await SeedShopAsync(await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail));
+        var shop = await SeedShopAsync(fixture, await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail));
         var account = await SeedAccountAsync(merchantClient, payerEmail, fixture);
-        var before = await MerchantAuthorityAsync();
+        var before = await MerchantAuthorityAsync(fixture);
 
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         using var staging = new MerchantWebBuild(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"));
@@ -45,15 +44,15 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
         output.WriteLine($"Sanitized local Chromium evidence: {evidence}");
         await RunPlaywrightAsync(new BrowserFixture(web.Origin, payerEmail, ownerEmail, shop, account, evidence), deadline.Token);
 
-        Assert.Equal(before, await MerchantAuthorityAsync());
+        Assert.Equal(before, await MerchantAuthorityAsync(fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM public.shop_affiliations"));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM public.shop_affiliation_inbox WHERE status = 'Applied'"));
     }
 
-    private async Task<Guid> SeedShopAsync(Guid owner)
+    private static async Task<Guid> SeedShopAsync(BillingDelegationFixture fixture, Guid owner)
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+            .UseNpgsql(fixture.MerchantBootstrap.ConnectionString)
             .UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Fixture Retail Shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         db.Shops.Add(shop);
@@ -77,8 +76,8 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
         return account;
     }
 
-    private async Task<string> MerchantAuthorityAsync() => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    private static async Task<string> MerchantAuthorityAsync(BillingDelegationFixture fixture) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.MerchantBootstrap, """
         SELECT string_agg(shop_id || ':' || user_id || ':' || role || ':' || status || ':' || authority_version, ',' ORDER BY id)
         FROM public.shop_memberships
         """))!;
@@ -121,7 +120,10 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
 
 internal sealed class ShopAffiliationBrowserFactAttribute : FactAttribute
 {
-    public ShopAffiliationBrowserFactAttribute()
+    public ShopAffiliationBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SHOP_AFFILIATION_RUN_BROWSER") != "1")
             Skip = "Set SHOP_AFFILIATION_RUN_BROWSER=1 after building the merchant web application.";

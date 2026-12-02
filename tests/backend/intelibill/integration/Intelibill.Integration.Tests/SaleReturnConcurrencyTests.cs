@@ -34,12 +34,12 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
             sp.GetRequiredService<SaveBarrier>()));
     });
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

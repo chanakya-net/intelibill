@@ -202,7 +202,7 @@ public sealed partial class CoverageTransferConsentTests
     // Merchant ownership moves away and back. Licensing still displays collected consents, yet the live check refuses.
     private static async Task AssertShopOwnerEpochIsCheckedLiveAsync(Scenario s, Guid id, Func<Task<CoverageTransferReviewCheck>> check)
     {
-        var merchant = s.F.Hosts.Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var merchant = s.F.Hosts.MerchantDb;
         Task SetRoleAsync(string role) => LicensingPostgreSqlFixture.ExecuteAsync(merchant, $"""
             UPDATE public.shop_memberships SET role = '{role}', authority_version = authority_version + 1
             WHERE shop_id = '{s.North.ShopId}' AND user_id = '{s.North.UserId}'

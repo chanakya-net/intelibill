@@ -26,7 +26,8 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests(Postg
     private const string SharedPassword = "Pass123!Aa";
     private const string NewMemberPassword = "NewMember123!Aa";
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
-    private string Migrator => fixture.MigratorConnectionString;
+    private Func<string>? _migratorConnection;
+    private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
@@ -41,20 +42,17 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests(Postg
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private ApiWebApplicationFactory CreateHost(Action<IServiceCollection>? extraServices = null) => new(fixture, services =>
+    private ApiWebApplicationFactory CreateHost(Action<IServiceCollection>? extraServices = null)
     {
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(_clock);
-        foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-            (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-             x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-             x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
+        var host = new ApiWebApplicationFactory(fixture, services =>
         {
-            services.Remove(worker);
-        }
-
-        extraServices?.Invoke(services);
-    });
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(_clock);
+            extraServices?.Invoke(services);
+        });
+        _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

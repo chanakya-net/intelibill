@@ -28,9 +28,9 @@ public sealed class MailpitFixture : IAsyncLifetime
     internal int SmtpPort => _container.GetMappedPublicPort(1025);
     private Uri Api => new($"http://{_container.Hostname}:{_container.GetMappedPublicPort(8025)}/api/v1/");
 
-    public Task InitializeAsync() => Started.Value;
+    public ValueTask InitializeAsync() => new(Started.Value);
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     internal Dictionary<string, string?> Settings() => new()
     {

@@ -9,14 +9,19 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture)
+public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
     private static readonly string[] Tables = ["tills", "till_sessions", "till_source_records", "till_movements", "till_closes", "till_close_reviews", "till_late_postings", "shop_till_settings", "shop_till_setting_events"];
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     [Fact]
     public async Task Migration_EnforcesTenantPoliciesOnEveryTillTable()
     {
-        await using var owner = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var owner = new NpgsqlConnection(_database!.MigratorConnectionString);
         await owner.OpenAsync();
         foreach (var table in Tables)
         {
@@ -93,7 +98,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture)
         Assert.Empty(storedLate.TenderLines);
         Assert.Empty((await repository.GetMovementsAsync(Guid.NewGuid(), session.Id, 1, 10)).Items);
 
-        await using var runtime = new NpgsqlConnection(fixture.RuntimeConnectionString);
+        await using var runtime = new NpgsqlConnection(_database!.RuntimeConnectionString);
         await runtime.OpenAsync();
         foreach (var table in Tables)
         {
@@ -110,7 +115,7 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture)
         }
         foreach (var table in Tables)
         {
-            await using var ownerConnection = new NpgsqlConnection(fixture.MigratorConnectionString);
+            await using var ownerConnection = new NpgsqlConnection(_database!.MigratorConnectionString);
             await ownerConnection.OpenAsync();
             await using var read = new NpgsqlCommand($"SELECT row_to_json(t)::text FROM {table} t WHERE shop_id=@shop", ownerConnection);
             read.Parameters.AddWithValue("shop", shop.Id);
@@ -192,5 +197,5 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture)
     }
 
     private ApplicationDbContext CreateContext() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 }

@@ -14,7 +14,8 @@ public sealed class RuntimeRoleGuardTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task Guard_RefusesAPrivilegedIdentity()
     {
-        await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var db = await fixture.AcquireDatabaseAsync();
+        await using var connection = new NpgsqlConnection(db.MigratorConnectionString);
         await connection.OpenAsync();
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -26,9 +27,10 @@ public sealed class RuntimeRoleGuardTests(PostgreSqlTestFixture fixture)
     [Fact]
     public async Task Guard_AcceptsTheRestrictedRuntimeRole()
     {
-        await RestrictedRuntimeRole.EnsureAsync(fixture.MigratorConnectionString);
+        await using var db = await fixture.AcquireDatabaseAsync();
+        await RestrictedRuntimeRole.EnsureAsync(db.MigratorConnectionString);
 
-        await using var connection = new NpgsqlConnection(fixture.RuntimeConnectionString);
+        await using var connection = new NpgsqlConnection(db.RuntimeConnectionString);
         await connection.OpenAsync();
 
         await RuntimeRoleGuard.VerifyAsync(connection, CancellationToken.None);

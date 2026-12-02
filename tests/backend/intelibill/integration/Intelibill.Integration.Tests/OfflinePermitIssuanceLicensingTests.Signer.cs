@@ -26,8 +26,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         Actor actor;
         Guid lease, grant;
 
+        await using var dbLease = await fixture.AcquireDatabaseAsync();
+        _database = dbLease;
+
         // 1. Seed shop, grant and completed snapshot with a healthy signer first.
-        using (var setupHost = CreateHost())
+        using (var setupHost = CreateHost(databaseName: dbLease.DatabaseName))
         {
             await setupHost.InitializeAsync();
             using var client = CreateClient(setupHost);
@@ -43,7 +46,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
             return null;
         });
-        using (var slowHost = CreateSignerHost(delayedKeys, shortBudget))
+        using (var slowHost = CreateSignerHost(delayedKeys, shortBudget, dbLease.DatabaseName))
         {
             var slowDone = await SnapshotAsync(slowHost, actor, grant, lease);
             var timer = Stopwatch.StartNew();
@@ -55,7 +58,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         // 3. Provider failure during resolution (RequestFailedException) and signing (AuthenticationFailedException).
         var resolveFails = new FaultySigningKeys(_ => throw new RequestFailedException(503, "vault unreachable"));
-        using (var failResolveHost = CreateSignerHost(resolveFails, shortBudget))
+        using (var failResolveHost = CreateSignerHost(resolveFails, shortBudget, dbLease.DatabaseName))
         {
             var failDone = await SnapshotAsync(failResolveHost, actor, grant, lease);
             await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable", () => IssueAsync(failResolveHost, actor, grant, failDone));
@@ -64,7 +67,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         var signFails = new FaultySigningKeys(_ => ValueTask.FromResult<MerchantBillingSigningKey?>(
             new ThrowingSigningKey(_keyA.Id, () => throw new AuthenticationFailedException("credential unavailable"))));
-        using (var failSignHost = CreateSignerHost(signFails, shortBudget))
+        using (var failSignHost = CreateSignerHost(signFails, shortBudget, dbLease.DatabaseName))
         {
             var failSignDone = await SnapshotAsync(failSignHost, actor, grant, lease);
             await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable", () => IssueAsync(failSignHost, actor, grant, failSignDone));
@@ -77,7 +80,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
             services.RemoveAll<IOptionsMonitor<MerchantBillingDelegationOptions>>();
             services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(
                 new RawLocalPemOptions(_keyB.Id, _keyB.Rsa.ExportSubjectPublicKeyInfoPem()));
-        }))
+        }, databaseName: dbLease.DatabaseName))
         {
             var pubDone = await SnapshotAsync(publicOnlyHost, actor, grant, lease);
             await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable", () => IssueAsync(publicOnlyHost, actor, grant, pubDone));
@@ -87,7 +90,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         }
 
         // 5. Caller cancellation is preserved rather than mapped to SigningUnavailable.
-        using var callerHost = CreateSignerHost(delayedKeys, TimeSpan.FromSeconds(10));
+        using var callerHost = CreateSignerHost(delayedKeys, TimeSpan.FromSeconds(10), dbLease.DatabaseName);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
         var signer = callerHost.Services.GetRequiredService<IOfflinePermitSigner>();
@@ -96,7 +99,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         Assert.Equal(new Evidence(1, 0, 1), await EvidenceAsync(actor.Shop));
     }
 
-    private ApiWebApplicationFactory CreateSignerHost(IMerchantBillingSigningKeys testKeys, TimeSpan budget) =>
+    private ApiWebApplicationFactory CreateSignerHost(IMerchantBillingSigningKeys testKeys, TimeSpan budget, string databaseName) =>
         CreateHost(configure: services =>
         {
             services.RemoveAll<IOfflinePermitSigner>();
@@ -105,7 +108,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
                 provider.GetRequiredService<IOptionsMonitor<MerchantBillingDelegationOptions>>(),
                 provider.GetRequiredService<IOptionsMonitor<OfflinePermitKeyOptions>>(),
                 budget));
-        });
+        }, databaseName: databaseName);
 
     /// <summary>Proves the licence fence and actor row lock are immediately acquirable on a separate connection.</summary>
     private async Task AssertAuthorityLocksFreeAsync(Actor actor)

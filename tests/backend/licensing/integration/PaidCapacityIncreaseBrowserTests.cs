@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
@@ -122,7 +121,10 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
 
 internal sealed class PaidCapacityIncreaseBrowserTheoryAttribute : TheoryAttribute
 {
-    public PaidCapacityIncreaseBrowserTheoryAttribute()
+    public PaidCapacityIncreaseBrowserTheoryAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAID_CAPACITY_INCREASE_RUN_BROWSER") != "1")
             Skip = "Set PAID_CAPACITY_INCREASE_RUN_BROWSER=1 after building the shipping merchant application.";

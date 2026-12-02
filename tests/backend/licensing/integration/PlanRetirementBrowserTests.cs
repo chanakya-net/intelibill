@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.CataloguePublicationBrowserTests;
 
@@ -16,9 +15,10 @@ public sealed class PlanRetirementBrowserTests(LicensingPostgreSqlFixture databa
     [Trait("Category", "Browser")]
     public async Task RetiredPlanLeavesSelectionWhileAcceptedTermsStayReadable()
     {
-        await database.PrepareMerchantAsync();
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        using var signing = new BillingDelegationFixture(database, runtime.Database!);
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+        using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
         await using var licensing = new LicensingApiFactory(runtime, settings: Settings(signing));
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
@@ -26,7 +26,7 @@ public sealed class PlanRetirementBrowserTests(LicensingPostgreSqlFixture databa
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
         var email = BillingAccountsFixture.UniqueEmail();
-        await SeedShopAsync(database, await BillingDelegationTests.SeedMerchantAsync(merchant.Services, email));
+        await SeedShopAsync(database, slot, await BillingDelegationTests.SeedMerchantAsync(merchant.Services, email));
 
         var bootstrap = database.Bootstrap(runtime.Database);
         await CataloguePublicationTests.SeedCoverageAsync(bootstrap);
@@ -98,7 +98,10 @@ public sealed class PlanRetirementBrowserTests(LicensingPostgreSqlFixture databa
 
 internal sealed class PlanRetirementBrowserFactAttribute : FactAttribute
 {
-    public PlanRetirementBrowserFactAttribute()
+    public PlanRetirementBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PLAN_RETIREMENT_RUN_BROWSER") != "1")
             Skip = "Set PLAN_RETIREMENT_RUN_BROWSER=1 after building both shipping applications.";

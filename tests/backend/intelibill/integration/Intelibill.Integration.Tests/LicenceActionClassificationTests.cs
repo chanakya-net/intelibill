@@ -229,7 +229,7 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     {
         var statuses = Enum.GetValues<MembershipStatus>();
         var pairs = from current in statuses from requested in statuses select (current, requested);
-        Assert.Equal(pairs, MembershipTransitions.Select(row => ((MembershipStatus)row[0], (MembershipStatus)row[1])));
+        Assert.Equal(pairs, MembershipTransitions.Select(row => (row.Data.Item1, row.Data.Item2)));
     }
 
     [Fact]

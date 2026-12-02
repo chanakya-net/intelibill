@@ -16,8 +16,8 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
-    public Task DisposeAsync() { _factory.Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { _factory.Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
 
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
@@ -381,8 +381,8 @@ public sealed class PhoneAuthDisabledIntegrationTests(PostgreSqlTestFixture fixt
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture, enablePhoneAuth: false);
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
-    public Task DisposeAsync() { _factory.Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { _factory.Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
 
     [Fact]

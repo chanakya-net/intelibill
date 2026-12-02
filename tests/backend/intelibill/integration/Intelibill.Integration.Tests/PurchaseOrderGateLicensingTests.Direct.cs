@@ -19,6 +19,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Direct_handlers_check_current_trading_scope_and_history()
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var deadline = _clock.Now.AddHours(1);
@@ -66,6 +67,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
         bool enforce, HttpStatusCode expected, string? code)
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var (order, line) = await PlaceOrderAsync(client);

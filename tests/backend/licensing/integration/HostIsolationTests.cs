@@ -3,7 +3,6 @@ using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 

@@ -7,13 +7,13 @@
 **Merchant Backend** (`src/backend/intelibill/Intelibill.slnx`):
 - Build: `dotnet build src/backend/intelibill/Intelibill.slnx`
 - Run: `dotnet run --project src/backend/intelibill/Intelibill.Api`
-- Unit tests: `dotnet test tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests` (also `Application.Unit.Tests`, `Api.Unit.Tests`)
-- Integration tests (requires Docker): `scripts/dev/test-integration.sh [--filter "..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
+- Unit tests: `dotnet test --project tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests/Intelibill.Domain.Unit.Tests.csproj` (also `Application`, `Api`)
+- Integration tests (Docker): `scripts/dev/test-integration.sh [-- --filter-class "*..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
 
 **Licensing Service** (`src/backend/licensing/Intelibill.Licensing.slnx`):
 - Build: `dotnet build src/backend/licensing/Intelibill.Licensing.slnx`
-- Integration tests (requires Docker): `scripts/dev/test-integration.sh --licensing [--filter "..."]` (reuses cached generated handlers while the merchant backend is unchanged; do not set `INTEGRATION_TEST_PARALLELISM` below the default for a local run, see `docs/licensing-rollout.md`)
-- Verification scoping: run targeted `--filter` suites for touched features/seams first; run the unfiltered licensing suite only when shared licensing DB, entitlement, or delegation seams change.
+- Integration tests (Docker): `scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]` (reuses cached generated handlers; keep default `INTEGRATION_TEST_PARALLELISM`, see `docs/licensing-rollout.md`)
+- Scoping: run targeted `-- --filter-class` suites first; run the unfiltered licensing suite only when shared DB, entitlement, or delegation seams change.
 
 **EF Core Migrations** — API startup never applies migrations automatically; run `database update` locally (deployed environments use the migration job):
 ```bash
@@ -74,11 +74,11 @@ Read `.agents/rules/maintainability.md` (rules and checklist) before writing or 
 - **Auth & sessions**: verified email/phone credentials only (no external IdP). Every access JWT carries `active_shop_id` and `AuthSession` `sid` (tokens without `sid` are refused). Refresh tokens are single-use SHA-256 hashes chained per session; roles are `Owner`, `Manager`, `Staff`.
 - **Rate limiting**: `RateLimitAttribute` / `RateLimitFilter` over `IAtomicRateLimitStore` (`rate_limit_buckets`); auth endpoints answer `503` when the store is down.
 - **Safe logging & errors**: Serilog sinks sit behind `LogEventRedactor` (`Intelibill.Shared.Web`). Never log exception messages, tokens, links, or DTOs by hand. Unhandled/API errors answer `{type,title,status,code,traceId,errors?}` via `SafeErrorFactory` and `SafeDiagnosticWriter`.
-- **Tests**: Testcontainers real PostgreSQL via Docker; integration classes run in parallel on per-class template databases (`SerialIntegrationTestGroup` for serial-only classes).
+- **Tests**: Testcontainers PostgreSQL; xUnit v3 (MTP v2) runs on slot-leased DBs and warm host pools (`parallelMode: all` on Merchant, `collections` on Licensing; `SerialIntegrationTestGroup`, `MerchantLogCaptureTests`, `LicensingDatabaseTests` serial).
 
 ## Environment & Tech Stack
 
-- **.NET**: SDK pinned in `global.json` (`11.0.100`, `latestMinor` roll-forward); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit 2.9.
+- **.NET**: `global.json` (`11.0.100`, `latestMinor`, MTP v2 runner); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit v3 (`4.0.3`).
 - **Database**: PostgreSQL (`src/backend/intelibill/Intelibill.Api/appsettings.Development.json` or `docker compose up -d`; `DatabaseOptions` in `Intelibill.Infrastructure/Options/`). `appsettings.json` is intentionally empty.
 - **Web tests**: Vitest + Playwright.
 

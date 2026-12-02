@@ -82,7 +82,7 @@ public sealed partial class EntitlementDeliveryTests
         Assert.Equal(before, await fixture.LatestSnapshotAsync(unnamed));
     }
 
-    private async Task AssertReconciliationAsync(EntitlementDeliveryFixture fixture, Guid account, Merchant first, Merchant second, long oldRevision)
+    private static async Task AssertReconciliationAsync(EntitlementDeliveryFixture fixture, Guid account, Merchant first, Merchant second, long oldRevision)
     {
         // Accepted local consent queues one reconciliation even if no source delivery has happened yet.
         await fixture.ScanAsync(source: false);
@@ -94,16 +94,16 @@ public sealed partial class EntitlementDeliveryTests
         fixture.Hosts.StatusClock.Now = start.AddTicks(-10);
         await fixture.DrainAsync(source: false);
         await fixture.DrainAsync(source: true);
-        var before = await HeadsAsync(second.ShopId, account);
+        var before = await HeadsAsync(fixture, second.ShopId, account);
         Assert.Equal(LicenseProjectionDecision.Incomplete, Evaluate(before.Item1, before.Item2, start.AddTicks(-10)));
         Assert.Equal(LicenseProjectionDecision.VerificationRequired, Evaluate(before.Item1, before.Item2, start));
 
         fixture.Hosts.StatusClock.Now = start;
         await fixture.ScanAsync(source: true);
         await fixture.DrainAsync(source: true);
-        var firstHead = await HeadsAsync(first.ShopId, account);
+        var firstHead = await HeadsAsync(fixture, first.ShopId, account);
         Assert.Equal("Trial", firstHead.Item1.Basis);
-        var secondHead = await HeadsAsync(second.ShopId, account);
+        var secondHead = await HeadsAsync(fixture, second.ShopId, account);
         Assert.Equal("Complimentary", secondHead.Item1.Basis);
         Assert.Equal(start, secondHead.Item1.UpstreamVerifiedAt);
         Assert.Equal(start, secondHead.Item2.UpstreamVerifiedAt);

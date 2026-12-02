@@ -20,12 +20,12 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

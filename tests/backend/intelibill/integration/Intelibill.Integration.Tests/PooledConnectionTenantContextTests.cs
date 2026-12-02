@@ -25,7 +25,7 @@ public sealed class PooledConnectionTenantContextTests(PostgreSqlTestFixture fix
     private readonly MutableSessionContext _session = new();
     private ApiWebApplicationFactory _factory = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _factory = new ApiWebApplicationFactory(
             fixture,
@@ -39,10 +39,10 @@ public sealed class PooledConnectionTenantContextTests(PostgreSqlTestFixture fix
         await _factory.InitializeAsync();
     }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()

@@ -34,10 +34,10 @@ public sealed partial class ShopTrialTests
         Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
 
         var successor = await SignInAsync(fixture.Hosts, ShopRole.Owner, owner.ShopId);
-        await RevokeOwnerAsync(owner);
+        await RevokeOwnerAsync(fixture.Hosts, owner);
         using var revoked = await owner.Client.PostAsJsonAsync(Path(owner.ShopId), operation);
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
-        var freshIdentity = await ChangeVerifiedEmailAsync(successor);
+        var freshIdentity = await ChangeVerifiedEmailAsync(fixture.Hosts, successor);
         var newAccount = await CreateAccountAsync(freshIdentity.Client, "New Evaluation Account");
         Assert.NotEqual(account, newAccount);
         fixture.Hosts.StatusClock.Now = applied.EndsAt;
@@ -48,10 +48,10 @@ public sealed partial class ShopTrialTests
             $"SELECT account_id FROM public.trial_history WHERE shop_id = '{owner.ShopId:D}'"));
     }
 
-    private async Task<Merchant> ChangeVerifiedEmailAsync(Merchant merchant)
+    private static async Task<Merchant> ChangeVerifiedEmailAsync(Hosts hosts, Merchant merchant)
     {
         var email = BillingAccountsFixture.UniqueEmail();
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(hosts);
         var user = await db.Users.SingleAsync(row => row.Id == merchant.UserId);
         user.VerifyEmail(email);
         await db.SaveChangesAsync();
@@ -60,8 +60,8 @@ public sealed partial class ShopTrialTests
         return merchant with { Email = email };
     }
 
-    private Task RevokeOwnerAsync(Merchant owner) => LicensingPostgreSqlFixture.ExecuteAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+    private static Task RevokeOwnerAsync(Hosts hosts, Merchant owner) => LicensingPostgreSqlFixture.ExecuteAsync(
+        hosts.MerchantDb, $"""
         UPDATE public.shop_memberships SET role = 'Manager', authority_version = authority_version + 1
         WHERE shop_id = '{owner.ShopId:D}' AND user_id = '{owner.UserId:D}'
         """);

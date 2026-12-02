@@ -6,7 +6,6 @@ using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -18,8 +17,8 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_TransfersOwnershipWithoutChangingShopAuthority()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         await using var licensing = BillingAccountsFixture.LicensingApi(fixture, clock: TimeProvider.System);
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
@@ -33,10 +32,10 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         var owner = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
         var recipient = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, recipientEmail);
         var stranger = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, strangerEmail);
-        var ownerShop = await SeedShopAsync(owner, ShopRole.Owner);
-        await SeedShopAsync(recipient, ShopRole.Staff);
-        await SeedShopAsync(stranger, ShopRole.Owner);
-        var shopRoles = await ShopAuthoritiesAsync();
+        var ownerShop = await SeedShopAsync(fixture, owner, ShopRole.Owner);
+        await SeedShopAsync(fixture, recipient, ShopRole.Staff);
+        await SeedShopAsync(fixture, stranger, ShopRole.Owner);
+        var shopRoles = await ShopAuthoritiesAsync(fixture);
 
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         using var staging = new MerchantWebBuild(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"));
@@ -53,7 +52,7 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         Assert.Equal((owner, 2, 1), (rows[0].MerchantUserId, rows[0].Role, rows[0].Status));
         Assert.Equal((recipient, 1, 1), (rows[1].MerchantUserId, rows[1].Role, rows[1].Status));
         Assert.Equal(rows[0].AccountId, rows[1].AccountId);
-        Assert.Equal(shopRoles, await ShopAuthoritiesAsync());
+        Assert.Equal(shopRoles, await ShopAuthoritiesAsync(fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM billing_ownership_acceptances"));
         output.WriteLine("PostgreSQL confirmed one Owner, former Owner now Manager, one accepted transfer, and unchanged shop authority rows.");
 
@@ -95,10 +94,10 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         Assert.Equal(404, evidence.RootElement.GetProperty("stranger").GetInt32());
     }
 
-    private async Task<Guid> SeedShopAsync(Guid actor, ShopRole role)
+    private static async Task<Guid> SeedShopAsync(BillingDelegationFixture fixture, Guid actor, ShopRole role)
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+            .UseNpgsql(fixture.MerchantBootstrap.ConnectionString)
             .UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Billing browser shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         db.Shops.Add(shop);
@@ -107,8 +106,8 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         return shop.Id;
     }
 
-    private async Task<string> ShopAuthoritiesAsync() => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    private static async Task<string> ShopAuthoritiesAsync(BillingDelegationFixture fixture) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.MerchantBootstrap, """
         SELECT string_agg(shop_id || ':' || user_id || ':' || role || ':' || status || ':' || authority_version, ',' ORDER BY id)
         FROM public.shop_memberships
         """))!;
@@ -122,7 +121,10 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class OwnershipTransferBrowserFactAttribute : FactAttribute
 {
-    public OwnershipTransferBrowserFactAttribute()
+    public OwnershipTransferBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("OWNERSHIP_TRANSFER_RUN_BROWSER") != "1")
             Skip = "Set OWNERSHIP_TRANSFER_RUN_BROWSER=1 after building the shipping merchant web application.";

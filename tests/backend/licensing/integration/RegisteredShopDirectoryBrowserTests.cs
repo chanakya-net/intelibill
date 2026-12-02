@@ -1,6 +1,5 @@
 using System.Net;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -54,7 +53,10 @@ public sealed class RegisteredShopDirectoryBrowserTests(LicensingPostgreSqlFixtu
 
 internal sealed class RegisteredShopBrowserFactAttribute : FactAttribute
 {
-    public RegisteredShopBrowserFactAttribute()
+    public RegisteredShopBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SHOP_REGISTRATION_EVIDENCE_DIR")))
             Skip = "Set SHOP_REGISTRATION_EVIDENCE_DIR after building both web applications.";

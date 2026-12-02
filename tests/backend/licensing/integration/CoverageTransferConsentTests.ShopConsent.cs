@@ -117,13 +117,13 @@ public sealed partial class CoverageTransferConsentTests
         """;
 
     private static Task RequeueAsync(Scenario s, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
-        s.F.Hosts.Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+        s.F.Hosts.MerchantDb, $"""
             UPDATE public.entitlement_outbox o SET status = 'Pending', attempts = 0, next_attempt_at = '{RequestedAt:O}'::timestamptz
             {OutboxFilter(consent)}
             """);
 
     private static Task HoldAsync(Scenario s, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
-        s.F.Hosts.Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+        s.F.Hosts.MerchantDb, $"""
             UPDATE public.entitlement_outbox o SET next_attempt_at = '{RequestedAt.AddDays(30):O}'::timestamptz
             {OutboxFilter(consent)} AND o.status = 'Pending'
             """);

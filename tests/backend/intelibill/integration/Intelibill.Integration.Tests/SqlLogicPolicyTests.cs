@@ -8,8 +8,13 @@ namespace Intelibill.Integration.Tests;
 /// <c>SchemaPolicy/</c>, so a new one fails the build until someone adds its name there on purpose.
 /// </summary>
 [Collection(IntegrationTestGroup.Name)]
-public sealed class SqlLogicPolicyTests(PostgreSqlTestFixture fixture)
+public sealed class SqlLogicPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
     private const string Rule = "Triggers may only refuse UPDATE, DELETE or TRUNCATE of recorded evidence, and new SQL " +
         "functions may only read (.agents/rules/maintainability.md §4). Put rules, writes, locks and state " +
         "transitions in C#; list a name only if it follows the rule.";
@@ -60,7 +65,7 @@ public sealed class SqlLogicPolicyTests(PostgreSqlTestFixture fixture)
 
     private async Task<HashSet<string>> ReadNamesAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         await using var reader = await command.ExecuteReaderAsync();

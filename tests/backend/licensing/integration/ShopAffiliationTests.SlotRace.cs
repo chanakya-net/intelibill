@@ -23,7 +23,7 @@ public sealed partial class ShopAffiliationTests
         await using var host = await StartAsync(captured.Attach, key, licensingPoolSize: 4);
         using var client = host.Licensing.CreateClient();
         using var payer = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
+        await SignInAsync(host, payer);
         var account = await CreateAccountAsync(payer);
         var now = host.Fixture.Clock.Now;
         var term = await SeedTermAsync(database.Bootstrap(host.Fixture.Owner.Database), account, now.AddDays(-5), now.AddDays(25));
@@ -32,7 +32,7 @@ public sealed partial class ShopAffiliationTests
         var consents = new List<(HttpClient Owner, string Path)>();
         foreach (var owner in new[] { first, second })
         {
-            var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+            var shop = await SignInAsync(host, owner, withShop: true);
             var request = await RequestAsync(payer, account, shop, term);
             captured.Watch(request);
             var path = ConsentPath(account, shop, request);

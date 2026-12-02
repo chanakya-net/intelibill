@@ -70,7 +70,8 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         var binding = await BindShopAsync(shop);
         var verified = _clock.Now;
         var samples = new List<double>();
-        using var listener = ObserveAcknowledgements(samples);
+        var hostMeter = host.Services.GetRequiredService<Meter>();
+        using var listener = ObserveAcknowledgements(hostMeter, samples);
 
         await ScanAsync(host);
         Assert.True(await DeliverOneAsync(host)); // Outage, retaining the signed request for retry.
@@ -94,12 +95,12 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         Assert.Single(samples);
     }
 
-    private static MeterListener ObserveAcknowledgements(List<double> samples)
+    private static MeterListener ObserveAcknowledgements(Meter hostMeter, List<double> samples)
     {
         var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, active) =>
         {
-            if (instrument.Meter.Name == "InteliBill.Application" &&
+            if (ReferenceEquals(instrument.Meter, hostMeter) &&
                 instrument.Name == "intelibill.licensing.entitlement.acknowledgement_lag")
             {
                 Assert.Equal("s", instrument.Unit);
@@ -109,7 +110,10 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         listener.SetMeasurementEventCallback<double>((_, value, tags, _) =>
         {
             Assert.True(tags.IsEmpty);
-            samples.Add(value);
+            lock (samples)
+            {
+                samples.Add(value);
+            }
         });
         listener.Start();
         return listener;

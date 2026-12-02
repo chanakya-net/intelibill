@@ -3,13 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using BC = BCrypt.Net.BCrypt;
 
-namespace Intelibill.Licensing.Integration.Tests;
+namespace Intelibill.Tests.Integration;
 
 /// <summary>
 /// BCrypt at the minimum work factor for test hosts. Same <c>$2a$</c> format and 60-character hashes as
 /// production, so stored rows look alike, but each hash or verify costs about 1 ms instead of about 250 ms.
-/// Fixtures sign in several merchants and admins per test, which made cost-12 hashing a large share of
-/// every test. Production's cost-12 contract stays covered by the shared consumer regression tests.
+/// Production's cost-12 contract stays covered by the shared consumer regression tests.
 /// </summary>
 internal sealed class FastPasswordHashing : IPasswordHashing
 {

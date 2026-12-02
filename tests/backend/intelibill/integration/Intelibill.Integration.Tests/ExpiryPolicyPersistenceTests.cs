@@ -12,10 +12,16 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class ExpiryPolicyPersistenceTests(PostgreSqlTestFixture fixture)
+public sealed class ExpiryPolicyPersistenceTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     private ApplicationDbContext Db(bool runtime = false) => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(runtime ? fixture.RuntimeConnectionString : fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql(runtime ? _database!.RuntimeConnectionString : _database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private static ExpiryPolicyService Service(ApplicationDbContext db) => new(new ExpiryPolicyRepository(db), new ShopRepository(db),
         new ExpiryPolicyFence(db), new UnitOfWork(db), new BusinessClock(TimeProvider.System), ExpirySettingsFixture.Access(db));

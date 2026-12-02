@@ -19,12 +19,12 @@ public sealed class RestrictedRoleRlsTests(PostgreSqlTestFixture fixture) : IAsy
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()
@@ -99,7 +99,8 @@ public sealed class RestrictedRoleRlsTests(PostgreSqlTestFixture fixture) : IAsy
                 services.RemoveAll<ICurrentSessionContext>();
                 services.AddScoped<ICurrentSessionContext>(_ => session);
             },
-            maxPoolSize: 1);
+            maxPoolSize: 1,
+            databaseName: _factory.DatabaseName);
         await factory.InitializeAsync();
 
         // More iterations than the pool holds, so every read after the first is

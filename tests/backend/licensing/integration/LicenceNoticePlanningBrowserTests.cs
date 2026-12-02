@@ -7,7 +7,6 @@ using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
@@ -341,7 +340,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
 
 internal sealed class LicenceNoticePlanningBrowserFactAttribute : FactAttribute
 {
-    public LicenceNoticePlanningBrowserFactAttribute()
+    public LicenceNoticePlanningBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("LICENCE_NOTICE_PLANNING_RUN_BROWSER") != "1")
             Skip = "Set LICENCE_NOTICE_PLANNING_RUN_BROWSER=1 after building both shipping web apps.";

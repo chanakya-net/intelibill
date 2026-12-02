@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.PaymentReviewTests;
 
@@ -138,7 +137,10 @@ public sealed class PaymentReviewBrowserTests(LicensingPostgreSqlFixture databas
 
 internal sealed class PaymentReviewBrowserFactAttribute : FactAttribute
 {
-    public PaymentReviewBrowserFactAttribute()
+    public PaymentReviewBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_REVIEW_RUN_BROWSER") != "1")
             Skip = "Set PAYMENT_REVIEW_RUN_BROWSER=1 after building both shipping apps.";

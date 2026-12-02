@@ -25,7 +25,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -43,7 +42,12 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     private protected readonly ITestOutputHelper _output = output;
     private protected readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     private protected readonly PermitKey _keyA = new("permit-lease-binding-key-a", RSA.Create(2048));
-    private protected string Migrator => fixture.MigratorConnectionString;
+    private protected Func<string>? _migratorConnection;
+    private protected MerchantDatabaseLease? _database;
+    private protected PostgreSqlTestFixture Fixture { get; } = fixture;
+    private protected string Migrator =>
+        _database?.MigratorConnectionString
+        ?? (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private protected static CancellationToken Ct => CancellationToken.None;
 
     public void Dispose() { _keyA.Rsa.Dispose(); GC.SuppressFinalize(this); }
@@ -52,16 +56,15 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
 
     private protected ApiWebApplicationFactory CreateHost(
-        PermitKey? key = null, bool configureSigner = true, Action<IServiceCollection>? configure = null) =>
-        new(fixture, services =>
+        PermitKey? key = null,
+        bool configureSigner = true,
+        Action<IServiceCollection>? configure = null,
+        string? databaseName = null)
+    {
+        var host = new ApiWebApplicationFactory(Fixture, services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(_clock);
-            foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-                (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-                 x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-                 x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-                services.Remove(worker);
 
             var request = services.Last(x => x.ServiceType == typeof(ICurrentSessionContext));
             services.RemoveAll<ICurrentSessionContext>();
@@ -71,7 +74,11 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(
                 new PermitKeyOptions(configureSigner ? key ?? _keyA : null));
             configure?.Invoke(services);
-        }, runtimeIdentityOutsideRequests: true);
+        }, runtimeIdentityOutsideRequests: true, databaseName: databaseName);
+        if (databaseName is null)
+            _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private protected static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

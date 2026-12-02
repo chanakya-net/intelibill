@@ -9,8 +9,13 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class PostgresWriteConflictTests(PostgreSqlTestFixture fixture)
+public sealed class PostgresWriteConflictTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
     [Theory]
     [InlineData(IsolationLevel.ReadCommitted)]
     [InlineData(IsolationLevel.RepeatableRead)]
@@ -100,7 +105,7 @@ public sealed class PostgresWriteConflictTests(PostgreSqlTestFixture fixture)
     }
 
     private ApplicationDbContext CreateContext() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString)
+        .UseNpgsql(_database!.MigratorConnectionString)
         .UseSnakeCaseNamingConvention()
         .Options);
 

@@ -18,9 +18,9 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task RevokedOrChangedMerchantAuthority_EmitsNoAssertion()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
-        var merchantOwner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
+        var merchantOwner = fixture.MerchantBootstrap;
         var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
@@ -56,9 +56,9 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task LostPhoneVerificationBeforeSigning_EmitsNoAssertion()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
-        var owner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
+        var owner = fixture.MerchantBootstrap;
         var counter = new LocalTransport(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var calls = 0;
         await using var merchant = fixture.MerchantApi(handler: () => counter, configure: services =>
@@ -102,8 +102,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task MerchantTokensAndDelegationCredentials_AreNotInterchangeable()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         await using var licensing = fixture.LicensingApi();
         using var lic = licensing.CreateClient();
         await using var merchant = fixture.MerchantApi(handler: () => licensing.Server.CreateHandler());
@@ -126,8 +126,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task BillingOnlyMember_DoesNotRequireShopOwnership()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         fixture.Clock.Now = DateTimeOffset.UtcNow;
         await using var licensing = fixture.LicensingApi();
         using var licensingClient = licensing.CreateClient();
@@ -140,7 +140,7 @@ public sealed partial class BillingDelegationTests
         await fixture.GrantAsync(account, actor);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client, staffEmail));
 
-        var id = await SeedStaffShopAsync(actor);
+        var id = await SeedStaffShopAsync(fixture, actor);
         using var switched = await client.PostAsJsonAsync(new Uri("/api/shops/switch", UriKind.Relative), new { shopId = id });
         Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
         var scope = await switched.Content.ReadFromJsonAsync<JsonElement>();
@@ -152,9 +152,9 @@ public sealed partial class BillingDelegationTests
         Assert.Equal(1L, await ReplayCountAsync(fixture));
     }
 
-    private async Task<Guid> SeedStaffShopAsync(Guid actor)
+    private static async Task<Guid> SeedStaffShopAsync(BillingDelegationFixture fixture, Guid actor)
     {
-        var owner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var owner = fixture.MerchantBootstrap;
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseNpgsql(owner.ConnectionString).UseSnakeCaseNamingConvention().Options;
         await using var db = new ApplicationDbContext(options);

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Intelibill.Shared.Contracts.V1;
-using Microsoft.Extensions.DependencyInjection;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -100,12 +99,23 @@ public sealed partial class CheckoutQuoteTests
             new { operationKey = Guid.NewGuid(), expectedVersion = 2, reason = "Local checkout fixture retirement", confirmed = true },
             await CatalogueAdminFixture.ProofAsync(manager));
         Assert.Equal(HttpStatusCode.OK, retired.StatusCode);
+        if (quote.PlanVersionId == fixture.DefaultPlanVersionId)
+            fixture.DefaultPlanRetired = true;
     }
 
-    internal static Task<ShopTrialFixture> StartCheckoutAsync(LicensingPostgreSqlFixture db, BillingDelegationClock clock, bool browser = false) =>
-        ShopTrialFixture.StartAsync(db, browser: browser, setup: new ShopTrialHostSetup(
-            new Dictionary<string, string?>(), new Dictionary<string, string?>(),
-            services => services.AddKeyedSingleton<TimeProvider>(CheckoutOrdersV1.Policy, clock), _ => { }));
+    internal static Task<ShopTrialFixture> StartCheckoutAsync(
+        LicensingPostgreSqlFixture db,
+        BillingDelegationClock clock,
+        bool browser = false) =>
+        ShopTrialFixture.StartAsync(
+            db,
+            browser: browser,
+            setup: new ShopTrialHostSetup(
+                new Dictionary<string, string?>(),
+                new Dictionary<string, string?>(),
+                ConfigureLicensing: null,
+                ConfigureMerchant: null,
+                CheckoutClock: clock));
 
     internal static async Task<(Merchant Payer, Guid Account, CreateCheckoutQuoteV1 Command)> PrepareAsync(ShopTrialFixture fixture)
     {

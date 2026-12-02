@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 

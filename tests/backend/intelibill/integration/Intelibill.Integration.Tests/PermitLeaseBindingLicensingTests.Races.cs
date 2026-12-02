@@ -118,8 +118,8 @@ public sealed partial class PermitLeaseBindingLicensingTests
         Assert.Equal(("refused", "Licence.TradingRestricted"),
             (record.GetProperty("status").GetString(), record.GetProperty("refusalCode").GetString()));
         Assert.Equal(new Evidence(1, 0, 1), await EvidenceAsync(actor.Shop));
-        _output.WriteLine("Restriction committed mid-stream withheld permit with {0}; evidence={1}",
-            record.GetProperty("refusalCode").GetString(), await EvidenceAsync(actor.Shop));
+        _output.WriteLine(
+            $"Restriction committed mid-stream withheld permit with {record.GetProperty("refusalCode").GetString()}; evidence={await EvidenceAsync(actor.Shop)}");
     }
 
     private sealed class HookedStreamingService(

@@ -18,7 +18,7 @@ public sealed class TransactionPoolerTenantIsolationTests(PostgreSqlTestFixture 
     private TransactionPooler _pooler = null!;
     private ApiWebApplicationFactory _factory = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await SharedPostgres.StartAsync();
         _pooler = await TransactionPooler.StartAsync(
@@ -30,7 +30,7 @@ public sealed class TransactionPoolerTenantIsolationTests(PostgreSqlTestFixture 
         await _factory.InitializeAsync();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         _factory.Dispose();
         await _pooler.DisposeAsync();

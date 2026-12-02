@@ -22,7 +22,7 @@ public sealed partial class ShopAccountClosureTests
         await fixture.DrainAsync(source: true);
         await SeedIntakeReceiptsAsync(fixture, owner, clock.Now);
 
-        await using var context = MerchantDb(fixture.Hosts.Database);
+        await using var context = MerchantDb(fixture.Hosts);
         var original = NewCase(owner, "open");
         var escalated = NewCase(owner, "escalated");
         Assert.False(escalated.Escalate(owner.UserId, clock.Now).IsError);
@@ -87,7 +87,7 @@ public sealed partial class ShopAccountClosureTests
 
     private static async Task SeedIntakeReceiptsAsync(EntitlementDeliveryFixture fixture, Merchant owner, DateTimeOffset now)
     {
-        await using var context = MerchantDb(fixture.Hosts.Database);
+        await using var context = MerchantDb(fixture.Hosts);
         await context.Database.ExecuteSqlAsync($$"""
             INSERT INTO public.operation_receipts
                 (id, shop_id, operation_type, operation_key, request_hash, hash_version, actor_user_id, target_id,

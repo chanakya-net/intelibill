@@ -513,9 +513,7 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             Assert.Equal("LinkExistingSale", resolved.GetProperty("resolution").GetString());
             Assert.Equal(postedOfflineSaleId, resolved.GetProperty("saleId").GetGuid());
             _output.WriteLine(
-                "LicenceHistoryReview link demo: caseId={0} invoice={1} linkedSaleId={2} resolution={3} status={4}",
-                linkedCaseId, detail1.GetProperty("invoiceNumber").GetString(), postedOfflineSaleId,
-                resolved.GetProperty("resolution").GetString(), resolved.GetProperty("status").GetString());
+                $"LicenceHistoryReview link demo: caseId={linkedCaseId} invoice={detail1.GetProperty("invoiceNumber").GetString()} linkedSaleId={postedOfflineSaleId} resolution={resolved.GetProperty("resolution").GetString()} status={resolved.GetProperty("status").GetString()}");
         }
 
         Assert.Equal(factsBefore, await ReadEconomicFactsAsync(actor.Shop));
@@ -587,8 +585,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
     [Fact]
     public async Task License_history_review_enforces_uniqueness_rls_and_append_only_observations()
     {
+        await SharedPostgres.StartAsync();
         var dbName = $"licence_history_review_mig_{Guid.NewGuid():N}";
-        var adminBuilder = new NpgsqlConnectionStringBuilder(Migrator);
+        var adminBuilder = new NpgsqlConnectionStringBuilder(SharedPostgres.Container.GetConnectionString());
         await using (var adminConn = new NpgsqlConnection(adminBuilder.ConnectionString))
         {
             await adminConn.OpenAsync(Ct);
@@ -596,7 +595,7 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await createCmd.ExecuteNonQueryAsync(Ct);
         }
 
-        var disposableBuilder = new NpgsqlConnectionStringBuilder(Migrator) { Database = dbName };
+        var disposableBuilder = new NpgsqlConnectionStringBuilder(adminBuilder.ConnectionString) { Database = dbName };
         var disposableConn = disposableBuilder.ConnectionString;
         try
         {
@@ -686,7 +685,8 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         }
         finally
         {
-            NpgsqlConnection.ClearAllPools();
+            SharedPostgres.ClearPoolFor(disposableConn);
+            SharedPostgres.ClearPoolFor(RestrictedRuntimeRole.ConnectionStringFor(disposableConn));
             await using var dropConn = new NpgsqlConnection(adminBuilder.ConnectionString);
             await dropConn.OpenAsync(Ct);
             await using var killCmd = new NpgsqlCommand(

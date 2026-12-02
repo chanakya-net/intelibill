@@ -1,17 +1,19 @@
+using System.Collections.Concurrent;
+
 namespace Intelibill.Tests.Integration;
 
 /// <summary>
-/// How many test classes run at the same time.
+/// How many integration test slots run at the same time.
 /// </summary>
 /// <remarks>
-/// Every running class keeps an API host and a database busy, so the limit follows
-/// the machine: one class per processor, as many as its memory allows, never more
+/// Every running slot keeps an API host and a database busy, so the limit follows
+/// the machine: one slot per processor, as many as its memory allows, never more
 /// than eight. Past eight a developer machine gains nothing, because the database
-/// container becomes the bottleneck. The memory allowance is what a running class
+/// container becomes the bottleneck. The memory allowance is what a running slot
 /// was measured to cost the test host: about 5 GB when each host compiles its
 /// Wolverine handlers at run time, about 1.5 GB with pre-generated handlers
 /// (<see cref="PregeneratedHandlers"/>). A 4-processor, 16 GB CI runner therefore
-/// runs four classes with pre-generated handlers and three without.
+/// runs four slots with pre-generated handlers and three without.
 /// <c>INTEGRATION_TEST_PARALLELISM</c> overrides the number, and <c>1</c> restores a
 /// strictly serial run.
 /// </remarks>
@@ -33,6 +35,108 @@ internal static class IntegrationParallelism
         var gigabytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024d * 1024 * 1024);
         var perClass = PregeneratedHandlers.Enabled ? GigabytesPerClassPregenerated : GigabytesPerClassCompiling;
         return (int)(gigabytes / perClass);
+    }
+}
+
+/// <summary>
+/// Leases one indexed execution slot (<c>0..Degree-1</c>) for the duration of a test so that
+/// warm API hosts, per-slot PostgreSQL templates, and per-slot scratch databases can be reused
+/// safely across parallel test methods and classes without contention. Nested acquisitions within
+/// the same xUnit test reuse its active slot rather than blocking on a second permit.
+/// </summary>
+internal sealed class IntegrationSlotPool : IDisposable
+{
+    private readonly SemaphoreSlim _gate = new(IntegrationParallelism.Degree, IntegrationParallelism.Degree);
+    private readonly ConcurrentStack<int> _free = new(Enumerable.Range(0, IntegrationParallelism.Degree));
+    private readonly ConcurrentDictionary<string, ActiveSlot> _activeByTest = new(StringComparer.Ordinal);
+
+    public async ValueTask<Lease> AcquireAsync()
+    {
+        var testId = Xunit.TestContext.Current?.Test?.UniqueID;
+        if (testId is not null
+            && _activeByTest.TryGetValue(testId, out var existing)
+            && existing.TryAddRef())
+        {
+            return new Lease(this, existing, isReused: true);
+        }
+
+        await _gate.WaitAsync();
+        if (!_free.TryPop(out var index))
+        {
+            _gate.Release();
+            throw new InvalidOperationException("No free integration execution slot was available.");
+        }
+
+        var active = new ActiveSlot(index, testId);
+        if (testId is not null)
+        {
+            _activeByTest[testId] = active;
+        }
+
+        return new Lease(this, active, isReused: false);
+    }
+
+    public void Dispose() => _gate.Dispose();
+
+    private void Release(ActiveSlot active)
+    {
+        if (!active.ReleaseRef())
+        {
+            return;
+        }
+
+        if (active.TestId is not null)
+        {
+            _activeByTest.TryRemove(new KeyValuePair<string, ActiveSlot>(active.TestId, active));
+        }
+
+        _free.Push(active.Index);
+        _gate.Release();
+    }
+
+    internal sealed class ActiveSlot(int index, string? testId)
+    {
+        private int _refCount = 1;
+
+        public int Index { get; } = index;
+
+        public string? TestId { get; } = testId;
+
+        public bool TryAddRef()
+        {
+            while (true)
+            {
+                var current = Volatile.Read(ref _refCount);
+                if (current <= 0)
+                {
+                    return false;
+                }
+
+                if (Interlocked.CompareExchange(ref _refCount, current + 1, current) == current)
+                {
+                    return true;
+                }
+            }
+        }
+
+        public bool ReleaseRef() => Interlocked.Decrement(ref _refCount) == 0;
+    }
+
+    internal sealed class Lease(IntegrationSlotPool pool, ActiveSlot active, bool isReused) : IDisposable
+    {
+        private int _released;
+
+        public int Index => active.Index;
+
+        public bool IsReused { get; } = isReused;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                pool.Release(active);
+            }
+        }
     }
 }
 

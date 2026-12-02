@@ -45,9 +45,25 @@ public sealed partial class CheckoutQuoteTests(LicensingPostgreSqlFixture databa
         Assert.Equal(0L, await fixture.CountAsync("subscription_coverage_terms"));
     }
 
-    internal static async Task<Guid> PublishPlanAsync(ShopTrialFixture fixture, Guid? planId = null,
-        Guid? source = null, int membersPerShop = 5, long monthlyPricePaise = 12000L)
+    internal static async Task<Guid> PublishPlanAsync(
+        ShopTrialFixture fixture,
+        Guid? planId = null,
+        Guid? source = null,
+        int membersPerShop = 5,
+        long monthlyPricePaise = 12000L)
     {
+        if (planId is null
+            && source is null
+            && membersPerShop == 5
+            && monthlyPricePaise == 12000L
+            && fixture.DefaultPlanVersionId != Guid.Empty
+            && !fixture.DefaultPlanRetired
+            && !fixture.DefaultPlanConsumed)
+        {
+            fixture.DefaultPlanConsumed = true;
+            return fixture.DefaultPlanVersionId;
+        }
+
         var manager = fixture.CatalogueManager!;
         var plan = planId ?? Guid.NewGuid();
         var input = CataloguePublicationTests.PlanFacts(0);

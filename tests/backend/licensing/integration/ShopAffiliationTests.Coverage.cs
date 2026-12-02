@@ -14,9 +14,9 @@ public sealed partial class ShopAffiliationTests
         using var payer = host.Merchant.CreateClient();
         using var otherPayer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        await SignInAsync(host.Merchant, otherPayer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        await SignInAsync(host, otherPayer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var before = await payer.GetStringAsync("/api/shops/me");
         var account = await CreateAccountAsync(payer);
         var otherAccount = await CreateAccountAsync(otherPayer);
@@ -45,8 +45,8 @@ public sealed partial class ShopAffiliationTests
         await using var host = await StartAsync();
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var now = host.Fixture.Clock.Now;
         var first = await SeedTermAsync(database.Bootstrap(host.Fixture.Owner.Database), account, now.AddDays(-5), now.AddDays(25));
@@ -81,7 +81,7 @@ public sealed partial class ShopAffiliationTests
         using var first = host.Merchant.CreateClient();
         using var second = host.Merchant.CreateClient();
         using var third = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
+        await SignInAsync(host, payer);
         var account = await CreateAccountAsync(payer);
         var now = host.Fixture.Clock.Now;
         var term = await SeedTermAsync(database.Bootstrap(host.Fixture.Owner.Database), account,
@@ -91,7 +91,7 @@ public sealed partial class ShopAffiliationTests
         var links = new List<string>();
         foreach (var owner in owners)
         {
-            var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+            var shop = await SignInAsync(host, owner, withShop: true);
             var link = ConsentPath(account, shop, await RequestAsync(payer, account, shop, term));
             await DecideAsync(owner, link, "grant");
             links.Add(link);
@@ -112,8 +112,8 @@ public sealed partial class ShopAffiliationTests
         await using var host = await StartAsync();
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var starts = host.Fixture.Clock.Now;
         var ends = starts.AddMinutes(1);

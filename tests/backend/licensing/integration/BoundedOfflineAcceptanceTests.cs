@@ -6,7 +6,6 @@ using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -252,7 +251,10 @@ public sealed partial class BoundedOfflineAcceptanceTests(LicensingPostgreSqlFix
 
 internal sealed class BoundedOfflineAcceptanceBrowserFactAttribute : FactAttribute
 {
-    public BoundedOfflineAcceptanceBrowserFactAttribute()
+    public BoundedOfflineAcceptanceBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER") != "1")
             Skip = "Set BOUNDED_OFFLINE_ACCEPTANCE_RUN_BROWSER=1 after building the shipping merchant application.";

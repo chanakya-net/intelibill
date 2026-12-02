@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Licensing.Infrastructure.Data;
-using Intelibill.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -20,34 +19,43 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     private const string Password = "integration;fixture=password";
 
     // Testcontainers reaps the shared server when the test process exits.
-    private static readonly PostgreSqlContainer SharedContainer = BuildContainer();
+    private static readonly PostgreSqlContainer SharedContainer = BuildContainer(logDdl: false);
     private static readonly Lazy<Task> StartShared = new(() => StartAsync(SharedContainer));
     private static readonly Lazy<Task> SharedTemplate = new(() => PrepareLicensingTemplateAsync(SharedContainer));
-    // Replaying the merchant migration chain costs seconds; each class clones this database instead.
+    // Replaying the merchant migration chain costs seconds; each execution slot clones this database once.
     private static readonly Lazy<Task> SharedMerchantTemplate = new(() => PrepareMerchantTemplateAsync(SharedContainer));
-    private static readonly ConcurrentQueue<int> FreeSlots = new(Enumerable.Range(0, IntegrationParallelism.Degree));
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> MasterTemplateLocks = new(StringComparer.Ordinal);
 
-    private static PostgreSqlContainer BuildContainer() => new PostgreSqlBuilder("postgres:17-alpine")
-        .WithDatabase("bootstrap")
-        .WithUsername("bootstrap")
-        .WithPassword(Password)
-        .WithEnvironment("POSTGRES_HOST_AUTH_METHOD", "trust")
-        .WithTmpfsMount("/var/lib/postgresql/data")
-        .WithCommand("-c", "log_statement=ddl", "-c", "log_line_prefix=%u@%d ",
-            "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=500")
-        .Build();
+    private static PostgreSqlContainer BuildContainer(bool logDdl)
+    {
+        string[] command = logDdl
+            ?
+            [
+                "-c", "log_statement=ddl", "-c", "log_line_prefix=%u@%d ",
+                "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=500",
+            ]
+            :
+            [
+                "-c", "log_line_prefix=%u@%d ",
+                "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=500",
+            ];
+        return new PostgreSqlBuilder("postgres:17-alpine")
+            .WithDatabase("bootstrap")
+            .WithUsername("bootstrap")
+            .WithPassword(Password)
+            .WithEnvironment("POSTGRES_HOST_AUTH_METHOD", "trust")
+            .WithTmpfsMount("/var/lib/postgresql/data")
+            .WithCommand(command)
+            .Build();
+    }
 
     private readonly PostgreSqlContainer _container;
     private readonly Lazy<Task> _licensingTemplate;
+    private readonly Lazy<Task> _isolatedMerchantPrepared;
     private readonly bool _isolated;
-    private readonly string _databaseSuffix = Guid.NewGuid().ToString("N");
     private readonly ConcurrentDictionary<string, byte> _databases = new(StringComparer.Ordinal);
-    private bool _holdsSlot;
-    private int _slotIndex = -1;
-    private bool _merchantPrepared;
 
     internal bool IsIsolated => _isolated;
-    internal LicensingClassHostPool HostPool { get; } = new();
 
     public LicensingPostgreSqlFixture() : this(isolated: false)
     {
@@ -56,37 +64,24 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     protected LicensingPostgreSqlFixture(bool isolated)
     {
         _isolated = isolated;
-        _container = isolated ? BuildContainer() : SharedContainer;
+        _container = isolated ? BuildContainer(logDdl: true) : SharedContainer;
         _licensingTemplate = isolated ? new(() => PrepareLicensingTemplateAsync(_container)) : SharedTemplate;
+        _isolatedMerchantPrepared = new(() => MigrateMerchantAsync(Bootstrap(MerchantDatabase)));
     }
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
-        if (_isolated)
+        if (!_isolated)
         {
-            await StartAsync(_container);
-        }
-        else
-        {
-            await IntegrationParallelism.Slots.WaitAsync();
-            _holdsSlot = true;
-            FreeSlots.TryDequeue(out _slotIndex);
             await StartShared.Value;
+            return;
         }
 
+        await StartAsync(_container);
         var licensing = DatabaseName(LicensingDatabase);
         var merchant = DatabaseName(MerchantDatabase);
         await CreateEmptyLicensingDatabaseAsync(LicensingDatabase);
-        if (_isolated)
-        {
-            await CreateDatabaseAsync(merchant, "");
-        }
-        else
-        {
-            await SharedMerchantTemplate.Value;
-            await CreateDatabaseAsync(merchant, $"TEMPLATE {MerchantTemplate}");
-            _merchantPrepared = true;
-        }
+        await CreateDatabaseAsync(merchant, "");
         await ExecuteAsync(Bootstrap(), $"""
             REVOKE ALL ON DATABASE "{licensing}", "{merchant}" FROM PUBLIC;
             GRANT CONNECT ON DATABASE "{licensing}" TO licensing_runtime;
@@ -108,9 +103,8 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             """);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        await HostPool.DisposeAsync();
         if (_isolated)
         {
             await _container.DisposeAsync();
@@ -125,6 +119,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             {
                 if (!_databases.TryRemove(name, out _))
                     continue;
+                ClearLicensingPools(name);
                 var identifier = commands.QuoteIdentifier(name);
                 try
                 {
@@ -141,25 +136,37 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
         }
         finally
         {
-            if (_slotIndex >= 0)
-            {
-                FreeSlots.Enqueue(_slotIndex);
-                _slotIndex = -1;
-            }
-            if (_holdsSlot)
-            {
-                _holdsSlot = false;
-                IntegrationParallelism.Slots.Release();
-            }
+            GC.SuppressFinalize(this);
         }
     }
 
-    internal NpgsqlConnectionStringBuilder Bootstrap(string? database = null) =>
-        Bootstrap(_container, DatabaseName(database ?? "bootstrap"));
+    internal ValueTask<LicensingSlotLease> AcquireSlotAsync() =>
+        _isolated ? ValueTask.FromResult(LicensingSlotLease.Isolated) : LicensingSlotPool.Shared.AcquireAsync();
 
-    private string DatabaseName(string name) => !_isolated && name is LicensingDatabase or MerchantDatabase
-        ? $"{name}_{_databaseSuffix}"
-        : name;
+    internal NpgsqlConnectionStringBuilder Bootstrap(string? database = null, LicensingSlotLease? slot = null) =>
+        Bootstrap(_container, DatabaseName(database ?? "bootstrap", slot));
+
+    private string DatabaseName(string name, LicensingSlotLease? slot = null)
+    {
+        if (_isolated)
+            return name;
+        if (name == MerchantDatabase)
+        {
+            if (slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                return nestedMerchant;
+            return slot is { Slot: { } executionSlot }
+                ? executionSlot.MerchantDatabaseName
+                : throw new InvalidOperationException(
+                    "Accessing the merchant database on the shared fixture requires an active LicensingSlotLease.");
+        }
+        if (name == LicensingDatabase)
+        {
+            throw new InvalidOperationException(
+                "The shared fixture does not create a class-wide licensing database; " +
+                "use a per-test database or IsolatedLicensingPostgreSqlFixture.");
+        }
+        return name;
+    }
 
     private static NpgsqlConnectionStringBuilder Bootstrap(PostgreSqlContainer container, string database) =>
         new()
@@ -172,26 +179,34 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             Pooling = false,
         };
 
-    internal NpgsqlConnectionStringBuilder Login(string database, string role) =>
-        new(Bootstrap(database).ConnectionString) { Username = role, Password = Password };
+    internal NpgsqlConnectionStringBuilder Login(string database, string role, LicensingSlotLease? slot = null) =>
+        new(Bootstrap(database, slot).ConnectionString) { Username = role, Password = Password };
 
-    internal async Task CreateMigratedLicensingDatabaseAsync(string name)
+    internal async Task CreateMigratedLicensingDatabaseAsync(string name, LicensingSlotLease? slot = null)
     {
         await _licensingTemplate.Value;
-        var source = await EnsureSlotTemplateAsync(LicensingTemplate);
-        await CloneTemplateDatabaseAsync(name, source);
+        await CloneFromTemplateWithSlotAsync(name, LicensingTemplate, slot);
     }
 
     internal async Task DropDatabaseAsync(string name)
     {
         if (_isolated || !_databases.TryRemove(name, out _))
             return;
-        var pooledConn = LicensingClassHostPool.BuildPooledLicensingConnectionString(Login(name, RuntimeRole), 8);
-        using (var probe = new NpgsqlConnection(pooledConn))
-            NpgsqlConnection.ClearPool(probe);
+        ClearLicensingPools(name);
         using var commands = new NpgsqlCommandBuilder();
         var identifier = commands.QuoteIdentifier(name);
         await ExecuteAsync(Bootstrap(), $"DROP DATABASE IF EXISTS {identifier} WITH (FORCE)");
+    }
+
+    private void ClearLicensingPools(string name)
+    {
+        var runtime = Login(name, RuntimeRole);
+        foreach (var maxPoolSize in LicensingClassHostPool.KnownPoolSizes)
+        {
+            var pooledConn = LicensingClassHostPool.BuildPooledLicensingConnectionString(runtime, maxPoolSize);
+            using var probe = new NpgsqlConnection(pooledConn);
+            NpgsqlConnection.ClearPool(probe);
+        }
     }
 
     internal Task CreateEmptyLicensingDatabaseAsync(string name) =>
@@ -234,15 +249,90 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Brings the class's merchant database to the current schema and runtime grants. Shared fixtures clone an
-    /// already migrated template, so this is a quick no-op check there; isolated servers migrate from scratch.
+    /// Brings the slot's merchant database (or isolated container's merchant database) to the current schema and
+    /// runtime grants. Shared slots lazily clone the migrated template once per slot and reuse it across tests.
     /// </summary>
-    internal async Task PrepareMerchantAsync()
+    internal async Task PrepareMerchantAsync(LicensingSlotLease slot)
     {
-        if (_merchantPrepared)
+        if (_isolated)
+        {
+            await _isolatedMerchantPrepared.Value;
             return;
-        await MigrateMerchantAsync(Bootstrap(MerchantDatabase));
-        _merchantPrepared = true;
+        }
+
+        if (slot.NestedMerchantDatabaseName is { } nestedMerchant)
+        {
+            if (!_databases.ContainsKey(nestedMerchant))
+            {
+                await SharedMerchantTemplate.Value;
+                await CloneFromTemplateWithSlotAsync(nestedMerchant, MerchantTemplate, slot);
+                await ExecuteAsync(Bootstrap(), $"""
+                    REVOKE ALL ON DATABASE "{nestedMerchant}" FROM PUBLIC;
+                    GRANT CONNECT ON DATABASE "{nestedMerchant}" TO merchant_runtime;
+                    """);
+            }
+            return;
+        }
+
+        await slot.RequireSharedSlot().EnsureMerchantDatabaseAsync(CreateSlotMerchantDatabaseAsync);
+        await RetireStaleMerchantQueuesAsync(slot);
+    }
+
+    private Task RetireStaleMerchantQueuesAsync(LicensingSlotLease slot) =>
+        ExecuteAsync(Bootstrap(MerchantDatabase, slot), """
+            BEGIN;
+            TRUNCATE public.rate_limit_buckets;
+            UPDATE public.entitlement_outbox
+            SET status = 'DeadLetter', lease_token = NULL, lease_expires_at = NULL
+            WHERE status IN ('Pending', 'Leased', 'AwaitingAcknowledgement');
+            UPDATE public.shop_registration_outbox
+            SET state = 'NeedsReview', lease = NULL
+            WHERE state = 'Pending';
+            ALTER TABLE public.shop_affiliation_delivery_receipts DISABLE TRIGGER retain_rows;
+            UPDATE public.shop_affiliation_delivery_receipts
+            SET status = 'NeedsReview'
+            WHERE status <> 'NeedsReview';
+            ALTER TABLE public.shop_affiliation_delivery_receipts ENABLE TRIGGER retain_rows;
+            INSERT INTO public.shop_affiliation_delivery_receipts (event_id, shop_id, status)
+            SELECT e.id, e.shop_id, 'NeedsReview'
+            FROM public.shop_affiliation_consent_events e
+            WHERE e.kind = 'Accepted'
+              AND NOT EXISTS (SELECT FROM public.shop_affiliation_delivery_receipts r WHERE r.event_id = e.id)
+            ON CONFLICT DO NOTHING;
+            INSERT INTO public.shop_trial_receipts (event_id, shop_id, status, reason)
+            SELECT c.event_id, c.shop_id, 'NeedsReview', 'fixture-reset'
+            FROM public.shop_trial_consents c
+            WHERE NOT EXISTS (SELECT FROM public.shop_trial_receipts r WHERE r.event_id = c.event_id)
+            ON CONFLICT DO NOTHING;
+            COMMIT;
+            """);
+
+    private static async Task CreateSlotMerchantDatabaseAsync(string slotMerchantName)
+    {
+        await SharedMerchantTemplate.Value;
+        await WithMasterTemplateLockAsync(MerchantTemplate, async () =>
+        {
+            var admin = Bootstrap(SharedContainer, "bootstrap");
+            await ExecuteAsync(admin, $"CREATE DATABASE {slotMerchantName} TEMPLATE {MerchantTemplate}");
+            await ExecuteAsync(admin, $"""
+                REVOKE ALL ON DATABASE "{slotMerchantName}" FROM PUBLIC;
+                GRANT CONNECT ON DATABASE "{slotMerchantName}" TO merchant_runtime;
+                """);
+        });
+    }
+
+    private static async Task WithMasterTemplateLockAsync(string masterTemplate, Func<Task> action)
+    {
+        var gate = MasterTemplateLocks.GetOrAdd(masterTemplate, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     private static async Task MigrateMerchantAsync(NpgsqlConnectionStringBuilder owner)
@@ -265,9 +355,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             """);
     }
 
-    internal async Task SetConnectionsAsync(string database, bool allowed)
+    internal async Task SetConnectionsAsync(string database, bool allowed, LicensingSlotLease? slot = null)
     {
-        database = DatabaseName(database);
+        database = DatabaseName(database, slot);
         Assert.True(_databases.ContainsKey(database),
             "Only databases created by this Testcontainers fixture can be paused.");
         await ExecuteAsync(Bootstrap(), $"""ALTER DATABASE "{database}" ALLOW_CONNECTIONS {allowed}""");
@@ -348,4 +438,7 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
 }
 
 // Cluster-level privilege tests run serially. Migration tests already hold their outer fixture's slot.
-public sealed class IsolatedLicensingPostgreSqlFixture() : LicensingPostgreSqlFixture(isolated: true);
+public sealed class IsolatedLicensingPostgreSqlFixture() : LicensingPostgreSqlFixture(isolated: true)
+{
+    internal Task PrepareMerchantAsync() => PrepareMerchantAsync(LicensingSlotLease.Isolated);
+}

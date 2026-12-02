@@ -1094,9 +1094,11 @@ directory with the live classifications of routes, Wolverine handlers, writers, 
 ### Integration test databases and parallelism
 
 One PostgreSQL container serves the whole run (`SharedPostgres`, durability off, data
-directory in memory). Migrations are applied once, to `integration_template`; every
-test database is a `CREATE DATABASE … TEMPLATE` copy of it, so a test never replays
-migrations. The copy carries the runtime role's privileges.
+directory in memory). Migrations are applied once, to `integration_template`, and copied once per
+execution slot (`integration_template_s{slot}`); every test database is a `CREATE DATABASE … TEMPLATE`
+copy from its leased slot's template, so a test never replays migrations and concurrent clones avoid
+template-lock contention. Each copy carries the runtime role's privileges, and drops clear only that
+database's Npgsql pools.
 
 API hosts under test raise the database wait budgets (`TestDatabaseBudgets` in
 `tests/backend/shared/IntegrationTestRuntime.cs`): `DatabaseLocks:Brief`/`Standard` become 20 s / 25 s
@@ -1105,17 +1107,18 @@ queue several requests behind a held lock; on a loaded runner the next request c
 than 3 s to arrive, the first waiter gave up, and the test saw an outage instead of contention.
 Contexts a test builds itself keep the production defaults.
 
-`[Collection("Integration Tests")]` means one collection per class
-(`IntegrationCollectionFactory`): each class gets its own `PostgreSqlTestFixture`, hence its
-own database, and classes run side by side. `IntegrationParallelism` decides how many at once:
+Tests run on **xUnit v3 (`4.0.3`) + Microsoft Testing Platform v2 (MTP v2)** with `"parallelMode": "all"`
+in `xunit.runner.json`, so tests run in parallel both across classes and within the same class.
+`IntegrationParallelism` / `IntegrationSlotPool` decides how many test slots run at once:
 one per processor, as many as memory allows, at most eight (`INTEGRATION_TEST_PARALLELISM`
-overrides it; `1` is strictly serial).
-Tests inside a class still run one at a time, and `ApiWebApplicationFactory.InitializeAsync`
-replaces the class's database with a fresh copy before each of them.
+overrides it; `1` is strictly serial). Each slot owns a warm pooled plain `ApiWebApplicationFactory`
+backed by `SwappableMerchantDatabase` (restoring `TillSessionOptions` / `SaleCancellationOptions` on
+release, disabling idle periodic DB-polling workers, using cost-4 `FastPasswordHashing`, Server GC,
+and infinite `HttpClient` handler lifetimes). Custom-DI hosts run unpooled against their own leased
+per-test database, and `TestHostModuleInitializer` sets `OTEL_SDK_DISABLED=true` and
+`DOTNET_ENVIRONMENT=Development` before host startup.
 
-Every test starts its own API host. A plain `dotnet test` lets each host compile its Wolverine
-handlers at run time using `WolverineFx.RuntimeCompilation`. The host allows scoped service resolution for internal validators and repositories.
-`scripts/dev/test-integration.sh` and CI instead run `codegen write`,
+`scripts/dev/test-integration.sh` and CI run `codegen write`,
 build, and set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1`, so hosts load the pre-built handler
 classes in `Static` mode, as the deployed image does: roughly half the time and a quarter of
 the memory. The switch is only ever set right after the handlers are put in place, and the
@@ -1127,16 +1130,18 @@ file, and reuses it while that hash is unchanged; `INTEGRATION_CODEGEN_CACHE=0` 
 
 Rules for a new test class:
 
-- Reach the database only through `fixture.MigratorConnectionString` /
-  `fixture.RuntimeConnectionString` or the factory's equivalents. Never the container's
-  default database.
+- Reach the database only through the test's own `ApiWebApplicationFactory` (`MigratorConnectionString` /
+  `RuntimeConnectionString`) or `await fixture.AcquireDatabaseAsync()`. Never the container's
+  default database or a shared class-level database.
+- Secondary replica hosts in one test bind explicitly to the primary host's `DatabaseName` without
+  claiming a second slot.
 - Cluster-wide objects (extra databases, roles) need a unique name per test.
 - A query over `pg_stat_activity` must filter on `datname = current_database()` or a known
-  pid; other classes hold locks at the same time.
+  pid; other tests hold locks at the same time.
 - A class that observes process-wide state (Serilog's static `Log.Logger`, which every
   started host replaces), or whose assertions are short wall-clock windows (the realtime
   delivery tests wait two seconds for a notification), goes in
-  `[Collection(SerialIntegrationTestGroup.Name)]`, which runs alone after the parallel classes.
+  `[Collection(SerialIntegrationTestGroup.Name)]`, which runs alone (`DisableParallelization = true`).
 - The test host starts with 64 thread-pool threads (`ThreadPoolMinThreads`): with one per
   processor, a 4-processor runner queued continuations behind blocked threads for seconds.
 

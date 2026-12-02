@@ -22,8 +22,8 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         var staff = await SignInAsync(fixture.Hosts, ShopRole.Staff, owner.ShopId);
         var stock = await IntakeAsync(owner);
         var saleKey = Guid.NewGuid();
-        var firstSale = await SellAsync(owner, stock, saleKey);
-        await AssertStockAsync(owner, stock, 1);
+        var firstSale = await SellAsync(fixture, owner, stock, saleKey);
+        await AssertStockAsync(fixture, owner, stock, 1);
 
         var account = await LinkAsync(fixture, owner);
         await ConfirmAsync(fixture);
@@ -35,21 +35,21 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
 
         var snapshot = await fixture.LatestSnapshotAsync(owner.ShopId);
         await AssertSynchronizationAsync(fixture, owner, snapshot, "Pending", "Queued", affiliation);
-        var (oldHead, _) = await HeadsAsync(owner.ShopId, account);
+        var (oldHead, _) = await HeadsAsync(fixture, owner.ShopId, account);
         Assert.Equal(affiliation.Shop!.Revision, oldHead.Revision);
-        await SellAsync(owner, stock, Guid.NewGuid());
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
 
         await fixture.DrainAsync(source: true);
         await AssertSynchronizationAsync(fixture, owner, snapshot, "Pending", "AwaitingAcknowledgement", affiliation);
-        await AssertHeadsAsync(snapshot);
+        await AssertHeadsAsync(fixture, snapshot);
         Assert.Equal(2L, await EvidenceCountAsync(fixture, owner.ShopId));
-        await SellAsync(owner, stock, Guid.NewGuid());
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
 
         await fixture.DrainAsync(source: false);
         await AssertSynchronizationAsync(fixture, owner, snapshot, "Applied", "Acknowledged", snapshot);
-        await SellAsync(owner, stock, Guid.NewGuid());
-        Assert.Equal(firstSale, await SellAsync(owner, stock, saleKey));
-        await AssertStockAsync(owner, stock, 4);
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
+        Assert.Equal(firstSale, await SellAsync(fixture, owner, stock, saleKey));
+        await AssertStockAsync(fixture, owner, stock, 4);
         await AssertStaffDeniedAsync(staff);
         Assert.Equal(facts, await TrialFactsAsync(fixture, owner.ShopId));
     }
@@ -73,7 +73,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         var stock = await IntakeAsync(owner);
         await RecoverOlderDeliveryAsync(fixture, owner, older, active);
         await AssertSynchronizationAsync(fixture, owner, active, "Pending", "AwaitingAcknowledgement", null);
-        await SellAsync(owner, stock, Guid.NewGuid());
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
         await fixture.DrainAsync(source: false);
         await AssertSynchronizationAsync(fixture, owner, active, "Applied", "Acknowledged", active);
         await AssertConfirmedAsync(fixture, older.EventId);
@@ -90,13 +90,13 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         var unrelated = await fixture.LatestSnapshotAsync(witness.ShopId);
         await ConfirmAsync(fixture);
         var witnessStock = await IntakeAsync(witness);
-        await SellAsync(witness, witnessStock, Guid.NewGuid());
+        await SellAsync(fixture, witness, witnessStock, Guid.NewGuid());
 
         await AssertStaleThenRefreshAsync(fixture, owner, stock, active, trial.EndsAt);
         Assert.Equal(facts, await TrialFactsAsync(fixture, owner.ShopId));
-        await AssertStockAsync(witness, witnessStock, 1);
+        await AssertStockAsync(fixture, witness, witnessStock, 1);
         Assert.Equal(unrelated, await fixture.LatestSnapshotAsync(witness.ShopId));
-        await AssertHeadsAsync(unrelated);
+        await AssertHeadsAsync(fixture, unrelated);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
 
         fixture.Hosts.StatusClock.Now = trial.EndsAt.AddMicroseconds(1);
         Assert.Equal(original, await SendReceiptAsync(fixture, active));
-        var (head, restriction) = await AssertHeadsAsync(expired);
+        var (head, restriction) = await AssertHeadsAsync(fixture, expired);
         Assert.Equal(LicenseProjectionDecision.Expired, Evaluate(head, restriction, fixture.Hosts.StatusClock.Now));
         await AssertTrialStatusAsync(owner, trial.EndsAt, "Expired");
         Assert.Equal(trial, await ShopTrialTests.StartAndWaitAsync(owner, operation));
@@ -133,11 +133,11 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         Assert.Equal(facts, await TrialFactsAsync(fixture, owner.ShopId));
 
         var stock = await IntakeAsync(owner);
-        await SellAsync(owner, stock, Guid.NewGuid());
-        await AssertStockAsync(owner, stock, 1);
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
+        await AssertStockAsync(fixture, owner, stock, 1);
     }
 
-    private async Task RecoverOlderDeliveryAsync(EntitlementDeliveryFixture fixture, Merchant owner, EntitlementSnapshotV1 older,
+    private static async Task RecoverOlderDeliveryAsync(EntitlementDeliveryFixture fixture, Merchant owner, EntitlementSnapshotV1 older,
         EntitlementSnapshotV1 active)
     {
         await DiscardSnapshotResponseAsync(fixture, older, owner.ShopId);
@@ -146,7 +146,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         var retained = await ReadRetainedReceiptAsync(fixture, older.EventId);
         Assert.Equal("Superseded", retained.Disposition);
         Assert.Equal("Pending", await MerchantOutboxAsync(fixture, older.EventId));
-        await AssertHeadsAsync(active);
+        await AssertHeadsAsync(fixture, active);
 
         fixture.Transport.LeaseClock.Now += TimeSpan.FromSeconds(5);
         await fixture.DrainAsync(source: true);
@@ -155,7 +155,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         Assert.Equal(active.Shop!.Revision, receipt.AppliedShopRevision);
         Assert.Equal(active.Account!.Revision, receipt.AppliedAccountRevision);
         Assert.Equal(times, await EvidenceTimesAsync(fixture, older.EventId));
-        await AssertHeadsAsync(active);
+        await AssertHeadsAsync(fixture, active);
     }
 
     private static async Task<EntitlementAcknowledgementV1> ReadRetainedReceiptAsync(EntitlementDeliveryFixture fixture, Guid eventId)
@@ -175,10 +175,10 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
             """));
     }
 
-    private async Task AssertStaleThenRefreshAsync(EntitlementDeliveryFixture fixture, Merchant owner, AddInventoryResultDto stock,
+    private static async Task AssertStaleThenRefreshAsync(EntitlementDeliveryFixture fixture, Merchant owner, AddInventoryResultDto stock,
         EntitlementSnapshotV1 active, DateTimeOffset end)
     {
-        var (shop, account) = await AssertHeadsAsync(active);
+        var (shop, account) = await AssertHeadsAsync(fixture, active);
         var earliest = shop.UpstreamVerifiedAt < account.UpstreamVerifiedAt ? shop.UpstreamVerifiedAt : account.UpstreamVerifiedAt;
         var boundary = earliest + EntitlementSnapshotsV1.Freshness;
         Assert.Equal(LicenseProjectionDecision.VerifiedPermission, Evaluate(shop, account, boundary.AddMicroseconds(-1)));
@@ -187,8 +187,8 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         Assert.Equal(LicenseProjectionDecision.Stale, Evaluate(shop, account, fixture.Hosts.StatusClock.Now));
         await AssertTrialStatusAsync(owner, end, "Active");
         await AssertSynchronizationAsync(fixture, owner, active, "Applied", "Acknowledged", active);
-        await SellAsync(owner, stock, Guid.NewGuid());
-        await AssertStockAsync(owner, stock, 2);
+        await SellAsync(fixture, owner, stock, Guid.NewGuid());
+        await AssertStockAsync(fixture, owner, stock, 2);
 
         await fixture.ScanAsync(source: true);
         var refreshed = await fixture.LatestSnapshotAsync(owner.ShopId);
@@ -196,7 +196,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         Assert.True(refreshed.Account!.Revision > active.Account!.Revision);
         await AssertSynchronizationAsync(fixture, owner, refreshed, "Pending", "Queued", active);
         await ConfirmAsync(fixture);
-        var (newShop, newAccount) = await AssertHeadsAsync(refreshed);
+        var (newShop, newAccount) = await AssertHeadsAsync(fixture, refreshed);
         Assert.Equal(end, newShop.AccessEndsAt);
         Assert.Equal(LicenseProjectionDecision.VerifiedPermission, Evaluate(newShop, newAccount, fixture.Hosts.StatusClock.Now));
         await AssertSynchronizationAsync(fixture, owner, refreshed, "Applied", "Acknowledged", refreshed);
@@ -237,16 +237,21 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         await fixture.DrainAsync(source: false);
     }
 
-    private async Task<(ShopLicenseState, AccountLicenseRestriction)> HeadsAsync(Guid shop, Guid account)
+    private static async Task<(ShopLicenseState, AccountLicenseRestriction)> HeadsAsync(
+        EntitlementDeliveryFixture fixture,
+        Guid shop,
+        Guid account)
     {
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(fixture.Hosts);
         return (await db.Set<ShopLicenseState>().SingleAsync(row => row.ShopId == shop),
             await db.Set<AccountLicenseRestriction>().SingleAsync(row => row.AccountId == account));
     }
 
-    private async Task<(ShopLicenseState, AccountLicenseRestriction)> AssertHeadsAsync(EntitlementSnapshotV1 expected)
+    private static async Task<(ShopLicenseState, AccountLicenseRestriction)> AssertHeadsAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementSnapshotV1 expected)
     {
-        var (shop, account) = await HeadsAsync(expected.ShopId, expected.AccountId);
+        var (shop, account) = await HeadsAsync(fixture, expected.ShopId, expected.AccountId);
         Assert.Null(shop.EnforcementActivatedAt);
         Assert.Equal(expected.Shop!.Revision, shop.Revision);
         Assert.Equal(expected.Account!.Revision, account.Revision);
@@ -315,7 +320,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         return (await response.Content.ReadFromJsonAsync<AddInventoryResultDto>())!;
     }
 
-    private async Task<Guid> SellAsync(Merchant owner, AddInventoryResultDto stock, Guid key)
+    private static async Task<Guid> SellAsync(EntitlementDeliveryFixture fixture, Merchant owner, AddInventoryResultDto stock, Guid key)
     {
         using var response = await owner.Client.PostAsJsonAsync("/api/sales", new
         {
@@ -329,7 +334,7 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         });
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         var saleId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("saleId").GetGuid();
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(fixture.Hosts);
         var sale = await db.Sales.SingleAsync(row => row.Id == saleId && row.ShopId == owner.ShopId);
         Assert.Equal(12m, sale.PaidAmount);
         Assert.Equal(12m, sale.TotalAmount);
@@ -347,9 +352,9 @@ public sealed class CommerceContinuityTests(LicensingPostgreSqlFixture database)
         return saleId;
     }
 
-    private async Task AssertStockAsync(Merchant owner, AddInventoryResultDto stock, int sales)
+    private static async Task AssertStockAsync(EntitlementDeliveryFixture fixture, Merchant owner, AddInventoryResultDto stock, int sales)
     {
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(fixture.Hosts);
         Assert.Equal(sales, await db.Sales.CountAsync(row => row.ShopId == owner.ShopId));
         Assert.Equal(sales, await db.StockTransactions.CountAsync(row => row.InventoryBatchId == stock.InventoryBatchId &&
             row.TransactionType == StockTransactionType.Out));

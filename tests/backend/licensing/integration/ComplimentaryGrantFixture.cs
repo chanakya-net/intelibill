@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -23,16 +22,21 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
     internal BillingDelegationClock Lifecycle { get; } = lifecycle;
     internal NpgsqlConnectionStringBuilder Owner => Provider.Superuser;
 
-    internal static async Task<ComplimentaryGrantFixture> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset? at = null,
-        IReadOnlyDictionary<string, string?>? overrides = null, bool publishEntitlements = true)
+    internal static async Task<ComplimentaryGrantFixture> StartAsync(
+        LicensingPostgreSqlFixture database,
+        DateTimeOffset? at = null,
+        IReadOnlyDictionary<string, string?>? overrides = null,
+        bool publishEntitlements = true,
+        LicensingSlotLease? slot = null)
     {
         var lifecycle = new BillingDelegationClock { Now = at ?? Now };
-        var provider = await CatalogueAdminFixture.StartAsync(database, overrides,
-            services =>
-            {
-                services.AddKeyedSingleton<TimeProvider>(AccessStatusFixture.StatusClockKey, lifecycle);
-                if (!publishEntitlements) services.AddPreEntitlementPublisher();
-            });
+        var provider = await CatalogueAdminFixture.StartAsync(
+            database,
+            overrides,
+            configure: null,
+            slot: slot,
+            statusClock: lifecycle,
+            publishEntitlements: publishEntitlements);
         return new(provider, lifecycle);
     }
 

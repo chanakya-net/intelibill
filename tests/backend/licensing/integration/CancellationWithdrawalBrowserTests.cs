@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Intelibill.Domain.Enums;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.ScheduledCancellationFixture;
 
@@ -91,7 +90,10 @@ public sealed class CancellationWithdrawalBrowserTests(LicensingPostgreSqlFixtur
 
 internal sealed class CancellationWithdrawalBrowserFactAttribute : FactAttribute
 {
-    public CancellationWithdrawalBrowserFactAttribute()
+    public CancellationWithdrawalBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CANCELLATION_WITHDRAWAL_RUN_BROWSER") != "1")
             Skip = "Set CANCELLATION_WITHDRAWAL_RUN_BROWSER=1 after building both applications.";

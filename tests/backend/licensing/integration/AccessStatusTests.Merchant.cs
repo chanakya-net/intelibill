@@ -121,7 +121,7 @@ public sealed partial class AccessStatusTests
         transport.Path = SubscriptionStatusV1.ShopPath(owner.ShopId);
         transport.AfterSuccess = async () =>
         {
-            await using var db = MerchantDb(database);
+            await using var db = MerchantDb(host);
             var membership = await db.ShopMemberships.SingleAsync(row => row.ShopId == owner.ShopId && row.UserId == staff.UserId);
             membership.ChangeAuthority(ShopRole.Staff, MembershipStatus.Suspended);
             await db.SaveChangesAsync();

@@ -114,9 +114,12 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var start = At("2027-01-20T11:20:00Z");
         var end = At("2027-01-20T12:20:00Z");
 
+        await using var lease = await Fixture.AcquireDatabaseAsync();
+        _database = lease;
+
         Actor actor;
         JsonNode signedSale;
-        using (var hostA = CreateHost(key: _keyA))
+        using (var hostA = CreateHost(key: _keyA, databaseName: lease.DatabaseName))
         {
             await hostA.InitializeAsync();
             using var ownerA = CreateClient(hostA);
@@ -125,7 +128,7 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         }
 
         using var rsaB = RSA.Create(2048);
-        using var hostB = CreateHost(key: new PermitKey("legacy-queue-recovery-key-b", rsaB));
+        using var hostB = CreateHost(key: new PermitKey("legacy-queue-recovery-key-b", rsaB), databaseName: lease.DatabaseName);
         using var ownerB = await CreateSecondSessionClientAsync(hostB, actor, start.AddDays(400));
 
         _clock.Now = end.AddMinutes(5);

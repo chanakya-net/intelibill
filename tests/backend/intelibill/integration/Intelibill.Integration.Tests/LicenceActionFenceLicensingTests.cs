@@ -72,7 +72,7 @@ public sealed partial class LicenceActionFenceLicensingTests
     [Fact]
     public void Matrix_covers_every_action_and_requires_both_projection_scopes_for_trading()
     {
-        Assert.Equal(Enum.GetValues<LicenceAction>(), Matrix.Select(row => (LicenceAction)row[0]).Order());
+        Assert.Equal(Enum.GetValues<LicenceAction>(), Matrix.Select(row => row.Data.Item1).Order());
         var policy = new LicenceActionPolicy();
         var early = Deadline.AddMinutes(-1);
         var active = ShopState("Active", "Paid");
@@ -108,10 +108,15 @@ public sealed partial class LicenceActionFenceLicensingTests
     }
 
     [Collection("Integration Tests")]
-    public sealed partial class PostgreSql(PostgreSqlTestFixture fixture)
+    public sealed partial class PostgreSql(PostgreSqlTestFixture fixture) : IAsyncLifetime
     {
         private readonly TestClock _clock = new(Deadline.AddMinutes(-1));
+        private MerchantDatabaseLease? _database;
         private static CancellationToken Ct => CancellationToken.None;
+
+        public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+        public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
 
         [Fact]
         public async Task Fence_requires_a_read_committed_source_transaction()
@@ -338,7 +343,7 @@ public sealed partial class LicenceActionFenceLicensingTests
             return binding;
         }
 
-        private string MigratorConnection => fixture.MigratorConnectionString;
+        private string MigratorConnection => _database!.MigratorConnectionString;
 
         private ApplicationDbContext CreateDb(bool owner = false) =>
             Open(owner ? MigratorConnection : RestrictedRuntimeRole.ConnectionStringFor(MigratorConnection));

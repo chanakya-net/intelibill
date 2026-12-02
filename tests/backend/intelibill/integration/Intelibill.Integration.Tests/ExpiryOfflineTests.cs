@@ -16,9 +16,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class ExpiryOfflineTests(PostgreSqlTestFixture fixture)
+public sealed class ExpiryOfflineTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
-    private ApplicationDbContext Db(bool runtime = false) => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(runtime ? fixture.RuntimeConnectionString : fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    private ApplicationDbContext Db(bool runtime = false) => new(new DbContextOptionsBuilder<ApplicationDbContext>()
+        .UseNpgsql(runtime ? _database!.RuntimeConnectionString : _database!.MigratorConnectionString)
+        .UseSnakeCaseNamingConvention().Options);
     private static readonly DateTimeOffset Captured = new(2026, 10, 20, 8, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Issued = Captured.AddHours(1);
     private static readonly DateOnly IssueDate = new(2026, 10, 20);

@@ -18,7 +18,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
     [InlineData("disable", 1)]
     public async Task Discount_notification_observes_committed_rules(string operation, int notifications)
     {
-        var witness = new DiscountNotificationWitness(Migrator);
+        var witness = new DiscountNotificationWitness(() => Migrator);
         var commit = new DiscountCommitProbe(witness);
         using var host = CreateDiscountHost(witness, commit);
         await host.InitializeAsync();
@@ -53,7 +53,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
     [Fact]
     public async Task Discount_denied_at_trading_deadline_sends_no_notification()
     {
-        var witness = new DiscountNotificationWitness(Migrator);
+        var witness = new DiscountNotificationWitness(() => Migrator);
         using var host = CreateDiscountHost(witness);
         await host.InitializeAsync();
         using var client = CreateClient(host);
@@ -72,7 +72,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
     [Fact]
     public async Task Discount_rolled_back_before_commit_sends_no_notification()
     {
-        var witness = new DiscountNotificationWitness(Migrator);
+        var witness = new DiscountNotificationWitness(() => Migrator);
         var commit = new DiscountCommitProbe(witness);
         using var host = CreateDiscountHost(witness, commit);
         await host.InitializeAsync();
@@ -136,7 +136,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         }
     }
 
-    private sealed class DiscountNotificationWitness(string connection) : IShopUpdatesNotifier
+    private sealed class DiscountNotificationWitness(Func<string> connection) : IShopUpdatesNotifier
     {
         private readonly Channel<DiscountNotice> _notices = Channel.CreateUnbounded<DiscountNotice>();
 
@@ -146,7 +146,7 @@ public sealed partial class EnforcementAcceptanceLicensingTests
             if (eventType != "DiscountRuleChanged")
                 return;
 
-            await using var db = Open(connection);
+            await using var db = Open(connection());
             await db.Database.OpenConnectionAsync(cancellationToken);
             var rows = await db.DiscountRules.Where(x => x.ShopId == shopId && changedIds.Contains(x.Id))
                 .Select(x => new DiscountFact(x.Id, x.IsActive, x.ReplacesRuleId, x.ReplacedByRuleId))

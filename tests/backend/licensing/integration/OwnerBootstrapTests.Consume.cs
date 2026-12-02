@@ -14,18 +14,18 @@ public sealed partial class OwnerBootstrapTests
     private const string Origin = "https://localhost";
     private const string BootstrapPath = "/api/admin/auth/bootstrap";
     private const string Email = "fixture.owner@example.test";
-    private static readonly TestClock Clock = new();
     private static string NewPassword() => "Fixture-" + Guid.NewGuid().ToString("N");
 
     [Fact]
     public async Task ConcurrentBootstrap_CreatesExactlyOneInitialOwner()
     {
         var runtime = await NewFixtureAsync();
-        await using var firstHost = new LicensingApiFactory(runtime, clock: Clock);
-        await using var secondHost = new LicensingApiFactory(runtime, clock: Clock);
+        var clock = new TestClock();
+        await using var firstHost = new LicensingApiFactory(runtime, clock: clock);
+        await using var secondHost = new LicensingApiFactory(runtime, clock: clock);
         using var first = Client(firstHost);
         using var second = Client(secondHost);
-        var proof = await PrepareAsync(runtime);
+        var proof = await PrepareAsync(runtime, clock);
         var firstCsrf = await ReadCsrfAsync(first);
         var secondCsrf = await ReadCsrfAsync(second);
         var password = NewPassword();
@@ -38,7 +38,7 @@ public sealed partial class OwnerBootstrapTests
             await AssertOwnerFactsAsync(runtime, proof, 1);
             using var replay = await SubmitAsync(first, firstCsrf, proof, password);
             Assert.Equal(HttpStatusCode.Conflict, replay.StatusCode);
-            Assert.True((await PrepareResultAsync(runtime)).IsError);
+            Assert.True((await PrepareResultAsync(runtime, clock)).IsError);
         }
         finally
         {
@@ -95,7 +95,7 @@ public sealed partial class OwnerBootstrapTests
     {
         var settings = new NpgsqlConnectionStringBuilder(runtime.ConnectionString)
             { Username = LicensingPostgreSqlFixture.MigratorRole };
-        await using var preparer = new LicensingApiFactory(settings, clock: clock ?? Clock);
+        await using var preparer = new LicensingApiFactory(settings, clock: clock ?? new TestClock());
         await using var scope = preparer.Services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
             .PrepareAsync(Email, "OwnerBootstrap-fixture-attestation", Origin, false, CancellationToken.None);

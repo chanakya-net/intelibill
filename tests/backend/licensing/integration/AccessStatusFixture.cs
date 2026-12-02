@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -21,46 +22,131 @@ internal static class AccessStatusFixture
 {
     internal const string StatusClockKey = "subscription-status";
 
-    internal sealed record Hosts(BillingDelegationFixture Fixture, LicensingApiFactory Licensing, MerchantStartupProbeFactory Merchant,
-        BillingDelegationClock StatusClock, LicensingPostgreSqlFixture Database,
-        bool OwnsLicensing = true, bool OwnsMerchant = true, Func<ValueTask>? OnDispose = null) : IAsyncDisposable
+    internal sealed record Hosts(
+        BillingDelegationFixture Fixture,
+        LicensingApiFactory Licensing,
+        MerchantStartupProbeFactory Merchant,
+        BillingDelegationClock StatusClock,
+        LicensingPostgreSqlFixture Database,
+        LicensingSlotLease? Slot = null,
+        bool OwnsSlot = false,
+        bool OwnsLicensing = true,
+        bool OwnsMerchant = true,
+        Func<ValueTask>? OnDispose = null) : IAsyncDisposable
     {
         internal NpgsqlConnectionStringBuilder LicensingOwner => Database.Bootstrap(Fixture.Owner.Database);
 
+        internal NpgsqlConnectionStringBuilder MerchantDb => Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, Slot);
+
         public async ValueTask DisposeAsync()
         {
-            if (OnDispose is not null)
-                await OnDispose();
-            if (OwnsMerchant)
-                await Merchant.DisposeAsync();
-            if (OwnsLicensing)
-                await Licensing.DisposeAsync();
-            Fixture.Dispose();
+            try
+            {
+                if (OnDispose is not null)
+                    await OnDispose();
+                if (OwnsMerchant)
+                    await Merchant.DisposeAsync();
+                if (OwnsLicensing)
+                    await Licensing.DisposeAsync();
+                await Fixture.DisposeAsync();
+                if (OwnsSlot && Slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                    await Database.DropDatabaseAsync(nestedMerchant);
+            }
+            finally
+            {
+                if (OwnsSlot)
+                    Slot?.Dispose();
+            }
         }
     }
 
     internal sealed record Merchant(Guid UserId, Guid ShopId, HttpClient Client, string Email)
     {
         public BillingDelegationClock? DelegationClock { get; init; }
+        public IServiceProvider? Services { get; init; }
     }
 
-    internal static async Task<Hosts> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset evaluatedAt,
-        Func<HttpMessageHandler, HttpMessageHandler>? transport = null, int licensingPoolSize = 1)
+    internal static async Task<Hosts> StartAsync(
+        LicensingPostgreSqlFixture database,
+        DateTimeOffset evaluatedAt,
+        Func<HttpMessageHandler, HttpMessageHandler>? transport = null,
+        int licensingPoolSize = 1,
+        LicensingSlotLease? slot = null)
     {
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
-            "TRUNCATE public.rate_limit_buckets");
-        var fixture = await BillingDelegationFixture.CreateAsync(database);
-        fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
-        var statusClock = new BillingDelegationClock { Now = evaluatedAt };
-        var settings = fixture.LicensingSettings();
-        settings["LicensingDatabase:MaxPoolSize"] = licensingPoolSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var licensing = BillingAccountsFixture.LicensingApi(fixture, configure: services =>
-            services.AddKeyedSingleton<TimeProvider>(StatusClockKey, statusClock), settings: settings);
-        var merchant = fixture.MerchantApi(
-            handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
-            configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
-        return new Hosts(fixture, licensing, merchant, statusClock, database);
+        var ownsSlot = slot is null;
+        var leasedSlot = slot ?? await database.AcquireSlotAsync();
+        BillingDelegationFixture? fixture = null;
+        try
+        {
+            await database.PrepareMerchantAsync(leasedSlot);
+            await LicensingPostgreSqlFixture.ExecuteAsync(
+                database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
+                "TRUNCATE public.rate_limit_buckets");
+            fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+            fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+            var statusClock = new BillingDelegationClock { Now = evaluatedAt };
+            var settings = fixture.LicensingSettings();
+            settings["LicensingDatabase:MaxPoolSize"] = licensingPoolSize.ToString(CultureInfo.InvariantCulture);
+
+            if (leasedSlot.CanUseHostPool)
+            {
+                settings.TryAdd("Payments:ReconcileInBackground", "false");
+                var hostPool = leasedSlot.HostPool;
+                var pooledLicensing = hostPool.AcquireLicensingHost(
+                    fixture.Runtime,
+                    settings,
+                    fixture.Clock,
+                    statusClock,
+                    checkoutClock: null,
+                    useDelivery: false,
+                    publishEntitlements: true,
+                    transport: null,
+                    traffic: null);
+                var delegationHandler = transport?.Invoke(pooledLicensing.Api.Server.CreateHandler())
+                    ?? pooledLicensing.Api.Server.CreateHandler();
+                var pooledMerchant = hostPool.AcquireMerchantHost(
+                    fixture,
+                    new Dictionary<string, string?>(),
+                    fixture.Clock,
+                    statusClock,
+                    delegationHandler,
+                    useDelivery: false,
+                    transport: null,
+                    traffic: null);
+                return new Hosts(
+                    fixture,
+                    pooledLicensing.Api,
+                    pooledMerchant.Api,
+                    statusClock,
+                    database,
+                    Slot: leasedSlot,
+                    OwnsSlot: ownsSlot,
+                    OwnsLicensing: false,
+                    OwnsMerchant: false,
+                    OnDispose: async () =>
+                    {
+                        LicensingClassHostPool.ReleaseMerchantHost(pooledMerchant);
+                        await hostPool.ReleaseLicensingHostAsync(pooledLicensing);
+                    });
+            }
+
+            var licensing = BillingAccountsFixture.LicensingApi(
+                fixture,
+                configure: services => services.AddKeyedSingleton<TimeProvider>(StatusClockKey, statusClock),
+                settings: settings);
+            var merchant = fixture.MerchantApi(
+                handler: () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
+                configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+            return new Hosts(fixture, licensing, merchant, statusClock, database, Slot: leasedSlot, OwnsSlot: ownsSlot);
+        }
+        catch
+        {
+            if (fixture is not null)
+                await fixture.DisposeAsync();
+            if (ownsSlot)
+                leasedSlot.Dispose();
+            throw;
+        }
     }
 
     /// <summary>A verified merchant signed in through the real login route, optionally holding a shop role.</summary>
@@ -71,7 +157,7 @@ internal static class AccessStatusFixture
         var shopId = Guid.Empty;
         if (role is { } shopRole)
         {
-            await using var db = MerchantDb(host.Database);
+            await using var db = MerchantDb(host);
             if (existingShop is { } shared)
                 shopId = shared;
             else
@@ -85,8 +171,14 @@ internal static class AccessStatusFixture
         }
 
         var client = host.Merchant.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
-        return new Merchant(user, shopId, client, email) { DelegationClock = host.Fixture.Clock };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
+        return new Merchant(user, shopId, client, email)
+        {
+            DelegationClock = host.Fixture.Clock,
+            Services = host.Merchant.Services,
+        };
     }
 
     /// <summary>An owner whose shop is created through the real shop route, so every trading prerequisite exists.</summary>
@@ -96,21 +188,32 @@ internal static class AccessStatusFixture
         var name = "Status Trading " + Guid.NewGuid().ToString("N")[..8];
         using var created = await owner.Client.PostAsJsonAsync("/api/shops", new
         {
-            name, address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001",
+            name,
+            address = "42 MG Road",
+            city = "Bengaluru",
+            state = "Karnataka",
+            pincode = "560001",
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
-        owner.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+        owner.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
             (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
-        await using var db = MerchantDb(host.Database);
+        await using var db = MerchantDb(host);
         var shop = await db.Shops.Where(row => row.Name == name).Select(row => row.Id).SingleAsync();
         return owner with { ShopId = shop };
     }
 
-    internal static ApplicationDbContext MerchantDb(LicensingPostgreSqlFixture database) =>
+    internal static ApplicationDbContext MerchantDb(Hosts host) => MerchantDb(host.MerchantDb);
+
+    internal static ApplicationDbContext MerchantDb(NpgsqlConnectionStringBuilder merchantDb) =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
-            .UseSnakeCaseNamingConvention().Options);
+            .UseNpgsql(merchantDb.ConnectionString)
+            .UseSnakeCaseNamingConvention()
+            .Options);
+
+    internal static ApplicationDbContext MerchantDb(LicensingPostgreSqlFixture database, LicensingSlotLease slot) =>
+        MerchantDb(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot));
 
     internal static async Task<Guid> CreateAccountAsync(HttpClient payer, string name = "Status Fixture Payer")
     {
@@ -133,10 +236,20 @@ internal static class AccessStatusFixture
     }
 
     /// <summary>Explicit local term facts: the supplement row the reader evaluates. Null basis seeds coverage only.</summary>
-    internal sealed record TermSeed(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Basis = "Paid",
-        string Period = "Month", string AnchorLocal = "", int Ordinal = 0, int MemberAllowance = 5,
-        long? PricePaise = 149900, bool Grouped = false, int Capacity = 1, string? Zone = "Asia/Kolkata",
-        string CalendarVersion = BillingCalendar.Version, string AccessPolicyVersion = GracePolicy.Version,
+    internal sealed record TermSeed(
+        DateTimeOffset StartsAt,
+        DateTimeOffset EndsAt,
+        string? Basis = "Paid",
+        string Period = "Month",
+        string AnchorLocal = "",
+        int Ordinal = 0,
+        int MemberAllowance = 5,
+        long? PricePaise = 149900,
+        bool Grouped = false,
+        int Capacity = 1,
+        string? Zone = "Asia/Kolkata",
+        string CalendarVersion = BillingCalendar.Version,
+        string AccessPolicyVersion = GracePolicy.Version,
         Guid? PlanVersionId = null);
 
     internal static Task<Guid> SeedTermAsync(Hosts host, Guid account, TermSeed seed) =>
@@ -193,12 +306,27 @@ internal static class AccessStatusFixture
     }
 
     /// <summary>The applied affiliation the ShopAffiliation consent flow would have written, seeded at the term start.</summary>
-    internal static Task AffiliateAsync(Hosts host, Guid account, Guid payer, Guid shop, Guid owner, Guid? term,
-        DateTimeOffset appliedAt, DateTimeOffset? endsAt) =>
+    internal static Task AffiliateAsync(
+        Hosts host,
+        Guid account,
+        Guid payer,
+        Guid shop,
+        Guid owner,
+        Guid? term,
+        DateTimeOffset appliedAt,
+        DateTimeOffset? endsAt) =>
         AffiliateAsync(host.LicensingOwner, account, payer, shop, owner, term, appliedAt, endsAt);
 
-    internal static async Task AffiliateAsync(NpgsqlConnectionStringBuilder settings, Guid account, Guid payer, Guid shop,
-        Guid owner, Guid? term, DateTimeOffset appliedAt, DateTimeOffset? endsAt, string shopName = "Status Fixture Shop")
+    internal static async Task AffiliateAsync(
+        NpgsqlConnectionStringBuilder settings,
+        Guid account,
+        Guid payer,
+        Guid shop,
+        Guid owner,
+        Guid? term,
+        DateTimeOffset appliedAt,
+        DateTimeOffset? endsAt,
+        string shopName = "Status Fixture Shop")
     {
         await using var connection = new NpgsqlConnection(settings.ConnectionString);
         await connection.OpenAsync();
@@ -209,16 +337,38 @@ internal static class AccessStatusFixture
                 (request_id, account_id, account_name, shop_id, requester_id, requester_revision, operation_key,
                  term_id, created_at, expires_at)
             VALUES ($1, $2, 'Status Fixture Payer', $3, $4, 1, gen_random_uuid(), $5, $6, $6 + interval '7 days')
-            """) { Parameters = { new() { Value = request }, new() { Value = account }, new() { Value = shop },
-                new() { Value = payer }, new() { Value = (object?)term ?? DBNull.Value }, new() { Value = appliedAt } } });
+            """)
+        {
+            Parameters =
+            {
+                new() { Value = request },
+                new() { Value = account },
+                new() { Value = shop },
+                new() { Value = payer },
+                new() { Value = (object?)term ?? DBNull.Value },
+                new() { Value = appliedAt },
+            },
+        });
         sql.BatchCommands.Add(new NpgsqlBatchCommand("""
             INSERT INTO public.shop_affiliations
                 (request_id, account_id, shop_id, term_id, event_id, actor_id, membership_id, authority_version,
                  shop_name, owner_name, accepted_at, applied_at, coverage_ends_at)
             VALUES ($1, $2, $3, $4, gen_random_uuid(), $5, gen_random_uuid(), 1, $8,
                 'Fixture Owner', $6, $6, $7)
-            """) { Parameters = { new() { Value = request }, new() { Value = account }, new() { Value = shop },
-                new() { Value = (object?)term ?? DBNull.Value }, new() { Value = owner }, new() { Value = appliedAt }, new() { Value = (object?)endsAt ?? DBNull.Value }, new() { Value = shopName } } });
+            """)
+        {
+            Parameters =
+            {
+                new() { Value = request },
+                new() { Value = account },
+                new() { Value = shop },
+                new() { Value = (object?)term ?? DBNull.Value },
+                new() { Value = owner },
+                new() { Value = appliedAt },
+                new() { Value = (object?)endsAt ?? DBNull.Value },
+                new() { Value = shopName },
+            },
+        });
         await sql.ExecuteNonQueryAsync();
     }
 
@@ -246,5 +396,5 @@ internal static class AccessStatusFixture
         return JsonElement.Parse(body);
     }
 
-    internal static DateTimeOffset Utc(string value) => DateTimeOffset.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    internal static DateTimeOffset Utc(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
 }

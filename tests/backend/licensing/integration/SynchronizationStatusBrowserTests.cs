@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.EntitlementDeliveryTests;
 
@@ -138,7 +137,10 @@ public sealed class SynchronizationStatusBrowserTests(LicensingPostgreSqlFixture
 
 internal sealed class SynchronizationStatusBrowserFactAttribute : FactAttribute
 {
-    public SynchronizationStatusBrowserFactAttribute()
+    public SynchronizationStatusBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SYNCHRONIZATION_STATUS_RUN_BROWSER") != "1")
             Skip = "Set SYNCHRONIZATION_STATUS_RUN_BROWSER=1 after building both shipping applications.";

@@ -7,7 +7,6 @@ using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -54,10 +53,8 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         }
 
         var detail = await GetCaseDetailAsync(client, caseId);
-        _output.WriteLine("LicenceHistoryReview detail: issueType={0} codes={1} actions={2}",
-            detail.GetProperty("issueType").GetString(),
-            detail.GetProperty("reasonCodes"),
-            detail.GetProperty("availableActions"));
+        _output.WriteLine(
+            $"LicenceHistoryReview detail: issueType={detail.GetProperty("issueType").GetString()} codes={detail.GetProperty("reasonCodes")} actions={detail.GetProperty("availableActions")}");
 
         Assert.Equal("LicenseHistoryReview", detail.GetProperty("issueType").GetString());
         Assert.Equal(["OfflineLicenceHistory.EvidenceUnsupported"],

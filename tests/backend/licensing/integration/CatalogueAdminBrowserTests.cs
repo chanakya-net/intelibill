@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -101,7 +100,10 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
 
 internal sealed class CatalogueAdminBrowserFactAttribute : FactAttribute
 {
-    public CatalogueAdminBrowserFactAttribute()
+    public CatalogueAdminBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CATALOGUE_ADMIN_RUN_BROWSER") != "1")
             Skip = "Set CATALOGUE_ADMIN_RUN_BROWSER=1 after building the shipping admin web application.";

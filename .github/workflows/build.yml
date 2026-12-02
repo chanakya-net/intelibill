@@ -205,11 +205,11 @@ jobs:
           fi
 
           for project in "${test_projects[@]}"; do
-            dotnet test "${project}" \
+            dotnet test \
+              --project "${project}" \
               --configuration Release \
               --no-build \
-              --no-restore \
-              --verbosity normal
+              --no-restore
           done
 
   merchant_web:

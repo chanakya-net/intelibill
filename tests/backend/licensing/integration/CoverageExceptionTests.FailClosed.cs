@@ -67,7 +67,7 @@ public sealed partial class CoverageExceptionTests
         var cutover = EarlyStart.AddHours(4);
         var (manager, _) = await f.Checkout.Trial.Catalogue.ManagerAsync("r004auth.manager@example.test");
         using var _ = manager;
-        var merchantOwner = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var merchantOwner = f.Hosts.MerchantDb;
 
         // (1) Outgoing owner replaced / authority_version incremented between Prepared and Consume.
         await AssertOwnerDriftRefusesConsumeAsync(f, p, term, manager, merchantOwner, cutover,

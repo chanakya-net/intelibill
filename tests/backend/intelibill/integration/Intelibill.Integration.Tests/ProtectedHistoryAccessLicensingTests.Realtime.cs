@@ -18,8 +18,8 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
     {
         using var key = RSA.Create(2048);
         using var host = CreateHost(key);
-        using var replica = CreateHost(key);
         await host.InitializeAsync();
+        using var replica = CreateHost(key, databaseName: host.DatabaseName);
         using var merchant = CreateClient(host);
         using var unrelated = CreateClient(host);
         using var delivery = CreateClient(host);

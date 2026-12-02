@@ -99,7 +99,7 @@ public sealed partial class CoverageExceptionTests
         Assert.Equal("Acknowledged", afterAck.GetProperty("outgoingActivation").GetString());
 
         // Simulate lost acknowledgement / duplicate delivery: re-queue the merchant acknowledgement outbox and drain again.
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+        await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.MerchantDb, $"""
             UPDATE public.entitlement_outbox o SET status = 'Pending', attempts = 0, next_attempt_at = '{cutover:O}'::timestamptz
             FROM public.entitlement_messages m
             WHERE m.event_id = o.event_id AND o.account_id = '{p.Account}' AND m.kind = 'Acknowledgement' AND o.status = 'Delivered'

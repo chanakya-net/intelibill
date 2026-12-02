@@ -8,7 +8,6 @@ using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -20,9 +19,10 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
     [Trait("Category", "Browser")]
     public async Task PublicationAndSuccessorAreVisibleWithoutChangingExistingTerms()
     {
-        await database.PrepareMerchantAsync();
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        using var signing = new BillingDelegationFixture(database, runtime.Database!);
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+        using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
         await using var licensing = new LicensingApiFactory(runtime, settings: Settings(signing));
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
@@ -30,7 +30,7 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
         var email = BillingAccountsFixture.UniqueEmail();
-        await SeedShopAsync(database, await BillingDelegationTests.SeedMerchantAsync(merchant.Services, email));
+        await SeedShopAsync(database, slot, await BillingDelegationTests.SeedMerchantAsync(merchant.Services, email));
 
         var bootstrap = database.Bootstrap(runtime.Database);
         await CataloguePublicationTests.SeedCoverageAsync(bootstrap);
@@ -75,10 +75,10 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
         return settings;
     }
 
-    internal static async Task SeedShopAsync(LicensingPostgreSqlFixture database, Guid owner)
+    internal static async Task SeedShopAsync(LicensingPostgreSqlFixture database, LicensingSlotLease slot, Guid owner)
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot).ConnectionString)
             .UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Catalogue Fixture Shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         db.Shops.Add(shop);
@@ -142,7 +142,10 @@ public sealed class CataloguePublicationBrowserTests(LicensingPostgreSqlFixture 
 
 internal sealed class CataloguePublicationBrowserFactAttribute : FactAttribute
 {
-    public CataloguePublicationBrowserFactAttribute()
+    public CataloguePublicationBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CATALOGUE_PUBLICATION_RUN_BROWSER") != "1")
             Skip = "Set CATALOGUE_PUBLICATION_RUN_BROWSER=1 after building both shipping applications.";

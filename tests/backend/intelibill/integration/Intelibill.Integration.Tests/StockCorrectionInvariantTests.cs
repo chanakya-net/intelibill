@@ -21,22 +21,27 @@ namespace Intelibill.Integration.Tests;
 /// Every assertion about stored rows reads through a fresh context, so it sees what was committed.
 /// </remarks>
 [Collection("Integration Tests")]
-public sealed class StockCorrectionInvariantTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
 {
-    // Disarmed unless a test names the count reason whose save should fail.
-    private static readonly FailingStockCountInterceptor Fault = new();
     private static readonly decimal[] ParallelCounts = [9m, 7m];
 
-    private readonly ApiWebApplicationFactory _factory = new(
-        fixture,
-        services => services.AddSingleton<IInterceptor>(Fault));
+    // Disarmed unless a test names the count reason whose save should fail.
+    private readonly FailingStockCountInterceptor _fault = new();
+    private readonly ApiWebApplicationFactory _factory;
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
+    public StockCorrectionInvariantTests(PostgreSqlTestFixture fixture)
+    {
+        _factory = new(
+            fixture,
+            services => services.AddSingleton<IInterceptor>(_fault));
+    }
 
-    public Task DisposeAsync()
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+
+    public ValueTask DisposeAsync()
     {
         _factory.Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()
@@ -153,7 +158,7 @@ public sealed class StockCorrectionInvariantTests(PostgreSqlTestFixture fixture)
     public async Task MovementCreationFails_RollsBackAllChanges()
     {
         const string reason = "Count whose audit row fails to save";
-        Fault.Arm(reason);
+        _fault.Arm(reason);
         using var client = CreateClient();
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 80m);

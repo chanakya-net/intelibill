@@ -60,7 +60,7 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         var list = await manager.GetFromJsonAsync<JsonElement>("/api/billing/accounts");
         Assert.Equal(other, Assert.Single(list.GetProperty("accounts").EnumerateArray()).GetProperty("accountId").GetGuid());
         Assert.Equal(shopAccess, await manager.GetStringAsync("/api/shops/me"));
-        Assert.Equal(scenario.ShopAuthorities, await ShopAuthoritiesAsync(database));
+        Assert.Equal(scenario.ShopAuthorities, await ShopAuthoritiesAsync(database, scenario.Slot));
     }
 
     [Fact]
@@ -101,37 +101,98 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_account_members WHERE role = 1 AND status = 1"));
     }
 
-    private async Task<Scenario> StartAsync(ShopAffiliationTests.CaptureDelivery? capture = null, RSA? deliveryKey = null)
+    private async Task<Scenario> StartAsync(
+        ShopAffiliationTests.CaptureDelivery? capture = null,
+        RSA? deliveryKey = null,
+        LicensingSlotLease? slot = null)
     {
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
-            "TRUNCATE public.rate_limit_buckets");
-        var fixture = await BillingDelegationFixture.CreateAsync(database);
-        fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
-        var settings = deliveryKey is null ? fixture.LicensingSettings() : ShopAffiliationTests.LicensingSettings(fixture, deliveryKey);
-        settings["LicensingDatabase:MaxPoolSize"] = "4";
-        var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
-        var merchant = fixture.MerchantApi(
-            handler: () => capture?.Attach(licensing.Server.CreateHandler()) ?? (HttpMessageHandler)licensing.Server.CreateHandler(),
-            configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
-            settings: deliveryKey is null ? null : ShopAffiliationTests.MerchantSettings(deliveryKey));
-        var scenario = new Scenario(database, fixture, licensing, merchant);
+        var ownsSlot = slot is null;
+        var leasedSlot = slot ?? await database.AcquireSlotAsync();
+        BillingDelegationFixture? fixture = null;
+        Scenario? scenario = null;
         try
         {
+            await database.PrepareMerchantAsync(leasedSlot);
+            await LicensingPostgreSqlFixture.ExecuteAsync(
+                database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
+                "TRUNCATE public.rate_limit_buckets");
+            fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+            fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+            var settings = deliveryKey is null ? fixture.LicensingSettings() : ShopAffiliationTests.LicensingSettings(fixture, deliveryKey);
+            settings["LicensingDatabase:MaxPoolSize"] = "4";
+
+            if (leasedSlot.CanUseHostPool && deliveryKey is null)
+            {
+                settings.TryAdd("Payments:ReconcileInBackground", "false");
+                var hostPool = leasedSlot.HostPool;
+                var pooledLicensing = hostPool.AcquireLicensingHost(
+                    fixture.Runtime,
+                    settings,
+                    fixture.Clock,
+                    fixture.Clock,
+                    checkoutClock: null,
+                    useDelivery: false,
+                    publishEntitlements: true,
+                    transport: null,
+                    traffic: null);
+                var delegationHandler = capture?.Attach(pooledLicensing.Api.Server.CreateHandler())
+                    ?? (HttpMessageHandler)pooledLicensing.Api.Server.CreateHandler();
+                var pooledMerchant = hostPool.AcquireMerchantHost(
+                    fixture,
+                    new Dictionary<string, string?>(),
+                    fixture.Clock,
+                    fixture.Clock,
+                    delegationHandler,
+                    useDelivery: false,
+                    transport: null,
+                    traffic: null);
+                scenario = new Scenario(
+                    database,
+                    fixture,
+                    pooledLicensing.Api,
+                    pooledMerchant.Api,
+                    leasedSlot,
+                    ownsSlot,
+                    ownsLicensing: false,
+                    ownsMerchant: false,
+                    onDispose: async () =>
+                    {
+                        LicensingClassHostPool.ReleaseMerchantHost(pooledMerchant);
+                        await hostPool.ReleaseLicensingHostAsync(pooledLicensing);
+                    });
+            }
+            else
+            {
+                var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+                var merchant = fixture.MerchantApi(
+                    handler: () => capture?.Attach(licensing.Server.CreateHandler()) ?? (HttpMessageHandler)licensing.Server.CreateHandler(),
+                    configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
+                    settings: deliveryKey is null ? null : ShopAffiliationTests.MerchantSettings(deliveryKey));
+                scenario = new Scenario(database, fixture, licensing, merchant, leasedSlot, ownsSlot);
+            }
+
             await scenario.ArrangeAsync();
             return scenario;
         }
         catch
         {
-            await scenario.DisposeAsync();
+            if (scenario is not null)
+                await scenario.DisposeAsync();
+            else
+            {
+                if (fixture is not null)
+                    await fixture.DisposeAsync();
+                if (ownsSlot)
+                    leasedSlot.Dispose();
+            }
             throw;
         }
     }
 
-    internal static async Task<Guid> SeedShopAsync(LicensingPostgreSqlFixture database, Guid actor)
+    internal static async Task<Guid> SeedShopAsync(LicensingPostgreSqlFixture database, Guid actor, LicensingSlotLease slot)
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot).ConnectionString)
             .UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Removal fixture shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         db.Shops.Add(shop);
@@ -140,8 +201,8 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         return shop.Id;
     }
 
-    internal static async Task<string> ShopAuthoritiesAsync(LicensingPostgreSqlFixture database) =>
-        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+    internal static async Task<string> ShopAuthoritiesAsync(LicensingPostgreSqlFixture database, LicensingSlotLease slot) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             """
             SELECT string_agg(id || ':' || shop_id || ':' || user_id || ':' || role || ':' || status || ':' || authority_version, ',' ORDER BY id)
             FROM public.shop_memberships
@@ -169,8 +230,16 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         return (await ReadAsync(response)).GetProperty("accountId").GetGuid();
     }
 
-    internal sealed class Scenario(LicensingPostgreSqlFixture database, BillingDelegationFixture fixture,
-        LicensingApiFactory licensing, MerchantStartupProbeFactory merchant) : IAsyncDisposable
+    internal sealed class Scenario(
+        LicensingPostgreSqlFixture database,
+        BillingDelegationFixture fixture,
+        LicensingApiFactory licensing,
+        MerchantStartupProbeFactory merchant,
+        LicensingSlotLease slot,
+        bool ownsSlot = false,
+        bool ownsLicensing = true,
+        bool ownsMerchant = true,
+        Func<ValueTask>? onDispose = null) : IAsyncDisposable
     {
         private readonly Guid _key = Guid.NewGuid();
         public HttpClient Owner { get; } = merchant.CreateClient();
@@ -181,6 +250,7 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         public Guid ManagerActor { get; private set; }
         public BillingDelegationFixture Fixture => fixture;
         public LicensingApiFactory Licensing => licensing;
+        internal LicensingSlotLease Slot => slot;
         public Guid Member { get; private set; }
         public string OwnerEmail { get; } = BillingAccountsFixture.UniqueEmail();
         public string ManagerEmail { get; } = BillingAccountsFixture.UniqueEmail();
@@ -192,8 +262,8 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         {
             OwnerActor = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, OwnerEmail);
             ManagerActor = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ManagerEmail);
-            Shop = await SeedShopAsync(database, ManagerActor);
-            ShopAuthorities = await ShopAuthoritiesAsync(database);
+            Shop = await SeedShopAsync(database, ManagerActor, slot);
+            ShopAuthorities = await ShopAuthoritiesAsync(database, slot);
             Owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(Owner, OwnerEmail));
             Manager.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(Manager, ManagerEmail));
             Path = $"/api/billing/accounts/{await CreateAsync(Owner):D}";
@@ -222,11 +292,23 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
 
         public async ValueTask DisposeAsync()
         {
-            Owner.Dispose();
-            Manager.Dispose();
-            await merchant.DisposeAsync();
-            await licensing.DisposeAsync();
-            fixture.Dispose();
+            try
+            {
+                Owner.Dispose();
+                Manager.Dispose();
+                if (onDispose is not null)
+                    await onDispose();
+                if (ownsMerchant)
+                    await merchant.DisposeAsync();
+                if (ownsLicensing)
+                    await licensing.DisposeAsync();
+                await fixture.DisposeAsync();
+            }
+            finally
+            {
+                if (ownsSlot)
+                    slot.Dispose();
+            }
         }
     }
 }

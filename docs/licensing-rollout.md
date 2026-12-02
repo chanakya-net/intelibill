@@ -8,42 +8,45 @@ access and commercial flows require separate rollout gates.
 
 Use `scripts/dev/test-integration.sh --licensing` to run the licensing suite
 with pre-generated Wolverine handlers in the merchant test hosts, as CI does.
-Add `--filter 'FullyQualifiedName~CommerceContinuityTests'` to run the lifecycle checks alone.
+Add `-- --filter-class '*CommerceContinuityTests'` to run the lifecycle checks alone.
 
-Local runs use the CPU- and memory-based concurrency limit shared with the
-Merchant suite. The GitHub Actions Licensing job sets the limit to four classes.
-One PostgreSQL container serves ordinary test classes. Each class owns its
-databases; routine licensing databases are cloned from per-slot copies of
-migrated and pre-seeded provider templates (avoiding template-lock contention
-across parallel classes), and each test's licensing database is dropped on
-fixture disposal. Tests that change cluster-wide privileges or migrate isolated
-databases use their own container. Tests that inspect merchant log capture or
-modify process-wide settings run alone.
+Tests run on **xUnit v3 (`4.0.3`) + MTP v2** with `"parallelMode": "collections"` and
+`"parallelAlgorithm": "conservative"` (`"maxParallelThreads": 8`), so up to eight test
+classes run concurrently across LIFO-affinitized slots (`IntegrationSlotPool`) while tests
+within each class execute back-to-back on the same warm host pool (`LicensingSlotPool`) to
+avoid evicting distinct class host configurations. The GitHub Actions Licensing job sets
+the concurrency limit to four slots.
+One PostgreSQL container serves ordinary tests (with `-c log_statement=ddl` enabled only on
+isolated containers). Each execution slot (`0..Degree-1`) owns its process-wide warm host
+pool (`LicensingSlotPool`), lazily cloned `merchant_slot_{slot}` database, and per-slot
+copies of frozen templates (`licensing_template`, `licensing_signin_template`,
+`billing_delegation_template`, `licensing_owner_template`, and `licensing_trial_template`
+which also pre-seeds a default published plan). Each test leases one slot, clones its own
+per-test licensing database, and drops it on disposal. Tests that change cluster-wide
+privileges or migrate isolated databases use their own container. Tests that inspect
+merchant log capture or modify process-wide settings run alone (`DisableParallelization = true`).
 
-Set `INTEGRATION_TEST_PARALLELISM=1` before running the script to run classes
-serially. Do not lower it for an ordinary local run: the default (up to eight
-classes) keeps the full suite near nine minutes, and lowering it stretches the
-run proportionally. Lower it only when several suites share one Docker host.
-The local script builds Debug binaries.
+Set `INTEGRATION_TEST_PARALLELISM=1` before running the script to run slots
+serially. Do not lower it for an ordinary local run; lower it only when several suites
+share one Docker host. The local script builds Debug binaries.
 
 Test hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) differ from
-production in seven ways to keep the suite fast without weakening isolation:
-standard tests within a class reuse pooled hosts through swappable DB, clock,
-mailer and HTTP shims (with automatic eviction if a test mutates
-`IConfiguration`, and fresh hosts for browser, isolated, custom-DI or live entitlement delivery tests),
+production in these ways to keep the suite fast without weakening isolation:
+standard tests reuse process-wide slot-pooled hosts across classes through swappable DB,
+clock, mailer and HTTP shims (with automatic eviction if a test mutates `IConfiguration`,
+and fresh hosts for browser, isolated, custom-DI or live entitlement delivery tests),
+`TestHostModuleInitializer` sets `OTEL_SDK_DISABLED=true`,
 BCrypt hashes at the minimum work factor (`FastPasswordHashing`), named
 HttpClient handlers never expire (an expiry timer otherwise keeps every disposed
-host reachable for two minutes), merchant consent and trial deliveries poll every
-10 ms instead of 3 s (`MerchantDeliveryPolling:Interval`), delegated
-licensing calls may take 30 s instead of 5 s
+host reachable for two minutes), affiliation and trial fixtures pump delivery directly
+while keeping 10 ms polling (`MerchantDeliveryPolling:Interval`) for background-race tests,
+delegated licensing calls may take 30 s instead of 5 s
 (`MerchantBillingDelegation:RequestTimeout`), so a loaded machine is not
 mistaken for an outage, merchant access tokens last 360 minutes (fixtures freeze
-the token clock, so a slow class would otherwise outlive the 15-minute default),
+the token clock, so a slow run would otherwise outlive the 15-minute default),
 and `ShopTrialFixture` hosts start without background payment workers unless a test
 sets `Payments:ReconcileInBackground` (they can only fail against fixture
-databases and otherwise poll every two seconds for a whole class). Merchant
-databases are cloned once per class from a migrated `merchant_template`, like
-the licensing ones, and every class shares one Mailpit container.
+databases and otherwise poll every two seconds). Every class shares one Mailpit container.
 
 Keep timers out of per-host state: the suite starts thousands of hosts, so a
 timer that outlives a stopped host (as ASP.NET Core's rate-limiting middleware

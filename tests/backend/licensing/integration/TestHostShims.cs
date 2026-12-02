@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Billing;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Bootstrap;
 using Microsoft.AspNetCore.Builder;
@@ -143,6 +144,24 @@ internal sealed class SwappableTrafficFilter : IStartupFilter
     };
 }
 
+internal sealed class DeliveryWorkerGate
+{
+    private bool _active;
+
+    internal void SetActive(bool active) => Volatile.Write(ref _active, active);
+
+    internal bool IsActive => Volatile.Read(ref _active);
+}
+
+internal sealed class GatedMerchantSigningKeys(IMerchantBillingSigningKeys inner, DeliveryWorkerGate gate)
+    : IMerchantBillingSigningKeys
+{
+    public ValueTask<MerchantBillingSigningKey?> ResolveAsync(CancellationToken cancellationToken) =>
+        gate.IsActive
+            ? inner.ResolveAsync(cancellationToken)
+            : ValueTask.FromResult<MerchantBillingSigningKey?>(null);
+}
+
 internal sealed record SeededProviderTemplate(
     string TemplateDatabase,
     string MfaKey,
@@ -153,4 +172,5 @@ internal sealed record SeededProviderTemplate(
     string? ManagerSeed = null,
     IReadOnlyDictionary<string, string>? ManagerCookies = null,
     Guid TrialPolicyId = default,
-    int TrialPolicyRevision = 0);
+    int TrialPolicyRevision = 0,
+    Guid DefaultPlanVersionId = default);

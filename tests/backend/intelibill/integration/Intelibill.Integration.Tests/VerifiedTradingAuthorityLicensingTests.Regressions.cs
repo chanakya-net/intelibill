@@ -132,7 +132,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
 
         await using var owner = CreateDb(owner: true);
         await using var transaction = await owner.Database.BeginTransactionAsync(Ct);
-        await owner.Database.ExecuteSqlRawAsync(TransferLicensingOwnership, Ct);
+        await owner.Database.ExecuteSqlRawAsync(TransferLicensingOwnership($"vta_schema_owner_{Guid.NewGuid():N}"), Ct);
         await owner.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ShopId.ToString("D")}, true)", Ct);
         await owner.Database.ExecuteSqlRawAsync("SET LOCAL ROLE intelibill_app", Ct);
 
@@ -146,20 +146,20 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
     }
 
     // Re-owns the objects as a plain role, rewriting only the owner named by each migrated policy.
-    private const string TransferLicensingOwnership = """
-        CREATE ROLE verified_trading_authority_schema_owner NOLOGIN NOSUPERUSER NOBYPASSRLS;
+    private static string TransferLicensingOwnership(string roleName) => $$"""
+        CREATE ROLE {{roleName}} NOLOGIN NOSUPERUSER NOBYPASSRLS;
         DO $$ DECLARE policy record; BEGIN
             FOR policy IN SELECT p.polname, p.polrelid::regclass AS relation, pg_get_expr(p.polqual, p.polrelid) AS rule
                 FROM pg_policy p WHERE p.polrelid = ANY (ARRAY['public.license_grant_evidence',
                     'public.shop_license_states', 'public.account_license_restrictions']::regclass[]) LOOP
                 EXECUTE format('ALTER POLICY %I ON %s USING (%s)', policy.polname, policy.relation,
-                    replace(policy.rule, quote_literal(current_user), quote_literal('verified_trading_authority_schema_owner')));
-                EXECUTE format('ALTER TABLE %s OWNER TO verified_trading_authority_schema_owner', policy.relation);
+                    replace(policy.rule, quote_literal(current_user), quote_literal('{{roleName}}')));
+                EXECUTE format('ALTER TABLE %s OWNER TO {{roleName}}', policy.relation);
             END LOOP;
         END $$;
-        GRANT SELECT ON public.shop_affiliation_consent_events, public.merchant_transfer_decisions TO verified_trading_authority_schema_owner;
-        ALTER FUNCTION public.original_licence_proof_issuance(uuid) OWNER TO verified_trading_authority_schema_owner;
-        ALTER FUNCTION public.merchant_licence_proof_issuance(uuid) OWNER TO verified_trading_authority_schema_owner;
+        GRANT SELECT ON public.shop_affiliation_consent_events, public.merchant_transfer_decisions TO {{roleName}};
+        ALTER FUNCTION public.original_licence_proof_issuance(uuid) OWNER TO {{roleName}};
+        ALTER FUNCTION public.merchant_licence_proof_issuance(uuid) OWNER TO {{roleName}};
         """;
 
     private async Task AssertEvidenceHiddenAsync(Binding shop, Binding sibling)

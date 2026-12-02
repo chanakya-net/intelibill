@@ -133,7 +133,7 @@ public sealed partial class BillingManagerRemovalTests
         await ShopAffiliationTests.WaitForConsentAsync(scenario.Manager, consent, "NeedsReview");
         Assert.Equal(0L, await scenario.CountAsync("SELECT count(*) FROM shop_affiliations"));
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM shop_affiliation_inbox WHERE status = 'NeedsReview'"));
-        Assert.Equal(scenario.ShopAuthorities, await ShopAuthoritiesAsync(database));
+        Assert.Equal(scenario.ShopAuthorities, await ShopAuthoritiesAsync(database, scenario.Slot));
     }
 
     private static async Task AssertRestrictedRuntimeAsync(Scenario scenario)

@@ -4,7 +4,6 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
@@ -112,7 +111,10 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
 
 internal sealed class PaymentConfirmationBrowserFactAttribute : FactAttribute
 {
-    public PaymentConfirmationBrowserFactAttribute()
+    public PaymentConfirmationBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_CONFIRMATION_RUN_BROWSER") != "1") Skip = "Set PAYMENT_CONFIRMATION_RUN_BROWSER=1 after building both current apps.";
     }

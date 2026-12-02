@@ -1,3 +1,4 @@
+using Intelibill.Tests.Integration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Intelibill.Licensing.Integration.Tests;

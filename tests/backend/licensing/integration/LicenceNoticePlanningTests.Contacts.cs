@@ -50,7 +50,7 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.True((await optIn.Content.ReadFromJsonAsync<BillingContactV1>())!.Eligible);
 
         // 2. Standalone address-only contact: raw approve & list omit secret; isolated mailbox sink delivers proof.
-        const string standaloneEmail = "accounts.payable@north-example.test";
+        var standaloneEmail = BillingAccountsFixture.UniqueEmail();
         var (standalone, standaloneRaw) = await ApproveContactRawAsync(
             package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(Guid.NewGuid(), null, standaloneEmail, "ta-IN"));
         Assert.DoesNotContain("verificationProofToken", standaloneRaw);

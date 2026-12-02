@@ -96,6 +96,8 @@ public sealed partial class TillSessionGateLicensingTests
     [Fact]
     public async Task Expired_staff_count_requires_manager_review_and_keeps_date_rules()
     {
+        await using var lease = await fixture.AcquireDatabaseAsync();
+        _migratorConnection = () => lease.MigratorConnectionString;
         var (shop, owner, cashier, _) = await TillTestContext.SeedAsync(Migrator);
         var end = _clock.Now.Add(ExpiryDelay);
         await ApplyAsync(await BindAsync(shop), end);

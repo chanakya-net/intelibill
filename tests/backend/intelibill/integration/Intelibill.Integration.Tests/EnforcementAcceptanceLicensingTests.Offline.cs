@@ -34,8 +34,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         await using var db = Open(Migrator);
         var posted = await db.Sales.CountAsync(x => x.ShopId == binding.Shop, Ct);
         var held = await db.OfflineSubmissions.CountAsync(x => x.ShopId == binding.Shop && x.SaleId == null, Ct);
-        _output.WriteLine("Offline invoice {0} sold before the trading end, synced after it: status {1}; PostgreSQL sales={2}, " +
-            "held envelopes={3}", invoice, status, posted, held);
+        _output.WriteLine(
+            $"Offline invoice {invoice} sold before the trading end, synced after it: status {status}; PostgreSQL sales={posted}, held envelopes={held}");
 
         Assert.Equal("created", status);
         Assert.Equal(1, posted);

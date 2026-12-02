@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text.Json;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.CheckoutQuoteTests;
@@ -127,7 +126,10 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
 
 internal sealed class CheckoutQuoteBrowserFactAttribute : FactAttribute
 {
-    public CheckoutQuoteBrowserFactAttribute()
+    public CheckoutQuoteBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CHECKOUT_QUOTE_RUN_BROWSER") != "1")
             Skip = "Set CHECKOUT_QUOTE_RUN_BROWSER=1 after building the shipping merchant application.";

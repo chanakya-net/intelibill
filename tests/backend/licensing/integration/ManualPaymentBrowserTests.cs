@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -179,7 +178,10 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
 
 internal sealed class ManualPaymentBrowserFactAttribute : FactAttribute
 {
-    public ManualPaymentBrowserFactAttribute()
+    public ManualPaymentBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("MANUAL_PAYMENT_RUN_BROWSER") != "1")
             Skip = "Set MANUAL_PAYMENT_RUN_BROWSER=1 after building the shipping administrator application.";

@@ -35,44 +35,42 @@ public sealed class RealtimeAuthorizationIntegrationTests(PostgreSqlTestFixture 
     /// </summary>
     private static readonly TimeSpan Settle = TimeSpan.FromSeconds(2);
 
-    private readonly ApiWebApplicationFactory _factory = new(fixture);
+    private readonly ApiWebApplicationFactory _factory = new(fixture, enableRealtimeRevocationWorker: true);
 
     /// <summary>
     /// The same API with the revocation sweep removed, so a connection is only ever closed or
     /// refused by the dispatcher. Without this, a test asserting "nothing arrived" cannot tell
     /// per-payload authorization from a sweep that happened to tick inside the window.
     /// </summary>
-    private readonly ApiWebApplicationFactory _withoutSweep = new(
-        fixture,
-        services =>
-        {
-            foreach (var descriptor in services
-                .Where(x => x.ImplementationType?.Name == nameof(RealtimeRevocationWorker))
-                .ToArray())
-            {
-                services.Remove(descriptor);
-            }
-        });
+    private ApiWebApplicationFactory _withoutSweep = null!;
 
     /// <summary>
     /// A second API process on the same database. Deliberately never initialized: initialization
-    /// drops and re-migrates the database, which would take the first instance's data with it. It
-    /// shares the fixture's container, so it shares the schema the first instance created.
+    /// would claim a second slot and database. It binds to <see cref="_factory"/>'s database name
+    /// so both replicas share the schema and rows of this test.
     /// </summary>
-    private readonly ApiWebApplicationFactory _replicaB = new(fixture);
+    private ApiWebApplicationFactory _replicaB = null!;
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await _factory.InitializeAsync();
+        _withoutSweep = new ApiWebApplicationFactory(fixture, databaseName: _factory.DatabaseName);
+        _replicaB = new ApiWebApplicationFactory(
+            fixture,
+            databaseName: _factory.DatabaseName,
+            enableRealtimeRevocationWorker: true);
+    }
 
-    public Task DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         Dispose();
-        return Task.CompletedTask;
+        return ValueTask.CompletedTask;
     }
 
     public void Dispose()
     {
-        _withoutSweep.Dispose();
-        _replicaB.Dispose();
+        _withoutSweep?.Dispose();
+        _replicaB?.Dispose();
         _factory.Dispose();
         GC.SuppressFinalize(this);
     }

@@ -25,22 +25,39 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
         Assert.Empty(await InboxAsync(owner.Client));
     }
 
-    private async Task<InvitationHost> StartAsync()
+    private async Task<InvitationHost> StartAsync(LicensingSlotLease? slot = null)
     {
-        await database.PrepareMerchantAsync();
-        // Cases share a disposable merchant database and TestServer address, so start each case
-        // with its own real rate-limit budget.
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
-            "TRUNCATE public.rate_limit_buckets");
-        var fixture = await BillingDelegationFixture.CreateAsync(database);
-        fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
-        var keys = Directory.CreateTempSubdirectory("intelibill-billing-invitation-keys-");
-        var settings = fixture.LicensingSettings();
-        settings["AdminBootstrap:DataProtectionKeyDirectory"] = keys.FullName;
-        var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
-        var merchant = fixture.MerchantApi(handler: () => licensing.Server.CreateHandler(),
-            configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
-        return new InvitationHost(fixture, licensing, merchant, keys, settings);
+        var ownsSlot = slot is null;
+        var leasedSlot = slot ?? await database.AcquireSlotAsync();
+        BillingDelegationFixture? fixture = null;
+        DirectoryInfo? keys = null;
+        try
+        {
+            await database.PrepareMerchantAsync(leasedSlot);
+            // Cases share a disposable merchant database per slot and TestServer address, so start each case
+            // with its own real rate-limit budget.
+            await LicensingPostgreSqlFixture.ExecuteAsync(
+                database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, leasedSlot),
+                "TRUNCATE public.rate_limit_buckets");
+            fixture = await BillingDelegationFixture.CreateAsync(database, leasedSlot);
+            fixture.Clock.Now = BillingAccountsFixture.WholeSecondNow();
+            keys = Directory.CreateTempSubdirectory("intelibill-billing-invitation-keys-");
+            var settings = fixture.LicensingSettings();
+            settings["AdminBootstrap:DataProtectionKeyDirectory"] = keys.FullName;
+            var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
+            var merchant = fixture.MerchantApi(handler: () => licensing.Server.CreateHandler(),
+                configure: services => services.AddSingleton<TimeProvider>(fixture.Clock));
+            return new InvitationHost(fixture, licensing, merchant, keys, settings, leasedSlot, ownsSlot);
+        }
+        catch
+        {
+            if (fixture is not null)
+                await fixture.DisposeAsync();
+            keys?.Delete(recursive: true);
+            if (ownsSlot)
+                leasedSlot.Dispose();
+            throw;
+        }
     }
 
     private static async Task<Guid> CreateAccountAsync(HttpClient client)
@@ -65,12 +82,19 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
     private static Task<JsonElement> JsonAsync(HttpResponseMessage response) => response.Content.ReadFromJsonAsync<JsonElement>();
     private static Uri Path(string path) => new(path, UriKind.Relative);
 
-    private sealed class InvitationHost(BillingDelegationFixture fixture, LicensingApiFactory licensing,
-        MerchantStartupProbeFactory merchant, DirectoryInfo keys, Dictionary<string, string?> settings) : IAsyncDisposable
+    private sealed class InvitationHost(
+        BillingDelegationFixture fixture,
+        LicensingApiFactory licensing,
+        MerchantStartupProbeFactory merchant,
+        DirectoryInfo keys,
+        Dictionary<string, string?> settings,
+        LicensingSlotLease slot,
+        bool ownsSlot) : IAsyncDisposable
     {
         private readonly List<HttpClient> _clients = [];
         public BillingDelegationFixture Fixture => fixture;
         public LicensingApiFactory Licensing => licensing;
+        internal LicensingSlotLease Slot => slot;
         public LicensingApiFactory Replica() => BillingAccountsFixture.LicensingApi(fixture, settings: settings);
 
         public async Task<(Guid Actor, string Email, HttpClient Client)> SignInAsync()
@@ -86,11 +110,19 @@ public sealed partial class BillingInvitationTests(LicensingPostgreSqlFixture da
 
         public async ValueTask DisposeAsync()
         {
-            _clients.ForEach(client => client.Dispose());
-            await merchant.DisposeAsync();
-            await licensing.DisposeAsync();
-            fixture.Dispose();
-            keys.Delete(recursive: true);
+            try
+            {
+                _clients.ForEach(client => client.Dispose());
+                await merchant.DisposeAsync();
+                await licensing.DisposeAsync();
+                await fixture.DisposeAsync();
+                keys.Delete(recursive: true);
+            }
+            finally
+            {
+                if (ownsSlot)
+                    slot.Dispose();
+            }
         }
     }
 }
