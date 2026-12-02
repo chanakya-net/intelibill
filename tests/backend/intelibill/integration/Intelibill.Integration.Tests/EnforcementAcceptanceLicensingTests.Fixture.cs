@@ -33,13 +33,12 @@ public sealed partial class EnforcementAcceptanceLicensingTests(PostgreSqlTestFi
 
     private ApiWebApplicationFactory CreateHost(bool runtimeIdentityOutsideRequests = true, Action<IServiceCollection>? configure = null)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-            configure?.Invoke(services);
-        }, runtimeIdentityOutsideRequests: runtimeIdentityOutsideRequests,
-            onInitialized: () => _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System));
+        var host = new ApiWebApplicationFactory(
+            fixture,
+            configure,
+            runtimeIdentityOutsideRequests: runtimeIdentityOutsideRequests,
+            onInitialized: () => _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System),
+            clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

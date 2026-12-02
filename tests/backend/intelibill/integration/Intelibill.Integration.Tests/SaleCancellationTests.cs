@@ -28,7 +28,9 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         services.RemoveAll<IBusinessClock>();
         services.AddSingleton<SettableClock>();
         services.AddSingleton<IBusinessClock>(sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
-    });
+    },
+        // The one test whose request is meant to give up on a held lock waits production's budget, not the raised one.
+        productionLockBudgets: RunningTest.Is(nameof(BatchLockTimeout_IsRetryableAndRollsBackAllEffects)));
     private sealed class SettableClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;

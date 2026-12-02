@@ -20,11 +20,7 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
 
     public QuarantineDispositionLicensingTests(PostgreSqlTestFixture fixture) : base(fixture)
     {
-        Factory = new(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        });
+        Factory = new(fixture, clock: _clock);
     }
 
     [Fact]

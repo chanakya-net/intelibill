@@ -138,7 +138,7 @@ public sealed partial class DefinitionCreationGateLicensingTests
     [Fact]
     public async Task Contended_definition_returns_busy_without_writing()
     {
-        using var host = CreateHost();
+        using var host = CreateHost(productionLockBudgets: true);
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var binding = await OpenTradingAsync(client);

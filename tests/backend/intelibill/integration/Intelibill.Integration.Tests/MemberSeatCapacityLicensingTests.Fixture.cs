@@ -38,11 +38,7 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
 
     private ApiWebApplicationFactory CreateHost()
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        });
+        var host = new ApiWebApplicationFactory(fixture, clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

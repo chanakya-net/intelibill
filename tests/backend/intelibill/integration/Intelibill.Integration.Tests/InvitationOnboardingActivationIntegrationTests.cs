@@ -44,12 +44,7 @@ public sealed partial class InvitationOnboardingActivationIntegrationTests(Postg
 
     private ApiWebApplicationFactory CreateHost(Action<IServiceCollection>? extraServices = null)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-            extraServices?.Invoke(services);
-        });
+        var host = new ApiWebApplicationFactory(fixture, extraServices, clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

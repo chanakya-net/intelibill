@@ -32,7 +32,8 @@ public sealed class ApiWebApplicationFactory(
     bool productionLockBudgets = false,
     string? databaseName = null,
     bool enableRealtimeRevocationWorker = false,
-    Action? onInitialized = null) : WebApplicationFactory<Program>, IAsyncLifetime
+    Action? onInitialized = null,
+    TimeProvider? clock = null) : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private static readonly HashSet<string> DisabledBackgroundWorkers = new(StringComparer.Ordinal)
     {
@@ -61,6 +62,8 @@ public sealed class ApiWebApplicationFactory(
         (fixture is null ? _localContainer : SharedPostgres.Container)
         ?? throw new InvalidOperationException("Container not initialized.");
 
+    // A warm host can take this test's database, clock and outside-request identity, because it
+    // reads all three on every use. Anything fixed when a host is built needs a host of its own.
     private bool CanUsePooledHost =>
         fixture is not null
         && !_usesExternalDatabase
@@ -68,7 +71,6 @@ public sealed class ApiWebApplicationFactory(
         && enableIdentityMail
         && enablePhoneAuth
         && maxPoolSize is null
-        && !runtimeIdentityOutsideRequests
         && !productionLockBudgets
         && !enableRealtimeRevocationWorker
         && RuntimePooler is null;
@@ -212,10 +214,10 @@ public sealed class ApiWebApplicationFactory(
             enableIdentityMail: enableIdentityMail,
             enablePhoneAuth: enablePhoneAuth,
             maxPoolSize: maxPoolSize,
-            runtimeIdentityOutsideRequests: runtimeIdentityOutsideRequests,
+            runtimeIdentityOutsideRequests: () => runtimeIdentityOutsideRequests,
             productionLockBudgets: productionLockBudgets,
             enableRealtimeRevocationWorker: enableRealtimeRevocationWorker,
-            configureTestServices: _configureTestServices);
+            configureTestServices: ConfigureOwnTestServices);
     }
 
     internal static void ConfigureMerchantWebHost(
@@ -227,7 +229,7 @@ public sealed class ApiWebApplicationFactory(
         bool enableIdentityMail,
         bool enablePhoneAuth,
         int? maxPoolSize,
-        bool runtimeIdentityOutsideRequests,
+        Func<bool> runtimeIdentityOutsideRequests,
         bool productionLockBudgets,
         bool enableRealtimeRevocationWorker,
         Action<IServiceCollection>? configureTestServices)
@@ -279,14 +281,17 @@ public sealed class ApiWebApplicationFactory(
         var leasedName = "it_" + Guid.NewGuid().ToString("N");
         try
         {
-            await SharedPostgres.CreateFromTemplateAsync(leasedName, _slotLease.Index);
+            await SharedPostgres.CreateFromTemplateAsync(leasedName);
             _databaseName = leasedName;
             _ownsDatabase = true;
 
             if (CanUsePooledHost && !_slotLease.IsReused)
             {
                 _pooledHost = _slotLease.Slot.GetOrCreateWarmHost();
-                _pooledHost.Bind(_databaseName, MigratorConnectionString, RuntimeConnectionString);
+                _pooledHost.Bind(
+                    new MerchantDatabaseBinding(_databaseName, MigratorConnectionString, RuntimeConnectionString),
+                    clock,
+                    runtimeIdentityOutsideRequests);
             }
 
             onInitialized?.Invoke();
@@ -296,6 +301,17 @@ public sealed class ApiWebApplicationFactory(
             await ReleaseOwnedResourcesAsync();
             throw;
         }
+    }
+
+    private void ConfigureOwnTestServices(IServiceCollection services)
+    {
+        if (clock is not null)
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(clock);
+        }
+
+        _configureTestServices?.Invoke(services);
     }
 
     private void UnbindPooledHost()
@@ -384,7 +400,7 @@ public sealed class ApiWebApplicationFactory(
         IServiceCollection services,
         Func<string> getMigratorConnectionString,
         Func<string> getRuntimeConnectionString,
-        bool runtimeIdentityOutsideRequests,
+        Func<bool> runtimeIdentityOutsideRequests,
         bool enableRealtimeRevocationWorker,
         Action<IServiceCollection>? configureTestServices)
     {
@@ -431,7 +447,7 @@ public sealed class ApiWebApplicationFactory(
         IServiceCollection services,
         Func<string> getMigratorConnectionString,
         Func<string> getRuntimeConnectionString,
-        bool runtimeIdentityOutsideRequests)
+        Func<bool> runtimeIdentityOutsideRequests)
     {
         services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
         services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
@@ -449,7 +465,7 @@ public sealed class ApiWebApplicationFactory(
             // everywhere with runtimeIdentityOutsideRequests: without that, it
             // would run against the owner's pool and prove nothing.
             var httpContextAccessor = sp.GetService<IHttpContextAccessor>();
-            var connectionString = runtimeIdentityOutsideRequests || httpContextAccessor?.HttpContext is not null
+            var connectionString = runtimeIdentityOutsideRequests() || httpContextAccessor?.HttpContext is not null
                 ? getRuntimeConnectionString()
                 : getMigratorConnectionString();
 

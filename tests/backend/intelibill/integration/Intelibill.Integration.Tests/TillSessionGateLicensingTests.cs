@@ -70,7 +70,7 @@ public sealed partial class TillSessionGateLicensingTests
     [Fact]
     public async Task Open_waits_for_the_shop_licence_fence_before_any_business_write()
     {
-        using var host = CreateHost();
+        using var host = CreateHost(productionLockBudgets: true);
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);

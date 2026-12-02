@@ -41,20 +41,12 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
     }
     public OfflineReconciliationControllerTests(PostgreSqlTestFixture fixture)
     {
-        _factory = new(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_clock);
-            services.RemoveAll<IBusinessClock>(); services.AddSingleton<IBusinessClock>(new BusinessClock(_clock));
-        });
+        _factory = new(fixture, clock: _clock);
     }
 
     public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
 
-    public ValueTask DisposeAsync()
-    {
-        _factory.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

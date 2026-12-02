@@ -26,13 +26,15 @@ public sealed partial class CustomerCreationGateLicensingTests(PostgreSqlTestFix
     private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost()
+    // A test whose request is meant to give up on a held lock asks for production's lock budgets, so it
+    // waits seconds instead of the raised budget that tests queueing several requests need.
+    private ApiWebApplicationFactory CreateHost(bool productionLockBudgets = false)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        }, runtimeIdentityOutsideRequests: true);
+        var host = new ApiWebApplicationFactory(
+            fixture,
+            runtimeIdentityOutsideRequests: true,
+            productionLockBudgets: productionLockBudgets,
+            clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

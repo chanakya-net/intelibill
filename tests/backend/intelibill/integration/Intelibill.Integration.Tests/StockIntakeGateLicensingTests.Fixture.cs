@@ -28,12 +28,7 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
 
     private ApiWebApplicationFactory CreateHost(Action<IServiceCollection>? configure = null)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-            configure?.Invoke(services);
-        }, runtimeIdentityOutsideRequests: true);
+        var host = new ApiWebApplicationFactory(fixture, configure, runtimeIdentityOutsideRequests: true, clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

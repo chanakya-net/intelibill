@@ -5,6 +5,7 @@ using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -25,9 +26,8 @@ public sealed class MerchantSlotPoolFixture : IAsyncLifetime
 }
 
 /// <summary>
-/// Process-wide pool of indexed execution slots (<c>0..Degree-1</c>). Each slot owns its own
-/// PostgreSQL template copy (<c>integration_template_s{slot}</c>) and lazily boots one warm
-/// plain <see cref="PooledMerchantHost"/> reused across tests that acquire the slot.
+/// Process-wide pool of indexed execution slots (<c>0..Degree-1</c>). Each slot lazily boots one
+/// warm <see cref="PooledMerchantHost"/> reused across tests that acquire the slot.
 /// </summary>
 internal sealed class MerchantSlotPool : IAsyncDisposable
 {
@@ -86,63 +86,78 @@ internal sealed class MerchantExecutionSlot(int index) : IAsyncDisposable
     }
 }
 
+/// <summary>The database one test owns, with the owner and runtime connection strings that reach it.</summary>
+internal sealed record MerchantDatabaseBinding(string DatabaseName, string MigratorConnectionString, string RuntimeConnectionString);
+
 /// <summary>
 /// Mutable database binding read on every EF scope and health probe of a warm pooled merchant host.
 /// Only one test owns a slot at a time; volatile reads/writes guarantee cross-thread visibility.
 /// </summary>
-internal sealed class SwappableMerchantDatabase
+internal sealed class SwappableMerchantDatabase(MerchantDatabaseBinding initial)
 {
-    private string _databaseName;
-    private string _migratorConnectionString;
-    private string _runtimeConnectionString;
+    private MerchantDatabaseBinding _current = initial;
 
-    public SwappableMerchantDatabase(string databaseName, string migratorConnectionString, string runtimeConnectionString)
-    {
-        _databaseName = databaseName;
-        _migratorConnectionString = migratorConnectionString;
-        _runtimeConnectionString = runtimeConnectionString;
-    }
+    public string DatabaseName => Volatile.Read(ref _current).DatabaseName;
 
-    public string DatabaseName => Volatile.Read(ref _databaseName);
+    public string MigratorConnectionString => Volatile.Read(ref _current).MigratorConnectionString;
 
-    public string MigratorConnectionString => Volatile.Read(ref _migratorConnectionString);
+    public string RuntimeConnectionString => Volatile.Read(ref _current).RuntimeConnectionString;
 
-    public string RuntimeConnectionString => Volatile.Read(ref _runtimeConnectionString);
+    public void Bind(MerchantDatabaseBinding binding) => Volatile.Write(ref _current, binding);
+}
 
-    public void Bind(string databaseName, string migratorConnectionString, string runtimeConnectionString)
-    {
-        Volatile.Write(ref _databaseName, databaseName);
-        Volatile.Write(ref _migratorConnectionString, migratorConnectionString);
-        Volatile.Write(ref _runtimeConnectionString, runtimeConnectionString);
-    }
+/// <summary>
+/// The clock of a warm pooled merchant host. It reads the system clock until a test binds its own,
+/// so a test that moves time no longer needs a host built around its clock.
+/// </summary>
+internal sealed class SwappableClock : TimeProvider
+{
+    private TimeProvider _current = System;
+
+    public override TimeZoneInfo LocalTimeZone => Volatile.Read(ref _current).LocalTimeZone;
+
+    public override long TimestampFrequency => Volatile.Read(ref _current).TimestampFrequency;
+
+    public void Use(TimeProvider? clock) => Volatile.Write(ref _current, clock ?? System);
+
+    public override DateTimeOffset GetUtcNow() => Volatile.Read(ref _current).GetUtcNow();
+
+    public override long GetTimestamp() => Volatile.Read(ref _current).GetTimestamp();
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        Volatile.Read(ref _current).CreateTimer(callback, state, dueTime, period);
 }
 
 /// <summary>
 /// Long-lived plain merchant <see cref="WebApplicationFactory{TEntryPoint}"/> kept warm inside one
-/// <see cref="MerchantExecutionSlot"/>. Rebinds its database before each test and restores mutable
-/// singleton options when released.
+/// <see cref="MerchantExecutionSlot"/>. Rebinds its database, clock and outside-request identity
+/// before each test and restores them, with the mutable singleton options, when released.
 /// </summary>
 internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
 {
-    private readonly Lock _clientGate = new();
-    private readonly string _placeholderDatabase = "integration";
-    private readonly string _placeholderMigrator;
-    private readonly string _placeholderRuntime;
-    private readonly SwappableMerchantDatabase _database;
+    private const string PlaceholderDatabase = "integration";
 
+    private readonly Lock _clientGate = new();
+    private readonly MerchantDatabaseBinding _placeholder;
+    private readonly SwappableMerchantDatabase _database;
+    private readonly SwappableClock _clock = new();
+
+    private volatile bool _runtimeIdentityOutsideRequests;
     private TillOptionsSnapshot? _initialTillOptions;
     private SaleCancellationSnapshot? _initialCancellationOptions;
 
     public PooledMerchantHost()
     {
-        _placeholderMigrator = SharedPostgres.ConnectionStringFor(_placeholderDatabase);
-        _placeholderRuntime = RestrictedRuntimeRole.ConnectionStringFor(_placeholderMigrator);
-        _database = new SwappableMerchantDatabase(_placeholderDatabase, _placeholderMigrator, _placeholderRuntime);
+        var migrator = SharedPostgres.ConnectionStringFor(PlaceholderDatabase);
+        _placeholder = new MerchantDatabaseBinding(PlaceholderDatabase, migrator, RestrictedRuntimeRole.ConnectionStringFor(migrator));
+        _database = new SwappableMerchantDatabase(_placeholder);
     }
 
-    public void Bind(string databaseName, string migratorConnectionString, string runtimeConnectionString)
+    public void Bind(MerchantDatabaseBinding database, TimeProvider? clock, bool runtimeIdentityOutsideRequests)
     {
-        _database.Bind(databaseName, migratorConnectionString, runtimeConnectionString);
+        _database.Bind(database);
+        _clock.Use(clock);
+        _runtimeIdentityOutsideRequests = runtimeIdentityOutsideRequests;
         EnsureSnapshotsCaptured();
     }
 
@@ -175,7 +190,9 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
             direct.AllowedShopIds = [.. cancellation.AllowedShopIds];
         }
 
-        _database.Bind(_placeholderDatabase, _placeholderMigrator, _placeholderRuntime);
+        _database.Bind(_placeholder);
+        _clock.Use(null);
+        _runtimeIdentityOutsideRequests = false;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -189,10 +206,17 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
             enableIdentityMail: true,
             enablePhoneAuth: true,
             maxPoolSize: null,
-            runtimeIdentityOutsideRequests: false,
+            runtimeIdentityOutsideRequests: () => _runtimeIdentityOutsideRequests,
             productionLockBudgets: false,
             enableRealtimeRevocationWorker: false,
-            configureTestServices: services => ConfigureSwappableHealthChecks(services, _database));
+            configureTestServices: ConfigureSwappableServices);
+    }
+
+    private void ConfigureSwappableServices(IServiceCollection services)
+    {
+        services.RemoveAll<TimeProvider>();
+        services.AddSingleton<TimeProvider>(_clock);
+        ConfigureSwappableHealthChecks(services, _database);
     }
 
     private void EnsureSnapshotsCaptured()

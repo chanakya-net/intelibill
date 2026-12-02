@@ -27,23 +27,35 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
     private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost(IExternalProductLookupService? lookup = null, IProductHubNotifier? notifier = null)
+    // A test whose request is meant to give up on a held lock asks for production's lock budgets, so it
+    // waits seconds instead of the raised budget that tests queueing several requests need.
+    private ApiWebApplicationFactory CreateHost(
+        IExternalProductLookupService? lookup = null,
+        IProductHubNotifier? notifier = null,
+        bool productionLockBudgets = false)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            if (lookup is not null)
+        // Only a host that swaps a collaborator needs to be built for this test.
+        Action<IServiceCollection>? replaceCollaborators = lookup is null && notifier is null
+            ? null
+            : services =>
             {
-                services.RemoveAll<IExternalProductLookupService>();
-                services.AddSingleton(lookup);
-            }
-            if (notifier is not null)
-            {
-                services.RemoveAll<IProductHubNotifier>();
-                services.AddSingleton(notifier);
-            }
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        }, runtimeIdentityOutsideRequests: true);
+                if (lookup is not null)
+                {
+                    services.RemoveAll<IExternalProductLookupService>();
+                    services.AddSingleton(lookup);
+                }
+                if (notifier is not null)
+                {
+                    services.RemoveAll<IProductHubNotifier>();
+                    services.AddSingleton(notifier);
+                }
+            };
+        var host = new ApiWebApplicationFactory(
+            fixture,
+            replaceCollaborators,
+            runtimeIdentityOutsideRequests: true,
+            productionLockBudgets: productionLockBudgets,
+            clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

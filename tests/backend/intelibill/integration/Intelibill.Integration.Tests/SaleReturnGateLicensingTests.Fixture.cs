@@ -31,11 +31,7 @@ public sealed partial class SaleReturnGateLicensingTests(PostgreSqlTestFixture f
 
     private ApiWebApplicationFactory CreateHost()
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        }, runtimeIdentityOutsideRequests: true);
+        var host = new ApiWebApplicationFactory(fixture, runtimeIdentityOutsideRequests: true, clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }

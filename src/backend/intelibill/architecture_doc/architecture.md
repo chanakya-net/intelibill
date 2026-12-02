@@ -1094,29 +1094,39 @@ directory with the live classifications of routes, Wolverine handlers, writers, 
 ### Integration test databases and parallelism
 
 One PostgreSQL container serves the whole run (`SharedPostgres`, durability off, data
-directory in memory). Migrations are applied once, to `integration_template`, and copied once per
-execution slot (`integration_template_s{slot}`); every test database is a `CREATE DATABASE … TEMPLATE`
-copy from its leased slot's template, so a test never replays migrations and concurrent clones avoid
-template-lock contention. Each copy carries the runtime role's privileges, and drops clear only that
-database's Npgsql pools.
+directory in memory). Migrations are applied once, to `integration_template`; every test database is
+a `CREATE DATABASE … TEMPLATE … STRATEGY FILE_COPY` copy of it, so a test never replays migrations. All
+slots copy the one template at the same time: PostgreSQL refuses a copy only while a session is connected
+to the template, and the template accepts no connections. `FILE_COPY` copies the files instead of writing
+every block to the WAL, which is several times quicker when eight copies run at once. Each copy carries
+the runtime role's privileges, and drops clear only that database's Npgsql pools.
 
 API hosts under test raise the database wait budgets (`TestDatabaseBudgets` in
 `tests/backend/shared/IntegrationTestRuntime.cs`): `DatabaseLocks:Brief`/`Standard` become 20 s / 25 s
 instead of production's 3 s / 5 s, and the licensing command timeout 30 s. Concurrency tests
 queue several requests behind a held lock; on a loaded runner the next request could take longer
 than 3 s to arrive, the first waiter gave up, and the test saw an outage instead of contention.
-Contexts a test builds itself keep the production defaults.
+Contexts a test builds itself keep the production defaults. A test whose single request is meant to
+give up on a held lock asks its host for `productionLockBudgets: true`, so it waits 3 s or 5 s instead
+of 20 s or 25 s. Where the host is a field of the class, `RunningTest.Is(nameof(TheTest))` asks for it
+for that one test (xUnit builds one class instance per test). Keep the raised budgets for a test that
+queues several requests, or that must observe a waiter and release the lock before the waiter gives up.
 
 Tests run on **xUnit v3 (`4.0.3`) + Microsoft Testing Platform v2 (MTP v2)** with `"parallelMode": "all"`
 in `xunit.runner.json`, so tests run in parallel both across classes and within the same class.
 `IntegrationParallelism` / `IntegrationSlotPool` decides how many test slots run at once:
 one per processor, as many as memory allows, at most eight (`INTEGRATION_TEST_PARALLELISM`
-overrides it; `1` is strictly serial). Each slot owns a warm pooled plain `ApiWebApplicationFactory`
-backed by `SwappableMerchantDatabase` (restoring `TillSessionOptions` / `SaleCancellationOptions` on
-release, disabling idle periodic DB-polling workers, using cost-4 `FastPasswordHashing`, Server GC,
-and infinite `HttpClient` handler lifetimes). Custom-DI hosts run unpooled against their own leased
-per-test database, and `TestHostModuleInitializer` sets `OTEL_SDK_DISABLED=true` and
-`DOTNET_ENVIRONMENT=Development` before host startup.
+overrides it; `1` is strictly serial). `SlotBoundParallelizationAttribute` gives xUnit the same number
+as its thread limit, so a test starts only when a slot is free; `xunit.runner.json` must not set
+`maxParallelThreads`, which would override it. Each slot owns a warm pooled plain
+`ApiWebApplicationFactory` backed by `SwappableMerchantDatabase` (restoring `TillSessionOptions` /
+`SaleCancellationOptions` on release, disabling idle periodic DB-polling workers, using cost-4
+`FastPasswordHashing`, Server GC, and infinite `HttpClient` handler lifetimes). The warm host also
+takes a test's own clock (`clock:`) and its `runtimeIdentityOutsideRequests` choice, because it reads
+both on every use; pass the clock that way instead of replacing `TimeProvider` in a service callback.
+Hosts with a service callback, production lock budgets, a pool size or disabled identity channels run
+unpooled against their own leased per-test database, and `TestHostModuleInitializer` sets
+`OTEL_SDK_DISABLED=true` and `DOTNET_ENVIRONMENT=Development` before host startup.
 
 `scripts/dev/test-integration.sh` and CI run `codegen write`,
 build, and set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1`, so hosts load the pre-built handler

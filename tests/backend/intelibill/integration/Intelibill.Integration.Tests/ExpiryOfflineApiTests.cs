@@ -35,11 +35,7 @@ public sealed class ExpiryOfflineApiTests : IAsyncLifetime, IDisposable
     }
     public ExpiryOfflineApiTests(PostgreSqlTestFixture fixture)
     {
-        _factory = new(fixture, services =>
-        {
-        services.RemoveAll<IBusinessClock>(); services.AddSingleton<IBusinessClock>(new BusinessClock(_time));
-        services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_time);
-        });
+        _factory = new(fixture, clock: _time);
     }
     public ValueTask InitializeAsync() => _factory.InitializeAsync();
     public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }

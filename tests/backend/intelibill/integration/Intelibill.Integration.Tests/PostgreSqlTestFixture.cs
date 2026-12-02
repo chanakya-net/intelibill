@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Tests.Integration;
@@ -24,7 +23,7 @@ public class PostgreSqlTestFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Leases one execution slot and clones a fresh migrated database from that slot's template.
+    /// Leases one execution slot and clones a fresh migrated database from the template.
     /// Disposing the lease drops the database with targeted pool clearing and releases the slot.
     /// </summary>
     [SuppressMessage(
@@ -38,7 +37,7 @@ public class PostgreSqlTestFixture : IAsyncLifetime
         var databaseName = "it_" + Guid.NewGuid().ToString("N");
         try
         {
-            await SharedPostgres.CreateFromTemplateAsync(databaseName, slotLease.Index);
+            await SharedPostgres.CreateFromTemplateAsync(databaseName);
             return new MerchantDatabaseLease(slotLease, databaseName);
         }
         catch
@@ -114,7 +113,6 @@ internal static class SharedPostgres
     private const string TemplateDatabase = "integration_template";
 
     private static readonly Lazy<Task> Started = new(StartCoreAsync, LazyThreadSafetyMode.ExecutionAndPublication);
-    private static readonly ConcurrentDictionary<int, Lazy<Task>> SlotTemplates = new();
 
     // Durability is switched off and the data directory lives in memory: nothing in
     // this server outlives the run, and creating or dropping a database is the most
@@ -136,13 +134,12 @@ internal static class SharedPostgres
     public static string ConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(Container.GetConnectionString()) { Database = database }.ConnectionString;
 
-    public static async Task CreateFromTemplateAsync(string database, int? slotIndex = null)
-    {
-        var sourceTemplate = slotIndex is { } slot
-            ? await EnsureSlotTemplateAsync(slot)
-            : TemplateDatabase;
-        await ExecuteAdminAsync($"CREATE DATABASE \"{database}\" TEMPLATE {sourceTemplate}");
-    }
+    // Every slot copies the one template at the same time: PostgreSQL only refuses a copy while a
+    // session is connected to the template, and the template accepts no connections. FILE_COPY
+    // copies the files instead of writing each block to the WAL, which is several times quicker
+    // when many copies run at once; the checkpoint it forces is cheap with durability switched off.
+    public static Task CreateFromTemplateAsync(string database) =>
+        ExecuteAdminAsync($"CREATE DATABASE \"{database}\" TEMPLATE {TemplateDatabase} STRATEGY FILE_COPY");
 
     public static async Task DropAsync(string database, int? maxPoolSize = null)
     {
@@ -161,22 +158,6 @@ internal static class SharedPostgres
     {
         using var probe = new NpgsqlConnection(connectionString);
         NpgsqlConnection.ClearPool(probe);
-    }
-
-    private static async Task<string> EnsureSlotTemplateAsync(int slotIndex)
-    {
-        var slotTemplate = $"{TemplateDatabase}_s{slotIndex}";
-        var lazy = SlotTemplates.GetOrAdd(
-            slotIndex,
-            _ => new Lazy<Task>(() => CloneSlotTemplateAsync(slotTemplate), LazyThreadSafetyMode.ExecutionAndPublication));
-        await lazy.Value;
-        return slotTemplate;
-    }
-
-    private static async Task CloneSlotTemplateAsync(string slotTemplate)
-    {
-        await ExecuteAdminAsync($"CREATE DATABASE {slotTemplate} TEMPLATE {TemplateDatabase}");
-        await ExecuteAdminAsync($"ALTER DATABASE {slotTemplate} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true");
     }
 
     private static async Task StartCoreAsync()

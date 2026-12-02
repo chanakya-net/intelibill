@@ -79,11 +79,10 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
 
     private ApiWebApplicationFactory CreateHost(bool runtimeIdentityOutsideRequests = true)
     {
-        var host = new ApiWebApplicationFactory(fixture, services =>
-        {
-            services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-        }, runtimeIdentityOutsideRequests: runtimeIdentityOutsideRequests);
+        var host = new ApiWebApplicationFactory(
+            fixture,
+            runtimeIdentityOutsideRequests: runtimeIdentityOutsideRequests,
+            clock: _clock);
         _migratorConnection = () => host.MigratorConnectionString;
         return host;
     }
