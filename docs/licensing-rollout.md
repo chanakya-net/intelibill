@@ -11,11 +11,13 @@ with pre-generated Wolverine handlers in the merchant test hosts, as CI does.
 Add `-- --filter-class '*CommerceContinuityTests'` to run the lifecycle checks alone.
 
 Tests run on **xUnit v3 (`4.0.3`) + MTP v2** with `"parallelMode": "collections"` and
-`"parallelAlgorithm": "conservative"` (`"maxParallelThreads": 8`), so up to eight test
-classes run concurrently across LIFO-affinitized slots (`IntegrationSlotPool`) while tests
-within each class execute back-to-back on the same warm host pool (`LicensingSlotPool`) to
-avoid evicting distinct class host configurations. The GitHub Actions Licensing job sets
-the concurrency limit to four slots.
+`"parallelAlgorithm": "conservative"`. xUnit runs as many test classes at once as there are
+slots (`SlotBoundParallelizationAttribute` reads `IntegrationParallelism.Degree`, at most
+eight), across LIFO-affinitized slots (`IntegrationSlotPool`), while tests within each class
+execute back-to-back on the same warm host pool (`LicensingSlotPool`) to avoid evicting
+distinct class host configurations. Do not set `maxParallelThreads` in `xunit.runner.json`:
+it overrides the attribute, and more running classes than slots spreads each class over
+several slots. The GitHub Actions Licensing job sets the limit to four slots.
 One PostgreSQL container serves ordinary tests (with `-c log_statement=ddl` enabled only on
 isolated containers). Each execution slot (`0..Degree-1`) owns its process-wide warm host
 pool (`LicensingSlotPool`), lazily cloned `merchant_slot_{slot}` database, and per-slot

@@ -1,6 +1,5 @@
 {
   "$schema": "https://xunit.net/schema/current/xunit.runner.schema.json",
   "parallelMode": "all",
-  "parallelAlgorithm": "conservative",
-  "maxParallelThreads": 8
+  "parallelAlgorithm": "conservative"
 }

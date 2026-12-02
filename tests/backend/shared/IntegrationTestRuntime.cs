@@ -1,4 +1,8 @@
 using System.Collections.Concurrent;
+using Xunit.Sdk;
+using Xunit.v3;
+
+[assembly: Intelibill.Tests.Integration.SlotBoundParallelization]
 
 namespace Intelibill.Tests.Integration;
 
@@ -28,14 +32,32 @@ internal static class IntegrationParallelism
             ? configured
             : Math.Clamp(Math.Min(Environment.ProcessorCount, ClassesThatFitInMemory()), 1, Ceiling);
 
-    public static SemaphoreSlim Slots { get; } = new(Degree, Degree);
-
     private static int ClassesThatFitInMemory()
     {
         var gigabytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024d * 1024 * 1024);
         var perClass = PregeneratedHandlers.Enabled ? GigabytesPerClassPregenerated : GigabytesPerClassCompiling;
         return (int)(gigabytes / perClass);
     }
+}
+
+/// <summary>
+/// Lets xUnit run exactly as many tests at once as there are slots.
+/// </summary>
+/// <remarks>
+/// A test that xUnit starts without a free slot only queues for one, and its measured time and
+/// any clock it read at construction grow stale while it waits. The licensing suite also keeps
+/// warm hosts per slot, which a surplus of started tests spreads across slots and evicts.
+/// <c>xunit.runner.json</c> must not set <c>maxParallelThreads</c>: runner configuration wins
+/// over this attribute.
+/// </remarks>
+[AttributeUsage(AttributeTargets.Assembly)]
+internal sealed class SlotBoundParallelizationAttribute : Attribute, IParallelizationAttribute
+{
+    public ParallelAlgorithm? GetAlgorithm() => null;
+
+    public int? GetMaxThreads() => IntegrationParallelism.Degree;
+
+    public ParallelMode? GetMode() => null;
 }
 
 /// <summary>
