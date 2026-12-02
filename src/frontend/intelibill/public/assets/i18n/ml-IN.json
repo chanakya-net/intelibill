@@ -983,8 +983,8 @@
     "chip": "HSN: {{ hsnCode }} · {{ taxPercentage }}%",
     "change": "മാറ്റുക",
     "loading": "HSN മുകളിലേക്ക് നോക്കുന്നു...",
-    "hsnSuggestions": "HSN നിർദ്ദേശങ്ങൾ",
-    "taxSuggestions": "നികുതി നിർദ്ദേശങ്ങൾ"
+    "suggestionListLabel": "HSN കോഡ്, GST നിരക്ക് നിർദ്ദേശങ്ങൾ",
+    "suggestionOption": "{{ hsnCode }} · GST {{ gstRate }}%"
   },
   "profile": {
     "account": "അക്കൗണ്ട്",

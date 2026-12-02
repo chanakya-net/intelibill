@@ -15,9 +15,14 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { LucideCheck } from '@lucide/angular';
-import { firstValueFrom } from 'rxjs';
 
-import { InventoryService } from '../../inventory/services/inventory.service';
+import {
+  fillFromPickedHsnSuggestion,
+  fillUntouchedFromHsnSuggestion,
+} from '../../inventory/components/hsn-suggestion-popup/hsn-suggestion-form';
+import { HsnSuggestionPopupComponent } from '../../inventory/components/hsn-suggestion-popup/hsn-suggestion-popup.component';
+import { HsnSuggestionLookupService } from '../../inventory/services/hsn-suggestion-lookup.service';
+import type { HsnSuggestion } from '../../inventory/services/inventory.models';
 import type { Service } from '../services/service.models';
 import { ServiceService } from '../services/service.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
@@ -31,8 +36,10 @@ import { InputValidators } from '../../../shared/forms/input-validation';
     IbDialogComponent,
     IbErrorBannerComponent,
     LucideCheck,
+    HsnSuggestionPopupComponent,
     TranslocoPipe,
   ],
+  providers: [HsnSuggestionLookupService],
   templateUrl: './edit-service-overlay.component.html',
   styleUrl: './edit-service-overlay.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,15 +47,12 @@ import { InputValidators } from '../../../shared/forms/input-validation';
 export class EditServiceOverlayComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly serviceService = inject(ServiceService);
-  private readonly inventoryService = inject(InventoryService);
+  readonly hsnLookup = inject(HsnSuggestionLookupService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly isSubmitting = signal(false);
-  readonly isLoadingHsn = signal(false);
   readonly serverError = signal('');
-  readonly suggestedHsnCodes = signal<string[]>([]);
-  readonly suggestedTaxSlabs = signal<string[]>([]);
 
   @Input({ required: true }) service!: Service;
   @Output() readonly closeRequested = new EventEmitter<void>();
@@ -92,15 +96,12 @@ export class EditServiceOverlayComponent implements OnInit {
     void this.lookupHsn();
   }
 
-  selectSuggestedHsnCode(hsnCode: string): void {
-    this.form.controls.hsnCode.setValue(hsnCode);
-  }
-
-  selectSuggestedTaxSlab(taxPercentage: string): void {
-    const parsedTaxRate = this.parseTaxPercentage(taxPercentage);
-    if (parsedTaxRate !== null) {
-      this.form.controls.taxRatePercent.setValue(parsedTaxRate);
-    }
+  onHsnSuggestionPicked(suggestion: HsnSuggestion): void {
+    fillFromPickedHsnSuggestion(
+      suggestion,
+      this.form.controls.hsnCode,
+      this.form.controls.taxRatePercent,
+    );
   }
 
   async onSubmit(): Promise<void> {
@@ -140,47 +141,18 @@ export class EditServiceOverlayComponent implements OnInit {
   }
 
   private async lookupHsn(): Promise<void> {
-    const productName = this.form.controls.name.value.trim();
-    if (productName.length < 3) {
-      this.suggestedHsnCodes.set([]);
-      this.suggestedTaxSlabs.set([]);
-      return;
-    }
-
-    this.isLoadingHsn.set(true);
-    try {
-      const result = await firstValueFrom(this.inventoryService.lookupHsn(productName));
-      this.suggestedHsnCodes.set([...result.hsnCodes]);
-      this.suggestedTaxSlabs.set(result.taxScenarios.map((scenario) => scenario.taxPercentage));
-
-      const suggestedHsn = result.hsnCodes.length === 1 ? result.hsnCodes[0] : null;
-      const suggestedTaxRate =
-        result.taxScenarios.length === 1
-          ? this.parseTaxPercentage(result.taxScenarios[0].taxPercentage)
-          : null;
-
-      if (!this.form.controls.hsnCode.dirty && suggestedHsn) {
-        this.form.controls.hsnCode.setValue(suggestedHsn);
-      }
-
-      if (!this.form.controls.taxRatePercent.dirty && suggestedTaxRate !== null) {
-        this.form.controls.taxRatePercent.setValue(suggestedTaxRate);
-      }
-    } catch {
-      this.suggestedHsnCodes.set([]);
-      this.suggestedTaxSlabs.set([]);
-    } finally {
-      this.isLoadingHsn.set(false);
+    const only = await this.hsnLookup.lookup(this.form.controls.name.value);
+    if (only) {
+      fillUntouchedFromHsnSuggestion(
+        only,
+        this.form.controls.hsnCode,
+        this.form.controls.taxRatePercent,
+      );
     }
   }
 
   private nullableTrimmed(value: string): string | null {
     const normalized = value.trim();
     return normalized.length > 0 ? normalized : null;
-  }
-
-  private parseTaxPercentage(value: string): number | null {
-    const parsed = Number.parseFloat(value.replace('%', '').trim());
-    return Number.isFinite(parsed) ? parsed : null;
   }
 }

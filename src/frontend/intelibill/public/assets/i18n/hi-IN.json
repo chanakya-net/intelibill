@@ -983,8 +983,8 @@
     "chip": "HSN: {{ hsnCode }} · {{ taxPercentage }}%",
     "change": "परिवर्तन",
     "loading": "ऊपर देख रहे हैं HSN...",
-    "hsnSuggestions": "HSN सुझाव",
-    "taxSuggestions": "कर सुझाव"
+    "suggestionListLabel": "HSN कोड और GST दर के सुझाव",
+    "suggestionOption": "{{ hsnCode }} · GST {{ gstRate }}%"
   },
   "profile": {
     "account": "खाता",

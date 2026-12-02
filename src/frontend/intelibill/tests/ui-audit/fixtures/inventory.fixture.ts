@@ -91,8 +91,7 @@ export async function installInventoryFixture(
   await page.route(`${API_BASE}/items**`, (route) => handleItemsRoute(route, state));
   await page.route(`${API_BASE}/hsn/lookup`, (route) =>
     fulfillJson(route, {
-      hsnCodes: ['0401'],
-      taxScenarios: [{ condition: 'Audit rate', taxPercentage: '5%' }],
+      suggestions: [{ hsnCode: '0401', gstRate: 5 }],
     }),
   );
 }

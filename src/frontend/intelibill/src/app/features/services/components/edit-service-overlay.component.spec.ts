@@ -16,8 +16,7 @@ describe('EditServiceOverlayComponent', () => {
   const inventoryService = {
     lookupHsn: vi.fn(() =>
       of({
-        hsnCodes: ['9983'],
-        taxScenarios: [{ taxPercentage: '18%' }],
+        suggestions: [{ hsnCode: '9983', gstRate: 18 }],
       }),
     ),
   };
@@ -87,7 +86,7 @@ describe('EditServiceOverlayComponent', () => {
 
     component.form.controls.name.setValue('Support plan');
     component.onNameBlur();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve));
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -96,7 +95,7 @@ describe('EditServiceOverlayComponent', () => {
     expect(host.querySelector('ib-dialog')).toBeTruthy();
     expect(dialog.querySelector('.overlay')).toBeFalsy();
     expect(dialog.querySelectorAll('input[type="number"]')).toHaveLength(2);
-    expect(dialog.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
+    expect(dialog.querySelector('app-hsn-suggestion-popup')).toBeTruthy();
   });
 
   it('submits an update payload without changing the code', async () => {

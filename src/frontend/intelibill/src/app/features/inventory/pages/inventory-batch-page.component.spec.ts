@@ -32,8 +32,7 @@ import { AppReloadService } from '../../../core/services/app-reload.service';
 
 describe('InventoryBatchPageComponent', () => {
   const emptyLookupResult = {
-    hsnCodes: [] as string[],
-    taxScenarios: [] as { condition: string; taxPercentage: string }[],
+    suggestions: [] as { hsnCode: string; gstRate: number }[],
   };
 
   const productDetails = {

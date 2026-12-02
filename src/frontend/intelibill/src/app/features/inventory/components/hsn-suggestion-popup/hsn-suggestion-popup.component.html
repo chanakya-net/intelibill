@@ -1,0 +1,43 @@
+<brn-popover
+  align="start"
+  [sideOffset]="4"
+  [role]="null"
+  [attachTo]="anchor()"
+  [state]="isOpen() ? 'open' : 'closed'"
+  [restoreFocus]="false"
+  [autoFocus]="false"
+  (closed)="onPopoverClosed()"
+>
+  <ng-template brnPopoverContent class="ib-popover-pane">
+    <div
+      #listbox
+      class="ib-autocomplete__panel"
+      role="listbox"
+      tabindex="0"
+      [id]="listId"
+      [attr.aria-label]="'hsn.suggestionListLabel' | transloco"
+      [attr.aria-activedescendant]="activeIndex() >= 0 ? optionId(activeIndex()) : null"
+      (keydown)="onKeydown($event)"
+    >
+      @for (suggestion of suggestions(); track $index; let idx = $index) {
+        <div
+          role="option"
+          class="ib-autocomplete__item ib-autocomplete__item--mono"
+          [id]="optionId(idx)"
+          [attr.data-hsn-code]="suggestion.hsnCode"
+          [attr.data-gst-rate]="suggestion.gstRate"
+          [attr.aria-selected]="idx === activeIndex()"
+          [attr.data-highlighted]="idx === activeIndex() ? '' : null"
+          (mousedown)="$event.preventDefault()"
+          (mouseenter)="activeIndex.set(idx)"
+          (click)="choose(suggestion)"
+        >
+          {{
+            'hsn.suggestionOption'
+              | transloco: { hsnCode: suggestion.hsnCode, gstRate: suggestion.gstRate }
+          }}
+        </div>
+      }
+    </div>
+  </ng-template>
+</brn-popover>

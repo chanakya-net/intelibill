@@ -250,41 +250,33 @@ describe('InventoryService', () => {
     const { service, http } = setup();
 
     service.lookupHsn('Milk').subscribe((result) => {
-      expect(result.hsnCodes).toHaveLength(1);
+      expect(result.suggestions).toHaveLength(1);
     });
 
     const request = http.expectOne(`${API_BASE_URL}/hsn/lookup`);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({ productName: 'Milk' });
 
-    request.flush({
-      hsnCodes: ['0401'],
-      taxScenarios: [{ condition: 'General dairy', taxPercentage: '18%' }],
-    });
+    request.flush({ suggestions: [{ hsnCode: '0401', gstRate: 5 }] });
 
     http.verify();
   });
 
-  it('lookupHsn_ReturnsHsnCodesAndTaxScenarios', () => {
+  it('lookupHsn_ReturnsEveryHsnAndGstRatePairInOrder', () => {
     const { service, http } = setup();
+    const suggestions = [
+      { hsnCode: '10063020', gstRate: 5 },
+      { hsnCode: '10063020', gstRate: 0 },
+      { hsnCode: '7108', gstRate: 0.25 },
+    ];
 
-    service.lookupHsn('Milk').subscribe((result) => {
-      expect(result.hsnCodes).toEqual(['0401', '0402']);
-      expect(result.taxScenarios).toEqual([
-        { condition: 'General dairy', taxPercentage: '18%' },
-        { condition: 'Special rate', taxPercentage: '12%' },
-      ]);
+    service.lookupHsn('Basmati rice').subscribe((result) => {
+      expect(result.suggestions).toEqual(suggestions);
     });
 
     const request = http.expectOne(`${API_BASE_URL}/hsn/lookup`);
     expect(request.request.method).toBe('POST');
-    request.flush({
-      hsnCodes: ['0401', '0402'],
-      taxScenarios: [
-        { condition: 'General dairy', taxPercentage: '18%' },
-        { condition: 'Special rate', taxPercentage: '12%' },
-      ],
-    });
+    request.flush({ suggestions });
 
     http.verify();
   });

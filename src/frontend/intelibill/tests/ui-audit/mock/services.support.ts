@@ -132,7 +132,7 @@ export async function openServices(
   await page.route('**/api/hsn/lookup', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ hsnCodes: ['9987'], taxScenarios: [{ taxPercentage: '18%' }] }),
+      body: JSON.stringify({ suggestions: [{ hsnCode: '9987', gstRate: 18 }] }),
     });
   });
   await page.goto('/services');

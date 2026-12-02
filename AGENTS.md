@@ -28,7 +28,7 @@ Each context starts from one `Baseline` migration that runs an embedded, verifie
 - Admin web (`src/frontend/licensing`): `bun run build`, `bun run test --watch=false`, `bun run audit:release`
 - **Mandatory fast checks when touching frontend:**
   - Whenever templates, copy, or `src/frontend/intelibill/public/assets/i18n/*.json` change, run `(cd src/frontend/intelibill && bun run test --run src/app/core/i18n)` (validates all 9 locales).
-  - Preserve style duplicate ceiling (`27`, only goes down): `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`.
+  - Preserve style duplicate ceiling (`15`, only goes down): `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`.
   - Service worker / release audit: `(cd src/frontend/intelibill && bun run build && bun run audit:ui:release)`. Never ship Angular's bare `ngsw-worker.js` — `bun run build` wraps it with `service-worker/protected-api-worker.js` so `/api` and `/hubs` bypass cache.
 
 **Mobile** (`src/mobile/android/intelibill_mobile`, Flutter Android only, `.flutter-version` `3.44.2`):

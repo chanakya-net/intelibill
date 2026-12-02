@@ -98,10 +98,8 @@ export class BatchRowFormStateService {
     { labelKey: 'inventory.withoutTax', value: false },
   ]);
 
-  readonly pickerHsnOptions = computed(() => [...(this.hsnResult()?.hsnCodes ?? [])]);
-  readonly pickerTaxOptions = computed(() =>
-    (this.hsnResult()?.taxScenarios ?? []).map((s) => s.taxPercentage),
-  );
+  readonly pickerHsnOptions = computed(() => this.batchDefaults.hsnCodeOptions(this.hsnResult()));
+  readonly pickerTaxOptions = computed(() => this.batchDefaults.taxRateOptions(this.hsnResult()));
   readonly suppliers = this.supplierSearch.items;
   readonly form = this.formBuilder.nonNullable.group(
     {
@@ -225,18 +223,20 @@ export class BatchRowFormStateService {
       }
 
       this.hsnResult.set(result);
-      if (result.hsnCodes.length === 1 && result.taxScenarios.length === 1) {
-        this.applyHsnSelection(result.hsnCodes[0], result.taxScenarios[0].taxPercentage);
+      const suggestions = result.suggestions;
+      if (suggestions.length === 1) {
+        this.applyHsnSelection(
+          suggestions[0].hsnCode,
+          this.batchDefaults.formatTaxPercentage(suggestions[0].gstRate),
+        );
         return;
       }
 
-      if (result.hsnCodes.length > 0 || result.taxScenarios.length > 0) {
-        this.pickerHsnCode = result.hsnCodes[0] ?? null;
-        this.pickerTaxRate = result.taxScenarios[0]?.taxPercentage ?? null;
-        this.filteredPickerHsnOptions.set([...result.hsnCodes]);
-        this.filteredPickerTaxOptions.set(
-          result.taxScenarios.map((scenario) => scenario.taxPercentage),
-        );
+      if (suggestions.length > 0) {
+        this.pickerHsnCode = suggestions[0].hsnCode;
+        this.pickerTaxRate = this.batchDefaults.formatTaxPercentage(suggestions[0].gstRate);
+        this.filteredPickerHsnOptions.set(this.pickerHsnOptions());
+        this.filteredPickerTaxOptions.set(this.pickerTaxOptions());
         this.pickerOpen.set(true);
       }
     } catch {
@@ -284,13 +284,12 @@ export class BatchRowFormStateService {
     try {
       const result = await this.batchDefaults.lookupHsn(itemName);
       this.hsnResult.set(result);
-      if (result.hsnCodes.length > 0 || result.taxScenarios.length > 0) {
-        this.pickerHsnCode = result.hsnCodes[0] ?? null;
-        this.pickerTaxRate = result.taxScenarios[0]?.taxPercentage ?? null;
-        this.filteredPickerHsnOptions.set([...result.hsnCodes]);
-        this.filteredPickerTaxOptions.set(
-          result.taxScenarios.map((scenario) => scenario.taxPercentage),
-        );
+      const suggestions = result.suggestions;
+      if (suggestions.length > 0) {
+        this.pickerHsnCode = suggestions[0].hsnCode;
+        this.pickerTaxRate = this.batchDefaults.formatTaxPercentage(suggestions[0].gstRate);
+        this.filteredPickerHsnOptions.set(this.pickerHsnOptions());
+        this.filteredPickerTaxOptions.set(this.pickerTaxOptions());
         this.pickerOpen.set(true);
       }
     } finally {
