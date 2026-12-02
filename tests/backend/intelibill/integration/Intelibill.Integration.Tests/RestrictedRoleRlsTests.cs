@@ -89,7 +89,7 @@ public sealed class RestrictedRoleRlsTests(PostgreSqlTestFixture fixture) : IAsy
     }
 
     [Fact]
-    public async Task SessionContext_IsSetOnEveryPooledConnection()
+    public async Task TenantContext_IsSetForEveryStatementOnAPooledConnection()
     {
         var session = new MutableSessionContext();
         await using var factory = new ApiWebApplicationFactory(
@@ -112,25 +112,19 @@ public sealed class RestrictedRoleRlsTests(PostgreSqlTestFixture fixture) : IAsy
             await using var scope = factory.Services.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            await context.Database.OpenConnectionAsync();
-            try
-            {
-                await using var command = context.Database.GetDbConnection().CreateCommand();
-                command.CommandText =
-                    "select current_setting('app.active_shop_id', true), current_setting('app.current_user_id', true)";
-                await using var reader = await command.ExecuteReaderAsync();
+            // Read through EF, the way the application's own statements run.
+            var seen = await context.Database
+                .SqlQueryRaw<SeenContext>(
+                    "select current_setting('app.active_shop_id', true) as shop, " +
+                    "current_setting('app.current_user_id', true) as actor")
+                .SingleAsync();
 
-                Assert.True(await reader.ReadAsync());
-                Assert.Equal(session.ActiveShopId!.Value.ToString(), reader.GetString(0));
-                Assert.Equal(session.UserId!.Value.ToString(), reader.GetString(1));
-            }
-            finally
-            {
-                await context.Database.CloseConnectionAsync();
-            }
+            Assert.Equal(session.ActiveShopId!.Value.ToString(), seen.Shop);
+            Assert.Equal(session.UserId!.Value.ToString(), seen.Actor);
         }
     }
 
+    private sealed record SeenContext(string Shop, string Actor);
 
     [Theory]
     [InlineData("supplier_returns")]

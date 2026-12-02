@@ -46,7 +46,7 @@ public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) :
 
     private static string UniquePhone() => $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}";
 
-    private static async Task<(Guid ShopId, string AccessToken)> CreateShopWithTokenAsync(HttpClient client, string prefix)
+    internal static async Task<(Guid ShopId, string AccessToken)> CreateShopWithTokenAsync(HttpClient client, string prefix)
     {
         var enrolled = await client.EnrollAsync(new
         {
@@ -76,7 +76,7 @@ public sealed class TenantRowLevelSecurityTests(PostgreSqlTestFixture fixture) :
         return (body.GetProperty("activeShopId").GetGuid(), body.GetProperty("accessToken").GetString()!);
     }
 
-    private static async Task<Guid> CreateItemAsync(HttpClient client, string token, string name)
+    internal static async Task<Guid> CreateItemAsync(HttpClient client, string token, string name)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/items");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

@@ -74,7 +74,7 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - ErrorOr results, not exceptions, for expected failures; FluentValidation for requests.
 - Repository abstractions plus `IUnitOfWork` for writes; no data annotations on entities.
 - Warnings are errors: every build must be analyzer-clean.
-- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`.
+- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`. Both are set per statement or per transaction and never left on the connection, so the API is also safe behind a transaction-mode pooler.
 - Never log exception messages, tokens, links or DTOs by hand; logging goes through `LogEventRedactor`.
 
 ## Documentation

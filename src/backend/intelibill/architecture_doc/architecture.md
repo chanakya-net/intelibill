@@ -21,7 +21,7 @@
 |---|---|---|
 | Domain | `src/backend/intelibill/Intelibill.Domain/` | Entities, value objects, domain events, repository interfaces — zero dependencies |
 | Application | `src/backend/intelibill/Intelibill.Application/` | Wolverine handlers, validators, use cases, error definitions — depends on Domain only |
-| Infrastructure | `src/backend/intelibill/Intelibill.Infrastructure/` | EF Core DbContext, repositories, migrations, auth/token services, `PostgresSessionContextInterceptor` for RLS |
+| Infrastructure | `src/backend/intelibill/Intelibill.Infrastructure/` | EF Core DbContext, repositories, migrations, auth/token services, tenant context interceptors for RLS |
 | Api | `src/backend/intelibill/Intelibill.Api/` | ASP.NET Core host, controllers, global exception middleware, DI wiring |
 
 ## Request Flow
@@ -35,7 +35,14 @@ HTTP Request
   → ErrorOr maps to ProblemDetails / HTTP response
 ```
 
-For authenticated requests, `active_shop_id` is extracted from JWT and set as a PostgreSQL session variable (`app.active_shop_id`) by the `PostgresSessionContextInterceptor`, enabling RLS row filtering.
+For authenticated requests, `active_shop_id` and the user id are read from the JWT and given to PostgreSQL as `app.active_shop_id` and `app.current_user_id`, which the RLS policies filter on. They are set with `set_config(..., true)`, so they end with the transaction and nothing stays on the server session:
+
+- `TenantContextCommandInterceptor` sends them in the same round trip as every statement that runs outside a transaction. PostgreSQL runs the two as one implicit transaction. The context statement returns a row, so the interceptor steps past it for readers and reads scalars itself; counts are unaffected.
+- `TenantContextTransactionInterceptor` sets them once when a transaction starts (or is adopted) and leaves statements inside it alone, so a shop entered through `ITenantWriteScope` stays in force.
+- An absent user or shop is written as an empty value, which every policy treats as no access. Background work therefore sees nothing until it enters a shop inside its own transaction.
+- A statement that does not go through EF (a command on `Database.GetDbConnection()`, the rate-limit store, health checks) carries no tenant context. Application code must not read tenant tables that way.
+
+Because no tenant value outlives its transaction, the API is safe behind a transaction-mode connection pooler; `TransactionPoolerTenantIsolationTests` runs the whole API through PgBouncer with one server connection. A pooler is still not used and not recommended at the current size (`docs/infrastructure-decisions.md` §9).
 
 The Dev migration job runs the EF bundle under the Merchant migrator identity.
 It then verifies grants for the separate runtime role, including read-only
@@ -61,7 +68,7 @@ the release workflow updates the Merchant API.
 
 - `Shop`, `ShopMembership`, `ShopRole` entities in Domain
 - Migration `20260425075353_InitialCreate` — consolidated schema including RLS policies on `shops` / `shop_memberships`
-- `PostgresSessionContextInterceptor` sets `app.current_user_id` and `app.active_shop_id` per request
+- The tenant context interceptors set `app.current_user_id` and `app.active_shop_id` for every statement and transaction of a request
 - Auth responses include `activeShopId` and accessible shop list
 
 ## Guided Merchant Onboarding

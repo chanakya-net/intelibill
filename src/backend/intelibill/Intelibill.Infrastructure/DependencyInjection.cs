@@ -81,13 +81,14 @@ public static class DependencyInjection
                 .UseSnakeCaseNamingConvention();
         });
 
-        // Registered under IInterceptor, not under its own type: a host that rebuilds
+        // Registered under IInterceptor, not under their own types: a host that rebuilds
         // the DbContext registration (the integration harness does) picks up every
-        // interceptor through IInterceptor, and a session interceptor it silently
+        // interceptor through IInterceptor, and a tenant-context interceptor it silently
         // dropped would leave app.active_shop_id unset and every policy inert.
-        // The two interceptors hook different events — connection versus command —
-        // so the order they are applied in does not matter.
-        services.AddScoped<IInterceptor, PostgresSessionContextInterceptor>();
+        // One covers statements outside a transaction and the other the start of each
+        // transaction; neither writes anything that outlives the transaction.
+        services.AddScoped<IInterceptor, TenantContextCommandInterceptor>();
+        services.AddScoped<IInterceptor, TenantContextTransactionInterceptor>();
         services.AddSingleton<RequestDatabaseTelemetryAccessor>();
         services.AddScoped<IInterceptor, RequestDatabaseCommandInterceptor>();
 

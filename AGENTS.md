@@ -70,7 +70,7 @@ Read `.agents/rules/maintainability.md` (rules and checklist) before writing or 
 
 ## Security, Tenancy & Runtime Invariants
 
-- **Multi-shop RLS**: session interceptor sets `app.current_user_id` and `app.active_shop_id`; tenant tables enforce PostgreSQL RLS.
+- **Multi-shop RLS**: interceptors set `app.current_user_id` and `app.active_shop_id` per statement or transaction, never on the session; tenant tables enforce RLS.
 - **Auth & sessions**: verified email/phone credentials only (no external IdP). Every access JWT carries `active_shop_id` and `AuthSession` `sid` (tokens without `sid` are refused). Refresh tokens are single-use SHA-256 hashes chained per session; roles are `Owner`, `Manager`, `Staff`.
 - **Rate limiting**: `RateLimitAttribute` / `RateLimitFilter` over `IAtomicRateLimitStore` (`rate_limit_buckets`); auth endpoints answer `503` when the store is down.
 - **Safe logging & errors**: Serilog sinks sit behind `LogEventRedactor` (`Intelibill.Shared.Web`). Never log exception messages, tokens, links, or DTOs by hand. Unhandled/API errors answer `{type,title,status,code,traceId,errors?}` via `SafeErrorFactory` and `SafeDiagnosticWriter`.
