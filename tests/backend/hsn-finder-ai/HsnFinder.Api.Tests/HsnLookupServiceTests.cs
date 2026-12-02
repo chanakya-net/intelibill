@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using HsnFinder.Api.Configuration;
+using HsnFinder.Api.Models.Responses;
 using HsnFinder.Api.Services;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Polly;
@@ -13,50 +15,73 @@ namespace HsnFinder.Api.Tests;
 public sealed class HsnLookupServiceTests : IDisposable
 {
     private const string RiceJson =
-        """{"name":"Basmati rice","HSN":"10063020","tax_scenarios":[{"condition":"Loose","tax_percentage":"0"}]}""";
+        """[{"hsn_number":"10063020","gst_rate":"5%"},{"hsn_number":"10063020","gst_rate":"0%"}]""";
 
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
 
     public void Dispose() => _cache.Dispose();
 
     [Fact]
-    public async Task Lookup_PlainJson_ReturnsMappedResponse()
+    public async Task Lookup_JsonArrayReply_ReturnsThePairsMostLikelyFirst()
     {
         var sut = CreateService(FakeChatClient.Returning(RiceJson));
 
         var result = await sut.LookupAsync("Basmati rice");
 
         Assert.False(result.IsError);
-        Assert.Equal("Basmati rice", result.Value.Name);
-        Assert.Equal(["10063020"], result.Value.Hsn);
-        var scenario = Assert.Single(result.Value.TaxScenarios);
-        Assert.Equal("Loose", scenario.Condition);
-        Assert.Equal("0", scenario.TaxPercentage);
+        Assert.Equal(
+            [new HsnSuggestion("10063020", "5%"), new HsnSuggestion("10063020", "0%")],
+            result.Value);
+    }
+
+    [Theory]
+    [InlineData("haircut")]
+    [InlineData("asdfgh")]
+    public async Task Lookup_EmptyArrayReply_ReturnsNoPairsAndCachesTheAnswer(string productName)
+    {
+        var chatClient = FakeChatClient.Returning("[]");
+        var sut = CreateService(chatClient);
+
+        var first = await sut.LookupAsync(productName);
+        var second = await sut.LookupAsync(productName);
+
+        Assert.False(first.IsError);
+        Assert.Empty(first.Value);
+        Assert.False(second.IsError);
+        Assert.Empty(second.Value);
+        Assert.Equal(1, chatClient.CallCount);
     }
 
     [Fact]
-    public async Task Lookup_JsonWrappedInProseAndCitations_IsParsed()
+    public async Task Lookup_ReplyWithInvalidItems_ReturnsOnlyTheValidPairs()
     {
-        var answer = "Here you go:\n" + RiceJson + " ([cbic-gst.gov.in](https://cbic-gst.gov.in/x?utm_source=openai))";
-        var sut = CreateService(FakeChatClient.Returning(answer));
+        const string reply = """
+            [
+              {"hsn_number":"8517.13.00","gst_rate":"18%"},
+              {"hsn_number":"85171400","gst_rate":"18"},
+              {"hsn_number":"8517","gst_rate":"18%"}
+            ]
+            """;
+        var sut = CreateService(FakeChatClient.Returning(reply));
 
-        var result = await sut.LookupAsync("Basmati rice");
+        var result = await sut.LookupAsync("mobile phone");
 
         Assert.False(result.IsError);
-        Assert.Equal("Basmati rice", result.Value.Name);
-        Assert.Equal(["10063020"], result.Value.Hsn);
+        Assert.Equal([new HsnSuggestion("8517", "18%")], result.Value);
     }
 
     [Fact]
-    public async Task Lookup_HsnArray_ReturnsAllCodes()
+    public async Task Lookup_OldShapeEntryUnderTheUnversionedCacheKey_IsNotReadBack()
     {
-        var json = """{"name":"Rice","HSN":["10063020","10063090"],"tax_scenarios":[]}""";
-        var sut = CreateService(FakeChatClient.Returning(json));
+        _cache.Set("hsn:rice", new { Name = "Rice", Hsn = new[] { "10063020" } }, TimeSpan.FromDays(30));
+        var chatClient = FakeChatClient.Returning(RiceJson);
+        var sut = CreateService(chatClient);
 
         var result = await sut.LookupAsync("Rice");
 
         Assert.False(result.IsError);
-        Assert.Equal(["10063020", "10063090"], result.Value.Hsn);
+        Assert.Equal(2, result.Value.Count);
+        Assert.Equal(1, chatClient.CallCount);
     }
 
     [Fact]
@@ -94,16 +119,16 @@ public sealed class HsnLookupServiceTests : IDisposable
         var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
-        await sut.LookupAsync("  basmati rice ");
+        await sut.LookupAsync("  toor dal ");
 
         Assert.Equal(2, chatClient.LastMessages.Count);
         var system = chatClient.LastMessages[0];
         Assert.Equal(ChatRole.System, system.Role);
-        Assert.Contains("CBIC", system.Text);
-        Assert.Contains("tax_scenarios", system.Text);
+        Assert.Equal(ExpectedSystemPrompt(), system.Text);
+        Assert.DoesNotContain("toor dal", system.Text);
         var user = chatClient.LastMessages[1];
         Assert.Equal(ChatRole.User, user.Role);
-        Assert.Equal("basmati rice", user.Text);
+        Assert.Equal("toor dal", user.Text);
     }
 
     [Fact]
@@ -133,26 +158,42 @@ public sealed class HsnLookupServiceTests : IDisposable
         Assert.Equal(2, input.Count);
         Assert.Equal("system", input[0]!["role"]!.GetValue<string>());
         var systemText = string.Concat(input[0]!["content"]!.AsArray().Select(part => part!["text"]!.GetValue<string>()));
-        Assert.Contains("CBIC", systemText);
-        Assert.Contains("tax_scenarios", systemText);
+        Assert.Equal(ExpectedSystemPrompt(), systemText);
         Assert.Equal("user", input[1]!["role"]!.GetValue<string>());
         var userPart = Assert.Single(input[1]!["content"]!.AsArray())!;
         Assert.Equal("basmati rice", userPart["text"]!.GetValue<string>());
     }
 
-    [Fact]
-    public async Task Lookup_NoJsonInAnswer_ReturnsDeserializationFailed()
+    [Theory]
+    [InlineData("I could not find that product.")]
+    [InlineData("""Here you go: [{"hsn_number":"10063020","gst_rate":"5%"}]""")]
+    [InlineData("""{"name":"Basmati rice","HSN":"10063020","tax_scenarios":[]}""")]
+    [InlineData("")]
+    public async Task Lookup_ReplyThatIsNotAJsonArray_ReturnsNoPairsWithoutCaching(string reply)
     {
-        var chatClient = FakeChatClient.Returning("I could not find that product.");
+        var chatClient = FakeChatClient.Returning(reply);
         var sut = CreateService(chatClient);
 
         var first = await sut.LookupAsync("Unknown thing");
         var second = await sut.LookupAsync("Unknown thing");
 
-        Assert.True(first.IsError);
-        Assert.Equal("deserialization_failed", first.FirstError.Code);
-        Assert.True(second.IsError);
+        Assert.False(first.IsError);
+        Assert.Empty(first.Value);
+        Assert.False(second.IsError);
         Assert.Equal(2, chatClient.CallCount);
+    }
+
+    [Fact]
+    public async Task Lookup_ReplyThatIsNotAJsonArray_LogsAReasonButNotTheModelText()
+    {
+        const string reply = "SECRET-MODEL-TEXT is not json";
+        var logger = new RecordingLogger<HsnLookupService>();
+        var sut = CreateService(FakeChatClient.Returning(reply), logger: logger);
+
+        await sut.LookupAsync("Unknown thing");
+
+        Assert.Contains(logger.Messages, message => message.Contains("not_json", StringComparison.Ordinal));
+        Assert.DoesNotContain(logger.Messages, message => message.Contains("SECRET-MODEL-TEXT", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -251,14 +292,20 @@ public sealed class HsnLookupServiceTests : IDisposable
     private HsnLookupService CreateService(
         IChatClient chatClient,
         AiSettings? aiSettings = null,
-        ResiliencePipeline? pipeline = null)
+        ResiliencePipeline? pipeline = null,
+        ILogger<HsnLookupService>? logger = null)
         => new(
             chatClient,
             Options.Create(aiSettings ?? CreateAiSettings()),
             Options.Create(new CacheSettings { TtlDays = 30 }),
             _cache,
             pipeline ?? ResiliencePipeline.Empty,
-            NullLogger<HsnLookupService>.Instance);
+            logger ?? NullLogger<HsnLookupService>.Instance);
+
+    private static string ExpectedSystemPrompt()
+        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ExpectedSystemPrompt.txt"))
+            .ReplaceLineEndings("\n")
+            .TrimEnd('\n');
 
     private static AiSettings CreateAiSettings() => new()
     {

@@ -1,6 +1,6 @@
 # HSN Finder AI
 
-Small ASP.NET Core API that returns the GST HSN code(s) and tax-rate scenarios for a product name in India. It sends the product name to an AI model through any OpenAI-compatible endpoint (OpenAI by default; the provider, endpoint, key and model are configuration) and returns the model's JSON answer in a fixed response envelope.
+Small ASP.NET Core API that returns the HSN codes a product name is plausibly classified under in India, each with its GST rate, most likely first. It sends the product name to an AI model through any OpenAI-compatible endpoint (OpenAI by default; the provider, endpoint, key and model are configuration), validates the model's JSON array and returns the valid pairs in a fixed response envelope.
 
 It is a separately deployable service inside the [intelibill monorepo](../../../README.md) with its own solution; the root `Intelibill.slnx` and the merchant `src/backend/intelibill/Intelibill.slnx` also list its projects, but it shares no code with the other backend projects.
 
@@ -25,10 +25,11 @@ src/backend/hsn-finder-ai/
     HsnFinder.Api.csproj        # root namespace HsnFinder.Api
     Program.cs                  # composition root and pipeline
     Controllers/HsnController.cs
-    Services/                   # IHsnLookupService, HsnLookupService (model call, cache, parsing), AiChatOptionsFactory
+    Services/                   # IHsnLookupService, HsnLookupService (model call, cache), HsnSystemPrompt,
+                                # HsnReplyParser (strict JSON array parsing and item validation), AiChatOptionsFactory
     Middleware/                 # ApiKeyMiddleware
     Configuration/              # options classes, AiSettings, AddAiChatClient (IChatClient registration)
-    Models/                     # Requests, Responses, Agent (model JSON shape)
+    Models/                     # Requests, Responses (ApiResponse envelope, HsnSuggestion)
     appsettings.json
     appsettings.secrets.json.example
 tests/backend/hsn-finder-ai/
@@ -39,21 +40,22 @@ tests/backend/hsn-finder-ai/
 
 `POST /api/hsn` with header `X-Api-Key` and body `{ "productName": "..." }`.
 
-Success (`200`):
+Success (`200`): `data` is an ordered list of pairs, most likely first. It is empty when the model finds no match (not a product, a service, or no confident heading) and when the model's reply cannot be read.
 
 ```json
 {
   "success": true,
-  "data": {
-    "name": "...",
-    "hsn": ["..."],
-    "taxScenarios": [{ "condition": "...", "taxPercentage": "..." }]
-  },
+  "data": [
+    { "hsn_number": "10063020", "gst_rate": "5%" },
+    { "hsn_number": "10063020", "gst_rate": "0%" }
+  ],
   "error": null
 }
 ```
 
-Status codes: `400` (missing product name), `401` (missing or wrong API key, empty body), `429` (rate limit, plain-text body), `503` (AI provider call or response parsing failed). See [architecture_doc/architecture.md](architecture_doc/architecture.md) for details.
+`hsn_number` is 4, 6 or 8 digits. `gst_rate` is a non-negative number followed by `%` (the total GST rate). A code appears more than once when its rate depends on a condition; each code-and-rate pair appears once.
+
+Status codes: `400` (missing product name), `401` (missing or wrong API key, empty body), `429` (rate limit, plain-text body), `503` (the AI provider call failed). A reply that is not a JSON array is not an error: it answers `200` with an empty list and a logged reason. See [architecture_doc/architecture.md](architecture_doc/architecture.md) for details.
 
 ## Configuration
 
@@ -112,7 +114,7 @@ Launch profiles listen on `http://localhost:5000` (and `https://localhost:5001` 
 dotnet test src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 ```
 
-`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the lookup service (parsing, caching, retries, cancellation, the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200`, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
+`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the reply parser (the prompt's example replies, replies that are not a JSON array, item validation), the lookup service (caching, retries, cancellation, the exact system prompt and the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200` with pairs, `200` with an empty list, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
 
 ## Docker
 
