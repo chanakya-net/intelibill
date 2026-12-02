@@ -98,6 +98,7 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
    Each API identity has crypto access at its own named keys. `peer_api_environment`
    renders the runtime variables from the Container Apps DNS suffix and the Key
    Vault key versions and public PEMs. Private key material stays in Key Vault.
+   The Merchant API also receives the JWT public PEM as `Jwt__ValidationPublicKeys__<version>`.
    Verify HTTPS and signing access. See
    [entitlement delivery](../docs/licensing-entitlement-delivery.md) for the
    signed-message checks once the real images run.

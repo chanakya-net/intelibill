@@ -91,6 +91,7 @@ output "resolved_contract" {
           setting.name == "AZURE_CLIENT_ID" ||
           startswith(setting.name, "Database__") ||
           setting.name == "Jwt__KeyVaultKeyId" ||
+          startswith(setting.name, "Jwt__ValidationPublicKeys__") ||
           contains(keys(var.peer_environment), setting.name) ||
           startswith(setting.name, "Email__") ||
           setting.name == "Identity__OutboxKey" ||

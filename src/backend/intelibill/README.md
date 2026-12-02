@@ -8,6 +8,8 @@ ASP.NET Core 11 (controllers + SignalR hubs), C# latest, EF Core 11 on PostgreSQ
 
 EF Core tracing uses `OpenTelemetry.Instrumentation.EntityFrameworkCore` 1.21.0-beta.2, the latest published version at the .NET 11 upgrade. The package has no stable release.
 
+In Azure, Key Vault signs merchant access tokens. The API verifies them locally with versioned RSA public keys. See [JWT verification and rotation](architecture_doc/architecture.md#merchant-jwt-verification).
+
 ## Layout
 
 Dependencies flow inward: `Domain ← Application ← Infrastructure ← Api`. Each layer registers itself through its `DependencyInjection.cs`.

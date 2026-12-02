@@ -35,6 +35,10 @@ complete that dispatch before requesting the application release.
 | Ingress | Public HTTPS for the Merchant web app and Provider Console, internal HTTPS for both APIs and the HSN finder |
 | Container images | Digest-pinned Merchant (API, web, migration, HSN finder) and Licensing (API, web, migration) artifacts from GHCR |
 
+OpenTofu passes the public half and version of the merchant JWT key into the Merchant API environment.
+The API checks enabled versions in Key Vault and can discover rotated keys between infrastructure applies.
+The private key stays in the vault for signing.
+
 The API lives on port 8080. The web app proxies `/api` and `/hubs` on the same
 origin. API liveness is independent of PostgreSQL. Readiness proves the API can
 reach its database as the runtime identity. Application startup runs without

@@ -126,10 +126,11 @@ override_module {
 override_module {
   target = module.key_vault
   outputs = {
-    name               = "kv-intelibill-dev"
-    id                 = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
-    vault_uri          = "https://kv-intelibill-dev.vault.azure.net/"
-    jwt_signing_key_id = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+    name                       = "kv-intelibill-dev"
+    id                         = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
+    vault_uri                  = "https://kv-intelibill-dev.vault.azure.net/"
+    jwt_signing_key_id         = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+    jwt_validation_public_keys = { "version1" = "merchant-public-pem" }
   }
 }
 
@@ -707,9 +708,10 @@ run "owns_foundation_and_wires_dev_workloads" {
       {
         for setting in module.environment_infrastructure.resolved_contract.api.env :
         setting.name => setting.value
-        if setting.name == "Jwt__KeyVaultKeyId"
+        if startswith(setting.name, "Jwt__")
         } == {
-        Jwt__KeyVaultKeyId = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+        Jwt__KeyVaultKeyId                  = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+        Jwt__ValidationPublicKeys__version1 = "merchant-public-pem"
       }
     )
     error_message = "The API must receive the existing dev Key Vault signing key."

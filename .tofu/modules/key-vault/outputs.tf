@@ -1,4 +1,4 @@
-# Names and URIs only. Never a secret value: a Key Vault secret data source
+# Identifiers and public verification material only. Never a secret value: a Key Vault secret data source
 # exposes `value`, and OpenTofu persists data-source attributes in state even
 # when they are marked sensitive ([decision §7]).
 
@@ -27,4 +27,9 @@ output "jwt_signing_key_id" {
     from it, so a rotation needs no configuration change and no redeploy.
   EOT
   value       = azurerm_key_vault_key.jwt_signing.versionless_id
+}
+
+output "jwt_validation_public_keys" {
+  description = "Merchant JWT verification PEM indexed by its immutable Key Vault version"
+  value       = { (azurerm_key_vault_key.jwt_signing.version) = azurerm_key_vault_key.jwt_signing.public_key_pem }
 }

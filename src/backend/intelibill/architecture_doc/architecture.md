@@ -78,6 +78,19 @@ When an owner invites an email that does not match an existing `users.email`, `I
 
 Two public, fail-closed rate-limited `POST` endpoints under `/api/invitations/{invitationId}/onboarding` (`context` and `complete`) accept the single-use token in the request body and return non-cacheable responses (`Cache-Control: no-store`, `Pragma: no-cache`) with a generic `Users.InvitationOnboardingUnavailable` error for invalid, expired, withdrawn, used, or authority-revoked proofs. `CompleteInvitationOnboardingCommandHandler` serializes on the shared identity lock, enters transaction-local tenant scope only after proof validation, enforces the shop licence fence and `users` → `shop` → `invitation` → `membership` lock order, rechecks inviter authority, expiry, email ownership, pending placeholder binding, and member seat capacity, and in one transaction activates the user (`User.ActivateFromInvitation`), adds the shop membership, consumes the invitation, and issues a session via `IAuthSessionService.IssueForProvedAccountAsync` with `preferredShopId = invitation.ShopId`. `PendingInvitationUserCleanupWorker` retires abandoned placeholder rows once 30 days have passed since their last linked invitation stopped being pending, clearing `pending_user_id` while preserving invitation audit history.
 
+## Merchant JWT verification
+
+In Key Vault mode, the API lists enabled signing-key versions on the first merchant token and on demand after
+`Jwt:SigningKeyRefreshInterval` (10 minutes by default). It uses the injected
+`Jwt:ValidationPublicKeys:<version>` PEM when available and fetches the public half of other enabled versions
+once per replica. A refresh drops disabled or removed versions and retains enabled older versions for outstanding tokens.
+An unfamiliar merchant key ID can trigger an early refresh, bounded to one every 30 seconds per replica.
+A newly rotated key can take up to that interval to validate after a recent refresh.
+
+A token with a different issuer contributes no merchant verification keys and triggers no vault reads.
+Private integration endpoints verify their own signed assertions. The merchant bearer handler still enforces
+signature, issuer, audience, lifetime and session checks.
+
 ## Refresh Credentials
 
 A refresh credential renews one device session (`AuthSession`) and is single-use.
