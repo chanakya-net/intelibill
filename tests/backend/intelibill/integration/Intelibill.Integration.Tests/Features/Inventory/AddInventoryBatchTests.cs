@@ -15,11 +15,7 @@ public sealed class AddInventoryBatchTests(PostgreSqlTestFixture fixture) : IAsy
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
     public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
-    public ValueTask DisposeAsync()
-    {
-        _factory.Dispose();
-        return ValueTask.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {
