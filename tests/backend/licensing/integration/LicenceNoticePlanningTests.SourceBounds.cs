@@ -13,13 +13,15 @@ public sealed partial class LicenceNoticePlanningTests
     [Fact]
     public async Task OneCurrentTermInLongHistoryBoundsBothPlannerReadsBeforeRosterExpansion()
     {
+        const int termPageSize = 3;
+        const int expiredTerms = (2 * termPageSize) + 1;
         var reads = new NoticeRosterQueries();
         var now = Utc("2028-01-31T04:30:00Z");
         await using var paid = await SubscriptionRenewalFixture.StartAsync(database, now,
             services: services => services.ConfigureDbContext<LicensingDbContext>(opts => opts.AddInterceptors(reads)));
         var package = await paid.PackageAsync(1, ["Ongoing"]);
         var (_, liveTerm) = await PurchaseAsync(package, "Month");
-        for (var i = 1; i <= 24; i++)
+        for (var i = 1; i <= expiredTerms; i++)
         {
             var start = Utc("2024-01-01T04:30:00Z").AddMonths(i);
             await SeedTermAsync(paid.Hosts, package.Account, new TermSeed(start, start.AddMonths(1),
@@ -27,13 +29,13 @@ public sealed partial class LicenceNoticePlanningTests
         }
         await RefundRequestTests.DrainAsync(paid);
         reads.TermPages.Clear();
-        Assert.Equal(10, (await RunPlannerPassAsync(paid.Hosts.Licensing.Services, termPageSize: 3)).Inserted);
+        Assert.Equal(10, (await RunPlannerPassAsync(paid.Hosts.Licensing.Services, termPageSize: termPageSize)).Inserted);
         Assert.Equal(2, reads.TermPages.Count);
         Assert.All(reads.TermPages, ids => Assert.Equal([liveTerm], ids));
         var manager = await SignInAsync(paid.Hosts);
         await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, package.Payer.Client, package.Account, manager);
         reads.TermPages.Clear();
-        Assert.Equal(5, (await RunPlannerPassAsync(paid.Hosts.Licensing.Services, termPageSize: 3)).Inserted);
+        Assert.Equal(5, (await RunPlannerPassAsync(paid.Hosts.Licensing.Services, termPageSize: termPageSize)).Inserted);
         Assert.Equal(2, reads.TermPages.Count);
         Assert.All(reads.TermPages, ids => Assert.Equal([liveTerm], ids));
     }
