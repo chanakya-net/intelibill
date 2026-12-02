@@ -30,7 +30,7 @@ Test hosts (`LicensingApiFactory`, `MerchantStartupProbeFactory`) differ from
 production in seven ways to keep the suite fast without weakening isolation:
 standard tests within a class reuse pooled hosts through swappable DB, clock,
 mailer and HTTP shims (with automatic eviction if a test mutates
-`IConfiguration`, and fresh hosts for browser, isolated or custom-DI tests),
+`IConfiguration`, and fresh hosts for browser, isolated, custom-DI or live entitlement delivery tests),
 BCrypt hashes at the minimum work factor (`FastPasswordHashing`), named
 HttpClient handlers never expire (an expiry timer otherwise keeps every disposed
 host reachable for two minutes), merchant consent and trial deliveries poll every

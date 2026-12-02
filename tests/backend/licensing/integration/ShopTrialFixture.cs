@@ -193,7 +193,7 @@ internal sealed class ShopTrialFixture(CatalogueAdminFixture catalogue, RSA deli
     {
         var activeEmailWorker = settings.GetValueOrDefault("BillingEmail:Enabled") == "true"
             && !string.Equals(settings.GetValueOrDefault("BillingEmail:RunInBackground"), "false", StringComparison.OrdinalIgnoreCase);
-        if (!database.IsIsolated && !browser && prepareProvider && setup?.ConfigureLicensing is null && !activeEmailWorker)
+        if (!database.IsIsolated && !browser && prepareProvider && setup?.ConfigureLicensing is null && !activeEmailWorker && !liveDelivery)
         {
             var pooled = database.HostPool.AcquireLicensingHost(
                 signing.Runtime,
@@ -202,7 +202,6 @@ internal sealed class ShopTrialFixture(CatalogueAdminFixture catalogue, RSA deli
                 businessClock,
                 setup?.CheckoutClock,
                 useDelivery,
-                liveDelivery,
                 publishEntitlements,
                 setup?.Transport,
                 setup?.LicensingTraffic,
@@ -251,7 +250,7 @@ internal sealed class ShopTrialFixture(CatalogueAdminFixture catalogue, RSA deli
             foreach (var (name, value) in setup.MerchantSettings)
                 merchantSettings[name] = value;
 
-        if (!database.IsIsolated && !browser && prepareProvider && setup?.ConfigureMerchant is null)
+        if (!database.IsIsolated && !browser && prepareProvider && setup?.ConfigureMerchant is null && !liveDelivery)
         {
             var delegationHandler = transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler();
             var pooled = database.HostPool.AcquireMerchantHost(
@@ -261,7 +260,6 @@ internal sealed class ShopTrialFixture(CatalogueAdminFixture catalogue, RSA deli
                 businessClock,
                 delegationHandler,
                 useDelivery,
-                liveDelivery,
                 setup?.Transport,
                 setup?.MerchantTraffic);
             return (pooled.Api, false, () =>
