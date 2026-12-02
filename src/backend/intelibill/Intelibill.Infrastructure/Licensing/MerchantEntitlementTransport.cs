@@ -16,6 +16,9 @@ public sealed class MerchantEntitlementTransport(IOptionsMonitor<EntitlementTran
 
     private bool Local => MerchantBillingDelegationOptions.AllowsLocalCredentials(environment);
     internal Uri? Origin => options.CurrentValue.Origin(Local);
+
+    internal DateTimeOffset NextReconciliationAt(Guid shop, DateTimeOffset queuedAt) =>
+        options.CurrentValue.NextReconciliationAt(shop, queuedAt);
     private IEnumerable<string?> OtherKeys => OtherPurposes.Select(purpose => configuration[$"{purpose}:LocalPrivateKeyPem"]);
 
     public VerifiedServiceAssertion? Verify(string token, byte[] body, string path = EntitlementSnapshotsV1.SnapshotPath) =>
