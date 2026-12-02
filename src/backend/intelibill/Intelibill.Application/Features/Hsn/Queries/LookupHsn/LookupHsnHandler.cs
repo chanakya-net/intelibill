@@ -24,7 +24,7 @@ public sealed class LookupHsnHandler(
         var cached = await hsnCacheRepository.GetByProductNameAsync(normalizedName, cancellationToken);
         if (cached is not null)
         {
-            return Map(cached);
+            return Map(cached.Suggestions);
         }
 
         var external = await externalHsnLookupService.LookupAsync(normalizedName, cancellationToken);
@@ -34,23 +34,24 @@ public sealed class LookupHsnHandler(
         if (!external.Value.Success || external.Value.Data is null)
             return Errors.Hsn.LookupFailed;
 
-        var cacheEntry = HsnCache.Create(
-            normalizedName,
-            external.Value.Data.HsnCodes,
-            external.Value.Data.TaxScenarios.Select(ts => new HsnTaxScenario(ts.Condition, ts.TaxPercentage)).ToArray());
+        var suggestions = ExternalHsnSuggestionReader.Read(external.Value.Data);
 
-        await hsnCacheRepository.SaveAsync(cacheEntry, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // An empty answer is not cached: this table never expires, and the finder also answers with an empty
+        // list when the model's reply could not be read.
+        if (suggestions.Count > 0)
+        {
+            await hsnCacheRepository.SaveAsync(HsnCache.Create(normalizedName, suggestions), cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
 
-        return new LookupHsnResult(
-            external.Value.Data.HsnCodes,
-            external.Value.Data.TaxScenarios.Select(ts => new HsnTaxScenarioResult(ts.Condition, ts.TaxPercentage)).ToArray());
+        return Map(suggestions);
     }
 
-    private static LookupHsnResult Map(HsnCache cache)
+    private static LookupHsnResult Map(IReadOnlyList<HsnSuggestion> suggestions)
     {
         return new LookupHsnResult(
-            cache.HsnCodes.ToArray(),
-            cache.TaxScenarios.Select(ts => new HsnTaxScenarioResult(ts.Condition, ts.TaxPercentage)).ToArray());
+            suggestions
+                .Select(suggestion => new HsnSuggestionResult(suggestion.HsnCode, suggestion.GstRate))
+                .ToArray());
     }
 }

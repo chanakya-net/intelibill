@@ -39,7 +39,7 @@ internal sealed class ExternalHsnLookupService(
             })
             .Build();
 
-    public async Task<ErrorOr<ApiResponse<ExternalHsnLookupResponse>>> LookupAsync(
+    public async Task<ErrorOr<ApiResponse<IReadOnlyList<ExternalHsnSuggestion>>>> LookupAsync(
         string productName,
         CancellationToken cancellationToken)
     {
@@ -76,7 +76,7 @@ internal sealed class ExternalHsnLookupService(
         await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         try
         {
-            var apiResponse = await JsonSerializer.DeserializeAsync<ApiResponse<ExternalHsnLookupResponse>>(
+            var apiResponse = await JsonSerializer.DeserializeAsync<ApiResponse<IReadOnlyList<ExternalHsnSuggestion>>>(
                 responseStream,
                 SerializerOptions,
                 cancellationToken);

@@ -117,8 +117,10 @@ public sealed class HsnLookupTests : IAsyncLifetime, IDisposable
 
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("30049069", body.GetProperty("hsnCodes")[0].GetString());
-        Assert.Equal("Standard", body.GetProperty("taxScenarios")[0].GetProperty("condition").GetString());
+        var suggestion = Assert.Single(body.GetProperty("suggestions").EnumerateArray());
+        Assert.Equal("30049069", suggestion.GetProperty("hsnCode").GetString());
+        Assert.Equal(JsonValueKind.Number, suggestion.GetProperty("gstRate").ValueKind);
+        Assert.Equal(5m, suggestion.GetProperty("gstRate").GetDecimal());
 
         Assert.Equal(1, _hsnState.CallCount);
     }
@@ -173,47 +175,140 @@ public sealed class HsnLookupTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task LookupHsn_MultipleHsnCodes_ReturnsAll()
+    public async Task LookupHsn_SeveralPairs_ReturnsEveryPairInTheFinderOrder()
     {
-        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.MultipleHsnCodesJson);
+        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.SeveralPairsJson);
 
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
-        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
+        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" }));
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(2, body.GetProperty("hsnCodes").GetArrayLength());
-        Assert.Equal("30049069", body.GetProperty("hsnCodes")[0].GetString());
-        Assert.Equal("30049071", body.GetProperty("hsnCodes")[1].GetString());
+        Assert.Equal(
+            ["10063020 5", "10063020 0", "10063090 0.25"],
+            DescribeSuggestions(body));
     }
 
     [Fact]
-    public async Task LookupHsn_MultipleTaxScenarios_ReturnsAll()
+    public async Task LookupHsn_SeveralPairs_AreReadBackFromTheCacheInTheSameOrder()
     {
-        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.MultipleTaxScenariosJson);
+        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.SeveralPairsJson);
+
+        using var client = CreateClient();
+        var token = await CreateShopAsync(client, await RegisterAsync(client));
+
+        using var first = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Basmati rice" }));
+        first.EnsureSuccessStatusCode();
+        _hsnState.Responder = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+
+        using var second = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "basmati RICE" }));
+        second.EnsureSuccessStatusCode();
+
+        var body = await second.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            ["10063020 5", "10063020 0", "10063090 0.25"],
+            DescribeSuggestions(body));
+        Assert.Equal(1, _hsnState.CallCount);
+    }
+
+    [Fact]
+    public async Task LookupHsn_NoMatch_ReturnsAnEmptyListAndDoesNotCacheIt()
+    {
+        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.NoMatchJson);
+
+        using var client = CreateClient();
+        var token = await CreateShopAsync(client, await RegisterAsync(client));
+
+        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "haircut" }));
+        response.EnsureSuccessStatusCode();
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, body.GetProperty("suggestions").GetArrayLength());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(0, await db.HsnCaches.CountAsync());
+    }
+
+    [Fact]
+    public async Task LookupHsn_InvalidPairsFromTheFinder_AreLeftOut()
+    {
+        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.PartlyInvalidJson);
+
+        using var client = CreateClient();
+        var token = await CreateShopAsync(client, await RegisterAsync(client));
+
+        using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Laptop" }));
+        response.EnsureSuccessStatusCode();
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(["84713010 18"], DescribeSuggestions(body));
+    }
+
+    [Fact]
+    public async Task LookupHsn_FinderAnswersInTheOldShape_FailsWithoutCachingOrLeakingTheBody()
+    {
+        _hsnState.Responder = _ => FakeHsnServiceState.JsonOk(FakeHsnServiceState.OldShapeJson);
 
         using var client = CreateClient();
         var token = await CreateShopAsync(client, await RegisterAsync(client));
 
         using var response = await client.SendAsync(AuthedPost("/api/hsn/lookup", token, new { productName = "Paracetamol" }));
-        response.EnsureSuccessStatusCode();
 
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(2, body.GetProperty("taxScenarios").GetArrayLength());
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.DoesNotContain("taxScenarios", await response.Content.ReadAsStringAsync());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(0, await db.HsnCaches.CountAsync());
     }
+
+    private static string[] DescribeSuggestions(JsonElement body)
+        => body.GetProperty("suggestions")
+            .EnumerateArray()
+            .Select(item => $"{item.GetProperty("hsnCode").GetString()} {item.GetProperty("gstRate").GetDecimal():0.##}")
+            .ToArray();
 
     internal sealed class FakeHsnServiceState
     {
         public const string SingleResultJson =
-            "{\"success\":true,\"data\":{\"name\":\"Paracetamol\",\"hsn\":[\"30049069\"],\"taxScenarios\":[{\"condition\":\"Standard\",\"taxPercentage\":\"5%\"}]},\"error\":null}";
+            """{"success":true,"data":[{"hsn_number":"30049069","gst_rate":"5%"}],"error":null}""";
 
-        public const string MultipleHsnCodesJson =
-            "{\"success\":true,\"data\":{\"name\":\"Paracetamol\",\"hsn\":[\"30049069\",\"30049071\"],\"taxScenarios\":[{\"condition\":\"Standard\",\"taxPercentage\":\"5%\"}]},\"error\":null}";
+        public const string SeveralPairsJson = """
+            {
+              "success": true,
+              "data": [
+                {"hsn_number":"10063020","gst_rate":"5%"},
+                {"hsn_number":"10063020","gst_rate":"0%"},
+                {"hsn_number":"10063090","gst_rate":"0.25%"}
+              ],
+              "error": null
+            }
+            """;
 
-        public const string MultipleTaxScenariosJson =
-            "{\"success\":true,\"data\":{\"name\":\"Paracetamol\",\"hsn\":[\"30049069\"],\"taxScenarios\":[{\"condition\":\"Standard\",\"taxPercentage\":\"5%\"},{\"condition\":\"Luxury\",\"taxPercentage\":\"18%\"}]},\"error\":null}";
+        public const string NoMatchJson = """{"success":true,"data":[],"error":null}""";
+
+        public const string PartlyInvalidJson = """
+            {
+              "success": true,
+              "data": [
+                {"hsn_number":"8471.30.10","gst_rate":"18%"},
+                {"hsn_number":"84713010","gst_rate":"18%"},
+                {"hsn_number":"84713090","gst_rate":"eighteen"}
+              ],
+              "error": null
+            }
+            """;
+
+        public const string OldShapeJson = """
+            {
+              "success": true,
+              "data": {"name":"Paracetamol","hsn":["30049069"],"taxScenarios":[{"condition":"Standard","taxPercentage":"5%"}]},
+              "error": null
+            }
+            """;
 
         public int CallCount { get; set; }
 

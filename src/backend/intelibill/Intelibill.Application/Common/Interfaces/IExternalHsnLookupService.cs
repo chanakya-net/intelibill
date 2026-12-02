@@ -5,7 +5,9 @@ namespace Intelibill.Application.Common.Interfaces;
 
 public interface IExternalHsnLookupService
 {
-    Task<ErrorOr<ApiResponse<ExternalHsnLookupResponse>>> LookupAsync(string productName, CancellationToken cancellationToken);
+    Task<ErrorOr<ApiResponse<IReadOnlyList<ExternalHsnSuggestion>>>> LookupAsync(
+        string productName,
+        CancellationToken cancellationToken);
 }
 
 public sealed record ApiResponse<T>(
@@ -13,9 +15,7 @@ public sealed record ApiResponse<T>(
     T? Data,
     string? Error);
 
-public sealed record ExternalHsnLookupResponse(
-    string Name,
-    [property: JsonPropertyName("hsn")] string[] HsnCodes,
-    ExternalHsnTaxScenario[] TaxScenarios);
-
-public sealed record ExternalHsnTaxScenario(string Condition, string TaxPercentage);
+/// <summary>One pair as the HSN finder sends it: digits for the code, a number followed by "%" for the rate.</summary>
+public sealed record ExternalHsnSuggestion(
+    [property: JsonPropertyName("hsn_number")] string? HsnNumber,
+    [property: JsonPropertyName("gst_rate")] string? GstRate);

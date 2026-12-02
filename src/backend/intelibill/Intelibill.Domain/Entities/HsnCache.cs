@@ -2,27 +2,26 @@ using Intelibill.Domain.Common;
 
 namespace Intelibill.Domain.Entities;
 
-public sealed record HsnTaxScenario(string Condition, string TaxPercentage);
+/// <summary>One HSN code a product can be classified under, with the total GST rate in percent.</summary>
+public sealed record HsnSuggestion(string HsnCode, decimal GstRate);
 
 public sealed class HsnCache : BaseEntity
 {
     public string ProductName { get; private set; } = string.Empty;
-    public List<string> HsnCodes { get; private set; } = [];
-    public List<HsnTaxScenario> TaxScenarios { get; private set; } = [];
+
+    /// <summary>Most likely classification first.</summary>
+    public List<HsnSuggestion> Suggestions { get; private set; } = [];
+
     public DateTime CachedAt { get; private set; }
 
     private HsnCache() { }
 
-    public static HsnCache Create(
-        string productName,
-        IReadOnlyList<string> hsnCodes,
-        IReadOnlyList<HsnTaxScenario> taxScenarios)
+    public static HsnCache Create(string productName, IReadOnlyList<HsnSuggestion> suggestions)
     {
         return new HsnCache
         {
             ProductName = productName,
-            HsnCodes = [.. hsnCodes],
-            TaxScenarios = [.. taxScenarios],
+            Suggestions = [.. suggestions],
             CachedAt = DateTime.UtcNow,
         };
     }
