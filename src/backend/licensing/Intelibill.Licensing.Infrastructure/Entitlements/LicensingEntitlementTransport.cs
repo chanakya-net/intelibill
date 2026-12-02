@@ -1,5 +1,3 @@
-using Azure.Identity;
-using Azure.Security.KeyVault.Keys;
 using Azure.Security.KeyVault.Keys.Cryptography;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
@@ -10,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
 public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTransportOptions> options,
-    IConfiguration configuration, IHostEnvironment environment, TimeProvider clock)
+    IConfiguration configuration, IHostEnvironment environment, TimeProvider clock, LicensingVaultSigningKeys vaultKeys)
 {
     private static readonly string[] OtherPurposes =
         ["MerchantBillingVerification", ShopAffiliationDeliveryV1.Section, ShopTrialsV1.DeliverySection];
@@ -36,7 +34,7 @@ public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTra
         SignedServiceAssertion.Verify(token, SignedServiceAssertion.ShopRegistrations, ShopRegistrationV1.Path, body, clock,
             key => options.CurrentValue.VerificationKey(key, OtherKeys));
 
-    internal async Task<string?> SignAsync(byte[] body, CancellationToken ct, string path = EntitlementSnapshotsV1.SnapshotPath)
+    public async Task<string?> SignAsync(byte[] body, CancellationToken ct, string path = EntitlementSnapshotsV1.SnapshotPath)
     {
         var settings = options.CurrentValue;
         if (settings.KeyVaultKeyId is null)
@@ -51,20 +49,22 @@ public sealed class LicensingEntitlementTransport(IOptionsMonitor<EntitlementTra
             return null;
         var (id, name, version) = keyId;
 
-        var identity = Guid.TryParse(settings.ManagedIdentityClientId ?? configuration["AZURE_CLIENT_ID"], out var clientId)
-            ? ManagedIdentityId.FromUserAssignedClientId(clientId.ToString("D"))
-            : ManagedIdentityId.SystemAssigned;
-        var keys = new KeyClient(new Uri(id.GetLeftPart(UriPartial.Authority)), new ManagedIdentityCredential(identity));
-        var key = (await keys.GetKeyAsync(name, version, ct)).Value;
-        using var rsa = key.Key.ToRSA();
-        if (key.Properties.Enabled is not true || rsa.KeySize is < 2048 or > 4096 ||
-            !EntitlementTransportOptions.IsDistinct(rsa.ExportSubjectPublicKeyInfoPem(),
-                OtherKeys.Concat(settings.PublicKeys.Values).Concat(settings.RetiredPublicKeys.Values)))
+        var reference = new LicensingVaultKeyReference(
+            new Uri(id.GetLeftPart(UriPartial.Authority)),
+            name,
+            version,
+            settings.ManagedIdentityClientId ?? configuration["AZURE_CLIENT_ID"]);
+        var signer = await vaultKeys.ResolveAsync(
+            reference,
+            pem => EntitlementTransportOptions.IsDistinct(
+                pem,
+                OtherKeys.Concat(settings.PublicKeys.Values).Concat(settings.RetiredPublicKeys.Values)),
+            ct);
+        if (signer is null)
             return null;
-        var client = keys.GetCryptographyClient(name, version);
         return await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, version,
             path, body, clock, async (input, token) =>
-                (await client.SignDataAsync(SignatureAlgorithm.RS256, input, token)).Signature, ct);
+                (await signer.SignDataAsync(SignatureAlgorithm.RS256, input, token)).Signature, ct);
     }
 
     private static (Uri Uri, string Name, string Version)? ReadVaultKeyId(EntitlementTransportOptions settings) =>

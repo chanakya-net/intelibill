@@ -218,6 +218,10 @@ transfer logic also reads these observations.
   paid and grace thresholds. Recipient identities and `(shop, account, affiliation)` proofs are fetched
   outside SQL transactions via signed RS256 requests to merchant's
   `POST /internal/merchant/v1/licensing/notice-recipients`, then re-checked under the account lock.
+  Every pass re-plans each account that still has a future threshold, and each lookup costs one Key Vault
+  signature on each side, so `Notifications:IntervalMilliseconds` (default 5000, at most 300000) sets the
+  signing rate. Thresholds are planned days ahead; a threshold that becomes due less than one interval
+  after the change that created it is not planned. Dev runs at 60000.
 - **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
   commercial account notices and paged billing contacts (`GET /api/billing/accounts/{accountId}/notices`,
   `notice-contacts`), and live capability-filtered provider previews
@@ -339,7 +343,7 @@ The two services share no database. Three signed channels exist:
 | --- | --- | --- |
 | Merchant to licensing, on behalf of a user | Billing delegation assertion (`MerchantBillingDelegationV1`): RS256 JWT, issuer `InteliBill.Merchant.Billing`, audience `InteliBill.Licensing.Customer`, lifetime at most 60 seconds | `MerchantBillingDelegationVerifier` checks exact header and payload fields against `MerchantBillingVerification:PublicKeys`. The endpoint requires the assertion's action, method, path, `X-Billing-Request-Id` and body SHA-256 to match the request. `PostgresBillingDelegationAccess` then authorizes membership and records the `jti` in `merchant_billing_delegation_uses` inside the operation's transaction, so an assertion is used once |
 | Merchant to licensing, service events | `SignedServiceAssertion.MerchantEvents` (RS256, 60 seconds) over path and body | `EntitlementIntegrationEndpoints` + `EntitlementMerchantEvents`: snapshot acknowledgement and reconciliation, capacity and reduction receipts, coverage slot, replacement, exception and transfer consents and receipts, offline device observations |
-| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
+| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing. `LicensingVaultSigningKeys` (singleton) keeps one vault client for the pinned key version, so a signature is one vault call; it reads the key again every 10 minutes to recheck that it is enabled, 2048 to 4096 bits and distinct from the other purposes' keys (every 30 seconds while refused) | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
 
 Additional points:
 
