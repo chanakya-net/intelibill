@@ -194,8 +194,8 @@ assert(
     publish_condition.include?("needs.validate.result == 'success'") &&
     publish_condition.include?("github.ref == 'refs/heads/main'") &&
     publish_condition.include?("github.event_name == 'push'") &&
-    publish_condition.include?("inputs.target == 'publish'") &&
-    !publish_condition.include?("inputs.target == 'dev'"),
+    publish_condition.include?("inputs.action == 'build-images'") &&
+    !publish_condition.include?("inputs.action == 'deploy-dev-apps'"),
   "Only main publication can push images after validation",
 )
 writers = deploy_jobs.select { |_, job| job.dig("permissions", "packages") == "write" }
@@ -470,7 +470,8 @@ assert(deploy_jobs.dig("dev", "if").include?("needs.prepare_dev.result == 'succe
 assert(deploy_jobs.dig("infra", "uses") == "./.github/workflows/infra-apply.yml", "Infra dispatch must use the reviewed workflow")
 assert(Array(deploy_jobs.dig("infra", "needs")) == %w[contracts], "Infra dispatch must run independently of images")
 infra_condition = deploy_jobs.dig("infra", "if")
-assert(infra_condition.include?("inputs.target == 'infra'") && !infra_condition.include?("inputs.target == 'dev'"),
+assert(infra_condition.include?("inputs.action == 'apply-dev-infrastructure'") &&
+       !infra_condition.include?("inputs.action == 'deploy-dev-apps'"),
        "A Dev application dispatch must never plan or apply shared infrastructure")
 %w[prepare_dev infra dev].each do |job|
   condition = deploy_jobs.dig(job, "if")
@@ -480,9 +481,17 @@ end
 deployment_environments = deploy_jobs.values.map { |job| job["environment"] }.compact
 assert(deployment_environments == ["dev"], "Application deployment must use only Dev")
 inputs = triggers(deploy).dig("workflow_dispatch", "inputs")
-assert(inputs.dig("target", "options") == %w[publish dev infra], "Manual targets cover publish, Dev release and infrastructure")
-assert(inputs.dig("publish_run_id", "type") == "string", "Dev must select a specific prior publish run")
-assert(inputs.dig("scope", "options") == %w[both merchant licensing], "Dev must support each stack")
+assert(inputs.dig("action", "options") == %w[build-images apply-dev-infrastructure deploy-dev-apps],
+       "Manual actions cover building images, Dev infrastructure and Dev app deployment")
+assert(inputs.dig("images_run_id", "type") == "string", "deploy-dev-apps must select a specific prior build-images run")
+deployable_apps = %w[merchant_api merchant_web hsn_finder licensing_api provider_console]
+assert(deployable_apps.all? { |app| inputs.dig(app, "type") == "boolean" && inputs.dig(app, "default") == false },
+       "Each Dev app must be its own unticked checkbox")
+assert(inputs.keys == %w[action images_run_id] + deployable_apps, "Manual inputs must be the action, the run and the apps")
+app_step = Array(deploy_jobs.dig("prepare_dev", "steps")).find { |step| step["id"] == "apps" }
+assert(!app_step.nil? && deployable_apps.all? { |app| app_step.dig("env").values.include?("${{ inputs.#{app} }}") } &&
+       app_step.fetch("run").include?("Tick at least one app"),
+       "deploy-dev-apps must read every checkbox and refuse an empty selection")
 release_group = deploy.dig("concurrency", "group").to_s
 assert(
   release_group.include?("application-release") &&

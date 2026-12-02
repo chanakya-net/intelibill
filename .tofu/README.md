@@ -185,15 +185,23 @@ stream for Dev troubleshooting.
 
 ### Publish and deploy the applications
 
+**Application Release** has three manual actions, run from `main`:
+
+| Action | What it does |
+|---|---|
+| `build-images` | Builds, scans and publishes images and records their digests. Deploys nothing. |
+| `apply-dev-infrastructure` | Plans Dev infrastructure and applies it after `dev-infra` approval. Changes no app image. |
+| `deploy-dev-apps` | Deploys the ticked apps from one `build-images` run to Dev after `dev` approval. |
+
 1. Merge the release changes to `main` and enable **Application Release** if
-   it was paused for the cutover. Run it from `main` with `target=publish` for
-   the first release. It publishes and scans the Merchant and Licensing API,
-   web and migration images and the HSN finder image (part of the merchant
-   stack) for Azure's `linux/amd64` workloads, then records
-   the digests and publish run ID. Routine `main` pushes publish each affected
-   stack. Pull requests validate images locally on the runner.
-2. If the release needs infrastructure changes, dispatch **Application
-   Release** from `main` with `target=infra` first. With
+   it was paused for the cutover. Run the `build-images` action for the first
+   release. It publishes and scans the Merchant and Licensing API, web and
+   migration images and the HSN finder image (part of the merchant stack) for
+   Azure's `linux/amd64` workloads, then records the digests and the run ID.
+   Routine `main` pushes publish each affected stack. Pull requests validate
+   images locally on the runner.
+2. If the release needs infrastructure changes, run the
+   `apply-dev-infrastructure` action first. With
    `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
    requests `dev-infra` approval when changes are present. The plan and apply
    jobs check live container images, SMTP references, the Merchant outbox key
@@ -203,17 +211,21 @@ stream for Dev troubleshooting.
    if an app's latest revision is still becoming ready or its image changes
    before apply.
 3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
-   successful publish run for the current `main` commit. Dispatch
-   **Application Release** from `main` with `target=dev`, that
-   `publish_run_id`, and `scope=both`, `merchant` or `licensing`. The
-   workflow validates the manifest and checks anonymous pulls of the selected
-   digests before opening the `dev` approval. This dispatch handles only the
-   selected application stacks.
+   successful `build-images` run for the current `main` commit. Run the
+   `deploy-dev-apps` action with that run as `images_run_id` and tick the apps
+   to deploy: Merchant API, Merchant web app, HSN finder, Licensing API and
+   Provider Console. Ticking an API also runs its database migrations first.
+   The run is refused when nothing is ticked or the build lacks a ticked app (a
+   build contains only the stacks it changed). Apps you leave unticked keep
+   their current image, so deploy an API and its web app together when a
+   change spans both. The workflow validates the manifest and checks anonymous
+   pulls of the selected digests before opening the `dev` approval.
 4. Approve `dev` after the manifest and pull checks succeed.
    Azure starts the selected migration jobs with the published digests,
-   reconciles and checks each runtime role as its migrator, updates and checks
-   Licensing API before Merchant API when releasing both, then updates the
-   selected web apps. The workflow checks the expected active revisions,
+   reconciles and checks each runtime role as its migrator, then updates the
+   ticked apps in a fixed order: Licensing API, HSN finder, Merchant API,
+   Provider Console, Merchant web app. A stack whose API or web app changed is
+   checked end to end through its web app. The workflow checks the expected active revisions,
    public routes and the Console's database-backed setup endpoint. If an app
    rollout fails, the workflow attempts to restore the previous app images.
    Database migrations are forward-only.

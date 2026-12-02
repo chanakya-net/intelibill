@@ -114,10 +114,11 @@ for app in "${apps[@]}"; do
   fi
 done
 
-if [[ -n "$(image_for licensing-web)" ]]; then
+# A stack is checked end to end through its web app when either half changed.
+if [[ -n "$(image_for licensing-api)$(image_for licensing-web)" ]]; then
   smoke_stack licensing-api licensing-web /api/admin/auth/bootstrap/context
 fi
-if [[ -n "$(image_for web)" ]]; then
+if [[ -n "$(image_for api)$(image_for web)" ]]; then
   smoke_stack api web /api/ping
 fi
 jq -r 'to_entries[] | "- " + .key + ": `" + .value + "`"' <<<"$images" >>"$GITHUB_STEP_SUMMARY"

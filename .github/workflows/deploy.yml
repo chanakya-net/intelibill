@@ -65,27 +65,41 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - "!**/*.md"
   workflow_dispatch:
     inputs:
-      target:
-        description: Publish images, release Dev, or apply Dev infrastructure
+      action:
+        description: >-
+          build-images builds, scans and publishes images; apply-dev-infrastructure plans and applies
+          Dev infrastructure; deploy-dev-apps deploys the ticked apps from a build-images run
         required: true
-        default: publish
+        default: build-images
         type: choice
         options:
-          - publish
-          - dev
-          - infra
-      publish_run_id:
-        description: Successful Application Release publish run ID for this main commit (required for Dev)
+          - build-images
+          - apply-dev-infrastructure
+          - deploy-dev-apps
+      images_run_id:
+        description: Run ID of a successful main run that built images for this commit, a build-images run or a push (deploy-dev-apps only)
         required: false
         type: string
-      scope:
-        description: Application stacks to deploy to Dev
-        default: both
-        type: choice
-        options:
-          - both
-          - merchant
-          - licensing
+      merchant_api:
+        description: Merchant API (deploy-dev-apps; runs the merchant database migrations first)
+        type: boolean
+        default: false
+      merchant_web:
+        description: Merchant web app (deploy-dev-apps)
+        type: boolean
+        default: false
+      hsn_finder:
+        description: HSN finder (deploy-dev-apps)
+        type: boolean
+        default: false
+      licensing_api:
+        description: Licensing API (deploy-dev-apps; runs the licensing database migrations first)
+        type: boolean
+        default: false
+      provider_console:
+        description: Provider Console, the licensing web app (deploy-dev-apps)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -107,7 +121,7 @@ jobs:
   # from changed paths to projects lives in .github/scripts/detect-changed-projects.sh.
   changes:
     name: Detect changed projects
-    if: github.event_name != 'workflow_dispatch' || inputs.target == 'publish'
+    if: github.event_name != 'workflow_dispatch' || inputs.action == 'build-images'
     runs-on: ubuntu-latest
     outputs:
       backend_suites: ${{ steps.detect.outputs.backend_suites }}
@@ -354,7 +368,7 @@ jobs:
       - merchant_web
       - admin_web
       - images
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.target == 'publish')
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.action == 'build-images')
     runs-on: ubuntu-latest
 
     steps:
@@ -391,7 +405,7 @@ jobs:
     if: >-
       !cancelled() && needs.validate.result == 'success' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'publish')) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.action == 'build-images')) &&
       needs.changes.outputs.release_images != '[]'
     runs-on: ubuntu-latest
     permissions:
@@ -501,7 +515,7 @@ jobs:
     needs: contracts
     if: >-
       github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && inputs.target == 'dev' &&
+      github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-dev-apps' &&
       vars.RELEASE_DEPLOYMENTS_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -514,23 +528,45 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify the publish run
+      - name: Read the ticked apps
+        id: apps
+        env:
+          MERCHANT_API: ${{ inputs.merchant_api }}
+          MERCHANT_WEB: ${{ inputs.merchant_web }}
+          HSN_FINDER: ${{ inputs.hsn_finder }}
+          LICENSING_API: ${{ inputs.licensing_api }}
+          PROVIDER_CONSOLE: ${{ inputs.provider_console }}
+        run: |
+          set -euo pipefail
+          apps=()
+          [[ "$MERCHANT_API" != true ]] || apps+=(merchant-api)
+          [[ "$MERCHANT_WEB" != true ]] || apps+=(merchant-web)
+          [[ "$HSN_FINDER" != true ]] || apps+=(hsn-finder)
+          [[ "$LICENSING_API" != true ]] || apps+=(licensing-api)
+          [[ "$PROVIDER_CONSOLE" != true ]] || apps+=(provider-console)
+          if ((${#apps[@]} == 0)); then
+            echo "Tick at least one app to deploy." >&2
+            exit 1
+          fi
+          printf 'apps=%s\n' "${apps[*]}" >>"$GITHUB_OUTPUT"
+
+      - name: Verify the build-images run
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH_RUN_ID: ${{ inputs.publish_run_id }}
+          IMAGES_RUN_ID: ${{ inputs.images_run_id }}
           GHCR_PUBLIC: ${{ vars.GHCR_PUBLIC }}
         run: |
           set -euo pipefail
-          if [[ ! "$PUBLISH_RUN_ID" =~ ^[1-9][0-9]*$ || "$PUBLISH_RUN_ID" == "$GITHUB_RUN_ID" ]]; then
-            echo "Enter the ID of the successful publish run." >&2
+          if [[ ! "$IMAGES_RUN_ID" =~ ^[1-9][0-9]*$ || "$IMAGES_RUN_ID" == "$GITHUB_RUN_ID" ]]; then
+            echo "Enter the ID of the successful build-images run." >&2
             exit 1
           fi
           if [[ "$GHCR_PUBLIC" != true ]]; then
             echo "Make the selected GHCR packages public and set GHCR_PUBLIC=true." >&2
             exit 1
           fi
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLISH_RUN_ID" >publish-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$IMAGES_RUN_ID" >publish-run.json
           attempt="$(bash .github/scripts/dev-release-manifest.sh verify-run publish-run.json)"
           printf 'artifact=dev-release-%s\nattempt=%s\n' "$attempt" "$attempt" >>"$GITHUB_OUTPUT"
 
@@ -539,16 +575,17 @@ jobs:
         with:
           name: ${{ steps.publish.outputs.artifact }}
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.publish_run_id }}
+          run-id: ${{ inputs.images_run_id }}
 
       - name: Verify digests and check anonymous pulls
         id: images
         env:
-          RELEASE_SCOPE: ${{ inputs.scope }}
+          RELEASE_APPS: ${{ steps.apps.outputs.apps }}
           PUBLISH_ATTEMPT: ${{ steps.publish.outputs.attempt }}
         run: |
           set -euo pipefail
-          images="$(bash .github/scripts/dev-release-manifest.sh select dev-release.json "$RELEASE_SCOPE" "$PUBLISH_ATTEMPT")"
+          read -r -a apps <<<"$RELEASE_APPS"
+          images="$(bash .github/scripts/dev-release-manifest.sh select dev-release.json "$PUBLISH_ATTEMPT" "${apps[@]}")"
           export DOCKER_CONFIG
           DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
@@ -567,7 +604,7 @@ jobs:
     if: >-
       !cancelled() && needs.contracts.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
-      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' && inputs.target == 'infra'
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' && inputs.action == 'apply-dev-infrastructure'
     permissions:
       contents: read
       id-token: write
@@ -578,7 +615,7 @@ jobs:
     needs: prepare_dev
     if: >-
       !cancelled() &&
-      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'dev' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-dev-apps' &&
       vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
       needs.prepare_dev.result == 'success' &&
       vars.AZURE_RESOURCE_GROUP != ''
