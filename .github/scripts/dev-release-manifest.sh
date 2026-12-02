@@ -18,13 +18,13 @@ case "$mode" in
     jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "${GITHUB_SHA:?}" '
       select(.head_repository.full_name == $repo and .repository.full_name == $repo
         and .head_sha == $sha and .head_branch == "main"
-        and (.path == ".github/workflows/deploy.yml" or .path == ".github/workflows/deploy.yml@main")
+        and (.path == ".github/workflows/build.yml" or .path == ".github/workflows/build.yml@main")
         and (.event == "push" or .event == "workflow_dispatch")
         and .status == "completed" and .conclusion == "success"
         and (.run_attempt | type == "number"))
       | .run_attempt
     ' "$file" || {
-      printf 'Use a successful Application Release publish run for this commit on main.\n' >&2
+      printf 'Use a successful Build run for this commit on main.\n' >&2
       exit 1
     }
     ;;
@@ -57,7 +57,7 @@ case "$mode" in
       | with_entries(select(.key as $key | $wanted | index($key) != null))
       | select(length == ($wanted | length))
     ' "$file" || {
-      printf 'The build-images run lacks a ticked app, the app name is unknown, or an image digest is invalid.\n' >&2
+      printf 'The Build run lacks a ticked app, the app name is unknown, or an image digest is invalid.\n' >&2
       exit 1
     }
     ;;

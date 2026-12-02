@@ -223,7 +223,7 @@ services and synthetic identities.
 
 ## CI
 
-`Application Release` (`.github/workflows/deploy.yml`) validates pull requests
+**Build** (`.github/workflows/build.yml`) validates pull requests
 that touch merchant, licensing, admin, shared, workspace, Compose or local
 database script paths. A run validates only the projects the change can affect:
 its `changes` job maps the changed paths to projects with
@@ -237,7 +237,8 @@ its `changes` job maps the changed paths to projects with
 | `src/frontend/licensing` | admin web build, tests, runtime server test and image |
 | `src/frontend/intelibill` | merchant web build, tests and image |
 | `src/frontend/shared`, `package.json`, `bun.lock` | both web apps and their images |
-| the workflow, `.github/scripts`, root MSBuild/SDK files, `Intelibill.slnx`, `.dockerignore` | everything |
+| `build.yml`, `.github/scripts`, root MSBuild/SDK files, `Intelibill.slnx`, `.dockerignore` | everything |
+| `deploy-dev.yml` | only the delivery contract tests |
 | Markdown only | nothing; the workflow does not start |
 
 The consumer regression suites in `tests/backend/shared` run with whichever
@@ -247,11 +248,11 @@ services) and then tests only its own test roots; the standalone services
 keep their own workflows and tests, and changes under their folders do not
 select anything here.
 The delivery contract tests run on every run. Pull requests build and scan the
-selected images on the runner. On `main`, the **Application Release** workflow
-publishes the affected stacks and records the scanned digests. A manual
-`publish` run validates and publishes both stacks. A later `dev` run uses the
-selected digests from that publish run and follows the infrastructure and
-image approval gates. See the [Dev release procedure](../.tofu/README.md#publish-and-deploy-the-applications).
+selected images on the runner. On `main`, **Build** publishes the affected
+stacks and records the scanned digests. A manual Build run validates and
+publishes both stacks. **Infra and App Deployment** (`deploy-dev.yml`) then
+deploys the ticked apps from that run's digests and follows the infrastructure
+and image approval gates. See the [Dev release procedure](../.tofu/README.md#publish-and-deploy-the-applications).
 
 The licensing integration suite also hosts the merchant API, but a merchant-only
 change does not run it. Run the workflow manually, or

@@ -4,7 +4,7 @@ AI-powered inventory management and billing for multi-shop merchants: a merchant
 
 ## Build Status
 
-[![Application CI](https://github.com/chanakya-net/intelibill/actions/workflows/deploy.yml/badge.svg?branch=main&event=push)](https://github.com/chanakya-net/intelibill/actions/workflows/deploy.yml)
+[![Build](https://github.com/chanakya-net/intelibill/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/chanakya-net/intelibill/actions/workflows/build.yml)
 [![Mobile CI](https://github.com/chanakya-net/intelibill/actions/workflows/mobile-main-ci.yml/badge.svg?branch=main&event=push)](https://github.com/chanakya-net/intelibill/actions/workflows/mobile-main-ci.yml)
 
 ## Tech Stack

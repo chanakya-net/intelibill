@@ -20,7 +20,7 @@ approval jobs target the same Dev Azure environment. The infrastructure job
 manages resources, RBAC and Key Vault keys in the resource group. The image
 deployment identity has resource-scoped grants for the Merchant and Licensing
 apps and migration jobs. The infrastructure review runs through the explicit
-`apply-dev-infrastructure` dispatch. If a release depends on new infrastructure, operators
+`apply-dev-infrastructure` dispatch of **Infra and App Deployment** (`deploy-dev.yml`). If a release depends on new infrastructure, operators
 complete that dispatch before requesting the application release.
 
 ## Dev workloads
