@@ -7,7 +7,10 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Data;
 
-/// <summary>Coalesces notifications by account in the owning transaction. Flushes after business locks and before commit.</summary>
+/// <summary>
+/// Coalesces notifications by account in the owning transaction. Flushes after business locks and before commit.
+/// The same flush marks each changed account as due for reminder planning.
+/// </summary>
 internal sealed class BillingChangeVersions : DbTransactionInterceptor
 {
     private const int ActorOnly = 0;
@@ -108,6 +111,9 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
             INSERT INTO public.billing_actor_change_versions(actor_id,stamp)
             SELECT actor,gen_random_uuid() FROM unnest(@actors) actor ORDER BY actor
             ON CONFLICT(actor_id) DO UPDATE SET stamp=excluded.stamp;
+            INSERT INTO public.notification_planning_schedule AS s(account_id,change_pending)
+            SELECT account,true FROM unnest(@accounts) account ORDER BY account
+            ON CONFLICT(account_id) DO UPDATE SET change_pending=true,revision=s.revision+1;
             """, tx.Connection, tx);
         command.Parameters.AddWithValue("accounts", accounts.Keys.ToArray());
         command.Parameters.AddWithValue("actors", changes.Actors.ToArray());

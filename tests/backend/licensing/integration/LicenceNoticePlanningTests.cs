@@ -59,7 +59,7 @@ public sealed partial class LicenceNoticePlanningTests(LicensingPostgreSqlFixtur
         return await planner.PlanAllDueAsync(CancellationToken.None, accountPageSize, termPageSize, memberPageSize);
     }
 
-    private static async Task<long> WaitForScheduledCountAsync(
+    internal static async Task<long> WaitForScheduledCountAsync(
         NpgsqlConnectionStringBuilder settings,
         Guid accountId,
         string recipientKey,
