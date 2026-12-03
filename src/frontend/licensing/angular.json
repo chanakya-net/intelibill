@@ -88,7 +88,10 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "providersFile": "src/test-providers.ts" }
+          "options": {
+            "providersFile": "src/test-providers.ts",
+            "runnerConfig": "vitest.config.mts"
+          }
         }
       }
     }
