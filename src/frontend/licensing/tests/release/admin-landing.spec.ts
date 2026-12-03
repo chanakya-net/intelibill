@@ -1,48 +1,16 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import {
+  CANONICAL_PALETTES,
+  installAdminAuthRoutes,
+  readAppearanceStorage,
+  type AuthFixtureController,
+} from './appearance-controls.fixture';
 import { appearanceTest } from './appearance-profile.fixture';
 import { startStaticServer } from './static-server';
 
 const admin = resolve('dist/ADMIN/browser');
-const CANONICAL_PALETTES = ['IB-Default', 'Indigo Ink', 'Cobalt', 'Graphite', 'Lagoon'] as const;
-const SESSION_PAYLOAD = {
-  adminId: 'a3333333-3333-4333-8333-333333333333',
-  sessionId: 'a4444444-4444-4444-8444-444444444444',
-  capabilities: ['billing', 'support'],
-};
-
-interface AuthFixtureController {
-  setAuthenticated(value: boolean): void;
-}
-
-async function installAdminAuthRoutes(page: Page, initialAuth: boolean): Promise<AuthFixtureController> {
-  let authenticated = initialAuth;
-  await page.route('**/api/admin/auth/session', (route) => {
-    if (!authenticated) {
-      return route.fulfill({ status: 401, json: { code: 'AdminAuth.Unauthenticated' } });
-    }
-    return route.fulfill({
-      json: { ...SESSION_PAYLOAD, accessExpiresAt: new Date(Date.now() + 300_000).toISOString() },
-    });
-  });
-  await page.route('**/api/admin/auth/sign-in/context', (route) =>
-    route.fulfill({ json: { requestToken: 'release-csrf-token' } }),
-  );
-  await page.route('**/api/admin/auth/sign-out', (route) => {
-    authenticated = false;
-    return route.fulfill({ status: 204, body: '' });
-  });
-  return { setAuthenticated: (value: boolean) => { authenticated = value; } };
-}
-
-async function readAppearanceStorage(page: Page) {
-  return page.evaluate(() => ({
-    mode: localStorage.getItem('intelibill.theme.v1'),
-    licensing: localStorage.getItem('intelibill.licensing.palette.v1'),
-    merchant: localStorage.getItem('intelibill.merchant.palette.v1'),
-  }));
-}
 
 async function selectPaletteByKeyboard(
   page: Page,
@@ -118,6 +86,18 @@ async function exerciseDesktopPublicAppearance(page: Page, origin: string): Prom
   await expect(trigger).toBeFocused();
 }
 
+async function checkDesktopCompactAppearance(page: Page, selectedPalette: string): Promise<void> {
+  const trigger = page.locator('.adm-topbar').getByRole('button', { name: 'Appearance' });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: `Palette: ${selectedPalette}` })).toHaveText(selectedPalette);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+}
+
 async function exerciseDesktopConsoleAndSignOut(
   page: Page,
   origin: string,
@@ -135,6 +115,7 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(inlineCombo).toHaveText('Lagoon');
   await selectPaletteByKeyboard(page, inlineCombo, 'Lagoon', 'Indigo Ink', 'ArrowUp', 3);
   await expect(sidebar.getByRole('combobox', { name: 'Palette: Indigo Ink' })).toHaveText('Indigo Ink');
+  await checkDesktopCompactAppearance(page, 'Indigo Ink');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(26, 27, 41)');
 
@@ -167,76 +148,6 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(page.locator('.adm-auth-shell')).toHaveCSS('background-color', 'rgb(241, 242, 247)');
   expect(await readAppearanceStorage(page)).toEqual({ mode: 'system', licensing: 'indigo-ink', merchant: null });
   await assertPublicPickerState(page, '.adm-auth-topbar', 'Indigo Ink', 'System');
-}
-
-async function exercisePhoneSheetInlineAppearance(page: Page): Promise<void> {
-  const menuToggle = page.getByRole('button', { name: 'Open navigation' });
-  await menuToggle.tap();
-  const sheet = page.locator('aside.adm-mobile-sheet');
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('link', { name: 'Finance Attention' })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-
-  await sheet.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).tap();
-  const sheetCombo = sheet.getByRole('combobox', { name: 'Palette: Cobalt' });
-  await sheetCombo.tap();
-  const sheetList = page.locator('.cdk-overlay-container').getByRole('listbox', { name: 'Palette: Cobalt' });
-  await expect(sheetList.getByRole('option', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await sheetList.getByRole('option', { name: 'Lagoon', exact: true }).tap();
-  await expect(sheet.getByRole('combobox', { name: 'Palette: Lagoon' })).toHaveText('Lagoon');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
-  await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(228, 242, 241)');
-
-  await sheet.getByRole('combobox', { name: 'Palette: Lagoon' }).tap();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.cdk-overlay-container').getByRole('listbox')).toHaveCount(0);
-  await expect(sheet.getByRole('combobox', { name: 'Palette: Lagoon' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await expect(menuToggle).toBeFocused();
-}
-
-async function exercisePhoneTouchAppearance(browser: Browser, origin: string): Promise<void> {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    locale: 'en-IN',
-    timezoneId: 'Asia/Kolkata',
-    colorScheme: 'light',
-  });
-  const page = await context.newPage();
-  try {
-    await installAdminAuthRoutes(page, true);
-    await page.goto(origin + '/');
-    await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'ib-default');
-
-    await page.locator('.adm-topbar').getByRole('button', { name: 'Appearance' }).tap();
-    const dialog = page.getByRole('dialog', { name: 'Appearance' });
-    await dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).tap();
-    await dialog.getByRole('combobox', { name: 'Palette: IB-Default' }).tap();
-    const compactList = page.locator('.cdk-overlay-container').getByRole('listbox', { name: 'Palette: IB-Default' });
-    await expect(compactList.getByRole('option')).toHaveText([...CANONICAL_PALETTES]);
-    await compactList.getByRole('option', { name: 'Cobalt', exact: true }).tap();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');
-    await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(16, 25, 43)');
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-
-    await exercisePhoneSheetInlineAppearance(page);
-
-    await page.reload();
-    await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
-    expect(await readAppearanceStorage(page)).toEqual({ mode: 'light', licensing: 'lagoon', merchant: null });
-  } finally {
-    await context.close();
-  }
 }
 
 test('admin release requests only its own auth API and sends unauthenticated routes to sign-in', async ({ page }) => {
@@ -288,7 +199,7 @@ async function assertPublicPickerState(
   await expect(dialog).toHaveCount(0);
 }
 
-test('operates compact and expanded licensing appearance on desktop and phone', async ({ browser }) => {
+test('operates compact and expanded licensing appearance on desktop', async ({ browser }) => {
   await access(join(admin, 'index.html'));
   const server = await startStaticServer(admin);
   const desktop = await browser.newContext({
@@ -302,7 +213,6 @@ test('operates compact and expanded licensing appearance on desktop and phone', 
     const auth = await installAdminAuthRoutes(page, false);
     await exerciseDesktopPublicAppearance(page, server.origin);
     await exerciseDesktopConsoleAndSignOut(page, server.origin, auth);
-    await exercisePhoneTouchAppearance(browser, server.origin);
   } finally {
     await desktop.close();
     await server.close();
