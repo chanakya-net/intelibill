@@ -69,6 +69,25 @@ API enforces what it receives.
   and every dated write checks that its month is open.
 - **Outbound calls**: no transaction is held across a network call; outbound messages go through outboxes.
 
+## Money invariants
+
+- **Returns**: per sale line, the active returned quantity never exceeds the quantity sold, and a return is voided
+  at most once. A credit note is never both voided and redeemed.
+- **Return value**: a return reduces due by no more than the customer owes on that invoice and in total; the rest
+  is refunded or issued as a credit note. Its accounting legs always sum to the approved refund, and its tax split
+  is fixed when it is recorded.
+- **Payments**: a receipt is never edited; a reversal undoes all of it, once. An allocation never exceeds the
+  invoice's outstanding amount or the receipt's unallocated amount. Unallocated money stays visible as credit and
+  is never applied on its own. A document with active allocations cannot be voided, reassigned or corrected below
+  what is allocated.
+- **One balance**: an invoice's outstanding amount is its issued due less active returns and allocations, never
+  below zero. The account balance always equals the sum of its invoices less unallocated credit.
+- **Credit**: every customer is `NoCredit` or `Enforced` with a limit above zero; zero never means unlimited. A
+  sale that adds due is decided under the customer lock. Only an owner or manager may exceed an enforced limit, and
+  only against the exposure they saw. An offline bill is never refused for credit; a violation posts with a
+  reconciliation issue.
+- **Exports**: an accounting export is refused whole if any voucher does not balance.
+
 ## Persistence
 
 - One PostgreSQL database. The API connects as a restricted role and refuses to start as the schema owner outside
