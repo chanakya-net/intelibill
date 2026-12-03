@@ -34,7 +34,7 @@ Boundaries with the merchant API:
 | Project | References | Holds |
 | --- | --- | --- |
 | `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts` | Handlers, validators, store and gateway ports, the error catalogue |
+| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts` | Handlers, validators, store and gateway ports, error definitions (no central catalogue yet) |
 | `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
 | `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | Minimal-API endpoints, authentication and policies, request gates, the `bootstrap-admin` command |
 

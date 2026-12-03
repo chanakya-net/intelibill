@@ -27,6 +27,7 @@ The repo-root `README.md` covers the overview, local setup and the Docker stack.
 - **Solutions**: the root `Intelibill.slnx` lists every backend and test project. Each backend also has its own solution; the merchant solution includes HSN, and the licensing solution includes neither supporting service (`ProjectBoundaryAssertions` enforces this).
 - **Web**: Bun `1.3.11` only, never `npm` or `yarn`, with a single root `bun.lock`.
 - **Database**: PostgreSQL. `docker compose up -d` starts a local one. Integration tests need Docker (Testcontainers).
+- **Mobile**: `src/mobile/` is paused and its workflows are off. Do not change it unless asked.
 
 ## CI Scope
 
@@ -45,7 +46,12 @@ Angular 22 standalone components, NgRx root and feature stores (merchant web), S
 
 ## Maintainability Rules (All Code)
 
-Every code change follows `.agents/rules/maintainability.md` (rules and a pre-finish checklist). Read it before writing or reviewing code. Tools that support imports load it from the line below.
+Every code change follows `.agents/rules/maintainability.md` (rules and a pre-finish checklist). Read it before writing or reviewing code. Tools that support imports load it from the line below. The limits, for tools that do not:
+
+- One statement per line; lines of 140 characters or fewer.
+- Methods of 60 lines or fewer (never over 100); source files of 400 lines or fewer; nesting no deeper than three.
+- Ten injected dependencies or fewer per class (never over twelve). Every error code defined once, in its catalogue.
+- Web: `OnPush`, components of 300 lines or fewer, no bare `.subscribe(`, no unexplained `any`, every string translated.
 
 @.agents/rules/maintainability.md
 
