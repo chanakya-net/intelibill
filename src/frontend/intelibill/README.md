@@ -63,9 +63,11 @@ bun run test --run src/app/core/i18n
 # Duplicate style ceiling (15; only goes down)
 bun run audit:styles:duplicates
 
-# Service worker and release audit
-bun run build && bun run audit:ui:release
+# Production build (wraps ngsw-worker.js with protected-api-worker.js)
+bun run build
 ```
+
+Do not run `bun run audit:ui:release` as part of routine changes; run it only when explicitly requested.
 
 ## Documentation
 
