@@ -14,7 +14,7 @@ administrator access, device sessions and the identity audit log. The browser ti
 | Concern | Choice |
 |---|---|
 | Framework | Angular 22.3 standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`, TypeScript 6.0 |
-| UI | `@intelibill/ui` (Bazaar Ledger Helm · Palette A5, Light + Dark themes), Spartan/UI (`@spartan-ng/brain` 1.11), `@angular/cdk` 22.3, Tailwind CSS 4.3 via `@tailwindcss/postcss`, `@lucide/angular` 1.84 (PrimeNG, `@primeuix/themes`, and PrimeIcons removed) |
+| UI | `@intelibill/ui` (Bazaar Ledger Helm · `IB-Default`, `Indigo Ink`, `Cobalt`, `Graphite`, and `Lagoon` palettes across System, Light, and Dark modes), Spartan/UI (`@spartan-ng/brain` 1.11), `@angular/cdk` 22.3, Tailwind CSS 4.3 via `@tailwindcss/postcss`, `@lucide/angular` 1.84 (PrimeNG, `@primeuix/themes`, and PrimeIcons removed) |
 | Shared code | `@intelibill/ui`, `@intelibill/api` (workspace packages, resolved through `tsconfig.json` paths) |
 | HTTP / async | Angular `HttpClient` with one functional interceptor, RxJS 7.8 |
 | i18n | `@jsverse/transloco` 8.4 (9 locale files in `src/assets/i18n/`) |
@@ -62,7 +62,7 @@ Run from `src/frontend/licensing` after `bun install` at the repository root.
 | `bun run start` | `NODE_NO_WARNINGS=1 ng serve` | Dev server, `development` configuration (source maps, no optimisation). `angular.json` defines no proxy configuration. |
 | `bun run build` | `ng build` | Production build (default configuration) into `dist/ADMIN/browser`, hashed output, bundle budgets enforced. |
 | `bun run test` | `ng test` | Vitest unit tests (`src/**/*.spec.ts`). Use `bun run test --watch=false` for a single run. |
-| `bun run audit:release` | `ng build && bun x playwright test --config tests/release/playwright.release.config.ts` | Builds, then runs the Playwright release suite against the built files. |
+| `bun run audit:release` | `ng build && bun x playwright test --config tests/release/playwright.release.config.ts` | Builds the admin app, then runs the Playwright release suite against the built files. The same-origin appearance profile case in `admin-landing.spec.ts` also builds Merchant (`../intelibill`) once inside its worker fixture. |
 
 The runtime server has its own test suite, run from the repository root:
 
@@ -100,8 +100,28 @@ is healthy.
 - **Runtime server**: `tests/server.test.mjs` (`node:test`), covering static serving, path
   confinement, the `/api/admin`-only proxy and `API_ORIGIN` validation.
 - **Release**: `tests/release/*.spec.ts`, Playwright in Chromium against `dist/ADMIN/browser`, served
-  by `tests/release/static-server.ts` with API responses stubbed per test. Output goes to
-  `test-results/release`.
+  by `tests/release/static-server.ts` with API responses stubbed per test. The same-origin
+  appearance test in `tests/release/admin-landing.spec.ts` uses
+  `tests/release/appearance-profile.fixture.ts` to build Merchant once and serve both browser
+  bundles on one loopback origin via a per-page header; every other release spec serves only
+  `dist/ADMIN/browser`. Output goes to `test-results/release`.
+
+## Appearance
+
+Provider Console exposes the shared `@intelibill/ui` appearance picker in both shells:
+
+- **Compact popover**: available in the topbar on public authentication screens (`/auth/sign-in`,
+  enrollment, recovery) and inside the authenticated console topbar.
+- **Expanded inline control**: rendered inside the desktop sidebar rail and the mobile navigation
+  drawer (`< 960 px`), staying synchronized with the compact topbar trigger.
+- **Palettes & modes**: choose **IB-Default**, **Indigo Ink**, **Cobalt**, **Graphite**, or
+  **Lagoon** independently of **System**, **Light**, and **Dark**. Pressing `Alt+Shift+M` (or using
+  the command-palette theme action) cycles brightness mode while keeping the active palette.
+- **Profile scope**: appearance settings stay local to the current browser profile (`localStorage`).
+  Provider Console stores its palette separately from Merchant (`intelibill.licensing.palette.v1`
+  vs. `intelibill.merchant.palette.v1`) alongside the shared mode key (`intelibill.theme.v1`), so both
+  apps remember independent palettes even on the same origin. A fresh browser profile starts in
+  **IB-Default** following the operating system appearance.
 
 ## Documentation
 

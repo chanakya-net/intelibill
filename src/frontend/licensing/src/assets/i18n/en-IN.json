@@ -587,6 +587,8 @@
       "shortcuts": "Keyboard shortcuts",
       "close": "Close",
       "themeLabel": "Theme",
+      "themeAppearance": "Appearance",
+      "themePalette": "Palette",
       "themeLight": "Light",
       "themeDark": "Dark",
       "themeSystem": "System",

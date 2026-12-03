@@ -6,6 +6,21 @@ import { ADMIN_DEFAULT_LANGUAGE, ADMIN_SUPPORTED_LANGUAGE_CODES } from './admin-
 
 type Node = Record<string, unknown>;
 
+const APPEARANCE_REQUIRED_KEYS = [
+  'console.shell.themeAppearance',
+  'console.shell.themePalette',
+  'console.shell.themeLabel',
+  'console.shell.themeLight',
+  'console.shell.themeDark',
+  'console.shell.themeSystem',
+  'console.shell.themeCycle',
+] as const;
+
+const APPEARANCE_LOCALIZED_KEYS = [
+  'console.shell.themeAppearance',
+  'console.shell.themePalette',
+] as const;
+
 function flatten(node: unknown, prefix = ''): Record<string, string> {
   if (typeof node === 'string') return { [prefix]: node };
   if (!node || typeof node !== 'object' || Array.isArray(node)) return {};
@@ -27,8 +42,8 @@ describe('admin i18n dictionary parity', () => {
     const base = read(ADMIN_DEFAULT_LANGUAGE);
     const baseKeys = Object.keys(base).sort();
     expect(baseKeys.some((key) => key.startsWith('resolution.'))).toBe(true);
-    for (const key of COVERAGE_RESOLUTION_REQUIRED_KEYS) {
-      expect(base[key], `${ADMIN_DEFAULT_LANGUAGE} missing producer key ${key}`).toBeTruthy();
+    for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_REQUIRED_KEYS]) {
+      expect(base[key], `${ADMIN_DEFAULT_LANGUAGE} missing required key ${key}`).toBeTruthy();
     }
 
     for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
@@ -39,7 +54,7 @@ describe('admin i18n dictionary parity', () => {
         expect(placeholders(current[key]), `${code}:${key} placeholders`).toEqual(placeholders(base[key]));
       }
       if (code !== ADMIN_DEFAULT_LANGUAGE) {
-        for (const key of COVERAGE_RESOLUTION_REQUIRED_KEYS) {
+        for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_LOCALIZED_KEYS]) {
           expect(current[key], `${code}:${key} copied English`).not.toBe(base[key]);
         }
       }

@@ -1,4 +1,16 @@
 <ib-form-section-styles />
+<ng-template #appearancePicker let-pickerMode="mode">
+  <ib-theme-toggle
+    [mode]="pickerMode"
+    [ariaLabel]="'console.shell.themeCycle' | transloco"
+    [appearanceLabel]="'console.shell.themeAppearance' | transloco"
+    [modeLabel]="'console.shell.themeLabel' | transloco"
+    [paletteLabel]="'console.shell.themePalette' | transloco"
+    [lightLabel]="'console.shell.themeLight' | transloco"
+    [darkLabel]="'console.shell.themeDark' | transloco"
+    [systemLabel]="'console.shell.themeSystem' | transloco"
+  />
+</ng-template>
 @if (showConsoleShell()) {
   <div class="adm-shell">
     <ng-template #sidebarNavContent>
@@ -25,6 +37,10 @@
           </div>
         }
       </nav>
+
+      <div class="adm-sidebar__appearance">
+        <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'segmented' }" />
+      </div>
 
       <div class="adm-sidebar__footer">
         <span class="adm-session-dot" aria-hidden="true"></span>
@@ -144,13 +160,7 @@
             </brn-popover>
           </div>
 
-          <ib-theme-toggle
-            mode="cycle"
-            [ariaLabel]="'console.shell.themeCycle' | transloco"
-            [lightLabel]="'console.shell.themeLight' | transloco"
-            [darkLabel]="'console.shell.themeDark' | transloco"
-            [systemLabel]="'console.shell.themeSystem' | transloco"
-          />
+          <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'cycle' }" />
 
           <button
             type="button"
@@ -186,13 +196,7 @@
       </div>
 
       <div class="adm-topbar__right">
-        <ib-theme-toggle
-          mode="cycle"
-          [ariaLabel]="'console.shell.themeCycle' | transloco"
-          [lightLabel]="'console.shell.themeLight' | transloco"
-          [darkLabel]="'console.shell.themeDark' | transloco"
-          [systemLabel]="'console.shell.themeSystem' | transloco"
-        />
+        <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'cycle' }" />
 
         @if (session.state() === 'authenticated' || session.notice() === 'expired') {
           <button type="button" ibButton variant="secondary" size="sm" (click)="session.signOut()">
