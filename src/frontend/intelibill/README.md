@@ -1,34 +1,14 @@
-# Merchant Web (`INVENTORY`)
+# Merchant Web
 
-The merchant web app of intelibill: point of sale, inventory, purchasing, customers and suppliers, tills, billing and offline selling for shop owners and staff. It is a client-rendered Angular PWA that talks to the merchant API ([`src/backend/intelibill`](../../backend/intelibill/README.md)).
+The merchant web app: point of sale, stock, purchasing, customer and supplier accounts, tills, subscription and
+offline selling for shop owners and staff. It is a client-rendered Angular PWA (project name `INVENTORY`) that talks
+only to the [merchant API](../../backend/intelibill/README.md). Shared UI and API types come from
+[`@intelibill/ui` and `@intelibill/api`](../shared/README.md).
 
-In **Store → Subscription** (`/billing`), shop owners follow a single guided step-tabs hub (Billing account → Shop permission → Trial & plans → Status & bills), while staff see only operational shop access status with no commercial billing calls or pricing. Open an account's **Orders and payments** to find quotes and orders by plan, amount, date
-and reference. Existing checkout links lead to payment confirmations, accounting invoice versions and
-refund requests. Shop and billing account owners can share a coverage link from their authorized
-page. The requester can sign in from the link, select a billing account and continue to the consent workflow.
-Open billing screens update silently in place after catalogue publication, payment confirmation and membership changes.
+Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
+How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
-## Stack
-
-Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })`), NgRx 22.0, **Spartan/UI (`@spartan-ng/brain` 1.11)**, `@angular/cdk` 22.3, Tailwind CSS 4.3, `@lucide/angular` 1.84, `Chart.js` 4.6, `@jsverse/transloco` 8.4 (9 locales in `public/assets/i18n/`), TypeScript 6.0, Angular service worker wrapped by a protected API worker, IndexedDB for offline data, SignalR client, Vitest, Playwright. Shared workspace packages `@intelibill/ui` (Bazaar Ledger Helm · Palette A5 design system over `@spartan-ng/brain` 1.11, Light/Dark themes, keyboard shortcuts, and UI kit primitives backed by `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, `BrnToggleGroup`; app shells and pages also use `BrnCollapsible`, `BrnSheet`, `BrnPopover`, `BrnTabs`) and `@intelibill/api` come from [`src/frontend/shared`](../shared/README.md). PrimeNG, `@primeuix/themes`, and PrimeIcons have been completely removed (PrimeNG 22+ moved to the commercial PrimeUI License, incompatible with `AGPL-3.0-only`).
-
-**Bun `1.3.11` only** — never `npm` or `yarn`. The lockfile is the single `bun.lock` at the repository root, which also defines the workspaces.
-
-## Layout
-
-The sidebar and mobile menu group Stock & Supply, Money & Accounts, and Store into expandable cards. Opening a page expands its group. Counter links stay visible.
-
-| Path | Purpose |
-|---|---|
-| `src/app/core/` | Auth, guards, interceptors, shell layout, i18n, root state, IndexedDB storage, service-worker services |
-| `src/app/features/` | One folder per feature area with its own routes, state and pages |
-| `src/app/shared/` | Reusable components, forms, pipes, GST and quantity helpers, shared styles |
-| `src/server.ts` | Express server: static files, deep links, `/api` and `/hubs` proxy |
-| `service-worker/` | `protected-api-worker.js`, the wrapper around Angular's worker |
-| `scripts/` | Service-worker finalisation, style and UI audits, test runner |
-| `tests/ui-audit/` | Playwright suites (mocked, print, release, live, onboarding) |
-| `public/` | Web manifest, icons, i18n JSON |
-| `architecture_doc/` | Architecture and pattern docs for this project |
+Bun `1.3.11` only, never `npm` or `yarn`. The single lockfile is the root `bun.lock`.
 
 ## Commands
 
@@ -36,57 +16,55 @@ Run from `src/frontend/intelibill`.
 
 ```bash
 bun install
-bun run start                 # dev server, http://localhost:4200
-bun run build                 # ng build + wrapped service worker + server bundle
-bun run serve                 # run the built server (dist/INVENTORY/server/server.mjs)
-bun run test --watch=false    # all unit specs (Vitest)
-bun run test --run <path-fragment>
+bun run start                        # dev server, http://localhost:4200
+bun run build                        # app, wrapped service worker and server bundle
+bun run serve                        # built server, http://localhost:4000
+bun run test --watch=false           # all unit specs (Vitest)
+bun run test --run <path-fragment>   # some specs
 ```
 
-## Serving and PWA
+CI (`.github/workflows/build.yml`) runs `bun run build` and `bun run test --watch=false --coverage`.
 
-There is no server-side rendering. `bun run build` emits:
+## Configuration
 
-- `dist/INVENTORY/browser` — the application, served as static files.
-- `dist/INVENTORY/server/server.mjs` — a small Express server that serves those files, answers deep links with `index.html`, and proxies `/api` and `/hubs` (including WebSocket upgrades) to `API_ORIGIN`. It listens on `PORT` (default `4000`).
+`bun run start` calls the merchant API directly at `http://localhost:5277` (`src/environments/environment.ts`).
+A production build uses relative `/api` and `/hubs` paths and needs no rebuild when the API moves.
 
-The proxy puts the API on the origin that served the page, so there are no cross-origin requests and no CORS configuration.
+The built server reads:
 
-Never ship Angular's bare `ngsw-worker.js`. `bun run build` wraps it with `service-worker/protected-api-worker.js` so that `/api` and `/hubs` always bypass the cache.
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_ORIGIN` | unset | Merchant API origin. `/api` and `/hubs`, WebSocket upgrades included, are proxied to it. Unset, no proxy is mounted. |
+| `PORT` | `4000` | Listening port. |
+| `WEB_BIND_HOST` | all interfaces | Listening address. |
+
+The proxy keeps the API on the page's origin, so there is no CORS configuration. In the Docker stack the app runs
+as `frontend` on `http://127.0.0.1:4000` (`INTELIBILL_WEB_PORT`); see the [root README](../../../README.md).
 
 ## Checks required when you change this app
 
 ```bash
-# Templates, copy or public/assets/i18n/*.json changed: validates all 9 locales
+# Templates, copy or public/assets/i18n/*.json changed: checks every locale
 bun run test --run src/app/core/i18n
 
-# Duplicate style ceiling (scripts/audit-duplicate-styles.ceiling.json): never raise it; lower it when the count drops
+# Duplicate styles: never raise scripts/audit-duplicate-styles.ceiling.json; lower it when the count drops
 bun run audit:styles:duplicates
 
-# Service worker and release audit
+# Service worker or build output changed
 bun run build && bun run audit:ui:release
 ```
 
-## Documentation
+Never ship Angular's bare `ngsw-worker.js`: `bun run build` wraps it with `service-worker/protected-api-worker.js`
+so `/api` and `/hubs` always bypass the cache.
 
-- [Architecture](architecture_doc/architecture.md): folder structure, routing and auth, state, storage, shop context transitions, protected API cache isolation, offline pack and printing, shared styles, feature notes, tests.
-- [Patterns](architecture_doc/patterns.md): standalone components, feature-first layout, NgRx boundaries, interceptors, guards.
-- Rollout and operations notes that span projects are in the repo-root [`docs/`](../../../docs), for example [`docs/operations/offline-sales.md`](../../../docs/operations/offline-sales.md).
+## UI audits
 
-## Shop registration directory
+Playwright suites under `tests/ui-audit/`. Install the browser once with `bun run audit:ui:setup`.
 
-The shop switcher lists each shop’s name, city and stable reference. Owners see whether the latest registration has reached Licensing.
-
-## Shop invitation onboarding
-
-Opening an invitation link at `/invitations/accept` strips the single-use token from the URL fragment into same-tab `sessionStorage` and checks `POST /api/invitations/{id}/onboarding/context`. New recipients see **Set password and join shop** (`InvitationSetPasswordFormComponent`), complete onboarding via `POST /api/invitations/{id}/onboarding/complete`, and land directly in the inviting shop; existing accounts sign in and accept via `POST /api/invitations/{id}/accept` with explicit account-switching prompts when another account is signed in. Screens fall back to the verified email wherever a member has not yet added a name in Profile & security.
-
-Receiving history identifies a lot by its receipt and batch. Till printouts lead with the recorded cashier, till name and business date. Expand the technical references on these screens to correlate a transaction with its stored evidence. A shop owner can request reopening from subscription status and receive a reference for the provider review.
-
-## HSN and GST rate lookup
-
-The form looks up HSN codes and GST rates when you leave the name field. A single match fills untouched fields.
-In **Add New Product**, you can continue entering the barcode or description. If several matches are available,
-they appear when you click or tab into **HSN Code**. Use the arrow keys and Enter, or click a row, to select a
-code and rate together. Escape dismisses the list. Service forms display multiple matches when the lookup completes.
-See [HSN and GST rate lookup](architecture_doc/architecture.md#hsn-and-gst-rate-lookup).
+| Command | Runs |
+|---|---|
+| `bun run audit:ui:mocked` | Mocked-API screens and print layouts against the dev server. |
+| `bun run audit:ui:baseline` | Rewrites the mocked screenshot baselines. Only on purpose. |
+| `bun run audit:ui:release` | The production build with service workers on. Build first. |
+| `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
+| `bun run audit:ui:onboarding` | Guided onboarding against a fixture merchant API on its own PostgreSQL. Needs the build, Docker and the .NET SDK. |
