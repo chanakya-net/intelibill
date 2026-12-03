@@ -3,6 +3,7 @@ import { type ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners }
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, withRouterConfig } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
+import { IB_THEME_APP_ID } from '@intelibill/ui/theme';
 import { provideTransloco, translocoConfig } from '@jsverse/transloco';
 import { adminSessionInterceptor } from './core/auth/admin-session.interceptor';
 import { ADMIN_DEFAULT_LANGUAGE, ADMIN_SUPPORTED_LANGUAGE_CODES } from './core/i18n/admin-languages';
@@ -12,6 +13,7 @@ import { requireAdminSession } from './features/auth/require-admin-session';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    { provide: IB_THEME_APP_ID, useValue: 'licensing' },
     provideBrowserGlobalErrorListeners(),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptors([adminSessionInterceptor])),
