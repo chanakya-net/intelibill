@@ -18,7 +18,8 @@ import {
   installSaleInvoiceFixture,
   NORMAL_SALE,
 } from '../fixtures/sale-invoices.fixture';
-import { createShellScenario } from '../fixtures/shell.fixture';
+import { createShellScenario, installShellFixture, type ShellRole } from '../fixtures/shell.fixture';
+import type { ApprovedPaletteSpec } from '../fixtures/palette-audit.helper';
 import { mockExternalRequests, waitForStablePage } from './audit-page';
 import { redactArtifact } from './artifact-redaction';
 import type {
@@ -392,6 +393,142 @@ async function fillVisibleForm(page: Page): Promise<void> {
       : 'Audit';
     await input.fill(value);
   }
+}
+
+export interface PaletteRouteRecord {
+  readonly route: string;
+  readonly url: string;
+  readonly resolvedPath: string;
+  readonly zone: RouteZone;
+  readonly role: AuditRole;
+  readonly palette: ApprovedPaletteSpec['id'];
+  readonly mode: 'light' | 'dark';
+  readonly outcome: 'themed-shell' | 'standalone-print-paper-exception' | 'role-redirect';
+  readonly leafTag: string;
+  readonly leafTextSample: string;
+}
+
+export async function installPaletteRouteFixture(
+  page: Page,
+  options: {
+    readonly role: ShellRole;
+    readonly palette: ApprovedPaletteSpec['id'];
+    readonly mode: 'light' | 'dark';
+  },
+): Promise<void> {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const shell = createShellScenario({
+    role: options.role,
+    theme: options.mode,
+    palette: options.palette,
+  });
+  await installShellFixture(page, shell);
+  await page.route('http://localhost:5277/api/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (isHandledByShellFixture(req.method(), path)) {
+      await route.fallback();
+      return;
+    }
+    await fulfillPaletteRouteMock(route, path);
+  });
+}
+
+function isHandledByShellFixture(method: string, path: string): boolean {
+  if (method !== 'GET') return false;
+  return (
+    path === '/api/shops/me' ||
+    /^\/api\/shops\/[^/]+$/.test(path) ||
+    /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path) ||
+    path === '/api/users' ||
+    path === '/api/ping' ||
+    path === '/api/tills/capabilities' ||
+    path === '/api/dashboard' ||
+    path === '/api/auth/phone/availability' ||
+    path === '/api/auth/sign-in-methods' ||
+    path === '/api/items/stream' ||
+    /^\/api\/licensing\/shops\/[^/]+\/(?:trading-authority|status|notices)$/.test(path)
+  );
+}
+
+async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void> {
+  if (path === '/api/sales/sale-001') {
+    await fulfillJson(route, { ...NORMAL_SALE, saleId: 'sale-001' });
+    return;
+  }
+  if (path === '/api/sales/credit-notes/credit-note-001') {
+    await fulfillJson(route, { ...CREDIT_NOTE_STATUSES[0], code: 'credit-note-001' });
+    return;
+  }
+  if (path === '/api/purchase-orders/purchase-order-001') {
+    await fulfillJson(route, { ...PURCHASE_ORDER_STATUSES[0], purchaseOrderId: 'purchase-order-001' });
+    return;
+  }
+  if (path === '/api/tills/sessions/session-001') {
+    await fulfillJson(route, {
+      sessionId: 'session-001',
+      tillName: 'Main Till',
+      businessDate: '2026-07-29',
+      cashierName: 'Owner Auditor',
+      openedAt: '2026-07-29T04:00:00.000Z',
+      closedAt: '2026-07-29T13:00:00.000Z',
+      openingFloat: 1000,
+      expectedCash: 2500,
+      countedCash: 2500,
+      variance: 0,
+      status: 'Closed',
+      lateSupplements: [],
+    });
+    return;
+  }
+  if (
+    path.endsWith('/directory') ||
+    path === '/api/expenses' ||
+    path === '/api/inventory/adjustments' ||
+    path === '/api/purchase-orders' ||
+    path === '/api/supplier-returns' ||
+    path === '/api/sales/credit-notes' ||
+    path === '/api/sales/offline-reconciliation'
+  ) {
+    await fulfillJson(route, {
+      items: [],
+      totalCount: 0,
+      pageNumber: 1,
+      pageSize: 20,
+      summary: { totalCount: 0, activeAmount: 0, activeCount: 0, voidedCount: 0 },
+    });
+    return;
+  }
+  if (
+    path === '/api/services' ||
+    path === '/api/discounts' ||
+    path === '/api/inventory/batches' ||
+    path === '/api/tills' ||
+    path === '/api/tills/sessions' ||
+    path === '/api/billing/accounts' ||
+    path === '/api/billing/plans' ||
+    path === '/api/billing/invitations' ||
+    path === '/api/billing/ownership-transfers'
+  ) {
+    await fulfillJson(route, []);
+    return;
+  }
+  await fulfillJson(route, { items: [], totalCount: 0, notices: [] });
+}
+
+export async function writePaletteRouteEvidence(
+  viewport: AuditViewport,
+  records: readonly PaletteRouteRecord[],
+): Promise<string> {
+  const dir = join(process.cwd(), '.ui-audit', 'palette-routes');
+  await mkdir(dir, { recursive: true });
+  const filePath = join(dir, `${viewport}.json`);
+  await writeFile(
+    filePath,
+    `${JSON.stringify({ schemaVersion: 1, viewport, count: records.length, records }, null, 2)}\n`,
+    'utf8',
+  );
+  return filePath;
 }
 
 async function fulfillJson(route: Route, body: unknown, status = 200): Promise<void> {

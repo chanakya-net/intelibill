@@ -1,6 +1,18 @@
 import { chromium, expect, firefox, test, webkit, type BrowserType, type Locator, type Page, type Route } from '@playwright/test';
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
 import type { InventoryAdjustmentHistoryItem, InventoryBatchDto } from '../../../src/app/features/inventory/services/inventory.models';
+import {
+  APPROVED_PALETTES,
+  expectAxeColorContrastClean,
+  expectCloseRgb,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  hexToRgb,
+  parseRgbaChannels,
+  readRootTokenRgb,
+  sampleElementColors,
+  type ApprovedPaletteSpec,
+} from '../fixtures/palette-audit.helper';
 import { SHELL_ENGLISH_VIEWPORTS, SHELL_LOCALE_VIEWPORTS, createShellScenario, installShellFixture } from '../fixtures/shell.fixture';
 import { assertNoUnexpectedBrowserFailures, collectBrowserFailures, type BrowserFailure, type FailureCollector, waitForStablePage } from '../support/audit-page';
 
@@ -140,11 +152,151 @@ test.describe('inventory-adjustments', () => {
       for (const viewport of SHELL_LOCALE_VIEWPORTS) await withMatrixPage(chromium, viewport, locale);
     }
   });
+
+  for (const [spec, mode] of [
+    [APPROVED_PALETTES[1], 'dark'],
+    [APPROVED_PALETTES[3], 'light'],
+  ] as const) {
+    test(`themes adjustment controls, dialog lookup, danger void button, and toasts @palette-state ${spec.id} ${mode}`, async ({
+      page,
+    }, testInfo) => {
+      const scenario = createScenario();
+      await openAdjustments(page, scenario, 'en-IN', mode, spec.id);
+      await assertAdjustmentControlsAndPressedPrimary(page, spec, mode, testInfo.project.name === 'chromium-mobile');
+      await assertAdjustmentLookupMenuPalette(page, spec, mode);
+      await assertVoidDangerContrastAndToasts(page, scenario, spec, mode);
+    });
+  }
 });
 
-async function openAdjustments(page: Page, scenario: Scenario, locale = 'en-IN'): Promise<void> {
+async function assertAdjustmentControlsAndPressedPrimary(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', spec.id);
+
+  const checkbox = page.locator('#adjustment-include-voided');
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+  expectCloseRgb(
+    (await sampleElementColors(checkbox)).accentColor,
+    hexToRgb(spec[mode].primary),
+    `${spec.id} ${mode} include-voided checkbox accent`,
+  );
+
+  const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  const mutedTarget = isMobile
+    ? page.locator('.adjustment-card-info span').first()
+    : page.locator('.item-cell span').first();
+  await expect(mutedTarget).toBeVisible();
+  expectCloseRgb(
+    (await sampleElementColors(mutedTarget)).color,
+    [mutedToken[0], mutedToken[1], mutedToken[2]],
+    `${spec.id} ${mode} adjustment muted text`,
+  );
+  if (isMobile) {
+    await expect(page.locator('.adjustment-card').first()).toHaveCSS(
+      'background-color',
+      hexToCssRgb(spec[mode].surface),
+    );
+  }
+
+  const newButton = page.getByTestId('new-adjustment-action');
+  await newButton.scrollIntoViewIfNeeded();
+  const box = await newButton.boundingBox();
+  expect(box).not.toBeNull();
+  const activeBgToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-primary-active'));
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.down();
+  const pressedSample = await sampleElementColors(newButton);
+  await page.mouse.up();
+  expectCloseRgb(
+    pressedSample.background,
+    [activeBgToken[0], activeBgToken[1], activeBgToken[2]],
+    `${spec.id} ${mode} primary active pressed fill`,
+  );
+}
+
+async function assertAdjustmentLookupMenuPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  const dialog = page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]');
+  await expect(dialog).toBeVisible();
+  const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  expectCloseRgb(
+    (await sampleElementColors(dialog.locator('.batch-autocomplete__icon'))).color,
+    [mutedToken[0], mutedToken[1], mutedToken[2]],
+    `${spec.id} ${mode} lookup icon muted color`,
+  );
+  await dialog.locator('#adjustment-batch').click();
+  const menu = dialog.locator('.batch-autocomplete__menu:visible');
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  expectCloseRgb(
+    (await sampleElementColors(menu.locator('.batch-option span').first())).color,
+    [mutedToken[0], mutedToken[1], mutedToken[2]],
+    `${spec.id} ${mode} lookup option subtitle`,
+  );
+  await expectContrastAtLeast(menu.locator('.batch-option strong').first(), 4.5, 'lookup option title');
+  await dialog.getByTestId('cancel-adjustment-action').click();
+  await expect(dialog).toBeHidden();
+}
+
+async function assertVoidDangerContrastAndToasts(
+  page: Page,
+  scenario: Scenario,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  await openVoidDialog(page);
+  const voidDialog = page.getByTestId('void-adjustment-dialog');
+  const confirmVoid = page.getByTestId('confirm-void-action');
+  await expect(confirmVoid).toBeDisabled();
+  await expect(confirmVoid).toHaveCSS('opacity', '0.55');
+
+  await voidDialog.locator('textarea').fill('Verified palette void reason');
+  await expect(confirmVoid).toBeEnabled();
+  await expectContrastAtLeast(confirmVoid, 4.5, `${spec.id} ${mode} enabled solid danger button`);
+  await confirmVoid.hover();
+  await expectContrastAtLeast(confirmVoid, 4.5, `${spec.id} ${mode} hovered solid danger button`);
+  await expectAxeColorContrastClean(page, '.cdk-overlay-pane.void-adjustment-dialog .ib-modal');
+
+  await confirmVoid.click();
+  await expect(voidDialog).toBeHidden();
+  const successToast = toast(page, 'Adjustment voided successfully');
+  await expect(successToast).toBeVisible();
+  await expect(successToast).toHaveAttribute('role', 'status');
+  await expect(successToast.locator('svg').first()).toBeVisible();
+  await expectContrastAtLeast(successToast.locator('strong'), 4.5, `${spec.id} ${mode} status toast`);
+
+  scenario.void = 'error';
+  await openVoidDialog(page);
+  await voidDialog.locator('textarea').fill('Trigger danger alert toast');
+  await page.getByTestId('confirm-void-action').click();
+  const alertToast = toast(page, 'Void rejected by deterministic fixture.');
+  await expect(alertToast).toBeVisible();
+  await expect(alertToast).toHaveAttribute('role', 'alert');
+  await expect(alertToast.locator('svg').first()).toBeVisible();
+  await expectContrastAtLeast(alertToast.locator('strong'), 4.5, `${spec.id} ${mode} alert toast`);
+}
+
+async function openAdjustments(
+  page: Page,
+  scenario: Scenario,
+  locale = 'en-IN',
+  theme?: 'light' | 'dark',
+  palette?: ApprovedPaletteSpec['id'],
+): Promise<void> {
   scenarios.set(page, scenario);
-  await installShellFixture(page, createShellScenario({ role: 'Owner', locale, longLabels: true }));
+  await installShellFixture(
+    page,
+    createShellScenario({ role: 'Owner', locale, longLabels: true, theme, palette }),
+  );
   await page.route(`${API_BASE}/inventory/**`, (route) => handleInventoryRoute(route, scenario));
   await visitAdjustments(page);
 }

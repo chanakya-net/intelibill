@@ -77,6 +77,33 @@
     font-size: 0.82rem;
   }
 
+  :root[data-palette]:not([data-palette='ib-default']) {
+    .ib-auth-visual {
+      background:
+        radial-gradient(
+          circle at 90% 90%,
+          color-mix(in srgb, var(--ib-primary) 24%, transparent),
+          transparent 55%
+        ),
+        var(--ib-rail);
+      color: var(--ib-ink);
+      border-right: 1px solid var(--ib-border);
+    }
+
+    .ib-auth-brand__name,
+    .ib-auth-visual__title {
+      color: var(--ib-ink);
+    }
+
+    .ib-auth-visual__eyebrow {
+      color: var(--ib-primary-ink);
+    }
+
+    .ib-auth-visual__meta {
+      color: var(--ib-ink-2);
+    }
+  }
+
   .ib-auth-main {
     display: flex;
     justify-content: center;
@@ -132,6 +159,11 @@
     border-radius: var(--ib-radius-md);
     background: var(--ib-surface);
     color: var(--ib-ink-2);
+
+    &:focus-within {
+      border-color: var(--ib-primary);
+      box-shadow: 0 0 0 3px var(--ib-ring);
+    }
 
     select {
       min-height: 2.25rem;

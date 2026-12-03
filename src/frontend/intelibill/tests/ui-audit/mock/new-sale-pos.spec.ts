@@ -1,6 +1,28 @@
-import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
 
-import { assertNoUnexpectedBrowserFailures, collectBrowserFailures } from '../support/audit-page';
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  PALETTE_MODE_MATRIX,
+  alternatePaletteFor,
+  expectAxeColorContrastClean,
+  expectCloseRgb,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  hexToRgb,
+  parseRgbaChannels,
+  readRootTokenRgb,
+  sampleElementColors,
+  switchPaletteViaSiblingTab,
+  type ApprovedPaletteSpec,
+} from '../fixtures/palette-audit.helper';
+import {
+  assertNoUnexpectedBrowserFailures,
+  collectBrowserFailures,
+  compareScreenshot,
+  isBaselineRequired,
+  isBaselineUpdateEnabled,
+} from '../support/audit-page';
 import {
   SELLABLES,
   addBatchAt,
@@ -213,4 +235,187 @@ test.describe('new-sale-pos', () => {
       collector.dispose();
     }
   });
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`matches IB-Default baseline @ib-default-baseline ${mode}`, async ({ page }, testInfo) => {
+      const collector = collectBrowserFailures(page);
+      const viewportName = testInfo.project.name.includes('mobile') ? 'mobile' : 'desktop';
+      const requireBaseline = isBaselineRequired(process.env);
+      try {
+        await installPosScenario(page, { theme: mode });
+        await openPos(page);
+        await populateTaxedPosCart(page);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+        await expect(page.locator('html')).toHaveAttribute('data-palette', 'ib-default');
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+        const baselinePath = join(
+          process.cwd(),
+          '.ui-audit',
+          'baselines',
+          `new-sale-pos-ib-default-${viewportName}-${mode}.png`,
+        );
+        const screenshot = await compareScreenshot({
+          page,
+          baselinePath,
+          updateBaseline: isBaselineUpdateEnabled(process.env),
+          requireBaseline,
+        });
+        if (requireBaseline) {
+          expect(screenshot.status).toBe('matched');
+        }
+        assertNoUnexpectedBrowserFailures(collector.failures);
+      } finally {
+        collector.dispose();
+      }
+    });
+  }
+
+  for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+    test(`themes taxed POS cart, tender controls, and open batch picker @palette-matrix ${spec.id} ${mode}`, async ({
+      page,
+    }) => {
+      const collector = collectBrowserFailures(page);
+      try {
+        const initial = alternatePaletteFor(spec.id);
+        await installPosScenario(page, { theme: mode, palette: initial.id });
+        await openPos(page);
+        await populateTaxedPosCart(page);
+
+        await assertLiveBatchPickerPaletteSwitch(page, spec, mode);
+        await assertTaxedPosPaletteAndControls(page, spec, mode);
+        await assertPosInvalidAndDisabledStates(page, spec, mode);
+        assertNoUnexpectedBrowserFailures(collector.failures);
+      } finally {
+        collector.dispose();
+      }
+    });
+  }
 });
+
+async function assertLiveBatchPickerPaletteSwitch(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  const originalCartName = (await page.locator('.cart-item-name').first().textContent())?.trim() ?? '';
+  expect(originalCartName.length).toBeGreaterThan(0);
+
+  await openBatchPicker(page);
+  const dialog = page.locator('[role="dialog"] .ib-modal:visible');
+  await expect(dialog).toBeVisible();
+  const secondOption = dialog.locator('.batch-option').nth(1);
+  await secondOption.click();
+  await expect(secondOption).toHaveClass(/selected/);
+  const qtyInput = dialog.locator('app-quantity-field input');
+  await qtyInput.focus();
+  await expect(qtyInput).toBeFocused();
+
+  await switchPaletteViaSiblingTab(page, spec.id);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(dialog).toBeVisible();
+  await expect(secondOption).toHaveClass(/selected/);
+  await expect(qtyInput).toBeFocused();
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  expectCloseRgb(
+    (await sampleElementColors(secondOption)).borderColor,
+    hexToRgb(spec[mode].primary),
+    `${spec.id} ${mode} selected batch option border`,
+  );
+  const priceLabel = secondOption.locator('.batch-option-amount');
+  await expectContrastAtLeast(priceLabel, 4.5, `${spec.id} ${mode} batch picker price`);
+  const addToCart = dialog.getByRole('button', { name: 'Add to Cart' });
+  await expect(addToCart).toHaveCSS('background-color', hexToCssRgb(spec[mode].primary));
+  await expect(addToCart).toHaveCSS('color', hexToCssRgb(spec[mode].primaryFg));
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.cart-table')).toContainText(originalCartName);
+  await expect(page.locator('.qty-controls app-quantity-field input')).toHaveValue('3');
+}
+
+async function assertTaxedPosPaletteAndControls(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  const colors = spec[mode];
+  await expect(page.locator('.app-shell')).toHaveCSS('background-color', hexToCssRgb(colors.canvas));
+
+  const payment = page.locator('app-sale-payment-section');
+  const upiPill = payment.locator('.payment-mode-pill', { hasText: 'UPI' });
+  await expect(upiPill).toHaveAttribute('aria-pressed', 'true');
+  expectCloseRgb((await sampleElementColors(upiPill)).borderColor, hexToRgb(colors.primary), 'UPI pill border');
+  await expectContrastAtLeast(upiPill, 4.5, `${spec.id} ${mode} UPI pill`);
+
+  const currencyPrefix = payment.locator('.ib-currency-input__symbol').first();
+  const mutedRgb = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  expectCloseRgb(
+    (await sampleElementColors(currencyPrefix)).color,
+    [mutedRgb[0], mutedRgb[1], mutedRgb[2]],
+    'currency prefix ink',
+  );
+  await expectContrastAtLeast(currencyPrefix, 4.5, `${spec.id} ${mode} currency prefix`);
+
+  const paymentInputs = payment.locator('input[type="number"].ib-currency-input__control');
+  await expect(paymentInputs.first()).toHaveValue('100');
+  await expect(paymentInputs.nth(1)).toHaveValue('237.5');
+  await expect(paymentInputs.first()).toHaveCSS('color', hexToCssRgb(colors.ink));
+  await expectContrastAtLeast(paymentInputs.first(), 4.5, `${spec.id} ${mode} paid input`);
+
+  const summary = page.locator('.summary-box');
+  await expect(summary).toContainText('Subtotal₹286.02');
+  await expect(summary).toContainText('Tax₹51.48');
+  await expect(summary).toContainText('Discount-₹37.50');
+  await expect(summary).toContainText('Total Due₹337.50');
+  await expect(summary).toContainText('Balance Due₹237.50');
+  await expectContrastAtLeast(summary.locator('.summary-row--total strong, .summary-total, strong').first(), 4.5, `${spec.id} ${mode} summary total`);
+
+  const recordSale = page.getByRole('button', { name: 'Record Sale' });
+  await recordSale.scrollIntoViewIfNeeded();
+  await expect(recordSale).toHaveCSS('background-color', hexToCssRgb(colors.primary));
+  await expect(recordSale).toHaveCSS('color', hexToCssRgb(colors.primaryFg));
+  await expectContrastAtLeast(recordSale, 4.5, `${spec.id} ${mode} Record Sale primary button`);
+  await expectAxeColorContrastClean(page, '.new-sale-page');
+}
+
+async function assertPosInvalidAndDisabledStates(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  const verifyCreditBtn = page.locator('.credit-note-verify button');
+  await expect(verifyCreditBtn).toBeDisabled();
+  await expect(verifyCreditBtn).toHaveCSS('opacity', '0.55');
+
+  const phoneInput = page.locator('app-sale-customer-section input[type="tel"]');
+  await phoneInput.fill('bad-phone');
+  await phoneInput.blur();
+  const errorHint = page.locator('app-sale-customer-section .error-hint');
+  await expect(errorHint).toBeVisible();
+  await expectContrastAtLeast(errorHint, 4.5, `${spec.id} ${mode} invalid phone message`);
+}
+
+async function populateTaxedPosCart(page: Page): Promise<void> {
+  await addBatchAt(page, 3, 3);
+  await expect(page.locator('.qty-controls app-quantity-field input')).toHaveValue('3');
+  const customerName = page.locator('app-sale-customer-section input').first();
+  await customerName.fill('Alexandria');
+  await page.getByRole('option', { name: /Alexandria Cassandra Long Customer Name/ }).click();
+  const payment = page.locator('app-sale-payment-section');
+  const upiPill = payment.locator('.payment-mode-pill', { hasText: 'UPI' });
+  await upiPill.click();
+  await expect(upiPill).toHaveAttribute('aria-pressed', 'true');
+  const paymentInputs = payment.locator('input[type="number"].ib-currency-input__control');
+  await paymentInputs.first().fill('100');
+  await paymentInputs.first().press('Tab');
+  await expect(paymentInputs.first()).toHaveValue('100');
+  await expect(paymentInputs.nth(1)).toHaveValue('237.5');
+
+  const summary = page.locator('.summary-box');
+  await expect(summary).toContainText('Subtotal₹286.02');
+  await expect(summary).toContainText('Tax₹51.48');
+  await expect(summary).toContainText('Discount-₹37.50');
+  await expect(summary).toContainText('Total Due₹337.50');
+  await expect(summary).toContainText('Balance Due₹237.50');
+}

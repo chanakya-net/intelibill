@@ -11,7 +11,15 @@ import {
   installShellRoutes,
   type ShellScenario,
 } from '../fixtures/shell.fixture';
-import { APPROVED_PALETTES, assertRenderedPalette } from '../fixtures/palette-audit.helper';
+import {
+  APPROVED_PALETTES,
+  STATUS_HEX,
+  assertRenderedPalette,
+  expectAxeColorContrastClean,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  switchPaletteViaSiblingTab,
+} from '../fixtures/palette-audit.helper';
 
 const API_BASE = 'http://localhost:5277/api';
 const ROLE_PROFILES = [
@@ -279,7 +287,145 @@ test.describe('Merchant palette', () => {
 
     await assertFreshContextStartsDefault(browser, scenario);
   });
+
+  test('updates open navigation, portaled controls, bottom rail, and preserves terracotta stripe live @palette-live', async ({
+    browser,
+    page,
+  }, testInfo) => {
+    if (testInfo.project.name === 'chromium-desktop') {
+      await assertDesktopOpenProfileLivePalette(page);
+      return;
+    }
+    test.skip(testInfo.project.name !== 'chromium-mobile', 'desktop or phone live navigation');
+    await assertPhoneOpenDrawerLivePalette(browser);
+  });
 });
+
+async function assertDesktopOpenProfileLivePalette(page: Page): Promise<void> {
+  const initial = APPROVED_PALETTES[1];
+  const next = APPROVED_PALETTES[3];
+  const scenario = createShellScenario({ role: 'Owner', theme: 'dark', palette: initial.id });
+  const collector = collectBrowserFailures(page);
+  try {
+    await installShellFixture(page, scenario);
+    await page.goto('/sales');
+    await waitForStablePage(page);
+
+    const profileTrigger = page.locator('.shell-sidebar .ib-profile__trigger');
+    await profileTrigger.focus();
+    await page.keyboard.press('Enter');
+    const profileMenu = page.locator('.ib-profile__popover');
+    await expect(profileMenu).toBeVisible();
+    await expect(profileMenu).toHaveCSS('background-color', hexToCssRgb(initial.dark.surface));
+
+    const paletteSelect = profileMenu.getByRole('combobox', { name: /Palette/ });
+    await paletteSelect.focus();
+    await page.keyboard.press('ArrowDown');
+    const listbox = await expectNamedPaletteListbox(page, /Palette/, 0);
+    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(initial.dark.surface));
+    await expect(listbox.getByRole('option', { name: initial.name, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await switchPaletteViaSiblingTab(page, next.id);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(profileMenu).toBeVisible();
+    await expect(profileMenu).toHaveCSS('background-color', hexToCssRgb(next.dark.surface));
+    await expect(profileMenu).toHaveCSS('color', hexToCssRgb(next.dark.ink));
+    await expect(paletteSelect).toHaveText(next.name);
+    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(next.dark.surface));
+    await expect(listbox.getByRole('option', { name: next.name, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const stripeColor = await page
+      .locator('.shell-sidebar a.ib-nav-link.is-active')
+      .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+    expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.dark.activeStripe));
+    await expectContrastAtLeast(listbox.getByRole('option', { name: next.name, exact: true }), 4.5, 'desktop listbox selected option');
+
+    await page.keyboard.press('Escape');
+    await expect(listbox).toHaveCount(0);
+    await expect(paletteSelect).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(profileMenu).toHaveCount(0);
+    await expect(profileTrigger).toBeFocused();
+    assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+  } finally {
+    collector.dispose();
+  }
+}
+
+async function assertPhoneOpenDrawerLivePalette(
+  browser: import('@playwright/test').Browser,
+): Promise<void> {
+  const initial = APPROVED_PALETTES[1];
+  const next = APPROVED_PALETTES[3];
+  const scenario = createShellScenario({ role: 'Owner', theme: 'light', palette: initial.id });
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+    locale: 'en-IN',
+    timezoneId: 'Asia/Kolkata',
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    baseURL: 'http://127.0.0.1:4300',
+  });
+  const page = await context.newPage();
+  const collector = collectBrowserFailures(page);
+  try {
+    await installShellFixture(page, scenario);
+    await page.goto('/sales');
+    await waitForStablePage(page);
+
+    const bottomNav = page.locator('.ib-bottom-nav');
+    await expect(bottomNav).toBeVisible();
+    await expect(bottomNav).toHaveCSS('background-color', hexToCssRgb(initial.light.rail));
+
+    const opener = page.locator('.mobile-menu-trigger');
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const drawer = page.locator('.mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS('background-color', hexToCssRgb(initial.light.surface));
+
+    const paletteSelect = drawer.getByRole('combobox', { name: /Palette/ });
+    await paletteSelect.focus();
+    await page.keyboard.press('ArrowDown');
+    const listbox = await expectNamedPaletteListbox(page, /Palette/, 1);
+    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(initial.light.surface));
+
+    await switchPaletteViaSiblingTab(page, next.id);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS('background-color', hexToCssRgb(next.light.surface));
+    await expect(drawer).toHaveCSS('color', hexToCssRgb(next.light.ink));
+    await expect(bottomNav).toHaveCSS('background-color', hexToCssRgb(next.light.rail));
+    await expect(paletteSelect).toHaveText(next.name);
+    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(next.light.surface));
+
+    const stripeColor = await drawer
+      .locator('a.ib-nav-link.is-active')
+      .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
+    expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.light.activeStripe));
+    await expectAxeColorContrastClean(page, '.mobile-nav-drawer');
+
+    await page.keyboard.press('Escape');
+    await expect(listbox).toHaveCount(0);
+    await expect(paletteSelect).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+  } finally {
+    collector.dispose();
+    await context.close();
+  }
+}
 
 async function expectNamedPaletteListbox(
   page: Page,

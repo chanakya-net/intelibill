@@ -45,7 +45,7 @@
   align-items: center;
   gap: 0.35rem;
   font-size: 0.75rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .cart-batch-badge,
@@ -158,7 +158,7 @@
 .discount-unit {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .error-hint {

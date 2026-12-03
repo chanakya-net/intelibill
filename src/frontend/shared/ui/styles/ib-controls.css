@@ -43,6 +43,13 @@
     text-decoration: none;
   }
 
+  .ib-btn--primary:active {
+    background: var(--ib-primary-active);
+    border-color: var(--ib-primary-active);
+    color: var(--ib-primary-fg);
+    text-decoration: none;
+  }
+
   .ib-btn--secondary,
   .ib-btn--outline {
     background: var(--ib-surface);
@@ -71,13 +78,14 @@
 
   .ib-btn--danger {
     background: var(--ib-danger);
-    color: #ffffff;
+    color: var(--ib-danger-on-solid);
     border-color: var(--ib-danger);
   }
 
   .ib-btn--danger:hover {
-    filter: brightness(0.92);
-    color: #ffffff;
+    background: var(--ib-danger-hover);
+    border-color: var(--ib-danger-hover);
+    color: var(--ib-danger-on-solid);
     text-decoration: none;
   }
 
@@ -313,7 +321,7 @@
     border: 0;
     border-radius: calc(var(--ib-radius-md) - 0.15rem);
     background: transparent;
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-family: var(--ib-font-display);
     font-size: 0.8rem;
     font-weight: 600;

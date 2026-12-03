@@ -1,4 +1,5 @@
-import { expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export interface PaletteModeColors {
   readonly canvas: string;
@@ -49,7 +50,15 @@ export const APPROVED_PALETTES: readonly ApprovedPaletteSpec[] = [
   },
 ];
 
-const STATUS_HEX = {
+export const PALETTE_MODE_MATRIX = APPROVED_PALETTES.flatMap((spec) =>
+  (['light', 'dark'] as const).map((mode) => ({ spec, mode })),
+);
+
+export function alternatePaletteFor(id: ApprovedPaletteSpec['id']): ApprovedPaletteSpec {
+  return id === 'cobalt' ? APPROVED_PALETTES[3] : APPROVED_PALETTES[1];
+}
+
+export const STATUS_HEX = {
   light: { success: '#047857', warn: '#B45309', danger: '#BE123C', info: '#1D4ED8', activeStripe: '#C2410C' },
   dark: { success: '#10B981', warn: '#F59E0B', danger: '#F43F5E', info: '#60A5FA', activeStripe: '#E57A54' },
 } as const;
@@ -99,27 +108,189 @@ export function mixSrgb(foregroundHex: string, ratio: number, backgroundHex: str
   ];
 }
 
-function parseRgbChannels(cssColor: string): [number, number, number] {
-  const srgb = cssColor.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+export type RgbTuple = [number, number, number];
+export type RgbaTuple = [number, number, number, number];
+
+export function parseRgbaChannels(cssColor: string): RgbaTuple {
+  const srgb = cssColor.match(
+    /color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)/,
+  );
   if (srgb) {
     return [
       Math.round(Number(srgb[1]) * 255),
       Math.round(Number(srgb[2]) * 255),
       Math.round(Number(srgb[3]) * 255),
+      srgb[4] === undefined ? 1 : Number(srgb[4]),
     ];
   }
-  const match = cssColor.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+  const match = cssColor.match(
+    /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)/,
+  );
   if (!match) {
     throw new Error(`Unexpected CSS color format: ${cssColor}`);
   }
-  return [Math.round(Number(match[1])), Math.round(Number(match[2])), Math.round(Number(match[3]))];
+  return [
+    Math.round(Number(match[1])),
+    Math.round(Number(match[2])),
+    Math.round(Number(match[3])),
+    match[4] === undefined ? 1 : Number(match[4]),
+  ];
 }
 
-function expectCloseRgb(actualCss: string, expected: [number, number, number], label: string): void {
+function parseRgbChannels(cssColor: string): RgbTuple {
+  const [r, g, b] = parseRgbaChannels(cssColor);
+  return [r, g, b];
+}
+
+export function compositeOver(fg: RgbaTuple, bg: RgbTuple): RgbTuple {
+  const alpha = Math.max(0, Math.min(1, fg[3]));
+  return [
+    Math.round(fg[0] * alpha + bg[0] * (1 - alpha)),
+    Math.round(fg[1] * alpha + bg[1] * (1 - alpha)),
+    Math.round(fg[2] * alpha + bg[2] * (1 - alpha)),
+  ];
+}
+
+export function relativeLuminance([r, g, b]: RgbTuple): number {
+  const linear = [r, g, b].map((channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+}
+
+export function contrastRatio(foreground: RgbTuple, background: RgbTuple): number {
+  const l1 = relativeLuminance(foreground);
+  const l2 = relativeLuminance(background);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+export function expectCloseRgb(
+  actualCss: string,
+  expected: RgbTuple,
+  label: string,
+  tolerance = 2,
+): void {
   const actual = parseRgbChannels(actualCss);
   for (let i = 0; i < 3; i += 1) {
-    expect(Math.abs(actual[i] - expected[i]), `${label} channel ${i}: actual ${actualCss} vs ${expected.join(',')}`).toBeLessThanOrEqual(2);
+    expect(
+      Math.abs(actual[i] - expected[i]),
+      `${label} channel ${i}: actual ${actualCss} vs ${expected.join(',')}`,
+    ).toBeLessThanOrEqual(tolerance);
   }
+}
+
+export interface ElementColorSample {
+  readonly color: string;
+  readonly background: string;
+  readonly effectiveBackground: RgbTuple;
+  readonly effectiveForeground: RgbTuple;
+  readonly borderColor: string;
+  readonly outlineColor: string;
+  readonly outlineWidth: string;
+  readonly accentColor: string;
+  readonly backgroundImage: string;
+}
+
+export async function sampleElementColors(locator: Locator): Promise<ElementColorSample> {
+  const raw = await locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const chain: string[] = [];
+    let cursor: Element | null = element;
+    while (cursor) {
+      chain.push(getComputedStyle(cursor).backgroundColor);
+      cursor = cursor.parentElement;
+    }
+    return {
+      color: style.color,
+      background: style.backgroundColor,
+      borderColor: style.borderTopColor,
+      outlineColor: style.outlineColor,
+      outlineWidth: style.outlineWidth,
+      accentColor: style.accentColor,
+      backgroundImage: style.backgroundImage,
+      chain,
+    };
+  });
+
+  let effectiveBg: RgbTuple = [255, 255, 255];
+  for (let index = raw.chain.length - 1; index >= 0; index -= 1) {
+    const layer = parseRgbaChannels(raw.chain[index]);
+    if (layer[3] > 0) {
+      effectiveBg = compositeOver(layer, effectiveBg);
+    }
+  }
+  const effectiveFg = compositeOver(parseRgbaChannels(raw.color), effectiveBg);
+  return {
+    color: raw.color,
+    background: raw.background,
+    effectiveBackground: effectiveBg,
+    effectiveForeground: effectiveFg,
+    borderColor: raw.borderColor,
+    outlineColor: raw.outlineColor,
+    outlineWidth: raw.outlineWidth,
+    accentColor: raw.accentColor,
+    backgroundImage: raw.backgroundImage,
+  };
+}
+
+export async function expectContrastAtLeast(
+  locator: Locator,
+  minRatio: number,
+  label: string,
+): Promise<number> {
+  const sample = await sampleElementColors(locator);
+  const ratio = contrastRatio(sample.effectiveForeground, sample.effectiveBackground);
+  expect(
+    ratio,
+    `${label}: contrast ${ratio.toFixed(2)} < ${minRatio} (fg=${sample.color} over ${sample.effectiveBackground.join(',')})`,
+  ).toBeGreaterThanOrEqual(minRatio);
+  return ratio;
+}
+
+export async function expectAxeColorContrastClean(
+  page: Page,
+  includeSelector: string,
+): Promise<void> {
+  const results = await new AxeBuilder({ page })
+    .include(includeSelector)
+    .withRules(['color-contrast'])
+    .analyze();
+  expect(
+    results.violations,
+    `axe color-contrast violations in ${includeSelector}: ${JSON.stringify(results.violations.map((v) => v.nodes.map((n) => ({ target: n.target, summary: n.failureSummary }))))}`,
+  ).toEqual([]);
+}
+
+export async function switchPaletteViaSiblingTab(
+  page: Page,
+  paletteId: ApprovedPaletteSpec['id'] | null,
+): Promise<void> {
+  const sibling = await page.context().newPage();
+  try {
+    await sibling.route('http://127.0.0.1:4300/__palette-sync-helper', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }),
+    );
+    await sibling.goto('/__palette-sync-helper');
+    await sibling.evaluate((nextId) => {
+      if (nextId === null) localStorage.removeItem('intelibill.merchant.palette.v1');
+      else localStorage.setItem('intelibill.merchant.palette.v1', nextId);
+    }, paletteId);
+  } finally {
+    await sibling.close();
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-palette', paletteId ?? 'ib-default');
+}
+
+export async function readRootTokenRgb(page: Page, tokenName: string): Promise<string> {
+  return page.evaluate((prop) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${prop})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, tokenName);
 }
 
 async function readRenderedPaletteSnapshot(page: Page) {

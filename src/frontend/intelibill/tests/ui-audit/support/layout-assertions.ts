@@ -41,7 +41,7 @@ export function validateLayoutMetrics(metrics: LayoutMetrics): string[] {
 
 export async function assertLoginLayout(page: Page, viewport: Viewport): Promise<void> {
   const metrics = await page.evaluate(() => {
-    const card = document.querySelector<HTMLElement>('.auth-card')?.getBoundingClientRect();
+    const card = document.querySelector<HTMLElement>('.ib-auth-card')?.getBoundingClientRect();
     return {
       documentWidth: document.documentElement.scrollWidth,
       card: card
