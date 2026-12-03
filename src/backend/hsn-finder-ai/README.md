@@ -68,16 +68,16 @@ git-ignored root `.env`:
 ## Azure Dev
 
 The service is released with the merchant stack, before the merchant API, as the internal Container App
-`intelibill-dev-hsn-finder`. An operator sets five Key Vault secrets; the repository holds only their names.
+`intelibill-dev-hsn-finder`. OpenTofu points the merchant API's `HsnService:BaseUrl` at its internal origin. An
+operator sets the secrets in the Dev Key Vault; the repository holds only their names.
 
 | Key Vault secret | HSN finder setting | Merchant API setting |
 |---|---|---|
-| `hsn-ai-endpoint` | `Ai:Endpoint` | |
 | `hsn-ai-api-key` | `Ai:ApiKey` | |
-| `hsn-ai-model` | `Ai:Model` (`gpt-6-luna`) | |
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
-| `hsn-service-base-url` | | `HsnService:BaseUrl` (from `tofu output -json hsn_finder`) |
+| `hsn-ai-endpoint` | `Ai:Endpoint`, unless the `TOFU_DEV_HSN_AI_ENDPOINT` GitHub variable is set | |
+| `hsn-ai-model` | `Ai:Model` (`gpt-6-luna`), unless the `TOFU_DEV_HSN_AI_MODEL` GitHub variable is set | |
 
-Set all five before the infrastructure apply that attaches them; for a first apply without them, set
+Set them before the infrastructure apply that attaches them; for a first apply without them, set
 `enable_hsn_finder_secrets = false`. A changed secret takes effect only when the app restarts. See the
 [Dev runbook](../../../.tofu/README.md).
