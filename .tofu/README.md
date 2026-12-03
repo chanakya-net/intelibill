@@ -1,59 +1,102 @@
-# Intelibill Azure Dev infrastructure
+# Dev Infrastructure
 
-`dev` is the only deployment environment and uses synthetic test data.
-OpenTofu manages it in one Azure resource group. PostgreSQL targets India
-South Central (Hyderabad) through `postgres_location`. The resource group
-and the other workloads target Central India.
+OpenTofu for `dev`, the only Azure environment. It holds synthetic test data, in one resource group. Use the
+OpenTofu version in [`.opentofu-version`](.opentofu-version); the workflows use the same pin.
 
-Use the OpenTofu version recorded in [`.opentofu-version`](.opentofu-version)
-for Dev. GitHub Actions uses the same pin for plans and applies.
+Design, identities and invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
-| Path | Purpose |
+| Path | Holds |
 |---|---|
-| `bootstrap/` | Resource group, state account, state containers, GitHub identities and custom roles |
-| `envs/dev/` | PostgreSQL, Key Vault, workload identities, Container Apps and migration job |
-| `modules/` | Reusable infrastructure components |
-| `scripts/` | Dev outbound address discovery and PostgreSQL firewall plan verification |
+| `bootstrap/` | Resource group, state account and containers, GitHub identities and custom roles. Applied by an operator. |
+| `envs/dev/` | PostgreSQL, Key Vaults, workload identities, Container Apps and migration jobs. Applied by the workflow. |
+| `modules/` | Components used by `envs/dev`. |
+| `scripts/` | Outbound address discovery, the firewall plan guard and the live-settings guard the workflow runs. |
+
+Real tfvars, state and saved plans never go in Git.
+
+## Local checks
+
+Run from the repository root.
+
+```bash
+tofu -chdir=.tofu/envs/dev init -backend=false
+tofu -chdir=.tofu/envs/dev test
+bash .github/scripts/test-delivery-contracts.sh
+bash .tofu/scripts/tests/check-container-app-egress.test.sh
+bash .tofu/scripts/tests/guard-dev-egress-plan.test.sh
+```
+
+To work against the real state, initialise with the target:
+
+```bash
+tofu -chdir=.tofu/envs/dev init \
+  -backend-config="subscription_id=$AZURE_SUBSCRIPTION_ID" \
+  -backend-config="resource_group_name=$AZURE_RESOURCE_GROUP" \
+  -backend-config="storage_account_name=$AZURE_STATE_STORAGE_ACCOUNT_NAME"
+```
+
+## Workflows
+
+| Workflow | Runs | Does |
+|---|---|---|
+| **Infrastructure Plan** (`infra-plan.yml`) | Same-repository PRs that touch `.tofu/` | Plans `envs/dev` with the read-only identity and posts the diff on the PR. |
+| **Build** (`build.yml`) | PRs, `main` pushes, by hand | Builds, tests and scans images. On `main` it publishes the changed stacks and records their digests. Deploys nothing. |
+| **Infra and App Deployment** (`deploy-dev.yml`), `apply-dev-infrastructure` | By hand | Plans `envs/dev`, waits for `dev-infra` approval when there are changes, then applies the reviewed plan. Changes no app image. |
+| **Infra and App Deployment** (`deploy-dev.yml`), `deploy-dev-apps` | By hand | Deploys the ticked apps from one `main` Build run after `dev` approval. |
+| **Dev OIDC smoke test** (`oidc-smoke-test.yml`) | By hand | Checks the plan identity can sign in and read the Dev state. |
+
+Both deployment actions do nothing until `RELEASE_DEPLOYMENTS_ENABLED` is `true`.
+
+### GitHub configuration
+
+| Where | Variables |
+|---|---|
+| Repository | `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_STATE_STORAGE_ACCOUNT_NAME`, `AZURE_CLIENT_ID_PLAN` |
+| Repository | `TOFU_DEV_POSTGRES_SERVER_NAME`, `TOFU_DEV_KEY_VAULT_NAME`, `TOFU_ADMIN_OBJECT_ID`, `TOFU_ADMIN_PRINCIPAL_NAME`, `TOFU_SECRET_OFFICER_OBJECT_IDS` |
+| Repository, optional | `TOFU_DEV_HSN_AI_ENDPOINT`, `TOFU_DEV_HSN_AI_MODEL`: passed to the HSN finder as plain settings instead of vault secrets. |
+| Repository, switches | `RELEASE_DEPLOYMENTS_ENABLED`, `GHCR_PUBLIC` |
+| Environment `dev-infra` | `AZURE_CLIENT_ID_INFRA` |
+| Environment `dev` | `AZURE_CLIENT_ID_DEPLOY` |
+
+Both environments need required reviewers. The identities trust only these environments, PRs and `main`.
+
+## Publish and deploy the applications
+
+1. Merge to `main`. **Build** publishes the changed stacks. For the first release, run **Build** by hand.
+2. If the release needs infrastructure, run **Infra and App Deployment** with `apply-dev-infrastructure` first.
+   Review the plan in the run summary and approve **dev-infra**. The run stops if an app's latest revision is not
+   ready, or its image changes, between plan and apply; start a new run.
+3. Run **Infra and App Deployment** with `deploy-dev-apps`, a successful `main` Build run as `images_run_id`, and
+   the apps to deploy ticked. It needs `GHCR_PUBLIC=true`, with the selected GHCR packages public.
+   - The run is refused when nothing is ticked or the build lacks a ticked app. A build holds only the stacks it
+     changed.
+   - Ticking an API runs its migrations first. Unticked apps keep their image, so deploy an API and its web app
+     together when a change spans both.
+   - When the build commit differs from the run's commit, the run links the comparison and a Dev reviewer must
+     confirm.
+4. Approve **dev**. The run migrates, checks runtime grants, updates the apps, then checks revisions and public
+   routes. A failed rollout tries to restore the previous images; migrations are never rolled back.
+
+The public checks do not sign in. After a release that touches sign-in, mail or signed calls between the APIs,
+exercise them by hand.
 
 ## First deployment
 
-1. Select the new Azure subscription explicitly and confirm the resource group,
-   region, and available resource names. Register the providers used by the
-   configuration before applying. Check the Container Apps quota in Central
-   India. Both roots disable automatic provider registration.
-2. Copy the bootstrap root without `backend.tf` to a private working directory.
-   Use `terraform.tfvars.example` to set the subscription, resource group,
-   region, and state account. Preserve the current bootstrap state if it already
-   tracks the group. If the group already exists and no state tracks it, import
-   its resource ID into `azurerm_resource_group.shared` before planning.
-3. Review the bootstrap plan, then apply the approved plan. Use an operator
-   with Storage Blob Data Contributor access to migrate the bootstrap state.
-   Restore the backend block in the same directory and run
-   `tofu init -migrate-state` with the new resource group and storage account.
-   The state key is `bootstrap.tfstate` in `tfstate`.
-4. Set up the GitHub environment `dev` and its Azure identifiers. Keep automatic
-   applies and deployments disabled until the initial dev infrastructure and
-   database migration are verified.
+For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off until step 8 passes.
 
-   | Where | Variables |
-   |---|---|
-   | Repository | `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_STATE_STORAGE_ACCOUNT_NAME`, `AZURE_CLIENT_ID_PLAN` |
-   | Repository | `TOFU_DEV_POSTGRES_SERVER_NAME`, `TOFU_DEV_KEY_VAULT_NAME`, `TOFU_ADMIN_OBJECT_ID`, `TOFU_ADMIN_PRINCIPAL_NAME`, `TOFU_SECRET_OFFICER_OBJECT_IDS` |
-   | `dev` | `AZURE_CLIENT_ID_INFRA`, `AZURE_CLIENT_ID_DEPLOY` |
-
-5. Initialize `envs/dev` with the same resource group and storage account.
-   Use its `terraform.tfvars.example` to supply the new names and the Entra
-   database administrator. For the first PostgreSQL-only deployment, save
-   and review a plan targeting `module.database` with an empty firewall
-   allowlist. Apply the saved plan. The Dev PostgreSQL server is named
-   `intellibill-close-ring1-pg-hyd` and uses PostgreSQL 17 on B2s, a 32 GiB
-   P4 disk, and seven days of backup retention. The server runs continuously.
-   Provision the Merchant workload identities and Key Vault, then create the
-   placeholder Container Apps workloads.
-6. Pull the outbound IPs for the Merchant API, web and migration job and the
-   Licensing API and migration job. Feed the combined set into the Dev plan
-   and verify the saved plan before applying it. One apply manages the exact
-   IP rules for both databases on the shared server.
+1. **Subscription.** Select it explicitly. Register the resource providers the roots use (both disable automatic
+   registration) and check the Container Apps quota in Central India.
+2. **Bootstrap.** Copy `bootstrap/` without `backend.tf` to a private directory and fill in
+   `terraform.tfvars.example`. If the resource group exists and no state tracks it, import it into
+   `azurerm_resource_group.shared`. Apply a reviewed plan, then restore `backend.tf` and run
+   `tofu init -migrate-state` as an operator with Storage Blob Data Contributor. The state is `bootstrap.tfstate` in
+   `tfstate`.
+3. **GitHub.** Create the `dev-infra` and `dev` environments and set the variables above.
+4. **Database first.** Initialise `envs/dev` and fill in its `terraform.tfvars.example`, with
+   `enable_mail_delivery = false` and `enable_hsn_finder_secrets = false`. Apply a reviewed plan targeting
+   `module.database` with an empty firewall allowlist, then the rest of the root. The apps start on placeholder
+   images.
+5. **Firewall.** Feed the apps' outbound addresses to a plan and check it before applying:
 
    ```bash
    advertised="$(.tofu/scripts/check-container-app-egress.sh --list-advertised \
@@ -65,183 +108,42 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
      --resource-group "$AZURE_RESOURCE_GROUP" --postgres-server "$TOFU_DEV_POSTGRES_SERVER_NAME"
    ```
 
-   For a firewall-only apply, plan with
-   `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
-   and review the saved plan for changes to its dependencies before applying it.
+6. **Secrets.** An authorised operator sets in the Dev vault:
+   - the SMTP values and the Merchant outbox key ([mail setup](../docs/auth-email-setup.md#2-configure-azure-delivery-and-encrypted-mail-storage));
+   - `hsn-ai-api-key` and `hsn-service-api-key`, plus `hsn-ai-endpoint` and `hsn-ai-model` unless the GitHub
+     variables are set:
 
-7. Configure [Dev email delivery](../docs/auth-email-setup.md#2-configure-azure-delivery-and-encrypted-mail-storage)
-   for both APIs before deploying their images. Store the SMTP values and
-   Merchant outbox encryption key in Key Vault, and grant the runtime identities
-   access as described in the mail setup. For first-time placeholder provisioning,
-   set `enable_mail_delivery = false` in local Dev tfvars until the secrets and
-   grants are ready. Then remove that override to attach the vault references.
-8. Bootstrap the Dev Merchant and Licensing PostgreSQL roles and pre-migration
-   grants as its Entra admin using [the database script](../scripts/db/bootstrap-environment-databases.sql).
-   Pass the Merchant object IDs as `app_dev_oid` and `mig_dev_oid` from
-   `tofu output -json identities`. Pass the Licensing object IDs as
-   `lic_app_dev_oid` and `lic_mig_dev_oid` from `tofu output -json licensing`.
-   Check the principal name returned by Azure before connecting as the
-   administrator because PostgreSQL can shorten long Entra user names.
-   Use a temporary exact operator firewall rule when needed and remove it after
-   use. Verify token sign-in and database isolation for all four identities from
-   the Dev Container Apps environment. After both migration jobs succeed, repeat
-   the same bootstrap command with `-v post_migration=true`. Each service's
-   transaction checks its runtime ACLs before committing. Log in as each API
-   identity and run [the rollback-only isolation probe](../scripts/db/verify-dev-runtime-isolation.sql)
-   in its database. Check that each identity's login to the peer database is refused.
-9. Configure the internal API HTTPS origins and signing trust before deploying
-   real images. The Dev root creates one entitlement key per API and distinct
-   Merchant keys for delegated billing, affiliation consent and trial consent.
-   Each API identity has crypto access at its own named keys. `peer_api_environment`
-   renders the runtime variables from the Container Apps DNS suffix and the Key
-   Vault key versions and public PEMs. Private key material stays in Key Vault.
-   The Merchant API also receives the JWT public PEM as `Jwt__ValidationPublicKeys__<version>`.
-   Verify HTTPS and signing access. See
-   [entitlement delivery](../docs/licensing-entitlement-delivery.md) for the
-   signed-message checks once the real images run.
-10. Prepare Provider Console authentication before publishing the Licensing API
-    image. Dev configures the Console's public HTTPS origin and both workloads
-    use the same private Licensing API origin. The Dev root creates a dedicated
-    Standard vault and gives the Licensing API identity read access to the two
-    named Console secrets. Use an
-    authorized operator to set `console-mfa-v1` and `console-session-signing` in
-    that vault to two independently generated base64-encoded 32-byte keys before
-    applying the API revision. The repository supplies versionless references.
-    The Licensing API mounts the dedicated `licensing-keys` Azure Files share at
-    `/var/lib/intelibill/licensing-keys`. The environment identity authenticates
-    by SMB OAuth and the mount maps writes to the API's non-root user. Verify a
-    second container start can read a file written by the first before bootstrapping
-    the owner. After these checks, deploy the app digests, verify both APIs, web
-    apps and signed requests, then bootstrap the first owner. See
-    [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
+     ```bash
+     kv="$TOFU_DEV_KEY_VAULT_NAME"
+     openssl rand -base64 48 | tr -d '\n' | az keyvault secret set --vault-name "$kv" --name hsn-service-api-key --file /dev/stdin -o none
+     printf 'Provider key: ' && read -rs key && printf '%s' "$key" |
+       az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key
+     ```
 
-11. Prepare the HSN finder before applying its secret references. Use an authorized operator to set the API keys in the Dev vault: `hsn-ai-api-key` (the OpenAI-compatible provider key) and `hsn-service-api-key` (a random shared key; the HSN finder accepts it and the Merchant API sends it). `HsnService__BaseUrl` is wired directly to the HSN finder's internal origin (`local.hsn_finder_origin`). Set non-secret `TOFU_DEV_HSN_AI_ENDPOINT` and `TOFU_DEV_HSN_AI_MODEL` GitHub variables (or `hsn_ai_endpoint` / `hsn_ai_model` tfvars) to pass `Ai__Endpoint` and `Ai__Model` as plain env vars without Key Vault polling; when unset, they fall back to the `hsn-ai-endpoint` and `hsn-ai-model` vault secrets. For first-time placeholder provisioning set `enable_hsn_finder_secrets = false` in local Dev tfvars, then remove the override.
+   And in the Licensing Console vault, two independently generated base64 32-byte keys: `console-mfa-v1` and
+   `console-session-signing`. Then remove both tfvars overrides and apply.
+7. **Database roles.** As the Entra administrator, run
+   [the bootstrap script](../scripts/db/bootstrap-environment-databases.sql) with `app_dev_oid` and `mig_dev_oid`
+   from `tofu output -json identities` and `lic_app_dev_oid` and `lic_mig_dev_oid` from
+   `tofu output -json licensing`. Use the principal name Azure returns, since PostgreSQL can shorten long names, and
+   remove any temporary operator firewall rule afterwards.
+8. **Check before the first release.** From the Container Apps environment: each of the four identities signs in to
+   its own database and is refused by the other; the internal HTTPS origins answer; each API can sign with its own
+   keys; a second Licensing API start reads a file the first wrote to its key share.
+9. **First release.** Turn on `RELEASE_DEPLOYMENTS_ENABLED` and release as in [Publish and deploy the applications](#publish-and-deploy-the-applications). After the migrations, run the
+   bootstrap script again with `-v post_migration=true`, and as each API identity run
+   [the isolation probe](../scripts/db/verify-dev-runtime-isolation.sql). Then set up the
+   [first provider owner](../src/backend/licensing/README.md#first-provider-owner), check an invitation reaches the
+   Dev test inbox, and exercise signed calls both ways
+   ([entitlement delivery](../docs/licensing-entitlement-delivery.md)).
 
-    ```bash
-    kv="$TOFU_DEV_KEY_VAULT_NAME"
-    openssl rand -base64 48 | tr -d '\n' | az keyvault secret set --vault-name "$kv" --name hsn-service-api-key --file /dev/stdin -o none
-    printf 'Provider key: ' && read -rs key && printf '%s' "$key" |
-      az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key
-    ```
+## Operations
 
-The Dev Licensing API approves the initial `Trial-v1` policy and the saved
-`Multi-Shop-5` plan. The paid draft uses version `1` for customer terms and
-refund policy, `TaxInclusiveFinal` prices, and the Dev accounting reference
-`dev-paid-plan-v1`. For a new or changed draft, review its exact terms and
-register the version ID and snapshot hash in `envs/dev/licensing.tf` before
-preparing its publication preview.
-
-Both backend roots accept the target as explicit init arguments.
-
-```bash
-tofu -chdir=.tofu/envs/dev init \
-  -backend-config="subscription_id=$AZURE_SUBSCRIPTION_ID" \
-  -backend-config="resource_group_name=$AZURE_RESOURCE_GROUP" \
-  -backend-config="storage_account_name=$AZURE_STATE_STORAGE_ACCOUNT_NAME"
-```
-
-## Routine automation
-
-### Licensing infrastructure
-
-The Dev root adds `intelibill_licensing_dev` on the existing PostgreSQL server
-and provisions separate Licensing API and migration identities. The Provider
-Console, internal API and manual migration job reuse the existing Central
-India Container Apps environment. Use `tofu output -json licensing` to read
-their names, endpoints and identity IDs.
-
-For an existing placeholder rollout, target only the new Licensing resources
-and the new database. The database access stage must include Licensing's
-outbound addresses in the shared server firewall review. The API and migration
-job use their own managed identities for Entra authentication. Bootstrap their
-per-database roles and grants before replacing the placeholders with application
-images. See the
-[Licensing rollout guide](../docs/licensing-rollout.md) for the service contracts.
-
-### Dev operations
-
-Every Dev app keeps exactly one replica and never scales to zero: the Merchant
-API and web app, the Licensing API and Provider Console, and the HSN finder.
-The Licensing API also needs its replica so its deadline timers run without
-inbound traffic. The Merchant API runs on 0.75 vCPU / 1.5 GiB, the Licensing
-API on 0.5 vCPU / 1 GiB and the other apps on 0.25 vCPU / 0.5 GiB. Use Azure
-Monitor resource metrics and the Container Apps live log stream for Dev
-troubleshooting.
-
-- **Dev PostgreSQL** runs continuously. Nothing stops or starts its compute on
-  a schedule.
-- **Infrastructure Plan** previews the dev root on same-repository PRs with
-  the read-only plan identity. Configure the state account to activate the job.
-- For a Container Apps environment replacement, pause automatic applies.
-  Retain the prior exact outbound IPs while the new workloads are provisioned,
-  add the newly advertised addresses, verify readiness on the new path, then
-  remove retired rules in a reviewed plan.
-
-### Publish and deploy the applications
-
-Two workflows release the applications, both run from `main`:
-
-| Workflow | Run | What it does |
-|---|---|---|
-| **Build** (`build.yml`) | pull requests, `main` pushes, or by hand | Builds, tests and scans images. On `main` it publishes them and records their digests. Deploys nothing. |
-| **Infra and App Deployment** (`deploy-dev.yml`), `apply-dev-infrastructure` | by hand | Plans Dev infrastructure and applies it after `dev-infra` approval. Changes no app image. |
-| **Infra and App Deployment** (`deploy-dev.yml`), `deploy-dev-apps` | by hand | Deploys the ticked apps from one Build run to Dev after `dev` approval. |
-
-1. Merge the release changes to `main` and enable both workflows if they were
-   paused for the cutover. Run **Build** by hand for the first release. It
-   publishes and scans the Merchant and Licensing API, web and
-   migration images and the HSN finder image (part of the merchant stack) for
-   Azure's `linux/amd64` workloads, then records the digests and the run ID.
-   Routine `main` pushes publish each affected stack. Pull requests validate
-   images locally on the runner.
-2. If the release needs infrastructure changes, run **Infra and App
-   Deployment** with the `apply-dev-infrastructure` action first. With
-   `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
-   requests `dev-infra` approval when changes are present. The plan and apply
-   jobs check live container images, SMTP references and the Merchant outbox
-   key reference. Apply also verifies the
-   reviewed plan digest and checks the firewall inventory. The plan reads
-   deployed images directly from Azure. Start a fresh infrastructure review
-   if an app's latest revision is still becoming ready or its image changes
-   before apply. The run's **Summary** lists each changed resource; the full
-   plan diff is the **Infrastructure Plan** comment on the pull request.
-3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
-   successful **Build** run from `main` (a push or a manual run). Run **Infra and App Deployment** with the `deploy-dev-apps` action,
-   that run as `images_run_id`, and tick the apps
-   to deploy: Merchant API, Merchant web app, HSN finder, Licensing API and
-   Provider Console. Ticking an API also runs its database migrations first.
-   The run is refused when nothing is ticked or the build lacks a ticked app (a
-   build contains only the stacks it changed). Apps you leave unticked keep
-   their current image, so deploy an API and its web app together when a
-   change spans both. The workflow validates the manifest and checks anonymous
-   pulls of the selected digests before opening the `dev` approval.
-4. Review the selected build and digests. When its commit differs from the
-   deployment commit, the run warns and links to the comparison. Under
-   **Review deployments**, approve **dev** to deploy the selected build or
-   reject to stop. A different commit requires a configured Dev reviewer.
-   Azure starts the selected migration jobs with the published digests,
-   reconciles and checks each runtime role as its migrator, then updates the
-   ticked apps in a fixed order: Licensing API, HSN finder, Merchant API,
-   Provider Console, Merchant web app. A stack whose API or web app changed is
-   checked end to end through its web app. The workflow checks the expected active revisions,
-   public routes and the Console's database-backed setup endpoint. If an app
-   rollout fails, the workflow attempts to restore the previous app images.
-   Database migrations are forward-only.
-5. For the first release, exercise real signed calls in both directions.
-   Complete Provider Console owner setup and MFA, then verify an invitation to
-   the agreed Dev test inbox. The public HTTP smoke checks do not exercise
-   those authenticated flows.
-
-## Local checks
-
-```bash
-tofu -chdir=.tofu/envs/dev init -backend=false
-tofu -chdir=.tofu/envs/dev test
-bash .github/scripts/tests/workflow-contracts.test.sh
-bash .tofu/scripts/tests/check-container-app-egress.test.sh
-bash .tofu/scripts/tests/guard-dev-egress-plan.test.sh
-bash .tofu/scripts/tests/guard-dev-live-settings.test.sh
-```
-
-Keep real tfvars, state and saved plans out of Git. See the
-[Dev infrastructure architecture](architecture_doc/architecture.md).
+- **Catalogue publication.** Dev approves only the drafts registered in `envs/dev/licensing.tf`. For a new or
+  changed draft, review its terms and add its version ID and snapshot hash there before preparing its publication.
+- **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
+  and check the saved plan for changes to its dependencies.
+- **Replacing the Container Apps environment.** Pause the deployment workflow. Keep the old addresses in
+  `retained_container_apps_outbound_ips`, add the new ones, check the new path works, then remove the old rules in a
+  reviewed plan.
+- **Troubleshooting.** Azure Monitor resource metrics and the Container Apps live log stream.
