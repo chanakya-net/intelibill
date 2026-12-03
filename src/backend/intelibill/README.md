@@ -25,6 +25,11 @@ scripts/dev/test-integration.sh -- --filter-class '*SalesPostingTests'
 The integration script generates the Wolverine handlers ahead of time (cached under `.cache/wolverine-codegen/`)
 and removes them afterwards.
 
+In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
+The `Dockerfile` generates them. To publish outside Docker, first run
+`dotnet run --project src/backend/intelibill/Intelibill.Api --no-launch-profile -c Release -- codegen write`; the
+output (`Intelibill.Api/Internal/Generated/`) is gitignored and never committed.
+
 A change must pass the unit tests of every layer it touches and the integration tests for its area. A change to
 locking, transactions, dependency registration or persistence must pass the whole integration suite. When you add
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`

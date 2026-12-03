@@ -5,7 +5,8 @@ Scope: the merchant API in `src/backend/intelibill/` only. Other projects are li
 [shared libraries](../../shared/architecture_doc/architecture.md),
 [merchant web](../../../frontend/intelibill/architecture_doc/architecture.md).
 Coding conventions are in [patterns.md](patterns.md); commands and configuration in the [README](../README.md);
-feature rollout guides in the repository [`docs/`](../../../../docs).
+rules for individual features (tills, expiry, cancellation, exports) in
+[docs/merchant-feature-rules.md](../../../../docs/merchant-feature-rules.md).
 
 ## Purpose
 
@@ -135,6 +136,19 @@ no backplane, so delivery reaches only clients connected to the replica that sen
 - Features that change money or stock handling ship disabled and are enabled deliberately. Disabling one never
   hides facts already recorded.
 - Logs and errors follow the [shared rules](../../shared/architecture_doc/architecture.md#security-invariants).
+
+## Known limitations
+
+- **One time zone**: every shop is on `Asia/Kolkata` and no API changes a shop's zone. Postings take the fiscal
+  year from the shop's business date (`FiscalYear.ForBusinessDate`), but invoice-lease reservation and the offline
+  issue-time and licence-history checks take it from the IST instant (`FiscalYear.ForDate`). The two agree only
+  while IST is the only zone: move them to the shop zone together before a second zone ships.
+- **Posting periods**: closing and reopening a month is API-only (`api/posting-periods`); the web app has no screen
+  for it.
+- **Purchase orders** take whole quantities, although an item can sell in fractional quantities.
+- **Profit reports** are recorded-cost trading figures, not a ledger or audited profit. Purchase-tax
+  recoverability, service costs and receipt-cost revaluation are not modelled; the report names what it could not
+  include through its limitation codes.
 
 ## Tests
 
