@@ -231,9 +231,8 @@ Temporary Items
 .codegraph/
 .gemini/
 .superpowers/
-docs/superpowers/
-docs/reviews/
-docs/environment-infrastructure-handoff.md
+# Cross-project notes are kept locally, outside Git.
+/docs/
 # Wolverine handler code written by `codegen write`; always regenerated, never committed.
 src/backend/intelibill/Intelibill.Api/Internal/Generated/
 band

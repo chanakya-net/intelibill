@@ -218,6 +218,4 @@ ORDER BY role_name;
 -- and is never carried from one request to the next by a reused connection.
 -- RuntimeRoleGuard repeats the role half of that check at startup in every
 -- environment, and refuses to serve traffic when it fails.
---
--- See docs/security/tenant-policy-matrix.md.
 -- ---------------------------------------------------------------------------

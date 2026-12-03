@@ -5,7 +5,6 @@ payments and the entitlements delivered to the merchant API. It has its own Post
 data with the merchant API.
 
 Design, functional areas and security invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
-Local stack, ports, identities and per-feature rollout notes: [docs/licensing-rollout.md](../../../docs/licensing-rollout.md).
 
 ## Build, run, test
 

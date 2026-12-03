@@ -109,7 +109,10 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    ```
 
 6. **Secrets.** An authorised operator sets in the Dev vault:
-   - the SMTP values and the Merchant outbox key ([mail setup](../docs/auth-email-setup.md#2-configure-azure-delivery-and-encrypted-mail-storage));
+   - `dotplus-smtp-host`, `dotplus-smtp-username`, `dotplus-smtp-password` and `dotplus-smtp-from-email`, then
+     grant the Licensing API identity Key Vault Secrets User on each of those four secrets (OpenTofu does not);
+   - `identity-mail-aes-key`, a base64 32-byte key for the Merchant mail outbox. Keep the existing key for an
+     existing database;
    - `hsn-ai-api-key` and `hsn-service-api-key`, plus `hsn-ai-endpoint` and `hsn-ai-model` unless the GitHub
      variables are set:
 
@@ -134,8 +137,7 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    bootstrap script again with `-v post_migration=true`, and as each API identity run
    [the isolation probe](../scripts/db/verify-dev-runtime-isolation.sql). Then set up the
    [first provider owner](../src/backend/licensing/README.md#first-provider-owner), check an invitation reaches the
-   Dev test inbox, and exercise signed calls both ways
-   ([entitlement delivery](../docs/licensing-entitlement-delivery.md)).
+   Dev test inbox, and exercise signed calls both ways.
 
 ## Operations
 
