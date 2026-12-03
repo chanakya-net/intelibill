@@ -1,148 +1,80 @@
 # InteliBill Licensing API
 
-## Build and test
+The provider-side service: administrator identities, billing accounts, the plan catalogue, subscription terms,
+payments and the entitlements delivered to the merchant API. It has its own PostgreSQL database and shares no
+data with the merchant API.
 
-Run from the repository root. The root `Intelibill.slnx` builds merchant and licensing projects together.
+Design, functional areas and security invariants: [architecture_doc/architecture.md](architecture_doc/architecture.md).
+Local stack, ports, identities and per-feature rollout notes: [docs/licensing-rollout.md](../../../docs/licensing-rollout.md).
+
+## Build, run, test
+
+Run from the repository root.
 
 ```bash
 dotnet build src/backend/licensing/Intelibill.Licensing.slnx
-
-# Integration tests (Docker required: Testcontainers PostgreSQL)
-scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]
+dotnet run --project src/backend/licensing/Intelibill.Licensing.Api
+scripts/dev/test-integration.sh --licensing                              # Docker required
+scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTests'
 ```
 
-The script reuses the cached generated Wolverine handlers. Run the filtered classes for the area you touched
-first; run the whole licensing suite only when shared database, entitlement or delegation code changes. Keep
-the default `INTEGRATION_TEST_PARALLELISM`; see [backend integration tests](../../../docs/licensing-rollout.md#backend-integration-tests).
-
-## Documentation
-
-- [Architecture](architecture_doc/architecture.md): layers, request flow, functional areas, persistence,
-  merchant integration, security invariants and test structure.
-- [Licensing rollout](../../../docs/licensing-rollout.md): local stack, ports, databases and identities,
-  configuration keys, integration test notes and per-slice rollout notes. Further slice notes are
-  `docs/licensing-*.md`.
-- Related projects: [merchant backend](../intelibill/architecture_doc/architecture.md),
-  [shared libraries](../shared/architecture_doc/architecture.md),
-  [admin web](../../frontend/licensing/architecture_doc/architecture.md),
-  [infrastructure](../../../.tofu/architecture_doc/architecture.md).
-
-The customer billing API returns account-local manager names and business references for account
-orders, payment confirmations, refund requests, terms, capacity quotes and grants through delegated
-merchant routes. Billing ownership transfer previews show the sender’s recorded member name and
-member reference to a recipient who belongs to that billing account, when a descriptor is available.
+A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
+delegation code must pass the whole suite.
 
 ## Runtime configuration
 
-Provision a separate PostgreSQL 17 database and a dedicated login for the API.
-Supply `LicensingDatabase__Host`, `LicensingDatabase__Database` and
-`LicensingDatabase__Username`. Set `LicensingDatabase__Password` for local
-password authentication. On Azure, set `LicensingDatabase__UseEntraAuth=true`
-and leave the password unset. The username is the PostgreSQL role registered
-for the managed identity. `LicensingDatabase__ManagedIdentityClientId`
-takes precedence over `AZURE_CLIENT_ID`. When both are blank, the data source
-uses the system-assigned identity. Entra connections verify the server's TLS
-certificate and hostname.
+`scripts/dev/start-registration-stack.sh` sets all of this for the local stack, including generated MFA and
+session-signing keys. Outside it, configure:
 
-Optional settings under the same prefix include `Port` (5432), `MaxPoolSize`
-(12) and `TimeoutSeconds` (5 for connection acquisition and commands).
-Run the API with `dotnet run --project src/backend/licensing/Intelibill.Licensing.Api`.
-
-Revoke public connection and temporary-object privileges on the licensing
-database and grant `CONNECT` to its own roles. The runtime login needs schema
-`USAGE` and grants for the data it uses (including `EXECUTE` on the
-`SECURITY DEFINER` reporting, notice-planner and notice email discovery
-entry points, and on the `notification_planner_context` helper that the notice
-email delivery policies call; see
-`scripts/db/local-licensing-role.sql`). Provider reports and status reads share a live authority fence in
-PostgreSQL, so parallel reads from one session can complete while revocation waits for active reads.
-Keep ownership and DDL privileges
-with the migrator. Keep merchant access and licensing access in separate
-roles and restrict each role to its own service database. Use explicit data
-grants for the runtime login and reserve PostgreSQL predefined roles for
-administrative connections.
-
-Additional optional runtime sections: `Notifications:*` (licence notice
-planning worker), `BillingEmail:*` (local Mailpit SMTP capture, enabled only
-in Development/Testing without credentials; retain the shared Data Protection
-key ring with the database), and `Reporting:InvoiceIssuanceTarget` (nonnegative
-invariant `TimeSpan` for finance-attention missing-invoice targets).
-
-| Anonymous probe | Response |
-| --- | --- |
-| `GET /health/live` | HTTP 200 with `{"service":"intelibill-licensing","status":"live"}` |
-| `GET /health/ready` | HTTP 200 with `{"service":"intelibill-licensing","status":"ready"}` when the licensing database is reachable under a restricted role |
-| `GET /health/ready` when the check fails | HTTP 503 with `{"service":"intelibill-licensing","status":"unavailable"}` |
-
-Both probes send `Cache-Control: no-store`. Readiness checks the runtime
-connection and its role privileges. API startup works during a licensing
-database outage when settings are valid.
-
-## Errors and logging
-
-Unhandled failures answer the same `application/problem+json`
-`{type,title,status,code,traceId}` envelope as the merchant API
-(`Internal.Unexpected` for anything unplanned), from
-`src/backend/shared/Intelibill.Shared.Web`. Every log sink sits behind the
-shared redactor and spans lose exception text before export. Optional
-`Observability__Logging__MinimumLevel` (Information),
-`Observability__Logging__EnablePiiMasking` (true) and
-`Observability__Logging__AsyncBufferSize` (10000) tune logging.
+| Section | Purpose |
+|---|---|
+| `LicensingDatabase` | Runtime database: `Host`, `Database`, `Username`, and `Password` locally. On Azure set `UseEntraAuth=true`, no password, and the managed identity's PostgreSQL role as `Username`; `ManagedIdentityClientId` overrides `AZURE_CLIENT_ID`. |
+| `AdminConsole` | `PrivateOrigin` (the API ingress) and `PublicOrigin` (the browser-facing console origin). |
+| `AdminSessions:SigningKey` | Base64 32-byte key shared by all replicas. Without it, sign-in is unavailable. |
+| `AdminMfa` | `ActiveKeyId` and `Keys:<id>`: base64 32-byte roots. Keep every referenced key ID across rotation. Without it, enrollment and sign-in fail closed. |
+| `AdminMail` | SMTP for administrator invitations. `LocalCapture=true` (Mailpit) only in Development/Testing. |
+| `AdminBootstrap:DataProtectionKeyDirectory` | Shared Data Protection key ring for multiple replicas. |
+| `EntitlementDelivery`, `MerchantBillingVerification`, `ShopAffiliationDelivery`, `ShopTrialDelivery` | Merchant peer origin and signing and verification keys for each signed channel. |
+| `Payments` | `Mode` (`Razorpay`, or `LocalSimulator` in Development/Testing), `Profiles`, `ReconcileInBackground`. |
+| `Notifications`, `BillingEmail` | Licence notice planning and email delivery. |
+| `Reporting:InvoiceIssuanceTarget` | Optional `TimeSpan` for the missing-invoice attention queue. |
+| `Observability:Logging` | Optional `MinimumLevel`, `EnablePiiMasking`, `AsyncBufferSize`. |
 
 ## Migrations
 
-The API never migrates. The `licensing-migrate` image
-(`src/backend/licensing/Dockerfile.migrate`) is an EF migration bundle for
-`LicensingDbContext`. Use the same database options under the
-`LicensingMigrationDatabase__` prefix with the migrator's database role and
-managed identity or local password. This also configures the owner bootstrap
-CLI. The tooling context allows up to five minutes per SQL command so the
-baseline and future migrations can complete. `LicensingMigrationDatabase__TimeoutSeconds`
-controls connection establishment and defaults to five seconds.
-Provision the database and roles before the bundle runs. In Dev, the
-migration job then reconciles and verifies runtime access under the migrator
-identity before the API release.
+The local stack applies new migrations and runtime grants on every `up`. Every `dotnet ef` command, including
+`migrations add`, reads the migrator login from `LicensingMigrationDatabase__*` environment variables. For the
+local stack:
 
-The schema starts from a single migration, `20261129150002_Baseline`, which
-runs the embedded `Migrations/20261129150002_Baseline.sql` script. Never edit
-that script; add new migrations after it. Its `Down` is unsupported: drop and
-recreate the database instead. With the `LicensingMigrationDatabase__*`
-environment variables set, run the explicit migration from the repository root
-with:
+```bash
+export LicensingMigrationDatabase__Host=localhost \
+  LicensingMigrationDatabase__Database=intelibill_licensing_dev \
+  LicensingMigrationDatabase__Username=intelibill_licensing_migrator \
+  LicensingMigrationDatabase__Password=intelibill_licensing_migrator_password
+```
 
-```sh
-dotnet ef database update \
+```bash
+dotnet ef migrations add <Name> \
   --project src/backend/licensing/Intelibill.Licensing.Infrastructure \
   --startup-project src/backend/licensing/Intelibill.Licensing.Api \
   --context LicensingDbContext
 ```
 
-Locally, `docker compose --profile full up -d --build` does all of this:
-`db-bootstrap` prepares the database and roles, `licensing-migrate` runs the
-bundle, `licensing-runtime-role` grants the runtime login and checks it holds
-no schema or role authority, and only then does `licensing-api` start. See
-[docs/licensing-rollout.md](../../../docs/licensing-rollout.md).
-
-The baseline includes the provider-only draft catalogue (plans, plan versions,
-trial policy versions and their change evidence) under forced row-level
-security. See "Draft plans and trial policy (CatalogueAdmin)" in the rollout guide.
-
-## Security primitives
-
-Both APIs register the bcrypt password hasher and opaque token primitives from
-`Intelibill.Shared.Security`. Opaque token creation returns the V1 carrier
-from `Intelibill.Shared.Contracts`. Each application owns credential storage,
-token issuance policy, sessions and authorization. Fixture-based regression tests verify
-merchant and licensing authority independently.
-
 ## First provider owner
 
-After the explicit migration, an operator with the separate migrator login can
-attest an independently verified email and prepare one 30-minute setup proof.
-Use a non-secret attestation reference. The command emits the proof once on
-stdout, so capture it in a protected file and deliver it out of band.
+There is no public sign-up. After migration, an operator with the migrator login prepares a one-time,
+30-minute setup proof for an independently verified email. The command prints the proof once; deliver it out of
+band.
 
-```sh
+Local stack:
+
+```bash
+scripts/dev/start-registration-stack.sh prepare-owner "$VERIFIED_EMAIL" "$ATTESTATION_REFERENCE"
+```
+
+Elsewhere, with `LicensingMigrationDatabase__*` set:
+
+```bash
 umask 077
 dotnet run --project src/backend/licensing/Intelibill.Licensing.Api -- \
   bootstrap-admin prepare --verified-email "$VERIFIED_EMAIL" \
@@ -150,232 +82,4 @@ dotnet run --project src/backend/licensing/Intelibill.Licensing.Api -- \
   > "$PROTECTED_PROOF_FILE"
 ```
 
-The admin origin must be HTTPS. The local fixture permits HTTP loopback in
-Development or Testing. Run the command with `DOTNET_ENVIRONMENT=Development`
-for a loopback fixture. Terminate HTTPS at a trusted ingress and keep the API
-upstream private. Azure Dev sets `AdminConsole__PrivateOrigin` to the API
-ingress and `AdminConsole__PublicOrigin` to the browser-facing console origin.
-The API accepts provider requests on the configured private authority and uses
-the configured public authority for the origin and cookie checks.
-For multiple API replicas, configure a shared, access-controlled ASP.NET Core
-Data Protection key ring for the bootstrap CSRF tokens. Set
-`AdminBootstrap__DataProtectionKeyDirectory` to its protected mount path when
-using a shared file-system key ring.
-
-On Azure Dev the API references `console-mfa-v1` and `console-session-signing`
-in the Licensing Console Key Vault. The API mounts the dedicated Azure Files
-key ring at `/var/lib/intelibill/licensing-keys`, where its non-root runtime
-user can write. The same protected share is used after replica or revision
-replacement. Provision the secrets and mount before the first owner setup.
-
-Open `/auth/bootstrap` on the prepared admin origin and enter the proof and a
-chosen password. A successful request permanently consumes the proof and creates
-one verified owner awaiting MFA. Setup uses a separate 15-minute enrollment
-cookie. If it is lost or expires, the initial owner can resume at
-`/auth/bootstrap/enrollment` using the verified email and chosen password while
-MFA enrollment remains pending. Resuming revokes the preceding enrollment
-credential. Both credentials are stored only as digests and the password is
-stored as a bcrypt hash.
-
-The enrollment cookie grants pending enrollment access through
-`BootstrapEnrollment`. Provider business endpoints use
-`ProviderBusinessAccess` and require independent business authentication.
-OwnerBootstrap ends at pending enrollment.
-
-## Administrator invitations
-
-A platform owner invites further administrators; there is no public signup.
-
-- `GET /api/admin/invitations/context` and `POST /api/admin/invitations`
-  (`{ email }`) run behind the `ProviderInvitations` policy: a provider session
-  carrying the `admin.invitations.manage` capability and an MFA time less than
-  five minutes old. The handler then requires that the actor is the persisted
-  bootstrapped owner with completed MFA. The POST also requires the exact
-  provider origin, the request token from the context read
-  (`X-Bootstrap-CSRF`) and a durable issuance budget (20 per hour). It answers
-  201 with the invitation identifier and expiry, never the token.
-- The invitation is stored as a SHA-256 digest, bound to one normalized email,
-  and expires after 72 hours. Re-inviting an address retires its open link. The
-  email carries `<origin>/auth/invitation#token=…`: the token stays in the URL
-  fragment, which browsers never send to a server, and the page moves it into
-  memory and out of the address bar at once.
-- `GET /api/admin/auth/invitation/context` and
-  `POST /api/admin/auth/invitation/accept`
-  (`{ invitationToken, email, password }`) need the provider origin, the
-  request token and a durable acceptance budget (30 per 15 minutes). Only the
-  invited email is accepted. Five wrong identities retire the link. An
-  expired, retired or used link answers 409 `Invitation.Unavailable`.
-  Concurrent acceptances serialize on the invitation row; exactly one succeeds.
-- Acceptance creates a verified administrator awaiting MFA and sets the same
-  15-minute enrollment cookie as the first owner. It grants no capability and
-  no business session: `/api/admin/access` answers 403 and the invitation
-  routes answer 401.
-- Issued, accepted, refused, superseded and undeliverable invitations append
-  provider audit events. Accepted or retired invitations cannot be changed or
-  deleted. Logs carry invitation identifiers and outcome codes only.
-
-Delivery uses the `AdminMail` section (`Host`, `Port`, `FromEmail`, `FromName`,
-`Username`, `Password`, `UseStartTls`). A real transport always uses TLS and
-authentication. `LocalCapture=true` (Mailpit, no TLS, no login) is honored only
-in Development or Testing. When delivery is unconfigured or fails, the
-invitation is retired and the API answers 503
-`Invitation.DeliveryUnavailable`.
-
-The local invitation fixture uses `AdminFixtures` (`SessionDigest`, the SHA-256
-of a fixture cookie, `AdminId`, `Capabilities`, and optional `MfaVerifiedAt`).
-Startup refuses a configured fixture outside Development or Testing. The
-fixture only reaches invitation authority checks and still requires the
-persisted MFA-enrolled owner.
-
-## Authenticator enrollment
-
-The owner setup and invitation
-acceptance pages both link to `/auth/mfa-enrollment`. That page requires the
-existing pending enrollment cookie, exact origin and CSRF token. `/start` returns
-both an `otpauth://` URI (rendered client-side as a QR code) and a manual setup
-key for a six-digit, 30-second TOTP. Verification records the used
-step, completes enrollment, retires the pending credential and returns ten
-one-use recovery codes in the successful response. Save the codes before
-leaving the page. A lost response or refresh cannot redisplay them.
-
-Configure `AdminMfa__ActiveKeyId` and `AdminMfa__Keys__<key-id>` with an
-independently generated, base64-encoded 32-byte root from the licensing API's
-secret store. Each key ID derives separate TOTP encryption and recovery HMAC
-keys. Keep every referenced key ID in the ring across replicas, restarts and
-rotation. Changing the active ID selects the key for new setups. Keep this ring
-separate from ASP.NET Data Protection, provider session keys and merchant keys.
-Without the required key, enrollment and proof verification fail closed. The
-migration job needs only its database credentials.
-
-For local Compose, set `INTELIBILL_ADMIN_MFA_ACTIVE_KEY_ID=local` and provide
-`INTELIBILL_ADMIN_MFA_LOCAL_KEY` from a stable, private local fixture value.
-The reproducible acceptance runner provisions and destroys its own isolated
-database and generates ephemeral fixture keys.
-
-Every attempt against a started enrollment shares the administrator's
-database budget of five tries in 15 minutes. TOTP accepts the current counter
-and one step of drift in either direction, with a persisted high-water mark.
-Sign-in consumes an authenticator step and commits the new session in the same
-transaction. The verifier is also available to later credential workflows.
-
-## Provider sign-in
-
-The provider origin is the exact browser-facing origin recorded
-by first-owner bootstrap. Configure `AdminSessions__SigningKey` on the source
-API with a dedicated base64-encoded 32-byte random key shared by the licensing
-replicas. Share the existing ASP.NET Data Protection key ring across those
-replicas for request tokens. For local Compose sign-in, supply
-`AdminSessions__SigningKey` to the `licensing-api` service through a local
-Compose override alongside the MFA environment settings. With no signing key
-the API leaves the sign-in endpoints unavailable and still serves bootstrap,
-invitations and enrollment according to their own authorization.
-
-At `/auth/sign-in`, enter the enrolled email, password and a fresh authenticator
-code. The API issues a host-only, HttpOnly, SameSite=Strict cookie with a
-15-minute access lifetime. HTTPS uses the `__Host-` prefix and Secure.
-Development and Testing allow the existing loopback HTTP origin. Each authorized
-request checks the device session, admin status, 30-minute inactivity and
-12-hour absolute limit in PostgreSQL. The dashboard reads its capabilities
-from the session API and current platform ownership provides the invitation
-capability. An enrolled invitee can sign in and sees an empty capability list.
-
-Sign-in requires an exact Origin and the `X-Admin-CSRF` request proof. PostgreSQL
-enforces 5 sign-in attempts per normalized account per 15 minutes and 60
-overall per 5 minutes, across replicas. The authenticator keeps its existing
-separate proof budget. Provider audit events record accepted and refused
-sign-ins without credential material. Device session revocation
-(`/api/admin/sessions`), account recovery (`/api/admin/auth/recovery`) and
-capability management (`/api/admin/users`) are served by the same API.
-
-`tests/backend/licensing/acceptance/run-admin-sign-in-browser.sh` is the disposable
-PostgreSQL, migration job and Chromium acceptance runner for this slice. The
-`run-<behaviour>-browser.sh` runners from MfaEnrollment to AuditHistory still name migration IDs
-from before the baseline squash, so update them before relying on a run.
-
-## Provider session refresh
-
-Sign-in also sets an HttpOnly, SameSite=Strict refresh cookie (`__Host-` and
-Secure over HTTPS, `/api/admin` on the loopback HTTP origin) that lasts until the
-session's 12-hour absolute end. `POST /api/admin/auth/refresh` needs the exact
-Origin and `X-Admin-CSRF` proof from `GET /api/admin/auth/sign-in/context`; a
-refused proof never reads the credential. A refresh consumes the presented
-credential and issues one successor in the same session (`parent_id` chain,
-unique per parent and one root per session) plus a new 15-minute access token.
-`admin_refresh_credentials` stores only the SHA-256 digest. Rotation locks the
-administrator, the session and then the credential, so presentations on any
-replica serialize.
-
-Refresh never changes the session's creation or MFA time: the 12-hour absolute
-limit and the five-minute recent-MFA window still count from sign-in. It
-honours the 30-minute inactivity limit and counts as activity. A deactivated
-administrator, a revoked or expired session and an unknown credential get 401
-`Admin.SessionEnded`, and both session cookies are cleared. A consumed
-credential presented again revokes the whole session and records audit action
-16 (`SessionReuseRevoked`), so neither holder keeps a live successor and the
-next protected request answers 401.
-
-The admin web renews when a protected request returns 401. Requests in one tab
-share a renewal. Refresh and sign-in take turns under the same Web Lock, and
-protected retries verify that the browser is still using the session generation
-that started the request. Browsers where coordination fails show a recovery
-notice and send zero refresh POSTs.
-
-The console stores only a browser-generated generation and renewal state in
-local storage. It records a pending rotation before sending the POST. If the
-outcome stays unconfirmed, waiting tabs can check the live access session or
-offer an explicit retry. A retry of a consumed credential ends the session. A
-sign-in whose tab closed with its POST in flight leaves its marker behind:
-automatic checks stay unconfirmed, and an explicit retry first waits for the
-Web Lock, then checks the live session before any rotation. A
-definitive rejection clears grants and discards authorized invitation forms
-and their request proofs. Invitation recovery checks the session and requests
-a fresh proof before showing the form.
-
-`tests/backend/licensing/acceptance/run-session-refresh-browser.sh` is the acceptance
-runner for this slice. It was written as an upgrade from the AdminSignIn migration
-and is affected by the baseline note above.
-
-## Recovering a checkout
-
-The local Compose role preparation script grants the
-runtime execute permission on the payment scheduler's private routines. Refresh
-those grants after manually migrating a local database.
-
-The payment store queues the original payment attempt, due 30 seconds after it
-was created, in the same transaction that saves its operation key and provider
-pin. The local simulator worker claims due attempts
-with 30-second leases, performs provider reads outside SQL transactions, and
-validates the live claim when it records the result. Twelve observations with
-bounded backoff leave unresolved attempts available for an owner to check
-again. Use `Payments:ReconcileInBackground=false` to control the worker manually
-in a fixture. The simulator and its controls require Development or Testing
-with `Payments:Mode=LocalSimulator`.
-
-The merchant web app keeps the frozen start command in owner, account and order
-scoped browser storage. The existing payment status and verification routes
-recover that attempt. The simulator offers timeout, delayed full capture and
-definitive failure on an existing session. See
-[CheckoutRecovery](../../../tests/backend/licensing/acceptance/checkout-recovery.md)
-for the PostgreSQL and browser fixtures.
-
-### Fresh paid periods and service restoration
-
-First purchase and trial conversion start on a new anchor when licensing can publish the paid entitlement. A paid package bought after grace starts a fresh period at restoration readiness. Verified funds held by a restriction can use the same attempt or manual confirmation after an independent release. An accepted on-time renewal keeps its original anchor even when confirmation arrives late.
-
-The payment status distinguishes recorded funds, paid term fulfilment and merchant acknowledgement. A Licensing Manager can link a separately approved complimentary grant to a fulfilled payment order for covered shops. The adjustment preserves the original price and paid dates.
-
-## Shop registration directory
-
-The Registered shops page uses the explicitly assigned `shop-registrations.read` grant. The merchant supplies a signed, account-independent directory feed. See [registration setup and replay](../../../docs/licensing-rollout.md#shop-registration-directory).
-
-Open provider directories receive SignalR change hints after the signed snapshot commits. A reconnect catches up on any Licensing replica.
-
-## Billing references and scoped lookup
-
-Billing accounts and checkout orders receive permanent ACC and ORD references. Provider billing lookups require a live session and a workflow purpose. Order and shop options are scoped to the selected account. Signed merchant order history supports exact amount, billing date, state and reference filters. A Licensing Manager can select a named owner-issued CNS reference when reviewing a reopening.
-
-## Live commercial changes
-
-Publication and withdrawal update the current public catalogue stamp in the same transaction as the visible offer. Account stamps update on committed order, payment, confirmation, invoice version, refund and entitlement changes. A merchant replica can observe those stamps for an authorized actor. A Billing provider can read a separate global finance revision.
-
-Provider finance screens subscribe to `/api/admin/live/finance` with their provider session. The channel sends a change hint when a billing transaction commits. Account and order names, money and receipt details come from the existing authorized reads.
+Then open `/auth/bootstrap` on the admin origin and enter the proof.
