@@ -22,7 +22,7 @@ services:
   # CONNECT on each service database to its own identities so neither runtime
   # login can open the other's database. Serialized and idempotent: safe on a
   # fresh volume and on an existing merchant-only one. See
-  # scripts/db/local-licensing-role.sql.
+  # scripts/db/local-licensing-role.sql and docs/licensing-rollout.md.
   db-bootstrap:
     profiles: [full]
     image: postgres:17-alpine
@@ -123,8 +123,9 @@ services:
     environment:
       # Development, because local mail capture is only permitted there and in
       # Testing — Email:LocalCapture is refused outright in any other
-      # environment, and relaying through Mailpit is the local setup. No
-      # Development settings file reaches the image; .dockerignore keeps appsettings.Development.json out of the build
+      # environment, and relaying through Mailpit is the documented local setup
+      # (docs/auth-email-setup.md). No Development settings file reaches the
+      # image; .dockerignore keeps appsettings.Development.json out of the build
       # context, so everything below is the whole configuration.
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_HTTP_PORTS=8080

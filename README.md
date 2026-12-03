@@ -20,7 +20,7 @@ Each project keeps its `README.md` (commands, local setup, required checks) and 
 | Shared web packages (`@intelibill/ui`, `@intelibill/api`) | `src/frontend/shared` | [README](src/frontend/shared/README.md), [architecture](src/frontend/shared/architecture_doc/architecture.md) |
 | Infrastructure (OpenTofu on Azure) | `.tofu` | [README](.tofu/README.md), [architecture](.tofu/architecture_doc/architecture.md) |
 
-Tests live under `tests/backend/<project>/` and `tests/contracts/`. Conventions for AI coding agents are in [AGENTS.md](AGENTS.md).
+Tests live under `tests/backend/<project>/` and `tests/contracts/`. Notes that span projects (auth setup, rollouts, operations, security) are in [docs/](docs). Conventions for AI coding agents are in [AGENTS.md](AGENTS.md).
 
 ## Tech stack
 
@@ -67,7 +67,7 @@ The script keeps generated signing keys and a TLS certificate in the git-ignored
 
 ## Deployment
 
-OpenTofu under [.tofu](.tofu/README.md) defines the Azure Container Apps environment and the release procedure; see its [architecture](.tofu/architecture_doc/architecture.md).
+OpenTofu under [.tofu](.tofu/README.md) defines the Azure Container Apps environment and the release procedure; see its [architecture](.tofu/architecture_doc/architecture.md) and the [implementation guide](docs/infrastructure-implementation-guide.md) for current status. Release verification and rollback: [docs/dotnet-11-upgrade.md](docs/dotnet-11-upgrade.md).
 
 ## License
 

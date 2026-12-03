@@ -50,7 +50,7 @@ The issue #863 run evidence directory contains `verification/results.md`, the PR
 - **Applied** requires a validated signed acknowledgement confirming both saved revisions. Trial-operation Applied and affiliation Applied refer to their own writes. Each can precede entitlement synchronization.
 - **NeedsReview** covers dead letter or an acknowledged review disposition and retains previous confirmation. Transport disabled yields NotAvailable. Stale is a merchant projection diagnostic independent of synchronization and source lifecycle. Replay keeps upstream verification times. Observe-only fixtures keep `enforcement_activated_at` null.
 
-Apply licensing and merchant entitlement migrations `20261116200000_EntitlementDelivery` and `20261116200000_AddShopLicensingState`, both runtime-role grants, then the compatible APIs and relays before the synchronization UI readers. Apply licensing `20261116210000_AddScheduledSubscriptionCancellations` and `20261116220000_AddSubscriptionCancellationWithdrawals` before their writers. Keep evidence and migrated tables on application rollback.
+Apply licensing and merchant entitlement migrations `20261116200000_EntitlementDelivery` and `20261116200000_AddShopLicensingState`, both runtime-role grants, then the compatible APIs and relays before the synchronization UI readers. Apply licensing `20261116210000_AddScheduledSubscriptionCancellations` and `20261116220000_AddSubscriptionCancellationWithdrawals` before their writers. Keep evidence and migrated tables on application rollback. See the [licensing rollout guide](../../../../docs/licensing-rollout.md).
 
 ## Commercial launch inputs
 

@@ -109,6 +109,7 @@ is healthy.
 - [Shared web packages (`@intelibill/ui`, `@intelibill/api`)](../shared/architecture_doc/architecture.md)
 - [Licensing backend](../../backend/licensing/architecture_doc/architecture.md)
 - [Merchant web app](../intelibill/architecture_doc/architecture.md)
+- [Licensing stack rollout and compose notes](../../../docs/licensing-rollout.md)
 
 ## Shop registration directory
 
