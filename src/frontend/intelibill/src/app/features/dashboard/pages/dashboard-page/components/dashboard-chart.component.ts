@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -72,6 +73,29 @@ const DARK_PALETTE: ChartPalette = {
   tooltipBody: '#d1d5db',
   tooltipBorder: '#37404f',
 };
+
+function resolveChartPalette(document: Document, isDark: boolean): ChartPalette {
+  const fallback = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+  const styles = document.defaultView?.getComputedStyle(document.documentElement);
+  const primary = styles?.getPropertyValue('--ib-primary').trim() || fallback.revenueBorder;
+  const ink = styles?.getPropertyValue('--ib-ink').trim() || fallback.legendColor;
+  const surface = styles?.getPropertyValue('--ib-surface').trim() || fallback.tooltipBg;
+  const expense = isDark ? DARK_PALETTE.revenueBorder : LIGHT_PALETTE.revenueBorder;
+
+  return {
+    revenueBorder: primary,
+    revenueFill: primary,
+    expensesBorder: expense,
+    expensesFill: expense,
+    tickColor: ink,
+    legendColor: ink,
+    gridColor: `${ink}26`,
+    tooltipBg: surface,
+    tooltipTitle: ink,
+    tooltipBody: ink,
+    tooltipBorder: primary,
+  };
+}
 
 const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -211,6 +235,7 @@ function buildRevenueVsExpensesData(
 export class DashboardChartComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly theme = inject(IbThemeService);
+  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly dashboard = input<DashboardDto | null>(null);
@@ -218,7 +243,12 @@ export class DashboardChartComponent {
   readonly salesTrendCanvas = viewChild<ElementRef<HTMLCanvasElement>>('salesTrendCanvas');
   readonly revenueVsExpensesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueVsExpensesCanvas');
 
-  private readonly palette = computed<ChartPalette>(() => (this.theme.isDark() ? DARK_PALETTE : LIGHT_PALETTE));
+  private readonly palette = computed<ChartPalette>(() => {
+    const isDark = this.theme.isDark();
+    return this.theme.palette() === 'ib-default'
+      ? (isDark ? DARK_PALETTE : LIGHT_PALETTE)
+      : resolveChartPalette(this.document, isDark);
+  });
 
   readonly salesTrendChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
   readonly revenueVsExpensesChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
