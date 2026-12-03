@@ -24,9 +24,28 @@ internal sealed class KeyVaultJwtSigner : IJwtSigner, IDisposable
     private DateTimeOffset _resolvedAt;
 
     public KeyVaultJwtSigner(IOptions<JwtOptions> options, TimeProvider timeProvider)
+        : this(options.Value, timeProvider, CreateClient(options.Value))
     {
-        var jwt = options.Value;
+    }
 
+    internal KeyVaultJwtSigner(JwtOptions jwt, TimeProvider timeProvider, KeyClient keyClient)
+    {
+        _keyName = ParseKeyName(jwt);
+        _keyClient = keyClient;
+        _refreshInterval = jwt.SigningKeyRefreshInterval;
+        _timeProvider = timeProvider;
+    }
+
+    private static KeyClient CreateClient(JwtOptions jwt)
+    {
+        var uri = ParseKeyUri(jwt);
+        return new KeyClient(
+            new Uri(uri.GetLeftPart(UriPartial.Authority)),
+            AzureCredentials.Create(jwt.ManagedIdentityClientId));
+    }
+
+    private static Uri ParseKeyUri(JwtOptions jwt)
+    {
         var keyId = jwt.KeyVaultKeyId
             ?? throw new InvalidOperationException("Jwt:KeyVaultKeyId is required for Key Vault signing.");
 
@@ -40,14 +59,11 @@ internal sealed class KeyVaultJwtSigner : IJwtSigner, IDisposable
                 $"Jwt:KeyVaultKeyId must look like https://<vault>.vault.azure.net/keys/<name>, but was '{keyId}'.");
         }
 
-        _keyName = segments[1];
-        _keyClient = new KeyClient(
-            new Uri(uri.GetLeftPart(UriPartial.Authority)),
-            AzureCredentials.Create(jwt.ManagedIdentityClientId));
-
-        _refreshInterval = jwt.SigningKeyRefreshInterval;
-        _timeProvider = timeProvider;
+        return uri;
     }
+
+    private static string ParseKeyName(JwtOptions jwt) =>
+        ParseKeyUri(jwt).AbsolutePath.Trim('/').Split('/')[1];
 
     public string Algorithm => "RS256";
 
@@ -87,14 +103,20 @@ internal sealed class KeyVaultJwtSigner : IJwtSigner, IDisposable
             }
 
             // No version in the request: Key Vault returns the current one, which is
-            // how a rotation is picked up without redeploying.
+            // how a rotation is picked up without redeploying. Keep the existing
+            // CryptographyClient while the version is unchanged so the SDK does not
+            // perform an extra GetKey on first sign.
             var key = await _keyClient.GetKeyAsync(_keyName, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var version = key.Value.Properties.Version;
+            if (_cryptographyClient is null || !string.Equals(_keyId, version, StringComparison.Ordinal))
+            {
+                _cryptographyClient = _keyClient.GetCryptographyClient(_keyName, version);
+                _keyId = version;
+            }
 
-            _cryptographyClient = _keyClient.GetCryptographyClient(_keyName, key.Value.Properties.Version);
-            _keyId = key.Value.Properties.Version;
             _resolvedAt = now;
 
-            return (_cryptographyClient, _keyId);
+            return (_cryptographyClient, _keyId!);
         }
         finally
         {

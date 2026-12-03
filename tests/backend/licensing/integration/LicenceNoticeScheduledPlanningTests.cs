@@ -129,6 +129,45 @@ public sealed class LicenceNoticeScheduledPlanningTests(LicensingPostgreSqlFixtu
         Assert.Single(await schedule.ReadDueAsync(now.AddDays(1), 10, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task EntitlementAcknowledgementDoesNotScheduleReminderPlanningWhileRealBillingChangesStillDo()
+    {
+        var callCounts = new ConcurrentDictionary<Guid, int>();
+        await using var paid = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            Utc("2028-03-10T04:30:00Z"),
+            services: services => WrapAuthority(services, inner => new CountingNoticeAuthority(inner, callCounts)));
+        var package = await paid.PackageAsync(1, ["Ack Quiet Store"]);
+        await PurchaseAsync(package, "Month");
+        await RefundRequestTests.DrainAsync(paid);
+        var services = paid.Hosts.Licensing.Services;
+
+        Assert.Equal(1, (await RunScheduledPassAsync(services)).Planned);
+        callCounts.Clear();
+        Assert.Equal(0, (await RunScheduledPassAsync(services)).Planned);
+        Assert.Empty(callCounts);
+
+        // Trigger a routine reconciliation and drain both snapshot delivery and merchant acknowledgement.
+        var shopId = package.Shops[0].ShopId;
+        await LicensingPostgreSqlFixture.ExecuteAsync(paid.Hosts.LicensingOwner, $"""
+            UPDATE public.entitlement_shop_heads
+            SET next_verification_at = timestamptz '2020-01-01T00:00:00Z'
+            WHERE shop_id = '{shopId:D}'
+            """);
+        await paid.Checkout.Delivery.ScanAsync(source: true);
+        await RefundRequestTests.DrainAsync(paid);
+
+        // The acknowledgement updated delivery status without marking the account due for reminder planning.
+        Assert.Equal(0, (await RunScheduledPassAsync(services)).Planned);
+        Assert.Empty(callCounts);
+
+        // A real billing change still makes the account due for reminder planning.
+        var manager = await SignInAsync(paid.Hosts);
+        await OwnershipTransferTests.InviteManagerAsync(package.Payer.Client, package.Account, manager.Client, manager.Email);
+        Assert.Equal(1, (await RunScheduledPassAsync(services)).Planned);
+        Assert.True(callCounts.ContainsKey(package.Account));
+    }
+
     private static async Task<ScheduledPlanningPass> RunScheduledPassAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();

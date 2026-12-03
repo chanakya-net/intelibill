@@ -31,6 +31,13 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         return Task.CompletedTask;
     }
 
+    internal static Task AccountWithoutPlanningAsync(LicensingDbContext db, Guid account, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        MarkWithoutPlanning(db, account, Shared);
+        return Task.CompletedTask;
+    }
+
     internal static Task ActorAsync(LicensingDbContext db, Guid actor, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -56,6 +63,13 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
     {
         var changes = Changes(db);
         changes.Accounts[account] = Math.Max(audience, changes.Accounts.GetValueOrDefault(account));
+        changes.PlannedAccounts.Add(account);
+    }
+
+    private static void MarkWithoutPlanning(LicensingDbContext db, Guid account, int audience)
+    {
+        var changes = Changes(db);
+        changes.Accounts[account] = Math.Max(audience, changes.Accounts.GetValueOrDefault(account));
     }
 
     private static PendingChanges Changes(LicensingDbContext db)
@@ -65,6 +79,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         if (changes.TransactionId != active.TransactionId)
         {
             changes.Accounts.Clear();
+            changes.PlannedAccounts.Clear();
             changes.Actors.Clear();
             changes.PrivateOrders.Clear();
             changes.Catalogue = false;
@@ -115,7 +130,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
             SELECT actor,gen_random_uuid() FROM unnest(@actors) actor ORDER BY actor
             ON CONFLICT(actor_id) DO UPDATE SET stamp=excluded.stamp;
             INSERT INTO public.notification_planning_schedule AS s(account_id,change_pending)
-            SELECT account,true FROM unnest(@accounts) account ORDER BY account
+            SELECT account,true FROM unnest(@plannedAccounts) account ORDER BY account
             ON CONFLICT(account_id) DO UPDATE SET change_pending=true,revision=s.revision+1;
             """;
 
@@ -145,6 +160,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         var command = new NpgsqlCommand(FlushSql + NotifySql, tx.Connection, tx);
         command.Parameters.AddWithValue("hint", hint);
         command.Parameters.AddWithValue("accounts", accounts.Keys.ToArray());
+        command.Parameters.AddWithValue("plannedAccounts", changes.PlannedAccounts.ToArray());
         command.Parameters.AddWithValue("actors", changes.Actors.ToArray());
         command.Parameters.AddWithValue("audiences", accounts.Values.ToArray());
         command.Parameters.AddWithValue("privateAccounts", changes.PrivateOrders.Select(item => item.Account).ToArray());
@@ -160,6 +176,7 @@ internal sealed class BillingChangeVersions : DbTransactionInterceptor
         public HashSet<Guid> Actors { get; } = [];
         public HashSet<(Guid Account, Guid Actor)> PrivateOrders { get; } = [];
         public Dictionary<Guid, int> Accounts { get; } = [];
+        public HashSet<Guid> PlannedAccounts { get; } = [];
         public bool Catalogue { get; set; }
     }
 }

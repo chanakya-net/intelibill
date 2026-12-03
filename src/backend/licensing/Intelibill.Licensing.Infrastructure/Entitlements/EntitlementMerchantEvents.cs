@@ -223,7 +223,7 @@ public sealed class EntitlementMerchantEvents
                 lease_token = NULL, lease_expires_at = NULL, last_failure = NULL
             WHERE event_id = {ack.EventId} AND account_id = {ack.AccountId}
             """, ct) == 1;
-        if (updated) await BillingChangeVersions.AccountAsync(db, ack.AccountId, ct);
+        if (updated) await BillingChangeVersions.AccountWithoutPlanningAsync(db, ack.AccountId, ct);
         return updated;
     }
 

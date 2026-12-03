@@ -69,5 +69,5 @@ public sealed class JwtOptions
     /// newer one — the bound on how long tokens keep being signed with the old
     /// version after Key Vault rotates.
     /// </summary>
-    public TimeSpan SigningKeyRefreshInterval { get; init; } = TimeSpan.FromMinutes(10);
+    public TimeSpan SigningKeyRefreshInterval { get; init; } = TimeSpan.FromMinutes(60);
 }
