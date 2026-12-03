@@ -30,7 +30,13 @@ public sealed partial class MfaEnrollmentTests(LicensingPostgreSqlFixture databa
         await AssertStatusAsync(browser, Invitations, HttpStatusCode.Unauthorized);
         var csrf = await ReadMfaCsrfAsync(browser);
         using var context = await StartAsync(browser, csrf);
-        Assert.True(context.RootElement.GetProperty("setupSecret").GetString() is { Length: 32 });
+        var setupSecret = context.RootElement.GetProperty("setupSecret").GetString();
+        var otpauthUri = context.RootElement.GetProperty("otpauthUri").GetString();
+        Assert.True(setupSecret is { Length: 32 });
+        Assert.Equal(
+            $"otpauth://totp/InteliBill%20Provider%20Console:{Uri.EscapeDataString(Email)}"
+            + $"?secret={setupSecret}&issuer=InteliBill%20Provider%20Console&algorithm=SHA1&digits=6&period=30",
+            otpauthUri);
     }
 
     private static Dictionary<string, string?> MfaSettings() => new()

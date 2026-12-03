@@ -18,9 +18,10 @@ public interface IAdminMfaVerifier
         Guid provedAdminId, string? recoveryCode, CancellationToken cancellationToken);
 }
 
-public sealed class AdminMfaSetup(string setupSecret)
+public sealed class AdminMfaSetup(string setupSecret, string otpauthUri)
 {
     public string SetupSecret { get; } = setupSecret;
+    public string OtpauthUri { get; } = otpauthUri;
 }
 
 public sealed class AdminMfaCompletion(IReadOnlyList<string> recoveryCodes)

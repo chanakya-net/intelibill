@@ -6,7 +6,7 @@
     <aside class="shell-sidebar" [class.is-collapsed]="sidebarCollapsed()">
       <div class="shell-sidebar-brand">
         <a routerLink="/dashboard" class="shell-brand-main">
-          <span class="shell-logo" aria-hidden="true">IB</span>
+          <img class="shell-logo" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
           @if (!sidebarCollapsed()) {
             <div class="shell-sidebar-titles">
               <span class="shell-title">{{ 'shell.appName' | transloco }}</span>

@@ -32,6 +32,10 @@
             "assets": [
               {
                 "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": "**/*",
                 "input": "node_modules/@intelibill/ui/fonts",
                 "output": "fonts"
               },

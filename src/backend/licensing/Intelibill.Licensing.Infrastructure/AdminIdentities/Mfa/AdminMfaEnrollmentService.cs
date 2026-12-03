@@ -13,23 +13,25 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
     internal static readonly Error KeyUnavailable = Error.Failure("Mfa.KeyUnavailable", "Authenticator verification is temporarily unavailable.");
 
     public Task<ErrorOr<AdminMfaSetup>> StartAsync(Guid adminId, string credentialDigest, CancellationToken cancellationToken) =>
-        WithPendingAsync<AdminMfaSetup>(adminId, credentialDigest, async (_, _) =>
+        WithPendingAsync<AdminMfaSetup>(adminId, credentialDigest, async (admin, _) =>
         {
             var totp = await store.ReadTotpAsync(adminId, cancellationToken);
-            return totp is null || totp.RetiredAt is not null ? CreateSetup(adminId, totp) : ReadSetup(totp);
+            return totp is null || totp.RetiredAt is not null
+                ? CreateSetup(admin, totp)
+                : ReadSetup(admin, totp);
         }, cancellationToken);
 
     /// <summary>Creates a new secret, replacing one a recovery retired; the retired secret is never shown again.</summary>
-    private ErrorOr<AdminMfaSetup> CreateSetup(Guid adminId, AdminTotp? retired)
+    private ErrorOr<AdminMfaSetup> CreateSetup(AdminIdentity admin, AdminTotp? retired)
     {
         if (keys.ActiveKeyId is not { Length: > 0 } keyId) return KeyUnavailable;
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         RandomNumberGenerator.Fill(secret);
         try
         {
-            if (retired is null) store.Add(keys.Encrypt(adminId, keyId, secret));
-            else retired.Replace(keyId, keys.EncryptSecret(adminId, keyId, secret));
-            return new AdminMfaSetup(AdminTotpAlgorithm.EncodeSecret(secret));
+            if (retired is null) store.Add(keys.Encrypt(admin.Id, keyId, secret));
+            else retired.Replace(keyId, keys.EncryptSecret(admin.Id, keyId, secret));
+            return BuildSetup(admin.Email, secret);
         }
         finally
         {
@@ -37,18 +39,24 @@ internal sealed class AdminMfaEnrollmentService(AdminMfaStore store, IBootstrapS
         }
     }
 
-    private ErrorOr<AdminMfaSetup> ReadSetup(AdminTotp totp)
+    private ErrorOr<AdminMfaSetup> ReadSetup(AdminIdentity admin, AdminTotp totp)
     {
         Span<byte> secret = stackalloc byte[AdminTotpAlgorithm.SecretBytes];
         try
         {
             if (!keys.TryDecrypt(totp, secret)) return KeyUnavailable;
-            return new AdminMfaSetup(AdminTotpAlgorithm.EncodeSecret(secret));
+            return BuildSetup(admin.Email, secret);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(secret);
         }
+    }
+
+    private static AdminMfaSetup BuildSetup(string accountEmail, ReadOnlySpan<byte> secret)
+    {
+        var encoded = AdminTotpAlgorithm.EncodeSecret(secret);
+        return new AdminMfaSetup(encoded, AdminTotpAlgorithm.BuildOtpauthUri(accountEmail, encoded));
     }
 
     private Task<ErrorOr<T>> WithPendingAsync<T>(Guid adminId, string digest,

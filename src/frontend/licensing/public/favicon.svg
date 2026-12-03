@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ib-adm-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ea580c" />
+      <stop offset="100%" stop-color="#9a3412" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#ib-adm-bg)" />
+  <g transform="translate(-3.5 -2.5) scale(0.92)">
+    <path
+      d="M18 14C18 12.343 19.343 11 21 11H43C44.657 11 46 12.343 46 14V51.5L41 48L36.5 51.5L32 48L27.5 51.5L23 48L18 51.5V14Z"
+      fill="#ffffff"
+    />
+    <rect x="23" y="20" width="12" height="3.6" rx="1.8" fill="#c2410c" />
+    <rect x="23" y="27.5" width="18" height="3.2" rx="1.6" fill="#cbd5e1" />
+    <rect x="23" y="34.5" width="14" height="3.2" rx="1.6" fill="#cbd5e1" />
+    <path
+      d="M40 18.5L41.1 21.4L44 22.5L41.1 23.6L40 26.5L38.9 23.6L36 22.5L38.9 21.4L40 18.5Z"
+      fill="#f59e0b"
+    />
+  </g>
+  <g transform="translate(46 46)">
+    <circle r="15.2" fill="#ffffff" />
+    <circle r="13.2" fill="#18181b" />
+    <path
+      d="M9.49 -1.43L9.49 1.43L6.71 1.61L5.88 3.61L7.72 5.70L5.70 7.72L3.61 5.88L1.61 6.71L1.43 9.49L-1.43 9.49L-1.61 6.71L-3.61 5.88L-5.70 7.72L-7.72 5.70L-5.88 3.61L-6.71 1.61L-9.49 1.43L-9.49 -1.43L-6.71 -1.61L-5.88 -3.61L-7.72 -5.70L-5.70 -7.72L-3.61 -5.88L-1.61 -6.71L-1.43 -9.49L1.43 -9.49L1.61 -6.71L3.61 -5.88L5.70 -7.72L7.72 -5.70L5.88 -3.61L6.71 -1.61Z"
+      fill="#f59e0b"
+    />
+    <circle r="3.4" fill="#18181b" />
+  </g>
+</svg>

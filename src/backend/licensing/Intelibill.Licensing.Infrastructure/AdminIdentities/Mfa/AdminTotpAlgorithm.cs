@@ -7,7 +7,15 @@ namespace Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
 internal static class AdminTotpAlgorithm
 {
     internal const int SecretBytes = 20;
+    internal const string Issuer = "InteliBill Provider Console";
     private const string Base32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+    internal static string BuildOtpauthUri(string accountEmail, string encodedSecret)
+    {
+        var issuer = Uri.EscapeDataString(Issuer);
+        var account = Uri.EscapeDataString(accountEmail.ToLowerInvariant());
+        return $"otpauth://totp/{issuer}:{account}?secret={encodedSecret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30";
+    }
 
     internal static string EncodeSecret(ReadOnlySpan<byte> secret)
     {

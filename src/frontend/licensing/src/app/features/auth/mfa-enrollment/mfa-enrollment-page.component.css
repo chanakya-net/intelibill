@@ -1,0 +1,65 @@
+.adm-qr-block {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  padding: 1.1rem 1rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface-2);
+}
+
+.adm-qr-plate {
+  display: grid;
+  place-items: center;
+  padding: 0.65rem;
+  border-radius: var(--ib-radius-md);
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  box-shadow: var(--ib-shadow-xs);
+}
+
+.adm-qr-svg {
+  display: block;
+  width: min(12.5rem, 100%);
+  height: auto;
+  aspect-ratio: 1 / 1;
+}
+
+.adm-qr-meta {
+  display: grid;
+  gap: 0.1rem;
+  text-align: center;
+}
+
+.adm-qr-meta__issuer {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.adm-qr-meta__account {
+  font-size: 0.78rem;
+  color: var(--ib-muted);
+  overflow-wrap: anywhere;
+}
+
+.adm-manual-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.adm-code-box--chunked {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem 0.65rem;
+  text-align: center;
+  word-break: normal;
+}
+
+.adm-code-chunk {
+  letter-spacing: 0.08em;
+}

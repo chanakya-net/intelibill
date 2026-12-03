@@ -38,18 +38,11 @@
 }
 
 .adm-brand__mark {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
+  display: block;
+  width: 2.15rem;
+  height: 2.15rem;
   flex: 0 0 auto;
   border-radius: var(--ib-radius-md);
-  background: var(--ib-primary);
-  color: var(--ib-primary-fg);
-  font-family: var(--ib-font-display);
-  font-size: 0.85rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
 }
 
 .adm-brand__text {
