@@ -16,7 +16,7 @@ run-name: "${{ github.workflow }} · ${{ inputs.action }} · ${{ github.event.pu
           - apply-dev-infrastructure
           - deploy-dev-apps
       images_run_id:
-        description: Run ID of a successful Build run on main for this commit (deploy-dev-apps only)
+        description: Successful Build run ID from main (a different commit requires confirmation in the Dev deployment review)
         required: false
         type: string
       merchant_api:
@@ -76,13 +76,9 @@ jobs:
     permissions:
       actions: read
       contents: read
-    env:
-      # Pin the approved older build only for the initial dispatch while the one-time switch is enabled.
-      DEV_RELEASE_COMMIT: >-
-        ${{ inputs.images_run_id == '47001853255' && github.run_attempt == '1' &&
-        vars.DEV_RELEASE_47001853255 == 'enabled' && 'ca2e632d8c10d1ee75236768472d3b16610173a4' || github.sha }}
     outputs:
       images: ${{ steps.images.outputs.images }}
+      review_name: ${{ steps.review.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,6 +124,7 @@ jobs:
           fi
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$IMAGES_RUN_ID" >publish-run.json
           attempt="$(bash .github/scripts/dev-release-manifest.sh verify-run publish-run.json)"
+          printf 'commit=%s\n' "$(jq -er '.head_sha' publish-run.json)" >>"$GITHUB_OUTPUT"
           printf 'artifact=dev-release-%s\nattempt=%s\n' "$attempt" "$attempt" >>"$GITHUB_OUTPUT"
 
       - name: Download the verified run's manifest
@@ -142,6 +139,7 @@ jobs:
         env:
           RELEASE_APPS: ${{ steps.apps.outputs.apps }}
           PUBLISH_ATTEMPT: ${{ steps.publish.outputs.attempt }}
+          PUBLISH_COMMIT: ${{ steps.publish.outputs.commit }}
         run: |
           set -euo pipefail
           read -r -a apps <<<"$RELEASE_APPS"
@@ -158,6 +156,16 @@ jobs:
             jq -r '.[] | "- `" + . + "`"' <<<"$images"
           } >>"$GITHUB_STEP_SUMMARY"
 
+      - name: Request confirmation for the different build commit
+        id: review
+        if: steps.publish.outputs.commit != github.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_COMMIT: ${{ steps.publish.outputs.commit }}
+          IMAGES_RUN_ID: ${{ inputs.images_run_id }}
+          RELEASE_APPS: ${{ steps.apps.outputs.apps }}
+        run: bash .github/scripts/review-dev-build-commit.sh
+
   infra:
     name: Review Dev infrastructure
     needs: contracts
@@ -171,7 +179,7 @@ jobs:
     uses: ./.github/workflows/infra-apply.yml
 
   dev:
-    name: Deploy apps to Dev
+    name: ${{ needs.prepare_dev.outputs.review_name || 'Deploy apps to Dev' }}
     needs: prepare_dev
     if: >-
       !cancelled() &&

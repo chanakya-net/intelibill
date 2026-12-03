@@ -81,7 +81,7 @@ public sealed partial class CoverageTransferConsentTests
     {
         var north = s.North.Client;
         // Duplicate delivery of the same event records nothing new.
-        await RequeueAsync(s, "true");
+        await RequeueAsync(s, id, "true");
         await s.F.Checkout.Delivery.DrainAsync(false);
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_consents"));
 
@@ -92,15 +92,15 @@ public sealed partial class CoverageTransferConsentTests
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
         using var late = await DecideAsync(north, path, "revoke", await north.GetFromJsonAsync<JsonElement>(path));
         Assert.Equal(HttpStatusCode.OK, late.StatusCode);
-        await HoldAsync(s, "e.kind='Revoked'");
+        await HoldAsync(s, id, "e.kind='Revoked'");
         await s.F.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("Accepted", Status(await ReadAsync(s.Source.Payer.Client, s.Source.Account, id), "ShopOwner"));
-        await RequeueAsync(s, "e.kind='Revoked'");
+        await RequeueAsync(s, id, "e.kind='Revoked'");
         await s.F.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("Revoked", Status(await ReadAsync(s.Source.Payer.Client, s.Source.Account, id), "ShopOwner"));
 
         // The already-delivered generation-two acceptance arriving again cannot reactivate the revoked consent.
-        await RequeueAsync(s, "e.kind='Accepted'");
+        await RequeueAsync(s, id, "e.kind='Accepted'");
         await s.F.Checkout.Delivery.DrainAsync(false);
         Assert.Equal("Revoked", Status(await ReadAsync(s.Source.Payer.Client, s.Source.Account, id), "ShopOwner"));
         Assert.Equal(4L, await s.F.CountAsync("coverage_transfer_consents", "purpose='ShopOwner'"));
@@ -111,20 +111,20 @@ public sealed partial class CoverageTransferConsentTests
     private static async Task<long> MerchantCountAsync(Scenario s, string table, string where) =>
         (long)(await s.F.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM public.{table} WHERE {where}"))!;
 
-    private static string OutboxFilter(string consent) => $"""
+    private static string OutboxFilter(Guid id, string consent) => $"""
         FROM public.coverage_transfer_consent_events e
-        WHERE e.id = o.event_id AND ({consent})
+        WHERE e.id = o.event_id AND e.transfer_id = '{id}' AND ({consent})
         """;
 
-    private static Task RequeueAsync(Scenario s, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
+    private static Task RequeueAsync(Scenario s, Guid id, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
         s.F.Hosts.MerchantDb, $"""
             UPDATE public.entitlement_outbox o SET status = 'Pending', attempts = 0, next_attempt_at = '{RequestedAt:O}'::timestamptz
-            {OutboxFilter(consent)}
+            {OutboxFilter(id, consent)}
             """);
 
-    private static Task HoldAsync(Scenario s, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
+    private static Task HoldAsync(Scenario s, Guid id, string consent) => LicensingPostgreSqlFixture.ExecuteAsync(
         s.F.Hosts.MerchantDb, $"""
             UPDATE public.entitlement_outbox o SET next_attempt_at = '{RequestedAt.AddDays(30):O}'::timestamptz
-            {OutboxFilter(consent)} AND o.status = 'Pending'
+            {OutboxFilter(id, consent)} AND o.status = 'Pending'
             """);
 }

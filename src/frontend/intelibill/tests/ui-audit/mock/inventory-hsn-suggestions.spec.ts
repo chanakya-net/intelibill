@@ -15,14 +15,14 @@ test.describe('inventory-hsn-suggestions', () => {
     const dialog = await openAddDialogWithSuggestions(page, RICE_SUGGESTIONS);
     const popup = await lookUp(page, 'Basmati rice');
 
-    await expect(popup).toBeFocused();
+    await expect(page.locator('#add-product-hsn')).toBeFocused();
     await expect(popup.getByRole('option')).toHaveText([
       '10063020 · GST 5%',
       '10063020 · GST 0%',
       '10063090 · GST 0.25%',
     ]);
     const firstOptionId = await popup.getByRole('option').first().getAttribute('id');
-    await expect(popup).toHaveAttribute('aria-activedescendant', firstOptionId!);
+    await expect(page.locator('#add-product-hsn')).toHaveAttribute('aria-activedescendant', firstOptionId!);
     await expect(popup.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#add-product-hsn')).toHaveValue('');
     await expectPopupUnderField(page, popup);
@@ -54,6 +54,14 @@ test.describe('inventory-hsn-suggestions', () => {
     await expect(page.locator('#add-product-hsn')).toHaveValue('1006');
     await expect(page.locator('#add-product-tax')).toHaveValue('0');
     await expect(dialog.locator(':focus')).toHaveCount(1);
+  });
+
+  test('tabs out of HSN to tax while suggestions are open', async ({ page }) => {
+    await openAddDialogWithSuggestions(page, RICE_SUGGESTIONS);
+    const popup = await lookUp(page, 'Basmati rice');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#add-product-tax')).toBeFocused();
+    await expect(popup).toHaveCount(0);
   });
 
   test('selects a pair on click and fills a single result without a popup', async ({ page }) => {
@@ -131,11 +139,16 @@ async function openAddDialogWithSuggestions(
   return dialog;
 }
 
-/** Types a product name and leaves the field, which starts the lookup; resolves once the popup is open. */
+/** Tab through the product form after the name lookup returns. */
 async function lookUp(page: Page, productName: string): Promise<Locator> {
+  const response = page.waitForResponse(HSN_LOOKUP_URL);
   await page.locator('#add-product-name').fill(productName);
   await page.keyboard.press('Tab');
+  await response;
   const popup = suggestionPopup(page);
+  await expect(page.locator('app-inventory-barcode-field input')).toBeFocused();
+  await expect(popup).toHaveCount(0);
+  await page.locator('#add-product-scale').press('Tab');
   await expect(popup).toBeVisible();
   return popup;
 }

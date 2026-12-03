@@ -95,26 +95,11 @@
           </select>
         </div>
 
-        @for (group of navGroups(); track group.id) {
-          <section class="mobile-nav-drawer__group">
-            <h3 class="ib-section-label">{{ group.label }}</h3>
-            @for (item of group.items; track item.id) {
-              <a
-                class="mobile-nav-drawer__link"
-                [routerLink]="item.route"
-                routerLinkActive="is-active"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                (click)="onDrawerVisibleChange(false)"
-              >
-                <svg [lucideIcon]="item.icon" [size]="18" />
-                <span>{{ item.label }}</span>
-                @if (item.badgeDot) {
-                  <span class="mobile-nav-drawer__dot" aria-hidden="true"></span>
-                }
-              </a>
-            }
-          </section>
-        }
+        <app-sidebar-nav
+          idPrefix="ib-mobile-nav"
+          [navGroups]="navGroups()"
+          (linkActivated)="onDrawerVisibleChange(false)"
+        />
 
         @if (profileActions().length > 0) {
           <section class="mobile-nav-drawer__group">

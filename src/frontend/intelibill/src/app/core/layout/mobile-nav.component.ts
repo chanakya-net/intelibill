@@ -39,6 +39,7 @@ import {
   SUPPORTED_LANGUAGES,
   type SupportedLanguage,
 } from '../i18n/language.constants';
+import { SidebarNavComponent } from './sidebar-nav.component';
 import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
 
 @Component({
@@ -51,6 +52,7 @@ import type { ShellNavGroup, ShellProfileAction } from './shell-menu.service';
     BrnSheetOverlay,
     BrnSheetTitle,
     IbThemeToggleComponent,
+    SidebarNavComponent,
     LucideDynamicIcon,
     LucideEllipsis,
     LucideLayoutDashboard,

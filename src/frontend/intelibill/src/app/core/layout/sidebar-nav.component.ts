@@ -1,15 +1,19 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { IbKbdComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideChevronDown, LucideDynamicIcon } from '@lucide/angular';
+import { LucideChevronDown, LucideDynamicIcon, LucidePackage, LucideStore, LucideWallet, type LucideIconData } from '@lucide/angular';
 import { BrnCollapsible, BrnCollapsibleContent, BrnCollapsibleTrigger } from '@spartan-ng/brain/collapsible';
 import { filter } from 'rxjs';
 
 import type { ShellNavGroup } from './shell-menu.service';
 
-const COLLAPSIBLE_GROUP_IDS = new Set(['stock-supply', 'money-accounts', 'store']);
+const GROUP_ICONS = new Map<string, LucideIconData>([
+  ['stock-supply', LucidePackage.icon],
+  ['money-accounts', LucideWallet.icon],
+  ['store', LucideStore.icon],
+]);
 const OPEN_GROUPS_STORAGE_KEY = 'intelibill.sidebar.openGroups.v1';
 
 @Component({
@@ -21,6 +25,7 @@ const OPEN_GROUPS_STORAGE_KEY = 'intelibill.sidebar.openGroups.v1';
     BrnCollapsibleTrigger,
     RouterLink,
     RouterLinkActive,
+    IbButtonDirective,
     IbKbdComponent,
     LucideChevronDown,
     LucideDynamicIcon,
@@ -36,6 +41,9 @@ export class SidebarNavComponent {
 
   readonly navGroups = input<readonly ShellNavGroup[]>([]);
   readonly collapsed = input(false);
+  readonly idPrefix = input('ib-nav');
+  readonly linkActivated = output<void>();
+  readonly groupIcons = GROUP_ICONS;
 
   private readonly openGroups = signal<ReadonlySet<string>>(this.readSavedGroups());
   private readonly activeUrl = signal(this.router.url);
@@ -55,30 +63,26 @@ export class SidebarNavComponent {
       const groups = this.navGroups();
       const matchingGroup = groups.find(
         (group) =>
-          COLLAPSIBLE_GROUP_IDS.has(group.id) &&
+          GROUP_ICONS.has(group.id) &&
           group.items.some((item) =>
             item.exact ? url === item.route : url === item.route || url.startsWith(`${item.route}/`),
           ),
       );
-      if (matchingGroup && !this.openGroups().has(matchingGroup.id)) {
+      if (matchingGroup && !untracked(this.openGroups).has(matchingGroup.id)) {
         this.openGroups.update((current) => new Set([...current, matchingGroup.id]));
       }
     });
   }
 
-  isCollapsible(groupId: string): boolean {
-    return COLLAPSIBLE_GROUP_IDS.has(groupId);
-  }
-
   isGroupExpanded(groupId: string): boolean {
-    if (!COLLAPSIBLE_GROUP_IDS.has(groupId) || this.collapsed()) {
+    if (!GROUP_ICONS.has(groupId) || this.collapsed()) {
       return true;
     }
     return this.openGroups().has(groupId);
   }
 
   setGroupExpanded(groupId: string, expanded: boolean): void {
-    if (!COLLAPSIBLE_GROUP_IDS.has(groupId) || this.collapsed()) {
+    if (!GROUP_ICONS.has(groupId) || this.collapsed()) {
       return;
     }
     const current = this.openGroups();
@@ -107,7 +111,7 @@ export class SidebarNavComponent {
       }
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return new Set(parsed.filter((id): id is string => typeof id === 'string' && COLLAPSIBLE_GROUP_IDS.has(id)));
+        return new Set(parsed.filter((id): id is string => typeof id === 'string' && GROUP_ICONS.has(id)));
       }
     } catch {
       // Ignore storage access errors in restricted browsers.

@@ -125,10 +125,20 @@
             type="text"
             class="ib-input"
             formControlName="hsnCode"
+            role="combobox"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="hsnPopup.isOpen()"
+            [attr.aria-controls]="hsnPopup.isOpen() ? hsnPopup.listId : null"
+            [attr.aria-activedescendant]="hsnPopup.isOpen() ? hsnPopup.optionId(hsnPopup.activeIndex()) : null"
+            (focus)="hsnFocused.set(true)"
+            (blur)="hsnFocused.set(false)"
+            (keydown)="hsnPopup.onKeydown($event)"
           />
           <app-hsn-suggestion-popup
+            #hsnPopup
+            focusTarget="anchor"
             [anchor]="hsnInput"
-            [suggestions]="hsnLookup.choices()"
+            [suggestions]="hsnFocused() ? hsnLookup.choices() : []"
             (selected)="onHsnSuggestionPicked($event)"
           />
         </div>
