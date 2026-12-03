@@ -5,12 +5,6 @@ mock_provider "azapi" {
 }
 
 mock_provider "azurerm" {
-  mock_resource "azurerm_automation_account" {
-    defaults = {
-      id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Automation/automationAccounts/intelibill-dev-postgres"
-    }
-  }
-
   mock_resource "azurerm_postgresql_flexible_server" {
     defaults = {
       id   = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.DBforPostgreSQL/flexibleServers/intellibill-close-ring1-pg-hyd"
@@ -63,43 +57,6 @@ override_data {
   target = data.azurerm_role_definition.container_app_deployer
   values = {
     id = "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000004"
-  }
-}
-
-override_data {
-  target = data.azurerm_role_definition.postgres_scheduler
-  values = {
-    id = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-0000-0000-000000000010"
-  }
-}
-
-run "schedules_only_dev_postgres_compute" {
-  command = plan
-
-  variables {
-    subscription_id = "00000000-0000-0000-0000-000000000001"
-  }
-
-  assert {
-    condition = alltrue([
-      for action, utc_time in { stop = "20:00", start = "04:30" } :
-      azurerm_automation_schedule.postgres[action].frequency == "Day" &&
-      azurerm_automation_schedule.postgres[action].interval == 1 &&
-      azurerm_automation_schedule.postgres[action].timezone == "Etc/UTC" &&
-      formatdate("hh:mm", azurerm_automation_schedule.postgres[action].start_time) == utc_time &&
-      azurerm_automation_job_schedule.postgres[action].parameters.action == action &&
-      azurerm_automation_job_schedule.postgres[action].parameters.serverresourceid == module.database.server_id
-    ])
-    error_message = "Dev PostgreSQL must stop daily at 01:30 IST and start daily at 10:00 IST."
-  }
-
-  assert {
-    condition = (
-      azurerm_automation_account.postgres.location == "centralindia" &&
-      !azurerm_automation_account.postgres.local_authentication_enabled &&
-      azurerm_role_assignment.postgres_scheduler.scope == module.database.server_id
-    )
-    error_message = "The scheduler must use Entra authentication and RBAC scoped to the Dev database server."
   }
 }
 
@@ -312,9 +269,19 @@ run "dev_replaces_signed_polling_between_the_apis" {
   assert {
     condition = (
       azurerm_container_app.licensing["api"].template[0].min_replicas == 1 &&
-      azurerm_container_app.licensing["web"].template[0].min_replicas == 0
+      azurerm_container_app.licensing["web"].template[0].min_replicas == 1
     )
-    error_message = "The Licensing API runs deadline timers with no inbound request, so it must keep one replica."
+    error_message = "The Licensing API runs deadline timers with no inbound request, and Dev keeps the Console warm, so both keep one replica."
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app.licensing["api"].template[0].container[0].cpu == 0.5 &&
+      azurerm_container_app.licensing["api"].template[0].container[0].memory == "1Gi" &&
+      azurerm_container_app.licensing["web"].template[0].container[0].cpu == 0.25 &&
+      azurerm_container_app.licensing["web"].template[0].container[0].memory == "0.5Gi"
+    )
+    error_message = "The Licensing API must use 0.5 vCPU / 1 GiB while the Console remains at the consumption floor."
   }
 
   assert {
@@ -424,7 +391,6 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
         app.container_app_environment_id == module.environment_infrastructure.environment_id &&
         !app.ingress[0].allow_insecure_connections &&
         app.template[0].max_replicas == 1 &&
-        app.template[0].cooldown_period_in_seconds == 3600 &&
         app.template[0].container[0].image == var.bootstrap_image
       ]) &&
       !azurerm_container_app.licensing["api"].ingress[0].external_enabled &&
@@ -901,6 +867,7 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       azurerm_container_app.hsn_finder.name == "intelibill-dev-hsn-finder" &&
       !azurerm_container_app.hsn_finder.ingress[0].external_enabled &&
       azurerm_container_app.hsn_finder.ingress[0].target_port == 8080 &&
+      azurerm_container_app.hsn_finder.template[0].min_replicas == 1 &&
       azurerm_container_app.hsn_finder.template[0].max_replicas == 1 &&
       azurerm_container_app.hsn_finder.template[0].container[0].name == "hsn-finder" &&
       azurerm_container_app.hsn_finder.template[0].container[0].cpu == 0.25 &&
@@ -908,7 +875,7 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       azurerm_container_app.hsn_finder.template[0].container[0].image == var.bootstrap_image &&
       azurerm_container_app.hsn_finder.identity[0].identity_ids == toset([azurerm_user_assigned_identity.hsn_finder.id])
     )
-    error_message = "The HSN finder must be one internal 0.25 vCPU / 0.5 GiB replica on its own identity."
+    error_message = "The HSN finder must be one always-on internal 0.25 vCPU / 0.5 GiB replica on its own identity."
   }
 
   assert {

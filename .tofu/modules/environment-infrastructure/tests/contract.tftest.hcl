@@ -151,29 +151,29 @@ run "dev_contract" {
   assert {
     condition = (
       azurerm_container_app.api.workload_profile_name == "Consumption" &&
-      azurerm_container_app.api.template[0].container[0].cpu == 1 &&
-      azurerm_container_app.api.template[0].container[0].memory == "2Gi" &&
+      azurerm_container_app.api.template[0].container[0].cpu == 0.75 &&
+      azurerm_container_app.api.template[0].container[0].memory == "1.5Gi" &&
       azurerm_container_app.web.workload_profile_name == "Consumption" &&
       azurerm_container_app.web.template[0].container[0].cpu == 0.25 &&
       azurerm_container_app.web.template[0].container[0].memory == "0.5Gi"
     )
-    error_message = "Dev API must use 1 vCPU / 2 GiB while the web remains at the consumption floor."
+    error_message = "Dev API must use 0.75 vCPU / 1.5 GiB while the web remains at the consumption floor."
   }
 
   assert {
     condition = (
-      azurerm_container_app.api.template[0].min_replicas == 0 &&
+      azurerm_container_app.api.template[0].min_replicas == 1 &&
       azurerm_container_app.api.template[0].max_replicas == 1 &&
-      azurerm_container_app.api.template[0].cooldown_period_in_seconds == 3600 &&
+      azurerm_container_app.api.template[0].cooldown_period_in_seconds == null &&
       azurerm_container_app.api.template[0].http_scale_rule[0].name == "http-concurrency" &&
       azurerm_container_app.api.template[0].http_scale_rule[0].concurrent_requests == "50" &&
-      azurerm_container_app.web.template[0].min_replicas == 0 &&
+      azurerm_container_app.web.template[0].min_replicas == 1 &&
       azurerm_container_app.web.template[0].max_replicas == 1 &&
-      azurerm_container_app.web.template[0].cooldown_period_in_seconds == 3600 &&
+      azurerm_container_app.web.template[0].cooldown_period_in_seconds == null &&
       azurerm_container_app.web.template[0].http_scale_rule[0].name == "http-concurrency" &&
       azurerm_container_app.web.template[0].http_scale_rule[0].concurrent_requests == "50"
     )
-    error_message = "Both dev apps must scale from zero to one on HTTP concurrency 50 and wait 3,600 seconds before returning to zero."
+    error_message = "Both dev apps must keep exactly one replica and never scale to zero."
   }
 
   assert {
@@ -379,12 +379,14 @@ run "prod_sizing_contract" {
       azurerm_container_app.api.template[0].container[0].memory == "1.5Gi" &&
       azurerm_container_app.web.template[0].container[0].cpu == 0.5 &&
       azurerm_container_app.web.template[0].container[0].memory == "1Gi" &&
+      azurerm_container_app.api.template[0].min_replicas == 1 &&
       azurerm_container_app.api.template[0].max_replicas == 1 &&
       azurerm_container_app.api.template[0].cooldown_period_in_seconds == null &&
+      azurerm_container_app.web.template[0].min_replicas == 1 &&
       azurerm_container_app.web.template[0].max_replicas == 1 &&
       azurerm_container_app.web.template[0].cooldown_period_in_seconds == null
     )
-    error_message = "Prod must use its names and approved sizing without raising either replica cap or overriding the default cooldown."
+    error_message = "Prod must use its names and approved sizing with exactly one replica and the default cooldown."
   }
 }
 

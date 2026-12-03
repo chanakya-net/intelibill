@@ -7,7 +7,6 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 export PATH="$work:$PATH"
 export MOCK_LIVE_SETTINGS="$work/observed.json"
-export MOCK_STOP_ENABLED=false
 export MOCK_EXISTING_APPS='[]'
 
 cat >"$work/az" <<'MOCK'
@@ -16,7 +15,6 @@ set -euo pipefail
 case "$1 $2" in
   'containerapp show') cat "$MOCK_LIVE_SETTINGS" ;;
   'containerapp list') printf '%s\n' "$MOCK_EXISTING_APPS" ;;
-  'rest --method') printf '%s\n' "$MOCK_STOP_ENABLED" ;;
   *) exit 1 ;;
 esac
 MOCK
@@ -91,7 +89,4 @@ jq '.env = [{name: "Identity__OutboxKey", secretRef: "identity-outbox-key"}] |
   .secrets[0].name = "identity-outbox-key"' "$MOCK_LIVE_SETTINGS" >"$work/live-outbox.json"
 jq '.[0].change.before.name = "intelibill-dev-api"' "$work/preserved.json" >"$work/missing-outbox.json"
 MOCK_LIVE_SETTINGS="$work/live-outbox.json" expect_refused "$work/missing-outbox.json" 'would change live mail settings'
-printf '%s\n' '[{"type":"azurerm_automation_schedule","change":{"before":{"name":"postgres-stop-2000-utc","id":"/schedule"}}}]' >"$work/schedule.json"
-expect_refused "$work/schedule.json" 'would change the paused Dev PostgreSQL stop schedule'
-MOCK_STOP_ENABLED=true bash "$guard" "$work/schedule.json" intelibill-dev
 printf '%s\n' 'Dev live settings guard passed.'

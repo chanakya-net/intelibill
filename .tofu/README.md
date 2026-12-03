@@ -11,7 +11,7 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
 | Path | Purpose |
 |---|---|
 | `bootstrap/` | Resource group, state account, state containers, GitHub identities and custom roles |
-| `envs/dev/` | PostgreSQL, its start/stop schedule, Key Vault, workload identities, Container Apps and migration job |
+| `envs/dev/` | PostgreSQL, Key Vault, workload identities, Container Apps and migration job |
 | `modules/` | Reusable infrastructure components |
 | `scripts/` | Dev outbound address discovery and PostgreSQL firewall plan verification |
 
@@ -19,9 +19,8 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
 
 1. Select the new Azure subscription explicitly and confirm the resource group,
    region, and available resource names. Register the providers used by the
-   configuration before applying, including `Microsoft.Automation` for scheduled
-   PostgreSQL. Check the Container Apps quota in Central India. Both roots disable
-   automatic provider registration.
+   configuration before applying. Check the Container Apps quota in Central
+   India. Both roots disable automatic provider registration.
 2. Copy the bootstrap root without `backend.tf` to a private working directory.
    Use `terraform.tfvars.example` to set the subscription, resource group,
    region, and state account. Preserve the current bootstrap state if it already
@@ -48,11 +47,9 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
    and review a plan targeting `module.database` with an empty firewall
    allowlist. Apply the saved plan. The Dev PostgreSQL server is named
    `intellibill-close-ring1-pg-hyd` and uses PostgreSQL 17 on B2s, a 32 GiB
-   P4 disk, and seven days of backup retention. After PostgreSQL, review the
-   Azure Automation schedule. On an existing environment, apply the
-   `azurerm_role_definition.postgres_scheduler` bootstrap change before
-   planning the Dev schedule. Provision the Merchant workload identities and
-   Key Vault, then create the placeholder Container Apps workloads.
+   P4 disk, and seven days of backup retention. The server runs continuously.
+   Provision the Merchant workload identities and Key Vault, then create the
+   placeholder Container Apps workloads.
 6. Pull the outbound IPs for the Merchant API, web and migration job and the
    Licensing API and migration job. Feed the combined set into the Dev plan
    and verify the saved plan before applying it. One apply manages the exact
@@ -168,16 +165,16 @@ images. See the
 
 ### Dev operations
 
-Dev web and API start on demand and scale to zero after a 60-minute idle
-cooldown. The Licensing API keeps one replica so its deadline timers run
-without inbound traffic. Use Azure Monitor resource metrics and the Container Apps live log
-stream for Dev troubleshooting.
+Every Dev app keeps exactly one replica and never scales to zero: the Merchant
+API and web app, the Licensing API and Provider Console, and the HSN finder.
+The Licensing API also needs its replica so its deadline timers run without
+inbound traffic. The Merchant API runs on 0.75 vCPU / 1.5 GiB, the Licensing
+API on 0.5 vCPU / 1 GiB and the other apps on 0.25 vCPU / 0.5 GiB. Use Azure
+Monitor resource metrics and the Container Apps live log stream for Dev
+troubleshooting.
 
-- **Dev PostgreSQL** starts daily at 10:00 AM IST and stops daily at 1:30 AM IST
-  through Azure Automation. DB-dependent requests need a ready server, including
-  during morning startup. Check **Jobs** in the `intelibill-dev-postgres`
-  Automation account and the PostgreSQL server's state in Azure. The runbook
-  also accepts `status` to check the server through its managed identity.
+- **Dev PostgreSQL** runs continuously. Nothing stops or starts its compute on
+  a schedule.
 - **Infrastructure Plan** previews the dev root on same-repository PRs with
   the read-only plan identity. Configure the state account to activate the job.
 - For a Container Apps environment replacement, pause automatic applies.
@@ -206,8 +203,8 @@ Two workflows release the applications, both run from `main`:
    Deployment** with the `apply-dev-infrastructure` action first. With
    `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
    requests `dev-infra` approval when changes are present. The plan and apply
-   jobs check live container images, SMTP references, the Merchant outbox key
-   reference and the paused PostgreSQL stop schedule. Apply also verifies the
+   jobs check live container images, SMTP references and the Merchant outbox
+   key reference. Apply also verifies the
    reviewed plan digest and checks the firewall inventory. The plan reads
    deployed images directly from Azure. Start a fresh infrastructure review
    if an app's latest revision is still becoming ready or its image changes

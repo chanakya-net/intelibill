@@ -29,7 +29,6 @@ complete that dispatch before requesting the application release.
 |---|---|
 | PostgreSQL Flexible Server | PostgreSQL 17, B2s, 32 GiB P4 with storage auto-grow off, seven-day backup retention and Entra-only login |
 | Databases | `intelibill_dev` and `intelibill_licensing_dev` on the same server, with separate runtime and migration identities for each service |
-| Azure Automation | Central India cloud runbook and two daily PostgreSQL compute schedules |
 | Key Vault | RBAC, session and interservice signing keys, SMTP credential and mail outbox encryption key |
 | Container Apps environment | Consumption, separate Merchant and Licensing web apps, APIs and manual migration jobs, and the HSN finder |
 | Ingress | Public HTTPS for the Merchant web app and Provider Console, internal HTTPS for both APIs and the HSN finder |
@@ -65,11 +64,12 @@ It also verifies that a name planned for creation remains free. GitHub
 serializes infrastructure and application runs for Dev. Schedule direct Azure
 updates outside reviewed infrastructure applies so they cannot race the plan.
 
-Dev web and API each scale from zero to one replica on HTTP demand. Each
-returns to zero after a 60-minute idle cooldown. The Licensing API is the
-exception and keeps one replica: its reminder, entitlement verification and
-payment retry timers have no inbound request to wake them. Dev uses built-in Azure
-Monitor resource metrics and live Container Apps logs.
+Every Dev app keeps exactly one replica and never scales to zero, so no
+request pays a cold start. The Licensing API depends on this: its reminder,
+entitlement verification and payment retry timers have no inbound request to
+wake them. The Merchant API uses 0.75 vCPU and 1.5 GiB, the Licensing API
+0.5 vCPU and 1 GiB, and both web apps 0.25 vCPU and 0.5 GiB. Dev uses built-in
+Azure Monitor resource metrics and live Container Apps logs.
 
 The Licensing workloads start on placeholder images. The Console points its
 upstream at the internal Licensing API. The Licensing API and migration job
@@ -105,19 +105,15 @@ and `Multi-Shop-5` snapshot hashes, and the paid-plan terms and pricing settings
 to the Licensing API. The API checks the exact draft ID, terms versions, and
 snapshot hash before preparing or confirming publication.
 
-The HSN finder (`envs/dev/hsn-finder.tf`) is an internal app with 0.25 vCPU and 0.5 GiB that scales from zero to one replica. It has no database identity or firewall rule. Its own managed identity reads only its `hsn-ai-endpoint`, `hsn-ai-api-key`, `hsn-ai-model` and `hsn-service-api-key` secrets in the Dev vault. The Merchant API resolves `hsn-service-base-url` as `HsnService__BaseUrl` and `hsn-service-api-key` as `HsnService__ApiKey`, so the URL can change without an infrastructure apply. The image is released with the merchant stack and is updated before the Merchant API.
+The HSN finder (`envs/dev/hsn-finder.tf`) is an internal app with 0.25 vCPU and 0.5 GiB that keeps one replica. It has no database identity or firewall rule. Its own managed identity reads only its `hsn-ai-endpoint`, `hsn-ai-api-key`, `hsn-ai-model` and `hsn-service-api-key` secrets in the Dev vault. The Merchant API resolves `hsn-service-base-url` as `HsnService__BaseUrl` and `hsn-service-api-key` as `HsnService__ApiKey`, so the URL can change without an infrastructure apply. The image is released with the merchant stack and is updated before the Merchant API.
 
 ## Database networking and deployment
 
 The Dev PostgreSQL region is India South Central (Hyderabad). The Dev
 resource group and Container Apps region is Central India.
 
-Azure Automation requests a daily compute stop at 1:30 AM IST and start at
-10:00 AM IST. Azure completes each request asynchronously. The Automation
-account's system-assigned identity can read, start, and stop only the Dev
-PostgreSQL server. The runbook uses the Azure control plane over HTTPS and needs
-no database login or firewall rule. The bootstrap root defines the custom role
-and the Dev root assigns it at the server.
+The Dev PostgreSQL server runs continuously. No schedule stops or starts its
+compute.
 
 PostgreSQL requires TLS and exact firewall rules sourced from the combined
 outbound addresses of the Merchant API, web and migration job and the

@@ -26,10 +26,8 @@ locals {
       health    = "/health/live"
       readiness = "/health/ready"
       external  = false
-      cpu       = 1
-      memory    = "2Gi"
-      # Licensing timers (reminders, entitlement verification, payment retries) have no inbound request to wake them.
-      min_replicas = 1
+      cpu       = 0.5
+      memory    = "1Gi"
       environment = merge({
         ASPNETCORE_HTTP_PORTS                      = "8080"
         ASPNETCORE_ENVIRONMENT                     = "Production"
@@ -50,13 +48,12 @@ locals {
       }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
     }
     web = {
-      port         = 4000
-      health       = "/"
-      readiness    = "/"
-      external     = true
-      cpu          = 0.25
-      memory       = "0.5Gi"
-      min_replicas = 0
+      port      = 4000
+      health    = "/"
+      readiness = "/"
+      external  = true
+      cpu       = 0.25
+      memory    = "0.5Gi"
       environment = {
         HTTP_PORT           = "4000"
         PORT                = "4000"
@@ -125,9 +122,9 @@ resource "azurerm_container_app" "licensing" {
   }
 
   template {
-    min_replicas               = each.value.min_replicas
-    max_replicas               = 1
-    cooldown_period_in_seconds = 3600
+    # Licensing timers (reminders, entitlement verification, payment retries) have no inbound request to wake them.
+    min_replicas = 1
+    max_replicas = 1
 
     http_scale_rule {
       name                = "http-concurrency"
