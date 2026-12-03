@@ -79,9 +79,8 @@ resource "azurerm_container_app" "hsn_finder" {
 
   # One replica at most: the response cache and rate-limit counters are in-process.
   template {
-    min_replicas               = 0
-    max_replicas               = 1
-    cooldown_period_in_seconds = 3600
+    min_replicas = 1
+    max_replicas = 1
 
     http_scale_rule {
       name                = "http-concurrency"

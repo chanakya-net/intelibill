@@ -8,7 +8,7 @@ terraform {
 
 locals {
   api_resources = {
-    dev  = { cpu = 1, memory = "2Gi" }
+    dev  = { cpu = 0.75, memory = "1.5Gi" }
     prod = { cpu = 0.75, memory = "1.5Gi" }
   }
 

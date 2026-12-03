@@ -89,16 +89,3 @@ guard_mail() {
 
 guard_mail intelibill-dev-api '^(Email__|Identity__OutboxKey$)'
 guard_mail intelibill-dev-licensing-api '^AdminMail__'
-
-stop_schedule="$(jq -r '
-  first(.[] | select(.type=="azurerm_automation_schedule" and
-    .change.before.name=="postgres-stop-2000-utc") | .change.before.id) // ""
-' "$changes")"
-if [[ -n "$stop_schedule" ]]; then
-  enabled="$(az rest --method get --uri "https://management.azure.com$stop_schedule?api-version=2024-10-23" \
-    --query properties.isEnabled -o tsv --only-show-errors)"
-  if [[ "$enabled" != true ]]; then
-    printf 'The plan would change the paused Dev PostgreSQL stop schedule.\n' >&2
-    exit 1
-  fi
-fi

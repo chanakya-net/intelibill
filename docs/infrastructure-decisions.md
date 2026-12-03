@@ -344,6 +344,8 @@ Deploying by **digest** rather than tag makes this concrete. `@sha256:...` names
 
 ## 13. Scale to zero with an in-Azure keep-warm job
 
+> **Superseded on 2026-12-03.** Every app keeps `min_replicas = 1`, there is no keep-warm job, and Dev PostgreSQL runs continuously. Two days of Dev metrics showed idle replicas using under 0.03 vCPU, so the saving from scaling to zero no longer justified cold starts or a stopped database. The text below records the earlier design.
+>
 > **Corrected by the 2026-07-25 audit.** Keep the in-Azure job, but use UTC schedules that represent the intended timezone and an interval shorter than the 300-second scale-down cooldown. Add real health endpoints first. Persistent SignalR clients also prevent scale-to-zero.
 
 **Context.** Production always-on replicas cost roughly $18/month. Traffic is business-hours only.
