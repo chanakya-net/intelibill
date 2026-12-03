@@ -1,0 +1,49 @@
+name: Agent Rules
+run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+# AI tools load AGENTS.md and .agents/rules/*.md on their own and truncate rule
+# files past 12,000 characters. build.yml ignores Markdown, so this workflow
+# checks those files on every change to them.
+"on":
+  pull_request:
+    branches:
+      - main
+    paths:
+      - AGENTS.md
+      - CLAUDE.md
+      - GEMINI.md
+      - .agents/**
+      - scripts/agents/check-agent-rules.sh
+      - .github/workflows/agent-rules.yml
+  push:
+    branches:
+      - main
+    paths:
+      - AGENTS.md
+      - CLAUDE.md
+      - GEMINI.md
+      - .agents/**
+      - scripts/agents/check-agent-rules.sh
+      - .github/workflows/agent-rules.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check agent rule files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check agent rule files
+        run: scripts/agents/check-agent-rules.sh
