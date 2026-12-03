@@ -87,25 +87,29 @@ export class IbThemeService {
     return next;
   }
 
-  private readStoredPreference(): IbThemePreference {
+  private tryReadStorageItem(key: string): { readonly readable: boolean; readonly value: string | null } {
     try {
-      const raw = this.document.defaultView?.localStorage?.getItem(IB_THEME_STORAGE_KEY);
-      return isThemePreference(raw) ? raw : 'system';
+      const storage = this.document.defaultView?.localStorage;
+      if (!storage) {
+        return { readable: false, value: null };
+      }
+      return { readable: true, value: storage.getItem(key) };
     } catch {
-      return 'system';
+      return { readable: false, value: null };
     }
+  }
+
+  private readStoredPreference(): IbThemePreference {
+    const result = this.tryReadStorageItem(IB_THEME_STORAGE_KEY);
+    return result.readable && isThemePreference(result.value) ? result.value : 'system';
   }
 
   private readStoredPalette(): IbPaletteId {
     if (!this.paletteStorageKey) {
       return IB_DEFAULT_PALETTE;
     }
-    try {
-      const raw = this.document.defaultView?.localStorage?.getItem(this.paletteStorageKey);
-      return isPaletteId(raw) ? raw : IB_DEFAULT_PALETTE;
-    } catch {
-      return IB_DEFAULT_PALETTE;
-    }
+    const result = this.tryReadStorageItem(this.paletteStorageKey);
+    return result.readable && isPaletteId(result.value) ? result.value : IB_DEFAULT_PALETTE;
   }
 
   private persistPreference(preference: IbThemePreference): void {
@@ -158,28 +162,53 @@ export class IbThemeService {
       if (this.isForeignStorageArea(win, event)) {
         return;
       }
-      if (event.key === null) {
-        this.preferenceSignal.set('system');
-        if (this.paletteStorageKey) {
-          this.paletteSignal.set(IB_DEFAULT_PALETTE);
-        }
-        this.applyTheme(this.resolvedTheme(), this.paletteSignal());
-        return;
-      }
-      if (event.key === IB_THEME_STORAGE_KEY) {
-        const next: IbThemePreference = isThemePreference(event.newValue) ? event.newValue : 'system';
-        this.preferenceSignal.set(next);
-        this.applyTheme(this.resolvedTheme(), this.paletteSignal());
-        return;
-      }
-      if (this.paletteStorageKey && event.key === this.paletteStorageKey) {
-        const next: IbPaletteId = isPaletteId(event.newValue) ? event.newValue : IB_DEFAULT_PALETTE;
-        this.paletteSignal.set(next);
-        this.applyTheme(this.resolvedTheme(), next);
-      }
+      this.reconcileStorageEvent(event.key);
     };
     win.addEventListener('storage', handler);
     this.destroyRef.onDestroy(() => win.removeEventListener('storage', handler));
+  }
+
+  private reconcileStorageEvent(key: string | null): void {
+    if (key === null) {
+      const preferenceUpdated = this.syncPreferenceFromStorage();
+      const paletteUpdated = this.syncPaletteFromStorage();
+      if (preferenceUpdated || paletteUpdated) {
+        this.applyTheme(this.resolvedTheme(), this.paletteSignal());
+      }
+      return;
+    }
+    if (key === IB_THEME_STORAGE_KEY) {
+      if (this.syncPreferenceFromStorage()) {
+        this.applyTheme(this.resolvedTheme(), this.paletteSignal());
+      }
+      return;
+    }
+    if (this.paletteStorageKey && key === this.paletteStorageKey && this.syncPaletteFromStorage()) {
+      this.applyTheme(this.resolvedTheme(), this.paletteSignal());
+    }
+  }
+
+  private syncPreferenceFromStorage(): boolean {
+    const result = this.tryReadStorageItem(IB_THEME_STORAGE_KEY);
+    if (!result.readable) {
+      return false;
+    }
+    const next: IbThemePreference = isThemePreference(result.value) ? result.value : 'system';
+    this.preferenceSignal.set(next);
+    return true;
+  }
+
+  private syncPaletteFromStorage(): boolean {
+    if (!this.paletteStorageKey) {
+      return false;
+    }
+    const result = this.tryReadStorageItem(this.paletteStorageKey);
+    if (!result.readable) {
+      return false;
+    }
+    const next: IbPaletteId = isPaletteId(result.value) ? result.value : IB_DEFAULT_PALETTE;
+    this.paletteSignal.set(next);
+    return true;
   }
 
   private isForeignStorageArea(win: Window, event: StorageEvent): boolean {

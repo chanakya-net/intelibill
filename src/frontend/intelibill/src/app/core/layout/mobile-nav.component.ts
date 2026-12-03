@@ -84,6 +84,7 @@ export class MobileNavComponent {
   readonly languageSelected = output<SupportedLanguage>();
 
   readonly isDrawerVisible = signal(false);
+  private lastOpener: HTMLElement | null = null;
   readonly languages = SUPPORTED_LANGUAGES.map((code) => ({
     code,
     label: NATIVE_LANGUAGE_NAMES[code] ?? code,
@@ -105,8 +106,12 @@ export class MobileNavComponent {
     });
   }
 
-  onToggleMobileMenu(): void {
-    this.isDrawerVisible.update((open) => !open);
+  onToggleMobileMenu(opener?: HTMLElement | null): void {
+    const nextOpen = !this.isDrawerVisible();
+    if (nextOpen) {
+      this.lastOpener = opener ?? null;
+    }
+    this.isDrawerVisible.set(nextOpen);
   }
 
   onDrawerVisibleChange(visible: boolean): void {
@@ -133,10 +138,13 @@ export class MobileNavComponent {
   private returnFocusToTrigger(): void {
     afterNextRender(() => {
       const active = document.activeElement;
-      if (active && active !== document.body && !active.closest('.mobile-nav-drawer')) {
+      if (active && active !== document.body && !active.closest('.mobile-nav-drawer, .ib-sheet-pane')) {
         return;
       }
-      this.host.nativeElement.querySelector<HTMLElement>('.mobile-menu-trigger')?.focus();
+      const target = this.lastOpener?.isConnected
+        ? this.lastOpener
+        : this.host.nativeElement.querySelector<HTMLElement>('.mobile-menu-trigger');
+      target?.focus();
     }, { injector: this.injector });
   }
 }

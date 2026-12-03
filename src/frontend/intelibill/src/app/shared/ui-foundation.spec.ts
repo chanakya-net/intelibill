@@ -13,6 +13,7 @@ import {
   IbConfirmService,
   IbDataTableComponent,
   IbDialogComponent,
+  IbSelectComponent,
   IbShortcutRegistryService,
   IbThemeService,
   IbThemeToggleComponent,
@@ -349,6 +350,17 @@ describe('@intelibill/ui foundation', () => {
       window.dispatchEvent(event);
     }
 
+    function simulateRemoteStorage(key: string | null, newValue: string | null): void {
+      if (key === null) {
+        storage.clear();
+      } else if (newValue === null) {
+        storage.delete(key);
+      } else {
+        storage.set(key, newValue);
+      }
+      dispatchStorage(key, newValue);
+    }
+
     it('reacts to storage and matchMedia events without writing back and cleans up on destroy', () => {
       const media = mockMatchMedia(false);
       const setItemSpy = vi.spyOn(mockStorage, 'setItem');
@@ -358,12 +370,12 @@ describe('@intelibill/ui foundation', () => {
       const service = TestBed.inject(IbThemeService);
       setItemSpy.mockClear();
 
-      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt');
+      simulateRemoteStorage(MERCHANT_PALETTE_KEY, 'cobalt');
       expect(service.palette()).toBe('cobalt');
       expect(document.documentElement.dataset['palette']).toBe('cobalt');
       expect(setItemSpy).not.toHaveBeenCalled();
 
-      dispatchStorage(LICENSING_PALETTE_KEY, 'lagoon');
+      simulateRemoteStorage(LICENSING_PALETTE_KEY, 'lagoon');
       expect(service.palette()).toBe('cobalt');
 
       dispatchStorage(MERCHANT_PALETTE_KEY, 'graphite', window.sessionStorage);
@@ -375,24 +387,68 @@ describe('@intelibill/ui foundation', () => {
       expect(service.palette()).toBe('cobalt');
       expect(setItemSpy).not.toHaveBeenCalled();
 
-      dispatchStorage(MERCHANT_PALETTE_KEY, null);
+      simulateRemoteStorage(MERCHANT_PALETTE_KEY, null);
       expect(service.palette()).toBe('ib-default');
       expect(setItemSpy).not.toHaveBeenCalled();
 
-      dispatchStorage(IB_THEME_STORAGE_KEY, 'light');
-      dispatchStorage(MERCHANT_PALETTE_KEY, 'lagoon');
+      simulateRemoteStorage(IB_THEME_STORAGE_KEY, 'light');
+      simulateRemoteStorage(MERCHANT_PALETTE_KEY, 'lagoon');
       expect(service.preference()).toBe('light');
       expect(service.palette()).toBe('lagoon');
 
-      dispatchStorage(null, null);
+      simulateRemoteStorage(null, null);
       expect(service.preference()).toBe('system');
       expect(service.palette()).toBe('ib-default');
       expect(setItemSpy).not.toHaveBeenCalled();
 
       TestBed.resetTestingModule();
       expect(media.listenerCount()).toBe(0);
-      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt');
+      simulateRemoteStorage(MERCHANT_PALETTE_KEY, 'cobalt');
       expect(document.documentElement.dataset['palette']).toBe('ib-default');
+      setItemSpy.mockRestore();
+    });
+
+    it('reconciles queued stale and clear storage notifications against persisted values without writeback', () => {
+      mockMatchMedia(false);
+      const setItemSpy = vi.spyOn(mockStorage, 'setItem');
+      TestBed.configureTestingModule({
+        providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+      });
+      const service = TestBed.inject(IbThemeService);
+      service.setPreference('dark');
+      service.setPalette('lagoon');
+      setItemSpy.mockClear();
+
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt');
+      expect(service.palette()).toBe('lagoon');
+      expect(document.documentElement.dataset['palette']).toBe('lagoon');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      dispatchStorage(IB_THEME_STORAGE_KEY, 'light');
+      expect(service.preference()).toBe('dark');
+      expect(document.documentElement.dataset['theme']).toBe('dark');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      dispatchStorage(null, null);
+      expect(service.palette()).toBe('lagoon');
+      expect(service.preference()).toBe('dark');
+      expect(document.documentElement.dataset['palette']).toBe('lagoon');
+      expect(document.documentElement.dataset['theme']).toBe('dark');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      const blockedStorage: Storage = {
+        ...mockStorage,
+        getItem: () => {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      };
+      Object.defineProperty(window, 'localStorage', { value: blockedStorage, configurable: true });
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt', null);
+      dispatchStorage(IB_THEME_STORAGE_KEY, 'light', null);
+      dispatchStorage(null, null, null);
+      expect(service.palette()).toBe('lagoon');
+      expect(service.preference()).toBe('dark');
+      expect(setItemSpy).not.toHaveBeenCalled();
       setItemSpy.mockRestore();
     });
 
@@ -431,6 +487,97 @@ describe('@intelibill/ui foundation', () => {
       expect(segFixture.nativeElement.querySelector('[role="group"]')).toBeTruthy();
       expect(segFixture.nativeElement.querySelector('[role="combobox"]')).toBeNull();
       segFixture.destroy();
+    });
+
+    async function withSelectDomStubs(run: () => Promise<void>): Promise<void> {
+      const origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+      const origResizeObserver = globalThis.ResizeObserver;
+      HTMLElement.prototype.scrollIntoView = vi.fn();
+      globalThis.ResizeObserver = class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      } as typeof ResizeObserver;
+      try {
+        await run();
+      } finally {
+        HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+        globalThis.ResizeObserver = origResizeObserver;
+      }
+    }
+
+    it('exposes a named listbox without a dialog wrapper for IbSelectComponent', async () => {
+      await withSelectDomStubs(async () => {
+        mockMatchMedia(false);
+        const fixture = TestBed.createComponent(IbSelectComponent<number>);
+        fixture.componentRef.setInput('triggerId', 'sales-page-size');
+        fixture.componentRef.setInput('ariaLabel', 'Rows per page');
+        fixture.componentRef.setInput('options', [
+          { label: '20', value: 20 },
+          { label: '50', value: 50 },
+        ]);
+        fixture.componentRef.setInput('value', 20);
+        fixture.detectChanges();
+
+        (fixture.nativeElement.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const listbox = document.querySelector('[role="listbox"]') as HTMLElement | null;
+        expect(listbox?.getAttribute('aria-label')).toBe('Rows per page');
+        expect(listbox?.querySelector('[role="option"][aria-selected="true"]')?.textContent?.trim()).toBe('20');
+        expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
+        fixture.destroy();
+      });
+    });
+
+    it('exposes a localized named listbox without an extra dialog in inline and compact palette pickers', async () => {
+      await withSelectDomStubs(async () => {
+        mockMatchMedia(false);
+        TestBed.configureTestingModule({
+          providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+        });
+
+        const inlineFixture = TestBed.createComponent(IbThemeToggleComponent);
+        inlineFixture.componentRef.setInput('mode', 'segmented');
+        inlineFixture.componentRef.setInput('ariaLabel', 'थीम');
+        inlineFixture.componentRef.setInput('modeLabel', 'थीम');
+        inlineFixture.componentRef.setInput('paletteLabel', 'रंग पैलेट');
+        inlineFixture.componentRef.setInput('lightLabel', 'लाइट');
+        inlineFixture.componentRef.setInput('darkLabel', 'डार्क');
+        inlineFixture.componentRef.setInput('systemLabel', 'सिस्टम');
+        inlineFixture.detectChanges();
+
+        (inlineFixture.nativeElement.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
+        inlineFixture.detectChanges();
+        await inlineFixture.whenStable();
+        expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('रंग पैलेट: IB-Default');
+        expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
+        inlineFixture.destroy();
+
+        const compactFixture = TestBed.createComponent(IbThemeToggleComponent);
+        compactFixture.componentRef.setInput('mode', 'cycle');
+        compactFixture.componentRef.setInput('ariaLabel', 'रूप-रंग');
+        compactFixture.componentRef.setInput('appearanceLabel', 'रूप-रंग');
+        compactFixture.componentRef.setInput('modeLabel', 'थीम');
+        compactFixture.componentRef.setInput('paletteLabel', 'रंग पैलेट');
+        compactFixture.componentRef.setInput('lightLabel', 'लाइट');
+        compactFixture.componentRef.setInput('darkLabel', 'डार्क');
+        compactFixture.componentRef.setInput('systemLabel', 'सिस्टम');
+        compactFixture.detectChanges();
+
+        (compactFixture.nativeElement.querySelector('button.ib-theme-trigger') as HTMLButtonElement).click();
+        compactFixture.detectChanges();
+        await compactFixture.whenStable();
+        (document.querySelector('.ib-theme-popover button[role="combobox"]') as HTMLButtonElement).click();
+        compactFixture.detectChanges();
+        await compactFixture.whenStable();
+
+        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
+        expect(dialogs.map((dialog) => dialog.getAttribute('aria-label'))).toEqual(['रूप-रंग']);
+        expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('रंग पैलेट: IB-Default');
+        compactFixture.destroy();
+      });
     });
   });
 

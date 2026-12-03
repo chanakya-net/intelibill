@@ -398,42 +398,53 @@ async function fulfillKnownRequest(
   request: Request,
   scenario: ShellScenario,
 ): Promise<void> {
+  const method = request.method();
   const path = new URL(request.url()).pathname;
-  if (request.method() === 'GET' && path === '/api/shops/me') {
-    await fulfillJson(route, scenario.shops);
-  } else if (request.method() === 'GET' && path === '/api/users') {
-    await fulfillJson(route, scenario.users);
-  } else if (request.method() === 'GET' && path === '/api/sales') {
-    await fulfillJson(route, {
-      items: [],
-      totalCount: 0,
-      pageNumber: 1,
-      pageSize: 20,
-      summary: { periodSales: 0, invoiceCount: 0, refundAmount: 0 },
-    });
-  } else if (request.method() === 'GET' && path === '/api/ping') {
-    await fulfillJson(route, { serverTime: '2026-07-29T00:00:00.000Z' });
-  } else if (request.method() === 'GET' && path === '/api/auth/phone/availability') {
+
+  if (await fulfillAuthRequest(route, method, path, scenario)) return;
+  if (await fulfillLicensingRequest(route, method, path, scenario)) return;
+  if (await fulfillShopRequest(route, request, method, path, scenario)) return;
+  if (await fulfillShellDataRequest(route, method, path, scenario)) return;
+
+  await fulfillJson(route, scenario.session);
+}
+
+async function fulfillAuthRequest(
+  route: Route,
+  method: string,
+  path: string,
+  scenario: ShellScenario,
+): Promise<boolean> {
+  if (method === 'GET' && path === '/api/auth/phone/availability') {
     await fulfillJson(route, { enabled: false });
-  } else if (request.method() === 'GET' && path === '/api/auth/sign-in-methods') {
+    return true;
+  }
+  if (method === 'GET' && path === '/api/auth/sign-in-methods') {
     await fulfillJson(route, { hasPassword: true });
-  } else if (request.method() === 'POST' && path === '/api/auth/login') {
+    return true;
+  }
+  if (method === 'POST' && path === '/api/auth/login') {
     await fulfillJson(route, scenario.session);
-  } else if (request.method() === 'POST' && path === '/api/auth/token/revoke') {
+    return true;
+  }
+  if (method === 'POST' && path === '/api/auth/token/revoke') {
     await route.fulfill({ status: 204 });
-  } else if (request.method() === 'GET' && path === '/api/tills/capabilities') {
-    await fulfillJson(route, { enabled: false, mixedTenderEnabled: false, businessDate: '2026-07-29' });
-  } else if (request.method() === 'GET' && path === '/api/dashboard') {
-    await fulfillJson(route, emptyDashboardOverview());
-  } else if (request.method() === 'GET' && /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path)) {
-    await fulfillJson(route, {
-      version: 1,
-      showOnStartup: false,
-      sampleReceiptAcknowledgedAt: null,
-      canSavePreferences: true,
-    });
-  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/trading-authority$/.test(path)) {
-    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    return true;
+  }
+  return false;
+}
+
+async function fulfillLicensingRequest(
+  route: Route,
+  method: string,
+  path: string,
+  scenario: ShellScenario,
+): Promise<boolean> {
+  if (method !== 'GET' || !path.startsWith('/api/licensing/shops/')) {
+    return false;
+  }
+  const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+  if (/^\/api\/licensing\/shops\/[^/]+\/trading-authority$/.test(path)) {
     await fulfillJson(route, {
       schemaVersion: 1,
       shopId,
@@ -441,11 +452,13 @@ async function fulfillKnownRequest(
       authorityVerifiedAt: '2026-07-29T00:00:00.000Z',
       validUntil: '2099-01-01T00:00:00.000Z',
     });
-  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/status$/.test(path)) {
-    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    return true;
+  }
+  if (/^\/api\/licensing\/shops\/[^/]+\/status$/.test(path)) {
     await fulfillJson(route, activeShopLicenseStatus(shopId));
-  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/notices$/.test(path)) {
-    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    return true;
+  }
+  if (/^\/api\/licensing\/shops\/[^/]+\/notices$/.test(path)) {
     await fulfillJson(route, {
       schemaVersion: 1,
       shopId,
@@ -454,9 +467,116 @@ async function fulfillKnownRequest(
       nextDueAt: null,
       nextCursor: null,
     });
-  } else if (request.method() === 'GET' && path === '/api/items/stream') {
+    return true;
+  }
+  return false;
+}
+
+async function fulfillShopRequest(
+  route: Route,
+  request: Request,
+  method: string,
+  path: string,
+  scenario: ShellScenario,
+): Promise<boolean> {
+  if (method === 'GET' && path === '/api/shops/me') {
+    await fulfillJson(route, scenario.shops);
+    return true;
+  }
+  if (method === 'GET' && /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path)) {
+    await fulfillJson(route, {
+      version: 1,
+      showOnStartup: false,
+      sampleReceiptAcknowledgedAt: null,
+      canSavePreferences: true,
+    });
+    return true;
+  }
+  if (method === 'GET' && path.startsWith('/api/shops/')) {
+    const shopId = path.split('/').at(-1) ?? '';
+    await fulfillJson(route, scenario.shopDetails[shopId]);
+    return true;
+  }
+  if (method === 'PUT' && path.startsWith('/api/shops/')) {
+    const segments = path.split('/');
+    await fulfillJson(route, scenario.shopDetails[segments[3]]);
+    return true;
+  }
+  if (method === 'POST' && (path === '/api/shops/switch' || path === '/api/shops/default')) {
+    await fulfillShopSelection(route, request, path, scenario);
+    return true;
+  }
+  return false;
+}
+
+async function fulfillShopSelection(
+  route: Route,
+  request: Request,
+  path: string,
+  scenario: ShellScenario,
+): Promise<void> {
+  const payload = request.postDataJSON() as { shopId?: string } | null;
+  const nextShopId = payload?.shopId ?? scenario.session.activeShopId;
+  const shops = scenario.shops.map((shop) => ({ ...shop, isDefault: shop.shopId === nextShopId }));
+  if (path === '/api/shops/switch') {
+    await fulfillJson(route, {
+      accessToken: `${scenario.session.accessToken}-${nextShopId}`,
+      accessTokenExpiresAt: scenario.session.accessTokenExpiresAt,
+      activeShopId: nextShopId,
+      scopeVersion: 2,
+      shops,
+    });
+    return;
+  }
+  await fulfillJson(route, { ...scenario.session, activeShopId: nextShopId, shops });
+}
+
+async function fulfillShellDataRequest(
+  route: Route,
+  method: string,
+  path: string,
+  scenario: ShellScenario,
+): Promise<boolean> {
+  if (method === 'GET' && path === '/api/users') {
+    await fulfillJson(route, scenario.users);
+    return true;
+  }
+  if (method === 'GET' && path === '/api/sales') {
+    await fulfillJson(route, {
+      items: [],
+      totalCount: 0,
+      pageNumber: 1,
+      pageSize: 20,
+      summary: { periodSales: 0, invoiceCount: 0, refundAmount: 0 },
+    });
+    return true;
+  }
+  if (method === 'GET' && path === '/api/ping') {
+    await fulfillJson(route, { serverTime: '2026-07-29T00:00:00.000Z' });
+    return true;
+  }
+  if (method === 'GET' && path === '/api/tills/capabilities') {
+    await fulfillJson(route, { enabled: false, mixedTenderEnabled: false, businessDate: '2026-07-29' });
+    return true;
+  }
+  if (method === 'GET' && path === '/api/dashboard') {
+    await fulfillJson(route, emptyDashboardOverview());
+    return true;
+  }
+  if (method === 'GET' && path === '/api/items/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' });
-  } else if (request.method() === 'GET' && path === '/api/suppliers/directory') {
+    return true;
+  }
+  return fulfillCatalogAndOfflineRequest(route, method, path, scenario);
+}
+
+async function fulfillCatalogAndOfflineRequest(
+  route: Route,
+  method: string,
+  path: string,
+  scenario: ShellScenario,
+): Promise<boolean> {
+  if (method === 'GET' && path === '/api/suppliers/directory') {
     await fulfillJson(route, {
       items: [],
       totalCount: 0,
@@ -464,59 +584,66 @@ async function fulfillKnownRequest(
       pageSize: 20,
       summary: { totalSuppliers: 0, activeSuppliers: 0, preferredSuppliers: 0, pendingPayables: 0 },
     });
-  } else if (
-    request.method() === 'GET' &&
-    ['/api/suppliers', '/api/bank-accounts'].includes(path)
-  ) {
-    await fulfillJson(route, []);
-  } else if (request.method() === 'GET' && path === '/api/items') {
-    await fulfillJson(route, { items: [], totalCount: 0, pageNumber: 1, pageSize: 20 });
-  } else if (request.method() === 'GET' && path === '/api/sales/offline-snapshot/stream') {
-    await route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' });
-  } else if (request.method() === 'POST' && path === '/api/sales/invoice-leases/reserve') {
-    await fulfillJson(route, {
-      leaseId: 'lease-ui-audit',
-      shopId: scenario.session.activeShopId,
-      deviceId: `device-${scenario.session.activeShopId}`,
-      fiscalYear: '2026-2027',
-      prefix: 'INV',
-      numberPadding: 6,
-      rangeStart: 1,
-      rangeEnd: 100,
-      nextNumber: 1,
-      remainingCount: 100,
-      reservedAt: '2026-07-29T00:00:00.000Z',
-      expiresAt: '2099-01-01T00:00:00.000Z',
-    });
-  } else if (request.method() === 'GET' && path.startsWith('/api/shops/')) {
-    const shopId = path.split('/').at(-1) ?? '';
-    await fulfillJson(route, scenario.shopDetails[shopId]);
-  } else if (request.method() === 'POST' && path === '/api/users/me/change-password') {
-    await route.fulfill({ status: 204 });
-  } else if (request.method() === 'PUT' && path.startsWith('/api/shops/')) {
-    const segments = path.split('/');
-    await fulfillJson(route, scenario.shopDetails[segments[3]]);
-  } else if (request.method() === 'POST' && path === '/api/shops/switch') {
-    const payload = request.postDataJSON() as { shopId?: string } | null;
-    const nextShopId = payload?.shopId ?? scenario.session.activeShopId;
-    await fulfillJson(route, {
-      accessToken: `${scenario.session.accessToken}-${nextShopId}`,
-      accessTokenExpiresAt: scenario.session.accessTokenExpiresAt,
-      activeShopId: nextShopId,
-      scopeVersion: 2,
-      shops: scenario.shops.map((shop) => ({ ...shop, isDefault: shop.shopId === nextShopId })),
-    });
-  } else if (request.method() === 'POST' && path === '/api/shops/default') {
-    const payload = request.postDataJSON() as { shopId?: string } | null;
-    const nextShopId = payload?.shopId ?? scenario.session.activeShopId;
-    await fulfillJson(route, {
-      ...scenario.session,
-      activeShopId: nextShopId,
-      shops: scenario.shops.map((shop) => ({ ...shop, isDefault: shop.shopId === nextShopId })),
-    });
-  } else {
-    await fulfillJson(route, scenario.session);
+    return true;
   }
+  if (method === 'GET' && ['/api/suppliers', '/api/bank-accounts'].includes(path)) {
+    await fulfillJson(route, []);
+    return true;
+  }
+  if (method === 'GET' && path === '/api/items') {
+    await fulfillJson(route, { items: [], totalCount: 0, pageNumber: 1, pageSize: 20 });
+    return true;
+  }
+  if (method === 'GET' && path === '/api/sales/offline-snapshot/stream') {
+    await route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' });
+    return true;
+  }
+  if (method === 'POST' && path === '/api/sales/invoice-leases/reserve') {
+    await fulfillJson(route, reservedInvoiceLease(scenario.session.activeShopId));
+    return true;
+  }
+  if (method === 'POST' && path === '/api/users/me/change-password') {
+    await route.fulfill({ status: 204 });
+    return true;
+  }
+  return false;
+}
+
+function reservedInvoiceLease(shopId: string) {
+  return {
+    leaseId: 'lease-ui-audit',
+    shopId,
+    deviceId: `device-${shopId}`,
+    fiscalYear: '2026-2027',
+    prefix: 'INV',
+    numberPadding: 6,
+    rangeStart: 1,
+    rangeEnd: 100,
+    nextNumber: 1,
+    remainingCount: 100,
+    reservedAt: '2026-07-29T00:00:00.000Z',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+  };
+}
+
+function emptyDashboardEconomics() {
+  return {
+    version: 2,
+    costBasis: 'recorded-sale-cost/1',
+    netSalesExcludingTax: 0,
+    cogs: 0,
+    stockLoss: 0,
+    returnedGoodsWastageIncludedInCogs: 0,
+    grossTradingProfit: 0,
+    operatingExpenses: 0,
+    operatingProfit: 0,
+    grossMarginPercent: null,
+    markupPercent: null,
+    unclassifiedExpenseCount: 0,
+    unclassifiedExpenseAmount: 0,
+    operatingProfitStatus: 'Complete',
+    limitations: [],
+  };
 }
 
 function emptyDashboardOverview() {
@@ -537,23 +664,7 @@ function emptyDashboardOverview() {
     netProfit: 0,
     cancellationAmount: 0,
     cancellationCount: 0,
-    economics: {
-      version: 2,
-      costBasis: 'recorded-sale-cost/1',
-      netSalesExcludingTax: 0,
-      cogs: 0,
-      stockLoss: 0,
-      returnedGoodsWastageIncludedInCogs: 0,
-      grossTradingProfit: 0,
-      operatingExpenses: 0,
-      operatingProfit: 0,
-      grossMarginPercent: null,
-      markupPercent: null,
-      unclassifiedExpenseCount: 0,
-      unclassifiedExpenseAmount: 0,
-      operatingProfitStatus: 'Complete',
-      limitations: [],
-    },
+    economics: emptyDashboardEconomics(),
     netProfitChangePercent: null,
     expenseRecorded: 0,
     expenseCorrection: 0,

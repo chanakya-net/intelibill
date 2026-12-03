@@ -111,4 +111,53 @@ describe('MobileNavComponent', () => {
     expect(document.activeElement).toBe(trigger);
     fixture.nativeElement.remove();
   });
+
+  it('returns focus to whichever opener launched the drawer and preserves focus moved to another dialog', async () => {
+    const fixture = TestBed.createComponent(MobileNavComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('navGroups', navGroups);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    const headerTrigger = fixture.nativeElement.querySelector('.mobile-menu-trigger') as HTMLButtonElement;
+    const moreTrigger = fixture.nativeElement.querySelector('.ib-bottom-nav button.ib-bottom-nav__item') as HTMLButtonElement;
+
+    const closeDrawer = async (): Promise<void> => {
+      (document.querySelector('button[brnSheetClose]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    moreTrigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await closeDrawer();
+    expect(component.isDrawerVisible()).toBe(false);
+    expect(document.activeElement).toBe(moreTrigger);
+
+    headerTrigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await closeDrawer();
+    expect(component.isDrawerVisible()).toBe(false);
+    expect(document.activeElement).toBe(headerTrigger);
+
+    moreTrigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const externalButton = document.createElement('button');
+    document.body.appendChild(externalButton);
+    externalButton.focus();
+    component.onDrawerVisibleChange(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(externalButton);
+
+    externalButton.remove();
+    fixture.nativeElement.remove();
+  });
 });
