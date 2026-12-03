@@ -35,17 +35,19 @@ dotnet build src/backend/intelibill/Intelibill.slnx
 dotnet run --project src/backend/intelibill/Intelibill.Api
 ```
 
-The API listens on `http://localhost:5277` (`Properties/launchSettings.json`). `appsettings.json` is intentionally empty; local settings, including the database connection, are in `Intelibill.Api/appsettings.Development.json`. A local PostgreSQL is available through `docker compose up -d` at the repository root.
+The API listens on `http://localhost:5277` (`Properties/launchSettings.json`). `appsettings.json` holds defaults with blank secrets and connection values. Put local values, including the database connection (`DatabaseOptions` in `Intelibill.Infrastructure/Options/`), in `Intelibill.Api/appsettings.Development.json`, which is gitignored: create it yourself. A local PostgreSQL is available through `docker compose up -d` at the repository root.
 
 ```bash
 # Unit tests
-dotnet test tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests
-dotnet test tests/backend/intelibill/unit/Intelibill.Application.Unit.Tests
-dotnet test tests/backend/intelibill/unit/Intelibill.Api.Unit.Tests
+dotnet test --project tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests/Intelibill.Domain.Unit.Tests.csproj
+dotnet test --project tests/backend/intelibill/unit/Intelibill.Application.Unit.Tests/Intelibill.Application.Unit.Tests.csproj
+dotnet test --project tests/backend/intelibill/unit/Intelibill.Api.Unit.Tests/Intelibill.Api.Unit.Tests.csproj
 
 # Integration tests (Docker required: Testcontainers PostgreSQL)
-scripts/dev/test-integration.sh [--filter "..."]
+scripts/dev/test-integration.sh [-- --filter-class "*..."]
 ```
+
+The integration script pre-generates the Wolverine handlers, runs the suite on Testcontainers PostgreSQL and removes the generated files afterwards. Run a filtered class first; run the whole suite when shared code (locking, transactions, dependency registration, persistence) changes. Test structure and parallelism are in [Architecture](architecture_doc/architecture.md).
 
 `LicenceActionClassificationTests` checks the [P04 enforcement inventory](../../../tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv).
 Update the inventory when adding or changing classified entry points.
@@ -67,7 +69,7 @@ dotnet ef database update \
   --startup-project src/backend/intelibill/Intelibill.Api
 ```
 
-The context starts from one `Baseline` migration that runs an embedded `pg_dump` script (`Migrations/*_Baseline.sql`). Never edit it; add new migrations after it.
+The context starts from one `Baseline` migration that runs an embedded, verified `pg_dump` script (`Migrations/*_Baseline.sql`). Never edit it; add new migrations after it. Its `Down` is unsupported: recreate the database instead of reverting it (see [Migration baselines](architecture_doc/architecture.md#migration-baselines)).
 
 ## Conventions
 
@@ -76,6 +78,8 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - Warnings are errors: every build must be analyzer-clean.
 - Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`. Both are set per statement or per transaction and never left on the connection, so the API is also safe behind a transaction-mode pooler.
 - Never log exception messages, tokens, links or DTOs by hand; logging goes through `LogEventRedactor`.
+- Auth uses verified email or phone credentials only, with no external identity provider. Every access JWT carries `active_shop_id` and the `AuthSession` id (`sid`); tokens without `sid` are refused. Refresh tokens are single-use SHA-256 hashes chained per session. Roles are `Owner`, `Manager` and `Staff`.
+- Rate limiting runs through `RateLimitAttribute` / `RateLimitFilter` over `IAtomicRateLimitStore` (`rate_limit_buckets`). Fail-closed endpoints, including every credential check, answer `503` when the store is down.
 
 ## Documentation
 

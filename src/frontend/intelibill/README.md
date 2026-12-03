@@ -60,7 +60,7 @@ Never ship Angular's bare `ngsw-worker.js`. `bun run build` wraps it with `servi
 # Templates, copy or public/assets/i18n/*.json changed: validates all 9 locales
 bun run test --run src/app/core/i18n
 
-# Duplicate style ceiling (15; only goes down)
+# Duplicate style ceiling (scripts/audit-duplicate-styles.ceiling.json): never raise it; lower it when the count drops
 bun run audit:styles:duplicates
 
 # Service worker and release audit

@@ -417,7 +417,7 @@ awaits all three hosts before dropping the trial database, so an in-flight deliv
 The P04 enforcement inventory lives with its consumer in the merchant integration suite.
 See [P04 online enforcement acceptance](../../../../tests/backend/licensing/acceptance/p04-enforcement.md).
 
-Run with `scripts/dev/test-integration.sh --licensing [--filter "..."]` from the repository root (Docker
+Run with `scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]` from the repository root (Docker
 required). Run targeted filters for the touched area first; run the whole suite only when shared database,
 entitlement or delegation seams change. Parallelism and test-host differences are in
 [licensing-rollout](../../../../docs/licensing-rollout.md#backend-integration-tests).

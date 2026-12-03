@@ -1,28 +1,25 @@
 # Maintainability Rules
 
-These rules apply to every change in this repository, by any agent or person. Numbers are limits, not
-targets: smaller is better. If a rule cannot be met, say so in the PR description with the reason; do not
-silently exceed it.
-
-The repo-root `AGENTS.md` (also reachable as `CLAUDE.md` and `GEMINI.md`) carries the short version.
+These rules apply to every change, by any agent or person. Numbers are limits, not targets. If a rule
+cannot be met, give the reason in the PR description; never exceed a limit silently. Keep this file under
+12,000 characters (`scripts/agents/check-agent-rules.sh`).
 
 ## 1. Shape of the code
 
-- **One statement per line.** Never `var x = F(); if (x.IsError) return x.Errors;` on one line, and never
-  two property or field declarations on one line.
+- **One statement per line.** Never `var x = F(); if (x.IsError) return x.Errors;`, and never two
+  declarations on one line.
 - **Lines of 140 characters or fewer.** When a call, constructor or declaration wraps, put one argument or
   parameter per line. Break long conditions before `&&` / `||`, and method chains before each `.Method(`.
-- **Methods of 60 lines or fewer; never more than 100.** A longer method becomes a short list of named
-  steps. Name a step for what it decides or does (`ValidateInput`, `CalculateTotals`), not for how
-  (`DoStep2`, `Helper`).
+- **Methods of 60 lines or fewer; never more than 100.** Split a longer one into named steps, named for what they
+  decide or do (`ValidateInput`), not how (`DoStep2`, `Helper`).
 - **Source files of 400 lines or fewer** (tests, generated code and ORM mapping configurations excepted).
   Split by responsibility, not by line count.
 - **No nesting deeper than three levels** inside a method. Use early returns and extracted steps.
-- **Comments say why**: a constraint, a lock order, a reason something must not be reordered. Never
-  restate what the code does. When code moves, its comments move with it.
+- **Comments say why**: a constraint, a lock order, a reason not to reorder. Never restate the code.
+  Comments move with their code.
 - **No dead code**: no template leftovers, commented-out code, unused `using`/imports, unused parameters.
-- **No generated or cache files in git** (build output, tool caches, generated code, coverage output). If a
-  tool writes one, add it to `.gitignore` in the same change.
+- **No generated or cache files in git** (build output, tool caches, generated code, coverage). Add new ones
+  to `.gitignore` in the same change.
 
 ## 2. Dependencies and collaborators (backend)
 
@@ -37,8 +34,8 @@ The repo-root `AGENTS.md` (also reachable as `CLAUDE.md` and `GEMINI.md`) carrie
   (`LockAccountAndReserveAsync`).
 - **Transactions, saves and their `try`/`catch`/`finally` stay in the top-level method.** A collaborator
   never begins, commits, rolls back or saves.
-- Never give a class a name or method name that a framework uses for discovery (for example `*Handler`,
-  `*Consumer`, `Handle`, `Consume`) unless it is meant to be discovered.
+- Never use a name a framework discovers (`*Handler`, `*Consumer`, `Handle`, `Consume`) for a class or
+  method that is not meant to be discovered.
 - **Do not merge two classes because they look alike.** Compare them statement by statement first. Merge
   only what is identical, or differs by at most two explicit parameters. Different write order, checks,
   error codes or lock placement means different behaviour: leave them apart.
@@ -61,8 +58,8 @@ The repo-root `AGENTS.md` (also reachable as `CLAUDE.md` and `GEMINI.md`) carrie
 
 - **No business logic in the database.** Business rules, state transitions, retry and lease policy,
   authorisation decisions, locks and writes live in application code, return catalogue errors, and run in
-  the operation's transaction under its locks. Migrations may add tables, CHECK, UNIQUE, foreign key and
-  exclusion constraints, indexes, row-level security policies and grants; prefer a constraint whenever one
+  the operation's transaction under its locks. Migrations may add tables, constraints (CHECK, UNIQUE, foreign
+  key, exclusion), indexes, row-level security policies and grants; prefer a constraint whenever one
   can express the rule.
 - A **trigger** may only refuse UPDATE, DELETE or TRUNCATE of data that is already recorded and must not
   change. It may not validate a new row against other rows or tables, enforce a state machine or decide
@@ -71,9 +68,8 @@ The repo-root `AGENTS.md` (also reachable as `CLAUDE.md` and `GEMINI.md`) carrie
 - A **SQL function** may only read: a privileged entry point that checks its caller and then performs a
   scoped read, or a helper that a row-level security policy calls. It may not insert, update, delete, lock
   rows, or change settings beyond the read scope it switches on for its own call.
-- When a schema policy test lists the allowed triggers and functions, add a name only for one that follows
-  these rules, and say why in the PR description. Existing functions that break the rules are not a
-  pattern to copy.
+- When a schema policy test lists the allowed triggers and functions, add only one that follows these
+  rules, and say why in the PR description. Existing ones that break the rules are not a pattern.
 
 ## 5. Layering
 
@@ -165,22 +161,19 @@ The repo-root `AGENTS.md` (also reachable as `CLAUDE.md` and `GEMINI.md`) carrie
 - Verify before claiming done: build with warnings as errors, the unit tests of every layer touched, and
   the integration tests for the area changed. A change to shared code (locking, transactions, dependency
   registration, persistence) runs the full integration suite.
-- Update the project's `README.md` / `architecture_doc/` in the same change when structure changes.
 
 ## 10. Before you finish: checklist
 
 1. Any line over 140 characters, or two statements on one line?
-2. Any method over 60 lines, file over 400, nesting over three levels, class with more than 10 injected
-   dependencies?
-3. Any new inline error literal, or an error code that already exists with another message or kind?
+2. Any method over 60 lines, file over 400, nesting over three, or class with over 10 dependencies?
+3. Any new inline error literal, or an existing code returned with another message or kind?
 4. Any result value read without a failure check before it?
 5. Any infrastructure type named in an inner layer?
-6. Any new trigger or SQL function, or a rule, write, lock or state transition put in SQL instead of code?
+6. Any new trigger or SQL function, or business logic put in SQL?
 7. Any lock, save or transaction moved out of an operation's top-level method?
 8. Web: any component without `OnPush` or over 300 lines, bare `.subscribe(`, logic in a template, HTTP
    in a component, unexplained `any` or `!`, hard-coded style value, or untranslated string?
 9. Any unused `using`, dead code, template file, generated file, or test named for a ticket?
-10. Does any method, class or component you changed still break a rule, without a note in the PR
-    description?
+10. Does code you changed still break a rule, with no note in the PR description?
 11. Did a refactor commit change behaviour or a test assertion?
 12. Build, unit tests and the right integration tests run, with the numbers stated?

@@ -1,10 +1,19 @@
 # InteliBill Licensing API
 
-From the repository root, use the .NET 11 SDK to run
-`dotnet build src/backend/licensing/Intelibill.Licensing.slnx -warnaserror`.
-The root `Intelibill.slnx` builds merchant and licensing projects together.
-To verify live delivery fixture teardown against PostgreSQL, run
-`scripts/dev/test-integration.sh --licensing --filter FullyQualifiedName~LiveDeliveryFixtureTests` with Docker running.
+## Build and test
+
+Run from the repository root. The root `Intelibill.slnx` builds merchant and licensing projects together.
+
+```bash
+dotnet build src/backend/licensing/Intelibill.Licensing.slnx
+
+# Integration tests (Docker required: Testcontainers PostgreSQL)
+scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]
+```
+
+The script reuses the cached generated Wolverine handlers. Run the filtered classes for the area you touched
+first; run the whole licensing suite only when shared database, entitlement or delegation code changes. Keep
+the default `INTEGRATION_TEST_PARALLELISM`; see [backend integration tests](../../../docs/licensing-rollout.md#backend-integration-tests).
 
 ## Documentation
 
