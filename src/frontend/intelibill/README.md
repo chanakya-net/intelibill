@@ -83,4 +83,8 @@ Receiving history identifies a lot by its receipt and batch. Till printouts lead
 
 ## HSN and GST rate lookup
 
-Typing a product or service name looks up its HSN code and GST rate. One match fills both fields. Several matches open a small list under the HSN field: Up and Down move through the code-and-rate pairs, Enter or a click fills the chosen pair into both fields, Escape closes the list and changes nothing. No match leaves the fields as they are. See [architecture](architecture_doc/architecture.md#hsn-and-gst-rate-lookup).
+The form looks up HSN codes and GST rates when you leave the name field. A single match fills untouched fields.
+In **Add New Product**, you can continue entering the barcode or description. If several matches are available,
+they appear when you click or tab into **HSN Code**. Use the arrow keys and Enter, or click a row, to select a
+code and rate together. Escape dismisses the list. Service forms display multiple matches when the lookup completes.
+See [HSN and GST rate lookup](architecture_doc/architecture.md#hsn-and-gst-rate-lookup).

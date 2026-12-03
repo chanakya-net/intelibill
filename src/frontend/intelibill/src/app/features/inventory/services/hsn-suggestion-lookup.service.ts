@@ -38,6 +38,7 @@ export class HsnSuggestionLookupService {
     }
 
     this.lastName = name;
+    this.choices.set([]);
     this.inFlight.update((count) => count + 1);
     try {
       const { suggestions } = await firstValueFrom(this.inventoryService.lookupHsn(name));

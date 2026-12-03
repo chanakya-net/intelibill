@@ -72,6 +72,7 @@ export class AddProductOverlayComponent implements OnInit {
   private readonly catalogSync = inject(ProductCatalogSyncService);
   private readonly inventoryService = inject(InventoryService);
   readonly hsnLookup = inject(HsnSuggestionLookupService);
+  readonly hsnFocused = signal(false);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
 

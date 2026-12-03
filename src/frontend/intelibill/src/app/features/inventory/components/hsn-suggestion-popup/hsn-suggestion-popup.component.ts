@@ -20,8 +20,7 @@ let nextPopupId = 0;
 
 /**
  * Lists HSN-code-and-GST-rate pairs next to a form field when a lookup found more than one. Up and Down move
- * the highlight, Enter or a click picks the row, Escape closes it. Focus sits on the listbox while it is
- * open (`aria-activedescendant` names the highlighted row) and goes back to the form when it closes.
+ * the highlight, Enter or a click picks the row, and Escape closes it. A combobox anchor can retain focus.
  */
 @Component({
   selector: 'app-hsn-suggestion-popup',
@@ -35,6 +34,7 @@ export class HsnSuggestionPopupComponent {
 
   /** The field the popup hangs from, normally the HSN input. */
   readonly anchor = input.required<HTMLElement>();
+  readonly focusTarget = input<'anchor' | 'listbox'>('listbox');
   /** A new array opens the popup when it holds more than one pair. */
   readonly suggestions = input<readonly HsnSuggestion[]>([]);
 
@@ -52,13 +52,13 @@ export class HsnSuggestionPopupComponent {
     // Runs before the popover is told to open, so it is placed against the field's final position: in a
     // long dialog on a small screen the field may be scrolled out of view when the lookup answers.
     effect(() => {
-      if (this.isOpen()) {
+      if (this.isOpen() && this.focusTarget() === 'listbox') {
         untracked(() => this.revealAnchor());
       }
     });
     effect(() => {
       const list = this.listbox()?.nativeElement;
-      if (list) {
+      if (list && this.focusTarget() === 'listbox') {
         untracked(() => this.takeFocus(list));
       }
     });
@@ -69,6 +69,9 @@ export class HsnSuggestionPopupComponent {
   }
 
   onKeydown(event: KeyboardEvent): void {
+    if (!this.isOpen() || (this.focusTarget() === 'anchor' && event.key === 'Tab')) {
+      return;
+    }
     const count = this.suggestions().length;
     const current = this.activeIndex();
     const moves: Record<string, number> = {

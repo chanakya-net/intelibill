@@ -13,10 +13,10 @@
       #listbox
       class="ib-autocomplete__panel"
       role="listbox"
-      tabindex="0"
+      [attr.tabindex]="focusTarget() === 'listbox' ? 0 : -1"
       [id]="listId"
       [attr.aria-label]="'hsn.suggestionListLabel' | transloco"
-      [attr.aria-activedescendant]="activeIndex() >= 0 ? optionId(activeIndex()) : null"
+      [attr.aria-activedescendant]="focusTarget() === 'listbox' && activeIndex() >= 0 ? optionId(activeIndex()) : null"
       (keydown)="onKeydown($event)"
     >
       @for (suggestion of suggestions(); track $index; let idx = $index) {

@@ -3,7 +3,7 @@ import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { InventoryActions } from '../state/inventory.actions';
@@ -81,8 +81,15 @@ describe('AddProductOverlayComponent', () => {
     fixture.detectChanges();
   }
 
+  const hsnField = () => document.querySelector<HTMLInputElement>('#add-product-hsn')!;
+
+  async function focusHsn(): Promise<void> {
+    hsnField().focus();
+    await settleLookup();
+  }
+
   async function pressInPopup(key: string): Promise<void> {
-    suggestionListbox()!.dispatchEvent(
+    hsnField().dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     );
     await settleLookup();
@@ -294,14 +301,17 @@ describe('AddProductOverlayComponent', () => {
     expect(component.form.controls.defaultTaxRatePercent.value).toBe(18);
   });
 
-  it('opens the suggestion popup and leaves the fields unchanged when there are several matches', async () => {
+  it('prefetches multiple matches on name blur and shows them when HSN receives focus', async () => {
     const component = setup();
     inventoryService.lookupHsn.mockReturnValue(of(riceLookupResult));
 
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     await settleLookup();
+    expect(suggestionListbox()).toBeNull();
+    await focusHsn();
 
+    expect(document.activeElement).toBe(hsnField());
     const rows = Array.from(suggestionListbox()!.querySelectorAll('[role="option"]'));
     expect(rows.map((row) => row.getAttribute('data-hsn-code'))).toEqual([
       '10063020',
@@ -321,6 +331,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     await settleLookup();
+    await focusHsn();
     await pressInPopup('ArrowDown');
     await pressInPopup('ArrowDown');
     await pressInPopup('Enter');
@@ -340,6 +351,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     await settleLookup();
+    await focusHsn();
     suggestionListbox()!.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
     await settleLookup();
 
@@ -359,6 +371,7 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     await settleLookup();
+    await focusHsn();
     await pressInPopup('Escape');
 
     expect(suggestionListbox()).toBeNull();
@@ -375,11 +388,53 @@ describe('AddProductOverlayComponent', () => {
     component.form.controls.name.setValue('Basmati rice');
     component.onNameBlur();
     await settleLookup();
+    await focusHsn();
     await pressInPopup('Escape');
     component.onNameBlur();
     await settleLookup();
 
     expect(suggestionListbox()).toBeNull();
+    expect(inventoryService.lookupHsn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the new name’s matches when HSN already has focus', async () => {
+    const component = setup();
+    const response = new Subject<HsnLookupResult>();
+    inventoryService.lookupHsn.mockReturnValueOnce(of(riceLookupResult)).mockReturnValueOnce(response);
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    await settleLookup();
+
+    component.form.controls.name.setValue('Green tea');
+    component.onNameBlur();
+    await focusHsn();
+    expect(suggestionListbox()).toBeNull();
+
+    response.next({ suggestions: [{ hsnCode: '0902', gstRate: 0 }, { hsnCode: '0902', gstRate: 5 }] });
+    await settleLookup();
+    const rows = suggestionListbox()!.querySelectorAll('[role="option"]');
+    expect(Array.from(rows, (row) => row.getAttribute('data-hsn-code'))).toEqual(['0902', '0902']);
+    expect(document.activeElement).toBe(hsnField());
+  });
+
+  it('keeps a late response hidden after focus moves from HSN to tax', async () => {
+    const component = setup();
+    const response = new Subject<HsnLookupResult>();
+    inventoryService.lookupHsn.mockReturnValue(response);
+    component.form.controls.name.setValue('Basmati rice');
+    component.onNameBlur();
+    hsnField().focus();
+    const tax = document.querySelector<HTMLInputElement>('#add-product-tax')!;
+    tax.focus();
+
+    response.next(riceLookupResult);
+    await settleLookup();
+    expect(suggestionListbox()).toBeNull();
+    expect(document.activeElement).toBe(tax);
+
+    hsnField().focus();
+    await settleLookup();
+    expect(suggestionListbox()).toBeTruthy();
     expect(inventoryService.lookupHsn).toHaveBeenCalledTimes(1);
   });
 
