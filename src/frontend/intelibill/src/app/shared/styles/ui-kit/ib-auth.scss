@@ -1,3 +1,5 @@
+@use '@intelibill/ui/styles/ib-select-panel.css';
+
 /* Auth pages: Bazaar Ledger A5 split layout inside @layer ib-kit. Keep .ib-auth-card max-width 26rem (416px). */
 @layer ib-kit {
   .ib-auth-shell {

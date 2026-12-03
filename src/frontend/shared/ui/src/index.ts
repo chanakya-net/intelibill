@@ -2,8 +2,21 @@ export { FormSectionStylesComponent } from './form-section-styles.component';
 export { formatZonedInstant, ZonedInstantComponent } from './zoned-instant';
 export type { ZonedInstantOptions, ZonedInstantPrecision } from './zoned-instant';
 
-export { IB_THEME_STORAGE_KEY, IbThemeService } from './theme/ib-theme.service';
-export type { IbResolvedTheme, IbThemePreference } from './theme/ib-theme.service';
+export {
+  IB_DEFAULT_PALETTE,
+  IB_PALETTES,
+  IB_THEME_APP_ID,
+  IB_THEME_STORAGE_KEY,
+  IbThemeService,
+  ibPaletteStorageKey,
+} from './theme/ib-theme.service';
+export type {
+  IbPaletteDefinition,
+  IbPaletteId,
+  IbResolvedTheme,
+  IbThemeAppId,
+  IbThemePreference,
+} from './theme/ib-theme.service';
 
 export { IbCommandPaletteComponent } from './shortcuts/ib-command-palette.component';
 export { IbKbdComponent } from './shortcuts/ib-kbd.component';

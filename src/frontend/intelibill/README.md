@@ -16,7 +16,7 @@ Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ para
 
 ## Layout
 
-The sidebar and mobile menu group Stock & Supply, Money & Accounts, and Store into expandable cards. Opening a page expands its group. Counter links stay visible.
+The sidebar and mobile menu group Stock & Supply, Money & Accounts, and Store into expandable cards. Opening a page expands its group. Counter links stay visible. Users can choose any of the five approved palettes (**IB-Default**, **Indigo Ink**, **Cobalt**, **Graphite**, **Lagoon**) alongside System/Light/Dark mode from the desktop topbar, sidebar profile menu, phone drawer, and public authentication/invitation pages; choices persist in the browser under `intelibill.merchant.palette.v1` independently of the brightness setting.
 
 | Path | Purpose |
 |---|---|

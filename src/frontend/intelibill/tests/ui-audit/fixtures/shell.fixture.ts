@@ -137,6 +137,10 @@ export async function installShellFixture(page: Page, scenario: ShellScenario): 
   });
   await mockExternalRequests(page);
   await seedShellStorage(page, scenario);
+  await installShellRoutes(page, scenario);
+}
+
+export async function installShellRoutes(page: Page, scenario: ShellScenario): Promise<void> {
   await page.route(`${API_BASE}/**`, async (route) => {
     await handleApiRoute(route, scenario);
   });
@@ -348,9 +352,15 @@ function resourceForRequest(request: Request): ShellApiResource | null {
   if (request.method() === 'GET' && path === '/api/items/stream') return 'itemStream';
   if (
     request.method() === 'GET' &&
-    ['/api/suppliers', '/api/suppliers/directory', '/api/bank-accounts', '/api/items'].includes(
-      path,
-    )
+    (path === '/api/tills/capabilities' ||
+      path === '/api/dashboard' ||
+      path === '/api/auth/phone/availability' ||
+      path === '/api/auth/sign-in-methods' ||
+      /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path) ||
+      /^\/api\/licensing\/shops\/[^/]+\/(?:trading-authority|status|notices)$/.test(path) ||
+      ['/api/suppliers', '/api/suppliers/directory', '/api/bank-accounts', '/api/items'].includes(
+        path,
+      ))
   ) {
     return 'shellData';
   }
@@ -368,7 +378,14 @@ function knownMutation(request: Request): boolean {
   const path = new URL(request.url()).pathname;
   const method = request.method();
   return (
-    (method === 'POST' && ['/api/shops', '/api/shops/default'].includes(path)) ||
+    (method === 'POST' &&
+      [
+        '/api/shops',
+        '/api/shops/default',
+        '/api/shops/switch',
+        '/api/auth/login',
+        '/api/auth/token/revoke',
+      ].includes(path)) ||
     (method === 'PUT' && path === '/api/users/me') ||
     (method === 'POST' && path === '/api/users/me/change-password') ||
     (method === 'POST' && path === '/api/sales/invoice-leases/reserve') ||
@@ -396,6 +413,47 @@ async function fulfillKnownRequest(
     });
   } else if (request.method() === 'GET' && path === '/api/ping') {
     await fulfillJson(route, { serverTime: '2026-07-29T00:00:00.000Z' });
+  } else if (request.method() === 'GET' && path === '/api/auth/phone/availability') {
+    await fulfillJson(route, { enabled: false });
+  } else if (request.method() === 'GET' && path === '/api/auth/sign-in-methods') {
+    await fulfillJson(route, { hasPassword: true });
+  } else if (request.method() === 'POST' && path === '/api/auth/login') {
+    await fulfillJson(route, scenario.session);
+  } else if (request.method() === 'POST' && path === '/api/auth/token/revoke') {
+    await route.fulfill({ status: 204 });
+  } else if (request.method() === 'GET' && path === '/api/tills/capabilities') {
+    await fulfillJson(route, { enabled: false, mixedTenderEnabled: false, businessDate: '2026-07-29' });
+  } else if (request.method() === 'GET' && path === '/api/dashboard') {
+    await fulfillJson(route, emptyDashboardOverview());
+  } else if (request.method() === 'GET' && /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path)) {
+    await fulfillJson(route, {
+      version: 1,
+      showOnStartup: false,
+      sampleReceiptAcknowledgedAt: null,
+      canSavePreferences: true,
+    });
+  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/trading-authority$/.test(path)) {
+    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    await fulfillJson(route, {
+      schemaVersion: 1,
+      shopId,
+      enforced: false,
+      authorityVerifiedAt: '2026-07-29T00:00:00.000Z',
+      validUntil: '2099-01-01T00:00:00.000Z',
+    });
+  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/status$/.test(path)) {
+    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    await fulfillJson(route, activeShopLicenseStatus(shopId));
+  } else if (request.method() === 'GET' && /^\/api\/licensing\/shops\/[^/]+\/notices$/.test(path)) {
+    const shopId = path.split('/')[4] ?? scenario.session.activeShopId;
+    await fulfillJson(route, {
+      schemaVersion: 1,
+      shopId,
+      evaluatedAt: '2026-07-29T00:00:00.000Z',
+      notices: [],
+      nextDueAt: null,
+      nextCursor: null,
+    });
   } else if (request.method() === 'GET' && path === '/api/items/stream') {
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: '' });
   } else if (request.method() === 'GET' && path === '/api/suppliers/directory') {
@@ -438,9 +496,122 @@ async function fulfillKnownRequest(
   } else if (request.method() === 'PUT' && path.startsWith('/api/shops/')) {
     const segments = path.split('/');
     await fulfillJson(route, scenario.shopDetails[segments[3]]);
+  } else if (request.method() === 'POST' && path === '/api/shops/switch') {
+    const payload = request.postDataJSON() as { shopId?: string } | null;
+    const nextShopId = payload?.shopId ?? scenario.session.activeShopId;
+    await fulfillJson(route, {
+      accessToken: `${scenario.session.accessToken}-${nextShopId}`,
+      accessTokenExpiresAt: scenario.session.accessTokenExpiresAt,
+      activeShopId: nextShopId,
+      scopeVersion: 2,
+      shops: scenario.shops.map((shop) => ({ ...shop, isDefault: shop.shopId === nextShopId })),
+    });
+  } else if (request.method() === 'POST' && path === '/api/shops/default') {
+    const payload = request.postDataJSON() as { shopId?: string } | null;
+    const nextShopId = payload?.shopId ?? scenario.session.activeShopId;
+    await fulfillJson(route, {
+      ...scenario.session,
+      activeShopId: nextShopId,
+      shops: scenario.shops.map((shop) => ({ ...shop, isDefault: shop.shopId === nextShopId })),
+    });
   } else {
     await fulfillJson(route, scenario.session);
   }
+}
+
+function emptyDashboardOverview() {
+  return {
+    generatedAt: '2026-07-29T09:30:00.000Z',
+    startDate: '2026-07-01',
+    endDate: '2026-07-29',
+    salesCount: 0,
+    salesRevenue: 0,
+    hasNoSalesActivity: true,
+    customerCreditDue: 0,
+    salesBooked: 0,
+    netSalesBooked: 0,
+    wastageCost: 0,
+    cashCollected: 0,
+    profitBeforeTax: 0,
+    profitAfterTax: 0,
+    netProfit: 0,
+    cancellationAmount: 0,
+    cancellationCount: 0,
+    economics: {
+      version: 2,
+      costBasis: 'recorded-sale-cost/1',
+      netSalesExcludingTax: 0,
+      cogs: 0,
+      stockLoss: 0,
+      returnedGoodsWastageIncludedInCogs: 0,
+      grossTradingProfit: 0,
+      operatingExpenses: 0,
+      operatingProfit: 0,
+      grossMarginPercent: null,
+      markupPercent: null,
+      unclassifiedExpenseCount: 0,
+      unclassifiedExpenseAmount: 0,
+      operatingProfitStatus: 'Complete',
+      limitations: [],
+    },
+    netProfitChangePercent: null,
+    expenseRecorded: 0,
+    expenseCorrection: 0,
+    netExpense: 0,
+    supplierPayables: 0,
+    creditSalesAmount: 0,
+    creditSalesPercentage: 0,
+    paymentMix: null,
+    creditNoteSettlementAmount: 0,
+    creditShareWarning: false,
+    runningLowStockCount: 0,
+    lowStockItemCount: 0,
+    criticalStockCount: 0,
+    rankedShortageList: [],
+    highestDueCustomer: null,
+    topFiveDueCustomers: [],
+    alerts: [],
+    salesTrendSeries: [],
+    revenueVsExpenses: [],
+    profitTrendSeries: [],
+    paymentMixTrendSeries: [],
+    previousPeriodSummary: null,
+    latestSales: [],
+    stockValue: 0,
+  };
+}
+
+function activeShopLicenseStatus(shopId: string) {
+  return {
+    schemaVersion: 1,
+    shopId,
+    evaluatedAt: '2026-07-29T00:00:00.000Z',
+    state: 'Active',
+    term: {
+      termId: 'term-ui-audit',
+      state: 'Active',
+      evidenceState: 'Complete',
+      basis: 'Paid',
+      billingPeriod: 'Month',
+      timeZone: 'Asia/Kolkata',
+      startsAt: '2026-07-01T00:00:00.000Z',
+      paidThrough: '2099-01-01T00:00:00.000Z',
+      graceEndsAt: '2099-01-08T00:00:00.000Z',
+      accessEndsAt: '2099-01-08T00:00:00.000Z',
+      nextDeadline: '2099-01-01T00:00:00.000Z',
+      nextPeriodEndsAt: null,
+      coverageMode: 'Independent',
+      purchasedCapacity: 1,
+      memberAllowance: 5,
+      sourceReference: 'ui-audit',
+      developmentFixture: false,
+      commercial: null,
+    },
+    accountId: null,
+    observeOnly: true,
+    entitlementSynchronization: 'NotAvailable',
+    paymentVerification: 'NotAvailable',
+  };
 }
 
 async function fulfillJson(route: Route, body: unknown, status = 200): Promise<void> {

@@ -1,10 +1,92 @@
 @if (mode() === 'segmented') {
-  <ib-segmented-control
-    [options]="options()"
-    [value]="theme.preference()"
-    [ariaLabel]="ariaLabel()"
-    (valueChange)="theme.setPreference($event)"
-  />
+  @if (showPalettePicker()) {
+    <div class="ib-theme-inline">
+      <ib-segmented-control
+        [options]="options()"
+        [value]="theme.preference()"
+        [ariaLabel]="resolvedModeLabel()"
+        (valueChange)="theme.setPreference($event)"
+      />
+      <div class="ib-theme-field">
+        <label [for]="selectTriggerId" class="ib-theme-field__label">{{ paletteLabel() }}</label>
+        <ib-select
+          size="sm"
+          align="start"
+          [triggerId]="selectTriggerId"
+          [ariaLabel]="paletteSelectAriaLabel()"
+          [options]="paletteOptions"
+          [value]="theme.palette()"
+          (valueChange)="theme.setPalette($event)"
+        />
+      </div>
+    </div>
+  } @else {
+    <ib-segmented-control
+      [options]="options()"
+      [value]="theme.preference()"
+      [ariaLabel]="ariaLabel()"
+      (valueChange)="theme.setPreference($event)"
+    />
+  }
+} @else if (showPalettePicker()) {
+  <brn-popover
+    [align]="align()"
+    [sideOffset]="6"
+    [role]="null"
+    [attachTo]="appearanceTrigger"
+    [state]="popoverOpen() ? 'open' : 'closed'"
+    (stateChanged)="onPopoverStateChanged($event)"
+    (closed)="onPopoverClosed()"
+  >
+    <button
+      #appearanceTrigger
+      brnPopoverTrigger
+      type="button"
+      class="ib-btn ib-btn--ghost ib-btn--icon ib-theme-trigger"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="popoverOpen()"
+      [attr.aria-label]="resolvedAppearanceLabel()"
+      [attr.title]="resolvedAppearanceLabel()"
+    >
+      @if (theme.preference() === 'system') {
+        <svg lucideMonitor [size]="18" />
+      } @else if (theme.preference() === 'dark') {
+        <svg lucideMoon [size]="18" />
+      } @else {
+        <svg lucideSun [size]="18" />
+      }
+    </button>
+
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <div
+        class="ib-theme-popover"
+        role="dialog"
+        [attr.aria-label]="resolvedAppearanceLabel()"
+      >
+        <div class="ib-theme-field">
+          <span class="ib-theme-field__label">{{ resolvedModeLabel() }}</span>
+          <ib-segmented-control
+            [options]="options()"
+            [value]="theme.preference()"
+            [ariaLabel]="resolvedModeLabel()"
+            (valueChange)="theme.setPreference($event)"
+          />
+        </div>
+        <div class="ib-theme-field">
+          <label [for]="selectTriggerId" class="ib-theme-field__label">{{ paletteLabel() }}</label>
+          <ib-select
+            size="sm"
+            align="start"
+            [triggerId]="selectTriggerId"
+            [ariaLabel]="paletteSelectAriaLabel()"
+            [options]="paletteOptions"
+            [value]="theme.palette()"
+            (valueChange)="theme.setPalette($event)"
+          />
+        </div>
+      </div>
+    </ng-template>
+  </brn-popover>
 } @else {
   <button
     type="button"

@@ -3,6 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  IB_DEFAULT_PALETTE,
+  IB_PALETTES,
+  IB_THEME_APP_ID,
   IB_THEME_STORAGE_KEY,
   IbAutocompleteComponent,
   IbCommandPaletteComponent,
@@ -12,6 +15,10 @@ import {
   IbDialogComponent,
   IbShortcutRegistryService,
   IbThemeService,
+  IbThemeToggleComponent,
+  ibPaletteStorageKey,
+  type IbPaletteId,
+  type IbThemePreference,
   type IbTableColumn,
 } from '@intelibill/ui';
 
@@ -89,6 +96,7 @@ describe('@intelibill/ui foundation', () => {
     storage.clear();
     Object.defineProperty(window, 'localStorage', { value: mockStorage, configurable: true });
     delete document.documentElement.dataset['theme'];
+    delete document.documentElement.dataset['palette'];
   });
 
   afterEach(() => {
@@ -111,6 +119,319 @@ describe('@intelibill/ui foundation', () => {
     expect(service.resolvedTheme()).toBe('light');
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(window.localStorage.getItem(IB_THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  describe('Merchant palette preference and legacy callers (table-driven)', () => {
+    const MERCHANT_PALETTE_KEY = ibPaletteStorageKey('merchant');
+    const LICENSING_PALETTE_KEY = ibPaletteStorageKey('licensing');
+    let originalMatchMedia: typeof window.matchMedia;
+
+    function mockMatchMedia(initialDark: boolean) {
+      let matches = initialDark;
+      const listeners = new Set<(event: MediaQueryListEvent) => void>();
+      const query = {
+        get matches() {
+          return matches;
+        },
+        media: '(prefers-color-scheme: dark)',
+        addEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+          listeners.add(listener);
+        }),
+        removeEventListener: vi.fn((_type: string, listener: (event: MediaQueryListEvent) => void) => {
+          listeners.delete(listener);
+        }),
+      };
+      Object.defineProperty(window, 'matchMedia', {
+        value: vi.fn(() => query),
+        configurable: true,
+      });
+      return {
+        emit(nextDark: boolean) {
+          matches = nextDark;
+          for (const listener of [...listeners]) {
+            listener({ matches: nextDark } as MediaQueryListEvent);
+          }
+        },
+        listenerCount: () => listeners.size,
+      };
+    }
+
+    beforeEach(() => {
+      originalMatchMedia = window.matchMedia;
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window, 'matchMedia', { value: originalMatchMedia, configurable: true });
+    });
+
+    it('exposes an immutable canonical palette catalogue and app-scoped keys', () => {
+      expect(Object.isFrozen(IB_PALETTES)).toBe(true);
+      expect(IB_PALETTES.map((entry) => [entry.id, entry.name])).toEqual([
+        ['ib-default', 'IB-Default'],
+        ['indigo-ink', 'Indigo Ink'],
+        ['cobalt', 'Cobalt'],
+        ['graphite', 'Graphite'],
+        ['lagoon', 'Lagoon'],
+      ]);
+      expect(MERCHANT_PALETTE_KEY).toBe('intelibill.merchant.palette.v1');
+      expect(LICENSING_PALETTE_KEY).toBe('intelibill.licensing.palette.v1');
+    });
+
+    const restorationCases: ReadonlyArray<{
+      readonly label: string;
+      readonly appId: 'merchant' | null;
+      readonly osDark: boolean;
+      readonly saved: Readonly<Record<string, string>>;
+      readonly expectedPreference: IbThemePreference;
+      readonly expectedResolved: 'light' | 'dark';
+      readonly expectedPalette: IbPaletteId;
+    }> = [
+      {
+        label: 'fresh Merchant profile on light OS',
+        appId: 'merchant',
+        osDark: false,
+        saved: {},
+        expectedPreference: 'system',
+        expectedResolved: 'light',
+        expectedPalette: 'ib-default',
+      },
+      {
+        label: 'fresh Merchant profile on dark OS',
+        appId: 'merchant',
+        osDark: true,
+        saved: {},
+        expectedPreference: 'system',
+        expectedResolved: 'dark',
+        expectedPalette: 'ib-default',
+      },
+      {
+        label: 'returning Dark-only profile without palette key',
+        appId: 'merchant',
+        osDark: false,
+        saved: { [IB_THEME_STORAGE_KEY]: 'dark' },
+        expectedPreference: 'dark',
+        expectedResolved: 'dark',
+        expectedPalette: 'ib-default',
+      },
+      {
+        label: 'returning Merchant profile with saved Lagoon and Dark',
+        appId: 'merchant',
+        osDark: false,
+        saved: { [IB_THEME_STORAGE_KEY]: 'dark', [MERCHANT_PALETTE_KEY]: 'lagoon' },
+        expectedPreference: 'dark',
+        expectedResolved: 'dark',
+        expectedPalette: 'lagoon',
+      },
+      {
+        label: 'invalid Merchant palette value falls back to IB-Default',
+        appId: 'merchant',
+        osDark: false,
+        saved: { [MERCHANT_PALETTE_KEY]: 'sunset-neon' },
+        expectedPreference: 'system',
+        expectedResolved: 'light',
+        expectedPalette: 'ib-default',
+      },
+      {
+        label: 'other app palette key does not leak into Merchant',
+        appId: 'merchant',
+        osDark: false,
+        saved: { [LICENSING_PALETTE_KEY]: 'cobalt' },
+        expectedPreference: 'system',
+        expectedResolved: 'light',
+        expectedPalette: 'ib-default',
+      },
+      {
+        label: 'unconfigured consumer without app identity ignores Merchant palette key',
+        appId: null,
+        osDark: false,
+        saved: { [MERCHANT_PALETTE_KEY]: 'cobalt', [IB_THEME_STORAGE_KEY]: 'dark' },
+        expectedPreference: 'dark',
+        expectedResolved: 'dark',
+        expectedPalette: 'ib-default',
+      },
+    ];
+
+    for (const testCase of restorationCases) {
+      it(`restores ${testCase.label}`, () => {
+        mockMatchMedia(testCase.osDark);
+        for (const [key, value] of Object.entries(testCase.saved)) {
+          storage.set(key, value);
+        }
+        if (testCase.appId) {
+          TestBed.configureTestingModule({
+            providers: [{ provide: IB_THEME_APP_ID, useValue: testCase.appId }],
+          });
+        }
+
+        const service = TestBed.inject(IbThemeService);
+        expect(service.paletteEnabled).toBe(testCase.appId !== null);
+        expect(service.preference()).toBe(testCase.expectedPreference);
+        expect(service.resolvedTheme()).toBe(testCase.expectedResolved);
+        expect(service.palette()).toBe(testCase.expectedPalette);
+        expect(document.documentElement.dataset['theme']).toBe(testCase.expectedResolved);
+        expect(document.documentElement.dataset['palette']).toBe(testCase.expectedPalette);
+      });
+    }
+
+    it('keeps brightness and palette independent across updates and service recreation', () => {
+      mockMatchMedia(false);
+      TestBed.configureTestingModule({
+        providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+      });
+
+      const first = TestBed.inject(IbThemeService);
+      first.setPalette('indigo-ink');
+      expect(first.preference()).toBe('system');
+      expect(first.palette()).toBe('indigo-ink');
+      expect(storage.get(MERCHANT_PALETTE_KEY)).toBe('indigo-ink');
+      expect(storage.has(IB_THEME_STORAGE_KEY)).toBe(false);
+
+      first.setPreference('dark');
+      expect(first.palette()).toBe('indigo-ink');
+      expect(storage.get(IB_THEME_STORAGE_KEY)).toBe('dark');
+      expect(storage.get(MERCHANT_PALETTE_KEY)).toBe('indigo-ink');
+
+      first.setPalette('invalid-palette' as IbPaletteId);
+      expect(first.palette()).toBe(IB_DEFAULT_PALETTE);
+      expect(storage.get(MERCHANT_PALETTE_KEY)).toBe(IB_DEFAULT_PALETTE);
+
+      first.setPalette('cobalt');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+      });
+      const recreated = TestBed.inject(IbThemeService);
+      expect(recreated.preference()).toBe('dark');
+      expect(recreated.palette()).toBe('cobalt');
+    });
+
+    it('survives unreadable storage, unavailable writer, and missing app identity writes', () => {
+      mockMatchMedia(false);
+      const throwingStorage: Storage = {
+        ...mockStorage,
+        getItem: () => {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+        setItem: () => {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        },
+      };
+      Object.defineProperty(window, 'localStorage', { value: throwingStorage, configurable: true });
+      TestBed.configureTestingModule({
+        providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+      });
+
+      const service = TestBed.inject(IbThemeService);
+      expect(service.preference()).toBe('system');
+      expect(service.palette()).toBe('ib-default');
+
+      service.setPalette('graphite');
+      expect(service.palette()).toBe('graphite');
+      expect(document.documentElement.dataset['palette']).toBe('graphite');
+
+      TestBed.resetTestingModule();
+      const setItemSpy = vi.spyOn(mockStorage, 'setItem');
+      Object.defineProperty(window, 'localStorage', { value: mockStorage, configurable: true });
+      const unconfigured = TestBed.inject(IbThemeService);
+      setItemSpy.mockClear();
+      unconfigured.setPalette('cobalt');
+      expect(setItemSpy).not.toHaveBeenCalled();
+      setItemSpy.mockRestore();
+    });
+
+    function dispatchStorage(
+      key: string | null,
+      newValue: string | null,
+      storageArea: Storage | null = window.localStorage,
+    ): void {
+      const event = new StorageEvent('storage', { key, newValue });
+      Object.defineProperty(event, 'storageArea', { value: storageArea, configurable: true });
+      window.dispatchEvent(event);
+    }
+
+    it('reacts to storage and matchMedia events without writing back and cleans up on destroy', () => {
+      const media = mockMatchMedia(false);
+      const setItemSpy = vi.spyOn(mockStorage, 'setItem');
+      TestBed.configureTestingModule({
+        providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
+      });
+      const service = TestBed.inject(IbThemeService);
+      setItemSpy.mockClear();
+
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt');
+      expect(service.palette()).toBe('cobalt');
+      expect(document.documentElement.dataset['palette']).toBe('cobalt');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      dispatchStorage(LICENSING_PALETTE_KEY, 'lagoon');
+      expect(service.palette()).toBe('cobalt');
+
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'graphite', window.sessionStorage);
+      expect(service.palette()).toBe('cobalt');
+
+      media.emit(true);
+      expect(service.preference()).toBe('system');
+      expect(service.resolvedTheme()).toBe('dark');
+      expect(service.palette()).toBe('cobalt');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      dispatchStorage(MERCHANT_PALETTE_KEY, null);
+      expect(service.palette()).toBe('ib-default');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      dispatchStorage(IB_THEME_STORAGE_KEY, 'light');
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'lagoon');
+      expect(service.preference()).toBe('light');
+      expect(service.palette()).toBe('lagoon');
+
+      dispatchStorage(null, null);
+      expect(service.preference()).toBe('system');
+      expect(service.palette()).toBe('ib-default');
+      expect(setItemSpy).not.toHaveBeenCalled();
+
+      TestBed.resetTestingModule();
+      expect(media.listenerCount()).toBe(0);
+      dispatchStorage(MERCHANT_PALETTE_KEY, 'cobalt');
+      expect(document.documentElement.dataset['palette']).toBe('ib-default');
+      setItemSpy.mockRestore();
+    });
+
+    it('keeps unconfigured IbThemeToggleComponent in legacy cycle and segmented modes', () => {
+      mockMatchMedia(false);
+      const cycleFixture = TestBed.createComponent(IbThemeToggleComponent);
+      cycleFixture.componentRef.setInput('mode', 'cycle');
+      cycleFixture.componentRef.setInput('ariaLabel', 'Switch theme');
+      cycleFixture.componentRef.setInput('lightLabel', 'Light');
+      cycleFixture.componentRef.setInput('darkLabel', 'Dark');
+      cycleFixture.componentRef.setInput('systemLabel', 'System');
+      cycleFixture.detectChanges();
+
+      const button = cycleFixture.nativeElement.querySelector('button') as HTMLButtonElement;
+      expect(button.getAttribute('aria-haspopup')).toBeNull();
+      expect(cycleFixture.nativeElement.querySelector('[role="combobox"]')).toBeNull();
+      const service = TestBed.inject(IbThemeService);
+      button.click();
+      expect(service.preference()).toBe('light');
+      button.click();
+      expect(service.preference()).toBe('dark');
+      button.click();
+      expect(service.preference()).toBe('system');
+      expect(storage.has(MERCHANT_PALETTE_KEY)).toBe(false);
+      expect(storage.has(LICENSING_PALETTE_KEY)).toBe(false);
+      cycleFixture.destroy();
+
+      const segFixture = TestBed.createComponent(IbThemeToggleComponent);
+      segFixture.componentRef.setInput('mode', 'segmented');
+      segFixture.componentRef.setInput('ariaLabel', 'Theme');
+      segFixture.componentRef.setInput('lightLabel', 'Light');
+      segFixture.componentRef.setInput('darkLabel', 'Dark');
+      segFixture.componentRef.setInput('systemLabel', 'System');
+      segFixture.detectChanges();
+
+      expect(segFixture.nativeElement.querySelector('[role="group"]')).toBeTruthy();
+      expect(segFixture.nativeElement.querySelector('[role="combobox"]')).toBeNull();
+      segFixture.destroy();
+    });
   });
 
   it('fires registered shortcuts, opens palette/cheatsheet, and respects editable targets', () => {

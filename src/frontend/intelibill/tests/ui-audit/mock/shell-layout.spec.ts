@@ -1,15 +1,17 @@
 import { chromium, expect, firefox, test, webkit, type BrowserType, type Page } from '@playwright/test';
 
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
-import { assertNoUnexpectedBrowserFailures, collectBrowserFailures, waitForStablePage } from '../support/audit-page';
+import { assertNoUnexpectedBrowserFailures, collectBrowserFailures, mockExternalRequests, waitForStablePage } from '../support/audit-page';
 import {
   SHELL_ENGLISH_VIEWPORTS,
   SHELL_LOCALE_VIEWPORTS,
   createShellScenario,
   filterDeclaredShellFailures,
   installShellFixture,
+  installShellRoutes,
   type ShellScenario,
 } from '../fixtures/shell.fixture';
+import { APPROVED_PALETTES, assertRenderedPalette } from '../fixtures/palette-audit.helper';
 
 const API_BASE = 'http://localhost:5277/api';
 const ROLE_PROFILES = [
@@ -158,6 +160,396 @@ test.describe('shell', () => {
     }
   });
 });
+
+const CANONICAL_PALETTE_NAMES = ['IB-Default', 'Indigo Ink', 'Cobalt', 'Graphite', 'Lagoon'] as const;
+
+test.describe('Merchant palette', () => {
+  test('desktop opens the picker and applies Cobalt', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'desktop topbar appearance control');
+    const scenario = createShellScenario({ role: 'Owner' });
+    const collector = collectBrowserFailures(page);
+
+    try {
+      await installShellFixture(page, scenario);
+      await page.goto('/sales');
+      await waitForStablePage(page);
+
+      const trigger = page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' });
+      await expect(trigger).toBeVisible();
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+
+      const dialog = page.getByRole('dialog', { name: 'Appearance' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('group', { name: 'Theme' })).toBeVisible();
+
+      const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
+      await expect(paletteSelect).toHaveText('IB-Default');
+      await paletteSelect.focus();
+      await page.keyboard.press('ArrowDown');
+
+      const listbox = page.locator('.cdk-overlay-container').getByRole('listbox');
+      await expect(listbox).toBeVisible();
+      const options = listbox.getByRole('option');
+      await expect(options).toHaveText([...CANONICAL_PALETTE_NAMES]);
+      await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+
+      await options.filter({ hasText: 'Cobalt' }).click();
+      await expect(paletteSelect).toHaveText('Cobalt');
+      await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');
+      await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(237, 242, 252)');
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+    } finally {
+      collector.dispose();
+    }
+  });
+
+  test('renders all five palettes in light and dark', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'desktop ten palette/mode combinations');
+    const scenario = createShellScenario({ role: 'Owner' });
+    const collector = collectBrowserFailures(page);
+
+    try {
+      await installShellFixture(page, scenario);
+      await page.goto('/sales');
+      await waitForStablePage(page);
+
+      await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Appearance' });
+      await expect(dialog).toBeVisible();
+      const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
+
+      for (const mode of ['light', 'dark'] as const) {
+        const modeLabel = mode === 'light' ? 'Light' : 'Dark';
+        await dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: modeLabel }).click();
+        for (const spec of APPROVED_PALETTES) {
+          await paletteSelect.click();
+          const listbox = page.locator('.cdk-overlay-container').getByRole('listbox');
+          await listbox.getByRole('option', { name: spec.name, exact: true }).click();
+          await expect(paletteSelect).toHaveText(spec.name);
+          await assertRenderedPalette(page, spec, mode);
+        }
+      }
+
+      assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+    } finally {
+      collector.dispose();
+    }
+  });
+
+  test('profile keyboard and phone touch selection (viewport cases)', async ({ browser, page }, testInfo) => {
+    if (testInfo.project.name === 'chromium-desktop') {
+      await assertDesktopProfileAndShortcut(page);
+      return;
+    }
+    test.skip(testInfo.project.name !== 'chromium-mobile', 'desktop or phone viewport case');
+    await assertPhoneDrawerTouchSelection(browser);
+  });
+
+  test('public choice survives reload, sign-in, shop switch and sign-out', async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'desktop public lifecycle persistence');
+    const scenario = createShellScenario({ role: 'Owner' });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      locale: 'en-IN',
+      timezoneId: 'Asia/Kolkata',
+      colorScheme: 'light',
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+      baseURL: 'http://127.0.0.1:4300',
+    });
+    const page = await context.newPage();
+    const collector = collectBrowserFailures(page);
+
+    try {
+      await mockExternalRequests(page);
+      await installShellRoutes(page, scenario);
+      await page.goto('/login');
+      await waitForStablePage(page);
+
+      await selectPublicPalette(page, 'Cobalt');
+      await assertPublicPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+
+      await page.reload();
+      await waitForStablePage(page);
+      await assertPublicPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+
+      await page.locator('#identifier').fill(scenario.session.user.email);
+      await page.locator('#password').fill('ValidPassword1!');
+      await page.locator('button[type="submit"]').click();
+      await expect(page.locator('.app-shell')).toBeVisible();
+      await expect(page.locator('.active-shop-caption').first()).toContainText('Primary');
+      await assertShellPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+
+      await page.locator('button[aria-label="Switch active shop"]:visible').click();
+      const switchRequest = page.waitForRequest(
+        (req) => req.method() === 'POST' && req.url() === `${API_BASE}/shops/switch`,
+      );
+      await page.locator('.shop-menu').getByRole('menuitem').filter({ hasText: 'Secondary' }).click();
+      await switchRequest;
+      await expect(page.locator('.active-shop-caption').first()).toContainText('Secondary');
+      await assertShellPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+
+      await page.locator('.shell-sidebar .ib-profile__trigger').click();
+      await page.locator('.ib-profile__popover').getByRole('menuitem', { name: 'Logout' }).click();
+      await expect(page).toHaveURL(/\/login$/);
+      await page.reload();
+      await waitForStablePage(page);
+      await assertPublicPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+
+      await page.goto('/invitations/accept');
+      await waitForStablePage(page);
+      await assertPublicPaletteState(page, 'cobalt', 'Cobalt', 'rgb(237, 242, 252)');
+      assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+    } finally {
+      collector.dispose();
+      await context.close();
+    }
+
+    await assertFreshContextStartsDefault(browser, scenario);
+  });
+});
+
+async function selectPublicPalette(page: Page, paletteName: string): Promise<void> {
+  const trigger = page.locator('.ib-auth-topbar__controls').getByRole('button', { name: 'Appearance' });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog).toBeVisible();
+  const select = dialog.getByRole('combobox', { name: /Palette/ });
+  await expect(select).toHaveText('IB-Default');
+  await select.click();
+  const listbox = page.locator('.cdk-overlay-container').getByRole('listbox');
+  await expect(listbox).toBeVisible();
+  await expect(listbox.locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await listbox.getByRole('option', { name: paletteName, exact: true }).click();
+  await expect(listbox).toHaveCount(0);
+  await expect(select).toHaveText(paletteName);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}
+
+async function assertPublicPaletteState(
+  page: Page,
+  expectedId: string,
+  expectedLabel: string,
+  expectedCanvas: string,
+): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-palette', expectedId);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.ib-auth-shell')).toHaveCSS('background-color', expectedCanvas);
+  const stored = await page.evaluate(() => ({
+    palette: localStorage.getItem('intelibill.merchant.palette.v1'),
+    mode: localStorage.getItem('intelibill.theme.v1'),
+  }));
+  expect(stored.palette).toBe(expectedId === 'ib-default' ? null : expectedId);
+  expect(stored.mode).toBeNull();
+  const trigger = page.locator('.ib-auth-topbar__controls').getByRole('button', { name: 'Appearance' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog.getByRole('combobox', { name: /Palette/ })).toHaveText(expectedLabel);
+  await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}
+
+async function assertShellPaletteState(
+  page: Page,
+  expectedId: string,
+  expectedLabel: string,
+  expectedCanvas: string,
+): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-palette', expectedId);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('.app-shell')).toHaveCSS('background-color', expectedCanvas);
+  const stored = await page.evaluate(() => ({
+    palette: localStorage.getItem('intelibill.merchant.palette.v1'),
+    mode: localStorage.getItem('intelibill.theme.v1'),
+  }));
+  expect(stored.palette).toBe(expectedId);
+  expect(stored.mode).toBeNull();
+  await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog.getByRole('combobox', { name: /Palette/ })).toHaveText(expectedLabel);
+  await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}
+
+async function assertFreshContextStartsDefault(
+  browser: import('@playwright/test').Browser,
+  scenario: ShellScenario,
+): Promise<void> {
+  const freshContext = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    locale: 'en-IN',
+    timezoneId: 'Asia/Kolkata',
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    baseURL: 'http://127.0.0.1:4300',
+  });
+  const freshPage = await freshContext.newPage();
+  const collector = collectBrowserFailures(freshPage);
+  try {
+    await mockExternalRequests(freshPage);
+    await installShellRoutes(freshPage, scenario);
+    await freshPage.goto('/login');
+    await waitForStablePage(freshPage);
+    await assertPublicPaletteState(freshPage, 'ib-default', 'IB-Default', 'rgb(247, 247, 245)');
+    assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+  } finally {
+    collector.dispose();
+    await freshContext.close();
+  }
+}
+
+async function assertDesktopProfileAndShortcut(page: Page): Promise<void> {
+  const scenario = createShellScenario({ role: 'Owner' });
+  const collector = collectBrowserFailures(page);
+  try {
+    await installShellFixture(page, scenario);
+    await page.goto('/sales');
+    await waitForStablePage(page);
+
+    const profileTrigger = page.locator('.shell-sidebar .ib-profile__trigger');
+    await profileTrigger.focus();
+    await page.keyboard.press('Enter');
+    const profileMenu = page.locator('.ib-profile__popover');
+    await expect(profileMenu).toBeVisible();
+
+    const paletteSelect = profileMenu.getByRole('combobox', { name: /Palette/ });
+    await expect(paletteSelect).toHaveText('IB-Default');
+    await paletteSelect.focus();
+    await page.keyboard.press('ArrowDown');
+    const listbox = page.locator('.cdk-overlay-container').getByRole('listbox');
+    await expect(listbox).toBeVisible();
+    await expect(listbox.getByRole('option', { name: 'IB-Default', exact: true })).toHaveAttribute(
+      'data-highlighted',
+      '',
+    );
+    await page.keyboard.press('ArrowDown');
+    await expect(listbox.getByRole('option', { name: 'Indigo Ink', exact: true })).toHaveAttribute(
+      'data-highlighted',
+      '',
+    );
+    await page.keyboard.press('Enter');
+    await expect(listbox).toHaveCount(0);
+    await expect(paletteSelect).toHaveText('Indigo Ink');
+    await expect(paletteSelect).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
+    await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(241, 242, 247)');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(listbox).toBeVisible();
+    await expect(listbox.getByRole('option', { name: 'Indigo Ink', exact: true })).toHaveAttribute(
+      'data-highlighted',
+      '',
+    );
+    await page.keyboard.press('ArrowDown');
+    await expect(listbox.getByRole('option', { name: 'Cobalt', exact: true })).toHaveAttribute(
+      'data-highlighted',
+      '',
+    );
+    await page.keyboard.press('Escape');
+    await expect(listbox).toHaveCount(0);
+    await expect(paletteSelect).toHaveText('Indigo Ink');
+    await expect(paletteSelect).toBeFocused();
+    await expect(profileMenu).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(profileMenu).toHaveCount(0);
+    await expect(profileTrigger).toBeFocused();
+
+    for (const [expectedPref, expectedResolved] of [
+      ['light', 'light'],
+      ['dark', 'dark'],
+      ['system', 'light'],
+    ] as const) {
+      await page.keyboard.press('Alt+Shift+M');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', expectedResolved);
+      await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
+      expect(await page.evaluate(() => localStorage.getItem('intelibill.theme.v1'))).toBe(expectedPref);
+    }
+
+    assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+  } finally {
+    collector.dispose();
+  }
+}
+
+async function assertPhoneDrawerTouchSelection(browser: import('@playwright/test').Browser): Promise<void> {
+  const scenario = createShellScenario({ role: 'Owner', locale: 'hi-IN' });
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+    locale: 'hi-IN',
+    timezoneId: 'Asia/Kolkata',
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    baseURL: 'http://127.0.0.1:4300',
+  });
+  const page = await context.newPage();
+  const collector = collectBrowserFailures(page);
+  try {
+    await installShellFixture(page, scenario);
+    await page.goto('/sales');
+    await waitForStablePage(page);
+
+    await page.locator('.mobile-menu-trigger').tap();
+    const drawer = page.locator('.mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+
+    const modeGroup = drawer.getByRole('group', { name: 'थीम' });
+    await expect(modeGroup.getByRole('button', { name: 'सिस्टम' })).toHaveAttribute('aria-pressed', 'true');
+    await modeGroup.getByRole('button', { name: 'डार्क' }).tap();
+    await expect(modeGroup.getByRole('button', { name: 'डार्क' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+    const paletteSelect = drawer.getByRole('combobox', { name: /रंग पैलेट/ });
+    await expect(paletteSelect).toHaveText('IB-Default');
+    await paletteSelect.tap();
+    const listbox = page.locator('.cdk-overlay-container').getByRole('listbox');
+    await expect(listbox.getByRole('option')).toHaveText([...CANONICAL_PALETTE_NAMES]);
+    await listbox.getByRole('option', { name: 'Lagoon', exact: true }).tap();
+    await expect(paletteSelect).toHaveText('Lagoon');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
+    await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(12, 32, 36)');
+
+    await drawer.locator('button[brnSheetClose]').tap();
+    await expect(drawer).toHaveCount(0);
+
+    await page.locator('.mobile-menu-trigger').tap();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('group', { name: 'थीम' }).getByRole('button', { name: 'डार्क' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const reopenedSelect = drawer.getByRole('combobox', { name: 'रंग पैलेट: Lagoon' });
+    await expect(reopenedSelect).toHaveText('Lagoon');
+    await reopenedSelect.tap();
+    await expect(
+      page.locator('.cdk-overlay-container').getByRole('listbox').getByRole('option', { name: 'Lagoon', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+
+    assertNoUnexpectedBrowserFailures(filterDeclaredShellFailures(collector.failures, scenario));
+  } finally {
+    collector.dispose();
+    await context.close();
+  }
+}
 
 async function withShellPage(browserType: BrowserType, viewport: { readonly width: number; readonly height: number }, scenario: ShellScenario, assertion: (page: Page) => Promise<void>): Promise<void> {
   const browser = await browserType.launch();
