@@ -23,6 +23,11 @@ apps and migration jobs. The infrastructure review runs through the explicit
 `apply-dev-infrastructure` dispatch of **Infra and App Deployment** (`deploy-dev.yml`). If a release depends on new infrastructure, operators
 complete that dispatch before requesting the application release.
 
+The release manifest must match the selected successful `main` Build run's
+commit and attempt. If the dispatch commit differs, the workflow shows both
+commits and the selected apps before the protected `dev` job. The reviewer's
+approval authorizes deploying the verified build digests.
+
 ## Dev workloads
 
 | Resource | Configuration |

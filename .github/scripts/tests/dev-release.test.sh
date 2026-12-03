@@ -4,7 +4,7 @@ set -euo pipefail
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-export GITHUB_REPOSITORY=chanakya-net/intelibill GITHUB_RUN_ATTEMPT=2 GITHUB_SHA=abcdef
+export GITHUB_REPOSITORY=chanakya-net/intelibill GITHUB_RUN_ATTEMPT=2 GITHUB_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 reject() {
   if "$@" >"$work/unexpected" 2>/dev/null; then
@@ -20,12 +20,35 @@ jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '{
 }' >"$work/run.json"
 manifest="$scripts/dev-release-manifest.sh"
 [[ "$(bash "$manifest" verify-run "$work/run.json")" == 2 ]]
+other_commit=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+GITHUB_SHA="$other_commit" bash "$manifest" verify-run "$work/run.json" >/dev/null
 for changed_field in '.head_branch = "feature"' '.event = "pull_request"' '.conclusion = "failure"' \
   '.status = "in_progress"' '.path = ".github/workflows/other.yml"' '.path = ".github/workflows/deploy-dev.yml@main"' \
   '.head_repository.full_name = "fork/intelibill"' '.head_sha = "different"'; do
   jq "$changed_field" "$work/run.json" >"$work/other.json"
   reject bash "$manifest" verify-run "$work/other.json"
 done
+
+# The protected Dev environment supplies the approve/reject prompt.
+review_commit() (
+  export GITHUB_STEP_SUMMARY="$work/review-summary" GITHUB_OUTPUT="$work/review-output"
+  export GITHUB_SERVER_URL=https://github.com IMAGES_RUN_ID=123 RELEASE_APPS=merchant-api
+  export PUBLISH_COMMIT="$other_commit"
+  gh() {
+    [[ "$*" == "api repos/$GITHUB_REPOSITORY/environments/dev" ]] || return 1
+    cat "$work/environment.json"
+  }
+  source "$scripts/review-dev-build-commit.sh"
+)
+for rules in '[]' '[{"type":"wait_timer"}]' '[{"type":"required_reviewers","reviewers":[]}]'; do
+  jq -n --argjson rules "$rules" '{protection_rules: $rules}' >"$work/environment.json"
+  reject review_commit
+done
+printf '%s\n' '{"protection_rules":[{"type":"required_reviewers","reviewers":[{"type":"User"}]}]}' >"$work/environment.json"
+review_commit >"$work/warning"
+grep -q '^::warning::' "$work/warning"
+grep -Fq "$other_commit...$GITHUB_SHA" "$work/review-summary"
+grep -Fq 'Confirm Build 123' "$work/review-output"
 
 digest="$(printf '%064d' 1)"
 image_files=()
@@ -37,6 +60,9 @@ done
 bash "$manifest" write "$work/release.json" "${image_files[@]}"
 all_apps=(merchant-api merchant-web hsn-finder licensing-api provider-console)
 both="$(bash "$manifest" select "$work/release.json" 2 "${all_apps[@]}")"
+confirmed="$(PUBLISH_COMMIT="$GITHUB_SHA" GITHUB_SHA="$other_commit" bash "$manifest" select "$work/release.json" 2 "${all_apps[@]}")"
+[[ "$confirmed" == "$both" ]]
+PUBLISH_COMMIT="$other_commit" reject bash "$manifest" select "$work/release.json" 2 merchant-api
 merchant="$(bash "$manifest" select "$work/release.json" 2 merchant-api merchant-web hsn-finder)"
 licensing="$(bash "$manifest" select "$work/release.json" 2 licensing-api provider-console)"
 jq -e 'keys == ["api","hsn-finder","licensing-api","licensing-migrate","licensing-web","migrate","web"]' <<<"$both" >/dev/null

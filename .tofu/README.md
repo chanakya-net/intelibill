@@ -211,8 +211,7 @@ Two workflows release the applications, both run from `main`:
    before apply. The run's **Summary** lists each changed resource; the full
    plan diff is the **Infrastructure Plan** comment on the pull request.
 3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
-   successful **Build** run for the current `main` commit (a push or a manual
-   run). Run **Infra and App Deployment** with the `deploy-dev-apps` action,
+   successful **Build** run from `main` (a push or a manual run). Run **Infra and App Deployment** with the `deploy-dev-apps` action,
    that run as `images_run_id`, and tick the apps
    to deploy: Merchant API, Merchant web app, HSN finder, Licensing API and
    Provider Console. Ticking an API also runs its database migrations first.
@@ -221,7 +220,10 @@ Two workflows release the applications, both run from `main`:
    their current image, so deploy an API and its web app together when a
    change spans both. The workflow validates the manifest and checks anonymous
    pulls of the selected digests before opening the `dev` approval.
-4. Approve `dev` after the manifest and pull checks succeed.
+4. Review the selected build and digests. When its commit differs from the
+   deployment commit, the run warns and links to the comparison. Under
+   **Review deployments**, approve **dev** to deploy the selected build or
+   reject to stop. A different commit requires a configured Dev reviewer.
    Azure starts the selected migration jobs with the published digests,
    reconciles and checks each runtime role as its migrator, then updates the
    ticked apps in a fixed order: Licensing API, HSN finder, Merchant API,

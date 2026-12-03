@@ -529,6 +529,18 @@ prepare = deploy_jobs.fetch("prepare_dev")
 assert(prepare.dig("permissions", "actions") == "read", "Read Actions artifacts with a scoped job token")
 assert(commands(prepare).include?("verify-run publish-run.json"), "Validate the source run before downloading")
 assert(commands(prepare).include?("docker pull --platform linux/amd64"), "Check anonymous pulls before approvals")
+review = prepare.fetch("steps").find { |step| step["id"] == "review" }
+image_check = prepare.fetch("steps").find { |step| step["id"] == "images" }
+assert(image_check.dig("env", "PUBLISH_COMMIT") == "${{ steps.publish.outputs.commit }}",
+       "Match manifest images to the verified Build commit")
+assert(review.fetch("if") == "steps.publish.outputs.commit != github.sha" &&
+       review.dig("env", "PUBLISH_COMMIT") == image_check.dig("env", "PUBLISH_COMMIT") &&
+       review.fetch("run").include?("review-dev-build-commit.sh") &&
+       prepare.fetch("steps").index(image_check) < prepare.fetch("steps").index(review),
+       "Request confirmation for different commits after image checks")
+assert(prepare.dig("outputs", "review_name") == "${{ steps.review.outputs.name }}" &&
+       deploy_jobs.dig("dev", "name").include?("needs.prepare_dev.outputs.review_name"),
+       "Show the commit confirmation on the protected Dev job")
 dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
