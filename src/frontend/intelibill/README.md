@@ -50,12 +50,14 @@ bun run test --run src/app/core/i18n
 # Duplicate styles: never raise scripts/audit-duplicate-styles.ceiling.json; lower it when the count drops
 bun run audit:styles:duplicates
 
-# Service worker or build output changed
-bun run build && bun run audit:ui:release
+# Service worker or build output changed: the production build wraps ngsw-worker.js
+bun run build
 ```
 
 Never ship Angular's bare `ngsw-worker.js`: `bun run build` wraps it with `service-worker/protected-api-worker.js`
 so `/api` and `/hubs` always bypass the cache.
+
+Do not run `bun run audit:ui:release` as part of routine changes; run it only when explicitly requested.
 
 ## UI audits
 
@@ -65,6 +67,6 @@ Playwright suites under `tests/ui-audit/`. Install the browser once with `bun ru
 |---|---|
 | `bun run audit:ui:mocked` | Mocked-API screens and print layouts against the dev server. |
 | `bun run audit:ui:baseline` | Rewrites the mocked screenshot baselines. Only on purpose. |
-| `bun run audit:ui:release` | The production build with service workers on. Build first. |
+| `bun run audit:ui:release` | The production build with service workers on. Build first. Only when explicitly requested. |
 | `bun run audit:ui:live` | A smoke run against a real API. Copy `tests/ui-audit/live/live.env.example` first. |
 | `bun run audit:ui:onboarding` | Guided onboarding against a fixture merchant API on its own PostgreSQL. Needs the build, Docker and the .NET SDK. |

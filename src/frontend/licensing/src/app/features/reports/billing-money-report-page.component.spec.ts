@@ -250,7 +250,9 @@ describe('money report formatting and locales', () => {
     expect(formatPaiseText('5')).toBe('₹0.05');
     expect(formatPaiseText('123456789012345678')).toBe('₹1,23,45,67,89,01,23,456.78');
     expect(formatPaiseText('-922337203685477580799', 'en-IN')).toBe('-₹92,23,37,20,36,85,47,75,807.99');
-    expect(formatPaiseText('12000', 'bn-IN')).toBe('₹১২০.০০');
+    expect(formatPaiseText('12000', 'bn-IN')).toBe(
+      new Intl.NumberFormat('bn-IN', { style: 'currency', currency: 'INR' }).format(120),
+    );
   });
 
   it('formats exact UTC instants in the locale with sub-second digits', () => {

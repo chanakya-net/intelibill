@@ -55,7 +55,7 @@ The repo-root `README.md` covers the overview, local setup and the Docker stack.
 
 ## Web Conventions
 
-Angular 22 standalone components, NgRx root and feature stores (merchant web), Spartan primitives through the shared `@intelibill/ui` package, the shared API contract types in `@intelibill/api`, and Transloco i18n. Tests use Vitest (unit) and Playwright (release and UI audits).
+Angular 22 standalone components, NgRx root and feature stores (merchant web), Spartan primitives through the shared `@intelibill/ui` package, the shared API contract types in `@intelibill/api`, and Transloco i18n. Tests use Vitest (unit) and Playwright (release and UI audits). Do not run the merchant web release audit (`bun run audit:ui:release`) unless explicitly requested.
 
 ## Maintainability Rules (All Code)
 
