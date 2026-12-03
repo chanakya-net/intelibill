@@ -222,8 +222,9 @@ persisted MFA-enrolled owner.
 
 The owner setup and invitation
 acceptance pages both link to `/auth/mfa-enrollment`. That page requires the
-existing pending enrollment cookie, exact origin and CSRF token. It shows a
-manual setup key for a six-digit, 30-second TOTP. Verification records the used
+existing pending enrollment cookie, exact origin and CSRF token. `/start` returns
+both an `otpauth://` URI (rendered client-side as a QR code) and a manual setup
+key for a six-digit, 30-second TOTP. Verification records the used
 step, completes enrollment, retires the pending credential and returns ten
 one-use recovery codes in the successful response. Save the codes before
 leaving the page. A lost response or refresh cannot redisplay them.

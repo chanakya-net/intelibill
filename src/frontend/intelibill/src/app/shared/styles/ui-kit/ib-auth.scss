@@ -34,15 +34,11 @@
   }
 
   .ib-auth-brand__mark {
-    display: inline-grid;
-    place-items: center;
+    display: block;
     width: 2.3rem;
     height: 2.3rem;
+    flex: 0 0 auto;
     border-radius: var(--ib-radius-md);
-    background: #c2410c;
-    color: #fff;
-    font-family: var(--ib-font-display);
-    font-weight: 800;
   }
 
   .ib-auth-brand__name {

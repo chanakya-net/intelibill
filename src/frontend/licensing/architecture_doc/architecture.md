@@ -102,8 +102,8 @@ All routes are lazy `loadComponent` entries. `**` redirects to `''`.
 
 The root component (`app.ts`) renders one of two shells and mounts the shared hosts (`<ib-form-section-styles />`, `<ib-command-palette>`, `<ib-shortcuts-dialog>`, `<ib-confirm-host>`, `<ib-toast-host>`):
 
-- **Console shell** (Bazaar Ledger sidebar with `IB` mark, capability-filtered groups, `<ib-kbd>` hints and session/grant footer; topbar with `⌘K` command-palette trigger, Spartan `BrnPopover` language switcher, `<ib-theme-toggle>`, shortcuts `?` button, and sign-out) when the session state is `authenticated` and the URL does not start with `/auth/`.
-- **Auth shell** (brand bar with `IB` mark and a centred stage) otherwise.
+- **Console shell** (Bazaar Ledger sidebar with the Provider Console receipt-and-gear icon from `public/favicon.svg`, capability-filtered groups, `<ib-kbd>` hints and session/grant footer; topbar with `⌘K` command-palette trigger, Spartan `BrnPopover` language switcher, `<ib-theme-toggle>`, shortcuts `?` button, and sign-out) when the session state is `authenticated` and the URL does not start with `/auth/`.
+- **Auth shell** (brand bar with the Provider Console icon and a centred stage) otherwise.
 
 Sidebar groups (`Workspace`, `Operations`, `Billing & Plans`, `Governance`) and the landing page cards are computed by `console-navigation.ts` from the session's capability list (for example `support`, `billing`, `licensing-manager`, `security-administrator`, `admin.access.manage`, `admin.invitations.manage`, `admin.recovery.review`, `admin.audit.identity.read`). This only hides navigation; the route guard checks for a live session, and each page enforces its own capability. Below 960 px the desktop sidebar is unmounted and navigation opens in a portaled left-side Spartan `BrnSheet` (`BrnSheetOverlay`, `BrnSheetContent`, `BrnSheetTitle`, `BrnSheetClose`, `side="left"`) with CDK focus trapping, Escape/backdrop dismissal, and focus restoration to the toggle button; selecting a route closes the sheet and moves focus to the destination heading. Shared hosts and controls (`IbButtonDirective`, `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbConfirmHostComponent`, `IbCommandPaletteComponent`, `IbSegmentedControlComponent`) are Bazaar Ledger Helm components over Spartan `BrnButton`, `BrnDialog`, `BrnAlertDialog`, `BrnCommand`, and `BrnToggleGroup`.
 
@@ -151,8 +151,9 @@ Enrollment paths, all under `/api/admin/auth/...` and using an `X-Bootstrap-CSRF
 - **Invitation** (`auth/invitation`): the invitation token is read from the URL fragment and the
   address bar is immediately replaced with `/auth/invitation`; the token is sent only in a POST body.
 - **Authenticator enrollment** (`auth/mfa-enrollment`): `bootstrap/enrollment/mfa` supplies the
-  token, `/start` returns the setup secret, `/verify` returns one-time recovery codes. Secret, codes
-  and token are held in component signals/fields and cleared on `pagehide`.
+  token, `/start` returns the setup secret and `otpauthUri` (rendered strictly client-side as an SVG QR code
+  alongside the manual setup key and copy button), and `/verify` returns one-time recovery codes. Secret, URI,
+  codes and token are held in component signals/fields and cleared on verify, error and `pagehide`.
 - **Recovery** (`auth/recovery`): redeems a recovery code, a reset token or a continuation key
   together with the account password at `recovery/{code|reset|continue}` (`X-Admin-CSRF`), then
   navigates to `auth/mfa-enrollment`. `security/recovery` is the signed-in reviewer page that issues

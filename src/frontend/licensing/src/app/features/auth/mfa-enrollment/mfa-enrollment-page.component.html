@@ -14,10 +14,47 @@
         <p class="adm-callout adm-callout--info" role="status">Checking enrollment…</p>
       }
       @case ('verify') {
-        <p>Add a time-based account in your authenticator app, then enter this setup key for InteliBill Provider Console.</p>
+        <p>Scan this QR code with your authenticator app, or enter the setup key manually, then enter the 6-digit code below.</p>
+        @if (qrCode(); as qr) {
+          <div class="adm-qr-block" data-testid="setup-qr">
+            <div class="adm-qr-plate">
+              <svg
+                class="adm-qr-svg"
+                [attr.viewBox]="qr.viewBox"
+                shape-rendering="crispEdges"
+                role="img"
+                aria-label="Authenticator setup QR code"
+              >
+                <rect x="-4" y="-4" [attr.width]="qr.size + 8" [attr.height]="qr.size + 8" fill="#ffffff" />
+                <path [attr.d]="qr.path" fill="#18181b" />
+              </svg>
+            </div>
+            <div class="adm-qr-meta">
+              <span class="adm-qr-meta__issuer">InteliBill Provider Console</span>
+              <span class="adm-qr-meta__account">
+                @if (accountLabel()) {
+                  {{ accountLabel() }} · 6-digit · 30s TOTP
+                } @else {
+                  6-digit · 30s TOTP
+                }
+              </span>
+            </div>
+          </div>
+        }
         <div class="adm-field">
-          <span class="ib-section-label">Setup key</span>
-          <code class="adm-code-box" data-testid="setup-key">{{ setupSecret() }}</code>
+          <div class="adm-manual-head">
+            <span class="ib-section-label">Can't scan? Setup key</span>
+            <button ibButton variant="secondary" size="sm" type="button" (click)="copySecret()">
+              @if (copied()) {
+                <svg lucideCheck [size]="14" />
+                <span>Copied</span>
+              } @else {
+                <svg lucideCopy [size]="14" />
+                <span>Copy key</span>
+              }
+            </button>
+          </div>
+          <code class="adm-code-box adm-code-box--chunked" data-testid="setup-key">@for (chunk of setupSecretChunks(); track $index) {<span class="adm-code-chunk">{{ chunk }}</span>}</code>
         </div>
         <form class="ib-form-section" (submit)="verify($event, otp)">
           <div class="adm-field">
