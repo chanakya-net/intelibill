@@ -110,7 +110,7 @@ and `Multi-Shop-5` snapshot hashes, and the paid-plan terms and pricing settings
 to the Licensing API. The API checks the exact draft ID, terms versions, and
 snapshot hash before preparing or confirming publication.
 
-The HSN finder (`envs/dev/hsn-finder.tf`) is an internal app with 0.25 vCPU and 0.5 GiB that keeps one replica. It has no database identity or firewall rule. Its own managed identity reads only its `hsn-ai-endpoint`, `hsn-ai-api-key`, `hsn-ai-model` and `hsn-service-api-key` secrets in the Dev vault. The Merchant API resolves `hsn-service-base-url` as `HsnService__BaseUrl` and `hsn-service-api-key` as `HsnService__ApiKey`, so the URL can change without an infrastructure apply. The image is released with the merchant stack and is updated before the Merchant API.
+The HSN finder (`envs/dev/hsn-finder.tf`) is an internal app with 0.25 vCPU and 0.5 GiB that keeps one replica. It has no database identity or firewall rule. Its own managed identity reads only its Key Vault secrets (`hsn-ai-api-key` and `hsn-service-api-key`, plus `hsn-ai-endpoint` and `hsn-ai-model` unless supplied as plain `hsn_ai_endpoint` / `hsn_ai_model` variables). The Merchant API wires `HsnService__BaseUrl` directly to `local.hsn_finder_origin` and resolves only `hsn-service-api-key` as `HsnService__ApiKey`. The image is released with the merchant stack and is updated before the Merchant API.
 
 ## Database networking and deployment
 

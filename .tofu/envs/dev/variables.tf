@@ -51,10 +51,24 @@ variable "enable_mail_delivery" {
 }
 
 variable "enable_hsn_finder_secrets" {
-  description = "Attach the HSN finder Key Vault references to it and to the Merchant API. Set false only for first-time placeholder provisioning before the five hsn-* secrets exist."
+  description = "Attach the HSN finder Key Vault references to it and to the Merchant API. Set false only for first-time placeholder provisioning before the hsn-* secrets exist."
   type        = bool
   default     = true
   nullable    = false
+}
+
+variable "hsn_ai_endpoint" {
+  description = "Optional plain-text OpenAI-compatible base URL for HSN finder. When set, replaces the hsn-ai-endpoint Key Vault secret reference."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "hsn_ai_model" {
+  description = "Optional plain-text AI model name for HSN finder. When set, replaces the hsn-ai-model Key Vault secret reference."
+  type        = string
+  default     = null
+  nullable    = true
 }
 
 variable "postgres_server_name" {

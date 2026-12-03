@@ -289,21 +289,23 @@ run "dev_replaces_signed_polling_between_the_apis" {
       for name, value in {
         Notifications__ChangeDriven         = "true"
         Notifications__IntervalMilliseconds = "60000"
+        Notifications__SweepIntervalMinutes = "720"
       } :
       { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[name] == value
     ])
-    error_message = "Dev plans licence reminders from changes and due times, checking once a minute."
+    error_message = "Dev plans licence reminders from changes and due times, checking once a minute with a 12-hour safety sweep."
   }
 
   assert {
     condition = alltrue([
       for name, value in {
-        EntitlementDelivery__ReconciliationSeconds = "900"
+        EntitlementDelivery__ReconciliationSeconds = "14400"
         BillingChangeHints__Enabled                = "true"
+        BillingChangeHints__IdleRecheckSeconds     = "900"
       } :
       { for env in module.environment_infrastructure.resolved_contract.api.env : env.name => env.value }[name] == value
     ])
-    error_message = "The Dev Merchant API reconciles every 15 minutes and listens for billing change hints."
+    error_message = "The Dev Merchant API reconciles every 4 hours and listens for billing change hints with a 15-minute idle recheck."
   }
 }
 
@@ -934,15 +936,19 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
         for setting in module.environment_infrastructure.resolved_contract.api.env :
         setting.name => setting.secret_name if startswith(setting.name, "HsnService__") && setting.value == null
         } == {
-        HsnService__BaseUrl = "hsn-service-base-url"
-        HsnService__ApiKey  = "hsn-service-api-key"
+        HsnService__ApiKey = "hsn-service-api-key"
+      } &&
+      {
+        for setting in module.environment_infrastructure.resolved_contract.api.env :
+        setting.name => setting.value if startswith(setting.name, "HsnService__") && setting.secret_name == null
+        } == {
+        HsnService__BaseUrl = "https://intelibill-dev-hsn-finder.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io"
       } &&
       {
         for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
         secret.name => secret.key_vault_secret_id if startswith(secret.name, "hsn-")
         } == {
-        hsn-service-base-url = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-base-url"
-        hsn-service-api-key  = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
+        hsn-service-api-key = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
       } &&
       alltrue([
         for secret in module.environment_infrastructure.resolved_contract.api.secret_references :
@@ -950,7 +956,40 @@ run "hsn_finder_is_a_small_internal_app_with_its_own_secrets" {
       ]) &&
       output.hsn_finder.origin == "https://intelibill-dev-hsn-finder.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io"
     )
-    error_message = "The Merchant API must read the HSN URL and shared key from the Dev vault; the output must report the internal origin."
+    error_message = "The Merchant API must wire the HSN internal URL directly and read only the shared key from the Dev vault."
+  }
+}
+
+run "hsn_finder_direct_endpoint_and_model_drop_non_secret_vault_refs" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+    hsn_ai_endpoint = "https://api.openai.com/v1"
+    hsn_ai_model    = "gpt-5-mini"
+  }
+
+  assert {
+    condition = (
+      {
+        for setting in azurerm_container_app.hsn_finder.template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "Ai__") && setting.secret_name == null
+        } == {
+        Ai__Endpoint = "https://api.openai.com/v1"
+        Ai__Model    = "gpt-5-mini"
+      } &&
+      {
+        for secret in azurerm_container_app.hsn_finder.secret : secret.name => secret.key_vault_secret_id
+        } == {
+        hsn-ai-api-key      = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-ai-api-key"
+        hsn-service-api-key = "https://kv-intelibill-dev.vault.azure.net/secrets/hsn-service-api-key"
+      } &&
+      toset([for assignment in azurerm_role_assignment.hsn_finder_secret : assignment.scope]) == toset([
+        "${module.key_vault.id}/secrets/hsn-ai-api-key",
+        "${module.key_vault.id}/secrets/hsn-service-api-key",
+      ])
+    )
+    error_message = "When hsn_ai_endpoint and hsn_ai_model are supplied directly, only the two API keys must remain Key Vault secret references."
   }
 }
 
