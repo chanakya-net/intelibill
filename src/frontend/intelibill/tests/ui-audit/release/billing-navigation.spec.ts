@@ -205,23 +205,20 @@ async function openSubscriptionByKeyboard(page: Page, dict: Dictionary, narrow: 
     await page.keyboard.press('Enter');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.mobile-nav-drawer')).toBeVisible();
-    const link = page.locator('.mobile-nav-drawer').getByRole('link', { name: label });
-    await press(page, link);
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/billing(?:\?.*)?$/);
-    await expect(page.locator('.mobile-nav-drawer')).toHaveCount(0);
-    return;
   }
-  const storeToggle = page.locator('app-sidebar-nav [data-nav-group="store"]');
-  const expanded = await storeToggle.getAttribute('aria-expanded');
-  if (expanded !== 'true') {
+
+  const nav = page.locator(narrow ? '.mobile-nav-drawer app-sidebar-nav' : '.shell-sidebar app-sidebar-nav');
+  const storeToggle = nav.locator('[data-nav-group="store"]');
+  if ((await storeToggle.getAttribute('aria-expanded')) !== 'true') {
     await press(page, storeToggle);
     await page.keyboard.press('Enter');
   }
-  const link = page.locator('app-sidebar-nav').getByRole('link', { name: label });
-  await press(page, link);
+  await press(page, nav.getByRole('link', { name: label }));
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/billing(?:\?.*)?$/);
+  if (narrow) {
+    await expect(page.locator('.mobile-nav-drawer')).toHaveCount(0);
+  }
 }
 
 async function noOverflow(page: Page, width: number) {

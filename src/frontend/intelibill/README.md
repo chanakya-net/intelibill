@@ -16,6 +16,8 @@ Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ para
 
 ## Layout
 
+The sidebar and mobile menu group Stock & Supply, Money & Accounts, and Store into expandable cards. Opening a page expands its group. Counter links stay visible.
+
 | Path | Purpose |
 |---|---|
 | `src/app/core/` | Auth, guards, interceptors, shell layout, i18n, root state, IndexedDB storage, service-worker services |

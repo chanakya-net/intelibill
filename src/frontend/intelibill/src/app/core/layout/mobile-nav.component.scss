@@ -98,22 +98,8 @@
   color: var(--ib-ink);
 }
 
-.mobile-nav-drawer__link.is-active {
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
-  font-weight: 600;
-}
-
 .mobile-nav-drawer__link.is-danger {
   color: var(--ib-danger-fg);
-}
-
-.mobile-nav-drawer__dot {
-  margin-left: auto;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: var(--ib-primary);
 }
 
 @media (max-width: 960px) {

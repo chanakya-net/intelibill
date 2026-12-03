@@ -4,24 +4,30 @@
   [attr.aria-label]="'shell.mainNavigation' | transloco"
 >
   @for (group of navGroups(); track group.id) {
-    @if (isCollapsible(group.id)) {
+    @if (groupIcons.get(group.id); as groupIcon) {
       <section
         brnCollapsible
         class="ib-nav-group is-collapsible"
+        [class.ib-panel]="!collapsed()"
         [class.is-expanded]="isGroupExpanded(group.id)"
         [expanded]="isGroupExpanded(group.id)"
         (expandedChange)="setGroupExpanded(group.id, $event)"
-        [attr.aria-labelledby]="'ib-nav-group-' + group.id"
+        [attr.aria-labelledby]="collapsed() ? null : idPrefix() + '-group-' + group.id"
       >
         @if (!collapsed()) {
           <button
+            ibButton
+            variant="ghost"
             brnCollapsibleTrigger
             type="button"
             class="ib-nav-group__toggle"
-            [id]="'ib-nav-group-' + group.id"
+            [id]="idPrefix() + '-group-' + group.id"
             [attr.data-nav-group]="group.id"
           >
-            <span class="ib-nav-group__label">{{ group.label }}</span>
+            <span class="ib-nav-group__icon" aria-hidden="true">
+              <svg [lucideIcon]="groupIcon" [size]="17" />
+            </span>
+            <span class="ib-panel__title ib-nav-group__title">{{ group.label }}</span>
             <svg lucideChevronDown [size]="14" class="ib-nav-group__chevron" aria-hidden="true" />
           </button>
         }
@@ -29,7 +35,7 @@
         <ul
           brnCollapsibleContent
           class="ib-nav-list"
-          [id]="'ib-nav-list-' + group.id"
+          [id]="idPrefix() + '-list-' + group.id"
           [hidden]="!isGroupExpanded(group.id)"
         >
           @for (item of group.items; track item.id) {
@@ -37,6 +43,7 @@
               <a
                 class="ib-nav-link"
                 [routerLink]="item.route"
+                (click)="linkActivated.emit()"
                 routerLinkActive="is-active"
                 ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
@@ -63,20 +70,21 @@
     } @else {
       <section
         class="ib-nav-group is-expanded"
-        [attr.aria-labelledby]="'ib-nav-group-' + group.id"
+        [attr.aria-labelledby]="collapsed() ? null : idPrefix() + '-group-' + group.id"
       >
         @if (!collapsed()) {
-          <h2 class="ib-nav-group__label ib-nav-group__heading" [id]="'ib-nav-group-' + group.id">
+          <h2 class="ib-nav-group__label ib-nav-group__heading" [id]="idPrefix() + '-group-' + group.id">
             {{ group.label }}
           </h2>
         }
 
-        <ul class="ib-nav-list" [id]="'ib-nav-list-' + group.id">
+        <ul class="ib-nav-list" [id]="idPrefix() + '-list-' + group.id">
           @for (item of group.items; track item.id) {
             <li>
               <a
                 class="ib-nav-link"
                 [routerLink]="item.route"
+                (click)="linkActivated.emit()"
                 routerLinkActive="is-active"
                 ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: !!item.exact }"
