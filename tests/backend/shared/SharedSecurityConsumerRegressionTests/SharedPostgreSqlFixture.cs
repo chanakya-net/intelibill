@@ -26,7 +26,7 @@ public sealed class SharedPostgreSqlFixture : IAsyncLifetime
 
     internal NpgsqlConnectionStringBuilder LicensingRuntime => Login("licensing", "licensing_runtime");
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _container.StartAsync();
         await ExecuteAsync(Bootstrap("bootstrap"), """
@@ -47,7 +47,7 @@ public sealed class SharedPostgreSqlFixture : IAsyncLifetime
         await PrepareMerchantAsync();
     }
 
-    public Task DisposeAsync() => _container.DisposeAsync().AsTask();
+    public ValueTask DisposeAsync() => _container.DisposeAsync();
 
     private async Task PrepareMerchantAsync()
     {

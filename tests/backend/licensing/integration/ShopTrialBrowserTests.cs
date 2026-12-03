@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -26,7 +25,7 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         await fixture.LinkAsync(account, owner.UserId, owner);
         await fixture.LinkAsync(account, owner.UserId, branch);
         Assert.Equal(0L, await fixture.CountAsync("trial_history"));
-        var authority = await MerchantMembershipsAsync();
+        var authority = await MerchantMembershipsAsync(fixture);
 
         var evidence = Environment.GetEnvironmentVariable("SHOP_TRIAL_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set SHOP_TRIAL_EVIDENCE_DIR for the required browser observations.");
@@ -42,7 +41,7 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         fixture.Hosts.StatusClock.Now = trial.EndsAt;
         await RunAsync(run, "expired", timeout.Token);
         await AccessStatusTests.PostStockAsync(owner.Client, "Observed expired trial stock");
-        Assert.Equal(authority, await MerchantMembershipsAsync());
+        Assert.Equal(authority, await MerchantMembershipsAsync(fixture));
         await RecordEvidenceAsync(fixture, run, trial, owner.ShopId, timeout.Token);
     }
 
@@ -77,10 +76,10 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         return browserTrial;
     }
 
-    private async Task RecordEvidenceAsync(ShopTrialFixture fixture, BrowserRun run, ShopTrialOperationV1 trial,
+    private static async Task RecordEvidenceAsync(ShopTrialFixture fixture, BrowserRun run, ShopTrialOperationV1 trial,
         Guid shop, CancellationToken ct)
     {
-        var merchant = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var merchant = fixture.Hosts.MerchantDb;
         var consents = await LicensingPostgreSqlFixture.ReadScalarAsync(merchant, "SELECT count(*) FROM shop_trial_consents");
         var receipts = await LicensingPostgreSqlFixture.ReadScalarAsync(merchant, "SELECT count(*) FROM shop_trial_receipts");
         var stock = await LicensingPostgreSqlFixture.ReadScalarAsync(merchant,
@@ -117,8 +116,8 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         }, Json), ct);
     }
 
-    private async Task<string> MerchantMembershipsAsync() =>
-        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+    private static async Task<string> MerchantMembershipsAsync(ShopTrialFixture fixture) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.Hosts.MerchantDb,
             """
             SELECT jsonb_agg(jsonb_build_array(id, shop_id, user_id, role, status, authority_version) ORDER BY id)::text
             FROM shop_memberships
@@ -151,7 +150,10 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
 
 internal sealed class ShopTrialBrowserFactAttribute : FactAttribute
 {
-    public ShopTrialBrowserFactAttribute()
+    public ShopTrialBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SHOP_TRIAL_RUN_BROWSER") != "1")
             Skip = "Set SHOP_TRIAL_RUN_BROWSER=1 after building the shipping merchant application.";

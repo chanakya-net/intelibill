@@ -1,7 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.RefundApprovalTests;
 
@@ -139,7 +138,10 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
 
 internal sealed class RefundReconciliationBrowserFactAttribute : FactAttribute
 {
-    public RefundReconciliationBrowserFactAttribute()
+    public RefundReconciliationBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("REFUND_RECONCILIATION_RUN_BROWSER") != "1") Skip = "Requires shipping Chromium fixtures.";
     }

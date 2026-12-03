@@ -86,8 +86,10 @@ public sealed class FoundationAuthorityTests(LicensingPostgreSqlFixture database
 
     private async Task AssertDatabaseIsolationAsync(NpgsqlConnectionStringBuilder runtime)
     {
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
         var merchant = database.Login(runtime.Database!, LicensingPostgreSqlFixture.MerchantRole);
-        var provider = database.Login(LicensingPostgreSqlFixture.MerchantDatabase, LicensingPostgreSqlFixture.RuntimeRole);
+        var provider = database.Login(LicensingPostgreSqlFixture.MerchantDatabase, LicensingPostgreSqlFixture.RuntimeRole, slot);
         foreach (var otherDatabase in new[] { merchant, provider })
         {
             var denied = await Assert.ThrowsAsync<PostgresException>(() =>

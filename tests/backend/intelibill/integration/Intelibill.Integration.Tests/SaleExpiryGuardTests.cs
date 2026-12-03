@@ -15,9 +15,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture)
+public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
-    private ApplicationDbContext Db(bool runtime = false) => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(runtime ? fixture.RuntimeConnectionString : fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    private ApplicationDbContext Db(bool runtime = false) => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(runtime ? _database!.RuntimeConnectionString : _database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
     private static readonly DateOnly Date = new(2026, 10, 22);
     private static SaleExpiryGuard Guard(ApplicationDbContext db) => new(new ExpiryPolicyRepository(db), new ShopRepository(db), new BusinessClock(TimeProvider.System));
     private async Task<(Guid Shop, Guid Owner, Guid Staff, Guid Batch)> Seed(ExpiryMode mode, bool required = false, bool overrides = false, DateOnly? expiry = null)
@@ -180,7 +186,7 @@ public sealed class SaleExpiryGuardTests(PostgreSqlTestFixture fixture)
             Assert.False((await service.UpdateAsync(seed.Shop, seed.Owner, item.Id, new(2, new(ExpiryMode.Ignore, false, true, 7, false), "different item policy"), ExpirySettingsFixture.Session(seed.Owner, seed.Shop), default)).IsError);
         }
         var counter = new PolicyReadCounter();
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().AddInterceptors(counter).Options);
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().AddInterceptors(counter).Options);
         var lines = new List<ValidatedSaleLine>();
         foreach (var batchId in batches) lines.Add(await Line(db, batchId));
         var guard = Guard(db);

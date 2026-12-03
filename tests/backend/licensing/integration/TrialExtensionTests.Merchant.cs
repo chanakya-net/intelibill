@@ -18,7 +18,7 @@ public sealed partial class TrialExtensionTests
         await fixture.LinkAsync(account, payer.UserId, owner);
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(owner, fixture.Accept())).Status);
 
-        var authority = await MembershipsAsync(database);
+        var authority = await MembershipsAsync(fixture.Hosts.MerchantDb);
         var originalEnd = ShopTrialFixture.Start.AddDays(14);
         fixture.Hosts.StatusClock.Now = originalEnd;
         Assert.Equal("Expired", (await MerchantStatusAsync(owner)).GetProperty("state").GetString());
@@ -34,7 +34,7 @@ public sealed partial class TrialExtensionTests
         fixture.Hosts.StatusClock.Now = End;
         AssertTerm(await MerchantStatusAsync(owner), "Expired");
         await AccessStatusTests.PostStockAsync(owner.Client, "Stock at extended trial end");
-        Assert.Equal(authority, await MembershipsAsync(database));
+        Assert.Equal(authority, await MembershipsAsync(fixture.Hosts.MerchantDb));
     }
 
     private static async Task<JsonElement> MerchantStatusAsync(Merchant merchant)
@@ -62,8 +62,8 @@ public sealed partial class TrialExtensionTests
         Assert.DoesNotContain(Reason, status.GetRawText());
     }
 
-    internal static async Task<string> MembershipsAsync(LicensingPostgreSqlFixture database) =>
-        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    internal static async Task<string> MembershipsAsync(Npgsql.NpgsqlConnectionStringBuilder merchantDb) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(merchantDb, """
             SELECT jsonb_agg(jsonb_build_array(id, shop_id, user_id, role, status, authority_version) ORDER BY id)::text
             FROM shop_memberships
             """))!;

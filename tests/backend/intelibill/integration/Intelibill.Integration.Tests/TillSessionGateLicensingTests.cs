@@ -70,7 +70,7 @@ public sealed partial class TillSessionGateLicensingTests
     [Fact]
     public async Task Open_waits_for_the_shop_licence_fence_before_any_business_write()
     {
-        using var host = CreateHost();
+        using var host = CreateHost(productionLockBudgets: true);
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
@@ -96,6 +96,8 @@ public sealed partial class TillSessionGateLicensingTests
     [Fact]
     public async Task Expired_staff_count_requires_manager_review_and_keeps_date_rules()
     {
+        await using var lease = await fixture.AcquireDatabaseAsync();
+        _migratorConnection = () => lease.MigratorConnectionString;
         var (shop, owner, cashier, _) = await TillTestContext.SeedAsync(Migrator);
         var end = _clock.Now.Add(ExpiryDelay);
         await ApplyAsync(await BindAsync(shop), end);

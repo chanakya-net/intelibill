@@ -61,7 +61,7 @@ public sealed partial class SupplierCreationGateLicensingTests
     [Fact]
     public async Task Restricted_edit_times_out_on_supplier_row_and_can_retry()
     {
-        using var host = CreateHost();
+        using var host = CreateHost(productionLockBudgets: true);
         await host.InitializeAsync();
         using var client = CreateClient(host);
         var binding = await OpenTradingAsync(client);

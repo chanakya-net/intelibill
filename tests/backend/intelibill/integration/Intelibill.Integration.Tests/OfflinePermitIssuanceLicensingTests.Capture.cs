@@ -126,7 +126,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, forgedEmpty));
 
         // Completion recorded on another host is unknown to this host -> refused.
-        using var foreignHost = CreateHost();
+        using var foreignHost = CreateHost(databaseName: host.DatabaseName);
         var foreignDone = await SnapshotAsync(foreignHost, actor, grant, lease, "offline-permit-issuance-res-1");
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant, foreignDone));
 

@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, Xunit.Abstractions.ITestOutputHelper output) : IAsyncLifetime, IDisposable
+public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITestOutputHelper output) : IAsyncLifetime, IDisposable
 {
     private readonly DirectoryCommands _commands = new();
     private readonly ReadQueryProbe _probe = new();
@@ -22,7 +22,7 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, Xun
     private HttpClient _client = null!;
     private Guid _shop;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _factory = new(fixture, services => { services.AddSingleton<IInterceptor>(_commands); services.AddSingleton<IInterceptor>(sp => { _probe.RequestIdentity = () => sp.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext?.Request.Headers[ReadQueryProbe.Header].ToString(); return _probe; }); services.AddSingleton<Intelibill.Application.Common.Time.IBusinessClock>(new Intelibill.Infrastructure.Services.Time.BusinessClock(new DirectoryTime())); });
         await _factory.InitializeAsync();
@@ -38,7 +38,7 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, Xun
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", scope.GetProperty("accessToken").GetString());
     }
 
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _client.Dispose(); _factory.Dispose(); GC.SuppressFinalize(this); }
     private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_factory.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
     private async Task<JsonElement> Get(string url)

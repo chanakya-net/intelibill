@@ -58,7 +58,7 @@ Never ship Angular's bare `ngsw-worker.js`. `bun run build` wraps it with `servi
 # Templates, copy or public/assets/i18n/*.json changed: validates all 9 locales
 bun run test --run src/app/core/i18n
 
-# Duplicate style ceiling (16; only goes down)
+# Duplicate style ceiling (15; only goes down)
 bun run audit:styles:duplicates
 
 # Service worker and release audit
@@ -80,3 +80,7 @@ The shop switcher lists each shop’s name, city and stable reference. Owners se
 Opening an invitation link at `/invitations/accept` strips the single-use token from the URL fragment into same-tab `sessionStorage` and checks `POST /api/invitations/{id}/onboarding/context`. New recipients see **Set password and join shop** (`InvitationSetPasswordFormComponent`), complete onboarding via `POST /api/invitations/{id}/onboarding/complete`, and land directly in the inviting shop; existing accounts sign in and accept via `POST /api/invitations/{id}/accept` with explicit account-switching prompts when another account is signed in. Screens fall back to the verified email wherever a member has not yet added a name in Profile & security.
 
 Receiving history identifies a lot by its receipt and batch. Till printouts lead with the recorded cashier, till name and business date. Expand the technical references on these screens to correlate a transaction with its stored evidence. A shop owner can request reopening from subscription status and receive a reference for the provider review.
+
+## HSN and GST rate lookup
+
+Typing a product or service name looks up its HSN code and GST rate. One match fills both fields. Several matches open a small list under the HSN field: Up and Down move through the code-and-rate pairs, Enter or a click fills the chosen pair into both fields, Escape closes the list and changes nothing. No match leaves the fields as they are. See [architecture](architecture_doc/architecture.md#hsn-and-gst-rate-lookup).

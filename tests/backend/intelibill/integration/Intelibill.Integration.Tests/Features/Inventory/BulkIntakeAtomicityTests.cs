@@ -21,22 +21,22 @@ namespace Intelibill.Integration.Tests.Features.Inventory;
 /// committed, never what a request still had tracked.
 /// </remarks>
 [Collection("Integration Tests")]
-public sealed class BulkIntakeAtomicityTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
+public sealed class BulkIntakeAtomicityTests : IAsyncLifetime, IDisposable
 {
     // Disarmed unless a test names the batches whose first save should fail.
-    private static readonly FailingBatchInterceptor Fault = new();
+    private readonly FailingBatchInterceptor _fault = new();
+    private readonly ApiWebApplicationFactory _factory;
 
-    private readonly ApiWebApplicationFactory _factory = new(
-        fixture,
-        services => services.AddSingleton<IInterceptor>(Fault));
-
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
-
-    public Task DisposeAsync()
+    public BulkIntakeAtomicityTests(PostgreSqlTestFixture fixture)
     {
-        _factory.Dispose();
-        return Task.CompletedTask;
+        _factory = new(
+            fixture,
+            services => services.AddSingleton<IInterceptor>(_fault));
     }
+
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {
@@ -154,7 +154,7 @@ public sealed class BulkIntakeAtomicityTests(PostgreSqlTestFixture fixture) : IA
     [Fact]
     public async Task ResponseLoss_ResumesOnlyUnfinishedRows()
     {
-        Fault.Arm("LOST-2", "LOST-3");
+        _fault.Arm("LOST-2", "LOST-3");
         using var client = CreateClient(_factory);
         var (shopId, ownerToken) = await CreateShopAsync(client, await RegisterAsync(client));
         var key = OperationKey();
@@ -253,7 +253,7 @@ public sealed class BulkIntakeAtomicityTests(PostgreSqlTestFixture fixture) : IA
     [Fact]
     public async Task TransientFailure_RemainsRetryable()
     {
-        Fault.Arm("FAULT-1");
+        _fault.Arm("FAULT-1");
         using var client = CreateClient(_factory);
         var (shopId, ownerToken) = await CreateShopAsync(client, await RegisterAsync(client));
         var faultedBarcode = Barcode();

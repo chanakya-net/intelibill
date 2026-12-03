@@ -18,6 +18,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Committed_receipt_recovery_checks_permission_before_disclosure()
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var binding = await BindAsync(shop);

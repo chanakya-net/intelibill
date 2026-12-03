@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
 
@@ -192,7 +191,10 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class CoverageExceptionBrowserFactAttribute : FactAttribute
 {
-    public CoverageExceptionBrowserFactAttribute()
+    public CoverageExceptionBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_EXCEPTION_RUN_BROWSER") != "1")
             Skip = "Set COVERAGE_EXCEPTION_RUN_BROWSER=1 after building both shipping frontends.";

@@ -38,10 +38,14 @@ internal sealed class CataloguePublicationStore(LicensingDbContext context) : IC
         return versions.SingleOrDefault();
     }
 
-    public Task MarkPublicCatalogueChangedAsync(bool developmentFixture, CancellationToken ct) =>
-        context.Database.ExecuteSqlAsync($"""
+    public Task MarkPublicCatalogueChangedAsync(bool developmentFixture, CancellationToken ct)
+    {
+        if (context.Database.CurrentTransaction is not null)
+            BillingChangeVersions.CatalogueChanged(context);
+        return context.Database.ExecuteSqlAsync($"""
             UPDATE public.billing_catalogue_change_versions SET stamp=gen_random_uuid() WHERE development_fixture={developmentFixture}
             """, ct);
+    }
 
     public Task FlushAsync(CancellationToken token) => context.SaveChangesAsync(token);
 }

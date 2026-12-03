@@ -3,7 +3,6 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -15,15 +14,15 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_RemovesManagerAndClearsRevokedAccountViews()
     {
-        await database.PrepareMerchantAsync();
         var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         var licensing = BillingAccountsFixture.LicensingApi(fixture, clock: TimeProvider.System);
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
         var merchant = fixture.MerchantApi(licensingClient.BaseAddress!.AbsoluteUri);
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
-        await using var scenario = new BillingManagerRemovalTests.Scenario(database, fixture, licensing, merchant);
+        await using var scenario = new BillingManagerRemovalTests.Scenario(database, fixture, licensing, merchant, fixture.Slot!);
         await scenario.ArrangeAsync();
         var otherAccount = await BillingManagerRemovalTests.CreateAsync(scenario.Manager);
 
@@ -43,7 +42,7 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_member_removals WHERE after_revision = 2"));
         Assert.Equal(1L, await scenario.CountAsync(
             $"SELECT count(*) FROM billing_account_members WHERE account_id = '{scenario.Account:D}' AND role = 1 AND status = 1"));
-        Assert.Equal(scenario.ShopAuthorities, await BillingManagerRemovalTests.ShopAuthoritiesAsync(database));
+        Assert.Equal(scenario.ShopAuthorities, await BillingManagerRemovalTests.ShopAuthoritiesAsync(database, scenario.Slot));
         output.WriteLine("Sanitized local fixture observations: " + evidence);
         output.WriteLine(await File.ReadAllTextAsync(Path.Combine(evidence, "observations.json"), deadline.Token));
     }
@@ -84,7 +83,10 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
 
     private sealed class BillingManagerRemovalBrowserFactAttribute : FactAttribute
     {
-        public BillingManagerRemovalBrowserFactAttribute()
+        public BillingManagerRemovalBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
         {
             if (Environment.GetEnvironmentVariable("BillingInvitationB_RUN_BROWSER") != "1")
                 Skip = "Set BillingInvitationB_RUN_BROWSER=1 after building the shipping merchant web application.";

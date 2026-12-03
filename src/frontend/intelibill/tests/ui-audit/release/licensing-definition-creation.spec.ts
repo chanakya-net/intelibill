@@ -104,7 +104,7 @@ async function installFixture(page: Page) {
     logResponse(log, route, url, 201);
     return json(route, service, 201);
   });
-  await page.route('**/api/hsn/**', (route) => json(route, { hsnCodes: [], taxScenarios: [] }));
+  await page.route('**/api/hsn/**', (route) => json(route, { suggestions: [] }));
 
   return {
     state, log, posts: () => log.filter((event) => event.method === 'POST'),

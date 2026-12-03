@@ -16,11 +16,12 @@ namespace HsnFinder.Api.Tests;
 public sealed class HsnEndpointTests
 {
     private const string RiceJson =
-        """{"name":"Basmati rice","HSN":"10063020","tax_scenarios":[{"condition":"Loose","tax_percentage":"0"}]}""";
+        """[{"hsn_number":"10063020","gst_rate":"5%"},{"hsn_number":"10063020","gst_rate":"0%"}]""";
 
     // PostConfigure runs after every configuration source, so a developer's local appsettings.secrets.json
     // or user secrets cannot change what these tests see. It overrides the whole AiSettings object
-    // (Endpoint, ApiKey, Model, Api, ReasoningEffort, Verbosity, WebSearch), CacheSettings.TtlDays and ApiKeySettings.Key.
+    // (Endpoint, ApiKey, Model, Api, ReasoningEffort, Verbosity, Store, WebSearch), CacheSettings.TtlDays and
+    // ApiKeySettings.Key.
     private static WebApplicationFactory<Program> CreateFactory(IChatClient chatClient, string aiModel = "test")
         => new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -35,6 +36,7 @@ public sealed class HsnEndpointTests
                     settings.Api = AiApi.Responses;
                     settings.ReasoningEffort = null;
                     settings.Verbosity = null;
+                    settings.Store = false;
                     settings.WebSearch = new AiWebSearchSettings();
                 });
                 services.PostConfigure<CacheSettings>(settings => settings.TtlDays = 30);
@@ -90,7 +92,7 @@ public sealed class HsnEndpointTests
     }
 
     [Fact]
-    public async Task Post_ValidRequest_Returns200WithEnvelope()
+    public async Task Post_ValidRequest_Returns200WithThePairsInOrder()
     {
         var fake = FakeChatClient.Returning(RiceJson);
         await using var factory = CreateFactory(fake);
@@ -101,8 +103,42 @@ public sealed class HsnEndpointTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.True(body.RootElement.GetProperty("success").GetBoolean());
-        Assert.Equal("10063020", body.RootElement.GetProperty("data").GetProperty("hsn")[0].GetString());
+        var data = body.RootElement.GetProperty("data");
+        Assert.Equal(2, data.GetArrayLength());
+        Assert.Equal("10063020", data[0].GetProperty("hsn_number").GetString());
+        Assert.Equal("5%", data[0].GetProperty("gst_rate").GetString());
+        Assert.Equal("0%", data[1].GetProperty("gst_rate").GetString());
         Assert.Equal(1, fake.CallCount);
+    }
+
+    [Fact]
+    public async Task Post_ModelRepliesWithEmptyArray_Returns200WithAnEmptyList()
+    {
+        await using var factory = CreateFactory(FakeChatClient.Returning("[]"));
+        using var client = CreateClient(factory);
+
+        var response = await client.PostAsJsonAsync("/api/hsn", new { productName = "haircut" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(body.RootElement.GetProperty("success").GetBoolean());
+        Assert.Equal(0, body.RootElement.GetProperty("data").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Post_ModelRepliesWithSomethingElse_Returns200WithAnEmptyListAndNoModelText()
+    {
+        await using var factory = CreateFactory(FakeChatClient.Returning("SECRET-MODEL-TEXT, not json"));
+        using var client = CreateClient(factory);
+
+        var response = await client.PostAsJsonAsync("/api/hsn", new { productName = "rice" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("SECRET-MODEL-TEXT", text);
+        using var body = JsonDocument.Parse(text);
+        Assert.True(body.RootElement.GetProperty("success").GetBoolean());
+        Assert.Equal(0, body.RootElement.GetProperty("data").GetArrayLength());
     }
 
     [Fact]

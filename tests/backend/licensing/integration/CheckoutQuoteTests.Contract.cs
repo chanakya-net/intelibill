@@ -59,8 +59,9 @@ public sealed partial class CheckoutQuoteTests
     [Fact]
     public async Task RelayRejectsMalformedQuoteFacts()
     {
-        await database.PrepareMerchantAsync();
-        using var signing = new BillingDelegationFixture(database, "unused-checkout-validation");
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
+        using var signing = new BillingDelegationFixture(database, "unused-checkout-validation", slot);
         signing.Clock.Now = BillingAccountsFixture.WholeSecondNow();
         var account = Guid.NewGuid();
         var order = Guid.NewGuid();

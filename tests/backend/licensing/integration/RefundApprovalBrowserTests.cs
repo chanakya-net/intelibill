@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
@@ -182,7 +181,10 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
 
 internal sealed class RefundApprovalBrowserFactAttribute : FactAttribute
 {
-    public RefundApprovalBrowserFactAttribute()
+    public RefundApprovalBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("REFUND_APPROVAL_RUN_BROWSER") != "1")
             Skip = "Set REFUND_APPROVAL_RUN_BROWSER=1 after building both current apps.";

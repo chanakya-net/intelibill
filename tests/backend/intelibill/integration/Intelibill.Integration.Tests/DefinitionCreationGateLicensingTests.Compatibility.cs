@@ -142,7 +142,7 @@ public sealed partial class DefinitionCreationGateLicensingTests
     [InlineData("import")]
     public async Task Product_created_notification_observes_the_committed_item(string writer)
     {
-        var witness = new ProductNotificationWitness(Migrator);
+        var witness = new ProductNotificationWitness(() => Migrator);
         using var host = CreateHost(new Catalogue(), witness);
         await host.InitializeAsync();
         using var client = CreateClient(host);
@@ -166,8 +166,8 @@ public sealed partial class DefinitionCreationGateLicensingTests
         var item = await db.Items.SingleAsync(x => x.ShopId == shop, Ct);
         var quantity = await db.InventoryBatches.Where(x => x.ShopId == shop).Select(x => x.Quantity).SingleAsync(Ct);
         var movementCount = await db.StockTransactions.CountAsync(x => x.ShopId == shop, Ct);
-        _output.WriteLine("PostgreSQL items: 1; unit: {0}; scale: {1}; batches: 1; quantity: {2}; stock movements: {3}",
-            item.UnitCode, item.QuantityScale, quantity, movementCount);
+        _output.WriteLine(
+            $"PostgreSQL items: 1; unit: {item.UnitCode}; scale: {item.QuantityScale}; batches: 1; quantity: {quantity}; stock movements: {movementCount}");
         return new(item.Id, item.UnitCode, item.QuantityScale, quantity, movementCount);
     }
 
@@ -180,7 +180,7 @@ public sealed partial class DefinitionCreationGateLicensingTests
 
     private sealed record StockSnapshot(Guid Id, string? UnitCode, int QuantityScale, decimal Quantity, int MovementCount);
 
-    private sealed class ProductNotificationWitness(string connection) : IProductHubNotifier
+    private sealed class ProductNotificationWitness(Func<string> connection) : IProductHubNotifier
     {
         public TaskCompletionSource<(string Barcode, bool Exists)> Observed { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -188,7 +188,7 @@ public sealed partial class DefinitionCreationGateLicensingTests
         public async Task NotifyProductCreatedAsync(Guid itemId, string barcode, string name, Guid shopId,
             CancellationToken cancellationToken = default)
         {
-            await using var db = Open(connection);
+            await using var db = Open(connection());
             var exists = await db.Items.AnyAsync(x => x.ShopId == shopId && x.Id == itemId, cancellationToken);
             Observed.TrySetResult((barcode, exists));
         }

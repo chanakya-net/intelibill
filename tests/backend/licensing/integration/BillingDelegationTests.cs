@@ -17,8 +17,8 @@ public sealed partial class BillingDelegationTests(LicensingPostgreSqlFixture da
     [Fact]
     public async Task MerchantOrigin_DelegatesOnlyTheAuthorizedAccount()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         fixture.Clock.Now = DateTimeOffset.UtcNow;
         await using var licensing = fixture.LicensingApi();
         using var licensingClient = licensing.CreateClient();

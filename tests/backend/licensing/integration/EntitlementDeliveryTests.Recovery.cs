@@ -27,7 +27,7 @@ public sealed partial class EntitlementDeliveryTests
         Assert.Equal(originalTimes, await EvidenceTimesAsync(fixture, snapshot.EventId));
         Assert.Equal(2L, await EvidenceCountAsync(fixture, owner.ShopId));
 
-        var (shop, restriction) = await HeadsAsync(owner.ShopId, accountId);
+        var (shop, restriction) = await HeadsAsync(fixture, owner.ShopId, accountId);
         var boundary = ShopTrialFixture.Start.AddHours(48);
         Assert.Equal(LicenseProjectionDecision.VerifiedPermission, Evaluate(shop, restriction, boundary.AddTicks(-10)));
         Assert.Equal(LicenseProjectionDecision.Stale, Evaluate(shop, restriction, boundary));

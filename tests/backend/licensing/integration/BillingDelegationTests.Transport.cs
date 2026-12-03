@@ -12,8 +12,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task DelegationPayload_ContainsOnlyApprovedFacts()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         fixture.Clock.Now = DateTimeOffset.UtcNow;
         await using var licensing = fixture.LicensingApi();
         using var licensingClient = licensing.CreateClient();
@@ -24,7 +24,7 @@ public sealed partial class BillingDelegationTests
         var actor = await SeedMerchantAsync(merchant.Services);
         var jwt = await LoginAsync(client);
         var sessionExpiry = fixture.Clock.Now.ToUnixTimeSeconds() + 33;
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+        await LicensingPostgreSqlFixture.ExecuteAsync(fixture.MerchantBootstrap, $"""
             UPDATE auth_sessions SET expires_at = to_timestamp({sessionExpiry}) WHERE user_id = '{actor:D}'
             """);
         var account = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -65,8 +65,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task TransportAndConfiguration_FailClosedWithoutCredentialLeaks()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         var status = HttpStatusCode.Redirect;
         var content = "{";
         var logs = new AdminInvitationTests.CapturedLogs();

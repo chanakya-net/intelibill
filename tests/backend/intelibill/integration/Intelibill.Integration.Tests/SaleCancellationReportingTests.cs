@@ -33,8 +33,8 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow() => Now;
     }
-    public Task InitializeAsync() => factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { factory.Dispose(); GC.SuppressFinalize(this); }
 
     private sealed record Seed(HttpClient Client, Guid ShopId, Guid ActorId, Sale Sale, Guid BatchId, Guid CustomerId);

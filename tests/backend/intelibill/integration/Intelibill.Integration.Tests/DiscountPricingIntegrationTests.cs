@@ -16,13 +16,9 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

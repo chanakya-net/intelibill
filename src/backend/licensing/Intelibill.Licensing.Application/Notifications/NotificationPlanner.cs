@@ -100,23 +100,32 @@ public sealed partial class NotificationPlanner(
         DateTimeOffset now,
         int termPageSize,
         int memberPageSize,
+        CancellationToken ct) =>
+        (await PlanAccountWithDueTimesAsync(accountId, now, termPageSize, memberPageSize, ct)).Commit;
+
+    private async Task<(NotificationPlanCommitResult? Commit, DateTimeOffset[] DueTimes)> PlanAccountWithDueTimesAsync(
+        Guid accountId,
+        DateTimeOffset now,
+        int termPageSize,
+        int memberPageSize,
         CancellationToken ct)
     {
         var context = await store.ReadAccountPlanContextAsync(accountId, now, termPageSize, ct);
         if (context is null || context.IsAccountClosed || context.Terms.Count == 0)
-            return new NotificationPlanCommitResult(0, 0, 0);
+            return (new NotificationPlanCommitResult(0, 0, 0), []);
 
         var evaluatedTerms = EvaluateTerms(context, now);
         if (evaluatedTerms.Count == 0)
-            return new NotificationPlanCommitResult(0, 0, 0);
+            return (new NotificationPlanCommitResult(0, 0, 0), []);
 
+        var dueTimes = FutureDueTimes(evaluatedTerms);
         var needsActors = evaluatedTerms.Any(term => term.CommercialThresholds.Count > 0)
             || evaluatedTerms.Any(term => term.ShopPlans.Count > 0);
         var verifiedActors = needsActors
             ? await ResolveAccountActorsAsync(accountId, CollectAccountActorIds(context), ct)
             : [];
         if (verifiedActors is null)
-            return null;
+            return (null, dueTimes);
 
         var commercialRecipients = NotificationRecipientPlanner.BuildCommercialRecipients(context, verifiedActors);
         var commercialUserIds = commercialRecipients
@@ -138,12 +147,13 @@ public sealed partial class NotificationPlanner(
                 writes,
                 ct);
             if (!collected)
-                return null;
+                return (null, dueTimes);
         }
 
-        return writes.Count == 0
+        var commit = writes.Count == 0
             ? new NotificationPlanCommitResult(0, 0, 0)
             : await store.CommitPlannedJobsAsync(accountId, now, writes, ct);
+        return (commit, dueTimes);
     }
 
     private async Task<IReadOnlyList<NoticeRecipientActorV1>?> GetOrResolveShopMembersAsync(

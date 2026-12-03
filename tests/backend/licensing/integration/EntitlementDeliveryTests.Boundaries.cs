@@ -118,7 +118,7 @@ public sealed partial class EntitlementDeliveryTests
         var now = ShopTrialFixture.Start;
         var restricted = Snapshot(account, owner.ShopId, request, 5, "Trading", 5, now);
         await ExpectAppliedAsync(fixture, restricted);
-        var (shop, head) = await HeadsAsync(owner.ShopId, account);
+        var (shop, head) = await HeadsAsync(fixture, owner.ShopId, account);
         Assert.Null(shop.EnforcementActivatedAt);
         Assert.Equal(LicenseProjectionDecision.Restricted, Evaluate(shop, head, now));
         await AccessStatusTests.PostStockAsync(owner.Client, "Stock during restricted projection");
@@ -129,7 +129,7 @@ public sealed partial class EntitlementDeliveryTests
             """);
         var newer = restricted with { EventId = Guid.NewGuid(), Shop = restricted.Shop! with { Revision = 6 } };
         await ExpectAppliedAsync(fixture, newer);
-        Assert.Equal(Utc("2027-02-09T00:00:00Z"), (await HeadsAsync(owner.ShopId, account)).Item1.EnforcementActivatedAt);
+        Assert.Equal(Utc("2027-02-09T00:00:00Z"), (await HeadsAsync(fixture, owner.ShopId, account)).Item1.EnforcementActivatedAt);
         using var refused = await owner.Client.PostAsJsonAsync("/api/inventory/inbound", new
         {
             itemName = "Stock after newer entitlement", barcode = Guid.NewGuid().ToString("N"), uom = "pcs",

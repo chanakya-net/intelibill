@@ -20,7 +20,7 @@ approval jobs target the same Dev Azure environment. The infrastructure job
 manages resources, RBAC and Key Vault keys in the resource group. The image
 deployment identity has resource-scoped grants for the Merchant and Licensing
 apps and migration jobs. The infrastructure review runs through the explicit
-`apply-dev-infrastructure` dispatch. If a release depends on new infrastructure, operators
+`apply-dev-infrastructure` dispatch of **Infra and App Deployment** (`deploy-dev.yml`). If a release depends on new infrastructure, operators
 complete that dispatch before requesting the application release.
 
 ## Dev workloads
@@ -34,6 +34,10 @@ complete that dispatch before requesting the application release.
 | Container Apps environment | Consumption, separate Merchant and Licensing web apps, APIs and manual migration jobs, and the HSN finder |
 | Ingress | Public HTTPS for the Merchant web app and Provider Console, internal HTTPS for both APIs and the HSN finder |
 | Container images | Digest-pinned Merchant (API, web, migration, HSN finder) and Licensing (API, web, migration) artifacts from GHCR |
+
+OpenTofu passes the public half and version of the merchant JWT key into the Merchant API environment.
+The API checks enabled versions in Key Vault and can discover rotated keys between infrastructure applies.
+The private key stays in the vault for signing.
 
 The API lives on port 8080. The web app proxies `/api` and `/hubs` on the same
 origin. API liveness is independent of PostgreSQL. Readiness proves the API can
@@ -62,7 +66,9 @@ serializes infrastructure and application runs for Dev. Schedule direct Azure
 updates outside reviewed infrastructure applies so they cannot race the plan.
 
 Dev web and API each scale from zero to one replica on HTTP demand. Each
-returns to zero after a 60-minute idle cooldown. Dev uses built-in Azure
+returns to zero after a 60-minute idle cooldown. The Licensing API is the
+exception and keeps one replica: its reminder, entitlement verification and
+payment retry timers have no inbound request to wake them. Dev uses built-in Azure
 Monitor resource metrics and live Container Apps logs.
 
 The Licensing workloads start on placeholder images. The Console points its

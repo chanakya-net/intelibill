@@ -44,13 +44,9 @@ public sealed class ErrorDisclosureIntegrationTests : IAsyncLifetime, IDisposabl
         });
     }
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

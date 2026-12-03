@@ -18,12 +18,8 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {
@@ -117,7 +113,7 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
         { BaseAddress = new Uri("https://localhost") });
 
     private ApplicationDbContext Database() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql(_factory.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private static async Task<Guid> EnrollAndCreateShopAsync(HttpClient client, string email)
     {

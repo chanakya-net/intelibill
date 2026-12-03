@@ -9,10 +9,16 @@ using Npgsql;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture)
+public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private MerchantDatabaseLease? _database;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
+
     private ApplicationDbContext Context() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private sealed record Facts(Shop Shop, Sale Sale, SaleCancellation Cancellation, SaleCancellationLine Line, StockTransaction Movement, CustomerLedgerEntry Ledger);
 
@@ -138,7 +144,7 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture)
     {
         var own = await SeedAsync();
         var foreign = await SeedAsync(persistCancellation: target is not ("header-sale" or "line-movement"));
-        await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
         await connection.OpenAsync();
         var (sql, id, value) = target switch
         {
@@ -179,7 +185,7 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture)
     {
         var own = await SeedAsync();
         var foreign = await SeedAsync();
-        await using var connection = new NpgsqlConnection(fixture.RuntimeConnectionString);
+        await using var connection = new NpgsqlConnection(_database!.RuntimeConnectionString);
         await connection.OpenAsync();
         await using (var scope = new NpgsqlCommand("select set_config('app.active_shop_id', @shop, false)", connection))
         {
@@ -200,7 +206,7 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture)
             insert.Parameters.AddWithValue("id", id);
             Assert.Equal(0, await insert.ExecuteNonQueryAsync());
         }
-        await using var admin = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var admin = new NpgsqlConnection(_database!.MigratorConnectionString);
         await admin.OpenAsync();
         await using var snapshot = new NpgsqlCommand($"select row_to_json(t)::text from {table} t where id=@id", admin);
         snapshot.Parameters.AddWithValue("id", id);

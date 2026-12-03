@@ -7,7 +7,6 @@ using Intelibill.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -23,8 +22,8 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
     [Trait("Category", "Browser")]
     public async Task MerchantWeb_CreatesAndListsBillingAccounts()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         var traffic = new InternalTraffic();
         await using var licensing = BillingAccountsFixture.LicensingApi(fixture, clock: TimeProvider.System,
             configure: services => services.AddSingleton<Microsoft.AspNetCore.Hosting.IStartupFilter>(traffic));
@@ -41,11 +40,11 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         var actorA = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, emailA);
         var actorB = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, emailB);
         var actorC = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, emailC);
-        await SeedShopAsync(actorC);
+        await SeedShopAsync(fixture, actorC);
         await BillingPaginationFixture.SeedAsync(database, fixture, actorC, 100);
-        await SeedShopAsync(actorA);
-        var shopB = await SeedShopAsync(actorB);
-        var memberships = await CountMerchantAsync("SELECT count(*) FROM shop_memberships");
+        await SeedShopAsync(fixture, actorA);
+        var shopB = await SeedShopAsync(fixture, actorB);
+        var memberships = await CountMerchantAsync(fixture, "SELECT count(*) FROM shop_memberships");
 
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         using var staging = new MerchantWebBuild(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"));
@@ -67,7 +66,7 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
             observations.GetProperty("accountIds").EnumerateArray().Select(id => id.GetGuid()).Order(),
             rows.Select(row => row.AccountId).Order());
         Assert.DoesNotContain(rows, row => row.MerchantUserId == actorB);
-        Assert.Equal(memberships, await CountMerchantAsync("SELECT count(*) FROM shop_memberships"));
+        Assert.Equal(memberships, await CountMerchantAsync(fixture, "SELECT count(*) FROM shop_memberships"));
         // A background refresh may be cancelled during navigation before it reaches the licensing relay.
         var minimum = observations.GetProperty("accountResponsesReceived").GetInt32() +
             observations.GetProperty("deliberatelyLostResponses").GetInt32();
@@ -116,10 +115,10 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         return document.RootElement.Clone();
     }
 
-    private async Task<Guid> SeedShopAsync(Guid actor)
+    private static async Task<Guid> SeedShopAsync(BillingDelegationFixture fixture, Guid actor)
     {
         await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).ConnectionString)
+            .UseNpgsql(fixture.MerchantBootstrap.ConnectionString)
             .UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Billing browser shop", "Fixture Road", "Bengaluru", "Karnataka", "560001", null, null, null);
         db.Shops.Add(shop);
@@ -128,13 +127,16 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         return shop.Id;
     }
 
-    private async Task<long> CountMerchantAsync(string sql) => (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), sql))!;
+    private static async Task<long> CountMerchantAsync(BillingDelegationFixture fixture, string sql) =>
+        (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(fixture.MerchantBootstrap, sql))!;
 }
 
 internal sealed class BillingAccountsBrowserFactAttribute : FactAttribute
 {
-    public BillingAccountsBrowserFactAttribute()
+    public BillingAccountsBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BILLING_ACCOUNTS_RUN_BROWSER") != "1")
             Skip = "Set BILLING_ACCOUNTS_RUN_BROWSER=1 after building the shipping merchant web application.";

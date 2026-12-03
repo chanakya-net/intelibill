@@ -15,6 +15,7 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class ItemQuantityPrecisionUpgradeTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
+    private readonly PostgreSqlTestFixture _fixture = fixture;
     private readonly string _suffix = Guid.NewGuid().ToString("N")[..12];
 
     private string _database => "qty_upgrade_" + _suffix;
@@ -22,23 +23,25 @@ public sealed class ItemQuantityPrecisionUpgradeTests(PostgreSqlTestFixture fixt
     private string _owner => "qty_owner_" + _suffix;
 
     private string MigratorConnectionString =>
-        new NpgsqlConnectionStringBuilder(fixture.MigratorConnectionString)
+        new NpgsqlConnectionStringBuilder(SharedPostgres.Container.GetConnectionString())
         {
             Database = _database,
             Username = _owner,
             Password = "owner_password",
         }.ConnectionString;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
+        _ = _fixture;
+        await SharedPostgres.StartAsync();
         await ExecuteOnServerAsync(
             $"create role {_owner} login password 'owner_password' nosuperuser nocreatedb nocreaterole nobypassrls");
         await ExecuteOnServerAsync($"create database {_database} owner {_owner}");
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        NpgsqlConnection.ClearAllPools();
+        SharedPostgres.ClearPoolFor(MigratorConnectionString);
         await ExecuteOnServerAsync("drop database if exists " + _database + " with (force)");
         await ExecuteOnServerAsync($"drop role if exists {_owner}");
     }
@@ -90,9 +93,9 @@ public sealed class ItemQuantityPrecisionUpgradeTests(PostgreSqlTestFixture fixt
         await command.ExecuteNonQueryAsync();
     }
 
-    private async Task ExecuteOnServerAsync(string sql)
+    private static async Task ExecuteOnServerAsync(string sql)
     {
-        await using var connection = new NpgsqlConnection(fixture.MigratorConnectionString);
+        await using var connection = new NpgsqlConnection(SharedPostgres.Container.GetConnectionString());
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = sql;

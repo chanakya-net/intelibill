@@ -8,7 +8,7 @@ public sealed partial class ShopAccountClosureTests
 {
     private static async Task<string> SeedObservedSubmissionsAsync(EntitlementDeliveryFixture fixture, Merchant owner, DateTimeOffset now)
     {
-        await using var context = MerchantDb(fixture.Hosts.Database);
+        await using var context = MerchantDb(fixture.Hosts);
         context.OfflineSubmissions.AddRange(
             OfflineSubmission.Record(owner.ShopId, "direct-device", "fixture-sync", "A/2627/000001",
                 new string('a', 64), """{"fixture":"direct"}""", now.AddMinutes(-5), now, OfflineSubmissionSource.Sync,

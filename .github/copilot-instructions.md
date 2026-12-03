@@ -7,7 +7,7 @@ All guidelines, conventions, build commands, architecture boundaries, and backen
 ## Quick Reference
 
 - Build: `dotnet build src/backend/intelibill/Intelibill.slnx`
-- Test: `dotnet test src/backend/intelibill/Intelibill.slnx`
+- Test: `dotnet test --solution src/backend/intelibill/Intelibill.slnx`
 - Frontend: Bun only (not npm/yarn)
 - Error handling: ErrorOr result pattern
 - Maintainability limits (line, method, file and dependency sizes; error codes; layering): `.agents/rules/maintainability.md`

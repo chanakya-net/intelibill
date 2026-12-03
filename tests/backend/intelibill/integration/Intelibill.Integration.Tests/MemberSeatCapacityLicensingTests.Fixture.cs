@@ -17,7 +17,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -33,19 +32,16 @@ public sealed partial class MemberSeatCapacityLicensingTests(PostgreSqlTestFixtu
     private const string Password = "Pass123!Aa";
     private readonly ITestOutputHelper _output = output;
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
-    private string Migrator => fixture.MigratorConnectionString;
+    private Func<string>? _migratorConnection;
+    private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost() => new(fixture, services =>
+    private ApiWebApplicationFactory CreateHost()
     {
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(_clock);
-        foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-            (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-             x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-             x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-            services.Remove(worker);
-    });
+        var host = new ApiWebApplicationFactory(fixture, clock: _clock);
+        _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

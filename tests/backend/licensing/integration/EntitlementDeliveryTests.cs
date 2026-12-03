@@ -35,7 +35,7 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         await fixture.DrainAsync(source: false);
         Assert.Equal("Applied", await OutboxAsync(fixture, original.EventId));
 
-        var (shop, restriction) = await HeadsAsync(owner.ShopId, account);
+        var (shop, restriction) = await HeadsAsync(fixture, owner.ShopId, account);
         Assert.Null(shop.EnforcementActivatedAt);
         Assert.Equal(original.Shop!.Revision, shop.Revision);
         Assert.Equal(original.Shop.UpstreamVerifiedAt, shop.UpstreamVerifiedAt);
@@ -63,14 +63,14 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         await ExpectAppliedAsync(fixture, initial);
         await ExpectAppliedAsync(fixture, Snapshot(account, first.ShopId, firstRequest, 7, "Unrestricted", 6, now));
 
-        var restricted = await HeadsAsync(second.ShopId, account);
+        var restricted = await HeadsAsync(fixture, second.ShopId, account);
         Assert.Equal(LicenseProjectionDecision.Restricted, Evaluate(restricted.Item1, restricted.Item2, now));
-        var other = await HeadsAsync(unrelated.ShopId, otherAccount);
+        var other = await HeadsAsync(fixture, unrelated.ShopId, otherAccount);
         Assert.Equal(LicenseProjectionDecision.VerifiedPermission, Evaluate(other.Item1, other.Item2, now));
         await AssertSupersessionAsync(fixture, initial);
     }
 
-    private async Task AssertSupersessionAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 initial)
+    private static async Task AssertSupersessionAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 initial)
     {
         var now = ShopTrialFixture.Start;
         var higherAccount = initial with
@@ -96,7 +96,7 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
         using var conflict = (await fixture.SendAsync(equivocation)).Http;
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
 
-        var (shop, account) = await HeadsAsync(initial.ShopId, initial.AccountId);
+        var (shop, account) = await HeadsAsync(fixture, initial.ShopId, initial.AccountId);
         Assert.Equal(6, shop.Revision);
         Assert.Equal(10, account.Revision);
         Assert.Equal("Unrestricted", account.Restriction);
@@ -132,9 +132,12 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
     internal static Task<object?> OutboxAsync(EntitlementDeliveryFixture fixture, Guid id) =>
         fixture.SourceScalarAsync($"SELECT status FROM public.entitlement_outbox WHERE event_id = '{id:D}'");
 
-    private async Task<(ShopLicenseState, AccountLicenseRestriction)> HeadsAsync(Guid shop, Guid account)
+    private static async Task<(ShopLicenseState, AccountLicenseRestriction)> HeadsAsync(
+        EntitlementDeliveryFixture fixture,
+        Guid shop,
+        Guid account)
     {
-        await using var context = MerchantDb(database);
+        await using var context = MerchantDb(fixture.Hosts);
         return (await context.Set<ShopLicenseState>().SingleAsync(row => row.ShopId == shop),
             await context.Set<AccountLicenseRestriction>().SingleAsync(row => row.AccountId == account));
     }

@@ -158,20 +158,8 @@ The one golden test is `test/features/app_status/presentation/pages/app_status_p
 
 ## CI
 
-Both workflows run in this directory on `ubuntu-latest`, with the same steps:
-
-1. Read `.flutter-version`, install that Flutter (stable) and fail if the installed version differs.
-2. `flutter pub get`, then `./tool/codegen.sh`.
-3. Fail if `git diff` shows changes in `lib/**/*.g.dart`, `lib/**/*.freezed.dart` or `lib/src/core/localization/`.
-4. `dart format --set-exit-if-changed .`
-5. `flutter analyze`
-6. `flutter test --coverage`, then upload `coverage/` as the `mobile-coverage` artefact.
-7. `flutter build apk --debug`
-
-- `.github/workflows/mobile-pr-ci.yml` runs on pull requests to `main` that touch this directory or either mobile workflow, and on manual dispatch.
-- `.github/workflows/mobile-main-ci.yml` runs on pushes to `main` for the same paths, and on manual dispatch. It additionally writes the mobile test and build badges to `.github/badges/` and commits them to `main`.
-
-Neither workflow builds a release APK or publishes anything.
+Mobile CI is paused. To restore pull request, push and manual runs, move both mobile workflow files from
+`.github/disabled-workflows/` back to `.github/workflows/`.
 
 ## Package Location
 
@@ -188,7 +176,7 @@ src/mobile/android/intelibill_mobile/
 ├── pubspec.lock           # Locked versions
 ├── l10n.yaml              # gen-l10n configuration
 ├── analysis_options.yaml  # very_good_analysis plus local exceptions
-├── .flutter-version       # Flutter pin read by CI and codegen.sh
+├── .flutter-version       # Flutter pin read by codegen.sh
 └── README.md              # Setup, run, release
 ```
 

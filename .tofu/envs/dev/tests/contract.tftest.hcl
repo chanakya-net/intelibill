@@ -126,10 +126,11 @@ override_module {
 override_module {
   target = module.key_vault
   outputs = {
-    name               = "kv-intelibill-dev"
-    id                 = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
-    vault_uri          = "https://kv-intelibill-dev.vault.azure.net/"
-    jwt_signing_key_id = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+    name                       = "kv-intelibill-dev"
+    id                         = "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/intellibill-close-ring1/providers/Microsoft.KeyVault/vaults/kv-intelibill-dev"
+    vault_uri                  = "https://kv-intelibill-dev.vault.azure.net/"
+    jwt_signing_key_id         = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+    jwt_validation_public_keys = { "version1" = "merchant-public-pem" }
   }
 }
 
@@ -301,6 +302,44 @@ run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
   }
 }
 
+run "dev_replaces_signed_polling_between_the_apis" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      azurerm_container_app.licensing["api"].template[0].min_replicas == 1 &&
+      azurerm_container_app.licensing["web"].template[0].min_replicas == 0
+    )
+    error_message = "The Licensing API runs deadline timers with no inbound request, so it must keep one replica."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, value in {
+        Notifications__ChangeDriven         = "true"
+        Notifications__IntervalMilliseconds = "60000"
+      } :
+      { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[name] == value
+    ])
+    error_message = "Dev plans licence reminders from changes and due times, checking once a minute."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, value in {
+        EntitlementDelivery__ReconciliationSeconds = "900"
+        BillingChangeHints__Enabled                = "true"
+      } :
+      { for env in module.environment_infrastructure.resolved_contract.api.env : env.name => env.value }[name] == value
+    ])
+    error_message = "The Dev Merchant API reconciles every 15 minutes and listens for billing change hints."
+  }
+}
+
 run "console_keys_and_persistent_storage_belong_to_licensing_api" {
   command = plan
 
@@ -384,7 +423,6 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
         for app in values(azurerm_container_app.licensing) :
         app.container_app_environment_id == module.environment_infrastructure.environment_id &&
         !app.ingress[0].allow_insecure_connections &&
-        app.template[0].min_replicas == 0 &&
         app.template[0].max_replicas == 1 &&
         app.template[0].cooldown_period_in_seconds == 3600 &&
         app.template[0].container[0].image == var.bootstrap_image
@@ -707,9 +745,10 @@ run "owns_foundation_and_wires_dev_workloads" {
       {
         for setting in module.environment_infrastructure.resolved_contract.api.env :
         setting.name => setting.value
-        if setting.name == "Jwt__KeyVaultKeyId"
+        if startswith(setting.name, "Jwt__")
         } == {
-        Jwt__KeyVaultKeyId = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+        Jwt__KeyVaultKeyId                  = "https://kv-intelibill-dev.vault.azure.net/secrets/jwt-signing-key"
+        Jwt__ValidationPublicKeys__version1 = "merchant-public-pem"
       }
     )
     error_message = "The API must receive the existing dev Key Vault signing key."

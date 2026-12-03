@@ -21,7 +21,7 @@
 |---|---|---|
 | Domain | `src/backend/intelibill/Intelibill.Domain/` | Entities, value objects, domain events, repository interfaces — zero dependencies |
 | Application | `src/backend/intelibill/Intelibill.Application/` | Wolverine handlers, validators, use cases, error definitions — depends on Domain only |
-| Infrastructure | `src/backend/intelibill/Intelibill.Infrastructure/` | EF Core DbContext, repositories, migrations, auth/token services, `PostgresSessionContextInterceptor` for RLS |
+| Infrastructure | `src/backend/intelibill/Intelibill.Infrastructure/` | EF Core DbContext, repositories, migrations, auth/token services, tenant context interceptors for RLS |
 | Api | `src/backend/intelibill/Intelibill.Api/` | ASP.NET Core host, controllers, global exception middleware, DI wiring |
 
 ## Request Flow
@@ -35,7 +35,14 @@ HTTP Request
   → ErrorOr maps to ProblemDetails / HTTP response
 ```
 
-For authenticated requests, `active_shop_id` is extracted from JWT and set as a PostgreSQL session variable (`app.active_shop_id`) by the `PostgresSessionContextInterceptor`, enabling RLS row filtering.
+For authenticated requests, `active_shop_id` and the user id are read from the JWT and given to PostgreSQL as `app.active_shop_id` and `app.current_user_id`, which the RLS policies filter on. They are set with `set_config(..., true)`, so they end with the transaction and nothing stays on the server session:
+
+- `TenantContextCommandInterceptor` sends them in the same round trip as every statement that runs outside a transaction. PostgreSQL runs the two as one implicit transaction. The context statement returns a row, so the interceptor steps past it for readers and reads scalars itself; counts are unaffected.
+- `TenantContextTransactionInterceptor` sets them once when a transaction starts (or is adopted) and leaves statements inside it alone, so a shop entered through `ITenantWriteScope` stays in force.
+- An absent user or shop is written as an empty value, which every policy treats as no access. Background work therefore sees nothing until it enters a shop inside its own transaction.
+- A statement that does not go through EF (a command on `Database.GetDbConnection()`, the rate-limit store, health checks) carries no tenant context. Application code must not read tenant tables that way.
+
+Because no tenant value outlives its transaction, the API is safe behind a transaction-mode connection pooler; `TransactionPoolerTenantIsolationTests` runs the whole API through PgBouncer with one server connection. A pooler is still not used and not recommended at the current size (`docs/infrastructure-decisions.md` §9).
 
 The Dev migration job runs the EF bundle under the Merchant migrator identity.
 It then verifies grants for the separate runtime role, including read-only
@@ -61,7 +68,7 @@ the release workflow updates the Merchant API.
 
 - `Shop`, `ShopMembership`, `ShopRole` entities in Domain
 - Migration `20260425075353_InitialCreate` — consolidated schema including RLS policies on `shops` / `shop_memberships`
-- `PostgresSessionContextInterceptor` sets `app.current_user_id` and `app.active_shop_id` per request
+- The tenant context interceptors set `app.current_user_id` and `app.active_shop_id` for every statement and transaction of a request
 - Auth responses include `activeShopId` and accessible shop list
 
 ## Guided Merchant Onboarding
@@ -77,6 +84,19 @@ See [Guided merchant onboarding rollout](../../../../docs/guided-merchant-onboar
 When an owner invites an email that does not match an existing `users.email`, `InviteShopMemberCommandHandler` (when `InvitationOnboarding:Enabled` is true) acquires the shared cross-replica identity advisory lock (`7463218941`) before taking account and shop locks, creates or reuses a disabled, credential-free placeholder in `users` (`pending_invitation_email`, unique filtered index, guarded by `ck_users_pending_invitation_state`), binds `shop_invitations.pending_user_id`, and commits the invitation and outbox row together. The sign-in `email` namespace remains open for ordinary signup and verified email change; if either claims the address first, onboarding falls back to `SignIn` (`Users.InvitationRequiresSignIn`) without touching the winning account.
 
 Two public, fail-closed rate-limited `POST` endpoints under `/api/invitations/{invitationId}/onboarding` (`context` and `complete`) accept the single-use token in the request body and return non-cacheable responses (`Cache-Control: no-store`, `Pragma: no-cache`) with a generic `Users.InvitationOnboardingUnavailable` error for invalid, expired, withdrawn, used, or authority-revoked proofs. `CompleteInvitationOnboardingCommandHandler` serializes on the shared identity lock, enters transaction-local tenant scope only after proof validation, enforces the shop licence fence and `users` → `shop` → `invitation` → `membership` lock order, rechecks inviter authority, expiry, email ownership, pending placeholder binding, and member seat capacity, and in one transaction activates the user (`User.ActivateFromInvitation`), adds the shop membership, consumes the invitation, and issues a session via `IAuthSessionService.IssueForProvedAccountAsync` with `preferredShopId = invitation.ShopId`. `PendingInvitationUserCleanupWorker` retires abandoned placeholder rows once 30 days have passed since their last linked invitation stopped being pending, clearing `pending_user_id` while preserving invitation audit history.
+
+## Merchant JWT verification
+
+In Key Vault mode, the API lists enabled signing-key versions on the first merchant token and on demand after
+`Jwt:SigningKeyRefreshInterval` (10 minutes by default). It uses the injected
+`Jwt:ValidationPublicKeys:<version>` PEM when available and fetches the public half of other enabled versions
+once per replica. A refresh drops disabled or removed versions and retains enabled older versions for outstanding tokens.
+An unfamiliar merchant key ID can trigger an early refresh, bounded to one every 30 seconds per replica.
+A newly rotated key can take up to that interval to validate after a recent refresh.
+
+A token with a different issuer contributes no merchant verification keys and triggers no vault reads.
+Private integration endpoints verify their own signed assertions. The merchant bearer handler still enforces
+signature, issuer, audience, lifetime and session checks.
 
 ## Refresh Credentials
 
@@ -1074,28 +1094,41 @@ directory with the live classifications of routes, Wolverine handlers, writers, 
 ### Integration test databases and parallelism
 
 One PostgreSQL container serves the whole run (`SharedPostgres`, durability off, data
-directory in memory). Migrations are applied once, to `integration_template`; every
-test database is a `CREATE DATABASE … TEMPLATE` copy of it, so a test never replays
-migrations. The copy carries the runtime role's privileges.
+directory in memory). Migrations are applied once, to `integration_template`; every test database is
+a `CREATE DATABASE … TEMPLATE … STRATEGY FILE_COPY` copy of it, so a test never replays migrations. All
+slots copy the one template at the same time: PostgreSQL refuses a copy only while a session is connected
+to the template, and the template accepts no connections. `FILE_COPY` copies the files instead of writing
+every block to the WAL, which is several times quicker when eight copies run at once. Each copy carries
+the runtime role's privileges, and drops clear only that database's Npgsql pools.
 
 API hosts under test raise the database wait budgets (`TestDatabaseBudgets` in
 `tests/backend/shared/IntegrationTestRuntime.cs`): `DatabaseLocks:Brief`/`Standard` become 20 s / 25 s
 instead of production's 3 s / 5 s, and the licensing command timeout 30 s. Concurrency tests
 queue several requests behind a held lock; on a loaded runner the next request could take longer
 than 3 s to arrive, the first waiter gave up, and the test saw an outage instead of contention.
-Contexts a test builds itself keep the production defaults.
+Contexts a test builds itself keep the production defaults. A test whose single request is meant to
+give up on a held lock asks its host for `productionLockBudgets: true`, so it waits 3 s or 5 s instead
+of 20 s or 25 s. Where the host is a field of the class, `RunningTest.Is(nameof(TheTest))` asks for it
+for that one test (xUnit builds one class instance per test). Keep the raised budgets for a test that
+queues several requests, or that must observe a waiter and release the lock before the waiter gives up.
 
-`[Collection("Integration Tests")]` means one collection per class
-(`IntegrationCollectionFactory`): each class gets its own `PostgreSqlTestFixture`, hence its
-own database, and classes run side by side. `IntegrationParallelism` decides how many at once:
+Tests run on **xUnit v3 (`4.0.3`) + Microsoft Testing Platform v2 (MTP v2)** with `"parallelMode": "all"`
+in `xunit.runner.json`, so tests run in parallel both across classes and within the same class.
+`IntegrationParallelism` / `IntegrationSlotPool` decides how many test slots run at once:
 one per processor, as many as memory allows, at most eight (`INTEGRATION_TEST_PARALLELISM`
-overrides it; `1` is strictly serial).
-Tests inside a class still run one at a time, and `ApiWebApplicationFactory.InitializeAsync`
-replaces the class's database with a fresh copy before each of them.
+overrides it; `1` is strictly serial). `SlotBoundParallelizationAttribute` gives xUnit the same number
+as its thread limit, so a test starts only when a slot is free; `xunit.runner.json` must not set
+`maxParallelThreads`, which would override it. Each slot owns a warm pooled plain
+`ApiWebApplicationFactory` backed by `SwappableMerchantDatabase` (restoring `TillSessionOptions` /
+`SaleCancellationOptions` on release, disabling idle periodic DB-polling workers, using cost-4
+`FastPasswordHashing`, Server GC, and infinite `HttpClient` handler lifetimes). The warm host also
+takes a test's own clock (`clock:`) and its `runtimeIdentityOutsideRequests` choice, because it reads
+both on every use; pass the clock that way instead of replacing `TimeProvider` in a service callback.
+Hosts with a service callback, production lock budgets, a pool size or disabled identity channels run
+unpooled against their own leased per-test database, and `TestHostModuleInitializer` sets
+`OTEL_SDK_DISABLED=true` and `DOTNET_ENVIRONMENT=Development` before host startup.
 
-Every test starts its own API host. A plain `dotnet test` lets each host compile its Wolverine
-handlers at run time using `WolverineFx.RuntimeCompilation`. The host allows scoped service resolution for internal validators and repositories.
-`scripts/dev/test-integration.sh` and CI instead run `codegen write`,
+`scripts/dev/test-integration.sh` and CI run `codegen write`,
 build, and set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1`, so hosts load the pre-built handler
 classes in `Static` mode, as the deployed image does: roughly half the time and a quarter of
 the memory. The switch is only ever set right after the handlers are put in place, and the
@@ -1107,16 +1140,18 @@ file, and reuses it while that hash is unchanged; `INTEGRATION_CODEGEN_CACHE=0` 
 
 Rules for a new test class:
 
-- Reach the database only through `fixture.MigratorConnectionString` /
-  `fixture.RuntimeConnectionString` or the factory's equivalents. Never the container's
-  default database.
+- Reach the database only through the test's own `ApiWebApplicationFactory` (`MigratorConnectionString` /
+  `RuntimeConnectionString`) or `await fixture.AcquireDatabaseAsync()`. Never the container's
+  default database or a shared class-level database.
+- Secondary replica hosts in one test bind explicitly to the primary host's `DatabaseName` without
+  claiming a second slot.
 - Cluster-wide objects (extra databases, roles) need a unique name per test.
 - A query over `pg_stat_activity` must filter on `datname = current_database()` or a known
-  pid; other classes hold locks at the same time.
+  pid; other tests hold locks at the same time.
 - A class that observes process-wide state (Serilog's static `Log.Logger`, which every
   started host replaces), or whose assertions are short wall-clock windows (the realtime
   delivery tests wait two seconds for a notification), goes in
-  `[Collection(SerialIntegrationTestGroup.Name)]`, which runs alone after the parallel classes.
+  `[Collection(SerialIntegrationTestGroup.Name)]`, which runs alone (`DisableParallelization = true`).
 - The test host starts with 64 thread-pool threads (`ThreadPoolMinThreads`): with one per
   processor, a 4-processor runner queued continuations behind blocked threads for seconds.
 

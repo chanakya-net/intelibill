@@ -77,7 +77,9 @@ locals {
     Email__Port        = tostring(var.mail_delivery.port)
     Email__UseStartTls = tostring(var.mail_delivery.use_start_tls)
     Email__FromName    = var.mail_delivery.from_name
-  } : {}, var.peer_environment)
+    } : {}, {
+    for version, pem in var.key_vault.jwt_validation_public_keys : "Jwt__ValidationPublicKeys__${version}" => pem
+  }, var.peer_environment)
 
   web_environment = {
     HTTP_PORT  = "4000"

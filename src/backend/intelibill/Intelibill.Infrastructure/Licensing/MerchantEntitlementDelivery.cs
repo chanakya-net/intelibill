@@ -78,17 +78,12 @@ internal sealed class MerchantEntitlementDelivery(ApplicationDbContext db, Entit
             bytes, SignedServiceAssertion.Digest(bytes), now, ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_reconciliation_requests (shop_id, event_id, last_queued_at, next_check_at)
-            VALUES ({binding.ShopId}, {request.EventId}, {now}, {NextCheckAt(binding.ShopId, now)})
+            VALUES ({binding.ShopId}, {request.EventId}, {now}, {transport.NextReconciliationAt(binding.ShopId, now)})
             ON CONFLICT (shop_id) DO UPDATE SET event_id = EXCLUDED.event_id,
                 last_queued_at = EXCLUDED.last_queued_at, next_check_at = EXCLUDED.next_check_at
             """, ct);
         await transaction.CommitAsync(ct);
     }
-
-    // The next scan falls 50 to 55 seconds after this queueing, spread by shop. Never later than 55 seconds:
-    // the scan is how licensing changes the merchant missed still reach it within a minute.
-    private static DateTimeOffset NextCheckAt(Guid shop, DateTimeOffset queuedAt) =>
-        queuedAt.AddSeconds(50 + shop.ToByteArray()[0] % 6);
 
     private Task<bool> StillDueAsync(Binding binding, DateTimeOffset now, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"""

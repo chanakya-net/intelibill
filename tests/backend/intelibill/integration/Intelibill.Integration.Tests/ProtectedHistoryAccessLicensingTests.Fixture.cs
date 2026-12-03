@@ -20,11 +20,17 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed partial class ProtectedHistoryAccessLicensingTests(PostgreSqlTestFixture fixture)
 {
+    private Func<string>? _migratorConnection;
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost(RSA key, Action<IServiceCollection>? configure = null, bool productionLockBudgets = false) =>
-        new(fixture, services =>
+    private ApiWebApplicationFactory CreateHost(
+        RSA key,
+        Action<IServiceCollection>? configure = null,
+        bool productionLockBudgets = false,
+        string? databaseName = null)
+    {
+        var host = new ApiWebApplicationFactory(fixture, services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(_clock);
@@ -35,13 +41,12 @@ public sealed partial class ProtectedHistoryAccessLicensingTests(PostgreSqlTestF
                 LocalKeyId = "protected-history-access-merchant",
                 PublicKeys = new() { ["protected-history-access-source"] = key.ExportSubjectPublicKeyInfoPem() },
             }));
-            foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-                (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-                 x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-                 x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-                services.Remove(worker);
             configure?.Invoke(services);
-        }, runtimeIdentityOutsideRequests: true, productionLockBudgets: productionLockBudgets);
+        }, runtimeIdentityOutsideRequests: true, productionLockBudgets: productionLockBudgets, databaseName: databaseName);
+        if (databaseName is null)
+            _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new("https://localhost"), AllowAutoRedirect = false });
@@ -144,7 +149,8 @@ public sealed partial class ProtectedHistoryAccessLicensingTests(PostgreSqlTestF
     }
 
     private ApplicationDbContext OpenMigrator() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
-        .UseNpgsql(fixture.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+        .UseNpgsql((_migratorConnection ?? throw new InvalidOperationException("Host not created."))())
+        .UseSnakeCaseNamingConvention().Options);
 
     private static async Task<JsonElement> ReadSuccessAsync(HttpResponseMessage response)
     {

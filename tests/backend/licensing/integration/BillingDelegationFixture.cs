@@ -10,38 +10,18 @@ using static Intelibill.Licensing.Integration.Tests.LicensingPostgreSqlFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
-internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture database, string name) : IDisposable
+internal sealed class BillingDelegationFixture(
+    LicensingPostgreSqlFixture database,
+    string name,
+    LicensingSlotLease? slot = null,
+    bool ownsSlot = false,
+    bool ownsDatabase = false) : IAsyncDisposable, IDisposable
 {
     internal const string KeyId = "local-v1";
     internal const string Action = "billing.account.read";
     internal const string RequestHeader = "X-Billing-Request-Id";
-    internal RSA Key { get; } = TestRsaKeys.Create(TestRsaKeyPurpose.BillingDelegation);
-    internal BillingDelegationClock Clock { get; } = new();
-    internal NpgsqlConnectionStringBuilder Owner => database.Login(name, MigratorRole);
-    internal NpgsqlConnectionStringBuilder Runtime => database.Login(name, RuntimeRole);
-    internal NpgsqlConnectionStringBuilder MerchantRuntime => database.Login(MerchantDatabase, MerchantRole);
 
-    internal static async Task<BillingDelegationFixture> CreateAsync(LicensingPostgreSqlFixture database)
-    {
-        var name = "billing_delegation_" + Guid.NewGuid().ToString("N");
-        var fixture = new BillingDelegationFixture(database, name);
-        try
-        {
-            await database.CreateMigratedLicensingDatabaseAsync(name);
-            await fixture.PrepareMembershipFixtureAsync();
-            return fixture;
-        }
-        catch
-        {
-            fixture.Dispose();
-            throw;
-        }
-    }
-
-    internal LicensingDbContext OpenMigrationContext() => new(new DbContextOptionsBuilder<LicensingDbContext>()
-        .UseNpgsql(Owner.ConnectionString).UseSnakeCaseNamingConvention().Options);
-
-    private Task PrepareMembershipFixtureAsync() => ExecuteAsync(Owner, """
+    internal const string MembershipFixtureSql = """
         REVOKE ALL ON SCHEMA public FROM PUBLIC;
         GRANT USAGE ON SCHEMA public TO licensing_runtime;
         ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO licensing_runtime;
@@ -61,7 +41,40 @@ internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture databa
             AND actor_id::text = current_setting('app.billing_actor_id', true)
         ) WITH CHECK (false);
         GRANT SELECT, UPDATE (active) ON billing_fixture.memberships TO licensing_runtime;
-        """);
+        """;
+
+    private int _disposed;
+
+    internal RSA Key { get; } = TestRsaKeys.Create(TestRsaKeyPurpose.BillingDelegation);
+    internal BillingDelegationClock Clock { get; } = new();
+    internal LicensingSlotLease? Slot => slot;
+    internal NpgsqlConnectionStringBuilder Owner => database.Login(name, MigratorRole);
+    internal NpgsqlConnectionStringBuilder Runtime => database.Login(name, RuntimeRole);
+    internal NpgsqlConnectionStringBuilder MerchantRuntime => database.Login(MerchantDatabase, MerchantRole, slot);
+    internal NpgsqlConnectionStringBuilder MerchantBootstrap => database.Bootstrap(MerchantDatabase, slot);
+
+    internal static async Task<BillingDelegationFixture> CreateAsync(
+        LicensingPostgreSqlFixture database,
+        LicensingSlotLease? slot = null)
+    {
+        var ownsSlot = slot is null;
+        var leasedSlot = slot ?? await database.AcquireSlotAsync();
+        var name = "billing_delegation_" + Guid.NewGuid().ToString("N");
+        var fixture = new BillingDelegationFixture(database, name, leasedSlot, ownsSlot: ownsSlot, ownsDatabase: true);
+        try
+        {
+            await database.CreateBillingDelegationDatabaseAsync(name, leasedSlot);
+            return fixture;
+        }
+        catch
+        {
+            await fixture.DisposeAsync();
+            throw;
+        }
+    }
+
+    internal LicensingDbContext OpenMigrationContext() => new(new DbContextOptionsBuilder<LicensingDbContext>()
+        .UseNpgsql(Owner.ConnectionString).UseSnakeCaseNamingConvention().Options);
 
     internal Task GrantAsync(Guid account, Guid actor) => ExecuteAsync(Owner, $"""
         INSERT INTO billing_fixture.memberships VALUES ('{account:D}', '{actor:D}', '{Action}', true)
@@ -77,7 +90,9 @@ internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture databa
         ["LicensingDatabase:MaxPoolSize"] = "1",
     };
 
-    internal LicensingApiFactory LicensingApi(bool membership = true, Dictionary<string, string?>? settings = null,
+    internal LicensingApiFactory LicensingApi(
+        bool membership = true,
+        Dictionary<string, string?>? settings = null,
         Action<IServiceCollection>? configure = null) => new(Runtime, clock: Clock, configure: services =>
     {
         // membership: false keeps the #846 "no adapter" case: an unavailable authority must fail closed.
@@ -89,9 +104,15 @@ internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture databa
         configure?.Invoke(services);
     }, settings: settings ?? LicensingSettings());
 
-    internal MerchantStartupProbeFactory MerchantApi(string origin = "https://licensing.test",
-        Func<HttpMessageHandler>? handler = null, Action<IServiceCollection>? configure = null,
-        string environment = "Development", IReadOnlyDictionary<string, string?>? settings = null) => new(MerchantRuntime, environment, new Dictionary<string, string?>
+    internal MerchantStartupProbeFactory MerchantApi(
+        string origin = "https://licensing.test",
+        Func<HttpMessageHandler>? handler = null,
+        Action<IServiceCollection>? configure = null,
+        string environment = "Development",
+        IReadOnlyDictionary<string, string?>? settings = null) => new(
+        MerchantRuntime,
+        environment,
+        new Dictionary<string, string?>
         {
             ["MerchantBillingDelegation:LicensingOrigin"] = origin,
             ["MerchantBillingDelegation:LocalKeyId"] = KeyId,
@@ -104,18 +125,27 @@ internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture databa
             ["Email:FromEmail"] = "fixture@example.test",
             ["Email:FromName"] = "Billing fixture",
             ["Identity:OutboxKey"] = Convert.ToBase64String(new byte[32]),
-        }.Concat(settings ?? new Dictionary<string, string?>()).ToDictionary(), services =>
+        }.Concat(settings ?? new Dictionary<string, string?>()).ToDictionary(),
+        services =>
         {
             if (handler is not null)
-                services.AddHttpClient("MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(handler);
+            {
+                services.AddHttpClient("MerchantBillingDelegation")
+                    .ConfigurePrimaryHttpMessageHandler(handler)
+                    .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+            }
             configure?.Invoke(services);
         });
 
     internal static Uri InternalPath(Guid account) =>
         new($"/internal/licensing/v1/customer/accounts/{account:D}/access", UriKind.Relative);
 
-    internal static async Task<HttpResponseMessage> SendAssertionAsync(HttpClient client, Guid account,
-        Guid requestId, string token, Uri? uri = null)
+    internal static async Task<HttpResponseMessage> SendAssertionAsync(
+        HttpClient client,
+        Guid account,
+        Guid requestId,
+        string token,
+        Uri? uri = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, uri ?? InternalPath(account));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -123,20 +153,65 @@ internal sealed class BillingDelegationFixture(LicensingPostgreSqlFixture databa
         return await client.SendAsync(request);
     }
 
-    public void Dispose() => Key.Dispose();
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        Key.Dispose();
+        try
+        {
+            if (ownsDatabase)
+                await database.DropDatabaseAsync(name);
+            if (ownsSlot && slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                await database.DropDatabaseAsync(nestedMerchant);
+        }
+        finally
+        {
+            if (ownsSlot)
+                slot?.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        Key.Dispose();
+        try
+        {
+            if (ownsDatabase)
+                database.DropDatabaseAsync(name).GetAwaiter().GetResult();
+            if (ownsSlot && slot?.NestedMerchantDatabaseName is { } nestedMerchant)
+                database.DropDatabaseAsync(nestedMerchant).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            if (ownsSlot)
+                slot?.Dispose();
+        }
+    }
 
     private sealed class UnavailableBillingAuthority : IBillingAccountDelegationAuthority
     {
-        public Task<ErrorOr<Success>> AuthorizeAsync(Guid accountId, Guid actorId, string action,
+        public Task<ErrorOr<Success>> AuthorizeAsync(
+            Guid accountId,
+            Guid actorId,
+            string action,
             CancellationToken cancellationToken) =>
             Task.FromResult<ErrorOr<Success>>(BillingDelegationErrors.MembershipUnavailable);
     }
 
     private sealed class FixtureBillingAuthority(
-        LicensingDbContext db, BillingDelegationTests.ReplicaGate? gate = null) : IBillingAccountDelegationAuthority
+        LicensingDbContext db,
+        BillingDelegationTests.ReplicaGate? gate = null) : IBillingAccountDelegationAuthority
     {
         public async Task<ErrorOr<Success>> AuthorizeAsync(
-            Guid accountId, Guid actorId, string action, CancellationToken cancellationToken)
+            Guid accountId,
+            Guid actorId,
+            string action,
+            CancellationToken cancellationToken)
         {
             var members = await db.Database.SqlQuery<bool>($"""
                 SELECT active AS "Value"

@@ -61,7 +61,7 @@ public sealed partial class AccessStatusTests
 
         var recovered = await ReadAsync(await ShopStatusAsync(owner.Client, owner.ShopId));
         Assert.Equal("Expired", recovered.GetProperty("state").GetString());
-        Assert.Equal(3L, await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        Assert.Equal(3L, await LicensingPostgreSqlFixture.ReadScalarAsync(host.MerchantDb,
             $"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{owner.ShopId:D}'"));
     }
 

@@ -372,7 +372,7 @@ public sealed partial class LicenceNoticePlanningTests
         return map;
     }
 
-    private static void WrapAuthority(
+    internal static void WrapAuthority(
         IServiceCollection services,
         Func<IMerchantNoticeRecipientAuthority, IMerchantNoticeRecipientAuthority> wrap)
     {
@@ -424,7 +424,7 @@ public sealed partial class LicenceNoticePlanningTests
         }
     }
 
-    private sealed class CountingNoticeAuthority(
+    internal sealed class CountingNoticeAuthority(
         IMerchantNoticeRecipientAuthority inner,
         ConcurrentDictionary<Guid, int> counts) : IMerchantNoticeRecipientAuthority
     {

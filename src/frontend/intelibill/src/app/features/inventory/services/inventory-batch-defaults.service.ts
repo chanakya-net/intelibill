@@ -28,12 +28,29 @@ export class InventoryBatchDefaultsService {
     return Number.parseFloat(taxPercentage.replace('%', '').trim());
   }
 
+  formatTaxPercentage(gstRate: number): string {
+    return `${gstRate}%`;
+  }
+
+  /** The distinct HSN codes of a lookup, most likely first. */
+  hsnCodeOptions(result: HsnLookupResult | null): string[] {
+    return [...new Set((result?.suggestions ?? []).map((suggestion) => suggestion.hsnCode))];
+  }
+
+  /** The distinct GST rates of a lookup as "18%" text, most likely first. */
+  taxRateOptions(result: HsnLookupResult | null): string[] {
+    const rates = new Set((result?.suggestions ?? []).map((suggestion) => suggestion.gstRate));
+    return [...rates].map((rate) => this.formatTaxPercentage(rate));
+  }
+
+  /** The GST rate to fill in without asking: the one rate every suggestion agrees on, if there is one. */
   getAutoTaxRatePercent(result: HsnLookupResult): number | null {
-    if (result.taxScenarios.length !== 1) {
+    const rates = new Set(result.suggestions.map((suggestion) => suggestion.gstRate));
+    if (rates.size !== 1) {
       return null;
     }
 
-    const taxRatePercent = this.parseTaxPercentage(result.taxScenarios[0].taxPercentage);
+    const [taxRatePercent] = rates;
     return Number.isFinite(taxRatePercent) ? taxRatePercent : null;
   }
 }

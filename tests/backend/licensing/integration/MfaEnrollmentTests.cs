@@ -39,13 +39,10 @@ public sealed partial class MfaEnrollmentTests(LicensingPostgreSqlFixture databa
         ["AdminMfa:Keys:fixture"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
     };
 
-    private async Task<NpgsqlConnectionStringBuilder> NewDatabaseAsync()
+    private Task<NpgsqlConnectionStringBuilder> NewDatabaseAsync(LicensingSlotLease? slot = null)
     {
         var name = "mfa_enrollment_" + Guid.NewGuid().ToString("N");
-        await database.CreateMigratedLicensingDatabaseAsync(name);
-        var migrator = database.Login(name, LicensingPostgreSqlFixture.MigratorRole);
-        await LicensingPostgreSqlFixture.ExecuteAsync(migrator, LicensingPostgreSqlFixture.SignInRuntimeGrants);
-        return database.Login(name, LicensingPostgreSqlFixture.RuntimeRole);
+        return database.CreateSignInDatabaseAsync(name, slot);
     }
 
     private static HttpClient Client(LicensingApiFactory api, bool handleCookies = true) =>

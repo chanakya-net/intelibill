@@ -74,9 +74,8 @@ public sealed partial class PermitLeaseBindingLicensingTests
         Assert.Equal("refused", refused.GetProperty("status").GetString());
         Assert.False(string.IsNullOrWhiteSpace(refused.GetProperty("refusalCode").GetString()));
         Assert.Equal(before, await EvidenceAsync(actor.Shop));
-        _output.WriteLine("{0}: [{1:O}, {2:O}) reason={3}, boundaryRefusal={4}",
-            cap, record.GetProperty("notBefore").GetDateTimeOffset(), scenario.ValidUntil, scenario.Reason,
-            refused.GetProperty("refusalCode").GetString());
+        _output.WriteLine(
+            $"{cap}: [{record.GetProperty("notBefore").GetDateTimeOffset():O}, {scenario.ValidUntil:O}) reason={scenario.Reason}, boundaryRefusal={refused.GetProperty("refusalCode").GetString()}");
     }
 
     private async Task<CapScenario> ArrangeReachableCapAsync(ApiWebApplicationFactory host, HttpClient client, string cap)

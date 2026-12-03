@@ -2,6 +2,7 @@ using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Hsn.Queries.LookupHsn;
+using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
 using NSubstitute;
@@ -32,157 +33,121 @@ public sealed class LookupHsnHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CacheHit_ReturnsCachedResultWithoutCallingApi()
+    public async Task Handle_CacheHit_ReturnsCachedPairsInOrderWithoutCallingApi()
     {
-        var cached = Intelibill.Domain.Entities.HsnCache.Create(
-            "Paracetamol",
-            ["30049069"],
-            [new Intelibill.Domain.Entities.HsnTaxScenario("Standard", "5%")]);
+        var cached = HsnCache.Create(
+            "Basmati rice",
+            [new HsnSuggestion("10063020", 5m), new HsnSuggestion("10063020", 0m)]);
 
-        _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
+        _hsnCacheRepository.GetByProductNameAsync("Basmati rice", Arg.Any<CancellationToken>())
             .Returns(cached);
 
         var sut = CreateSut();
         var result = await sut.HandleAsync(
-            new LookupHsnQuery("  Paracetamol  ", Guid.NewGuid(), Guid.NewGuid()),
+            new LookupHsnQuery("  Basmati rice  ", Guid.NewGuid(), Guid.NewGuid()),
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(["30049069"], result.Value.HsnCodes);
-        Assert.Single(result.Value.TaxScenarios);
-        Assert.Equal("Standard", result.Value.TaxScenarios[0].Condition);
-        Assert.Equal("5%", result.Value.TaxScenarios[0].TaxPercentage);
+        Assert.Equal(
+            [new HsnSuggestionResult("10063020", 5m), new HsnSuggestionResult("10063020", 0m)],
+            result.Value.Suggestions);
 
         await _externalHsnLookupService.DidNotReceive().LookupAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_CacheMiss_CallsExternalApiAndReturnsResult()
+    public async Task Handle_CacheMiss_PassesEveryPairThroughInTheFinderOrder()
     {
-        _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
-
-        _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse<ExternalHsnLookupResponse>(
-                Success: true,
-                Data: new ExternalHsnLookupResponse(
-                    Name: "Paracetamol",
-                    HsnCodes: ["30049069"],
-                    TaxScenarios: [new ExternalHsnTaxScenario("Standard", "5%")]),
-                Error: null));
+        FinderReturns(
+            "mobile phone",
+            new ExternalHsnSuggestion("85171300", "18%"),
+            new ExternalHsnSuggestion("85171400", "18%"),
+            new ExternalHsnSuggestion("85177990", "5%"));
 
         var sut = CreateSut();
         var result = await sut.HandleAsync(
-            new LookupHsnQuery("Paracetamol", Guid.NewGuid(), Guid.NewGuid()),
+            new LookupHsnQuery("mobile phone", Guid.NewGuid(), Guid.NewGuid()),
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(["30049069"], result.Value.HsnCodes);
-        Assert.Single(result.Value.TaxScenarios);
+        Assert.Equal(
+            [
+                new HsnSuggestionResult("85171300", 18m),
+                new HsnSuggestionResult("85171400", 18m),
+                new HsnSuggestionResult("85177990", 5m)
+            ],
+            result.Value.Suggestions);
 
-        await _externalHsnLookupService.Received(1).LookupAsync("Paracetamol", Arg.Any<CancellationToken>());
+        await _externalHsnLookupService.Received(1).LookupAsync("mobile phone", Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_CacheMiss_SavesResultToCache()
+    public async Task Handle_CacheMiss_SavesThePairsToCache()
     {
-        Intelibill.Domain.Entities.HsnCache? saved = null;
-
-        _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
-
-        _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse<ExternalHsnLookupResponse>(
-                Success: true,
-                Data: new ExternalHsnLookupResponse(
-                    Name: "Paracetamol",
-                    HsnCodes: ["30049069"],
-                    TaxScenarios: [new ExternalHsnTaxScenario("Standard", "5%")]),
-                Error: null));
+        HsnCache? saved = null;
+        FinderReturns(
+            "Basmati rice",
+            new ExternalHsnSuggestion("10063020", "5%"),
+            new ExternalHsnSuggestion("10063020", "0%"));
 
         _hsnCacheRepository.SaveAsync(
-                Arg.Do<Intelibill.Domain.Entities.HsnCache>(c => saved = c),
+                Arg.Do<HsnCache>(c => saved = c),
                 Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
         var sut = CreateSut();
         var result = await sut.HandleAsync(
-            new LookupHsnQuery("  Paracetamol  ", Guid.NewGuid(), Guid.NewGuid()),
+            new LookupHsnQuery("  Basmati rice  ", Guid.NewGuid(), Guid.NewGuid()),
             CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.NotNull(saved);
-        Assert.Equal("Paracetamol", saved!.ProductName);
-        Assert.Equal(["30049069"], saved.HsnCodes);
-        Assert.Single(saved.TaxScenarios);
-        Assert.Equal("Standard", saved.TaxScenarios[0].Condition);
-        Assert.Equal("5%", saved.TaxScenarios[0].TaxPercentage);
+        Assert.Equal("Basmati rice", saved!.ProductName);
+        Assert.Equal([new HsnSuggestion("10063020", 5m), new HsnSuggestion("10063020", 0m)], saved.Suggestions);
 
-        await _hsnCacheRepository.Received(1).SaveAsync(Arg.Any<Intelibill.Domain.Entities.HsnCache>(), Arg.Any<CancellationToken>());
+        await _hsnCacheRepository.Received(1).SaveAsync(Arg.Any<HsnCache>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_CacheMiss_ApiReturnsMultipleHsnCodes_ReturnsAll()
+    public async Task Handle_FinderReturnsNoPairs_ReturnsAnEmptyListWithoutCaching()
     {
-        _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
-
-        _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse<ExternalHsnLookupResponse>(
-                Success: true,
-                Data: new ExternalHsnLookupResponse(
-                    Name: "Paracetamol",
-                    HsnCodes: ["30049069", "30049071"],
-                    TaxScenarios: [new ExternalHsnTaxScenario("Standard", "5%")]),
-                Error: null));
+        FinderReturns("haircut");
 
         var sut = CreateSut();
         var result = await sut.HandleAsync(
-            new LookupHsnQuery("Paracetamol", Guid.NewGuid(), Guid.NewGuid()),
+            new LookupHsnQuery("haircut", Guid.NewGuid(), Guid.NewGuid()),
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(["30049069", "30049071"], result.Value.HsnCodes);
+        Assert.Empty(result.Value.Suggestions);
+
+        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<HsnCache>(), Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_CacheMiss_ApiReturnsMultipleTaxScenarios_ReturnsAll()
+    public async Task Handle_FinderReturnsOnlyInvalidPairs_ReturnsAnEmptyListWithoutCaching()
     {
-        _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
-
-        _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse<ExternalHsnLookupResponse>(
-                Success: true,
-                Data: new ExternalHsnLookupResponse(
-                    Name: "Paracetamol",
-                    HsnCodes: ["30049069"],
-                    TaxScenarios: [
-                        new ExternalHsnTaxScenario("Standard", "5%"),
-                        new ExternalHsnTaxScenario("Luxury", "18%")
-                    ]),
-                Error: null));
+        FinderReturns("rice", new ExternalHsnSuggestion("rice", "5%"), new ExternalHsnSuggestion("10063020", "five"));
 
         var sut = CreateSut();
         var result = await sut.HandleAsync(
-            new LookupHsnQuery("Paracetamol", Guid.NewGuid(), Guid.NewGuid()),
+            new LookupHsnQuery("rice", Guid.NewGuid(), Guid.NewGuid()),
             CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(2, result.Value.TaxScenarios.Length);
-        Assert.Equal("Standard", result.Value.TaxScenarios[0].Condition);
-        Assert.Equal("5%", result.Value.TaxScenarios[0].TaxPercentage);
-        Assert.Equal("Luxury", result.Value.TaxScenarios[1].Condition);
-        Assert.Equal("18%", result.Value.TaxScenarios[1].TaxPercentage);
+        Assert.Empty(result.Value.Suggestions);
+
+        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<HsnCache>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ApiError_ReturnsError()
     {
         _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
+            .Returns((HsnCache?)null);
 
         _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
             .Returns(Error.Failure("hsn.http_error", "Downstream failed"));
@@ -195,7 +160,7 @@ public sealed class LookupHsnHandlerTests
         Assert.True(result.IsError);
         Assert.Equal("hsn.http_error", result.FirstError.Code);
 
-        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<Intelibill.Domain.Entities.HsnCache>(), Arg.Any<CancellationToken>());
+        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<HsnCache>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -203,10 +168,10 @@ public sealed class LookupHsnHandlerTests
     public async Task Handle_ApiReturnsSuccessFalse_ReturnsError()
     {
         _hsnCacheRepository.GetByProductNameAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns((Intelibill.Domain.Entities.HsnCache?)null);
+            .Returns((HsnCache?)null);
 
         _externalHsnLookupService.LookupAsync("Paracetamol", Arg.Any<CancellationToken>())
-            .Returns(new ApiResponse<ExternalHsnLookupResponse>(
+            .Returns(new ApiResponse<IReadOnlyList<ExternalHsnSuggestion>>(
                 Success: false,
                 Data: null,
                 Error: "No match"));
@@ -219,8 +184,20 @@ public sealed class LookupHsnHandlerTests
         Assert.True(result.IsError);
         Assert.Equal(Errors.Hsn.LookupFailed.Code, result.FirstError.Code);
 
-        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<Intelibill.Domain.Entities.HsnCache>(), Arg.Any<CancellationToken>());
+        await _hsnCacheRepository.DidNotReceive().SaveAsync(Arg.Any<HsnCache>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private void FinderReturns(string productName, params ExternalHsnSuggestion[] suggestions)
+    {
+        _hsnCacheRepository.GetByProductNameAsync(productName, Arg.Any<CancellationToken>())
+            .Returns((HsnCache?)null);
+
+        _externalHsnLookupService.LookupAsync(productName, Arg.Any<CancellationToken>())
+            .Returns(new ApiResponse<IReadOnlyList<ExternalHsnSuggestion>>(
+                Success: true,
+                Data: suggestions,
+                Error: null));
     }
 
     private LookupHsnHandler CreateSut() => new(_hsnCacheRepository, _externalHsnLookupService, _unitOfWork);

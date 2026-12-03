@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,6 +11,8 @@ public partial class LicensingPostgreSqlFixture
 {
     private const string OwnerTemplate = "licensing_owner_template";
     private const string TrialTemplate = "licensing_trial_template";
+    private const string BillingDelegationTemplate = "billing_delegation_template";
+    private const string SignInTemplate = "licensing_signin_template";
 
     internal const string SignInRuntimeGrants = """
         REVOKE ALL ON SCHEMA public FROM PUBLIC;
@@ -40,47 +42,92 @@ public partial class LicensingPostgreSqlFixture
         new(() => PrepareOwnerTemplateAsync(SharedContainer));
     private static readonly Lazy<Task<SeededProviderTemplate>> SharedTrialTemplate =
         new(() => PrepareTrialTemplateAsync(SharedContainer));
-    private static readonly ConcurrentDictionary<string, Lazy<Task>> SlotTemplates = new(StringComparer.Ordinal);
+    private static readonly Lazy<Task> SharedBillingDelegationTemplate =
+        new(() => PrepareBillingDelegationTemplateAsync(SharedContainer));
+    private static readonly Lazy<Task> SharedSignInTemplate =
+        new(() => PrepareSignInTemplateAsync(SharedContainer));
 
-    internal async Task<(NpgsqlConnectionStringBuilder Runtime, SeededProviderTemplate Template)> CreateOwnerDatabaseAsync(string name)
+    internal async Task<(NpgsqlConnectionStringBuilder Runtime, SeededProviderTemplate Template)> CreateOwnerDatabaseAsync(
+        string name,
+        LicensingSlotLease? slot = null)
     {
         var template = await SharedOwnerTemplate.Value;
-        var source = await EnsureSlotTemplateAsync(template.TemplateDatabase);
-        await CloneTemplateDatabaseAsync(name, source);
+        await CloneFromTemplateWithSlotAsync(name, template.TemplateDatabase, slot);
         return (Login(name, RuntimeRole), template);
     }
 
-    internal async Task<(NpgsqlConnectionStringBuilder Runtime, SeededProviderTemplate Template)> CreateTrialDatabaseAsync(string name)
+    internal async Task<(NpgsqlConnectionStringBuilder Runtime, SeededProviderTemplate Template)> CreateTrialDatabaseAsync(
+        string name,
+        LicensingSlotLease? slot = null)
     {
         var template = await SharedTrialTemplate.Value;
-        var source = await EnsureSlotTemplateAsync(template.TemplateDatabase);
-        await CloneTemplateDatabaseAsync(name, source);
+        await CloneFromTemplateWithSlotAsync(name, template.TemplateDatabase, slot);
         return (Login(name, RuntimeRole), template);
     }
 
-    private async Task<string> EnsureSlotTemplateAsync(string masterTemplate)
+    internal async Task CreateBillingDelegationDatabaseAsync(string name, LicensingSlotLease? slot = null)
     {
-        if (_isolated || _slotIndex < 0)
-            return masterTemplate;
+        if (_isolated)
+        {
+            await CreateMigratedLicensingDatabaseAsync(name, slot);
+            await ExecuteAsync(Login(name, MigratorRole), BillingDelegationFixture.MembershipFixtureSql);
+            return;
+        }
 
-        var slotTemplate = $"{masterTemplate}_s{_slotIndex}";
-        var lazy = SlotTemplates.GetOrAdd(
-            slotTemplate,
-            _ => new Lazy<Task>(() => CloneAsSlotTemplateAsync(_container, masterTemplate, slotTemplate)));
-        await lazy.Value;
-        return slotTemplate;
+        await SharedBillingDelegationTemplate.Value;
+        await CloneFromTemplateWithSlotAsync(name, BillingDelegationTemplate, slot);
     }
 
-    private static async Task CloneAsSlotTemplateAsync(
+    internal async Task<NpgsqlConnectionStringBuilder> CreateSignInDatabaseAsync(string name, LicensingSlotLease? slot = null)
+    {
+        if (_isolated)
+        {
+            await CreateMigratedLicensingDatabaseAsync(name, slot);
+            await ExecuteAsync(Login(name, MigratorRole), SignInRuntimeGrants);
+            return Login(name, RuntimeRole);
+        }
+
+        await SharedSignInTemplate.Value;
+        await CloneFromTemplateWithSlotAsync(name, SignInTemplate, slot);
+        return Login(name, RuntimeRole);
+    }
+
+    private async Task CloneFromTemplateWithSlotAsync(string name, string masterTemplate, LicensingSlotLease? slot)
+    {
+        if (_isolated)
+        {
+            await CloneTemplateDatabaseAsync(name, masterTemplate);
+            return;
+        }
+
+        if (slot is { Slot: { } executionSlot })
+        {
+            var source = await EnsureSlotTemplateAsync(masterTemplate, executionSlot);
+            await CloneTemplateDatabaseAsync(name, source);
+            return;
+        }
+
+        using var transient = await AcquireSlotAsync();
+        var transientSource = await EnsureSlotTemplateAsync(masterTemplate, transient.RequireSharedSlot());
+        await CloneTemplateDatabaseAsync(name, transientSource);
+    }
+
+    private Task<string> EnsureSlotTemplateAsync(string masterTemplate, LicensingExecutionSlot slot) =>
+        slot.EnsureTemplateAsync(
+            masterTemplate,
+            slotTemplate => CloneAsSlotTemplateAsync(_container, masterTemplate, slotTemplate));
+
+    private static Task CloneAsSlotTemplateAsync(
         PostgreSqlContainer container,
         string masterTemplate,
-        string slotTemplate)
-    {
-        var admin = Bootstrap(container, "bootstrap");
-        await ExecuteAsync(admin, $"CREATE DATABASE {slotTemplate} OWNER licensing_migrator TEMPLATE {masterTemplate}");
-        await ExecuteAsync(admin, $"REVOKE ALL ON DATABASE {slotTemplate} FROM PUBLIC");
-        await ExecuteAsync(admin, $"ALTER DATABASE {slotTemplate} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true");
-    }
+        string slotTemplate) =>
+        WithMasterTemplateLockAsync(masterTemplate, async () =>
+        {
+            var admin = Bootstrap(container, "bootstrap");
+            await ExecuteAsync(admin, $"CREATE DATABASE {slotTemplate} OWNER licensing_migrator TEMPLATE {masterTemplate}");
+            await ExecuteAsync(admin, $"REVOKE ALL ON DATABASE {slotTemplate} FROM PUBLIC");
+            await ExecuteAsync(admin, $"ALTER DATABASE {slotTemplate} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true");
+        });
 
     private async Task CloneTemplateDatabaseAsync(string name, string sourceTemplate)
     {
@@ -91,19 +138,46 @@ public partial class LicensingPostgreSqlFixture
             """);
     }
 
-    private static async Task<SeededProviderTemplate> PrepareOwnerTemplateAsync(PostgreSqlContainer container)
+    private static async Task CreateWritableTemplateCopyAsync(
+        PostgreSqlContainer container,
+        string targetTemplate,
+        string sourceTemplate)
+    {
+        await WithMasterTemplateLockAsync(sourceTemplate, async () =>
+        {
+            var admin = Bootstrap(container, "bootstrap");
+            await ExecuteAsync(admin, $"CREATE DATABASE {targetTemplate} OWNER licensing_migrator TEMPLATE {sourceTemplate}");
+            await ExecuteAsync(admin, $"""
+                REVOKE ALL ON DATABASE {targetTemplate} FROM PUBLIC;
+                GRANT CONNECT ON DATABASE {targetTemplate} TO licensing_runtime;
+                """);
+        });
+    }
+
+    private static async Task PrepareSignInTemplateAsync(PostgreSqlContainer container)
     {
         await SharedTemplate.Value;
-        var admin = Bootstrap(container, "bootstrap");
-        await ExecuteAsync(admin, $"CREATE DATABASE {OwnerTemplate} OWNER licensing_migrator TEMPLATE {LicensingTemplate}");
-        await ExecuteAsync(admin, $"""
-            REVOKE ALL ON DATABASE {OwnerTemplate} FROM PUBLIC;
-            GRANT CONNECT ON DATABASE {OwnerTemplate} TO licensing_runtime;
-            """);
-
-        var migrator = Bootstrap(container, OwnerTemplate);
+        await CreateWritableTemplateCopyAsync(container, SignInTemplate, LicensingTemplate);
+        var migrator = Bootstrap(container, SignInTemplate);
         migrator.Username = MigratorRole;
         await ExecuteAsync(migrator, SignInRuntimeGrants);
+        await FreezeTemplateDatabaseAsync(Bootstrap(container, "bootstrap"), SignInTemplate);
+    }
+
+    private static async Task PrepareBillingDelegationTemplateAsync(PostgreSqlContainer container)
+    {
+        await SharedTemplate.Value;
+        await CreateWritableTemplateCopyAsync(container, BillingDelegationTemplate, LicensingTemplate);
+        var migrator = Bootstrap(container, BillingDelegationTemplate);
+        migrator.Username = MigratorRole;
+        await ExecuteAsync(migrator, BillingDelegationFixture.MembershipFixtureSql);
+        await FreezeTemplateDatabaseAsync(Bootstrap(container, "bootstrap"), BillingDelegationTemplate);
+    }
+
+    private static async Task<SeededProviderTemplate> PrepareOwnerTemplateAsync(PostgreSqlContainer container)
+    {
+        await SharedSignInTemplate.Value;
+        await CreateWritableTemplateCopyAsync(container, OwnerTemplate, SignInTemplate);
 
         var runtime = Bootstrap(container, OwnerTemplate);
         runtime.Username = RuntimeRole;
@@ -119,7 +193,7 @@ public partial class LicensingPostgreSqlFixture
             (password, seed, _) = await MfaEnrollmentTests.EnrollOwnerWithCodesAsync(api, clock);
         }
 
-        await FreezeTemplateDatabaseAsync(admin, OwnerTemplate);
+        await FreezeTemplateDatabaseAsync(Bootstrap(container, "bootstrap"), OwnerTemplate);
         return new SeededProviderTemplate(
             OwnerTemplate,
             mfaKey,
@@ -132,12 +206,7 @@ public partial class LicensingPostgreSqlFixture
     private static async Task<SeededProviderTemplate> PrepareTrialTemplateAsync(PostgreSqlContainer container)
     {
         var owner = await SharedOwnerTemplate.Value;
-        var admin = Bootstrap(container, "bootstrap");
-        await ExecuteAsync(admin, $"CREATE DATABASE {TrialTemplate} OWNER licensing_migrator TEMPLATE {OwnerTemplate}");
-        await ExecuteAsync(admin, $"""
-            REVOKE ALL ON DATABASE {TrialTemplate} FROM PUBLIC;
-            GRANT CONNECT ON DATABASE {TrialTemplate} TO licensing_runtime;
-            """);
+        await CreateWritableTemplateCopyAsync(container, TrialTemplate, OwnerTemplate);
 
         var migrator = Bootstrap(container, TrialTemplate);
         migrator.Username = MigratorRole;
@@ -151,62 +220,8 @@ public partial class LicensingPostgreSqlFixture
         foreach (var (key, value) in CataloguePublicationTests.LocalSettings())
             settings[key] = value;
 
-        string managerSeed;
-        IReadOnlyDictionary<string, string> managerCookies;
-        Guid policyId;
-        int policyRevision;
-
-        await using (var api = new LicensingApiFactory(
-            runtime,
-            clock: clock,
-            settings: settings,
-            configure: services => services.AddSingleton<Application.AdminIdentities.IAdminInvitationMailer>(mailer)))
-        {
-            clock.Advance(TimeSpan.FromSeconds(30));
-            using var ownerBrowser = await AuditHistoryTests.SignInAsync(
-                api,
-                clock,
-                AdminRecoveryTests.OwnerEmail,
-                owner.OwnerPassword,
-                owner.OwnerSeed);
-
-            await AuditHistoryTests.IssueAsync(ownerBrowser, AuditHistoryTests.Invitee);
-            using var enrollment = AuditHistoryTests.EnrollmentClient(api);
-            using var accepted = await CatalogueAdminFixture.PostEnrollmentAsync(
-                enrollment,
-                "/api/admin/auth/invitation/context",
-                "/api/admin/auth/invitation/accept",
-                new { invitationToken = mailer.Token, email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword });
-            Assert.Equal(System.Net.HttpStatusCode.OK, accepted.StatusCode);
-            managerSeed = await AuditHistoryTests.CompleteEnrollmentAsync(enrollment, clock);
-
-            clock.Advance(TimeSpan.FromSeconds(30));
-            using (var grantor = await AuditHistoryTests.SignInAsync(
-                api,
-                clock,
-                AdminRecoveryTests.OwnerEmail,
-                owner.OwnerPassword,
-                owner.OwnerSeed))
-            {
-                await CatalogueAdminFixture.GrantAsync(grantor, AuditHistoryTests.Invitee, CatalogueAdminFixture.Manager);
-            }
-
-            clock.Advance(TimeSpan.FromSeconds(30));
-            using var managerBrowser = await AuditHistoryTests.SignInAsync(
-                api,
-                clock,
-                AuditHistoryTests.Invitee,
-                AuditHistoryTests.InviteePassword,
-                managerSeed);
-
-            policyId = await CataloguePublicationTests.PublishTrialAsync(managerBrowser, 1);
-            policyRevision = (int)(await ReadScalarAsync(
-                Bootstrap(container, TrialTemplate),
-                $"SELECT revision FROM trial_policy_versions WHERE id = '{policyId:D}'"))!;
-            managerCookies = managerBrowser.SnapshotCookies();
-        }
-
-        await FreezeTemplateDatabaseAsync(admin, TrialTemplate);
+        var seeded = await SeedTrialTemplateCatalogueAsync(container, runtime, clock, mailer, settings, owner);
+        await FreezeTemplateDatabaseAsync(Bootstrap(container, "bootstrap"), TrialTemplate);
         return new SeededProviderTemplate(
             TrialTemplate,
             owner.MfaKey,
@@ -214,10 +229,86 @@ public partial class LicensingPostgreSqlFixture
             owner.OwnerPassword,
             owner.OwnerSeed,
             clock.GetUtcNow(),
-            managerSeed,
-            managerCookies,
-            policyId,
-            policyRevision);
+            seeded.ManagerSeed,
+            seeded.ManagerCookies,
+            seeded.PolicyId,
+            seeded.PolicyRevision,
+            seeded.DefaultPlanVersionId);
+    }
+
+    private static async Task<(string ManagerSeed, IReadOnlyDictionary<string, string> ManagerCookies, Guid PolicyId,
+        int PolicyRevision, Guid DefaultPlanVersionId)> SeedTrialTemplateCatalogueAsync(
+        PostgreSqlContainer container,
+        NpgsqlConnectionStringBuilder runtime,
+        OwnerBootstrapTests.TestClock clock,
+        AuditHistoryTests.FixtureMailer mailer,
+        Dictionary<string, string?> settings,
+        SeededProviderTemplate owner)
+    {
+        await using var api = new LicensingApiFactory(
+            runtime,
+            clock: clock,
+            settings: settings,
+            configure: services => services.AddSingleton<Application.AdminIdentities.IAdminInvitationMailer>(mailer));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        using var ownerBrowser = await AuditHistoryTests.SignInAsync(
+            api,
+            clock,
+            AdminRecoveryTests.OwnerEmail,
+            owner.OwnerPassword,
+            owner.OwnerSeed);
+
+        await AuditHistoryTests.IssueAsync(ownerBrowser, AuditHistoryTests.Invitee);
+        using var enrollment = AuditHistoryTests.EnrollmentClient(api);
+        using var accepted = await CatalogueAdminFixture.PostEnrollmentAsync(
+            enrollment,
+            "/api/admin/auth/invitation/context",
+            "/api/admin/auth/invitation/accept",
+            new { invitationToken = mailer.Token, email = AuditHistoryTests.Invitee, password = AuditHistoryTests.InviteePassword });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var managerSeed = await AuditHistoryTests.CompleteEnrollmentAsync(enrollment, clock);
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        using (var grantor = await AuditHistoryTests.SignInAsync(
+            api,
+            clock,
+            AdminRecoveryTests.OwnerEmail,
+            owner.OwnerPassword,
+            owner.OwnerSeed))
+        {
+            await CatalogueAdminFixture.GrantAsync(grantor, AuditHistoryTests.Invitee, CatalogueAdminFixture.Manager);
+        }
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        using var managerBrowser = await AuditHistoryTests.SignInAsync(
+            api,
+            clock,
+            AuditHistoryTests.Invitee,
+            AuditHistoryTests.InviteePassword,
+            managerSeed);
+
+        var policyId = await CataloguePublicationTests.PublishTrialAsync(managerBrowser, 1);
+        var policyRevision = (int)(await ReadScalarAsync(
+            Bootstrap(container, TrialTemplate),
+            $"SELECT revision FROM trial_policy_versions WHERE id = '{policyId:D}'"))!;
+        var defaultPlanVersionId = await PublishDefaultPlanAsync(managerBrowser, policyId);
+        return (managerSeed, managerBrowser.SnapshotCookies(), policyId, policyRevision, defaultPlanVersionId);
+    }
+
+    private static async Task<Guid> PublishDefaultPlanAsync(SessionRefreshCookieBrowser manager, Guid policyId)
+    {
+        var planId = Guid.NewGuid();
+        var input = CataloguePublicationTests.PlanFacts(0);
+        input["monthlyPricePaise"] = 12000L;
+        input["membersPerShop"] = 5;
+        var draft = await CataloguePublicationTests.SavePlanAsync(manager, planId, input, HttpStatusCode.Created);
+        var versionId = draft.GetProperty("versionId").GetGuid();
+        var path = $"/api/admin/plans/{planId:D}/versions/{versionId:D}";
+        var prepared = await CataloguePublicationTests.PrepareAsync(manager, path, Guid.NewGuid(), 1, policyId);
+        using var published = await CataloguePublicationTests.ConfirmAsync(manager, path, prepared);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        return versionId;
     }
 
     private static Dictionary<string, string?> BuildTemplateProviderSettings(string mfaKey, string signingKey) => new()

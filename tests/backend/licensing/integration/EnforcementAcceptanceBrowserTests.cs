@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -113,7 +112,10 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
 
 internal sealed class EnforcementAcceptanceBrowserFactAttribute : FactAttribute
 {
-    public EnforcementAcceptanceBrowserFactAttribute()
+    public EnforcementAcceptanceBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ENFORCEMENT_ACCEPTANCE_RUN_BROWSER") != "1")
             Skip = "Set ENFORCEMENT_ACCEPTANCE_RUN_BROWSER=1 after building the shipping merchant application.";

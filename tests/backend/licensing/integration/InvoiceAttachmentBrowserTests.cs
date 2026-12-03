@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -97,7 +96,10 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class InvoiceAttachmentBrowserFactAttribute : FactAttribute
 {
-    public InvoiceAttachmentBrowserFactAttribute()
+    public InvoiceAttachmentBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_ATTACHMENT_RUN_BROWSER") != "1")
             Skip = "Set INVOICE_ATTACHMENT_RUN_BROWSER=1 after building the shipping administrator application.";

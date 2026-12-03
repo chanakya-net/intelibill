@@ -8,7 +8,6 @@ using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -28,11 +27,12 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     [Trait("Category", "Browser")]
     public async Task MerchantAndProviderExplainTheSameAccessWithoutBlockingCommerce()
     {
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
+        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             "TRUNCATE public.rate_limit_buckets");
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        using var signing = new BillingDelegationFixture(database, runtime.Database!);
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+        using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
         var licensing = new LicensingApiFactory(runtime, settings: CataloguePublicationBrowserTests.Settings(signing), configure: services =>
             services.AddKeyedSingleton<TimeProvider>(StatusClockKey, new BillingDelegationClock { Now = EvaluatedAt }));
         var licensingStopped = false;
@@ -43,7 +43,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             await using var merchant = signing.MerchantApi(licensingClient.BaseAddress!.AbsoluteUri);
             merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
             using var merchantClient = merchant.CreateClient();
-            var seeded = await SeedAsync(merchant, database.Bootstrap(runtime.Database));
+            var seeded = await SeedAsync(merchant, database.Bootstrap(runtime.Database), slot);
             var evidence = EvidenceDirectory();
             output.WriteLine($"Sanitized local browser evidence: {evidence}");
 
@@ -84,7 +84,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             await RunPhaseAsync(browser, "unreachable", timeout.Token);
             await PostStockAsync(merchant, seeded.OwnerEmail, "Licensing unreachable stock");
 
-            await RecordPostgresEvidenceAsync(evidence, seeded, termEvidence, database.Bootstrap(runtime.Database));
+            await RecordPostgresEvidenceAsync(evidence, seeded, termEvidence, database.Bootstrap(runtime.Database), slot);
         }
         finally
         {
@@ -99,7 +99,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
 
     private sealed record BrowserRun(string Root, string Admin, string Merchant, string Proof, string Evidence, Seeded Seeded);
 
-    private async Task<Seeded> SeedAsync(MerchantStartupProbeFactory merchant, NpgsqlConnectionStringBuilder licensing)
+    private async Task<Seeded> SeedAsync(
+        MerchantStartupProbeFactory merchant,
+        NpgsqlConnectionStringBuilder licensing,
+        LicensingSlotLease slot)
     {
         var (ownerEmail, staffEmail, payerEmail) = (BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail());
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
@@ -113,7 +116,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }))
             Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(database, slot);
         var shop = await db.Shops.Where(row => row.Name == name).Select(row => row.Id).SingleAsync();
         var ownerId = await db.ShopMemberships.Where(row => row.ShopId == shop).Select(row => row.UserId).SingleAsync();
         db.ShopMemberships.Add(ShopMembership.Create(shop, staff, ShopRole.Staff, true));
@@ -129,7 +132,7 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             Basis: "Trial", AnchorLocal: "2027-02-01 10:00:00", PricePaise: null));
         await SeedTermAsync(licensing, account, new TermSeed(Utc("2027-01-01T04:30:00Z"), Utc("2027-04-01T04:30:00Z"),
             Basis: null, Grouped: true, Capacity: 3));
-        return new Seeded(shop, account, ownerEmail, staffEmail, payerEmail, await MerchantAuthorityAsync());
+        return new Seeded(shop, account, ownerEmail, staffEmail, payerEmail, await MerchantAuthorityAsync(slot));
     }
 
     private static async Task<HttpClient> ClientAsync(MerchantStartupProbeFactory merchant, string email)
@@ -153,8 +156,8 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
                 $"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = '{name}'");
     }
 
-    private async Task<string> MerchantAuthorityAsync() => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    private async Task<string> MerchantAuthorityAsync(LicensingSlotLease slot) => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
+        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot), """
         SELECT string_agg(shop_id || ':' || user_id || ':' || role || ':' || status || ':' || authority_version, ',' ORDER BY id)
         FROM public.shop_memberships
         """))!;
@@ -168,16 +171,16 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             """))!;
 
     private async Task RecordPostgresEvidenceAsync(string evidence, Seeded seeded, string termEvidence,
-        NpgsqlConnectionStringBuilder licensing)
+        NpgsqlConnectionStringBuilder licensing, LicensingSlotLease slot)
     {
-        var merchantDb = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var merchantDb = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot);
         var batches = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(merchantDb,
             $"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{seeded.Shop:D}'"))!;
         var movements = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(merchantDb,
             $"SELECT count(*) FROM public.stock_transactions WHERE shop_id = '{seeded.Shop:D}'"))!;
         Assert.Equal(3L, batches);
         Assert.True(movements >= 3, $"stock movements: {movements}");
-        Assert.Equal(seeded.Authority, await MerchantAuthorityAsync());
+        Assert.Equal(seeded.Authority, await MerchantAuthorityAsync(slot));
         Assert.Equal(termEvidence, await TermEvidenceAsync(licensing));
         await File.WriteAllTextAsync(Path.Combine(evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {
@@ -235,7 +238,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
 
 internal sealed class AccessStatusBrowserFactAttribute : FactAttribute
 {
-    public AccessStatusBrowserFactAttribute()
+    public AccessStatusBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("ACCESS_STATUS_RUN_BROWSER") != "1")
             Skip = "Set ACCESS_STATUS_RUN_BROWSER=1 after building both shipping applications.";

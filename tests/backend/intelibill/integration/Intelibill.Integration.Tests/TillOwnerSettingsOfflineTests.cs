@@ -13,9 +13,9 @@ public sealed partial class TillOfflineReconciliationTests
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
         await CloseAsync(owner, session);
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
         var originalClose = JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id));
-        await using var barrier = await TillPostgresBarrier.CreateAsync(fixture.MigratorConnectionString, "shop_till_setting_events", owner.ShopId);
+        await using var barrier = await TillPostgresBarrier.CreateAsync(_factory.MigratorConnectionString, "shop_till_setting_events", owner.ShopId);
         var disabling = SendAsync(client, HttpMethod.Put, $"/api/shops/{owner.ShopId}/till-settings", owner.Token,
             new { enabled = false, expectedVersion = 0, reason = "Device queues checked at setup change", confirmed = true });
         var changerPid = await barrier.WaitForArrivalAsync();

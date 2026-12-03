@@ -19,6 +19,11 @@ internal static class NotificationsRegistration
             .BindConfiguration(NotificationPlanningOptions.SectionName);
         services.AddScoped<NotificationDestinationProtector>();
         services.AddScoped<INotificationPlanStore, NotificationPlanStore>();
+        services.AddScoped<INotificationPlanningSchedule, NotificationPlanningSchedule>();
+        services.AddScoped(provider => new ScheduledNotificationPlanning(
+            provider.GetRequiredService<INotificationPlanningSchedule>(),
+            provider.GetRequiredService<NotificationPlanner>(),
+            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey)));
         services.AddScoped<ILicenseNoticeReader, NotificationJobReader>();
         services.AddScoped<IBillingContactStore, BillingContactStore>();
         services.AddScoped<IMerchantNoticeRecipientAuthority, MerchantNoticeRecipientAuthorityClient>();

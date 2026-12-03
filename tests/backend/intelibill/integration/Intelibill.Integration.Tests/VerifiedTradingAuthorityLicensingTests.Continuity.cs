@@ -127,15 +127,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
                         LicensingOrigin = "https://licensing.fixture.test", LocalKeyId = "verified-trading-authority-billing",
                         LocalPrivateKeyPem = billingPrivatePem,
                     }));
-            // Background delivery shares this transport; only request-path calls may be counted.
-            foreach (var registration in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-                (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-                 x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-                 x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-                services.Remove(registration);
             foreach (var name in new[] { "MerchantBillingDelegation", LeasedHttpDeliveryPump.ClientName })
                 services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(transport.CreateHandler);
-        }, runtimeIdentityOutsideRequests: true);
+        }, runtimeIdentityOutsideRequests: true, databaseName: _database!.DatabaseName);
         return factory;
     }
 

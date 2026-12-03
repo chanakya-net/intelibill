@@ -2,20 +2,25 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);CA1707;CA1852</NoWarn>
-    <RunSettingsFilePath>$(MSBuildThisFileDirectory)integration.runsettings</RunSettingsFilePath>
+    <NoWarn>$(NoWarn);CA1707;CA1852;xUnit1051</NoWarn>
     <!--
-      Classes run side by side and each keeps API hosts busy, some of it in blocking calls
+      Tests run side by side and each keeps API hosts busy, some of it in blocking calls
       (host start and dispose). The thread pool starts with one thread per processor and adds
       more only slowly, so on a 4-processor CI runner continuations queued behind blocked threads
       for seconds and tests with short waits timed out. Start with enough threads instead.
     -->
     <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
+    <!-- Up to eight slots run API hosts in this one process; server GC collects their
+         allocations in parallel instead of pausing every host on a single heap. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="../../../shared/IntegrationTestRuntime.cs" Link="IntegrationTestRuntime.cs" />
+    <Compile Include="../../../shared/FastPasswordHashing.cs" Link="FastPasswordHashing.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,20 +28,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="coverlet.collector">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="SSH.NET" />
     <PackageReference Include="Testcontainers.PostgreSql" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <ItemGroup>

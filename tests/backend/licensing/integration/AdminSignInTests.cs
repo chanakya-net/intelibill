@@ -21,7 +21,8 @@ public sealed partial class MfaEnrollmentTests
     }
 
     internal static string SignInOtp(string seed, DateTimeOffset now) => AuthenticatorCode(seed, now);
-    internal Task<Npgsql.NpgsqlConnectionStringBuilder> SignInDatabaseAsync() => NewDatabaseAsync();
+    internal Task<Npgsql.NpgsqlConnectionStringBuilder> SignInDatabaseAsync(LicensingSlotLease? slot = null) =>
+        NewDatabaseAsync(slot);
     internal static Dictionary<string, string?> SignInMfaSettings() => MfaSettings();
 }
 

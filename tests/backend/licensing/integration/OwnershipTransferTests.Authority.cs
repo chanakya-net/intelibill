@@ -14,7 +14,7 @@ public sealed partial class OwnershipTransferTests
         var unverified = await host.SignInAsync();
         var stranger = await host.SignInAsync();
         var account = await CreateAccountAsync(owner.Client);
-        var merchant = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+        var merchant = host.Fixture.MerchantBootstrap;
         await LicensingPostgreSqlFixture.ExecuteAsync(merchant,
             $"UPDATE users SET is_email_verified = false WHERE id = '{unverified.Actor:D}'");
 
@@ -106,7 +106,7 @@ public sealed partial class OwnershipTransferTests
         using var foreignIssue = await named.Client.GetAsync($"/api/billing/ownership-transfer-operations/issue/{issueKey:D}");
         Assert.Equal(HttpStatusCode.OK, ownIssue.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, foreignIssue.StatusCode);
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        await LicensingPostgreSqlFixture.ExecuteAsync(host.Fixture.MerchantBootstrap,
             $"UPDATE users SET is_email_verified = false WHERE id = '{named.Actor:D}'");
         using var unverified = await AcceptAsync(named.Client, proposal, key);
         Assert.Equal(HttpStatusCode.Unauthorized, unverified.StatusCode);

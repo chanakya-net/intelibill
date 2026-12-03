@@ -13,6 +13,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task PreExpiry_order_cannot_receive_at_deadline(bool keyed)
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var deadline = _clock.Now.AddHours(1);
@@ -39,6 +40,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Restricted_shop_cannot_create_edit_or_place_purchase_orders()
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var deadline = _clock.Now.AddHours(1);

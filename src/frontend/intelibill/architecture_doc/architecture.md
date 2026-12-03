@@ -645,3 +645,25 @@ measurements, regression evidence and remaining limitations.
 The shop switcher refreshes `GET /api/shops/me` on open. Shop choices carry their canonical ID, city and stable reference. An Owner also sees the source-side Pending or Acknowledged state for the current registration revision.
 
 Operational views use recorded sale, receipt, batch and till facts for their primary labels. Underlying links continue to identify the original record. A historical till close uses its recorded names and business date. The owner reopening control reads the current shop’s active closures and submits the chosen closure with explicit consent. Changing shop or signed-in owner discards its choices and receipt.
+
+## HSN and GST Rate Lookup
+
+`POST /api/hsn/lookup` answers `{ suggestions: [{ hsnCode, gstRate }] }` (`HsnLookupResult` / `HsnSuggestion` in `features/inventory/services/inventory.models.ts`): every HSN code the product name is plausibly classified under, each with its total GST rate as a number, most likely first. A code repeats when its rate depends on a condition, so a suggestion is always a pair and the two values are never offered separately.
+
+| Screen | Trigger | One result | Several results | No result or lookup failure |
+|---|---|---|---|---|
+| Add product (`add-product-overlay`) | name blur, name or barcode picked from the catalogue | fills the HSN and tax fields the user has not edited | opens the suggestion popup | fields unchanged, nothing shown |
+| Add service, edit service (`features/services`) | name blur | same | same | same |
+| Batch entry row (`batch-row-form-state.service`, `batch-hsn-picker-dialog`) | item name blur, **Change** | applies the pair to the row | opens the inline picker card with the first pair filled in; its two inputs offer the distinct codes and distinct rates and still accept typed values, because this card is the only place to enter an HSN on that page | row unchanged |
+| Receive purchase order (`receive-purchase-order-dialog`) | per line | fills the tax rate | fills the tax rate only when every suggestion carries the same rate | tax rate unchanged |
+
+The three overlay forms share two pieces, both under `features/inventory`:
+
+- `HsnSuggestionLookupService` (`services/hsn-suggestion-lookup.service.ts`) is provided on each form component. `lookup(name)` resolves with the only pair when there is exactly one; with several it publishes them on `choices`. It ignores names shorter than three characters, drops an answer that arrives after the name changed, and does not ask again while the name is unchanged: the name field loses focus when the popup takes it and on every later tab through the form, and a repeated lookup would reopen the popup each time. A failed lookup is forgotten so the same name can be tried again.
+- `HsnSuggestionPopupComponent` (`components/hsn-suggestion-popup/`) takes `[anchor]` (the HSN input) and `[suggestions]`, and opens when a new array holds more than one pair. It is a `BrnPopover` attached to the field, styled with the shared `ib-popover-pane` and `ib-autocomplete__panel` / `ib-autocomplete__item` classes (the same overlay `IbAutocompleteComponent` uses), so it adds no styles.
+  - **Semantics:** `role="listbox"` with a translated `aria-label`; each row is `role="option"` with `aria-selected`; `aria-activedescendant` on the listbox names the highlighted row. The listbox itself holds focus while open.
+  - **Keys:** Up and Down move the highlight and wrap, Home and End jump, Enter emits `selected` with the highlighted pair, Escape and Tab emit `dismissed`. Handled keys stop there: Enter must not submit the form behind the popup and Escape must not close the dialog that holds it. A click on a row selects it; a click outside dismisses.
+  - **Focus:** opening scrolls the field into view, remembers the focused element and focuses the listbox with the first row highlighted. Closing returns focus to that element, or to the HSN field when nothing in the form had it.
+  - `selected` fills both fields (`fillFromPickedHsnSuggestion`); a single result fills only untouched fields (`fillUntouchedFromHsnSuggestion`).
+
+Tests: `hsn-suggestion-popup.component.spec.ts`, `hsn-suggestion-lookup.service.spec.ts`, the overlay specs, and `tests/ui-audit/mock/inventory-hsn-suggestions.spec.ts`, which drives the popup in Chromium inside the Add product dialog (keyboard selection, Escape, click, single result, no result, placement under the field).

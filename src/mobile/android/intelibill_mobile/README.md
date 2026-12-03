@@ -10,7 +10,7 @@ All commands below run from this directory (`src/mobile/android/intelibill_mobil
 
 ## Flutter version
 
-Mobile CI pins Flutter through `.flutter-version` (currently **3.44.2**, stable channel) and fails if the installed version differs. `tool/codegen.sh` makes the same check locally. Dart SDK constraint: `^3.11.5` (`pubspec.yaml`).
+`tool/codegen.sh` checks the installed Flutter version against `.flutter-version` (**3.44.2**, stable channel). Dart SDK constraint: `^3.11.5` (`pubspec.yaml`).
 
 Install Flutter **3.44.2** stable and verify with `flutter --version`.
 
@@ -29,7 +29,7 @@ flutter pub get
 ./tool/codegen.sh
 ```
 
-`tool/codegen.sh` runs `flutter pub get`, `flutter gen-l10n`, `dart run build_runner build` and `dart format .`. Run it after changing Riverpod providers, Freezed or JSON models, or the ARB files in `lib/l10n/`, and commit the results: `lib/**/*.g.dart`, `lib/**/*.freezed.dart` and `lib/src/core/localization/`. CI runs the same script and fails when those files are out of date.
+`tool/codegen.sh` runs `flutter pub get`, `flutter gen-l10n`, `dart run build_runner build` and `dart format .`. Run it after changing Riverpod providers, Freezed or JSON models, or the ARB files in `lib/l10n/`, and commit the results: `lib/**/*.g.dart`, `lib/**/*.freezed.dart` and `lib/src/core/localization/`.
 
 ## Verify
 
@@ -42,7 +42,7 @@ flutter test --coverage
 flutter build apk --debug
 ```
 
-`flutter test` runs everything under `test/`. The one integration test is not run by CI; run it on an emulator or device:
+`flutter test` runs everything under `test/`. Run the integration test on an emulator or device:
 
 ```bash
 flutter test integration_test/app_smoke_test.dart
@@ -100,5 +100,4 @@ flutter pub outdated   # list newer versions
 
 ## CI
 
-- `.github/workflows/mobile-pr-ci.yml` — pull requests to `main` that touch this directory or either mobile workflow.
-- `.github/workflows/mobile-main-ci.yml` — pushes to `main` on the same paths; also updates the mobile badges under `.github/badges/`.
+Mobile CI is paused. Run the checks above locally.

@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
@@ -188,7 +187,10 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
 
 internal sealed class ProviderSwitchBrowserFactAttribute : FactAttribute
 {
-    public ProviderSwitchBrowserFactAttribute()
+    public ProviderSwitchBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PROVIDER_SWITCH_RUN_BROWSER") != "1") Skip = "Set PROVIDER_SWITCH_RUN_BROWSER=1 after building both shipping apps.";
     }

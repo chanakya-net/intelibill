@@ -15,11 +15,14 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
     [Fact]
     public async Task Rotation_preserves_only_public_historical_proof()
     {
+        await using var dbLease = await fixture.AcquireDatabaseAsync();
+        _database = dbLease;
+
         var verified = At("2026-11-20T12:00:00Z");
         Actor actor;
         Guid lease, grant;
         OfflinePermitEvidence first;
-        using (var hostA = CreateHost(_keyA))
+        using (var hostA = CreateHost(_keyA, databaseName: dbLease.DatabaseName))
         {
             await hostA.InitializeAsync();
             using var client = CreateClient(hostA);
@@ -34,7 +37,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         // A fresh host (second WebApplicationFactory in the same test process): B is the only configured
         // signing key, and A's private half is not present in hostB's configuration.
-        using var hostB = CreateHost(_keyB);
+        using var hostB = CreateHost(_keyB, databaseName: dbLease.DatabaseName);
         _clock.Now = verified.AddHours(30);
         var historical = Issued(await VerifyAsync(hostB, actor, first.SignedPermit, scope, issuedAt));
         Assert.Equal((first.PermitId, _keyA.Id), (historical.PermitId, first.KeyId));
@@ -53,16 +56,16 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         Assert.Equal("OfflinePermit.InvalidSignature", Code(await VerifyAsync(hostB, actor, Forge(stranger, _keyA.Id, payload), scope, issuedAt)));
 
         // A retained identifier can never be rebound to other material.
-        using var rebound = CreateHost(new PermitKey(_keyA.Id, stranger));
+        using var rebound = CreateHost(new PermitKey(_keyA.Id, stranger), databaseName: dbLease.DatabaseName);
         await RefusedAsync(actor.Shop, "OfflinePermit.KeyRebound",
             async () => await IssueAsync(rebound, actor, grant, await SnapshotAsync(rebound, actor, grant, lease)));
         // A key that also signs another purpose, and no key at all, sign nothing.
         using var shared = CreateHost(configure: services => services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(
-            new PermitKeyOptions(_keyB, everyPurpose: true)));
+            new PermitKeyOptions(_keyB, everyPurpose: true)), databaseName: dbLease.DatabaseName);
         await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable",
             async () => await IssueAsync(shared, actor, grant, await SnapshotAsync(shared, actor, grant, lease)));
         using var keyless = CreateHost(configure: services => services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(
-            new PermitKeyOptions(null)));
+            new PermitKeyOptions(null)), databaseName: dbLease.DatabaseName);
         await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable",
             async () => await IssueAsync(keyless, actor, grant, await SnapshotAsync(keyless, actor, grant, lease)));
         await RefusedAsync(actor.Shop, "OfflinePermit.SigningUnavailable", async () => (await ReserveAsync(keyless, actor)).Grant);

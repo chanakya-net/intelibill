@@ -22,6 +22,12 @@ public sealed class AiSettings
 
     public string? Verbosity { get; set; }
 
+    /// <summary>
+    /// Whether the provider may keep the request and its answer (Responses API <c>store</c>). Off unless
+    /// set: the request carries a merchant's product name and nothing reads a stored response back.
+    /// </summary>
+    public bool Store { get; set; }
+
     public AiWebSearchSettings WebSearch { get; set; } = new();
 }
 

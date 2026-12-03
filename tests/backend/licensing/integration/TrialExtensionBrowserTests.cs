@@ -6,7 +6,6 @@ using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -32,7 +31,7 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         var staff = await SignInAsync(hosts, ShopRole.Staff, owner.ShopId);
         var account = await CreateAccountAsync(owner.Client);
         await AffiliateAsync(hosts, account, owner.UserId, owner.ShopId, owner.UserId, null, ShopTrialFixture.Start.AddDays(-1), null);
-        var authority = await TrialExtensionTests.MembershipsAsync(database);
+        var authority = await TrialExtensionTests.MembershipsAsync(hosts.MerchantDb);
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         var ct = timeout.Token;
@@ -54,7 +53,7 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
             hosts.StatusClock.Now = ExtendedEnd;
             await RunAsync(run, "expired", ct);
             await AccessStatusTests.PostStockAsync(owner.Client, "Stock at extended trial boundary");
-            Assert.Equal(authority, await TrialExtensionTests.MembershipsAsync(database));
+            Assert.Equal(authority, await TrialExtensionTests.MembershipsAsync(hosts.MerchantDb));
             await RecordAsync(run, hosts, before, ct);
         }
         finally
@@ -65,31 +64,40 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
 
     private async Task<Hosts> StartHostsAsync()
     {
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
-            "TRUNCATE public.rate_limit_buckets");
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        var signing = new BillingDelegationFixture(database, runtime.Database!);
-        using var delivery = RSA.Create(2048);
-        var lifecycle = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        var settings = CataloguePublicationBrowserTests.Settings(signing);
-        settings[$"{ShopTrialsV1.DeliverySection}:PublicKeys:trial-fixture"] = delivery.ExportSubjectPublicKeyInfoPem();
-        var licensing = new LicensingApiFactory(runtime, settings: settings, configure: services =>
+        var slot = await database.AcquireSlotAsync();
+        try
         {
-            services.AddKeyedSingleton<TimeProvider>(StatusClockKey, lifecycle);
-            services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle);
-        });
-        licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
-        using var client = licensing.CreateClient();
-        var merchant = signing.MerchantApi(client.BaseAddress!.AbsoluteUri,
-            configure: services => services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle),
-            settings: new Dictionary<string, string?>
+            await database.PrepareMerchantAsync(slot);
+            await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
+                "TRUNCATE public.rate_limit_buckets");
+            var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+            var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
+            using var delivery = RSA.Create(2048);
+            var lifecycle = new BillingDelegationClock { Now = ShopTrialFixture.Start };
+            var settings = CataloguePublicationBrowserTests.Settings(signing);
+            settings[$"{ShopTrialsV1.DeliverySection}:PublicKeys:trial-fixture"] = delivery.ExportSubjectPublicKeyInfoPem();
+            var licensing = new LicensingApiFactory(runtime, settings: settings, configure: services =>
             {
-                [$"{ShopTrialsV1.DeliverySection}:LocalPrivateKeyPem"] = delivery.ExportPkcs8PrivateKeyPem(),
-                [$"{ShopTrialsV1.DeliverySection}:LocalKeyId"] = "trial-fixture",
+                services.AddKeyedSingleton<TimeProvider>(StatusClockKey, lifecycle);
+                services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle);
             });
-        merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
-        return new Hosts(signing, licensing, merchant, lifecycle, database);
+            licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+            using var client = licensing.CreateClient();
+            var merchant = signing.MerchantApi(client.BaseAddress!.AbsoluteUri,
+                configure: services => services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle),
+                settings: new Dictionary<string, string?>
+                {
+                    [$"{ShopTrialsV1.DeliverySection}:LocalPrivateKeyPem"] = delivery.ExportPkcs8PrivateKeyPem(),
+                    [$"{ShopTrialsV1.DeliverySection}:LocalKeyId"] = "trial-fixture",
+                });
+            merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+            return new Hosts(signing, licensing, merchant, lifecycle, database, Slot: slot, OwnsSlot: true);
+        }
+        catch
+        {
+            slot.Dispose();
+            throw;
+        }
     }
 
     private async Task RunAsync(BrowserRun run, string phase, CancellationToken ct)
@@ -118,7 +126,7 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
             && File.Exists(Path.Combine(run.Evidence, $"observations-{phase}.json")), log + await stderr);
     }
 
-    private async Task RecordAsync(BrowserRun run, Hosts hosts, string before, CancellationToken ct)
+    private static async Task RecordAsync(BrowserRun run, Hosts hosts, string before, CancellationToken ct)
     {
         Assert.Equal(before, await TrialFactsAsync(hosts.LicensingOwner, run.Owner.ShopId));
         using var facts = JsonDocument.Parse((string)(await LicensingPostgreSqlFixture.ReadScalarAsync(hosts.LicensingOwner, """
@@ -133,7 +141,7 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
         Assert.Equal(1, persisted.GetProperty("receipts").GetInt32());
         Assert.Equal(0, persisted.GetProperty("commercialTermFacts").GetInt32());
         Assert.Equal(ExtendedEnd, persisted.GetProperty("deadline").GetDateTimeOffset());
-        var stock = await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        var stock = await LicensingPostgreSqlFixture.ReadScalarAsync(hosts.MerchantDb,
             $"SELECT count(*) FROM inventory_batches WHERE shop_id = '{run.Owner.ShopId:D}'");
         Assert.Equal(1L, stock);
         await WriteEvidenceAsync(run, "postgres-evidence.json", new
@@ -188,7 +196,10 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
 
 internal sealed class TrialExtensionBrowserFactAttribute : FactAttribute
 {
-    public TrialExtensionBrowserFactAttribute()
+    public TrialExtensionBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("TRIAL_EXTENSION_RUN_BROWSER") != "1")
             Skip = "Set TRIAL_EXTENSION_RUN_BROWSER=1 after building both shipping applications.";

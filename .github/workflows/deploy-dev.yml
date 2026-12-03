@@ -1,0 +1,198 @@
+name: Infra and App Deployment
+run-name: "${{ github.workflow }} · ${{ inputs.action }} · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+# Deploys to Dev by hand from main. Images come from a Build run (build.yml).
+"on":
+  workflow_dispatch:
+    inputs:
+      action:
+        description: >-
+          apply-dev-infrastructure plans and applies Dev infrastructure; deploy-dev-apps deploys the
+          ticked apps from a Build run
+        required: true
+        default: deploy-dev-apps
+        type: choice
+        options:
+          - apply-dev-infrastructure
+          - deploy-dev-apps
+      images_run_id:
+        description: Run ID of a successful Build run on main for this commit (deploy-dev-apps only)
+        required: false
+        type: string
+      merchant_api:
+        description: Merchant API (deploy-dev-apps; runs the merchant database migrations first)
+        type: boolean
+        default: false
+      merchant_web:
+        description: Merchant web app (deploy-dev-apps)
+        type: boolean
+        default: false
+      hsn_finder:
+        description: HSN finder (deploy-dev-apps)
+        type: boolean
+        default: false
+      licensing_api:
+        description: Licensing API (deploy-dev-apps; runs the licensing database migrations first)
+        type: boolean
+        default: false
+      provider_console:
+        description: Provider Console, the licensing web app (deploy-dev-apps)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-deployment
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+
+jobs:
+  contracts:
+    name: Test delivery helpers and workflow contracts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test delivery helpers and workflow contracts
+        run: bash .github/scripts/test-delivery-contracts.sh
+
+
+  prepare_dev:
+    name: Verify the selected Dev release
+    needs: contracts
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-dev-apps' &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the ticked apps
+        id: apps
+        env:
+          MERCHANT_API: ${{ inputs.merchant_api }}
+          MERCHANT_WEB: ${{ inputs.merchant_web }}
+          HSN_FINDER: ${{ inputs.hsn_finder }}
+          LICENSING_API: ${{ inputs.licensing_api }}
+          PROVIDER_CONSOLE: ${{ inputs.provider_console }}
+        run: |
+          set -euo pipefail
+          apps=()
+          [[ "$MERCHANT_API" != true ]] || apps+=(merchant-api)
+          [[ "$MERCHANT_WEB" != true ]] || apps+=(merchant-web)
+          [[ "$HSN_FINDER" != true ]] || apps+=(hsn-finder)
+          [[ "$LICENSING_API" != true ]] || apps+=(licensing-api)
+          [[ "$PROVIDER_CONSOLE" != true ]] || apps+=(provider-console)
+          if ((${#apps[@]} == 0)); then
+            echo "Tick at least one app to deploy." >&2
+            exit 1
+          fi
+          printf 'apps=%s\n' "${apps[*]}" >>"$GITHUB_OUTPUT"
+
+      - name: Verify the Build run
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGES_RUN_ID: ${{ inputs.images_run_id }}
+          GHCR_PUBLIC: ${{ vars.GHCR_PUBLIC }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$IMAGES_RUN_ID" =~ ^[1-9][0-9]*$ || "$IMAGES_RUN_ID" == "$GITHUB_RUN_ID" ]]; then
+            echo "Enter the run ID of a successful Build run on main." >&2
+            exit 1
+          fi
+          if [[ "$GHCR_PUBLIC" != true ]]; then
+            echo "Make the selected GHCR packages public and set GHCR_PUBLIC=true." >&2
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$IMAGES_RUN_ID" >publish-run.json
+          attempt="$(bash .github/scripts/dev-release-manifest.sh verify-run publish-run.json)"
+          printf 'artifact=dev-release-%s\nattempt=%s\n' "$attempt" "$attempt" >>"$GITHUB_OUTPUT"
+
+      - name: Download the verified run's manifest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.publish.outputs.artifact }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.images_run_id }}
+
+      - name: Verify digests and check anonymous pulls
+        id: images
+        env:
+          RELEASE_APPS: ${{ steps.apps.outputs.apps }}
+          PUBLISH_ATTEMPT: ${{ steps.publish.outputs.attempt }}
+        run: |
+          set -euo pipefail
+          read -r -a apps <<<"$RELEASE_APPS"
+          images="$(bash .github/scripts/dev-release-manifest.sh select dev-release.json "$PUBLISH_ATTEMPT" "${apps[@]}")"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          for image in $(jq -r '.[]' <<<"$images"); do
+            docker pull --platform linux/amd64 "$image"
+          done
+          printf 'images=%s\n' "$images" >>"$GITHUB_OUTPUT"
+          {
+            printf '## Digests awaiting Dev deployment\n\n'
+            jq -r '.[] | "- `" + . + "`"' <<<"$images"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  infra:
+    name: Review Dev infrastructure
+    needs: contracts
+    if: >-
+      !cancelled() && needs.contracts.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' && inputs.action == 'apply-dev-infrastructure'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infra-apply.yml
+
+  dev:
+    name: Deploy apps to Dev
+    needs: prepare_dev
+    if: >-
+      !cancelled() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.action == 'deploy-dev-apps' &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
+      needs.prepare_dev.result == 'success' &&
+      vars.AZURE_RESOURCE_GROUP != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Azure login with Dev deploy identity
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Migrate, reconcile grants and release the verified digests
+        env:
+          IMAGES: ${{ needs.prepare_dev.outputs.images }}
+        run: bash .github/scripts/deploy-dev-release.sh

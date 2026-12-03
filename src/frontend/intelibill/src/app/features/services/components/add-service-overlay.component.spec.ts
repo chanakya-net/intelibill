@@ -28,8 +28,7 @@ describe('AddServiceOverlayComponent', () => {
   const inventoryService = {
     lookupHsn: vi.fn(() =>
       of({
-        hsnCodes: ['9987'],
-        taxScenarios: [{ taxPercentage: '18%' }],
+        suggestions: [{ hsnCode: '9987', gstRate: 18 }],
       }),
     ),
   };
@@ -72,7 +71,7 @@ describe('AddServiceOverlayComponent', () => {
 
     component.form.controls.name.setValue('Installation');
     component.onNameBlur();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve));
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -81,7 +80,7 @@ describe('AddServiceOverlayComponent', () => {
     expect(host.querySelector('ib-dialog')).toBeTruthy();
     expect(dialog.querySelector('.overlay')).toBeFalsy();
     expect(dialog.querySelectorAll('input[type="number"]')).toHaveLength(2);
-    expect(dialog.querySelectorAll('button.suggestion-chip')).toHaveLength(2);
+    expect(dialog.querySelector('app-hsn-suggestion-popup')).toBeTruthy();
   });
 
   it('submits a create payload without a service code', async () => {
@@ -193,20 +192,49 @@ describe('AddServiceOverlayComponent', () => {
     expect(host.querySelector('input#add-service-tax')?.getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('reuses HSN lookup suggestions for the service name', async () => {
+  it('fills HSN and tax rate from the only lookup result for the service name', async () => {
     const fixture = TestBed.createComponent(AddServiceOverlayComponent);
     const component = fixture.componentInstance;
     fixture.detectChanges();
 
     component.form.controls.name.setValue('Installation');
     component.onNameBlur();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve));
     fixture.detectChanges();
 
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Installation');
-    expect(component.suggestedHsnCodes()).toEqual(['9987']);
-    expect(component.suggestedTaxSlabs()).toEqual(['18%']);
+    expect(component.hsnLookup.choices()).toEqual([]);
     expect(component.form.controls.hsnCode.value).toBe('9987');
     expect(component.form.controls.taxRatePercent.value).toBe(18);
+  });
+
+  it('offers several lookup results in the popup and fills both fields from the picked pair', async () => {
+    inventoryService.lookupHsn.mockReturnValueOnce(
+      of({
+        suggestions: [
+          { hsnCode: '9987', gstRate: 18 },
+          { hsnCode: '9954', gstRate: 12 },
+        ],
+      }),
+    );
+    const fixture = TestBed.createComponent(AddServiceOverlayComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.form.controls.name.setValue('Installation');
+    component.onNameBlur();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const rows = document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]');
+    expect(rows).toHaveLength(2);
+    expect(component.form.controls.hsnCode.value).toBe('');
+
+    rows[1].click();
+    fixture.detectChanges();
+
+    expect(component.form.controls.hsnCode.value).toBe('9954');
+    expect(component.form.controls.taxRatePercent.value).toBe(12);
   });
 });

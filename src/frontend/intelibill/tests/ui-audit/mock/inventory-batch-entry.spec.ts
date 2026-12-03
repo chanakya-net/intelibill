@@ -259,10 +259,9 @@ async function installBatchRoutes(page: Page, scenario: BatchScenario): Promise<
     route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
-        hsnCodes: ['0401', '0402'],
-        taxScenarios: [
-          { condition: 'Audit standard', taxPercentage: '5%' },
-          { condition: 'Audit alternative', taxPercentage: '12%' },
+        suggestions: [
+          { hsnCode: '0401', gstRate: 5 },
+          { hsnCode: '0402', gstRate: 12 },
         ],
       }),
     }),

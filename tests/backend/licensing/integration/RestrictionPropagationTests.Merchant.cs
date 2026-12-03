@@ -41,7 +41,7 @@ public sealed partial class RestrictionPropagationTests
         if (withOppositeShop)
         {
             // Add an existing membership in the restricted shop so the same identity can choose it.
-            await using var db = MerchantDb(database);
+            await using var db = MerchantDb(fixture.Hosts);
             db.ShopMemberships.Add(ShopMembership.Create(restricted.ShopId, actor.UserId, ShopRole.Staff, false));
             await db.SaveChangesAsync();
             using var switched = await actor.Client.PostAsJsonAsync("/api/shops/switch", new { shopId = restricted.ShopId });
@@ -53,7 +53,7 @@ public sealed partial class RestrictionPropagationTests
         using var accepted = await AcceptInvitationAsync(actor, allowedOffer);
         Assert.True(accepted.StatusCode == HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
         Assert.Equal(permitted.ShopId, (await accepted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("shopId").GetGuid());
-        await using var verify = MerchantDb(database);
+        await using var verify = MerchantDb(fixture.Hosts);
         Assert.Null((await verify.Set<ShopInvitation>().SingleAsync(row => row.Id == blockedOffer.Id)).AcceptedAt);
         Assert.NotNull((await verify.Set<ShopInvitation>().SingleAsync(row => row.Id == allowedOffer.Id)).AcceptedAt);
     }
@@ -71,7 +71,7 @@ public sealed partial class RestrictionPropagationTests
         using var admin = await SignInSecurityAsync(fixture);
         await ApplySuspensionAsync(admin, account, "Account", null, "Trading");
         await fixture.DrainAsync(source: true);
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(fixture.Hosts);
         var version = await db.ShopMemberships.Where(row => row.ShopId == shop.ShopId && row.UserId == member.UserId)
             .Select(row => row.AuthorityVersion).SingleAsync();
         var path = $"/api/shops/{shop.ShopId:D}/members/{member.UserId:D}";
@@ -131,7 +131,7 @@ public sealed partial class RestrictionPropagationTests
 
     private static async Task<(Guid Id, string Token)> SeedInvitationAsync(EntitlementDeliveryFixture fixture, Merchant shop, Merchant actor)
     {
-        await using var db = MerchantDb(fixture.Hosts.Database);
+        await using var db = MerchantDb(fixture.Hosts);
         var membership = await db.ShopMemberships.SingleAsync(row => row.ShopId == shop.ShopId && row.UserId == shop.UserId);
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

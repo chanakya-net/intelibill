@@ -15,6 +15,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Receipt_waits_recheck_live_access_before_commit(string stage)
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var deadline = _clock.Now.AddMinutes(5);
@@ -52,6 +53,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Waiting_duplicate_rechecks_session_before_replaying_or_comparing_hash(bool revoke)
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var owner = CreateClient(host);
         using var second = CreateClient(host);
         var shop = await CreateShopAsync(owner);
@@ -96,6 +98,7 @@ public sealed partial class PurchaseOrderGateLicensingTests
     public async Task Projection_update_and_receipt_serialize_on_the_same_fence(bool projectionFirst)
     {
         using var host = CreateHost();
+        await host.InitializeAsync();
         using var client = CreateClient(host);
         var shop = await CreateShopAsync(client);
         var binding = await BindAsync(shop);

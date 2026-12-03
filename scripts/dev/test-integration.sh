@@ -13,9 +13,9 @@
 # INTEGRATION_CODEGEN_CACHE=0 always regenerates.
 #
 # Usage: scripts/dev/test-integration.sh [--licensing] [test runner options]
-# This script builds Debug binaries. Pass test filters, loggers or xUnit settings here.
-#   scripts/dev/test-integration.sh --filter "FullyQualifiedName~SalesControllerTests"
-#   scripts/dev/test-integration.sh --licensing --filter "FullyQualifiedName~CommerceContinuityTests"
+# This script builds Debug binaries. Pass MTP / xUnit v3 options here.
+#   scripts/dev/test-integration.sh -- --filter-class "*SalesPostingTests"
+#   scripts/dev/test-integration.sh --licensing -- --filter-class "*CommerceContinuityTests"
 #   INTEGRATION_TEST_PARALLELISM=2 scripts/dev/test-integration.sh
 set -euo pipefail
 
@@ -23,7 +23,7 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 api_project="${repository_root}/src/backend/intelibill/Intelibill.Api"
 generated="${api_project}/Internal/Generated"
 cache_root="${repository_root}/.cache/wolverine-codegen"
-tests="${repository_root}/tests/backend/intelibill/integration/Intelibill.Integration.Tests"
+tests="${repository_root}/tests/backend/intelibill/integration/Intelibill.Integration.Tests/Intelibill.Integration.Tests.csproj"
 if [[ "${1:-}" == "--licensing" ]]; then
   tests="${repository_root}/tests/backend/licensing/integration/Intelibill.Licensing.Integration.Tests.csproj"
   shift
@@ -81,4 +81,4 @@ else
 fi
 dotnet build "${tests}"
 
-DOTNET_hostBuilder__reloadConfigOnChange=false INTEGRATION_TEST_PREGENERATED_HANDLERS=1 dotnet test "${tests}" --no-build "$@"
+DOTNET_hostBuilder__reloadConfigOnChange=false INTEGRATION_TEST_PREGENERATED_HANDLERS=1 dotnet test --project "${tests}" --no-build "$@"

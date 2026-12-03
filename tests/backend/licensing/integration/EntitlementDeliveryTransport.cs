@@ -79,8 +79,9 @@ internal sealed class EntitlementDeliveryTransport : IDisposable
         {
             var next = licensing ? fixture._toMerchant : fixture._toLicensing;
             var origin = licensing ? fixture._merchantOrigin : fixture._licensingOrigin;
-            Assert.NotNull(next);
-            request.RequestUri = new Uri(origin!, request.RequestUri!.PathAndQuery);
+            if (next is null || origin is null)
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            request.RequestUri = new Uri(origin, request.RequestUri!.PathAndQuery);
             fixture.BeforeSend?.Invoke(request);
             if (fixture.BeforeDispatch is { } dispatch)
                 await dispatch(request, cancellationToken);

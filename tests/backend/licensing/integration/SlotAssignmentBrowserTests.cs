@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -124,7 +123,10 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
 
 internal sealed class SlotBrowserFactAttribute : FactAttribute
 {
-    public SlotBrowserFactAttribute()
+    public SlotBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SLOT_ASSIGNMENT_RUN_BROWSER") != "1")
             Skip = "Set SLOT_ASSIGNMENT_RUN_BROWSER=1 after building the shipping merchant app.";

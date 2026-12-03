@@ -26,7 +26,7 @@ public sealed class ExpiryOfflineApiTests : IAsyncLifetime, IDisposable
     private static readonly string[] PostedStatuses = ["created", "syncedWithWarnings"];
     private static readonly string[] EscalateOnly = ["Escalate"];
     private readonly ApiWebApplicationFactory _factory;
-    private readonly string _migratorConnection;
+    private string _migratorConnection => _factory.MigratorConnectionString;
     private readonly TestTime _time = new();
     private sealed class TestTime : TimeProvider
     {
@@ -35,15 +35,10 @@ public sealed class ExpiryOfflineApiTests : IAsyncLifetime, IDisposable
     }
     public ExpiryOfflineApiTests(PostgreSqlTestFixture fixture)
     {
-        _migratorConnection = fixture.MigratorConnectionString;
-        _factory = new(fixture, services =>
-        {
-        services.RemoveAll<IBusinessClock>(); services.AddSingleton<IBusinessClock>(new BusinessClock(_time));
-        services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(_time);
-        });
+        _factory = new(fixture, clock: _time);
     }
-    public Task InitializeAsync() => _factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
     private async Task<(HttpClient Client, Guid Shop, Guid Actor, Guid Batch, JsonObject Sale)> Seed(bool activatePolicy = true)
     {

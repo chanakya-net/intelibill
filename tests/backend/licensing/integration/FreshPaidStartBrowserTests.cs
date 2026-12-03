@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalTests;
@@ -132,7 +131,10 @@ public sealed class FreshPaidStartBrowserTests(LicensingPostgreSqlFixture databa
 
 internal sealed class FreshPaidStartBrowserFactAttribute : FactAttribute
 {
-    public FreshPaidStartBrowserFactAttribute()
+    public FreshPaidStartBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("FRESH_PAID_START_RUN_BROWSER") != "1")
             Skip = "Set FRESH_PAID_START_RUN_BROWSER=1 after building the merchant application.";

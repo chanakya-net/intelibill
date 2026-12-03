@@ -50,13 +50,9 @@ public sealed class RefreshRotationConcurrencyTests(PostgreSqlTestFixture fixtur
             .AddProvider(sp.GetRequiredService<LogCapture>())));
     });
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

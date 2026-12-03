@@ -5,11 +5,11 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class SlotAssignmentTests
 {
-    // One more contiguous monthly successor than the earlier 120-edge walk could follow.
-    private const int Successors = 121;
+    // Three contiguous monthly renewals produce four linked terms so the latest-term lookup selects past older terms.
+    private const int Successors = 3;
 
     [Fact]
-    public async Task AssignmentFollowsItsRenewalLineagePast120SuccessorsAndStopsAtARestoration()
+    public async Task AssignmentFollowsContiguousRenewalsAndStopsAtRestoration()
     {
         await using var fixture = await StartAsync(database, January31);
         var (p, term) = await PrepareAsync(fixture);
@@ -24,14 +24,14 @@ public sealed partial class SlotAssignmentTests
         for (var successor = 1; successor <= Successors; successor++)
         {
             SyncAt(fixture, end.AddDays(-1));
-            // A decade of renewals arrives within seconds of the merchant's request clock.
+            // Consecutive renewals arrive within seconds of the accelerated merchant request clock.
             await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
             var (_, paid) = await RenewAsync(p, tail, "Month");
             (tail, end) = (paid.GetProperty("termId").GetGuid(), paid.GetProperty("termEndsAt").GetDateTimeOffset());
         }
         Assert.Equal(Successors + 1L, await fixture.CountAsync("payment_fulfilment_shops", $"slot_assignment_id='{assignment}'"));
 
-        // Inside the 121st successor the merchant confirms the tail and the assignment reads it, with its dates.
+        // Inside the latest renewal the merchant confirms the tail and the assignment reads it, with its dates.
         var inTail = end.AddDays(-2);
         SyncAt(fixture, inTail);
         await DeliverSingleSnapshotAsync(fixture, await LatestSnapshotAsync(fixture, shop.ShopId), expectOutcome: "Applied");

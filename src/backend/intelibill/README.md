@@ -8,6 +8,8 @@ ASP.NET Core 11 (controllers + SignalR hubs), C# latest, EF Core 11 on PostgreSQ
 
 EF Core tracing uses `OpenTelemetry.Instrumentation.EntityFrameworkCore` 1.21.0-beta.2, the latest published version at the .NET 11 upgrade. The package has no stable release.
 
+In Azure, Key Vault signs merchant access tokens. The API verifies them locally with versioned RSA public keys. See [JWT verification and rotation](architecture_doc/architecture.md#merchant-jwt-verification).
+
 ## Layout
 
 Dependencies flow inward: `Domain ← Application ← Infrastructure ← Api`. Each layer registers itself through its `DependencyInjection.cs`.
@@ -72,7 +74,7 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 - ErrorOr results, not exceptions, for expected failures; FluentValidation for requests.
 - Repository abstractions plus `IUnitOfWork` for writes; no data annotations on entities.
 - Warnings are errors: every build must be analyzer-clean.
-- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`.
+- Tenant tables are protected by PostgreSQL RLS keyed on `app.current_user_id` and `app.active_shop_id`. Both are set per statement or per transaction and never left on the connection, so the API is also safe behind a transaction-mode pooler.
 - Never log exception messages, tokens, links or DTOs by hand; logging goes through `LogEventRedactor`.
 
 ## Documentation
@@ -83,7 +85,19 @@ The context starts from one `Baseline` migration that runs an embedded `pg_dump`
 
 ## HSN lookup
 
-`POST /api/hsn/lookup` returns HSN codes and tax scenarios for a product name. `LookupHsnHandler` answers from the `hsn_cache` table first; on a miss `ExternalHsnLookupService` posts to the HSN finder (`HsnService:BaseUrl` + `HsnService:LookupPath`, default `/api/Hsn`) with the shared `X-Api-Key` from `HsnService:ApiKey`, retries timeouts, 429 and 5xx twice, and caches the answer. Docker Compose points it at `http://hsn-finder:8080`; Azure Dev resolves `HsnService__BaseUrl` and `HsnService__ApiKey` from the Key Vault secrets `hsn-service-base-url` and `hsn-service-api-key`. See the [HSN finder README](../hsn-finder-ai/README.md).
+`POST /api/hsn/lookup` takes `{ "productName": "..." }` and returns every HSN code the product is plausibly classified under, each with its GST rate, most likely first:
+
+```json
+{ "suggestions": [{ "hsnCode": "10063020", "gstRate": 5 }, { "hsnCode": "10063020", "gstRate": 0 }] }
+```
+
+`hsnCode` is 4, 6 or 8 digits and `gstRate` is the total GST rate in percent as a number (`0.25` for 0.25%). A code appears more than once when its rate depends on a condition. `suggestions` is empty when there is no match. `LookupHsnResult` / `HsnSuggestionResult` are the one definition of this shape.
+
+`LookupHsnHandler` answers from the `hsn_cache` table first (`HsnCache.Suggestions`, a `jsonb` column of pairs in order). On a miss `ExternalHsnLookupService` posts to the HSN finder (`HsnService:BaseUrl` + `HsnService:LookupPath`, default `/api/Hsn`) with the shared `X-Api-Key` from `HsnService:ApiKey` and retries timeouts, 429 and 5xx twice. The finder answers with `{hsn_number, gst_rate}` pairs where the rate is text such as `"18%"`; `ExternalHsnSuggestionReader` checks each pair again (4, 6 or 8 ASCII digits; a number from 0 to 100 followed by `%`), drops the ones that fail, removes repeats and turns the rate into a number. The handler caches a non-empty answer. An empty answer is not cached, because the table never expires and the finder also answers with an empty list when the model's reply could not be read. A finder response in any other shape fails the lookup (`hsn.lookup.invalid_response`) and is not cached.
+
+The `HsnCacheSuggestions` migration empties `hsn_cache` when it changes the columns: rows cached as separate code and tax-scenario lists cannot be turned into pairs, and the cache refills on the next lookup.
+
+Docker Compose points the client at `http://hsn-finder:8080`; Azure Dev resolves `HsnService__BaseUrl` and `HsnService__ApiKey` from the Key Vault secrets `hsn-service-base-url` and `hsn-service-api-key`. Deploy the HSN finder before the Merchant API when the pair format changes (the `deploy-dev-apps` action already does). See the [HSN finder README](../hsn-finder-ai/README.md).
 
 ## Shop registration directory
 
@@ -107,4 +121,4 @@ The billing relay exposes signed account-scoped order lookup at `POST /api/billi
 
 ## Live billing screens
 
-Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp.
+Authenticated clients subscribe to `WatchBilling(accountId)` at `/hubs/billing-updates`. Pass null for the published-plan catalogue before choosing or creating an account. The initial response catches up a new connection. Each later response contains only opaque change stamps. The actor-only stream also carries a membership stamp for the current merchant’s account choices and inbox. Account-scoped streams omit that stamp. Each stamp read is a signed call to Licensing. By default a stream rereads every 2 seconds. With `BillingChangeHints:Enabled`, `BillingChangeHintListener` holds one connection per replica to Licensing (one signed connect, replaced every 30 minutes) and a stream rereads only when a `BillingChangeHintV1` names its account or actor, when the catalogue changes, when that connection opens or drops, or every `BillingChangeHints:IdleRecheckSeconds` (300). While the connection is down the stream polls as before. `EntitlementDelivery:ReconciliationSeconds` (50 to 86400, default 50) sets how often a shop asks Licensing for a fresh snapshot; Licensing still retries undelivered snapshots itself and republishes at licence boundaries and every 47 hours.

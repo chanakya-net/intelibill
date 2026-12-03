@@ -278,8 +278,7 @@ describe('BatchRowFormStateService', () => {
   it('looks up HSN and auto-applies a single option', async () => {
     inventoryService.lookupHsn.mockReturnValueOnce(
       of({
-        hsnCodes: ['0401'],
-        taxScenarios: [{ condition: 'General dairy', taxPercentage: '18%' }],
+        suggestions: [{ hsnCode: '0401', gstRate: 18 }],
       }),
     );
 
@@ -291,6 +290,44 @@ describe('BatchRowFormStateService', () => {
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Milk');
     expect(state.selectedHsnCode()).toBe('0401');
     expect(state.form.controls.taxRatePercent.value).toBe(18);
+  });
+
+  it('opens the picker with the most likely pair filled in when the lookup returns several', async () => {
+    inventoryService.lookupHsn.mockReturnValueOnce(
+      of({
+        suggestions: [
+          { hsnCode: '10063020', gstRate: 5 },
+          { hsnCode: '10063020', gstRate: 0 },
+          { hsnCode: '10063090', gstRate: 5 },
+        ],
+      }),
+    );
+
+    const state = setup();
+    state.form.controls.itemName.setValue('Basmati rice');
+
+    await state.onItemNameBlur();
+
+    expect(state.pickerOpen()).toBe(true);
+    expect(state.pickerHsnCode).toBe('10063020');
+    expect(state.pickerTaxRate).toBe('5%');
+    expect(state.pickerHsnOptions()).toEqual(['10063020', '10063090']);
+    expect(state.pickerTaxOptions()).toEqual(['5%', '0%']);
+    expect(state.selectedHsnCode()).toBeNull();
+  });
+
+  it('leaves the row unchanged when the lookup finds nothing', async () => {
+    inventoryService.lookupHsn.mockReturnValueOnce(of({ suggestions: [] }));
+
+    const state = setup();
+    state.form.controls.itemName.setValue('Unknown thing');
+    state.form.controls.taxRatePercent.setValue(12);
+
+    await state.onItemNameBlur();
+
+    expect(state.pickerOpen()).toBe(false);
+    expect(state.selectedHsnCode()).toBeNull();
+    expect(state.form.controls.taxRatePercent.value).toBe(12);
   });
 
   it('builds a draft row with the selected HSN code', () => {

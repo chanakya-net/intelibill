@@ -27,13 +27,9 @@ public sealed class TenantWriteScopeTests(PostgreSqlTestFixture fixture) : IAsyn
 
     private readonly ApiWebApplicationFactory _factory = new(fixture, maxPoolSize: 1, runtimeIdentityOutsideRequests: true);
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

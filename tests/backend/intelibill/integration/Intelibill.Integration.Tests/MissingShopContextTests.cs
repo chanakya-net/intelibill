@@ -23,13 +23,9 @@ public sealed class MissingShopContextTests(PostgreSqlTestFixture fixture) : IAs
 
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {
@@ -65,7 +61,7 @@ public sealed class MissingShopContextTests(PostgreSqlTestFixture fixture) : IAs
 
     /// <summary>
     /// Opens a runtime-role connection carrying exactly what
-    /// <c>PostgresSessionContextInterceptor</c> writes for a signed-in account
+    /// the tenant context interceptors write for a signed-in account
     /// with no active shop: a user id, and an empty string for the shop.
     /// </summary>
     private async Task<NpgsqlConnection> OpenWithoutActiveShopAsync(Guid userId)

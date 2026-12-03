@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -159,7 +158,10 @@ public sealed class CoverageTransferConsentBrowserTests(LicensingPostgreSqlFixtu
 
 internal sealed class CoverageTransferConsentBrowserFactAttribute : FactAttribute
 {
-    public CoverageTransferConsentBrowserFactAttribute()
+    public CoverageTransferConsentBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CoverageTransferApprovalA_RUN_BROWSER") != "1")
             Skip = "Set CoverageTransferApprovalA_RUN_BROWSER=1 after building the shipping merchant frontend.";

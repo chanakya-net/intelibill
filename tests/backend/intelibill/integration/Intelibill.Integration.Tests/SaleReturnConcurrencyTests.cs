@@ -32,15 +32,13 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
             sp.GetRequiredService<UnitOfWork>(),
             sp.GetRequiredService<ApplicationDbContext>(),
             sp.GetRequiredService<SaveBarrier>()));
-    });
+    },
+        // The one test whose request is meant to give up on a held lock waits production's budget, not the raised one.
+        productionLockBudgets: RunningTest.Is(nameof(LockTimeout_ReturnsRetryableConflictWithNoEffects)));
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

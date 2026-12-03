@@ -38,8 +38,8 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
             services.AddScoped<IExpiryPolicyFence>(sp => new BarrierFence(new ExpiryPolicyFence(sp.GetRequiredService<ApplicationDbContext>()), sp.GetRequiredService<IHttpContextAccessor>(), _barrier));
         });
     }
-    public Task InitializeAsync() => _factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }
     private sealed class TestTime : TimeProvider
     {

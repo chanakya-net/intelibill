@@ -7,13 +7,13 @@
 **Merchant Backend** (`src/backend/intelibill/Intelibill.slnx`):
 - Build: `dotnet build src/backend/intelibill/Intelibill.slnx`
 - Run: `dotnet run --project src/backend/intelibill/Intelibill.Api`
-- Unit tests: `dotnet test tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests` (also `Application.Unit.Tests`, `Api.Unit.Tests`)
-- Integration tests (requires Docker): `scripts/dev/test-integration.sh [--filter "..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
+- Unit tests: `dotnet test --project tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests/Intelibill.Domain.Unit.Tests.csproj` (also `Application`, `Api`)
+- Integration tests (Docker): `scripts/dev/test-integration.sh [-- --filter-class "*..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
 
 **Licensing Service** (`src/backend/licensing/Intelibill.Licensing.slnx`):
 - Build: `dotnet build src/backend/licensing/Intelibill.Licensing.slnx`
-- Integration tests (requires Docker): `scripts/dev/test-integration.sh --licensing [--filter "..."]` (reuses cached generated handlers while the merchant backend is unchanged; do not set `INTEGRATION_TEST_PARALLELISM` below the default for a local run, see `docs/licensing-rollout.md`)
-- Verification scoping: run targeted `--filter` suites for touched features/seams first; run the unfiltered licensing suite only when shared licensing DB, entitlement, or delegation seams change.
+- Integration tests (Docker): `scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]` (reuses cached generated handlers; keep default `INTEGRATION_TEST_PARALLELISM`, see `docs/licensing-rollout.md`)
+- Scoping: run targeted `-- --filter-class` suites first; run the unfiltered licensing suite only when shared DB, entitlement, or delegation seams change.
 
 **EF Core Migrations** — API startup never applies migrations automatically; run `database update` locally (deployed environments use the migration job):
 ```bash
@@ -28,14 +28,14 @@ Each context starts from one `Baseline` migration that runs an embedded, verifie
 - Admin web (`src/frontend/licensing`): `bun run build`, `bun run test --watch=false`, `bun run audit:release`
 - **Mandatory fast checks when touching frontend:**
   - Whenever templates, copy, or `src/frontend/intelibill/public/assets/i18n/*.json` change, run `(cd src/frontend/intelibill && bun run test --run src/app/core/i18n)` (validates all 9 locales).
-  - Preserve style duplicate ceiling (`27`, only goes down): `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`.
+  - Preserve style duplicate ceiling (`15`, only goes down): `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`.
   - Service worker / release audit: `(cd src/frontend/intelibill && bun run build && bun run audit:ui:release)`. Never ship Angular's bare `ngsw-worker.js` — `bun run build` wraps it with `service-worker/protected-api-worker.js` so `/api` and `/hubs` bypass cache.
 
 **Mobile** (`src/mobile/android/intelibill_mobile`, Flutter Android only, `.flutter-version` `3.44.2`):
 - Setup & codegen: `flutter pub get`, `./tool/codegen.sh` (commit `lib/**/*.g.dart`, `lib/**/*.freezed.dart`, `lib/src/core/localization/`)
 - Verify: `flutter analyze`, `dart format --set-exit-if-changed .`, `flutter test --coverage`, `flutter build apk --debug`
 
-**CI scope**: `.github/workflows/deploy.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping (tested by `.github/scripts/tests/detect-changed-projects.test.sh`); when you add a project, a test root or a shared path, update both and `workflow-contracts.test.sh`. Mobile, barcode, HSN and infrastructure have their own path-filtered workflows.
+**CI scope**: `.github/workflows/build.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping (tested by `.github/scripts/tests/detect-changed-projects.test.sh`); when you add a project, a test root or a shared path, update both and `workflow-contracts.test.sh`. Barcode, HSN and infrastructure have their own path-filtered workflows. Mobile CI is paused.
 
 ## Architecture & Conventions
 
@@ -70,15 +70,15 @@ Read `.agents/rules/maintainability.md` (rules and checklist) before writing or 
 
 ## Security, Tenancy & Runtime Invariants
 
-- **Multi-shop RLS**: session interceptor sets `app.current_user_id` and `app.active_shop_id`; tenant tables enforce PostgreSQL RLS.
+- **Multi-shop RLS**: interceptors set `app.current_user_id` and `app.active_shop_id` per statement or transaction, never on the session; tenant tables enforce RLS.
 - **Auth & sessions**: verified email/phone credentials only (no external IdP). Every access JWT carries `active_shop_id` and `AuthSession` `sid` (tokens without `sid` are refused). Refresh tokens are single-use SHA-256 hashes chained per session; roles are `Owner`, `Manager`, `Staff`.
 - **Rate limiting**: `RateLimitAttribute` / `RateLimitFilter` over `IAtomicRateLimitStore` (`rate_limit_buckets`); auth endpoints answer `503` when the store is down.
 - **Safe logging & errors**: Serilog sinks sit behind `LogEventRedactor` (`Intelibill.Shared.Web`). Never log exception messages, tokens, links, or DTOs by hand. Unhandled/API errors answer `{type,title,status,code,traceId,errors?}` via `SafeErrorFactory` and `SafeDiagnosticWriter`.
-- **Tests**: Testcontainers real PostgreSQL via Docker; integration classes run in parallel on per-class template databases (`SerialIntegrationTestGroup` for serial-only classes).
+- **Tests**: Testcontainers PostgreSQL; xUnit v3 (MTP v2) runs on slot-leased DBs and warm host pools (`parallelMode: all` on Merchant, `collections` on Licensing; `SerialIntegrationTestGroup`, `MerchantLogCaptureTests`, `LicensingDatabaseTests` serial).
 
 ## Environment & Tech Stack
 
-- **.NET**: SDK pinned in `global.json` (`11.0.100`, `latestMinor` roll-forward); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit 2.9.
+- **.NET**: `global.json` (`11.0.100`, `latestMinor`, MTP v2 runner); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit v3 (`4.0.3`).
 - **Database**: PostgreSQL (`src/backend/intelibill/Intelibill.Api/appsettings.Development.json` or `docker compose up -d`; `DatabaseOptions` in `Intelibill.Infrastructure/Options/`). `appsettings.json` is intentionally empty.
 - **Web tests**: Vitest + Playwright.
 

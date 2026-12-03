@@ -1,5 +1,4 @@
 using System.Net;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -54,7 +53,10 @@ public sealed class PaymentWebhooksBrowserTests(LicensingPostgreSqlFixture datab
 
 internal sealed class PaymentWebhooksBrowserFactAttribute : FactAttribute
 {
-    public PaymentWebhooksBrowserFactAttribute()
+    public PaymentWebhooksBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("PAYMENT_WEBHOOKS_RUN_BROWSER") != "1")
             Skip = "Set PAYMENT_WEBHOOKS_RUN_BROWSER=1 after building the shipping merchant application.";

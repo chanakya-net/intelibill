@@ -4,7 +4,6 @@ using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
@@ -15,8 +14,8 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
     [Trait("Category", "Browser")]
     public async Task MerchantOrigin_PreservesDelegationBoundary()
     {
-        await database.PrepareMerchantAsync();
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         var traffic = new InternalTraffic();
         await using var licensing = fixture.LicensingApi(configure: services =>
         {
@@ -82,7 +81,10 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class BillingDelegationBrowserFactAttribute : FactAttribute
 {
-    public BillingDelegationBrowserFactAttribute()
+    public BillingDelegationBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("BILLING_DELEGATION_RUN_BROWSER") != "1")
             Skip = "Set BILLING_DELEGATION_RUN_BROWSER=1 after building both shipping web applications.";

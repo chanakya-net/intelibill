@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using Intelibill.Domain.Enums;
 using Intelibill.Application.Features.Sales.Commands.SyncOfflineSales;
 using Microsoft.EntityFrameworkCore;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 

@@ -39,13 +39,9 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
             sp.GetRequiredService<VerifyBarrier>()));
     });
 
-    public Task InitializeAsync() => _factory.InitializeAsync();
+    public ValueTask InitializeAsync() => _factory.InitializeAsync();
 
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

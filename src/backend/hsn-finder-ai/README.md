@@ -1,6 +1,6 @@
 # HSN Finder AI
 
-Small ASP.NET Core API that returns the GST HSN code(s) and tax-rate scenarios for a product name in India. It sends the product name to an AI model through any OpenAI-compatible endpoint (OpenAI by default; the provider, endpoint, key and model are configuration) and returns the model's JSON answer in a fixed response envelope.
+Small ASP.NET Core API that returns the HSN codes a product name is plausibly classified under in India, each with its GST rate, most likely first. It sends the product name to an AI model through any OpenAI-compatible endpoint (OpenAI by default; the provider, endpoint, key and model are configuration), validates the model's JSON array and returns the valid pairs in a fixed response envelope.
 
 It is a separately deployable service inside the [intelibill monorepo](../../../README.md) with its own solution; the root `Intelibill.slnx` and the merchant `src/backend/intelibill/Intelibill.slnx` also list its projects, but it shares no code with the other backend projects.
 
@@ -25,10 +25,11 @@ src/backend/hsn-finder-ai/
     HsnFinder.Api.csproj        # root namespace HsnFinder.Api
     Program.cs                  # composition root and pipeline
     Controllers/HsnController.cs
-    Services/                   # IHsnLookupService, HsnLookupService (model call, cache, parsing), AiChatOptionsFactory
+    Services/                   # IHsnLookupService, HsnLookupService (model call, cache), HsnSystemPrompt,
+                                # HsnReplyParser (strict JSON array parsing and item validation), AiChatOptionsFactory
     Middleware/                 # ApiKeyMiddleware
     Configuration/              # options classes, AiSettings, AddAiChatClient (IChatClient registration)
-    Models/                     # Requests, Responses, Agent (model JSON shape)
+    Models/                     # Requests, Responses (ApiResponse envelope, HsnSuggestion)
     appsettings.json
     appsettings.secrets.json.example
 tests/backend/hsn-finder-ai/
@@ -39,21 +40,22 @@ tests/backend/hsn-finder-ai/
 
 `POST /api/hsn` with header `X-Api-Key` and body `{ "productName": "..." }`.
 
-Success (`200`):
+Success (`200`): `data` is an ordered list of pairs, most likely first. It is empty when the model finds no match (not a product, a service, or no confident heading) and when the model's reply cannot be read.
 
 ```json
 {
   "success": true,
-  "data": {
-    "name": "...",
-    "hsn": ["..."],
-    "taxScenarios": [{ "condition": "...", "taxPercentage": "..." }]
-  },
+  "data": [
+    { "hsn_number": "10063020", "gst_rate": "5%" },
+    { "hsn_number": "10063020", "gst_rate": "0%" }
+  ],
   "error": null
 }
 ```
 
-Status codes: `400` (missing product name), `401` (missing or wrong API key, empty body), `429` (rate limit, plain-text body), `503` (AI provider call or response parsing failed). See [architecture_doc/architecture.md](architecture_doc/architecture.md) for details.
+`hsn_number` is 4, 6 or 8 digits. `gst_rate` is a non-negative number followed by `%` (the total GST rate). A code appears more than once when its rate depends on a condition; each code-and-rate pair appears once.
+
+Status codes: `400` (missing product name), `401` (missing or wrong API key, empty body), `429` (rate limit, plain-text body), `503` (the AI provider call failed). A reply that is not a JSON array is not an error: it answers `200` with an empty list and a logged reason. See [architecture_doc/architecture.md](architecture_doc/architecture.md) for details.
 
 ## Configuration
 
@@ -63,10 +65,11 @@ Sources, in order (later sources override earlier ones): `appsettings.json`, the
 |---|---|---|
 | `Ai:Endpoint` | `https://api.openai.com/v1` | Base URL of an OpenAI-compatible API |
 | `Ai:ApiKey` | empty | Provider key (secret; never commit it) |
-| `Ai:Model` | empty | Model or deployment name |
+| `Ai:Model` | empty | Model or deployment name. The service is run with `gpt-6-luna` (see [Model](#model)) |
 | `Ai:Api` | `Responses` | `Responses` or `ChatCompletions` |
 | `Ai:ReasoningEffort` | `low` in `appsettings.json` | Optional: `None`, `Low`, `Medium`, `High` or `ExtraHigh` (case-insensitive); any other value stops the host |
 | `Ai:Verbosity` | `low` in `appsettings.json` | Optional: `low`, `medium`, `high` (Responses only) |
+| `Ai:Store` | `false` | Whether the provider may keep the request and its answer. Sent as `store` on every Responses request (Responses only) |
 | `Ai:WebSearch:Enabled` | `true` in `appsettings.json` (`false` if unset) | Adds the hosted web search tool |
 | `Ai:WebSearch:Country` | `IN` in `appsettings.json` | Optional ISO country code for the search location (Responses only) |
 | `Ai:WebSearch:ContextSize` | `low` in `appsettings.json` | Optional: `low`, `medium`, `high` (Responses only) |
@@ -85,12 +88,39 @@ dotnet user-secrets set "Ai:Model" "<model name>" --project src/backend/hsn-find
 # or: export Ai__ApiKey=... Ai__Model=...
 ```
 
+### Model
+
+The finder is run with OpenAI `gpt-6-luna`. The name is configuration, not code, and is set in three places:
+
+| Where | Value |
+|---|---|
+| `appsettings.secrets.json.example` (local runs) | `gpt-6-luna` |
+| `docker-compose.yml` default for `INTELIBILL_HSN_AI_MODEL` | `gpt-6-luna` |
+| Azure Dev: Key Vault secret `hsn-ai-model` | set by an operator; the repository holds only the secret's name |
+
+Changing the model in Azure Dev means setting the secret and restarting the app (see [Deployment](#deployment-azure-dev)); merging a change to this repository does not do it.
+
+The request the service sends needed no change for `gpt-6-luna`: OpenAI's model page lists the Responses API, `reasoning.effort` `low` and the hosted `web_search` tool as supported. It does not mention `text.verbosity`; if the provider rejects it, lookups answer `503` and the fix is to clear `Ai:Verbosity`.
+
+What the request carries, compared with the OpenAI playground's settings:
+
+| Playground setting | Sent by this service |
+|---|---|
+| Web search: on | `web_search` tool, `user_location.country` and `search_context_size` from `Ai:WebSearch:*` |
+| Reasoning effort | `reasoning.effort` from `Ai:ReasoningEffort` |
+| Verbosity | `text.verbosity` from `Ai:Verbosity` |
+| Store logs: off | `store: false` from `Ai:Store` |
+| Reasoning mode: standard | not sent; `standard` is the API default |
+| Text format: text | not sent; plain text is the API default |
+| Summary | not sent, so no reasoning summary is produced; the service reads only the answer text |
+
 ### Switching provider
 
 Change `Ai:Endpoint`, `Ai:ApiKey` and `Ai:Model` to the new provider's values; no code change is needed for any OpenAI-compatible API (for example Azure OpenAI v1, OpenRouter, Groq, Ollama).
 
 - For a provider without the Responses API, set `Ai:Api=ChatCompletions`.
 - For a provider without hosted web search, set `Ai:WebSearch:Enabled=false`. It is `true` in `appsettings.json`. Under `ChatCompletions` with it enabled the request carries an empty `web_search_options` object (the country and context size are not sent); `Ai:Verbosity`, the web search country and the context size are sent only when `Ai:Api=Responses`.
+- `Ai:Store` is sent as `store` only when `Ai:Api=Responses`. It is `false` by default, so the provider is asked not to keep the product name or the answer; without the field the Responses API stores them. Nothing in this service reads a stored response back. Under `ChatCompletions` the field is not sent.
 - For a model or provider without reasoning support, clear `Ai:ReasoningEffort` (set it to empty). Under `ChatCompletions` it is sent as `reasoning_effort`, and `appsettings.json` ships `low`.
 - Without web search the answer comes from the model's own knowledge and may be out of date for GST rates.
 - A provider with a native, non-OpenAI-compatible API needs one more registration branch in `Configuration/AiServiceCollectionExtensions.cs`; the lookup service only depends on `IChatClient`.
@@ -112,7 +142,7 @@ Launch profiles listen on `http://localhost:5000` (and `https://localhost:5001` 
 dotnet test src/backend/hsn-finder-ai/Sankra.HsnFinder.sln
 ```
 
-`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the lookup service (parsing, caching, retries, cancellation, the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200`, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
+`tests/backend/hsn-finder-ai/HsnFinder.Api.Tests` covers the reply parser (the prompt's example replies, replies that are not a JSON array, item validation), the lookup service (caching, retries, cancellation, the exact system prompt and the messages sent), the chat options built from settings, the OpenAI client wiring against a stubbed HTTP handler, startup validation of the `Ai` settings, and `POST /api/hsn` end to end (`401`, `200` with pairs, `200` with an empty list, `400`, `503`) through `WebApplicationFactory`. No test calls a real provider. The endpoint tests override the whole `Ai` settings object (endpoint, key, model, API, reasoning effort, verbosity, store, web search), `Cache:TtlDays` and `ApiKey:Key` after all configuration sources, so a local `appsettings.secrets.json` or user secrets do not affect them.
 
 ## Docker
 
@@ -130,7 +160,7 @@ docker build -f src/backend/hsn-finder-ai/Dockerfile -t hsn-finder-ai .
 
 ## Deployment (Azure Dev)
 
-The service ships with the merchant stack. **Application Release** (`.github/workflows/deploy.yml`) validates the `hsn-finder` image on pull requests, publishes it with the merchant API, web and migration images on `main`, and its `deploy-dev-apps` action updates `intelibill-dev-hsn-finder` when **HSN finder** is ticked, before the Merchant API. OpenTofu (`.tofu/envs/dev/hsn-finder.tf`) runs it as an internal Container App with 0.25 vCPU and 0.5 GiB, zero to one replica, its own managed identity and TCP probes on port 8080 (the service has no health endpoint).
+The service ships with the merchant stack. **Build** (`.github/workflows/build.yml`) validates the `hsn-finder` image on pull requests and publishes it with the merchant API, web and migration images on `main`. **Infra and App Deployment** (`.github/workflows/deploy-dev.yml`) and its `deploy-dev-apps` action update `intelibill-dev-hsn-finder` when **HSN finder** is ticked, before the Merchant API. OpenTofu (`.tofu/envs/dev/hsn-finder.tf`) runs it as an internal Container App with 0.25 vCPU and 0.5 GiB, zero to one replica, its own managed identity and TCP probes on port 8080 (the service has no health endpoint).
 
 An operator enters five secrets in the Dev vault; OpenTofu holds only their names and attaches versionless references.
 
@@ -142,7 +172,7 @@ An operator enters five secrets in the Dev vault; OpenTofu holds only their name
 | `hsn-service-api-key` | `ApiKey:Key` | `HsnService:ApiKey` |
 | `hsn-service-base-url` | — | `HsnService:BaseUrl` (the internal origin from `tofu output -json hsn_finder`) |
 
-Everything else uses the `appsettings.json` defaults (Responses API, web search on, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
+`hsn-ai-model` must hold `gpt-6-luna`. Everything else uses the `appsettings.json` defaults (Responses API, web search on, `store` off, 30-day cache, 10 requests per 60 seconds). A changed secret reaches a running app only when it restarts (a cold start after scale-to-zero, or `az containerapp revision restart`).
 
 Set all five secrets before the infrastructure apply that attaches them; for first-time placeholder provisioning set `enable_hsn_finder_secrets = false` and remove it once they exist. See [the Dev runbook](../../../.tofu/README.md).
 

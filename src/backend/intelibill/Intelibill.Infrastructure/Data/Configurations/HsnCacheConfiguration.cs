@@ -16,15 +16,11 @@ internal sealed class HsnCacheConfiguration : IEntityTypeConfiguration<HsnCache>
             .IsRequired()
             .HasMaxLength(500);
 
-        builder.Property(h => h.HsnCodes)
-            .HasColumnType("text[]")
-            .IsRequired();
-
-        builder.OwnsMany(h => h.TaxScenarios, scenarios =>
+        builder.OwnsMany(h => h.Suggestions, suggestions =>
         {
-            scenarios.ToJson();
-            scenarios.Property(s => s.Condition).IsRequired();
-            scenarios.Property(s => s.TaxPercentage).IsRequired();
+            suggestions.ToJson();
+            suggestions.Property(s => s.HsnCode).IsRequired();
+            suggestions.Property(s => s.GstRate).IsRequired();
         });
 
         builder.Property(h => h.CachedAt)

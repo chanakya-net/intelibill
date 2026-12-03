@@ -75,13 +75,13 @@ public sealed partial class CoverageExceptionTests
         var (idSeats, _) = await CreateExceptionAsync(p, term, Guid.NewGuid(), EarlyStart, permit.ValidUntil, "Wait", permit.ValidUntil);
         var inSeatsPath = OwnerConsentPath(p, p.Shops[3].ShopId, idSeats);
         Assert.Equal(HttpStatusCode.OK, (await SlotAssignmentTests.Decide(p.Shops[3].Client, inSeatsPath, "grant")).StatusCode);
-        await AddActiveMembersAsync(database, p.Shops[3].ShopId, 5);
+        await AddActiveMembersAsync(f.Hosts.MerchantDb, p.Shops[3].ShopId, 5);
         using var overSeat = await SlotAssignmentTests.Decide(p.Shops[3].Client, inSeatsPath, "accept");
         Assert.Equal(HttpStatusCode.Conflict, overSeat.StatusCode);
         Assert.Equal("Coverage.MemberCapacityExceeded", (await overSeat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
 
         // Reducing South's extra staff lets both owners complete consent -> ReadyForReview and canApprove == true.
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+        await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.MerchantDb, $"""
             UPDATE public.shop_memberships SET status = 'Suspended'
             WHERE shop_id = '{p.Shops[3].ShopId}' AND role = 'Staff' AND status = 'Active'
             """);
@@ -179,9 +179,8 @@ public sealed partial class CoverageExceptionTests
             confirmed,
         }, await CatalogueAdminFixture.ProofAsync(manager));
 
-    internal static async Task AddActiveMembersAsync(LicensingPostgreSqlFixture db, Guid shopId, int count)
+    internal static async Task AddActiveMembersAsync(Npgsql.NpgsqlConnectionStringBuilder merchant, Guid shopId, int count)
     {
-        var merchant = db.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
         for (var i = 0; i < count; i++)
         {
             var userId = Guid.NewGuid();

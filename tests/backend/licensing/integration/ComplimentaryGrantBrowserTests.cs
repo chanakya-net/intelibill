@@ -9,7 +9,6 @@ using Intelibill.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -32,11 +31,12 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         var evidence = Environment.GetEnvironmentVariable("COMPLIMENTARY_GRANT_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set COMPLIMENTARY_GRANT_EVIDENCE_DIR for the required browser observations.");
         Directory.CreateDirectory(evidence);
-        await database.PrepareMerchantAsync();
-        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        using var slot = await database.AcquireSlotAsync();
+        await database.PrepareMerchantAsync(slot);
+        await LicensingPostgreSqlFixture.ExecuteAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             "TRUNCATE public.rate_limit_buckets");
-        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
-        using var signing = new BillingDelegationFixture(database, runtime.Database!);
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
+        using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
         var lifecycle = new BillingDelegationClock { Now = ComplimentaryGrantFixture.Now };
         await using var licensing = new LicensingApiFactory(runtime, settings: CataloguePublicationBrowserTests.Settings(signing),
             configure: services => services.AddKeyedSingleton<TimeProvider>(StatusClockKey, lifecycle));
@@ -46,7 +46,7 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
         var licensingOwner = database.Bootstrap(runtime.Database);
-        var seeded = await SeedAsync(merchant, licensingOwner);
+        var seeded = await SeedAsync(merchant, licensingOwner, slot);
         var before = await FactsAsync(licensingOwner);
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(12));
@@ -70,7 +70,7 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         lifecycle.Now = ComplimentaryGrantFixture.Ends;
         await RunPhaseAsync(run, "expired", timeout.Token);
         await PostStockAndDenyAsync(merchant, seeded);
-        await RecordAsync(run, licensingOwner, before, timeout.Token);
+        await RecordAsync(run, licensingOwner, before, slot, timeout.Token);
     }
 
     internal sealed record Seeded(Guid Account, Guid TradingShop, Guid PaidShop, Guid UnnamedShop, string OwnerEmail,
@@ -81,7 +81,10 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
 
     private sealed record BrowserRun(string Root, string Admin, string Merchant, string Proof, string Evidence, Seeded Seeded);
 
-    private async Task<Seeded> SeedAsync(MerchantStartupProbeFactory merchant, NpgsqlConnectionStringBuilder licensing)
+    private async Task<Seeded> SeedAsync(
+        MerchantStartupProbeFactory merchant,
+        NpgsqlConnectionStringBuilder licensing,
+        LicensingSlotLease slot)
     {
         var (ownerEmail, staffEmail, payerEmail) = (BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail());
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
@@ -95,7 +98,7 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
             taxProfile = new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" },
         }))
             Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(database, slot);
         var shop = await db.Shops.Where(row => row.Name == name).Select(row => row.Id).SingleAsync();
         var ownerId = await db.ShopMemberships.Where(row => row.ShopId == shop).Select(row => row.UserId).SingleAsync();
         db.ShopMemberships.Add(ShopMembership.Create(shop, staff, ShopRole.Staff, true));
@@ -111,7 +114,7 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         await AffiliateAsync(licensing, account, payer, paidShop, Guid.NewGuid(), paid, Utc("2027-02-01T04:30:00Z"), paidEnds);
         var unnamed = Guid.NewGuid();
         await AffiliateAsync(licensing, account, payer, unnamed, Guid.NewGuid(), null, ComplimentaryGrantFixture.Now.AddDays(-30), null);
-        return new Seeded(account, shop, paidShop, unnamed, ownerEmail, staffEmail, payerEmail, await MembershipsAsync());
+        return new Seeded(account, shop, paidShop, unnamed, ownerEmail, staffEmail, payerEmail, await MembershipsAsync(slot));
     }
 
     private static async Task<HttpClient> ClientAsync(MerchantStartupProbeFactory merchant, string email)
@@ -135,8 +138,8 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 
-    private async Task<string> MembershipsAsync() => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    private async Task<string> MembershipsAsync(LicensingSlotLease slot) => (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
+        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot), """
         SELECT jsonb_agg(jsonb_build_array(id, shop_id, user_id, role, status, authority_version) ORDER BY id)::text
         FROM shop_memberships
         """))!;
@@ -148,7 +151,12 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
                 (SELECT json_agg(m ORDER BY id) FROM billing_account_members m))::text
             """))!;
 
-    private async Task RecordAsync(BrowserRun run, NpgsqlConnectionStringBuilder licensing, string before, CancellationToken ct)
+    private async Task RecordAsync(
+        BrowserRun run,
+        NpgsqlConnectionStringBuilder licensing,
+        string before,
+        LicensingSlotLease slot,
+        CancellationToken ct)
     {
         var observations = new JsonObject();
         foreach (var phase in new[] { "grant", "active", "expired" })
@@ -186,8 +194,8 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
             root.GetProperty("namedShops").EnumerateArray().Select(item => item.GetGuid()).ToArray());
         Assert.Equal(ComplimentaryGrantFixture.Ends, root.GetProperty("grant").GetProperty("endsAt").GetDateTimeOffset());
         Assert.Equal(before, await FactsAsync(licensing));
-        Assert.Equal(run.Seeded.Memberships, await MembershipsAsync());
-        var stock = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase),
+        Assert.Equal(run.Seeded.Memberships, await MembershipsAsync(slot));
+        var stock = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             $"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{run.Seeded.TradingShop:D}'"))!;
         Assert.Equal(1L, stock);
 
@@ -252,7 +260,10 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
 
 internal sealed class ComplimentaryGrantBrowserFactAttribute : FactAttribute
 {
-    public ComplimentaryGrantBrowserFactAttribute()
+    public ComplimentaryGrantBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COMPLIMENTARY_GRANT_RUN_BROWSER") != "1")
             Skip = "Set COMPLIMENTARY_GRANT_RUN_BROWSER=1 after building both shipping applications.";

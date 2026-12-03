@@ -17,11 +17,11 @@ namespace Intelibill.Integration.Tests;
 
 public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
-    protected string RuntimeConnectionString { get; } = fixture.RuntimeConnectionString;
+    protected string RuntimeConnectionString => Factory.RuntimeConnectionString;
     protected virtual ApiWebApplicationFactory Factory { get; } = new(fixture);
-    public Task InitializeAsync() => Factory.InitializeAsync();
+    public ValueTask InitializeAsync() => Factory.InitializeAsync();
     // Every disposition test ends by proving the quarantine ledger still reconciles (plan decision D1).
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         try
         {
@@ -30,6 +30,7 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         finally
         {
             Factory.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
     public void Dispose() { Factory.Dispose(); GC.SuppressFinalize(this); }

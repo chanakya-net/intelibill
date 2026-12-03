@@ -21,8 +21,8 @@ public sealed partial class BillingInvitationTests
             new { operationKey = Guid.NewGuid(), expectedOwnerRevision = 2, recipientKind = "email", recipient = named.Email });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
-        await SetMerchantUserAsync(disabled.Actor, "is_login_enabled = false");
-        await SetMerchantUserAsync(unrelated.Actor, "is_email_verified = false");
+        await SetMerchantUserAsync(host, disabled.Actor, "is_login_enabled = false");
+        await SetMerchantUserAsync(host, unrelated.Actor, "is_email_verified = false");
         await AssertGenericIssueAsync(owner.Client, account, disabled.Email);
         await AssertGenericIssueAsync(owner.Client, account, unrelated.Email);
         await AssertGenericIssueAsync(owner.Client, account, BillingAccountsFixture.UniqueEmail());
@@ -45,7 +45,7 @@ public sealed partial class BillingInvitationTests
         var named = await host.SignInAsync();
         var account = await CreateAccountAsync(owner.Client);
         var phone = $"+1555{Random.Shared.Next(1000000, 9999999)}";
-        await SetMerchantUserAsync(named.Actor, $"""
+        await SetMerchantUserAsync(host, named.Actor, $"""
             email = NULL, is_email_verified = false, phone_number = '{phone}', is_phone_verified = true, phone_verified_at = now()
             """);
         using var issue = await owner.Client.PostAsJsonAsync(Path($"/api/billing/accounts/{account:D}/invitations"),
@@ -53,10 +53,10 @@ public sealed partial class BillingInvitationTests
         Assert.Equal(HttpStatusCode.Accepted, issue.StatusCode);
         var invitation = Assert.Single(await InboxAsync(named.Client)).GetProperty("invitationId").GetGuid();
 
-        await SetMerchantUserAsync(named.Actor, "is_phone_verified = false, phone_verified_at = NULL");
+        await SetMerchantUserAsync(host, named.Actor, "is_phone_verified = false, phone_verified_at = NULL");
         using var denied = await AcceptAsync(named.Client, invitation);
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
-        await SetMerchantUserAsync(named.Actor, "is_phone_verified = true, phone_verified_at = now()");
+        await SetMerchantUserAsync(host, named.Actor, "is_phone_verified = true, phone_verified_at = now()");
         using var accepted = await AcceptAsync(named.Client, invitation);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         using var redelegate = await IssueAsync(named.Client, account, BillingAccountsFixture.UniqueEmail());
@@ -92,8 +92,8 @@ public sealed partial class BillingInvitationTests
             "SELECT count(*) FROM public.billing_invitation_issue_receipts"));
     }
 
-    private Task SetMerchantUserAsync(Guid user, string set) => LicensingPostgreSqlFixture.ExecuteAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"UPDATE users SET {set} WHERE id = '{user:D}'");
+    private static Task SetMerchantUserAsync(InvitationHost host, Guid user, string set) =>
+        LicensingPostgreSqlFixture.ExecuteAsync(host.Fixture.MerchantBootstrap, $"UPDATE users SET {set} WHERE id = '{user:D}'");
 
     private static async Task<Guid> AssertGenericIssueAsync(HttpClient client, Guid account, string email, Guid? key = null)
     {

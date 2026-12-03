@@ -15,15 +15,15 @@ public sealed partial class ShopAffiliationTests
         await using var host = await StartAsync();
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var request = await RequestAsync(payer, account, shop);
         var path = ConsentPath(account, shop, request);
         await DecideAsync(owner, path, "grant");
         if (changeOwnerAuthority)
         {
-            await ChangeOwnerAuthorityAsync(shop);
+            await ChangeOwnerAuthorityAsync(host, shop);
         }
         else
         {
@@ -34,7 +34,7 @@ public sealed partial class ShopAffiliationTests
         Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
         Assert.Equal("Billing.ConsentInvalid", (await denied.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(0L, (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
-            database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+            host.MerchantDb, $"""
             SELECT count(*) FROM public.shop_affiliation_consent_events WHERE request_id = '{request:D}' AND kind = 'Accepted'
             """))!);
     }
@@ -47,14 +47,14 @@ public sealed partial class ShopAffiliationTests
         await using var host = await StartAsync(inner => new LoseFirstAcknowledgement(deliveryStarted, resumeDelivery) { InnerHandler = inner });
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var path = ConsentPath(account, shop, await RequestAsync(payer, account, shop));
         await DecideAsync(owner, path, "grant");
         Assert.Equal("Accepted", await DecideAsync(owner, path, "accept"));
         await deliveryStarted.Task.WaitAsync(TimeSpan.FromSeconds(15));
-        await ChangeOwnerAuthorityAsync(shop);
+        await ChangeOwnerAuthorityAsync(host, shop);
         resumeDelivery.SetResult();
         await WaitForAffiliationAsync(payer, account, "Applied");
 
@@ -66,8 +66,8 @@ public sealed partial class ShopAffiliationTests
         Assert.Equal(2L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_delivery_uses"));
     }
 
-    private Task ChangeOwnerAuthorityAsync(Guid shop) => LicensingPostgreSqlFixture.ExecuteAsync(
-        database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), $"""
+    private static Task ChangeOwnerAuthorityAsync(Hosts host, Guid shop) => LicensingPostgreSqlFixture.ExecuteAsync(
+        host.MerchantDb, $"""
         BEGIN;
         SELECT id FROM public.shops WHERE id = '{shop:D}' FOR UPDATE;
         UPDATE public.shop_memberships SET role = 'Manager', authority_version = authority_version + 1 WHERE shop_id = '{shop:D}';

@@ -84,12 +84,12 @@ public sealed partial class ShopAffiliationTests
         await CompleteDeliveryAsync(owner, path, captured);
     }
 
-    private async Task<(byte[] Body, string ConsentPath)> AcceptAndCaptureAsync(
+    private static async Task<(byte[] Body, string ConsentPath)> AcceptAndCaptureAsync(
         Hosts host, HttpClient owner, CaptureDelivery captured)
     {
         using var payer = host.Merchant.CreateClient();
-        await SignInAsync(host.Merchant, payer);
-        var shop = await SignInAsync(host.Merchant, owner, withShop: true);
+        await SignInAsync(host, payer);
+        var shop = await SignInAsync(host, owner, withShop: true);
         var account = await CreateAccountAsync(payer);
         var request = await RequestAsync(payer, account, shop);
         captured.Watch(request);

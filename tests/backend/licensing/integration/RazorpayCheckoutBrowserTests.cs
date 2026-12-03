@@ -5,7 +5,6 @@ using System.Text.Json;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
@@ -248,7 +247,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
 
 internal sealed class RazorpayCheckoutBrowserFactAttribute : FactAttribute
 {
-    public RazorpayCheckoutBrowserFactAttribute()
+    public RazorpayCheckoutBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("RAZORPAY_CHECKOUT_RUN_BROWSER") != "1")
             Skip = "Set RAZORPAY_CHECKOUT_RUN_BROWSER=1 after building the shipping merchant application.";

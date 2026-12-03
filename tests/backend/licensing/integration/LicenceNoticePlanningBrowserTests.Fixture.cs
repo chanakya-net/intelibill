@@ -7,7 +7,6 @@ using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
 using Npgsql;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
@@ -23,7 +22,7 @@ public sealed partial class LicenceNoticePlanningBrowserTests
         await RefundRequestTests.DrainAsync(paid);
 
         var staff = await SignInAsync(paid.Hosts, ShopRole.Staff, packageA.Shops[0].ShopId);
-        await using (var mdb = MerchantDb(paid.Hosts.Database))
+        await using (var mdb = MerchantDb(paid.Hosts))
         {
             mdb.ShopMemberships.Add(ShopMembership.Create(packageA.Shops[1].ShopId, staff.UserId, ShopRole.Staff, isDefault: false));
             await mdb.SaveChangesAsync(ct);

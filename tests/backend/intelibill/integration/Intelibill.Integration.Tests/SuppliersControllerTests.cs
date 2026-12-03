@@ -11,12 +11,8 @@ public sealed class SuppliersControllerTests(PostgreSqlTestFixture fixture) : IA
 {
     private readonly ApiWebApplicationFactory _factory = new(fixture);
 
-    public async Task InitializeAsync() => await _factory.InitializeAsync();
-    public Task DisposeAsync()
-    {
-        _factory.Dispose();
-        return Task.CompletedTask;
-    }
+    public async ValueTask InitializeAsync() => await _factory.InitializeAsync();
+    public ValueTask DisposeAsync() => _factory.DisposeAsync();
 
     public void Dispose()
     {

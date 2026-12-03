@@ -14,11 +14,16 @@ using static Intelibill.Application.Common.Licensing.LicenceOutcome;
 namespace Intelibill.Integration.Tests;
 
 [Collection("Integration Tests")]
-public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTestFixture fixture)
+public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
     private static readonly DateTimeOffset VerifiedAt = new(2026, 11, 18, 12, 0, 0, TimeSpan.Zero);
     private readonly TestClock _clock = new(VerifiedAt.AddMinutes(1));
+    private MerchantDatabaseLease? _database;
     private static CancellationToken Ct => CancellationToken.None;
+
+    public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
+
+    public ValueTask DisposeAsync() => _database?.DisposeAsync() ?? ValueTask.CompletedTask;
 
     [Theory]
     [InlineData(true)]
@@ -104,7 +109,8 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         return binding;
     }
 
-    private string MigratorConnection => fixture.MigratorConnectionString;
+    private string MigratorConnection =>
+        (_database ?? throw new InvalidOperationException("Database lease not initialized.")).MigratorConnectionString;
 
     private ApplicationDbContext CreateDb(bool owner = false) =>
         Open(owner ? MigratorConnection : RestrictedRuntimeRole.ConnectionStringFor(MigratorConnection));

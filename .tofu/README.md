@@ -98,6 +98,7 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
    Each API identity has crypto access at its own named keys. `peer_api_environment`
    renders the runtime variables from the Container Apps DNS suffix and the Key
    Vault key versions and public PEMs. Private key material stays in Key Vault.
+   The Merchant API also receives the JWT public PEM as `Jwt__ValidationPublicKeys__<version>`.
    Verify HTTPS and signing access. See
    [entitlement delivery](../docs/licensing-entitlement-delivery.md) for the
    signed-message checks once the real images run.
@@ -168,7 +169,8 @@ images. See the
 ### Dev operations
 
 Dev web and API start on demand and scale to zero after a 60-minute idle
-cooldown. Use Azure Monitor resource metrics and the Container Apps live log
+cooldown. The Licensing API keeps one replica so its deadline timers run
+without inbound traffic. Use Azure Monitor resource metrics and the Container Apps live log
 stream for Dev troubleshooting.
 
 - **Dev PostgreSQL** starts daily at 10:00 AM IST and stops daily at 1:30 AM IST
@@ -185,23 +187,23 @@ stream for Dev troubleshooting.
 
 ### Publish and deploy the applications
 
-**Application Release** has three manual actions, run from `main`:
+Two workflows release the applications, both run from `main`:
 
-| Action | What it does |
-|---|---|
-| `build-images` | Builds, scans and publishes images and records their digests. Deploys nothing. |
-| `apply-dev-infrastructure` | Plans Dev infrastructure and applies it after `dev-infra` approval. Changes no app image. |
-| `deploy-dev-apps` | Deploys the ticked apps from one `build-images` run to Dev after `dev` approval. |
+| Workflow | Run | What it does |
+|---|---|---|
+| **Build** (`build.yml`) | pull requests, `main` pushes, or by hand | Builds, tests and scans images. On `main` it publishes them and records their digests. Deploys nothing. |
+| **Infra and App Deployment** (`deploy-dev.yml`), `apply-dev-infrastructure` | by hand | Plans Dev infrastructure and applies it after `dev-infra` approval. Changes no app image. |
+| **Infra and App Deployment** (`deploy-dev.yml`), `deploy-dev-apps` | by hand | Deploys the ticked apps from one Build run to Dev after `dev` approval. |
 
-1. Merge the release changes to `main` and enable **Application Release** if
-   it was paused for the cutover. Run the `build-images` action for the first
-   release. It publishes and scans the Merchant and Licensing API, web and
+1. Merge the release changes to `main` and enable both workflows if they were
+   paused for the cutover. Run **Build** by hand for the first release. It
+   publishes and scans the Merchant and Licensing API, web and
    migration images and the HSN finder image (part of the merchant stack) for
    Azure's `linux/amd64` workloads, then records the digests and the run ID.
    Routine `main` pushes publish each affected stack. Pull requests validate
    images locally on the runner.
-2. If the release needs infrastructure changes, run the
-   `apply-dev-infrastructure` action first. With
+2. If the release needs infrastructure changes, run **Infra and App
+   Deployment** with the `apply-dev-infrastructure` action first. With
    `RELEASE_DEPLOYMENTS_ENABLED=true`, it previews Dev infrastructure and
    requests `dev-infra` approval when changes are present. The plan and apply
    jobs check live container images, SMTP references, the Merchant outbox key
@@ -209,10 +211,12 @@ stream for Dev troubleshooting.
    reviewed plan digest and checks the firewall inventory. The plan reads
    deployed images directly from Azure. Start a fresh infrastructure review
    if an app's latest revision is still becoming ready or its image changes
-   before apply.
+   before apply. The run's **Summary** lists each changed resource; the full
+   plan diff is the **Infrastructure Plan** comment on the pull request.
 3. Make the selected GHCR packages public and set `GHCR_PUBLIC=true`. Use a
-   successful `build-images` run for the current `main` commit. Run the
-   `deploy-dev-apps` action with that run as `images_run_id` and tick the apps
+   successful **Build** run for the current `main` commit (a push or a manual
+   run). Run **Infra and App Deployment** with the `deploy-dev-apps` action,
+   that run as `images_run_id`, and tick the apps
    to deploy: Merchant API, Merchant web app, HSN finder, Licensing API and
    Provider Console. Ticking an API also runs its database migrations first.
    The run is refused when nothing is ticked or the build lacks a ticked app (a

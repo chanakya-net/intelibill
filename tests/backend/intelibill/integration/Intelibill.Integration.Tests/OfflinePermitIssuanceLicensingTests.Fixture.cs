@@ -25,7 +25,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -44,7 +43,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
     private readonly PermitKey _keyA = new("offline-permit-issuance-key-a", RSA.Create(2048));
     private readonly PermitKey _keyB = new("offline-permit-issuance-key-b", RSA.Create(2048));
-    private string Migrator => fixture.MigratorConnectionString;
+    private Func<string>? _migratorConnection;
+    private MerchantDatabaseLease? _database;
+    private string Migrator =>
+        _database?.MigratorConnectionString
+        ?? (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
     public void Dispose()
@@ -56,16 +59,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
     private static DateTimeOffset At(string instant) => DateTimeOffset.Parse(instant, System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Runtime identity everywhere: issuance outside a request still meets row-level security.</summary>
-    private ApiWebApplicationFactory CreateHost(PermitKey? key = null, Action<IServiceCollection>? configure = null) =>
-        new(fixture, services =>
+    private ApiWebApplicationFactory CreateHost(
+        PermitKey? key = null,
+        Action<IServiceCollection>? configure = null,
+        string? databaseName = null)
+    {
+        var host = new ApiWebApplicationFactory(fixture, services =>
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(_clock);
-            foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-                (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-                 x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-                 x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-                services.Remove(worker);
 
             var request = services.Last(x => x.ServiceType == typeof(ICurrentSessionContext));
             services.RemoveAll<ICurrentSessionContext>();
@@ -74,7 +76,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
                     ?? ActivatorUtilities.CreateInstance(provider, request.ImplementationType!))));
             services.AddSingleton<IOptionsMonitor<MerchantBillingDelegationOptions>>(new PermitKeyOptions(key ?? _keyA));
             configure?.Invoke(services);
-        }, runtimeIdentityOutsideRequests: true);
+        }, runtimeIdentityOutsideRequests: true, databaseName: databaseName);
+        if (databaseName is null)
+            _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

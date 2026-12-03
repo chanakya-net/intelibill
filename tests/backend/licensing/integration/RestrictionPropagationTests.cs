@@ -27,7 +27,7 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         var second = await CreateTradingShopAsync(fixture.Hosts);
         var unrelated = await CreateTradingShopAsync(fixture.Hosts);
         if (scope == "Account")
-            await GrantFixtureMembershipAsync(first, unrelated);
+            await GrantFixtureMembershipAsync(fixture.Hosts, first, unrelated);
         var account = await LinkAsync(fixture, first, second);
         await LinkAsync(fixture, unrelated);
         await fixture.DrainAsync(source: true);
@@ -147,9 +147,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         return id;
     }
 
-    private async Task GrantFixtureMembershipAsync(Merchant target, Merchant other)
+    private static async Task GrantFixtureMembershipAsync(Hosts hosts, Merchant target, Merchant other)
     {
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(hosts);
         Assert.False(db.Database.HasPendingModelChanges());
         db.ShopMemberships.Add(ShopMembership.Create(target.ShopId, other.UserId, ShopRole.Staff, false));
         await db.SaveChangesAsync();

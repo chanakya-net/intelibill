@@ -19,7 +19,7 @@ public sealed partial class RestrictionPropagationTests
         var account = await LinkAsync(fixture, shop);
         await fixture.DrainAsync(source: true);
         await EnrollAsync(fixture, shop);
-        await using var db = MerchantDb(database);
+        await using var db = MerchantDb(fixture.Hosts);
         var (batchId, root) = await QuarantineReturnAsync(fixture, shop);
         var before = await db.InventoryBatches.AsNoTracking().SingleAsync(row => row.Id == batchId);
         using var releaseBefore = await PostDispositionAsync(shop, before, root, "Release");
@@ -46,7 +46,7 @@ public sealed partial class RestrictionPropagationTests
     private static async Task<(Guid BatchId, Guid RootId)> QuarantineReturnAsync(EntitlementDeliveryFixture fixture, Merchant shop)
     {
         await AccessStatusTests.PostStockAsync(shop.Client, "Fixture lot without expiry");
-        await using var db = MerchantDb(fixture.Hosts.Database);
+        await using var db = MerchantDb(fixture.Hosts);
         var batch = await db.InventoryBatches.AsNoTracking().Include(row => row.Item).SingleAsync(row => row.ShopId == shop.ShopId);
         var saleId = await SellFixtureGoodsAsync(shop, batch);
         using var policy = await shop.Client.PutAsJsonAsync("/api/expiry-policies", new

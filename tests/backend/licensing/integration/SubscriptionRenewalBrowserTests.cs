@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
@@ -115,7 +114,10 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
 
 internal sealed class SubscriptionRenewalBrowserFactAttribute : FactAttribute
 {
-    public SubscriptionRenewalBrowserFactAttribute()
+    public SubscriptionRenewalBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SUBSCRIPTION_RENEWAL_RUN_BROWSER") != "1")
             Skip = "Set SUBSCRIPTION_RENEWAL_RUN_BROWSER=1 after building the shipping merchant application.";

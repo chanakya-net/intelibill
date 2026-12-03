@@ -46,7 +46,7 @@ public sealed partial class CoverageTransferApprovalTests
                 WHERE shop_id='{s.North.ShopId}' AND user_id='{s.North.UserId}'
                 """);
         if (mutation == "members")
-            await CoverageExceptionTests.AddActiveMembersAsync(database, s.North.ShopId, 12);
+            await CoverageExceptionTests.AddActiveMembersAsync(s.F.Hosts.MerchantDb, s.North.ShopId, 12);
         await AdvanceAsync(s, s.Permit.ValidUntil);
         await AssertStateAsync(manager, AdminPath(s, id), operation, "NeedsReview");
         Assert.Equal(s.Source.Account, await BindingAsync(s));

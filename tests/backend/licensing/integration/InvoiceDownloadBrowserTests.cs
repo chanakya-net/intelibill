@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SimulatorPurchaseFixture;
 
@@ -139,7 +138,10 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
 
 internal sealed class InvoiceDownloadBrowserFactAttribute : FactAttribute
 {
-    public InvoiceDownloadBrowserFactAttribute()
+    public InvoiceDownloadBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("INVOICE_DOWNLOAD_RUN_BROWSER") != "1")
             Skip = "Set INVOICE_DOWNLOAD_RUN_BROWSER=1 after building the current merchant web app.";

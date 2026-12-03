@@ -30,30 +30,51 @@ describe('InventoryBatchDefaultsService', () => {
 
   it('delegates HSN lookup to the inventory service', async () => {
     inventoryService.lookupHsn.mockReturnValueOnce(of({
-      hsnCodes: ['0401'],
-      taxScenarios: [{ condition: 'default', taxPercentage: '18%' }],
+      suggestions: [{ hsnCode: '0401', gstRate: 18 }],
     }));
     const service = TestBed.inject(InventoryBatchDefaultsService);
 
     const result = await service.lookupHsn('Milk');
 
     expect(inventoryService.lookupHsn).toHaveBeenCalledWith('Milk');
-    expect(result.hsnCodes).toEqual(['0401']);
+    expect(result.suggestions).toEqual([{ hsnCode: '0401', gstRate: 18 }]);
   });
 
-  it('returns an automatic tax rate only when one HSN tax scenario is available', () => {
+  it('returns an automatic tax rate only when every suggestion carries the same rate', () => {
     const service = TestBed.inject(InventoryBatchDefaultsService);
 
     expect(service.getAutoTaxRatePercent({
-      hsnCodes: ['0401'],
-      taxScenarios: [{ condition: 'default', taxPercentage: '18%' }],
+      suggestions: [{ hsnCode: '0401', gstRate: 18 }],
     })).toBe(18);
     expect(service.getAutoTaxRatePercent({
-      hsnCodes: ['0401'],
-      taxScenarios: [
-        { condition: 'condition a', taxPercentage: '5%' },
-        { condition: 'condition b', taxPercentage: '12%' },
+      suggestions: [
+        { hsnCode: '85171300', gstRate: 18 },
+        { hsnCode: '85171400', gstRate: 18 },
+      ],
+    })).toBe(18);
+    expect(service.getAutoTaxRatePercent({
+      suggestions: [
+        { hsnCode: '10063020', gstRate: 5 },
+        { hsnCode: '10063020', gstRate: 0 },
       ],
     })).toBeNull();
+    expect(service.getAutoTaxRatePercent({ suggestions: [] })).toBeNull();
+  });
+
+  it('lists distinct HSN codes and distinct rates of a lookup in order', () => {
+    const service = TestBed.inject(InventoryBatchDefaultsService);
+    const result = {
+      suggestions: [
+        { hsnCode: '10063020', gstRate: 5 },
+        { hsnCode: '10063020', gstRate: 0 },
+        { hsnCode: '10063090', gstRate: 5 },
+        { hsnCode: '7108', gstRate: 0.25 },
+      ],
+    };
+
+    expect(service.hsnCodeOptions(result)).toEqual(['10063020', '10063090', '7108']);
+    expect(service.taxRateOptions(result)).toEqual(['5%', '0%', '0.25%']);
+    expect(service.hsnCodeOptions(null)).toEqual([]);
+    expect(service.taxRateOptions(null)).toEqual([]);
   });
 });

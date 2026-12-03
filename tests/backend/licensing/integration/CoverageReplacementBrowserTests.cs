@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -126,7 +125,10 @@ public sealed class CoverageReplacementBrowserTests(LicensingPostgreSqlFixture d
 
 internal sealed class ReplacementBrowserFactAttribute : FactAttribute
 {
-    public ReplacementBrowserFactAttribute()
+    public ReplacementBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("COVERAGE_REPLACEMENT_RUN_BROWSER") != "1")
             Skip = "Set COVERAGE_REPLACEMENT_RUN_BROWSER=1 after building the shipping merchant app.";

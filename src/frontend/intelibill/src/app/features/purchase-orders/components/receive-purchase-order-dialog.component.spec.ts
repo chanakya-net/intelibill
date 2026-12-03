@@ -81,8 +81,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     }),
     lookupHsn: vi.fn(() =>
       Promise.resolve({
-        hsnCodes: ['0401'],
-        taxScenarios: [{ condition: 'default', taxPercentage: '18%' }],
+        suggestions: [{ hsnCode: '0401', gstRate: 18 }],
       }),
     ),
     getAutoTaxRatePercent: vi.fn(() => 18),
@@ -748,10 +747,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
 
   it('ignores late tax defaults after manual edits or row removal', async () => {
     const c = fixture.componentInstance;
-    let finish!: (value: {
-      hsnCodes: string[];
-      taxScenarios: { condition: string; taxPercentage: string }[];
-    }) => void;
+    let finish!: (value: { suggestions: { hsnCode: string; gstRate: number }[] }) => void;
     batchDefaults.lookupHsn.mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve;
@@ -760,7 +756,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     c['lookupTaxForLine'](0);
     c['lines'].at(0).controls.taxRatePercent.setValue(7);
     c['lines'].at(0).controls.taxRatePercent.markAsDirty();
-    finish({ hsnCodes: ['0401'], taxScenarios: [{ condition: 'default', taxPercentage: '18%' }] });
+    finish({ suggestions: [{ hsnCode: '0401', gstRate: 18 }] });
     await fixture.whenStable();
     expect(c['lines'].at(0).controls.taxRatePercent.value).toBe(7);
     c['addLine']();
@@ -772,7 +768,7 @@ describe('ReceivePurchaseOrderDialogComponent', () => {
     c['lookupTaxForLine'](0);
     c['removeLine'](0);
     c['lines'].at(0).controls.taxRatePercent.setValue(9);
-    finish({ hsnCodes: ['0401'], taxScenarios: [{ condition: 'default', taxPercentage: '18%' }] });
+    finish({ suggestions: [{ hsnCode: '0401', gstRate: 18 }] });
     await fixture.whenStable();
     expect(c['lines'].at(0).controls.taxRatePercent.value).toBe(9);
   });

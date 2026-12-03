@@ -115,7 +115,8 @@ public sealed partial class BillingDelegationTests
     [Fact]
     public async Task ReplaySchema_MatchesModelAndKeepsRuntimeIsolated()
     {
-        using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await using var fixture = await BillingDelegationFixture.CreateAsync(database);
+        await database.PrepareMerchantAsync(fixture.Slot!);
         await using var db = fixture.OpenMigrationContext();
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
@@ -127,7 +128,7 @@ public sealed partial class BillingDelegationTests
             "SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user"));
 
         var wrongDatabase = fixture.Runtime;
-        wrongDatabase.Database = database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase).Database;
+        wrongDatabase.Database = fixture.MerchantBootstrap.Database;
         await using var forbidden = new NpgsqlConnection(wrongDatabase.ConnectionString);
         var error = await Assert.ThrowsAsync<PostgresException>(async () => await forbidden.OpenAsync());
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);

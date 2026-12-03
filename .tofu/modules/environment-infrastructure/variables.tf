@@ -51,9 +51,10 @@ variable "migrator_identity" {
 variable "key_vault" {
   description = "Existing environment Key Vault contract"
   type = object({
-    id                 = string
-    vault_uri          = string
-    jwt_signing_key_id = string
+    id                         = string
+    vault_uri                  = string
+    jwt_signing_key_id         = string
+    jwt_validation_public_keys = optional(map(string), {})
   })
 }
 

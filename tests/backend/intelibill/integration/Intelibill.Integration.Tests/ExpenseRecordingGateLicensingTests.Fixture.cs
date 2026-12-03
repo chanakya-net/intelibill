@@ -14,7 +14,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -23,19 +22,22 @@ public sealed partial class ExpenseRecordingGateLicensingTests(PostgreSqlTestFix
 {
     private readonly ITestOutputHelper _output = output;
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
-    private string Migrator => fixture.MigratorConnectionString;
+    private Func<string>? _migratorConnection;
+    private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost() => new(fixture, services =>
+    // A test whose request is meant to give up on a held lock asks for production's lock budgets, so it
+    // waits seconds instead of the raised budget that tests queueing several requests need.
+    private ApiWebApplicationFactory CreateHost(bool productionLockBudgets = false)
     {
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(_clock);
-        foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-            (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-             x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-             x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-            services.Remove(worker);
-    }, runtimeIdentityOutsideRequests: true);
+        var host = new ApiWebApplicationFactory(
+            fixture,
+            runtimeIdentityOutsideRequests: true,
+            productionLockBudgets: productionLockBudgets,
+            clock: _clock);
+        _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

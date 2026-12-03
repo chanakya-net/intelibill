@@ -16,7 +16,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Xunit.Abstractions;
 
 namespace Intelibill.Integration.Tests;
 
@@ -26,21 +25,22 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
     private readonly ITestOutputHelper _output = output;
     private readonly CapturingBilling _billing = new();
     private readonly TestClock _clock = new(EntitlementSnapshotsV1.Instant(TimeProvider.System));
-    private string Migrator => fixture.MigratorConnectionString;
+    private Func<string>? _migratorConnection;
+    private string Migrator => (_migratorConnection ?? throw new InvalidOperationException("Host not created."))();
     private static CancellationToken Ct => CancellationToken.None;
 
-    private ApiWebApplicationFactory CreateHost(bool productionLockBudgets = false) => new(fixture, services =>
+    private ApiWebApplicationFactory CreateHost(bool productionLockBudgets = false)
     {
-        services.RemoveAll<IMerchantBillingAccess>();
-        services.AddSingleton<IMerchantBillingAccess>(_billing);
-        services.RemoveAll<TimeProvider>();
-        services.AddSingleton<TimeProvider>(_clock);
-        foreach (var worker in services.Where(x => x.ServiceType == typeof(IHostedService) &&
-            (x.ImplementationType == typeof(LeasedHttpDeliveryWorker) ||
-             x.ImplementationType == typeof(ShopAffiliationDeliveryWorker) ||
-             x.ImplementationType == typeof(TrialActivationDeliveryWorker))).ToList())
-            services.Remove(worker);
-    }, runtimeIdentityOutsideRequests: true, productionLockBudgets: productionLockBudgets);
+        var host = new ApiWebApplicationFactory(fixture, services =>
+        {
+            services.RemoveAll<IMerchantBillingAccess>();
+            services.AddSingleton<IMerchantBillingAccess>(_billing);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(_clock);
+        }, runtimeIdentityOutsideRequests: true, productionLockBudgets: productionLockBudgets);
+        _migratorConnection = () => host.MigratorConnectionString;
+        return host;
+    }
 
     private static HttpClient CreateClient(ApiWebApplicationFactory host) =>
         host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });

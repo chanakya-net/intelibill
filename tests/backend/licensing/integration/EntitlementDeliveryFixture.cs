@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Intelibill.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Intelibill.Shared.Web.Delivery;
@@ -24,7 +25,7 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
     internal HttpClient MerchantApi { get; } = merchant;
     internal HttpClient LicensingApi { get; } = licensing;
     internal TimeProvider AuthClock => Hosts.Fixture.Clock;
-    internal NpgsqlConnectionStringBuilder MerchantDb => Hosts.Database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase);
+    internal NpgsqlConnectionStringBuilder MerchantDb => Hosts.MerchantDb;
 
     internal static async Task<EntitlementDeliveryFixture> StartAsync(LicensingPostgreSqlFixture db, bool browser = false,
         IReadOnlyDictionary<string, string?>? licensingExtras = null, Action<IServiceCollection>? licensingServices = null,
@@ -64,12 +65,13 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
             RazorpayHandler: razorpayHandler);
         var trial = await ShopTrialFixture.StartAsync(db, publish: prepareProvider ?? !browser, browser: browser,
             transport: observeDelegation ? _ => transport.Bridge(licensing: false) : null, setup: setup);
+        transport.LeaseClock.Now = BillingAccountsFixture.WholeSecondNow().AddMinutes(1);
         var licensing = trial.Hosts.Licensing.CreateClient();
         var merchant = trial.Hosts.Merchant.CreateClient();
         transport.Connect(trial.Hosts, merchant.BaseAddress!, licensing.BaseAddress!, browser);
-        // A class fixture shares the merchant database between isolated licensing hosts.
+        // A slot shares its merchant database across isolated licensing hosts.
         // Leave prior evidence in place and retire only the previous test's outstanding jobs.
-        await LicensingPostgreSqlFixture.ExecuteAsync(db.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+        await LicensingPostgreSqlFixture.ExecuteAsync(trial.Hosts.MerchantDb, """
             UPDATE public.entitlement_outbox SET status = 'DeadLetter', lease_token = NULL, lease_expires_at = NULL
             WHERE status IN ('Pending', 'Leased', 'AwaitingAcknowledgement')
             """);
@@ -109,6 +111,11 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
         var path = $"/api/billing/accounts/{account:D}/affiliations/{owner.ShopId:D}/{request:D}/consent";
         Assert.Equal("Granted", await ShopAffiliationTests.DecideAsync(owner.Client, path, "grant"));
         Assert.Equal("Accepted", await ShopAffiliationTests.DecideAsync(owner.Client, path, "accept"));
+        if (owner.Services is not null)
+        {
+            await using var scope = owner.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ShopAffiliationDelivery>().DrainAsync(CancellationToken.None);
+        }
         await ShopAffiliationTests.WaitForConsentAsync(owner.Client, path, "Applied");
         return request;
     }

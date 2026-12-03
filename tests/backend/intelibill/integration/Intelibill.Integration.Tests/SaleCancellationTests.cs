@@ -28,14 +28,16 @@ public sealed partial class SaleCancellationTests(PostgreSqlTestFixture fixture)
         services.RemoveAll<IBusinessClock>();
         services.AddSingleton<SettableClock>();
         services.AddSingleton<IBusinessClock>(sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
-    });
+    },
+        // The one test whose request is meant to give up on a held lock waits production's budget, not the raised one.
+        productionLockBudgets: RunningTest.Is(nameof(BatchLockTimeout_IsRetryableAndRollsBackAllEffects)));
     private sealed class SettableClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow() => Now;
     }
-    public Task InitializeAsync() => factory.InitializeAsync();
-    public Task DisposeAsync() { Dispose(); return Task.CompletedTask; }
+    public ValueTask InitializeAsync() => factory.InitializeAsync();
+    public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { factory.Dispose(); GC.SuppressFinalize(this); }
 
     private sealed record Seed(HttpClient Client, Guid ShopId, Guid ActorId, Sale Sale, Guid BatchId, Guid CustomerId);

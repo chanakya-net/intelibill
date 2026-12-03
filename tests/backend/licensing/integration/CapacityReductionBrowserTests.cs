@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Intelibill.Domain.Enums;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 using static Intelibill.Licensing.Integration.Tests.CapacityIncreaseQuoteTests;
@@ -183,7 +182,10 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class CapacityReductionBrowserTheoryAttribute : TheoryAttribute
 {
-    public CapacityReductionBrowserTheoryAttribute()
+    public CapacityReductionBrowserTheoryAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("CAPACITY_REDUCTION_RUN_BROWSER") != "1")
             Skip = "Set CAPACITY_REDUCTION_RUN_BROWSER=1 after building the shipping merchant application.";

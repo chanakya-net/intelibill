@@ -20,7 +20,7 @@ public sealed partial class ComplimentaryGrantTests
         var owner = await AccessStatusFixture.CreateTradingShopAsync(hosts);
         var staff = await AccessStatusFixture.SignInAsync(hosts, ShopRole.Staff, owner.ShopId);
         await AccessStatusFixture.AffiliateAsync(hosts, account, payer.UserId, owner.ShopId, owner.UserId, null, Now.AddDays(-3), null);
-        var memberships = await MembershipsAsync();
+        var memberships = await MembershipsAsync(hosts);
         await GrantAsync(manager, account, Draft([owner.ShopId], memberAllowance: 6, reason: "Merchant-side courtesy"));
 
         // Staff: operational facts only, exact end, no account, money, grace or internal reason.
@@ -61,11 +61,11 @@ public sealed partial class ComplimentaryGrantTests
             policy = new { mode = "Block", expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
         }))
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Equal(memberships, await MembershipsAsync());
+        Assert.Equal(memberships, await MembershipsAsync(hosts));
     }
 
-    private async Task<string> MembershipsAsync() =>
-        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase), """
+    private static async Task<string> MembershipsAsync(AccessStatusFixture.Hosts hosts) =>
+        (string)(await LicensingPostgreSqlFixture.ReadScalarAsync(hosts.MerchantDb, """
             SELECT jsonb_agg(jsonb_build_array(id, shop_id, user_id, role, status, authority_version) ORDER BY id)::text
             FROM shop_memberships
             """))!;

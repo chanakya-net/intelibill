@@ -5,7 +5,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Intelibill.Domain.Enums;
 using Intelibill.Shared.Contracts.V1;
-using Xunit.Abstractions;
 using static Intelibill.Licensing.Integration.Tests.BillingBrowserHarness;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -134,7 +133,10 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
 
 internal sealed class SimulatorPurchaseBrowserFactAttribute : FactAttribute
 {
-    public SimulatorPurchaseBrowserFactAttribute()
+    public SimulatorPurchaseBrowserFactAttribute(
+        [System.Runtime.CompilerServices.CallerFilePath] string? sourceFilePath = null,
+        [System.Runtime.CompilerServices.CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("SIMULATOR_PURCHASE_RUN_BROWSER") != "1")
             Skip = "Set SIMULATOR_PURCHASE_RUN_BROWSER=1 after building the shipping merchant application.";

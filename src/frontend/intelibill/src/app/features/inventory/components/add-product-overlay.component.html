@@ -119,23 +119,18 @@
 
         <div class="ib-field">
           <label for="add-product-hsn">{{ 'hsn.hsnCode' | transloco }}</label>
-          <input id="add-product-hsn" type="text" class="ib-input" formControlName="hsnCode" />
-          @if (suggestedHsnCodes().length > 0) {
-            <div class="suggestion-list" [attr.aria-label]="'hsn.hsnSuggestions' | transloco">
-              @for (hsnCode of suggestedHsnCodes(); track hsnCode) {
-                <button
-                  type="button"
-                  ibButton
-                  variant="outline"
-                  size="sm"
-                  class="suggestion-chip"
-                  (click)="selectSuggestedHsnCode(hsnCode)"
-                >
-                  {{ hsnCode }}
-                </button>
-              }
-            </div>
-          }
+          <input
+            #hsnInput
+            id="add-product-hsn"
+            type="text"
+            class="ib-input"
+            formControlName="hsnCode"
+          />
+          <app-hsn-suggestion-popup
+            [anchor]="hsnInput"
+            [suggestions]="hsnLookup.choices()"
+            (selected)="onHsnSuggestionPicked($event)"
+          />
         </div>
 
         <div class="ib-field">
@@ -149,22 +144,6 @@
             step="0.01"
             formControlName="defaultTaxRatePercent"
           />
-          @if (suggestedTaxSlabs().length > 0) {
-            <div class="suggestion-list" [attr.aria-label]="'hsn.taxSuggestions' | transloco">
-              @for (taxPercentage of suggestedTaxSlabs(); track taxPercentage) {
-                <button
-                  type="button"
-                  ibButton
-                  variant="outline"
-                  size="sm"
-                  class="suggestion-chip"
-                  (click)="selectSuggestedTaxSlab(taxPercentage)"
-                >
-                  {{ taxPercentage }}
-                </button>
-              }
-            </div>
-          }
         </div>
       </div>
     </section>

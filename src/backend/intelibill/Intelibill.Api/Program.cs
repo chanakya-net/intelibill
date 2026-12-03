@@ -106,10 +106,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
         if (jwt.SigningMode == JwtSigningMode.KeyVault)
         {
-            // Resolved per token rather than pinned, so a key version created by
-            // Key Vault's rotation policy is picked up without a redeploy and
-            // tokens signed by the previous version keep validating until they
-            // expire.
+            // The resolver tracks enabled vault versions so tokens can span signing-key rotations.
             bearerOptions.TokenValidationParameters.IssuerSigningKeyResolver =
                 services.GetRequiredService<KeyVaultJwtValidationKeyProvider>().Resolve;
         }

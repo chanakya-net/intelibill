@@ -16,7 +16,7 @@ public sealed partial class ShopSetupTests(PostgreSqlTestFixture fixture) : IAsy
     private readonly ReadQueryProbe _reads = new();
     private ApiWebApplicationFactory _factory = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _factory = new(fixture, services => services.AddSingleton<IInterceptor>(provider =>
         {
@@ -27,7 +27,7 @@ public sealed partial class ShopSetupTests(PostgreSqlTestFixture fixture) : IAsy
         await _factory.InitializeAsync();
     }
 
-    public async Task DisposeAsync() => await _factory.DisposeAsync();
+    public async ValueTask DisposeAsync() => await _factory.DisposeAsync();
 
     public void Dispose() => _factory.Dispose();
 

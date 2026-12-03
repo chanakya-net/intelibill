@@ -278,7 +278,7 @@ B2s (2 vCore, 4 GiB) allows 429 connections, giving roughly 3.4× headroom over 
 **Options rejected.**
 
 - *Stay on B1ms, cap pools at 8 and max-replicas at 3.* Saves $12/month and permanently caps production throughput at ~24 database connections. Growing past it requires a server resize — the operation you least want to discover you need under load.
-- *PgBouncer.* Azure's built-in connection pooling would multiplex many client connections onto few server ones. Availability on Burstable tiers has varied; verify before relying on it. Adds a component to reason about for a problem $12/month solves outright.
+- *PgBouncer.* Azure's built-in connection pooling would multiplex many client connections onto few server ones. Availability on Burstable tiers has varied; verify before relying on it. Adds a component to reason about for a problem $12/month solves outright. Since 2026-12 the Merchant API's tenant context is transaction-scoped and tested behind PgBouncer in transaction mode, so a pooler would no longer break tenant isolation. The Licensing billing change hints still need a direct session connection, because `LISTEN` does not work through a transaction-mode pooler.
 
 **Costs.** $12/month more than B1ms, and it reduces decision §8's saving to roughly $4 — which is why §8 is flagged.
 

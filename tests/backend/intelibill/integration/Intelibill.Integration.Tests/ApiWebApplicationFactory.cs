@@ -1,11 +1,14 @@
+using System.Globalization;
 using System.Net;
-using JasperFx;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Tests.Integration;
+using JasperFx;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -13,55 +16,146 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
-using Intelibill.Tests.Integration;
 
 namespace Intelibill.Integration.Tests;
 
-public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = null, Action<IServiceCollection>? configureTestServices = null, bool enableIdentityMail = true, bool enablePhoneAuth = true, int? maxPoolSize = null, bool runtimeIdentityOutsideRequests = false, bool productionLockBudgets = false) : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class ApiWebApplicationFactory(
+    PostgreSqlTestFixture? fixture = null,
+    Action<IServiceCollection>? configureTestServices = null,
+    bool enableIdentityMail = true,
+    bool enablePhoneAuth = true,
+    int? maxPoolSize = null,
+    bool runtimeIdentityOutsideRequests = false,
+    bool productionLockBudgets = false,
+    string? databaseName = null,
+    bool enableRealtimeRevocationWorker = false,
+    Action? onInitialized = null,
+    TimeProvider? clock = null) : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private static readonly HashSet<string> DisabledBackgroundWorkers = new(StringComparer.Ordinal)
+    {
+        "IdentityMailWorker",
+        "IdentitySmsWorker",
+        "PendingInvitationUserCleanupWorker",
+        "LeasedHttpDeliveryWorker",
+        "ShopRegistrationWorker",
+        "TrialActivationDeliveryWorker",
+        "ShopAffiliationDeliveryWorker",
+        "RateLimitBucketCleanupWorker",
+    };
+
     private readonly Lock _clientGate = new();
+    private readonly Action<IServiceCollection>? _configureTestServices = configureTestServices;
+    private readonly bool _usesExternalDatabase = databaseName is not null;
+
+    private PostgreSqlContainer? _localContainer;
+    private MerchantSlotLease? _slotLease;
+    private PooledMerchantHost? _pooledHost;
+    private string? _databaseName = databaseName;
+    private bool _ownsDatabase;
+    private int _cleanupStarted;
+
+    private PostgreSqlContainer DbContainer =>
+        (fixture is null ? _localContainer : SharedPostgres.Container)
+        ?? throw new InvalidOperationException("Container not initialized.");
+
+    // A warm host can take this test's database, clock and outside-request identity, because it
+    // reads all three on every use. Anything fixed when a host is built needs a host of its own.
+    private bool CanUsePooledHost =>
+        fixture is not null
+        && !_usesExternalDatabase
+        && _configureTestServices is null
+        && enableIdentityMail
+        && enablePhoneAuth
+        && maxPoolSize is null
+        && !productionLockBudgets
+        && !enableRealtimeRevocationWorker
+        && RuntimePooler is null;
+
+    /// <summary>
+    /// The database this host targets. Pass this to secondary replica hosts via <c>databaseName</c>
+    /// so they share the same isolated test database without claiming a second execution slot.
+    /// </summary>
+    public string DatabaseName =>
+        fixture is null
+            ? "integration"
+            : _databaseName ?? throw new InvalidOperationException(
+                "ApiWebApplicationFactory must be initialized (or constructed with databaseName) before use.");
+
+    /// <summary>
+    /// Owner identity: applies migrations and backs the DbContext a test resolves
+    /// outside a request, so assertions about rows the policies hide are possible.
+    /// </summary>
+    public string MigratorConnectionString =>
+        fixture is null
+            ? DbContainer.GetConnectionString()
+            : SharedPostgres.ConnectionStringFor(DatabaseName);
+
+    /// <summary>
+    /// What every API request authenticates as: DML only, no ownership, no
+    /// BYPASSRLS — the same shape as the deployed runtime identity.
+    /// </summary>
+    public string RuntimeConnectionString
+    {
+        get
+        {
+            var direct = RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
+            if (RuntimePooler is not { } pooler)
+                return direct;
+
+            // Behind a pooler a client connection is not one server session, so there is nothing to reset on close.
+            return new Npgsql.NpgsqlConnectionStringBuilder(direct)
+            {
+                Host = pooler.Host,
+                Port = pooler.Port,
+                NoResetOnClose = true,
+            }.ConnectionString;
+        }
+    }
+
+    /// <summary>
+    /// When set, API requests reach PostgreSQL through this connection pooler instead of directly. The owner
+    /// identity a test inspects rows with stays on the direct connection.
+    /// </summary>
+    public (string Host, int Port)? RuntimePooler { get; init; }
+
+    public override IServiceProvider Services =>
+        _pooledHost is not null ? _pooledHost.Services : base.Services;
+
+    public new TestServer Server =>
+        _pooledHost is not null ? _pooledHost.Server : base.Server;
+
+    public new HttpClient CreateClient() => CreateClient(ClientOptions);
 
     public new HttpClient CreateClient(WebApplicationFactoryClientOptions options)
     {
         // The base class keeps its clients in a plain list. Tests that open several
         // clients at once would corrupt it and fail later, on dispose.
         HttpClient client;
-        lock (_clientGate)
+        if (_pooledHost is not null)
         {
-            client = base.CreateClient(options);
+            client = _pooledHost.CreatePooledClient(options);
+        }
+        else
+        {
+            lock (_clientGate)
+            {
+                client = base.CreateClient(options);
+            }
         }
 
         IdentityTestMailbox.Factories.Add(client, this);
         return client;
     }
-    private readonly Action<IServiceCollection>? _configureTestServices = configureTestServices;
 
-    private PostgreSqlContainer? _localContainer;
-    private PostgreSqlContainer DbContainer => (fixture is null ? _localContainer : SharedPostgres.Container) ?? throw new InvalidOperationException("Container not initialized");
-
-    /// <summary>
-    /// Owner identity: applies migrations and backs the DbContext a test resolves
-    /// outside a request, so assertions about rows the policies hide are possible.
-    /// </summary>
-    public string MigratorConnectionString => fixture?.MigratorConnectionString ?? DbContainer.GetConnectionString();
-
-    /// <summary>
-    /// What every API request authenticates as: DML only, no ownership, no
-    /// BYPASSRLS — the same shape as the deployed runtime identity.
-    /// </summary>
-    public string RuntimeConnectionString =>
-        RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString, maxPoolSize);
-
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         if (fixture is not null)
         {
-            // The class owns one database on the shared server. Every factory starts
-            // from a fresh copy of the migrated template, so nothing a previous test
-            // wrote is visible and no migration is replayed.
-            await fixture.ResetDatabaseAsync();
+            await InitializeSharedAsync();
             return;
         }
 
@@ -86,15 +180,59 @@ public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = nu
         await RestrictedRuntimeRole.GrantAsync(MigratorConnectionString);
     }
 
-    async Task IAsyncLifetime.DisposeAsync()
+    public override async ValueTask DisposeAsync()
     {
-        if (_localContainer != null)
+        if (Interlocked.Exchange(ref _cleanupStarted, 1) != 0)
+            return;
+
+        UnbindPooledHost();
+        await base.DisposeAsync();
+        await ReleaseOwnedResourcesAsync();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && Interlocked.Exchange(ref _cleanupStarted, 1) == 0)
         {
-            await _localContainer.StopAsync();
+            UnbindPooledHost();
+            base.Dispose(disposing);
+            Task.Run(() => ReleaseOwnedResourcesAsync().AsTask()).GetAwaiter().GetResult();
+            return;
         }
+
+        base.Dispose(disposing);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        ConfigureMerchantWebHost(
+            builder,
+            DbContainer,
+            getDatabaseName: () => DatabaseName,
+            getMigratorConnectionString: () => MigratorConnectionString,
+            getRuntimeConnectionString: () => RuntimeConnectionString,
+            enableIdentityMail: enableIdentityMail,
+            enablePhoneAuth: enablePhoneAuth,
+            maxPoolSize: maxPoolSize,
+            runtimeIdentityOutsideRequests: () => runtimeIdentityOutsideRequests,
+            productionLockBudgets: productionLockBudgets,
+            enableRealtimeRevocationWorker: enableRealtimeRevocationWorker,
+            configureTestServices: ConfigureOwnTestServices);
+    }
+
+    internal static void ConfigureMerchantWebHost(
+        IWebHostBuilder builder,
+        PostgreSqlContainer container,
+        Func<string> getDatabaseName,
+        Func<string> getMigratorConnectionString,
+        Func<string> getRuntimeConnectionString,
+        bool enableIdentityMail,
+        bool enablePhoneAuth,
+        int? maxPoolSize,
+        Func<bool> runtimeIdentityOutsideRequests,
+        bool productionLockBudgets,
+        bool enableRealtimeRevocationWorker,
+        Action<IServiceCollection>? configureTestServices)
     {
         builder.UseEnvironment("Development");
         builder.ConfigureLogging(logging =>
@@ -104,107 +242,250 @@ public sealed class ApiWebApplicationFactory(PostgreSqlTestFixture? fixture = nu
 
         builder.ConfigureAppConfiguration((_, configBuilder) =>
         {
-            configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["App:BaseUrl"] = "https://inventory.test",
-                ["Email:Enabled"] = enableIdentityMail.ToString(),
-                ["Email:Host"] = "localhost",
-                ["Email:Port"] = "1025",
-                ["Email:LocalCapture"] = "true",
-                ["Email:FromEmail"] = "tests@intelibill.test",
-                ["Email:FromName"] = "Integration tests",
-                ["Identity:OutboxKey"] = IdentityTestMailbox.Key,
-                ["Identity:PhoneCodeKey"] = IdentityTestPhone.CodeKey,
-                ["PhoneAuth:Enabled"] = enablePhoneAuth.ToString(),
-                ["PhoneAuth:LocalCapture"] = "true",
-                ["ConnectionStrings:DefaultConnection"] = RuntimeConnectionString,
-                ["Database:Host"] = DbContainer.Hostname,
-                ["Database:Port"] = DbContainer.GetMappedPublicPort(5432).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["Database:Database"] = fixture?.DatabaseName ?? "integration",
-                ["Database:Username"] = RestrictedRuntimeRole.Name,
-                ["Database:Password"] = RestrictedRuntimeRole.Password,
-                ["Jwt:Secret"] = "integration-secret-key-must-be-at-least-32-chars!",
-                ["Jwt:Issuer"] = "inventory.ai.integration",
-                ["Jwt:Audience"] = "inventory.ai.integration",
-                ["Jwt:AccessTokenExpiryMinutes"] = "15",
-                ["Jwt:RefreshTokenExpiryDays"] = "7",
-                ["RateLimiting:BucketKey"] = RateLimitTestPeers.BucketKey,
-            });
-            // Tests that measure a lock budget itself keep production's values.
-            if (!productionLockBudgets)
-                configBuilder.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
-
-            if (maxPoolSize is not null)
-            {
-                configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Database:MaxPoolSize"] = maxPoolSize.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                });
-            }
+            ConfigureAppSettings(
+                configBuilder,
+                container,
+                getDatabaseName(),
+                getRuntimeConnectionString(),
+                enableIdentityMail,
+                enablePhoneAuth,
+                maxPoolSize,
+                productionLockBudgets);
         });
 
         builder.ConfigureServices(services =>
         {
-            services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
-            services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
-            services.RemoveAll<ApplicationDbContext>();
+            ConfigureServicesCore(
+                services,
+                getMigratorConnectionString,
+                getRuntimeConnectionString,
+                runtimeIdentityOutsideRequests,
+                enableRealtimeRevocationWorker,
+                configureTestServices);
+        });
+    }
 
-            services.AddDbContext<ApplicationDbContext>((sp, options) =>
+    private async ValueTask InitializeSharedAsync()
+    {
+        await SharedPostgres.StartAsync();
+
+        if (_usesExternalDatabase)
+        {
+            return;
+        }
+
+        if (_ownsDatabase)
+            return;
+
+        _slotLease = await MerchantSlotPool.Shared.AcquireSlotAsync();
+        var leasedName = "it_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            await SharedPostgres.CreateFromTemplateAsync(leasedName);
+            _databaseName = leasedName;
+            _ownsDatabase = true;
+
+            if (CanUsePooledHost && !_slotLease.IsReused)
             {
-                // Requests authenticate as the restricted runtime role, so row-level
-                // security is enforced over the whole API surface exactly as it is in
-                // a deployed environment. A DbContext resolved outside a request — a
-                // test's own inspection scope — stays on the owner identity, because
-                // proving that a foreign shop's row was *not* read or changed needs a
-                // view the policies do not filter. A test that is about the runtime
-                // identity itself, rather than about inspecting rows, asks for it
-                // everywhere with runtimeIdentityOutsideRequests: without that, it
-                // would run against the owner's pool and prove nothing.
-                var httpContextAccessor = sp.GetService<IHttpContextAccessor>();
-                var connectionString = runtimeIdentityOutsideRequests || httpContextAccessor?.HttpContext is not null
-                    ? RuntimeConnectionString
-                    : MigratorConnectionString;
-
-                options.UseNpgsql(connectionString)
-                    .AddInterceptors(sp.GetServices<IInterceptor>())
-                    .UseSnakeCaseNamingConvention()
-                    .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
-            });
-
-            services.RemoveAll<IDistributedCache>();
-            services.AddSingleton<IDistributedCache, NoOpDistributedCache>();
-
-            // What the no-op cache gave every test before the limiter had a store of its own: no
-            // limit at all, so a suite that signs in hundreds of times is not measuring the
-            // limiter. Tests about rate limiting put PostgresRateLimitStore back.
-            services.RemoveAll<IAtomicRateLimitStore>();
-            services.AddSingleton<IAtomicRateLimitStore, UnlimitedRateLimitStore>();
-            services.AddSingleton<IStartupFilter, RateLimitTestPeers.StartupFilter>();
-
-            services.AddHttpClient("OtlpTraceExporter")
-                .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
-            services.AddHttpClient("OtlpMetricExporter")
-                .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
-
-            // Tests inspect encrypted durable mail; never connect to real SMTP.
-            foreach (var descriptor in services.Where(x => x.ImplementationType?.Name is "IdentityMailWorker" or "IdentitySmsWorker" or "PendingInvitationUserCleanupWorker").ToArray())
-                services.Remove(descriptor);
-            services.RemoveAll<Intelibill.Application.Common.Interfaces.IEmailService>();
-            services.AddSingleton<Intelibill.Application.Common.Interfaces.IEmailService, TestEmailService>();
-            if (PregeneratedHandlers.Enabled)
-            {
-                // Same mode as the deployed image: load the handler classes that
-                // `codegen write` compiled into the API instead of compiling them
-                // again with Roslyn in every host this suite starts.
-                services.CritterStackDefaults(options =>
-                {
-                    options.Development.GeneratedCodeMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
-                    options.Development.AssertAllPreGeneratedTypesExist = true;
-                });
+                _pooledHost = _slotLease.Slot.GetOrCreateWarmHost();
+                _pooledHost.Bind(
+                    new MerchantDatabaseBinding(_databaseName, MigratorConnectionString, RuntimeConnectionString),
+                    clock,
+                    runtimeIdentityOutsideRequests);
             }
 
-            _configureTestServices?.Invoke(services);
+            onInitialized?.Invoke();
+        }
+        catch
+        {
+            await ReleaseOwnedResourcesAsync();
+            throw;
+        }
+    }
+
+    private void ConfigureOwnTestServices(IServiceCollection services)
+    {
+        if (clock is not null)
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(clock);
+        }
+
+        _configureTestServices?.Invoke(services);
+    }
+
+    private void UnbindPooledHost()
+    {
+        if (_pooledHost is not null)
+        {
+            var host = _pooledHost;
+            _pooledHost = null;
+            host.ResetAndUnbind();
+        }
+    }
+
+    private async ValueTask ReleaseOwnedResourcesAsync()
+    {
+        try
+        {
+            if (_ownsDatabase && _databaseName is not null)
+            {
+                _ownsDatabase = false;
+                await SharedPostgres.DropAsync(_databaseName, maxPoolSize);
+            }
+
+            if (_localContainer is not null)
+            {
+                await _localContainer.StopAsync();
+            }
+        }
+        finally
+        {
+            _slotLease?.Dispose();
+            _slotLease = null;
+        }
+    }
+
+    private static void ConfigureAppSettings(
+        IConfigurationBuilder configBuilder,
+        PostgreSqlContainer container,
+        string database,
+        string runtimeConnectionString,
+        bool enableIdentityMail,
+        bool enablePhoneAuth,
+        int? maxPoolSize,
+        bool productionLockBudgets)
+    {
+        configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["App:BaseUrl"] = "https://inventory.test",
+            ["Email:Enabled"] = enableIdentityMail.ToString(),
+            ["Email:Host"] = "localhost",
+            ["Email:Port"] = "1025",
+            ["Email:LocalCapture"] = "true",
+            ["Email:FromEmail"] = "tests@intelibill.test",
+            ["Email:FromName"] = "Integration tests",
+            ["Identity:OutboxKey"] = IdentityTestMailbox.Key,
+            ["Identity:PhoneCodeKey"] = IdentityTestPhone.CodeKey,
+            ["PhoneAuth:Enabled"] = enablePhoneAuth.ToString(),
+            ["PhoneAuth:LocalCapture"] = "true",
+            ["ConnectionStrings:DefaultConnection"] = runtimeConnectionString,
+            ["Database:Host"] = container.Hostname,
+            ["Database:Port"] = container.GetMappedPublicPort(5432).ToString(CultureInfo.InvariantCulture),
+            ["Database:Database"] = database,
+            ["Database:Username"] = RestrictedRuntimeRole.Name,
+            ["Database:Password"] = RestrictedRuntimeRole.Password,
+            ["Jwt:Secret"] = "integration-secret-key-must-be-at-least-32-chars!",
+            ["Jwt:Issuer"] = "inventory.ai.integration",
+            ["Jwt:Audience"] = "inventory.ai.integration",
+            ["Jwt:AccessTokenExpiryMinutes"] = "15",
+            ["Jwt:RefreshTokenExpiryDays"] = "7",
+            ["RateLimiting:BucketKey"] = RateLimitTestPeers.BucketKey,
         });
+
+        // Tests that measure a lock budget itself keep production's values.
+        if (!productionLockBudgets)
+            configBuilder.AddInMemoryCollection(TestDatabaseBudgets.Merchant);
+
+        if (maxPoolSize is not null)
+        {
+            configBuilder.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Database:MaxPoolSize"] = maxPoolSize.Value.ToString(CultureInfo.InvariantCulture),
+            });
+        }
+    }
+
+    private static void ConfigureServicesCore(
+        IServiceCollection services,
+        Func<string> getMigratorConnectionString,
+        Func<string> getRuntimeConnectionString,
+        Func<bool> runtimeIdentityOutsideRequests,
+        bool enableRealtimeRevocationWorker,
+        Action<IServiceCollection>? configureTestServices)
+    {
+        ConfigureTestDbContext(services, getMigratorConnectionString, getRuntimeConnectionString, runtimeIdentityOutsideRequests);
+
+        services.RemoveAll<IDistributedCache>();
+        services.AddSingleton<IDistributedCache, NoOpDistributedCache>();
+
+        // What the no-op cache gave every test before the limiter had a store of its own: no
+        // limit at all, so a suite that signs in hundreds of times is not measuring the
+        // limiter. Tests about rate limiting put PostgresRateLimitStore back.
+        services.RemoveAll<IAtomicRateLimitStore>();
+        services.AddSingleton<IAtomicRateLimitStore, UnlimitedRateLimitStore>();
+        services.AddSingleton<IStartupFilter, RateLimitTestPeers.StartupFilter>();
+
+        FastPasswordHashing.Use(services);
+        services.ConfigureHttpClientDefaults(http => http.SetHandlerLifetime(Timeout.InfiniteTimeSpan));
+
+        services.AddHttpClient("OtlpTraceExporter")
+            .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
+        services.AddHttpClient("OtlpMetricExporter")
+            .ConfigurePrimaryHttpMessageHandler(static () => new NoOpOtlpHandler());
+
+        RemoveBackgroundWorkers(services, enableRealtimeRevocationWorker);
+        services.RemoveAll<IEmailService>();
+        services.AddSingleton<IEmailService, TestEmailService>();
+
+        if (PregeneratedHandlers.Enabled)
+        {
+            // Same mode as the deployed image: load the handler classes that
+            // `codegen write` compiled into the API instead of compiling them
+            // again with Roslyn in every host this suite starts.
+            services.CritterStackDefaults(options =>
+            {
+                options.Development.GeneratedCodeMode = JasperFx.CodeGeneration.TypeLoadMode.Static;
+                options.Development.AssertAllPreGeneratedTypesExist = true;
+            });
+        }
+
+        configureTestServices?.Invoke(services);
+    }
+
+    private static void ConfigureTestDbContext(
+        IServiceCollection services,
+        Func<string> getMigratorConnectionString,
+        Func<string> getRuntimeConnectionString,
+        Func<bool> runtimeIdentityOutsideRequests)
+    {
+        services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
+        services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
+        services.RemoveAll<ApplicationDbContext>();
+
+        services.AddDbContext<ApplicationDbContext>((sp, options) =>
+        {
+            // Requests authenticate as the restricted runtime role, so row-level
+            // security is enforced over the whole API surface exactly as it is in
+            // a deployed environment. A DbContext resolved outside a request — a
+            // test's own inspection scope — stays on the owner identity, because
+            // proving that a foreign shop's row was *not* read or changed needs a
+            // view the policies do not filter. A test that is about the runtime
+            // identity itself, rather than about inspecting rows, asks for it
+            // everywhere with runtimeIdentityOutsideRequests: without that, it
+            // would run against the owner's pool and prove nothing.
+            var httpContextAccessor = sp.GetService<IHttpContextAccessor>();
+            var connectionString = runtimeIdentityOutsideRequests() || httpContextAccessor?.HttpContext is not null
+                ? getRuntimeConnectionString()
+                : getMigratorConnectionString();
+
+            options.UseNpgsql(connectionString)
+                .AddInterceptors(sp.GetServices<IInterceptor>())
+                .UseSnakeCaseNamingConvention()
+                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
+        });
+    }
+
+    private static void RemoveBackgroundWorkers(IServiceCollection services, bool enableRealtimeRevocationWorker)
+    {
+        foreach (var descriptor in services.Where(descriptor =>
+            descriptor.ServiceType == typeof(IHostedService)
+            && descriptor.ImplementationType?.Name is { } name
+            && (DisabledBackgroundWorkers.Contains(name)
+                || (!enableRealtimeRevocationWorker && name == "RealtimeRevocationWorker"))).ToArray())
+        {
+            services.Remove(descriptor);
+        }
     }
 }
 
@@ -225,7 +506,11 @@ internal sealed class NoOpDistributedCache : IDistributedCache
     public void Remove(string key) { }
     public Task RemoveAsync(string key, CancellationToken token = default) => Task.CompletedTask;
     public void Set(string key, byte[] value, DistributedCacheEntryOptions options) { }
-    public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default) => Task.CompletedTask;
+    public Task SetAsync(
+        string key,
+        byte[] value,
+        DistributedCacheEntryOptions options,
+        CancellationToken token = default) => Task.CompletedTask;
 }
 
 internal sealed class UnlimitedRateLimitStore : IAtomicRateLimitStore
@@ -264,7 +549,8 @@ internal static class RateLimitTestPeers
     }
 }
 
-internal sealed class TestEmailService : Intelibill.Application.Common.Interfaces.IEmailService
+internal sealed class TestEmailService : IEmailService
 {
-    public Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SendIdentityAsync(string toEmail, string subject, string body, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }

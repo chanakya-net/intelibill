@@ -30,7 +30,7 @@ public sealed partial class ExpenseRecordingGateLicensingTests
     [Fact]
     public async Task Expense_mutation_waits_on_licence_fence_and_is_isolated_by_shop()
     {
-        using var host = CreateHost();
+        using var host = CreateHost(productionLockBudgets: true);
         await host.InitializeAsync();
         using var first = CreateClient(host);
         using var second = CreateClient(host);

@@ -1,69 +1,104 @@
+using System.Diagnostics.CodeAnalysis;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Tests.Integration;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using Intelibill.Tests.Integration;
 
 namespace Intelibill.Integration.Tests;
 
 /// <summary>
-/// One private, fully migrated database for one test class, inside the PostgreSQL
-/// server the whole run shares (<see cref="SharedPostgres"/>).
+/// Shared entry point for the test run's PostgreSQL container (<see cref="SharedPostgres"/>).
+/// Individual tests own their own databases through <see cref="ApiWebApplicationFactory"/> or
+/// <see cref="AcquireDatabaseAsync"/> so methods across and within classes run safely in parallel.
 /// </summary>
-/// <remarks>
-/// <see cref="IntegrationCollectionFactory"/> gives every class marked
-/// <c>[Collection("Integration Tests")]</c> a collection, and therefore a fixture, of
-/// its own. Classes run next to each other; the tests inside one class still run one
-/// at a time and may reset this database between tests with
-/// <see cref="ResetDatabaseAsync"/>.
-/// </remarks>
 public class PostgreSqlTestFixture : IAsyncLifetime
 {
-    /// <summary>The database this class owns. No other class connects to it.</summary>
-    public string DatabaseName { get; } = "it_" + Guid.NewGuid().ToString("N");
+    public async ValueTask InitializeAsync() => await SharedPostgres.StartAsync();
 
-    /// <summary>
-    /// The server's own superuser on this class's database: it owns the schema and
-    /// is the only identity a test may use to inspect rows the policies would
-    /// otherwise hide.
-    /// </summary>
-    public string MigratorConnectionString => SharedPostgres.ConnectionStringFor(DatabaseName);
-
-    /// <summary>
-    /// What API requests authenticate as — DML only, no ownership, no
-    /// BYPASSRLS. See <see cref="RestrictedRuntimeRole"/>.
-    /// </summary>
-    public string RuntimeConnectionString => RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString);
-
-    public async Task InitializeAsync()
+    public ValueTask DisposeAsync()
     {
-        // Held until the class is done: this, not xUnit's thread count, decides how
-        // many classes run at once. See IntegrationParallelism.
-        await IntegrationParallelism.Slots.WaitAsync();
+        GC.SuppressFinalize(this);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Leases one execution slot and clones a fresh migrated database from the template.
+    /// Disposing the lease drops the database with targeted pool clearing and releases the slot.
+    /// </summary>
+    [SuppressMessage(
+        "Performance",
+        "CA1822:Mark members as static",
+        Justification = "Tests acquire per-test databases through the injected collection fixture.")]
+    public async ValueTask<MerchantDatabaseLease> AcquireDatabaseAsync()
+    {
         await SharedPostgres.StartAsync();
-        await SharedPostgres.CreateFromTemplateAsync(DatabaseName);
+        var slotLease = await MerchantSlotPool.Shared.AcquireSlotAsync();
+        var databaseName = "it_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            await SharedPostgres.CreateFromTemplateAsync(databaseName);
+            return new MerchantDatabaseLease(slotLease, databaseName);
+        }
+        catch
+        {
+            slotLease.Dispose();
+            throw;
+        }
+    }
+}
+
+/// <summary>
+/// Owns a freshly cloned integration database and the execution slot backing it for one test.
+/// </summary>
+public sealed class MerchantDatabaseLease : IAsyncDisposable, IDisposable
+{
+    private readonly MerchantSlotLease _slotLease;
+    private int _disposed;
+
+    internal MerchantDatabaseLease(MerchantSlotLease slotLease, string databaseName)
+    {
+        _slotLease = slotLease;
+        DatabaseName = databaseName;
+        MigratorConnectionString = SharedPostgres.ConnectionStringFor(databaseName);
+        RuntimeConnectionString = RestrictedRuntimeRole.ConnectionStringFor(MigratorConnectionString);
     }
 
-    /// <summary>
-    /// Replaces this class's database with a fresh copy of the migrated template:
-    /// every table empty, every migration applied, the runtime role's privileges in
-    /// place. Costs one file copy instead of a replay of the migration chain.
-    /// </summary>
-    public async Task ResetDatabaseAsync()
-    {
-        await SharedPostgres.DropAsync(DatabaseName);
-        await SharedPostgres.CreateFromTemplateAsync(DatabaseName);
-    }
+    public string DatabaseName { get; }
 
-    public async Task DisposeAsync()
+    public string MigratorConnectionString { get; }
+
+    public string RuntimeConnectionString { get; }
+
+    public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
         try
         {
             await SharedPostgres.DropAsync(DatabaseName);
         }
         finally
         {
-            IntegrationParallelism.Slots.Release();
+            _slotLease.Dispose();
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        try
+        {
+            Task.Run(() => SharedPostgres.DropAsync(DatabaseName)).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            _slotLease.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
 }
@@ -99,17 +134,30 @@ internal static class SharedPostgres
     public static string ConnectionStringFor(string database) =>
         new NpgsqlConnectionStringBuilder(Container.GetConnectionString()) { Database = database }.ConnectionString;
 
-    public static async Task CreateFromTemplateAsync(string database)
+    // Every slot copies the one template at the same time: PostgreSQL only refuses a copy while a
+    // session is connected to the template, and the template accepts no connections. FILE_COPY
+    // copies the files instead of writing each block to the WAL, which is several times quicker
+    // when many copies run at once; the checkpoint it forces is cheap with durability switched off.
+    public static Task CreateFromTemplateAsync(string database) =>
+        ExecuteAdminAsync($"CREATE DATABASE \"{database}\" TEMPLATE {TemplateDatabase} STRATEGY FILE_COPY");
+
+    public static async Task DropAsync(string database, int? maxPoolSize = null)
     {
-        await ExecuteAdminAsync($"CREATE DATABASE \"{database}\" TEMPLATE {TemplateDatabase}");
+        var migrator = ConnectionStringFor(database);
+        ClearPoolFor(migrator);
+        ClearPoolFor(RestrictedRuntimeRole.ConnectionStringFor(migrator));
+        if (maxPoolSize is not null)
+        {
+            ClearPoolFor(RestrictedRuntimeRole.ConnectionStringFor(migrator, maxPoolSize));
+        }
+
+        await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)");
     }
 
-    public static async Task DropAsync(string database)
+    public static void ClearPoolFor(string connectionString)
     {
-        // Sessions the previous test left in a pool belong to the database being
-        // dropped. Closing them here keeps a later test from being handed one.
-        NpgsqlConnection.ClearAllPools();
-        await ExecuteAdminAsync($"DROP DATABASE IF EXISTS \"{database}\" WITH (FORCE)");
+        using var probe = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(probe);
     }
 
     private static async Task StartCoreAsync()

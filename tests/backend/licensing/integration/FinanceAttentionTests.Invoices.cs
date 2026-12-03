@@ -2,6 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Intelibill.Licensing.Application.Reporting;
+using Intelibill.Licensing.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using static Intelibill.Licensing.Integration.Tests.SubscriptionRenewalFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -16,6 +20,14 @@ public sealed partial class FinanceAttentionTests
     /// </summary>
     [Fact]
     public async Task MissingInvoiceUsesConfiguredTargetAndConfirmedUpload()
+    {
+        await AssertConfiguredTargetAndUploadLifecycleAsync();
+        await AssertZeroPolicyIsImmediateAsync();
+        await AssertPolicyGapIsExplicitAsync(null, "NotConfigured", "TargetNotConfigured");
+        await AssertPolicyGapIsExplicitAsync("-01:00:00", "Invalid", "TargetInvalid");
+    }
+
+    private async Task AssertConfiguredTargetAndUploadLifecycleAsync()
     {
         var configuredSettings = new Dictionary<string, string?>(ManualPaymentTests.Settings)
         {
@@ -111,12 +123,6 @@ public sealed partial class FinanceAttentionTests
         Assert.Equal(manualQuote.OrderId, Assert.Single(afterV2).GetProperty("orderId").GetGuid());
         Assert.Equal(2L, await fixture.CountAsync("billing_document_versions"));
         Assert.Equal(2L, await fixture.CountAsync("payment_confirmations"));
-
-        await AssertZeroPolicyIsImmediateAsync();
-        await AssertPolicyGapIsExplicitAsync(null, "NotConfigured", "TargetNotConfigured");
-        await AssertPolicyGapIsExplicitAsync("-01:00:00", "Invalid", "TargetInvalid");
-        await AssertPolicyGapIsExplicitAsync("00:00:00.0000001", "Invalid", "TargetInvalid");
-        await AssertPolicyGapIsExplicitAsync("9999999.00:00:00", "Invalid", "TargetInvalid");
     }
 
     private async Task AssertZeroPolicyIsImmediateAsync()
@@ -194,5 +200,32 @@ public sealed partial class FinanceAttentionTests
         content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(content, "content", "fixture-invoice.pdf");
         return await billing.SendAsync(HttpMethod.Post, path, form, await CatalogueAdminFixture.ProofAsync(billing));
+    }
+}
+
+public sealed class InvoiceIssuanceTargetPolicyTests
+{
+    [Theory]
+    [InlineData("-01:00:00")]
+    [InlineData("00:00:00.0000001")]
+    [InlineData("9999999.00:00:00")]
+    public void InvalidInvoiceIssuanceTargetRemainsExplicit(string rawTarget)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Reporting:InvoiceIssuanceTarget"] = rawTarget,
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddLicensingInfrastructure(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var snapshot = provider.GetRequiredService<IInvoiceIssuanceTargetPolicy>().Read();
+
+        Assert.Equal(InvoiceIssuancePolicyV1.Invalid, snapshot.Status);
+        Assert.Null(snapshot.Target);
+        Assert.Null(snapshot.TargetDuration);
     }
 }

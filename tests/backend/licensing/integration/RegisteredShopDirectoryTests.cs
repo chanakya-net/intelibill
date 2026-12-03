@@ -8,7 +8,6 @@ using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Xunit.Abstractions;
 
 namespace Intelibill.Licensing.Integration.Tests;
 

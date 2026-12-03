@@ -17,8 +17,8 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, owner.ShopId, new() { Now = DateTimeOffset.UtcNow });
-        await using var barrier = await TillPostgresBarrier.CreateAsync(fixture.MigratorConnectionString, closeWins ? "till_closes" : "till_movements", owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId, new() { Now = DateTimeOffset.UtcNow });
+        await using var barrier = await TillPostgresBarrier.CreateAsync(_factory.MigratorConnectionString, closeWins ? "till_closes" : "till_movements", owner.ShopId);
         Task<HttpResponseMessage> CloseDrawerAsync() => SendAsync(client, HttpMethod.Post, $"/api/tills/sessions/{session.Id}/close", owner.Token,
             new { countedCash = 1000m, expectedVersion = session.Version, operationKey = "barrier-close" });
         Task<JsonElement> sync;
@@ -84,9 +84,9 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
         // The normal writer has passed its hold-case preflight and owns the till before INSERT.
-        await using var barrier = await TillPostgresBarrier.CreateAsync(fixture.MigratorConnectionString, "till_movements", owner.ShopId);
+        await using var barrier = await TillPostgresBarrier.CreateAsync(_factory.MigratorConnectionString, "till_movements", owner.ShopId);
         var sync = SyncAsync(client, owner.Token, payload);
         var syncPid = await barrier.WaitForArrivalAsync();
         var envelope = await app.Db.OfflineSubmissions.SingleAsync(x => x.ShopId == owner.ShopId);
@@ -123,10 +123,10 @@ public sealed partial class TillOfflineReconciliationTests
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
-        await using var app = new TillTestContext(fixture.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
         var frozenClose = JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id));
         var envelope = await app.Db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
-        await using var barrier = await TillPostgresBarrier.CreateAsync(fixture.MigratorConnectionString, "till_late_postings", owner.ShopId);
+        await using var barrier = await TillPostgresBarrier.CreateAsync(_factory.MigratorConnectionString, "till_late_postings", owner.ShopId);
         var review = ResolveTillAsync(client, owner, caseId, detail.GetProperty("version").GetUInt32(), payload);
         var reviewPid = await barrier.WaitForArrivalAsync();
         // The review owns the envelope/case/session and has staged its real sale + late fact.
