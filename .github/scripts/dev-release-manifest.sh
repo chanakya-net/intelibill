@@ -15,7 +15,7 @@ case "$mode" in
     ' "${@:3}" >"$file"
     ;;
   verify-run)
-    jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "${DEV_RELEASE_COMMIT:-${GITHUB_SHA:?}}" '
+    jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "${GITHUB_SHA:?}" '
       select(.head_repository.full_name == $repo and .repository.full_name == $repo
         and .head_sha == $sha and .head_branch == "main"
         and (.path == ".github/workflows/build.yml" or .path == ".github/workflows/build.yml@main")
@@ -35,7 +35,7 @@ case "$mode" in
       exit 1
     }
     apps="$(printf '%s\n' "${@:4}" | jq -Rsc 'split("\n") | map(select(length > 0))')"
-    jq -ec --arg sha "${DEV_RELEASE_COMMIT:-${GITHUB_SHA:?}}" --arg attempt "$attempt" --argjson apps "$apps" --arg prefix "$image_prefix" '
+    jq -ec --arg sha "${GITHUB_SHA:?}" --arg attempt "$attempt" --argjson apps "$apps" --arg prefix "$image_prefix" '
       def merchant: ["api", "web", "migrate", "hsn-finder"];
       def licensing: ["licensing-api", "licensing-web", "licensing-migrate"];
       def known_keys: [merchant, licensing, (merchant + licensing)] | map(sort);

@@ -76,11 +76,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-    env:
-      # Pin the approved older build only for the initial dispatch while the one-time switch is enabled.
-      DEV_RELEASE_COMMIT: >-
-        ${{ inputs.images_run_id == '47001853255' && github.run_attempt == '1' &&
-        vars.DEV_RELEASE_47001853255 == 'enabled' && 'ca2e632d8c10d1ee75236768472d3b16610173a4' || github.sha }}
     outputs:
       images: ${{ steps.images.outputs.images }}
     steps:
