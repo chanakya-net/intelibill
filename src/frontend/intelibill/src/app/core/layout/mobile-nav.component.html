@@ -1,9 +1,10 @@
 <button
+  #headerTrigger
   type="button"
   class="mobile-menu-trigger ib-btn ib-btn--ghost ib-btn--icon"
   [attr.aria-label]="'shell.mainNavigation' | transloco"
   [attr.aria-expanded]="isDrawerVisible()"
-  (click)="onToggleMobileMenu()"
+  (click)="onToggleMobileMenu(headerTrigger)"
 >
   <svg lucideMenu [size]="20" />
 </button>
@@ -34,11 +35,12 @@
     <span>{{ 'shell.manageInventory' | transloco }}</span>
   </a>
   <button
+    #moreTrigger
     type="button"
     class="ib-bottom-nav__item"
     [class.is-active]="isDrawerVisible()"
     [attr.aria-expanded]="isDrawerVisible()"
-    (click)="onToggleMobileMenu()"
+    (click)="onToggleMobileMenu(moreTrigger)"
   >
     <svg lucideEllipsis [size]="20" />
     <span>{{ 'shell.more' | transloco }}</span>
@@ -79,6 +81,8 @@
           <ib-theme-toggle
             mode="segmented"
             [ariaLabel]="'shell.theme.label' | transloco"
+            [modeLabel]="'shell.theme.label' | transloco"
+            [paletteLabel]="'shell.theme.palette' | transloco"
             [lightLabel]="'shell.theme.light' | transloco"
             [darkLabel]="'shell.theme.dark' | transloco"
             [systemLabel]="'shell.theme.system' | transloco"
