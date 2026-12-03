@@ -115,15 +115,10 @@ for Dev. GitHub Actions uses the same pin for plans and applies.
     apps and signed requests, then bootstrap the first owner. See
     [Provider Console setup](../src/backend/licensing/README.md#first-provider-owner).
 
-11. Prepare the HSN finder before applying its secret references. Use an authorized operator to set five secrets in the Dev vault: `hsn-ai-endpoint`, `hsn-ai-api-key` and `hsn-ai-model` (the OpenAI-compatible provider), `hsn-service-api-key` (a random shared key; the HSN finder accepts it and the Merchant API sends it) and `hsn-service-base-url` (the URL the Merchant API calls, normally the internal origin that `tofu output -json hsn_finder` reports). The repository holds only the names. For first-time placeholder provisioning set `enable_hsn_finder_secrets = false` in local Dev tfvars, then remove the override. A changed value reaches a running app after a restart.
+11. Prepare the HSN finder before applying its secret references. Use an authorized operator to set the API keys in the Dev vault: `hsn-ai-api-key` (the OpenAI-compatible provider key) and `hsn-service-api-key` (a random shared key; the HSN finder accepts it and the Merchant API sends it). `HsnService__BaseUrl` is wired directly to the HSN finder's internal origin (`local.hsn_finder_origin`). Set non-secret `TOFU_DEV_HSN_AI_ENDPOINT` and `TOFU_DEV_HSN_AI_MODEL` GitHub variables (or `hsn_ai_endpoint` / `hsn_ai_model` tfvars) to pass `Ai__Endpoint` and `Ai__Model` as plain env vars without Key Vault polling; when unset, they fall back to the `hsn-ai-endpoint` and `hsn-ai-model` vault secrets. For first-time placeholder provisioning set `enable_hsn_finder_secrets = false` in local Dev tfvars, then remove the override.
 
     ```bash
     kv="$TOFU_DEV_KEY_VAULT_NAME"
-    domain="$(az containerapp env show -g "$AZURE_RESOURCE_GROUP" -n intelibill-dev-env --query properties.defaultDomain -o tsv)"
-    az keyvault secret set --vault-name "$kv" --name hsn-ai-endpoint --value "https://api.openai.com/v1" -o none
-    az keyvault secret set --vault-name "$kv" --name hsn-ai-model --value "<model>" -o none
-    az keyvault secret set --vault-name "$kv" --name hsn-service-base-url \
-      --value "https://intelibill-dev-hsn-finder.internal.$domain" -o none
     openssl rand -base64 48 | tr -d '\n' | az keyvault secret set --vault-name "$kv" --name hsn-service-api-key --file /dev/stdin -o none
     printf 'Provider key: ' && read -rs key && printf '%s' "$key" |
       az keyvault secret set --vault-name "$kv" --name hsn-ai-api-key --file /dev/stdin -o none; unset key

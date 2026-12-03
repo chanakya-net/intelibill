@@ -39,15 +39,19 @@ locals {
   }
 
   # Container App secret alias => Key Vault secret name, and environment variable => alias.
-  hsn_secret_references = var.hsn_service == null ? {} : {
-    hsn-service-base-url = var.hsn_service.base_url_secret_name
-    hsn-service-api-key  = var.hsn_service.api_key_secret_name
-  }
+  hsn_secret_references = var.hsn_service == null ? {} : merge(
+    var.hsn_service.base_url_secret_name != null ? { hsn-service-base-url = var.hsn_service.base_url_secret_name } : {},
+    { hsn-service-api-key = var.hsn_service.api_key_secret_name },
+  )
 
-  hsn_secret_environment = var.hsn_service == null ? {} : {
-    HsnService__BaseUrl = "hsn-service-base-url"
-    HsnService__ApiKey  = "hsn-service-api-key"
-  }
+  hsn_secret_environment = var.hsn_service == null ? {} : merge(
+    var.hsn_service.base_url_secret_name != null ? { HsnService__BaseUrl = "hsn-service-base-url" } : {},
+    { HsnService__ApiKey = "hsn-service-api-key" },
+  )
+
+  hsn_plain_environment = var.hsn_service != null && var.hsn_service.base_url != null ? {
+    HsnService__BaseUrl = var.hsn_service.base_url
+  } : {}
 
   api_environment = merge({
     ASPNETCORE_ENVIRONMENT                = "Production"
@@ -79,7 +83,7 @@ locals {
     Email__FromName    = var.mail_delivery.from_name
     } : {}, {
     for version, pem in var.key_vault.jwt_validation_public_keys : "Jwt__ValidationPublicKeys__${version}" => pem
-  }, var.peer_environment)
+  }, local.hsn_plain_environment, var.peer_environment)
 
   web_environment = {
     HTTP_PORT  = "4000"

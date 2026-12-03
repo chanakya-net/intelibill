@@ -13,7 +13,7 @@ public sealed record LicensingVaultKeyReference(Uri Vault, string Name, string V
 /// </summary>
 public sealed class LicensingVaultSigningKeys(TimeProvider clock, Func<Uri, string?, KeyClient> createClient) : IDisposable
 {
-    public static readonly TimeSpan RecheckInterval = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan RecheckInterval = TimeSpan.FromHours(6);
     public static readonly TimeSpan RefusedRecheckInterval = TimeSpan.FromSeconds(30);
 
     private readonly SemaphoreSlim _gate = new(1, 1);

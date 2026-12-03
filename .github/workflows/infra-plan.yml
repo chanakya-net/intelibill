@@ -32,6 +32,8 @@ env:
   TF_VAR_admin_object_id: ${{ vars.TOFU_ADMIN_OBJECT_ID }}
   TF_VAR_admin_principal_name: ${{ vars.TOFU_ADMIN_PRINCIPAL_NAME }}
   TF_VAR_secret_officer_object_ids: ${{ vars.TOFU_SECRET_OFFICER_OBJECT_IDS }}
+  TF_VAR_hsn_ai_endpoint: ${{ vars.TOFU_DEV_HSN_AI_ENDPOINT }}
+  TF_VAR_hsn_ai_model: ${{ vars.TOFU_DEV_HSN_AI_MODEL }}
 
 jobs:
   plan:

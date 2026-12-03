@@ -165,19 +165,23 @@ variable "mail_delivery" {
 }
 
 variable "hsn_service" {
-  description = "Optional HSN finder connection for the API: Key Vault secret names holding its base URL and the shared X-Api-Key value."
+  description = "Optional HSN finder connection for the API: plain internal base URL (or Key Vault secret name) and the shared X-Api-Key secret name."
   type = object({
-    base_url_secret_name = string
+    base_url             = optional(string)
+    base_url_secret_name = optional(string)
     api_key_secret_name  = string
   })
   default  = null
   nullable = true
 
   validation {
-    condition = var.hsn_service == null ? true : alltrue([
-      for name in values(var.hsn_service) : can(regex("^[0-9A-Za-z-]{1,127}$", name))
-    ])
-    error_message = "hsn_service secret names must each be a single 1-127 character Key Vault name containing only letters, numbers, and hyphens."
+    condition = var.hsn_service == null ? true : (
+      can(regex("^[0-9A-Za-z-]{1,127}$", var.hsn_service.api_key_secret_name)) &&
+      ((var.hsn_service.base_url != null) != (var.hsn_service.base_url_secret_name != null)) &&
+      (var.hsn_service.base_url == null ? true : can(regex("^https://[^\\s/]+$", var.hsn_service.base_url))) &&
+      (var.hsn_service.base_url_secret_name == null ? true : can(regex("^[0-9A-Za-z-]{1,127}$", var.hsn_service.base_url_secret_name)))
+    )
+    error_message = "hsn_service requires a valid api_key_secret_name and exactly one of an https base_url or a valid base_url_secret_name."
   }
 }
 

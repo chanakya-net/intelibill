@@ -1,29 +1,36 @@
 # HSN finder: the AI lookup of GST HSN codes that the Merchant API calls. It has
-# no database, so it needs no PostgreSQL identity or firewall rule. Its provider
-# settings, the shared service key and the URL the Merchant API calls are
-# entered in the Dev vault out of band; this root supplies only versionless
-# references to them, so they change without an infrastructure apply.
+# no database, so it needs no PostgreSQL identity or firewall rule. The API keys
+# are entered in the Dev vault out of band; the internal service URL is wired
+# directly from local.hsn_finder_origin, and Ai__Endpoint / Ai__Model can be
+# passed as plain env vars (via hsn_ai_endpoint / hsn_ai_model) to avoid
+# unnecessary Key Vault secret polling.
 locals {
-  hsn_finder_name   = "intelibill-${local.env}-hsn-finder"
-  hsn_finder_origin = "https://${local.hsn_finder_name}.internal.${module.environment_infrastructure.environment_default_domain}"
+  hsn_finder_name        = "intelibill-${local.env}-hsn-finder"
+  hsn_finder_origin      = "https://${local.hsn_finder_name}.internal.${module.environment_infrastructure.environment_default_domain}"
+  hsn_ai_endpoint_direct = var.hsn_ai_endpoint != null && trimspace(var.hsn_ai_endpoint) != "" ? trimspace(var.hsn_ai_endpoint) : null
+  hsn_ai_model_direct    = var.hsn_ai_model != null && trimspace(var.hsn_ai_model) != "" ? trimspace(var.hsn_ai_model) : null
 
   # Environment variable => Key Vault secret name (also the Container App secret alias).
-  hsn_finder_secret_environment = var.enable_hsn_finder_secrets ? {
-    Ai__Endpoint = "hsn-ai-endpoint"
-    Ai__ApiKey   = "hsn-ai-api-key"
-    Ai__Model    = "hsn-ai-model"
-    ApiKey__Key  = "hsn-service-api-key"
-  } : {}
+  hsn_finder_secret_environment = var.enable_hsn_finder_secrets ? merge(
+    local.hsn_ai_endpoint_direct == null ? { Ai__Endpoint = "hsn-ai-endpoint" } : {},
+    { Ai__ApiKey = "hsn-ai-api-key" },
+    local.hsn_ai_model_direct == null ? { Ai__Model = "hsn-ai-model" } : {},
+    { ApiKey__Key = "hsn-service-api-key" },
+  ) : {}
 
-  hsn_finder_environment = {
-    ASPNETCORE_ENVIRONMENT = "Production"
-    ASPNETCORE_HTTP_PORTS  = "8080"
-  }
+  hsn_finder_environment = merge(
+    {
+      ASPNETCORE_ENVIRONMENT = "Production"
+      ASPNETCORE_HTTP_PORTS  = "8080"
+    },
+    var.enable_hsn_finder_secrets && local.hsn_ai_endpoint_direct != null ? { Ai__Endpoint = local.hsn_ai_endpoint_direct } : {},
+    var.enable_hsn_finder_secrets && local.hsn_ai_model_direct != null ? { Ai__Model = local.hsn_ai_model_direct } : {},
+  )
 
-  # The Merchant API identity already reads the whole Dev vault.
+  # The Merchant API identity already reads the whole Dev vault; base_url is non-secret and known to OpenTofu.
   merchant_hsn_service = var.enable_hsn_finder_secrets ? {
-    base_url_secret_name = "hsn-service-base-url"
-    api_key_secret_name  = "hsn-service-api-key"
+    base_url            = local.hsn_finder_origin
+    api_key_secret_name = "hsn-service-api-key"
   } : null
 }
 

@@ -45,6 +45,8 @@ locals {
         Notifications__ChangeDriven = "true"
         # The pass itself is a database read; a minute is prompt enough for reminders planned days ahead.
         Notifications__IntervalMilliseconds = "60000"
+        # Safety-net full sweep runs twice a day so missed triggers are still caught without hourly KV traffic.
+        Notifications__SweepIntervalMinutes = "720"
       }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
     }
     web = {

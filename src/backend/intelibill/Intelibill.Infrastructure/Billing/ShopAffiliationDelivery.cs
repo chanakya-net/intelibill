@@ -30,22 +30,36 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         if (options.CurrentValue.GetOrigin(host) is not { } origin ||
             (delivery.LocalPrivateKeyPem is null && delivery.KeyVaultKeyId is null))
             return;
-        using var key = await keys.ResolveAsync(ct);
-        if (key is null)
-            return;
-        using var client = clients.CreateClient(MerchantBillingRegistration.ClientName);
-
-        var after = Guid.Empty;
-        while (!ct.IsCancellationRequested)
+        MerchantBillingSigningKey? key = null;
+        HttpClient? client = null;
+        try
         {
-            var events = await db.Database.SqlQuery<ShopAffiliationDecisionV1>($"""
-                SELECT * FROM public.pending_shop_affiliation_decisions({after})
-                """).ToListAsync(ct);
-            if (events.Count == 0)
-                return;
-            foreach (var item in events)
-                await TryDeliverAsync(client, origin, key, item, ct);
-            after = events[^1].EventId;
+            var after = Guid.Empty;
+            while (!ct.IsCancellationRequested)
+            {
+                var events = await db.Database.SqlQuery<ShopAffiliationDecisionV1>($"""
+                    SELECT * FROM public.pending_shop_affiliation_decisions({after})
+                    """).ToListAsync(ct);
+                if (events.Count == 0)
+                    return;
+
+                if (key is null)
+                {
+                    key = await keys.ResolveAsync(ct);
+                    if (key is null)
+                        return;
+                    client = clients.CreateClient(MerchantBillingRegistration.ClientName);
+                }
+
+                foreach (var item in events)
+                    await TryDeliverAsync(client!, origin, key, item, ct);
+                after = events[^1].EventId;
+            }
+        }
+        finally
+        {
+            client?.Dispose();
+            key?.Dispose();
         }
     }
 

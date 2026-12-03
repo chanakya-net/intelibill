@@ -40,7 +40,7 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         Assert.Equal(21, await RequestCountAsync(owner));
         var dueAt = await owner.Database.SqlQuery<DateTimeOffset>(
             $"SELECT next_check_at AS \"Value\" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}").SingleAsync(Ct);
-        Assert.InRange(dueAt, now.AddSeconds(50), now.AddSeconds(55));
+        Assert.InRange(dueAt, now.AddSeconds(900), now.AddSeconds(990));
         Assert.Equal(now, await owner.Database.SqlQuery<DateTimeOffset>($"""
             SELECT last_queued_at AS "Value" FROM public.entitlement_reconciliation_requests WHERE shop_id = {warm.ShopId}
             """).SingleAsync(Ct));

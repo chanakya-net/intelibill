@@ -27,7 +27,7 @@ internal sealed partial class BillingChangeHintListener(
     ILogger<BillingChangeHintListener> logger) : BackgroundService
 {
     // A connection is replaced before long, so a retired signing key cannot keep one open indefinitely.
-    private static readonly TimeSpan MaximumAge = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan MaximumAge = TimeSpan.FromHours(4);
     private static readonly TimeSpan SettledAfter = TimeSpan.FromSeconds(30);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

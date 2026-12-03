@@ -88,7 +88,7 @@ Two public, fail-closed rate-limited `POST` endpoints under `/api/invitations/{i
 ## Merchant JWT verification
 
 In Key Vault mode, the API lists enabled signing-key versions on the first merchant token and on demand after
-`Jwt:SigningKeyRefreshInterval` (10 minutes by default). It uses the injected
+`Jwt:SigningKeyRefreshInterval` (60 minutes by default). It uses the injected
 `Jwt:ValidationPublicKeys:<version>` PEM when available and fetches the public half of other enabled versions
 once per replica. A refresh drops disabled or removed versions and retains enabled older versions for outstanding tokens.
 An unfamiliar merchant key ID can trigger an early refresh, bounded to one every 30 seconds per replica.

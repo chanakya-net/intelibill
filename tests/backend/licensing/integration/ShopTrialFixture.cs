@@ -327,6 +327,7 @@ internal sealed class ShopTrialFixture(
             merchantSettings.GetValueOrDefault("BillingChangeHints:Enabled"),
             "true",
             StringComparison.OrdinalIgnoreCase);
+        merchantSettings.TryAdd("BillingChangeHints:Enabled", "false");
         if (slot.CanUseHostPool && !browser && prepareProvider && setup?.ConfigureMerchant is null && !liveDelivery && !activeBillingHints)
         {
             var delegationHandler = transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler();
