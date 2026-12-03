@@ -22,7 +22,7 @@ public sealed class NotificationPlanningOptions
     /// every account with a live term. Each planned account costs signed merchant lookups, so this removes them
     /// from quiet passes.
     /// </summary>
-    public bool ChangeDriven { get; init; }
+    public bool ChangeDriven { get; init; } = true;
 
     /// <summary>How long before a reminder falls due its recipients are read again, in change-driven mode.</summary>
     public int PreDueMinutes { get; init; } = 10;

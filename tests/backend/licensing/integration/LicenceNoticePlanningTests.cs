@@ -16,6 +16,7 @@ public sealed partial class LicenceNoticePlanningTests(LicensingPostgreSqlFixtur
         var extras = new Dictionary<string, string?>
         {
             ["Notifications:PlanInBackground"] = "true",
+            ["Notifications:ChangeDriven"] = "false",
             ["Notifications:IntervalMilliseconds"] = "100",
             ["Notifications:AccountPageSize"] = "1",
             ["Notifications:TermPageSize"] = "1",

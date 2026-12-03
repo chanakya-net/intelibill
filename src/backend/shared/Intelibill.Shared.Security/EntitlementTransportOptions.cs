@@ -15,10 +15,10 @@ public sealed class EntitlementTransportOptions
     public Dictionary<string, string> RetiredPublicKeys { get; init; } = new(StringComparer.Ordinal);
 
     /// <summary>Seconds between a merchant's routine reconciliation requests for one shop, from 50 to one day.</summary>
-    public int ReconciliationSeconds { get; init; } = 50;
+    public int ReconciliationSeconds { get; init; } = 900;
 
     /// <summary>
-    /// One interval after the queueing plus up to a tenth of it, spread by shop: 50 to 55 seconds at the default.
+    /// One interval after the queueing plus up to a tenth of it, spread by shop: 900 to 990 seconds at the default.
     /// Licensing retries an undelivered snapshot itself, so this scan only recovers one it gave up on.
     /// </summary>
     public DateTimeOffset NextReconciliationAt(Guid shop, DateTimeOffset queuedAt)

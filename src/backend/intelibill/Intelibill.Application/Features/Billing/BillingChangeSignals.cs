@@ -5,7 +5,7 @@ public sealed class BillingChangeHintOptions
     public const string Section = "BillingChangeHints";
 
     /// <summary>Holds one connection to Licensing that announces committed billing changes.</summary>
-    public bool Enabled { get; init; }
+    public bool Enabled { get; init; } = true;
 
     /// <summary>While that connection is up, an open billing stream still rereads its stamps this often.</summary>
     public int IdleRecheckSeconds { get; init; } = 300;

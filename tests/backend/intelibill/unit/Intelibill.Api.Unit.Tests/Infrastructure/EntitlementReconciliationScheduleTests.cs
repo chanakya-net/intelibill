@@ -7,11 +7,11 @@ public sealed class EntitlementReconciliationScheduleTests
     private static readonly DateTimeOffset QueuedAt = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
 
     [Theory]
-    [InlineData(0, 50)]
-    [InlineData(5, 55)]
-    [InlineData(6, 50)]
-    [InlineData(255, 53)]
-    public void DefaultScheduleFallsFiftyToFiftyFiveSecondsLaterSpreadByShop(byte firstByte, int expectedSeconds)
+    [InlineData(0, 900)]
+    [InlineData(5, 990)]
+    [InlineData(6, 900)]
+    [InlineData(255, 954)]
+    public void DefaultScheduleFallsFifteenToSixteenAndAHalfMinutesLaterSpreadByShop(byte firstByte, int expectedSeconds)
     {
         var next = new EntitlementTransportOptions().NextReconciliationAt(Shop(firstByte), QueuedAt);
 
@@ -19,11 +19,11 @@ public sealed class EntitlementReconciliationScheduleTests
     }
 
     [Theory]
-    [InlineData(0, 900)]
-    [InlineData(5, 990)]
+    [InlineData(0, 50)]
+    [InlineData(5, 55)]
     public void AConfiguredIntervalKeepsTheSameProportionalSpread(byte firstByte, int expectedSeconds)
     {
-        var options = new EntitlementTransportOptions { ReconciliationSeconds = 900 };
+        var options = new EntitlementTransportOptions { ReconciliationSeconds = 50 };
 
         Assert.Equal(QueuedAt.AddSeconds(expectedSeconds), options.NextReconciliationAt(Shop(firstByte), QueuedAt));
     }

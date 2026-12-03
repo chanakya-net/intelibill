@@ -45,6 +45,7 @@ public sealed class ApiWebApplicationFactory(
         "TrialActivationDeliveryWorker",
         "ShopAffiliationDeliveryWorker",
         "RateLimitBucketCleanupWorker",
+        "BillingChangeHintListener",
     };
 
     private readonly Lock _clientGate = new();

@@ -222,13 +222,15 @@ transfer logic also reads these observations.
   signature on each side, so `Notifications:IntervalMilliseconds` (default 5000, at most 300000) sets the
   signing rate. Thresholds are planned days ahead; a threshold that becomes due less than one interval
   after the change that created it is not planned. Dev runs at 60000.
-- **Change-driven planning** (`Notifications:ChangeDriven`, off by default, on in Dev): a pass plans only the
+- **Change-driven planning** (`Notifications:ChangeDriven`, on by default): a pass plans only the
   accounts that are due in `notification_planning_schedule`, so a quiet account costs no merchant lookup.
-  `BillingChangeVersions` marks every changed account `change_pending` in the committing transaction.
+  `BillingChangeVersions.AccountAsync` marks every changed account `change_pending` in the committing transaction,
+  while entitlement snapshot acknowledgements use `AccountWithoutPlanningAsync` so delivery-status updates bump
+  billing UI stamps without re-triggering reminder planning.
   `ScheduledNotificationPlanning` plans each due account and reschedules it `PreDueMinutes` (10) before its next
   reminder, when the merchant-owned recipients are read again; the row is removed when no reminder remains. The
   row's `revision` advances on every change, so a change committed while the account is being planned keeps it
-  due. The first pass after a start and then every `SweepIntervalMinutes` (60) mark every account with a live
+  due. The first pass after a start and then every `SweepIntervalMinutes` (60 by default, 720 in Dev) mark every account with a live
   term, which backfills accounts planned before the schedule existed and covers a threshold that appears only
   with the passage of time. Turning the switch off restores the full pass; the schedule rows stay.
 - **Reads**: separate contracts serve operational shop guidance (`GET /api/licensing/shops/{shopId}/notices`),
@@ -352,7 +354,7 @@ The two services share no database. Three signed channels exist:
 | --- | --- | --- |
 | Merchant to licensing, on behalf of a user | Billing delegation assertion (`MerchantBillingDelegationV1`): RS256 JWT, issuer `InteliBill.Merchant.Billing`, audience `InteliBill.Licensing.Customer`, lifetime at most 60 seconds | `MerchantBillingDelegationVerifier` checks exact header and payload fields against `MerchantBillingVerification:PublicKeys`. The endpoint requires the assertion's action, method, path, `X-Billing-Request-Id` and body SHA-256 to match the request. `PostgresBillingDelegationAccess` then authorizes membership and records the `jti` in `merchant_billing_delegation_uses` inside the operation's transaction, so an assertion is used once |
 | Merchant to licensing, service events | `SignedServiceAssertion.MerchantEvents` (RS256, 60 seconds) over path and body | `EntitlementIntegrationEndpoints` + `EntitlementMerchantEvents`: snapshot acknowledgement and reconciliation, capacity and reduction receipts, coverage slot, replacement, exception and transfer consents and receipts, offline device observations |
-| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing. `LicensingVaultSigningKeys` (singleton) keeps one vault client for the pinned key version, so a signature is one vault call; it reads the key again every 10 minutes to recheck that it is enabled, 2048 to 4096 bits and distinct from the other purposes' keys (every 30 seconds while refused) | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
+| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery`, signed with an Azure Key Vault key through managed identity, or a local key in Development/Testing. `LicensingVaultSigningKeys` (singleton) keeps one vault client for the pinned key version, so a signature is one vault call; it reads the key again every 6 hours to recheck that it is enabled, 2048 to 4096 bits and distinct from the other purposes' keys (every 30 seconds while refused) | `EntitlementPublisher` writes snapshots and commands to the outbox; `LicensingEntitlementDelivery` posts them to the configured merchant origin (section `EntitlementDelivery`) and validates the acknowledgement digest. `QueueDueAsync` also publishes entitlements due for re-verification and due capacity reductions |
 
 Additional points:
 
