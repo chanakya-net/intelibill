@@ -29,20 +29,31 @@ function text(dict: Dictionary, path: string, values: Record<string, string | nu
 }
 
 /** Independently computed expected wall-clock time (and optional fraction) in a zone, in the locale's own digits. */
-function exactClock(locale: Locale, instant: string, timeZone: string, zone: string, fraction = '') {
-  const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { timeZone, ...options }).format(new Date(instant));
-  const numerals = new Intl.NumberFormat(locale, { useGrouping: false });
-  const digits = fraction ? `.${[...fraction].map(digit => numerals.format(Number(digit))).join('')}` : '';
-  const clock = part({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  return { day: part({ day: 'numeric' }), text: `${clock}${digits} ${zone}` };
+function exactClock(page: Page, locale: Locale, instant: string, timeZone: string, zone: string, fraction = '') {
+  return page.evaluate(
+    ({ loc, iso, tz, label, frac }) => {
+      // Evaluate in the browser's ICU to avoid Node/Chromium CLDR drift; bn-IN keeps Bengali numerals like formatZonedInstant.
+      const numberingSystem = loc === 'bn-IN' ? 'beng' : undefined;
+      const part = (options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat(loc, { timeZone: tz, numberingSystem, ...options }).format(new Date(iso));
+      const numerals = new Intl.NumberFormat(loc, { numberingSystem, useGrouping: false });
+      const digits = frac ? `.${[...frac].map(digit => numerals.format(Number(digit))).join('')}` : '';
+      const clock = part({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      return { day: part({ day: 'numeric' }), text: `${clock}${digits} ${label}` };
+    },
+    { loc: locale, iso: instant, tz: timeZone, label: zone, frac: fraction },
+  );
 }
 
 // A browser zone and locale outside India: the console must still show exact UTC and IST from the selected language.
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
-/** Independently computed expected day unit for the contract target `1.00:00:00`. */
-const oneDay = (locale: Locale) => new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(1);
+/** Independently computed expected day unit for the contract target `1.00:00:00`, using the browser's ICU. */
+const oneDay = (page: Page, locale: Locale) =>
+  page.evaluate(
+    (loc) => new Intl.NumberFormat(loc, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(1),
+    locale,
+  );
 
 interface Ledger {
   readonly requests: string[];
@@ -188,14 +199,15 @@ async function openQueue(page: Page, dict: Dictionary, narrow: boolean, route: s
 async function checkFinanceAndInvoiceHandoff(page: Page, dict: Dictionary, locale: Locale, width: number) {
   const heading = page.getByRole('heading', { level: 1, name: text(dict, 'financeAttention.title') });
   await expect(heading).toBeFocused();
+  const expectedDay = await oneDay(page, locale);
   await expect(page.getByTestId('attention-policy-configured'))
-    .toContainText(text(dict, 'financeAttention.policyConfigured', { duration: oneDay(locale) }));
+    .toContainText(text(dict, 'financeAttention.policyConfigured', { duration: expectedDay }));
   await expect(page.getByTestId('attention-policy-configured')).not.toContainText('1.00:00:00');
   await expect(page.getByTestId('attention-result-count'))
     .toHaveText(text(dict, 'financeAttention.resultCount', { shown: 4, total: 4 }));
   await expect(page.getByTestId('attention-evaluated-at').locator('time')).toHaveAttribute('datetime', finance.evaluatedAt);
-  await expect(page.getByTestId('attention-evaluated-at'))
-    .toContainText(exactClock(locale, finance.evaluatedAt, 'UTC', 'UTC').text);
+  const financeEvaluatedUtc = await exactClock(page, locale, finance.evaluatedAt, 'UTC', 'UTC');
+  await expect(page.getByTestId('attention-evaluated-at')).toContainText(financeEvaluatedUtc.text);
   await noOverflow(page, width);
 
   // Follow MissingInvoice via Tab + Enter and verify localized failure, keyboard retry and loaded destination.
@@ -246,10 +258,10 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await expect(page.getByRole('heading', { level: 1, name: text(dict, 'accessAttention.title') })).toBeFocused();
   await expect(page.getByTestId('access-attention-result-count'))
     .toHaveText(text(dict, 'accessAttention.resultCount', { shown: access.items.length, total: access.counts.total }));
-  await expect(page.getByTestId('access-evaluated-at'))
-    .toContainText(exactClock(locale, access.evaluatedAt, 'Asia/Kolkata', 'IST').text);
-  await expect(page.getByTestId('access-evaluated-at'))
-    .toContainText(exactClock(locale, access.evaluatedAt, 'UTC', 'UTC').text);
+  const accessEvaluatedIst = await exactClock(page, locale, access.evaluatedAt, 'Asia/Kolkata', 'IST');
+  const accessEvaluatedUtc = await exactClock(page, locale, access.evaluatedAt, 'UTC', 'UTC');
+  await expect(page.getByTestId('access-evaluated-at')).toContainText(accessEvaluatedIst.text);
+  await expect(page.getByTestId('access-evaluated-at')).toContainText(accessEvaluatedUtc.text);
   await noOverflow(page, width);
 
   // Follow EndingException -> /accounts, exercise both retries by keyboard with focus handoff, and verify exact deadlines + zoneNote.
@@ -272,8 +284,8 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeFocused();
 
-  const paidExpected = exactClock(locale, paidDeadline, 'Asia/Kolkata', 'IST', '123456');
-  const graceExpected = exactClock(locale, graceDeadline, 'Asia/Kolkata', 'IST', '654321');
+  const paidExpected = await exactClock(page, locale, paidDeadline, 'Asia/Kolkata', 'IST', '123456');
+  const graceExpected = await exactClock(page, locale, graceDeadline, 'Asia/Kolkata', 'IST', '654321');
   const paidCell = page.getByTestId('provider-paid-through');
   const graceCell = page.getByTestId('provider-grace-ends');
   await expect(paidCell.locator('time')).toHaveAttribute('datetime', paidDeadline);
@@ -304,7 +316,8 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   expect(await page.evaluate(() => !!document.querySelector('[data-testid="linked-recovery-card"]')?.closest('[role="status"],[aria-live]'))).toBe(true);
   await expect(recoveryExpires).toContainText(paidExpected.day);
   await expect(recoveryExpires).toContainText(paidExpected.text);
-  await expect(recoveryExpires).toContainText(exactClock(locale, paidDeadline, 'UTC', 'UTC', '123456').text);
+  const paidUtcExpected = await exactClock(page, locale, paidDeadline, 'UTC', 'UTC', '123456');
+  await expect(recoveryExpires).toContainText(paidUtcExpected.text);
   await noOverflow(page, width);
 }
 
