@@ -9,20 +9,33 @@ Each project owns its docs. Its `README.md` holds the commands, local setup and 
 | Working in | Read |
 |---|---|
 | `src/backend/intelibill/` (merchant API), `tests/backend/intelibill/` | `src/backend/intelibill/README.md`, `src/backend/intelibill/architecture_doc/architecture.md`, `src/backend/intelibill/architecture_doc/patterns.md` |
-| `src/backend/licensing/`, `tests/backend/licensing/`, `tests/contracts/licensing/` | `src/backend/licensing/README.md`, `src/backend/licensing/architecture_doc/architecture.md`, `docs/licensing-rollout.md` |
+| `src/backend/licensing/`, `tests/backend/licensing/`, `tests/contracts/licensing/` | `src/backend/licensing/README.md`, `src/backend/licensing/architecture_doc/architecture.md` |
 | `src/backend/shared/`, `tests/backend/shared/` | `src/backend/shared/README.md`, `src/backend/shared/architecture_doc/architecture.md` |
 | `src/backend/barcode-master-api/`, `tests/backend/barcode-master-api/` | `src/backend/barcode-master-api/AGENTS.md`, `README.md` and `architecture_doc/architecture.md` in that folder |
 | `src/backend/hsn-finder-ai/` | `src/backend/hsn-finder-ai/README.md`, `src/backend/hsn-finder-ai/architecture_doc/architecture.md` |
 | `src/frontend/intelibill/` (merchant web) | `src/frontend/intelibill/README.md`, `src/frontend/intelibill/architecture_doc/architecture.md`, `src/frontend/intelibill/architecture_doc/patterns.md` |
 | `src/frontend/licensing/` (admin web) | `src/frontend/licensing/README.md`, `src/frontend/licensing/architecture_doc/architecture.md` |
 | `src/frontend/shared/` (`@intelibill/ui`, `@intelibill/api`) | `src/frontend/shared/README.md`, `src/frontend/shared/architecture_doc/architecture.md` |
-| `.tofu/`, `.github/workflows/infra-*.yml` | `.tofu/README.md`, `.tofu/architecture_doc/architecture.md`, `docs/infrastructure-decisions.md`, `docs/infrastructure-implementation-guide.md` |
+| `.tofu/`, `.github/workflows/infra-*.yml` | `.tofu/README.md`, `.tofu/architecture_doc/architecture.md` |
 
-The repo-root `README.md` covers the overview, local setup and the Docker stack. `docs/` holds setup, rollout, operations and security notes that span projects. When you change a project's behaviour or structure, update its `README.md` and `architecture_doc/` in the same change. Do not create a root `architecture_doc/`.
+The repo-root `README.md` covers the overview, local setup and the Docker stack. When you change a project's behaviour or structure, update its `README.md` and `architecture_doc/` in the same change. Do not create a root `architecture_doc/`.
+
+`docs/` holds notes that span projects. Read one only when your change touches its subject. Keep them to facts the code cannot state: no migration steps, verification logs or plans.
+
+| Subject | Read |
+|---|---|
+| Till sessions, expiry-aware selling, sale cancellation, guided onboarding, export limits | `docs/merchant-feature-rules.md` |
+| Offline billing: operating policy for shops and support | `docs/operations/offline-sales.md` |
+| GST documents the app issues or refuses | `docs/gst-invoice-capability-matrix.md` |
+| Licence status, trials, affiliation, entitlement delivery, cancellation, grants, billing, admin recovery | `docs/licensing-feature-rules.md` |
+| Running both services together: local stack, signed channels, operator steps | `docs/licensing-rollout.md` |
+| Mail and SMS delivery setup | `docs/auth-email-setup.md`, `docs/auth-phone-setup.md` |
+| Classifying a table for row-level security | `docs/security/tenant-policy-matrix.md` |
+| Why the infrastructure has its shape, and what is deferred | `docs/infrastructure-decisions.md` |
 
 ## Toolchain
 
-- **.NET**: SDK pinned in `global.json` (Microsoft Testing Platform runner). Warnings are errors (`Directory.Build.props`), so every build must be analyzer-clean.
+- **.NET**: SDK pinned in `global.json` (Microsoft Testing Platform runner). Warnings are errors (`Directory.Build.props`), so every build must be analyzer-clean. The backend Dockerfiles pin the SDK and runtime images by digest: move all of them together.
 - **NuGet**: Central Package Management. Versions live only in the root `Directory.Packages.props`; `<PackageReference>` is versionless. The supporting services (`barcode-master-api`, `hsn-finder-ai`) disable root CPM with their own `Directory.Build.props` / `Directory.Packages.props`: keep those copies identical and **never** add service packages to the root file.
 - **Solutions**: the root `Intelibill.slnx` lists every backend and test project. Each backend also has its own solution; the merchant solution includes HSN, and the licensing solution includes neither supporting service (`ProjectBoundaryAssertions` enforces this).
 - **Web**: Bun `1.3.11` only, never `npm` or `yarn`, with a single root `bun.lock`.

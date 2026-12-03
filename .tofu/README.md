@@ -90,7 +90,8 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    `terraform.tfvars.example`. If the resource group exists and no state tracks it, import it into
    `azurerm_resource_group.shared`. Apply a reviewed plan, then restore `backend.tf` and run
    `tofu init -migrate-state` as an operator with Storage Blob Data Contributor. The state is `bootstrap.tfstate` in
-   `tfstate`.
+   `tfstate`. Bootstrap creates role assignments and a subscription-scoped role definition, so the operator needs
+   Owner, or Contributor plus User Access Administrator, on the subscription.
 3. **GitHub.** Create the `dev-infra` and `dev` environments and set the variables above.
 4. **Database first.** Initialise `envs/dev` and fill in its `terraform.tfvars.example`, with
    `enable_mail_delivery = false` and `enable_hsn_finder_secrets = false`. Apply a reviewed plan targeting
@@ -126,7 +127,10 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    [the bootstrap script](../scripts/db/bootstrap-environment-databases.sql) with `app_dev_oid` and `mig_dev_oid`
    from `tofu output -json identities` and `lic_app_dev_oid` and `lic_mig_dev_oid` from
    `tofu output -json licensing`. Use the principal name Azure returns, since PostgreSQL can shorten long names, and
-   remove any temporary operator firewall rule afterwards.
+   remove any temporary operator firewall rule afterwards. Connect with `psql`: password sign-in is off, so the
+   password is an Entra token
+   (`az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv`).
+   An address missing from `allowed_ip_rules` shows as a time-out, not a refusal.
 8. **Check before the first release.** From the Container Apps environment: each of the four identities signs in to
    its own database and is refused by the other; the internal HTTPS origins answer; each API can sign with its own
    keys; a second Licensing API start reads a file the first wrote to its key share.
@@ -135,7 +139,7 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
    [the isolation probe](../scripts/db/verify-dev-runtime-isolation.sql). Then set up the
    [first provider owner](../src/backend/licensing/README.md#first-provider-owner), check an invitation reaches the
    Dev test inbox, and exercise signed calls both ways
-   ([entitlement delivery](../docs/licensing-entitlement-delivery.md)).
+   ([signed channels](../docs/licensing-rollout.md#signed-channels)).
 
 ## Operations
 
