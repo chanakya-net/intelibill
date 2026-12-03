@@ -281,8 +281,8 @@ backend_job = build_jobs.fetch("backend")
 backend_commands = commands(backend_job)
 backend_test = backend_job.fetch("steps").find { |step| step["name"] == "Test backend" }
 assert(
-  backend_test.dig("env", "INTEGRATION_TEST_PARALLELISM") == "${{ matrix.suite.name == 'licensing' && '4' || '' }}",
-  "Only the Licensing CI job should override integration test parallelism to four",
+  backend_test.dig("env", "INTEGRATION_TEST_PARALLELISM") == "8",
+  "Every backend CI job should run integration tests on eight slots",
 )
 assert(
   backend_job.dig("strategy", "matrix", "suite").to_s.include?("needs.changes.outputs.backend_suites"),

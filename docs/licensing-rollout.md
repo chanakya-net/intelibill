@@ -17,7 +17,7 @@ eight), across LIFO-affinitized slots (`IntegrationSlotPool`), while tests withi
 execute back-to-back on the same warm host pool (`LicensingSlotPool`) to avoid evicting
 distinct class host configurations. Do not set `maxParallelThreads` in `xunit.runner.json`:
 it overrides the attribute, and more running classes than slots spreads each class over
-several slots. The GitHub Actions Licensing job sets the limit to four slots.
+several slots. The GitHub Actions backend jobs set the limit to eight slots.
 One PostgreSQL container serves ordinary tests (with `-c log_statement=ddl` enabled only on
 isolated containers). Each execution slot (`0..Degree-1`) owns its process-wide warm host
 pool (`LicensingSlotPool`), lazily cloned `merchant_slot_{slot}` database, and per-slot
