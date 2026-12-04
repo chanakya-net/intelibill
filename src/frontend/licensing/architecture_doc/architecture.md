@@ -322,7 +322,9 @@ Browser side:
   appearance verification in `admin-landing.spec.ts`, `appearance-profile.fixture.ts` builds the
   Merchant bundle (`../intelibill/dist/INVENTORY/browser`) once in a worker fixture and enables
   per-request root routing on `static-server.ts` (`x-intelibill-app` header with `Cache-Control:
-  no-store` and `Vary`). Suites: `admin-landing`,
+  no-store` and `Vary`). Merchant's `palette-storage-sync.spec.ts` uses the same fixture with
+  `licensingBundle: 'build'` to build both apps from the Merchant working directory and verify native
+  storage events across live tabs. Suites: `admin-landing`,
   `billing-money-report`, `device-permits`, `finance-attention`, `billing-navigation`, `reopening`,
   `shop-closure`, `suspensions`, several across narrow (320/390 px) and desktop (1440 px) viewports.
 
