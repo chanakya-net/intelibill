@@ -2,6 +2,8 @@ import { serveChoices, selectFixture } from './record-picker-fixture';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { startStaticServer } from './static-server';
+import { seedPalette } from './palette-matrix.fixture';
+import { expectContrastAtLeast } from '../../../intelibill/tests/ui-audit/fixtures/palette-audit.helper';
 
 const account = 'b1111111-1111-4111-8111-111111111111';
 const other = 'b2222222-2222-4222-8222-222222222222';
@@ -14,6 +16,14 @@ const device = (over: object) => ({
   knownPermitEnd: '2026-11-23T03:59:59.999999Z', outstandingPermits: 1, limit: 'VerificationFreshness',
   accountRevision: 2, shopRevision: 3, authorityVerifiedAt: '2026-11-21T03:59:59.999999Z', ...over,
 });
+const notification = {
+  jobId: 'notice-1', scopeKind: 'Account', scopeId: account, audience: 'CommercialBillingRole',
+  purpose: 'PaidRenewalReminder', sourceKind: 'Paid', sourceId: account, sourceRevision: 'v1:abc',
+  threshold: 'PaidMinus7Days', status: 'Scheduled', isDue: true, dueAt: evaluatedAt,
+  effectiveDeadlineAt: '2026-11-29T04:00:00Z', timeZone: 'Asia/Kolkata', locale: 'en-IN',
+  allowedChannels: ['InApp', 'Email'], templateKey: 'notice.paid.minus7', guidanceCode: 'PaidRenewalDue',
+  coveredShopCount: 1, paymentDoesNotLiftSuspension: false, plannedAt: evaluatedAt, commercial: null,
+};
 const ended = device({ deviceRef: 'cd'.repeat(32), shopId: otherShop, shopName: 'Back Office Shop', outstanding: false,
   outstandingPermits: 0, knownPermitEnd: '2026-11-22T04:00:00Z', lastSynchronizedAt: null, lastContactAt: '2026-11-20T04:00:00Z',
   lastPermitIssuedAt: '2026-11-20T04:00:00Z', limit: 'LicenceEnd' });
@@ -31,6 +41,7 @@ for (const width of [1440, 390]) {
     page.on('pageerror', error => problems.push(error.message));
     try {
       await page.setViewportSize({ width, height: 860 });
+      await seedPalette(page, 'lagoon', 'light');
       await page.route('**/api/admin/auth/session', route => route.fulfill({ json: {
         adminId: 'b3333333-3333-4333-8333-333333333333', sessionId: 'b4444444-4444-4444-8444-444444444444',
         capabilities, accessExpiresAt: new Date(Date.now() + 300_000).toISOString(),
@@ -59,7 +70,7 @@ for (const width of [1440, 390]) {
             accountId: target,
             evaluatedAt,
             commercialIncluded: capabilities.includes('billing') || capabilities.includes('licensing-manager'),
-            items: [],
+            items: target === account ? [notification] : [],
             nextCursor: null,
           },
         });
@@ -86,6 +97,11 @@ for (const width of [1440, 390]) {
       await read.click();
       const panel = page.getByTestId('device-permit-panel');
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(2);
+      await expectContrastAtLeast(panel.locator('.device-facts dt').first(), 4.5, 'device permission label');
+      const notificationRow = page.getByTestId('provider-notification-row');
+      await expect(notificationRow).toHaveCount(1);
+      await expectContrastAtLeast(notificationRow.locator('.notif-facts dt').first(), 4.5, 'notification label');
+      await expectContrastAtLeast(notificationRow.locator('.notif-card__sep'), 4.5, 'notification separator');
 
       // Exact end and remaining time come from the server's evaluation instant; the upload time is its own fact.
       await expect(panel.getByTestId('device-permit-end')).toHaveText([

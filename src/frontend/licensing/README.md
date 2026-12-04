@@ -154,3 +154,8 @@ A linked attention item on account status retries one temporary service outage b
 Billing operators can leave a lookup, refund intake, finance attention queue or money report open. Changes to committed billing records update the visible results automatically. The current filter and visible page depth are retained.
 
 An open invoice history follows new versions. If another operator replaces the version under review, the editor keeps the entered metadata and file, clears the previous confirmation, and asks for review against the new version. A pending upload retains its original bytes and recovery operation.
+
+The release suite checks the Provider Console overview and populated money report in all five palettes, in light
+and dark, at desktop and phone widths. It also checks capability-scoped routes, authentication, an open language
+menu and a populated report during palette changes, focus and selection, native select contrast, and secondary-surface labels. See the architecture notes for fixture and
+route-audit limits.

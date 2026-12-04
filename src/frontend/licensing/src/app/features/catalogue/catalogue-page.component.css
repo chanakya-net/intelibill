@@ -65,7 +65,7 @@ fieldset {
 
 .plan__meta {
   font-size: 0.84rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
   font-variant-numeric: tabular-nums;
 }
 

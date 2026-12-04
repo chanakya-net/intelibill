@@ -351,3 +351,36 @@ Finance and access queues resolve labels for their loaded rows in bounded batche
 The finance views in a tab share one session-bound WebSocket at `/api/admin/live/finance`. A change or reconnect triggers the existing permission-checked reads. Read-only lists follow the current filter's new continuation chain and replace the visible results together. Revocation clears finance results. Notifications do not submit commands or confirm previews.
 
 An open invoice history follows new versions. If another operator replaces the version under review, the editor keeps the entered metadata and file, clears the previous confirmation, and asks for review against the new version. A pending upload retains its original bytes and recovery operation.
+
+## Provider Console palette audit
+
+The release palette matrix covers the overview and contract-shaped, populated money report in all five palettes,
+both resolved modes, and 1440px/390px layouts. It checks rendered colours, values, status/amount contrast,
+selected report filters, visible focus, native select affordance contrast, and in-place report palette switching. Existing appearance tests exercise keyboard selection, focus return,
+touch and sign-in persistence; the language menu test changes palette from another tab while the menu stays open.
+Secondary-surface labels, queue metadata, permit disclaimers, payment confirmation metadata, the session footer,
+hovered card descriptions and authenticator captions use `--ib-muted-on-surface-2`: it equals `--ib-muted` for
+IB-Default and other modes, but raises Lagoon Light contrast on the secondary surface. QR codes intentionally retain
+their white plate and dark modules for scan reliability. Additional-palette native select chevrons use the shared
+secondary ink in normal mode and fall back to the native dropdown indicator under `forced-colors: active`;
+IB-Default retains its existing SVG.
+
+The route audit visits `/`, `/registered-shops`, `/security/sessions`, `/security/recovery`, `/audit`, `/payments`,
+`/payments/review`, `/payments/refunds`, `/payments/refunds/:account/:request/approve`, `/payments/documents`,
+`/reports/money`, `/attention/finance`, `/attention/access`, `/restrictions`, `/restrictions/reopening`,
+`/coverage-exceptions`, `/accounts/:accountId/coverage-transfers`, `/accounts/:accountId/timeline`,
+`/accounts/:accountId/coverage-exceptions`, `/accounts`, `/catalogue`, `/admin-users`, and `/admin-users/invite`.
+It uses all relevant grants and checks rendered headings and shells in Lagoon Dark at both widths; it deliberately
+returns 404 for non-session APIs, so this is route and error-state coverage, not populated workflow coverage.
+Existing release fixtures separately populate reports and exercise finance/access handoffs, restrictions, reopening,
+coverage reviews and device permits. The audit also opens `/auth/sign-in`, `/auth/recovery`, `/auth/bootstrap`,
+`/auth/bootstrap/enrollment`, `/auth/invitation` and `/auth/mfa-enrollment` in Graphite Light using an unauthenticated
+fixture. The wildcard route redirects to `/` and the session guard redirects unauthenticated protected routes to
+sign-in. A support-only fixture confirms governance/catalogue navigation is hidden and their direct URLs show denial.
+Navigation grants are defined by `console-navigation.ts`; each destination independently enforces its own capability.
+
+For an IB-Default comparison, serve the immutable issue baseline and candidate on ports 4392 and 4391 and run
+`bun tests/release/compare-ib-default.ts` from this directory. It compares computed colour, background, border and
+font size on fixture-backed overview, menu, session detail and button in both modes and widths. Against baseline
+`3e447cf994bfe64d743f1e271921e522ee51afd1`, all sampled properties matched. The semantic label correction changes
+Lagoon Light only; it does not change IB-Default.

@@ -17,6 +17,8 @@ import {
 } from './appearance-controls.fixture';
 import { appearanceTest } from './appearance-profile.fixture';
 import { startStaticServer } from './static-server';
+import { assertConsolePalette, PALETTE_MODE_MATRIX, seedPalette } from './palette-matrix.fixture';
+import { expectContrastAtLeast, hexToCssRgb } from '../../../intelibill/tests/ui-audit/fixtures/palette-audit.helper';
 
 const admin = resolve('dist/ADMIN/browser');
 
@@ -359,3 +361,84 @@ test.describe('production theme @first-paint', () => {
     }
   });
 });
+
+for (const width of [1440, 390]) {
+  for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+    test(`overview palette ${spec.id} ${mode} at ${width}px`, async ({ page }) => {
+      const server = await startStaticServer(admin);
+      try {
+        await page.setViewportSize({ width, height: 900 });
+        await seedPalette(page, spec.id, mode);
+        await installAdminAuthRoutes(page, true);
+        await page.goto(server.origin + '/');
+        await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Granted capabilities' })).toBeVisible();
+        await assertConsolePalette(page, spec, mode);
+        await expect(page.locator('.landing-hero')).toHaveCSS('background-color',
+          hexToCssRgb(spec[mode].surface));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      } finally {
+        await server.close();
+      }
+    });
+  }
+}
+
+test('session details remain readable on Lagoon secondary surfaces', async ({ page }) => {
+  const server = await startStaticServer(admin);
+  try {
+    await seedPalette(page, 'lagoon', 'light');
+    await installAdminAuthRoutes(page, true);
+    await page.route('**/api/admin/sessions', route => route.fulfill({ json: {
+      items: [{
+        id: 'a4444444-4444-4444-8444-444444444444', isCurrent: true,
+        createdAt: '2026-01-01T00:00:00Z', lastSeenAt: '2026-01-01T00:00:00Z',
+        absoluteExpiresAt: '2027-01-01T00:00:00Z',
+      }], nextCursor: null,
+    } }));
+    await page.goto(server.origin + '/security/sessions');
+    const label = page.getByText('Signed in', { exact: true });
+    await expect(label).toBeVisible();
+    await expectContrastAtLeast(label, 4.5, 'session detail label');
+  } finally {
+    await server.close();
+  }
+});
+
+for (const width of [1440, 390]) {
+  test(`open language overlay follows palette changes at ${width}px`, async ({ page, context }) => {
+    const server = await startStaticServer(admin);
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await seedPalette(page, 'ib-default', 'dark');
+      await installAdminAuthRoutes(page, true);
+      await page.goto(server.origin + '/');
+      await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
+      await page.getByTestId('console-language').click();
+      const menu = page.locator('.adm-lang-popover');
+      await expect(menu).toBeVisible();
+      await expect(menu).toHaveCSS('background-color', 'rgb(22, 25, 31)');
+      await menu.evaluate(element => element.setAttribute('data-palette-probe', 'still-open'));
+      const sibling = await context.newPage();
+      try {
+        await sibling.goto(server.origin + '/auth/sign-in');
+        await sibling.evaluate(() => localStorage.setItem('intelibill.licensing.palette.v1', 'cobalt'));
+        await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');
+        await expect(menu).toHaveAttribute('data-palette-probe', 'still-open');
+        await expect(menu).toHaveCSS('background-color', 'rgb(24, 34, 57)');
+        const selected = menu.locator('.adm-lang-option.is-active');
+        await selected.evaluate(async element => {
+          await Promise.all(element.getAnimations().map(animation => animation.finished));
+        });
+        await expectContrastAtLeast(selected, 4.5, 'selected language');
+      } finally {
+        await sibling.close();
+      }
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(page.getByTestId('console-language')).toBeFocused();
+    } finally {
+      await server.close();
+    }
+  });
+}
