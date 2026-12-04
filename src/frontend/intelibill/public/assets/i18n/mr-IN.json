@@ -735,6 +735,9 @@
       "status": "स्थिती",
       "stock": "स्टॉक पातळी"
     },
+    "productPolicyInherited": "दुकानाचे धोरण लागू आहे",
+    "productPolicyOverride": "उत्पादनाचे स्वतंत्र धोरण",
+    "saveProduct": "उत्पादन जतन करा",
     "editProduct": "उत्पादन संपादित करा",
     "editProductDescription": "तुमच्या सध्याच्या सक्रिय दुकानासाठी उत्पादन तपशील अपडेट करा.",
     "batchInboundTitle": "इन्व्हेंटरी जोडा",
@@ -805,6 +808,7 @@
     "newBatchQuantity": "नवीन बॅच मात्रा",
     "unitCost": "युनिट खर्च",
     "costImpact": "P/L परिणाम",
+    "adjustmentImpact": "समायोजनाचा परिणाम",
     "submitAdjustment": "समायोजन सबमिट करा",
     "adjustmentNotesPlaceholder": "या समायोजनासाठी नोट्स जोडा",
     "adjustmentDirection": {
@@ -3487,6 +3491,8 @@
     "allCounters": "सर्व काउंटर",
     "manageShopSettings": "दुकान व्यवस्थापन",
     "exactCount": "अचूक",
+    "sessionDetails": "सत्राचा तपशील",
+    "entryRange": "{{total}} पैकी {{start}}–{{end}}",
     "transactionsTab": "व्यवहार",
     "sourceRecordsTab": "स्रोत नोंदी"
   },
@@ -3526,7 +3532,8 @@
     "newItemInherits": "नवीन उत्पादने दुकानाचे धोरण वापरतात. निर्मितीनंतर मालक वेगळे धोरण ठरवू शकतो.",
     "receiptRequired": "या उत्पादनासाठी मुदत तारीख आवश्यक आहे.",
     "dateOrder": "उत्पादन तारीख मुदत तारखेनंतर नसावी.",
-    "noActiveHolds": "या बॅचमध्ये सध्या वेगळा ठेवलेला साठा नाही. मुक्त करण्यासाठी किंवा विल्हेवाट लावण्यासाठी साठा नाही.",
+    "noActiveHolds": "या बॅचमध्ये सध्या वेगळा ठेवलेला साठा नाही.",
+    "noActiveHoldsDetail": "मुक्त करण्यासाठी किंवा विल्हेवाट लावण्यासाठी साठा नाही.",
     "historyTitle": "विलग साठा व इतिहास",
     "historySubtitle": "या बॅचसाठी मुदतसमाप्ती होल्ड, क्लिअरन्स आणि राइट-ऑफचे पुनरावलोकन करा.",
     "valuationNote": "प्रत्यक्ष साठ्यात विलग मालाची नोंदलेली किंमत असते. विलगीकरण म्हणजे आपोआप नुकसान किंवा मूल्याची हमी नाही.",

@@ -7,6 +7,53 @@
   margin-top: 1rem;
 }
 
+.product-policy-disclosure {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface-2);
+}
+
+.product-policy-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.875rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.product-policy-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.product-policy-disclosure > summary::before {
+  content: '';
+  flex: 0 0 0.48rem;
+  height: 0.48rem;
+  border-block-start: 2px solid var(--ib-primary-ink);
+  border-inline-end: 2px solid var(--ib-primary-ink);
+  transform: rotate(45deg);
+}
+
+.product-policy-disclosure[open] > summary::before {
+  transform: rotate(135deg);
+}
+
+.product-policy-status {
+  margin-inline-start: auto;
+  color: var(--ib-muted);
+  text-align: end;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.product-policy-body {
+  border: 0;
+  border-block-start: 1px solid var(--ib-border);
+  border-radius: 0 0 var(--ib-radius-md) var(--ib-radius-md);
+  box-shadow: none;
+}
+
 .policy-card {
   font-size: 0.875rem;
   line-height: 1.5;
@@ -39,6 +86,11 @@
 .policy-refresh {
   display: flex;
   justify-content: flex-end;
+}
+
+.product-policy-body .policy-actions {
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .policy-readiness {

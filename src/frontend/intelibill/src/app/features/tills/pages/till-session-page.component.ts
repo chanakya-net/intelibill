@@ -11,10 +11,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   IbButtonDirective,
-  IbEmptyStateComponent,
   IbErrorBannerComponent,
   IbKbdComponent,
-  IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
 } from '@intelibill/ui';
@@ -22,7 +20,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideArrowDownLeft,
   LucideArrowUpRight,
-  LucideCalendar,
   LucideCheck,
   LucideCircleCheck,
   LucideClock,
@@ -33,8 +30,6 @@ import {
   LucidePrinter,
   LucideRefreshCw,
   LucideUnlock,
-  LucideUser,
-  LucideWallet,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
@@ -45,11 +40,14 @@ import {
   OperatingAccessHintService,
   operatingAccessErrorKey,
 } from '../../billing/status/operating-access-hint.service';
+import { TillSessionHistoryComponent } from '../components/till-session-history.component';
+import { TillSessionLedgerComponent } from '../components/till-session-ledger.component';
+import { TillSessionLedger } from '../services/till-session-ledger';
 import { TillPendingActionsComponent } from '../components/till-pending-actions.component';
 import { TillContextService } from '../services/till-context.service';
 import { TillDraftService } from '../services/till-draft.service';
-import { tillEvidenceLabel, tillPurposeLabel } from '../services/till-labels';
-import { Till, TillSession, TillSessionDetail } from '../services/till.models';
+import { tillEvidenceLabel } from '../services/till-labels';
+import { Till, TillSession } from '../services/till.models';
 import { TillService } from '../services/till.service';
 
 @Component({
@@ -61,15 +59,12 @@ import { TillService } from '../services/till.service';
     DefinitionAccessNoticeComponent,
     FormsModule,
     IbButtonDirective,
-    IbEmptyStateComponent,
     IbErrorBannerComponent,
     IbKbdComponent,
-    IbPaginationComponent,
     IbTagComponent,
     KeyValuePipe,
     LucideArrowDownLeft,
     LucideArrowUpRight,
-    LucideCalendar,
     LucideCheck,
     LucideCircleCheck,
     LucideClock,
@@ -80,21 +75,23 @@ import { TillService } from '../services/till.service';
     LucidePrinter,
     LucideRefreshCw,
     LucideUnlock,
-    LucideUser,
     RouterLink,
     TillPendingActionsComponent,
+    TillSessionLedgerComponent,
+    TillSessionHistoryComponent,
     TranslocoPipe,
   ],
+  providers: [TillSessionLedger],
   templateUrl: './till-session-page.component.html',
   styleUrl: './till-session-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TillSessionPageComponent {
-  readonly purposeLabel = tillPurposeLabel;
+  readonly ledger = inject(TillSessionLedger);
+  readonly showDetails = signal(false);
   readonly evidenceLabel = tillEvidenceLabel;
   readonly context = inject(TillContextService);
   readonly access = inject(OperatingAccessHintService);
-  readonly emptyIcon = LucideWallet.icon;
 
   private readonly api = inject(TillService);
   private readonly auth = inject(AuthService);
@@ -117,55 +114,17 @@ export class TillSessionPageComponent {
   >([]);
   readonly tills = signal<Till[]>([]);
   readonly history = signal<TillSession[]>([]);
-  readonly detail = signal<TillSessionDetail | null>(null);
+  readonly detail = this.ledger.detail;
   readonly error = signal('');
   readonly busy = signal(false);
   readonly pending = signal(0);
   readonly page = signal(1);
   readonly total = signal(0);
-  readonly statusFilter = signal<'all' | 'open' | 'review' | 'closed'>('all');
-  readonly counterFilter = signal('');
   readonly setupPanel = signal<'open' | 'create' | null>(null);
-  readonly auditTab = signal<'movements' | 'sources'>('movements');
-
-  readonly counterNames = computed(() => {
-    const names = new Set<string>();
-    for (const till of this.tills()) {
-      names.add(till.name);
-    }
-    for (const session of this.history()) {
-      names.add(session.tillName);
-    }
-    return [...names].sort((a, b) => a.localeCompare(b));
-  });
-
-  readonly filteredHistory = computed(() => {
-    const status = this.statusFilter();
-    const counter = this.counterFilter();
-    return this.history().filter((session) => {
-      if (counter && session.tillName !== counter) {
-        return false;
-      }
-      if (status === 'open') {
-        return session.state === 'Open';
-      }
-      if (status === 'review') {
-        return session.awaitingReview;
-      }
-      if (status === 'closed') {
-        return session.state === 'Closed';
-      }
-      return true;
-    });
-  });
 
   readonly openSessionCount = computed(
     () => this.history().filter((session) => session.state === 'Open').length,
   );
-  readonly reviewSessionCount = computed(
-    () => this.history().filter((session) => session.awaitingReview).length,
-  );
-
   name = '';
   tillId = '';
   cashierId = '';
@@ -218,8 +177,10 @@ export class TillSessionPageComponent {
       this.total.set(sessions.totalCount);
       this.pending.set(actions.filter((x) => x.pending).length);
       this.cashierId ||= owner.userId;
-      if (!this.detail() && sessions.items.length > 0) {
-        void this.inspect(sessions.items[0].id);
+      if (!sessions.items.some(session => session.id === this.ledger.selectedId())) {
+        await this.inspect(sessions.items[0]?.id ?? '');
+      } else {
+        await this.ledger.refresh();
       }
     } catch {
       if (sameOwner(owner, this.context.owner())) {
@@ -230,23 +191,16 @@ export class TillSessionPageComponent {
     }
   }
 
-  async inspect(id: string, page = 1): Promise<void> {
-    if (this.detail()?.session.id !== id) {
+  async inspect(id: string): Promise<void> {
+    if (this.ledger.selectedId() !== id) {
       this.countedCash = null;
+      this.amount = 0;
+      this.overrideReason = '';
       this.reason = '';
       this.finalizeOverdue = false;
-      this.auditTab.set('movements');
+      this.showDetails.set(false);
     }
-    const owner = this.context.owner();
-    this.error.set('');
-    try {
-      const result = await firstValueFrom(this.api.detail(id, page));
-      if (sameOwner(owner, this.context.owner())) {
-        this.detail.set(result);
-      }
-    } catch {
-      this.error.set('tills.loadError');
-    }
+    await this.ledger.select(id);
   }
 
   async act(
@@ -287,10 +241,6 @@ export class TillSessionPageComponent {
         this.reason = '';
       }
       await this.reload();
-      const id = this.detail()?.session.id;
-      if (id) {
-        await this.inspect(id);
-      }
     } catch (error) {
       if (sameOwner(owner, this.context.owner())) {
         this.access.reportRefusal(error, scope);
@@ -405,11 +355,6 @@ export class TillSessionPageComponent {
     return s.cashierId === this.context.owner()?.userId || this.manager();
   }
 
-  changePage(delta: number): void {
-    this.page.update((x) => Math.max(1, x + delta));
-    void this.reload();
-  }
-
   onHistoryPageChange(nextPage: number): void {
     this.page.set(nextPage);
     void this.reload();
@@ -419,7 +364,4 @@ export class TillSessionPageComponent {
     this.setupPanel.update((current) => (current === panel ? null : panel));
   }
 
-  auditTotal(detail: TillSessionDetail): number {
-    return Math.max(detail.movements.totalCount, detail.sources.totalCount);
-  }
 }

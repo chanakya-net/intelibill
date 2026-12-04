@@ -1,4 +1,4 @@
-import { injectScopedPrint } from '../../../../core/context/scoped-print';
+import { closePrintView, injectScopedPrint } from '../../../../core/context/scoped-print';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -51,7 +51,7 @@ export class CreditNotePrintPageComponent {
   }
 
   onClose(): void {
-    window.close();
+    closePrintView('/sales/credit-notes');
   }
 
   isExpired(creditNote: CreditNotePrintDto): boolean {

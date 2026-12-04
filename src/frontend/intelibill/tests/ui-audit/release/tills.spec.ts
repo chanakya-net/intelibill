@@ -157,10 +157,6 @@ async function fixture(
   return { value, posts };
 }
 async function inspect(page: Page) {
-  await page
-    .getByRole('button')
-    .filter({ has: page.locator('strong', { hasText: 'Front counter' }) })
-    .click();
   await expect(page.getByRole('heading', { name: 'Shift transactions' })).toBeVisible();
 }
 for (const width of [1440, 390])
@@ -175,13 +171,88 @@ for (const width of [1440, 390])
     await expect(
       page.getByRole('link', { name: 'Open authorized source reference' }),
     ).toHaveAttribute('href', '/sales/real-parent-sale-id/print');
-    await expect(page.getByText('Recorded UPI:', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Session details' }).click();
+    await expect(page.getByText('Recorded UPI', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${OUTPUT}/normal-${width}.png`, fullPage: true });
   });
+for (const viewport of [
+  { width: 1476, height: 1100 },
+  { width: 1280, height: 720 },
+  { width: 390, height: 844 },
+  { width: 375, height: 667 },
+]) {
+  test(`keeps the ledger pager visible and replaces real pages at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const { value } = await fixture(page);
+    const other = { ...value, id: 'session-two', tillName: 'Back counter' };
+    const entries = Array.from({ length: 27 }, (_, index) => ({
+      ...movements().items[0],
+      id: 'entry-' + (index + 1),
+      sequence: index + 1,
+      parentSaleId: 'sale-' + (index + 1),
+    }));
+    const history = [value, other, ...Array.from({ length: 19 }, (_, i) => ({
+      ...value, id: 'session-history-' + i, tillName: 'Counter ' + i,
+    }))];
+    await page.route('**/api/tills/sessions?*', r => {
+      const params = new URL(r.request().url()).searchParams;
+      const page = Number(params.get('page'));
+      const pageSize = Number(params.get('pageSize'));
+      const start = (page - 1) * pageSize;
+      return json(r, { items: history.slice(start, start + pageSize), page, pageSize, totalCount: history.length });
+    });
+    await page.route('**/api/tills/sessions/session-*', r => {
+      const url = new URL(r.request().url());
+      const current = history.find(session => url.pathname.endsWith('/' + session.id)) ?? value;
+      const page = Number(url.searchParams.get('page'));
+      const pageSize = Number(url.searchParams.get('pageSize'));
+      const start = (page - 1) * pageSize;
+      const rows = current === other ? entries.slice(0, 1) : entries;
+      return json(r, {
+        session: current,
+        movements: { page, pageSize, totalCount: rows.length, items: rows.slice(start, start + pageSize) },
+        sources: { page, pageSize, totalCount: 0, items: [] },
+      });
+    });
+    await page.goto(`${server.origin}/tills`);
+    const ledger = page.locator('app-till-session-ledger');
+    const next = ledger.getByRole('button', { name: 'Next', exact: true });
+    const links = ledger.getByRole('link');
+    await expect(links.first()).toHaveAttribute('href', '/sales/sale-1/print');
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => next.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+    const list = ledger.locator('.tills-audit');
+    // The fixture rows share a height, so a full page should leave less than one row of space.
+    await expect.poll(() => list.evaluate(element => {
+      const rows = element.querySelectorAll('.tills-audit__item');
+      const rowHeight = rows[0]?.getBoundingClientRect().height;
+      if (!rowHeight) return false;
+      return rows.length === Math.max(1, Math.floor(element.getBoundingClientRect().height / rowHeight));
+    })).toBe(true);
+    const firstPage = await links.count();
+    await next.click();
+    await expect(links.first()).toHaveAttribute('href', '/sales/sale-' + (firstPage + 1) + '/print');
+    if (viewport.width < 680) {
+      await page.getByRole('combobox', { name: 'Session history' }).selectOption(other.id);
+    } else {
+      await page.getByRole('button', { name: /Back counter/ }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Back counter' })).toBeVisible();
+    await expect(links).toHaveCount(1);
+    await expect(links.first()).toHaveAttribute('href', '/sales/sale-1/print');
+    await expect(next).toBeDisabled();
+    await page.locator('.tills-feed__footer').getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { name: 'Counter 18', exact: true })).toBeVisible();
+    await expect(links.first()).toHaveAttribute('href', '/sales/sale-1/print');
+  });
+}
 for (const state of ['empty', 'error', 'overdue', 'closed'] as const)
   test(`renders ${state} state`, async ({ page }) => {
     await fixture(page, state);
@@ -191,6 +262,7 @@ for (const state of ['empty', 'error', 'overdue', 'closed'] as const)
     else {
       await inspect(page);
       if (state === 'overdue') {
+        await page.getByRole('button', { name: 'Session details' }).click();
         await expect(page.getByText('This is an overdue count', { exact: false })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Cash in', exact: true })).toHaveCount(0);
       } else {
@@ -211,6 +283,7 @@ test('unknown movement shows original business facts and reloads the exact reque
   const { posts } = await fixture(page, 'unknown');
   await page.goto(`${server.origin}/tills`);
   await inspect(page);
+  await page.getByRole('button', { name: 'Session details' }).click();
   await page.getByLabel('Amount', { exact: true }).fill('200');
   await page
     .getByLabel('Reason (required for transfers, variance or overdue finalization)', {
@@ -331,10 +404,13 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
   await install(page);
   await page.goto(`${server.origin}/tills`);
   await expect(page.getByRole('heading', { name: 'Create named till' })).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Physical till', exact: true }).selectOption('till-one');
-  await page.getByLabel('Counted opening float', { exact: true }).fill('1000');
   await page.getByRole('button', { name: 'Open session', exact: true }).click();
+  const opening = page.locator('.tills-setup-drawer');
+  await opening.getByRole('combobox', { name: 'Physical till', exact: true }).selectOption('till-one');
+  await opening.getByLabel('Counted opening float', { exact: true }).fill('1000');
+  await opening.getByRole('button', { name: 'Open session', exact: true }).click();
   await inspect(page);
+  await page.getByRole('button', { name: 'Session details' }).click();
   await page.getByLabel('Amount', { exact: true }).fill('20');
   await page
     .getByLabel('Reason (required for transfers, variance or overdue finalization)', {
@@ -363,12 +439,14 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
   await install(review);
   await review.goto(`${server.origin}/tills`);
   await inspect(review);
+  await review.getByRole('button', { name: 'Session details' }).click();
   await review
     .getByLabel('Manager review reason', { exact: true })
     .fill('Witnessed recount accepted');
   await review.getByRole('button', { name: 'Acknowledge frozen variance', exact: true }).click();
   await expect(review.locator('p').filter({ hasText: 'Witnessed recount accepted' })).toBeVisible();
   await review.getByRole('link', { name: 'Print frozen close' }).click();
+  await expect(review).toHaveURL(/\/tills\/sessions\/session-one\/print$/);
   await expect(review.getByText('₹1,010.00', { exact: true })).toBeVisible();
   await expect(review.getByText('-₹10.00', { exact: true })).toBeVisible();
   expect(posts.map((x) => x.path.split('/').pop())).toEqual([

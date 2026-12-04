@@ -9,7 +9,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { injectScopedPrint } from '../../../core/context/scoped-print';
+import { closePrintView, injectScopedPrint } from '../../../core/context/scoped-print';
 import {
   ApiErrorMessageService,
   type LocalizedError,
@@ -63,7 +63,7 @@ export class PurchaseOrderPrintViewComponent {
   }
 
   onClose(): void {
-    window.close();
+    closePrintView('/inventory/purchase-orders');
   }
 
   private loadPurchaseOrder(): void {

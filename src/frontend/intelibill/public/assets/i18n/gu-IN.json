@@ -735,6 +735,9 @@
       "status": "સ્થિતિ",
       "stock": "સ્ટોક સ્તર"
     },
+    "productPolicyInherited": "દુકાનની નીતિ લાગુ છે",
+    "productPolicyOverride": "ઉત્પાદનની અલગ નીતિ",
+    "saveProduct": "ઉત્પાદન સાચવો",
     "editProduct": "ઉત્પાદન સંપાદિત કરો",
     "editProductDescription": "તમારી વર્તમાન સક્રિય દુકાન માટે ઉત્પાદન વિગતો અપડેટ કરો.",
     "batchInboundTitle": "ઇન્વેન્ટરી ઉમેરો",
@@ -805,6 +808,7 @@
     "newBatchQuantity": "નવી બેચ માત્રા",
     "unitCost": "યુનિટ ખર્ચ",
     "costImpact": "P/L અસર",
+    "adjustmentImpact": "સમાયોજનની અસર",
     "submitAdjustment": "સમાયોજન સબમિટ કરો",
     "adjustmentNotesPlaceholder": "આ સમાયોજન માટે નોંધો ઉમેરો",
     "adjustmentDirection": {
@@ -3487,6 +3491,8 @@
     "allCounters": "બધા કાઉન્ટર",
     "manageShopSettings": "દુકાન સંચાલન",
     "exactCount": "ચોક્કસ",
+    "sessionDetails": "સત્રની વિગતો",
+    "entryRange": "{{total}} માંથી {{start}}–{{end}}",
     "transactionsTab": "વ્યવહારો",
     "sourceRecordsTab": "સ્રોત રેકોર્ડ"
   },
@@ -3526,7 +3532,8 @@
     "newItemInherits": "નવા ઉત્પાદનો દુકાનની નીતિ અપનાવે છે. બનાવ્યા પછી માલિક અલગ નીતિ આપી શકે છે.",
     "receiptRequired": "આ ઉત્પાદન માટે સમાપ્તિ તારીખ જરૂરી છે.",
     "dateOrder": "ઉત્પાદન તારીખ સમાપ્તિ તારીખ પછી ન હોઈ શકે.",
-    "noActiveHolds": "આ બેચમાં હાલમાં અલગ રાખેલો કોઈ સ્ટોક નથી. છોડવા કે નિકાલ કરવા માટે કોઈ સ્ટોક નથી.",
+    "noActiveHolds": "આ બેચમાં હાલમાં અલગ રાખેલો કોઈ સ્ટોક નથી.",
+    "noActiveHoldsDetail": "છોડવા કે નિકાલ કરવા માટે કોઈ સ્ટોક નથી.",
     "historyTitle": "અલગ સ્ટોક અને ઇતિહાસ",
     "historySubtitle": "આ બેચ માટે એક્સપાયરી હોલ્ડ્સ, ક્લિયરન્સ અને રાઇટ-ઓફની સમીક્ષા કરો.",
     "valuationNote": "ભૌતિક સ્ટોકમાં અલગ માલની નોંધેલી કિંમત છે. અલગ રાખવું આપોઆપ નુકસાન કે મૂલ્યની ખાતરી નથી.",

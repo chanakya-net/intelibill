@@ -249,72 +249,52 @@
   </div>
 </ib-dialog>
 
+@let adjustmentBatch = selectedBatch();
 <ib-dialog
   [open]="isAdjustmentDialogOpen()"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.adjustBatch' | transloco"
-  [subtitle]="'inventory.adjustBatchSubtitle' | transloco"
+  [subtitle]="adjustmentBatch ? adjustmentBatch.itemName + ' · ' + adjustmentBatch.batchNumber : ''"
   [closeLabel]="'common.close' | transloco"
   size="lg"
-  [flushBody]="true"
+  panelClass="batch-adjustment-dialog"
   [dismissible]="!isAdjustmentSaving()"
   (closed)="isAdjustmentDialogOpen.set(false)"
 >
   <form
     id="batch-adjustment-form"
     [formGroup]="adjustmentForm"
-    class="ib-dialog-split"
+    class="ib-editor-dialog-form"
     (ngSubmit)="onSaveAdjustment()"
   >
-    <div class="ib-dialog-split__main">
-      <div class="ib-form-grid">
-        <div class="ib-field">
-          <label for="batch-adj-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
-          <select id="batch-adj-direction" class="ib-select" formControlName="direction">
-            @for (option of directionOptions(); track option.value) {
-              <option [value]="option.value">{{ option.label }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="ib-field">
-          <label for="batch-adj-quantity">{{ 'inventory.quantity' | transloco }}</label>
-          <input
-            id="batch-adj-quantity"
-            type="number"
-            class="ib-input"
-            formControlName="quantity"
-            min="0.001"
-            step="any"
-          />
-          @if (adjustmentQuantityError(); as precision) {
-            <small class="field-error" role="alert" data-testid="adjustment-quantity-precision">
-              {{ precision.key | transloco: precision.params }}
-            </small>
+    <div class="ib-form-grid adjustment-fields">
+      <div class="ib-field">
+        <label for="batch-adj-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
+        <select id="batch-adj-direction" class="ib-select" formControlName="direction">
+          @for (option of directionOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
           }
-        </div>
+        </select>
       </div>
 
       <div class="ib-field">
-        <label for="batch-adj-notes">{{ 'inventory.notes' | transloco }}</label>
-        <textarea
-          id="batch-adj-notes"
-          class="ib-textarea"
-          formControlName="notes"
-          rows="3"
-          [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
-        ></textarea>
-      </div>
-    </div>
-
-    <div class="ib-dialog-split__rail">
-      <div class="dialog-summary">
-        <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
-        <strong>{{ selectedBatch()?.batchNumber }}</strong>
-        <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+        <label for="batch-adj-quantity">{{ 'inventory.quantity' | transloco }}</label>
+        <input
+          id="batch-adj-quantity"
+          type="number"
+          class="ib-input"
+          formControlName="quantity"
+          min="0.001"
+          step="any"
+        />
+        @if (adjustmentQuantityError(); as precision) {
+          <small class="field-error" role="alert" data-testid="adjustment-quantity-precision">
+            {{ precision.key | transloco: precision.params }}
+          </small>
+        }
       </div>
 
-      <div class="ib-field">
+      <div class="ib-field adjustment-fields__detail">
         <label for="batch-adj-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
         <select id="batch-adj-reason" class="ib-select" formControlName="reason">
           @for (option of adjustmentReasonOptions(); track option.value) {
@@ -323,7 +303,7 @@
         </select>
       </div>
 
-      <div class="ib-field">
+      <div class="ib-field adjustment-fields__detail">
         <label for="batch-adj-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
         <input
           id="batch-adj-performed-at"
@@ -333,26 +313,41 @@
           (input)="onAdjustmentPerformedAtInput($any($event.target).value)"
         />
       </div>
+    </div>
 
-      @if (adjustmentPreview(); as preview) {
-        <div class="dialog-preview">
-          <div>
-            <span>{{ 'inventory.currentBatchQuantity' | transloco }}</span>
-            <strong>{{ preview.batchQuantityBefore | number: '1.0-2' }}</strong>
+    <div class="ib-field">
+      <label for="batch-adj-notes">{{ 'inventory.notes' | transloco }}</label>
+      <textarea
+        id="batch-adj-notes"
+        class="ib-textarea adjustment-notes"
+        formControlName="notes"
+        rows="2"
+        [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
+      ></textarea>
+    </div>
+
+    @if (adjustmentPreview(); as preview) {
+      <section class="ib-form-section" aria-labelledby="batch-impact-title">
+        <h3 id="batch-impact-title" class="ib-section-label">{{ 'inventory.adjustmentImpact' | transloco }}</h3>
+        <div class="ib-kpi-ticker ib-dialog-metrics">
+          <div class="ib-kpi">
+            <span class="ib-kpi__label">{{ 'inventory.currentBatchQuantity' | transloco }}</span>
+            <strong class="ib-kpi__value">{{ preview.batchQuantityBefore | number: '1.0-3' }}</strong>
           </div>
-          <div>
-            <span>{{ 'inventory.newBatchQuantity' | transloco }}</span>
-            <strong>{{ preview.batchQuantityAfter | number: '1.0-2' }}</strong>
+          <div class="ib-kpi">
+            <span class="ib-kpi__label">{{ 'inventory.newBatchQuantity' | transloco }}</span>
+            <strong class="ib-kpi__value">{{ preview.batchQuantityAfter | number: '1.0-3' }}</strong>
           </div>
-          <div>
-            <span>{{ 'inventory.unitCost' | transloco }}</span>
-            <strong>
+          <div class="ib-kpi">
+            <span class="ib-kpi__label">{{ 'inventory.unitCost' | transloco }}</span>
+            <strong class="ib-kpi__value">
               {{ 'common.currencySymbol' | transloco }} {{ preview.unitCost | number: '1.2-2' }}
             </strong>
           </div>
-          <div>
-            <span>{{ 'inventory.costImpact' | transloco }}</span>
+          <div class="ib-kpi">
+            <span class="ib-kpi__label">{{ 'inventory.costImpact' | transloco }}</span>
             <strong
+              class="ib-kpi__value"
               [class.tone-danger]="preview.costImpact < 0"
               [class.tone-success]="preview.costImpact > 0"
             >
@@ -360,8 +355,8 @@
             </strong>
           </div>
         </div>
-      }
-    </div>
+      </section>
+    }
   </form>
 
   <div ibDialogFooter class="dialog-actions">

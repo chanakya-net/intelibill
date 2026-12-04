@@ -37,6 +37,52 @@ test.describe('inventory-batches-list', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('keeps batch stock and adjustment details aligned in the dialog viewport', async ({ page }, testInfo) => {
+    const batch = { ...LONG_BATCH, quantity: 10.125, quantityScale: 3, quarantinedQuantity: 3, availableQuantity: 7.125 };
+    await openBatches(page, 'ready', [batch]);
+    const row = page.locator('.desktop-table tbody tr:visible, .batch-card-item:visible').first();
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Adjust batch' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.ib-modal__subtitle')).toHaveText(batch.itemName + ' · ' + batch.batchNumber);
+    await expect(dialog.locator('.ib-kpi__value')).toHaveText(['10.125', '9.125', '₹ 90.00', '₹ -90.00']);
+    await dialog.getByLabel('Quantity', { exact: true }).fill('0.125');
+    await expect(dialog.locator('.ib-kpi__value').nth(1)).toHaveText('10');
+    const mobile = testInfo.project.name === 'chromium-mobile';
+    await verifyMetricRows(page, mobile ? 2 : 4);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.route('**/api/expiry-policies/items/*', (route) => route.fulfill({ json: { catalogVersion: 1 } }));
+    const root = {
+      id: 'original-hold', rootChangeId: null, action: 'Quarantine', quantity: 3, sourceKind: 'SaleReturn',
+      reasonCode: 'Expiry.Expired', businessDate: '2026-07-29', sourceId: 'return-1', actorUserId: 'owner',
+    };
+    await page.route('**/api/inventory/batches/*/dispositions', (route) => route.fulfill({ json: [root] }));
+    await row.getByRole('button', { name: 'Quarantine and history' }).click();
+    await expect(dialog.locator('.stock-summary strong')).toHaveText(['10.125', '3', '7.125']);
+    await verifyMetricRows(page, 3);
+    await expect(dialog.getByLabel('Original quarantine event')).toBeVisible();
+    const history = dialog.getByRole('region', { name: 'Quarantine and history' });
+    await expect(history.getByRole('listitem')).toContainText('Customer return');
+    const stockBounds = await dialog.locator('.stock-summary').boundingBox();
+    const historyBounds = await history.boundingBox();
+    expect(historyBounds?.width).toBe(stockBounds?.width);
+    expect(historyBounds?.y).toBeGreaterThan((stockBounds?.y ?? 0) + (stockBounds?.height ?? 0));
+    await history.getByText('Audit details').click();
+    await expect(history.getByText(/return-1/)).toBeVisible();
+
+    await page.route('**/api/inventory/batches/*/dispositions', (route) => route.fulfill({ json: [] }));
+    await page.route(BATCHES_URL, (route) => route.fulfill({
+      json: [{ ...batch, quarantinedQuantity: 0, availableQuantity: batch.quantity }],
+    }));
+    await dialog.getByRole('button', { name: 'Refresh details' }).click();
+    await expect(dialog.getByText('No active quarantine holds for this batch.')).toBeVisible();
+    await expect(dialog.locator('.stock-summary strong')).toHaveText(['10.125', '0', '10.125']);
+    await dialog.locator('footer').getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test('keeps loading separate from an API error state', async ({ page }) => {
     const loadingCollector = collectBrowserFailures(page);
     try {
@@ -507,4 +553,14 @@ function filterBatchRequestFailures(failures: readonly BrowserFailure[]): Browse
   return failures.filter(
     (failure) => !(failure.kind === 'response' && failure.url === BATCHES_URL),
   );
+}
+
+async function verifyMetricRows(page: Page, columns: number) {
+  const dialog = page.getByRole('dialog');
+  const tops = await dialog.locator('.ib-kpi__value').evaluateAll((values) =>
+    values.map((value) => Math.round(value.getBoundingClientRect().top)),
+  );
+  expect(tops.filter((top) => top === tops[0])).toHaveLength(columns);
+  const body = dialog.locator('.ib-modal__body');
+  expect(await body.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 }

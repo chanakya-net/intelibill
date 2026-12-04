@@ -735,6 +735,9 @@
       "status": "स्थिति",
       "stock": "स्टॉक स्तर"
     },
+    "productPolicyInherited": "दुकान की नीति लागू है",
+    "productPolicyOverride": "उत्पाद की अलग नीति",
+    "saveProduct": "उत्पाद सहेजें",
     "editProduct": "उत्पाद संपादित करें",
     "editProductDescription": "वर्तमान सक्रिय दुकान के लिए उत्पाद विवरण अपडेट करें।",
     "batchInboundTitle": "इन्वेंटरी जोड़ें",
@@ -805,6 +808,7 @@
     "newBatchQuantity": "नई बैच मात्रा",
     "unitCost": "यूनिट लागत",
     "costImpact": "P/L प्रभाव",
+    "adjustmentImpact": "समायोजन का प्रभाव",
     "submitAdjustment": "समायोजन जमा करें",
     "adjustmentNotesPlaceholder": "इस समायोजन के लिए नोट जोड़ें",
     "adjustmentDirection": {
@@ -3487,6 +3491,8 @@
     "allCounters": "सभी काउंटर",
     "manageShopSettings": "दुकान प्रबंधन",
     "exactCount": "सटीक",
+    "sessionDetails": "सत्र का विवरण",
+    "entryRange": "{{total}} में से {{start}}–{{end}}",
     "transactionsTab": "लेनदेन",
     "sourceRecordsTab": "स्रोत रिकॉर्ड"
   },
@@ -3526,7 +3532,8 @@
     "newItemInherits": "नए उत्पाद दुकान की नीति अपनाते हैं। बनाने के बाद मालिक अलग नीति चुन सकता है।",
     "receiptRequired": "इस उत्पाद की समाप्ति तारीख अनिवार्य है।",
     "dateOrder": "निर्माण तारीख समाप्ति तारीख के बाद नहीं हो सकती।",
-    "noActiveHolds": "इस बैच में कोई सक्रिय अलग रखा गया स्टॉक नहीं है। रिलीज़ या निपटान के लिए कोई स्टॉक नहीं है।",
+    "noActiveHolds": "इस बैच में कोई सक्रिय अलग रखा गया स्टॉक नहीं है।",
+    "noActiveHoldsDetail": "रिलीज़ या निपटान के लिए कोई स्टॉक नहीं है।",
     "historyTitle": "अलग स्टॉक और इतिहास",
     "historySubtitle": "इस बैच के लिए समाप्ति होल्ड, क्लियरेंस और राइट-ऑफ की समीक्षा करें।",
     "valuationNote": "भौतिक स्टॉक में अलग रखे माल की दर्ज लागत शामिल है। अलग रखना स्वतः नुकसान या मूल्य की गारंटी नहीं है।",

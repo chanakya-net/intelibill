@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,6 +9,7 @@ import {
   OnChanges,
   OnDestroy,
   Output,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -29,7 +31,7 @@ import {
 @Component({
   selector: 'app-expiry-policy-form',
   standalone: true,
-  imports: [FormsModule, IbButtonDirective, LucideRefreshCw, TranslocoPipe],
+  imports: [FormsModule, IbButtonDirective, LucideRefreshCw, NgTemplateOutlet, TranslocoPipe],
   templateUrl: './expiry-policy-form.component.html',
   styleUrl: './expiry-policy-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +51,16 @@ export class ExpiryPolicyFormComponent implements OnChanges, OnDestroy {
   readonly readinessError = signal('');
   readonly busy = signal(false);
   readonly message = signal('');
+  readonly productPolicySummary = computed(() => {
+    const state = this.state();
+    if (!state) {
+      return this.message() || 'common.loading';
+    }
+    if (this.message() === 'expiry.saveFailed') {
+      return 'expiry.saveFailed';
+    }
+    return state.overridePolicy ? 'inventory.productPolicyOverride' : 'inventory.productPolicyInherited';
+  });
 
   zone = '';
   inherit = true;

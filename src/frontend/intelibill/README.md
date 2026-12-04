@@ -9,8 +9,13 @@ Design, state, storage and offline rules: [architecture_doc/architecture.md](arc
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
 Long tables fill the available page space and scroll inside the page or dialog. Sales History keeps the
-results and cancellation totals in the pagination footer. Use the
+results and cancellation totals in the pagination footer. In Tills & day close, select a session to page through its
+transactions or source records. The right pane fits as many rows as its height allows before paging.
+Open **Session details** for cash totals, counts and review actions. Use the
 [table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
+
+On invoice, credit-note and purchase-order print previews, **Close** returns to the previous merchant screen
+or closes the separate print tab.
 
 Bun `1.3.11` only, never `npm` or `yarn`. The single lockfile is the root `bun.lock`.
 

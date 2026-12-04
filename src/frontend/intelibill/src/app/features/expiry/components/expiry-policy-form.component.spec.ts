@@ -4,6 +4,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { HttpErrorResponse } from '@angular/common/http';
 import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import type { ExpiryPolicyState } from '../services/expiry.models';
 import { ExpiryPolicyFormComponent } from './expiry-policy-form.component';
 import { ExpiryPolicyService, type ExpiryReadiness } from '../services/expiry-policy.service';
 import { expiryPolicyState } from '../../../../tests/expiry/expiry-policy.providers';
@@ -170,6 +171,41 @@ describe('expiry policy operator form', () => {
       undefined,
     );
   });
+  it('shows the saved product policy in its collapsed disclosure and preserves the draft when reopened', () => {
+    const itemState = { ...expiryPolicyState, overridePolicy: expiryPolicyState.effectivePolicy };
+    const { component, fixture } = setup('owner', undefined, true, () => of(itemState));
+    fixture.componentRef.setInput('itemId', 'item');
+    fixture.detectChanges();
+    const details: HTMLDetailsElement = fixture.nativeElement.querySelector('details');
+    const summary = details.querySelector('summary');
+    expect(details.open).toBe(false);
+    expect(summary?.textContent).toContain('Product override');
+    details.open = true;
+    component.inherit = true;
+    component.reason = 'Use the shop default';
+    details.open = false;
+    fixture.detectChanges();
+    expect(summary?.textContent).toContain('Product override');
+    details.open = true;
+    expect(component.reason).toBe('Use the shop default');
+    component.save();
+    fixture.detectChanges();
+    expect(summary?.textContent).toContain('Using shop policy');
+  });
+
+  it('shows pending and failed reads without claiming a product policy', () => {
+    const response = new Subject<ExpiryPolicyState>();
+    const { fixture } = setup('staff', undefined, true, () => response);
+    fixture.componentRef.setInput('itemId', 'item');
+    fixture.detectChanges();
+    const summary = fixture.nativeElement.querySelector('summary');
+    expect(summary.textContent).toContain('Loading');
+    response.error(new Error('unavailable'));
+    fixture.detectChanges();
+    expect(summary.textContent).toContain('Expiry details are unavailable');
+    expect(summary.textContent).not.toContain('Using shop policy');
+  });
+
   it('requires a reason and sends the item inheritance reset with expected version', () => {
     const { fixture, component, update } = setup('owner');
     fixture.componentRef.setInput('itemId', 'item');

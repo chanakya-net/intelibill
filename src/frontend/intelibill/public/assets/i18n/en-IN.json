@@ -735,6 +735,9 @@
       "status": "Status",
       "stock": "Stock level"
     },
+    "productPolicyInherited": "Using shop policy",
+    "productPolicyOverride": "Product override",
+    "saveProduct": "Save product",
     "editProduct": "Edit Product",
     "editProductDescription": "Update product details for your current active shop.",
     "batchInboundTitle": "Add Inventory",
@@ -805,6 +808,7 @@
     "newBatchQuantity": "New batch quantity",
     "unitCost": "Unit cost",
     "costImpact": "P/L impact",
+    "adjustmentImpact": "Adjustment impact",
     "submitAdjustment": "Submit Adjustment",
     "adjustmentNotesPlaceholder": "Add notes for this adjustment",
     "adjustmentDirection": {
@@ -3487,6 +3491,8 @@
     "allCounters": "All counters",
     "manageShopSettings": "Manage shop",
     "exactCount": "Exact",
+    "sessionDetails": "Session details",
+    "entryRange": "{{start}}–{{end}} of {{total}}",
     "transactionsTab": "Transactions",
     "sourceRecordsTab": "Source records"
   },
@@ -3526,7 +3532,8 @@
     "newItemInherits": "New items inherit the shop expiry policy. An owner can set an override in the item editor after creation.",
     "receiptRequired": "An expiry date is required for this item.",
     "dateOrder": "Manufacturing date must be on or before expiry date.",
-    "noActiveHolds": "No active quarantine holds for this batch. There is nothing to release or dispose of.",
+    "noActiveHolds": "No active quarantine holds for this batch.",
+    "noActiveHoldsDetail": "There is nothing to release or dispose of.",
     "historyTitle": "Quarantine and history",
     "historySubtitle": "Review expiry holds, clearances, and write-offs for this batch.",
     "valuationNote": "Physical stock includes quarantined goods at recorded cost. Quarantine is a hold, not a valuation guarantee or an automatic write-off.",
