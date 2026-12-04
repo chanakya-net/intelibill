@@ -157,11 +157,7 @@ async function fixture(
   return { value, posts };
 }
 async function inspect(page: Page) {
-  await page
-    .getByRole('button')
-    .filter({ has: page.locator('strong', { hasText: 'Front counter' }) })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Shift transactions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Session details' }).click();
 }
 
 const EXPIRED = 'This shop’s trading access has ended.';
@@ -227,23 +223,25 @@ test('expired access preserves old draft and permits counted close', async ({ pa
     return json(route, value);
   });
   await page.goto(`${server.origin}/tills`);
+  await page.getByRole('button', { name: 'Open session', exact: true }).click();
+  const open = page.locator('.tills-setup-drawer').getByRole('button', { name: 'Open session', exact: true });
   await page.getByRole('combobox', { name: 'Physical till', exact: true }).selectOption('till-one');
   await page.getByLabel('Counted opening float', { exact: true }).fill('1000');
-  await page.getByRole('button', { name: 'Open session', exact: true }).click();
+  await open.click();
   await expect(page.getByText('An earlier request is unresolved.', { exact: false })).toBeVisible();
   // The page stays mounted: expiry is first learned through the frozen retry.
   await expect(page.getByText(EXPIRED)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Open session', exact: true })).toBeEnabled();
+  await expect(open).toBeEnabled();
   openMode = 'expired';
   await page.getByRole('button', { name: 'Recover / retry frozen request' }).click();
   await expect(page.getByText(EXPIRED)).toHaveCount(2); // shared access banner + retry alert
-  await expect(page.getByRole('button', { name: 'Open session', exact: true })).toBeDisabled();
+  await expect(open).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Recover / retry frozen request' })).toBeVisible();
   openMode = 'ok';
   await page.getByRole('button', { name: 'Recover / retry frozen request' }).click();
   await expect(page.getByText('The original frozen request was confirmed', { exact: false }).first()).toBeVisible();
   await expect(page.getByText(EXPIRED)).toHaveCount(1); // retry alert cleared, banner stays
-  await expect(page.getByRole('button', { name: 'Open session', exact: true })).toBeDisabled();
+  await expect(open).toBeDisabled();
   expect(opens).toHaveLength(3);
   expect(new Set(opens.map((x) => x.key)).size).toBe(1);
   expect(opens[1].body).toEqual(opens[0].body);

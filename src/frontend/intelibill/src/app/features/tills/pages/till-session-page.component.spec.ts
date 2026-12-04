@@ -3,14 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, Subject, of } from 'rxjs';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TillSessionPageComponent } from './till-session-page.component';
 import { TillService } from '../services/till.service';
 import { TillContextService } from '../services/till-context.service';
 import { TillDraftService } from '../services/till-draft.service';
-import { TillSession } from '../services/till.models';
+import { TillMovement, TillSession, TillSessionDetail } from '../services/till.models';
 const user = signal<any>({
   user: { id: 'u' },
   activeShopId: 's',
@@ -39,17 +39,28 @@ const drawer = () =>
     review: null,
     awaitingReview: false,
   }) as unknown as TillSession;
+function ledgerPage(id: string, page: number, pageSize: number): TillSessionDetail {
+  const entry = (sequence: number): TillMovement => ({
+    id: id + '-' + sequence, sequence, sourceType: 'Sale', sourceId: 'source-' + sequence, purpose: 'sale',
+    occurredAt: '2026-11-08T10:00:00Z', recordedAt: '2026-11-08T10:00:00Z',
+    actorUserId: 'u', operationKey: 'key-' + sequence, method: 'Cash', signedAmount: sequence,
+    cashTendered: null, change: null, externalReference: null, bankAccountId: null,
+    reason: null, overrideReason: null, parentSaleId: 'sale-' + sequence,
+  });
+  const items = Array.from({ length: 27 }, (_, i) => entry(i + 1));
+  const start = (page - 1) * pageSize;
+  return {
+    session: { ...drawer(), id },
+    movements: { page, pageSize, totalCount: 27, items: items.slice(start, start + pageSize) },
+    sources: { page, pageSize, totalCount: 2, items: items.slice(0, 2).slice(start, start + pageSize) },
+  };
+}
 describe('TillSessionPageComponent lifecycle boundary', () => {
   const api = {
     members: () => of([{ userId: 'u', firstName: 'Cashier', lastName: 'Name', status: 'Active' }]),
     tills: () => of([{ id: 't', name: 'Front' }]),
     sessions: () => of({ items: [drawer()], totalCount: 1 }),
-    detail: () =>
-      of({
-        session: drawer(),
-        movements: { items: [], page: 1, totalCount: 0 },
-        sources: { items: [], page: 1, totalCount: 0 },
-      }),
+    detail: (id: string, page: number, pageSize: number) => of(ledgerPage(id, page, pageSize)),
     execute: vi.fn(() => of(drawer())),
   };
   beforeEach(() => {
@@ -98,6 +109,83 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
     });
     return { page, fixture };
   }
+  it('replaces ledger rows, ranges and links using the selected collection and the actual server page', async () => {
+    const { page, fixture } = await setup();
+    await page.inspect('d');
+    fixture.detectChanges();
+    const ledger = fixture.nativeElement.querySelector('app-till-session-ledger') as HTMLElement;
+    const readLinks = () => Array.from(ledger.querySelectorAll('a'), link => link.getAttribute('href'));
+    const buttons = () => Array.from(ledger.querySelectorAll<HTMLButtonElement>('ib-pagination button'));
+    expect(readLinks()).toEqual(Array.from({ length: 5 }, (_, i) => '/sales/sale-' + (i + 1) + '/print'));
+    buttons()[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(readLinks()[0]).toBe('/sales/sale-6/print');
+    expect(readLinks()).not.toContain('/sales/sale-1/print');
+    await page.ledger.changePage(6);
+    fixture.detectChanges();
+    expect(readLinks()).toEqual(['/sales/sale-26/print', '/sales/sale-27/print']);
+    expect(buttons()[1].disabled).toBe(true);
+    ledger.querySelectorAll<HTMLButtonElement>('.ib-seg-filter button')[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(readLinks()).toEqual(['/sales/sale-1/print', '/sales/sale-2/print']);
+    expect(buttons().every(button => button.disabled)).toBe(true);
+    expect(page.page()).toBe(1);
+  });
+
+  it('keeps the first visible entry on resize and discards a late page from the previous session', async () => {
+    const { page } = await setup();
+    await page.inspect('d');
+    await page.ledger.changePage(3);
+    await page.ledger.resize(2);
+    expect(page.detail()?.movements.items[0].sequence).toBe(11);
+    const oldPage = new Subject<TillSessionDetail>();
+    vi.spyOn(api, 'detail').mockReturnValueOnce(oldPage);
+    const pending = page.ledger.changePage(7);
+    await page.inspect('other');
+    oldPage.next(ledgerPage('d', 7, 2));
+    await pending;
+    expect(page.detail()?.session.id).toBe('other');
+    expect(page.detail()?.movements.page).toBe(1);
+    expect(page.ledger.tab()).toBe('movements');
+  });
+
+  it('clears a withdrawn session, pending selection and editable drawer values when the history is empty', async () => {
+    const { page } = await setup();
+    page.amount = 300;
+    page.reason = 'Drawer cash';
+    page.countedCash = 200;
+    page.overrideReason = 'Witnessed transfer';
+    page.finalizeOverdue = true;
+    page.showDetails.set(true);
+    vi.spyOn(api, 'sessions').mockReturnValue(of({ items: [], totalCount: 0 }));
+    await page.reload();
+    expect(page.detail()).toBeNull();
+    expect(page.ledger.selectedId()).toBe('');
+    expect(page.amount).toBe(0);
+    expect(page.countedCash).toBeNull();
+    expect(page.overrideReason).toBe('');
+    expect(page.reason).toBe('');
+    expect(page.finalizeOverdue).toBe(false);
+    expect(page.showDetails()).toBe(false);
+  });
+
+  it('reloads the last valid ledger page when the server reports fewer rows', async () => {
+    const { page } = await setup();
+    await page.inspect('d');
+    await page.ledger.changePage(6);
+    const detail = vi.spyOn(api, 'detail').mockImplementation((id, current, size) => {
+      const response = ledgerPage(id, current, size);
+      response.movements.totalCount = 8;
+      response.movements.items = response.movements.items.filter(item => item.sequence <= 8);
+      return of(response);
+    });
+    await page.ledger.refresh();
+    expect(detail).toHaveBeenLastCalledWith('d', 2, 5);
+    expect(page.detail()?.movements.items.map(item => item.sequence)).toEqual([6, 7, 8]);
+  });
+
   it('blocks new openings after restriction while preserving counted close', async () => {
     const { page } = await setup();
     restriction.set('billing.status.tradingAuthority.expired');

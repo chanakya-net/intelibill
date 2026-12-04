@@ -1,0 +1,159 @@
+<section class="ib-panel tills-feed" [attr.aria-label]="'tills.history' | transloco">
+  <div class="tills-feed__picker">
+    <label class="ib-label" for="till-session-picker">{{ 'tills.history' | transloco }}</label>
+    <select
+      id="till-session-picker"
+      class="ib-select"
+      [ngModel]="selectedId()"
+      (ngModelChange)="selectSession.emit($event)"
+    >
+      @for (session of filteredHistory(); track session.id) {
+        <option [value]="session.id">
+          {{ session.tillName }} · {{ session.businessDate }} · {{ session.cashierName }}
+        </option>
+      }
+    </select>
+    <button
+      type="button"
+      ibButton
+      size="sm"
+      variant="secondary"
+      class="tills-feed__filters-toggle"
+      [attr.aria-expanded]="mobileFilters()"
+      (click)="mobileFilters.set(!mobileFilters())"
+    >
+      {{ 'common.filters' | transloco }}
+    </button>
+  </div>
+  <header class="tills-feed__toolbar" [class.tills-feed__toolbar--expanded]="mobileFilters()">
+    <div class="ib-seg-filter" role="group" [attr.aria-label]="'common.status' | transloco">
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter() === 'all'"
+        (click)="statusFilter.set('all')"
+      >
+        {{ 'common.all' | transloco }}
+      </button>
+      @if (enabled() || openSessionCount() > 0) {
+        <button
+          type="button"
+          class="ib-seg-filter__item"
+          [attr.aria-pressed]="statusFilter() === 'open'"
+          (click)="statusFilter.set('open')"
+        >
+          {{ 'tills.states.Open' | transloco }}
+        </button>
+      }
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter() === 'review'"
+        (click)="statusFilter.set('review')"
+      >
+        {{ 'tills.awaitingReview' | transloco }}
+        @if (reviewSessionCount() > 0) {
+          <span class="ib-num">({{ reviewSessionCount() }})</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter() === 'closed'"
+        (click)="statusFilter.set('closed')"
+      >
+        {{ 'tills.states.Closed' | transloco }}
+      </button>
+    </div>
+
+    @if (counterNames().length > 1) {
+      <select
+        class="ib-select tills-feed__counter-select"
+        [attr.aria-label]="'tills.till' | transloco"
+        [ngModel]="counterFilter()"
+        (ngModelChange)="counterFilter.set($event)"
+      >
+        <option value="">{{ 'tills.allCounters' | transloco }}</option>
+        @for (counter of counterNames(); track counter) {
+          <option [value]="counter">{{ counter }}</option>
+        }
+      </select>
+    }
+  </header>
+
+  @if (!filteredHistory().length) {
+    <div class="tills-feed__empty">
+      <ib-empty-state [icon]="emptyIcon" [description]="'tills.empty' | transloco" />
+    </div>
+  } @else {
+    <div class="tills-feed__list" role="region" tabindex="0" [attr.aria-label]="'tills.history' | transloco">
+      @for (s of filteredHistory(); track s.id) {
+        <button
+          type="button"
+          class="tills-session-row"
+          [class.tills-session-row--selected]="selectedId() === s.id"
+          [attr.aria-pressed]="selectedId() === s.id"
+          (click)="selectSession.emit(s.id)"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <strong class="tills-session-row__name">{{ s.tillName }}</strong>
+            <div class="inline-flex items-center gap-1.5">
+              @if (overdueIds().has(s.id)) {
+                <ib-tag tone="warn">{{ 'tills.overdue' | transloco }}</ib-tag>
+              }
+              @if (s.awaitingReview) {
+                <ib-tag tone="warn" [dot]="true">{{ 'tills.awaitingReview' | transloco }}</ib-tag>
+              } @else {
+                <ib-tag
+                  [tone]="s.state === 'Open' && !overdueIds().has(s.id) ? 'success' : 'neutral'"
+                  [dot]="s.state === 'Open'"
+                >
+                  {{ 'tills.states.' + s.state | transloco }}
+                </ib-tag>
+              }
+            </div>
+          </div>
+
+          <div class="tills-session-row__meta flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5">
+              <svg lucideUser [size]="12" aria-hidden="true" />
+              <span>{{ s.cashierName }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5 ib-num">
+              <svg lucideCalendar [size]="12" aria-hidden="true" />
+              <span>{{ s.businessDate }}</span>
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 ib-num">
+            <span class="tills-session-row__expected">
+              {{ 'tills.expected' | transloco }}:
+              <strong>{{ s.expectedCash | currency: 'INR' }}</strong>
+            </span>
+            @if (s.close; as c) {
+              @if (c.variance === 0) {
+                <ib-tag tone="success">{{ 'tills.exactCount' | transloco }}</ib-tag>
+              } @else {
+                <ib-tag [tone]="c.variance < 0 ? 'danger' : 'warn'" class="ib-num">
+                  {{ c.variance | currency: 'INR' }}
+                </ib-tag>
+              }
+            }
+          </div>
+        </button>
+      }
+    </div>
+  }
+
+  <footer class="tills-feed__footer" [class.tills-feed__footer--single]="total() <= 20">
+    <ib-pagination
+      [page]="page()"
+      [pageSize]="20"
+      [total]="total()"
+      [prevLabel]="'tills.previous' | transloco"
+      [nextLabel]="'tills.next' | transloco"
+      [loading]="busy()"
+      (pageChange)="changePage.emit($event)"
+    />
+  </footer>
+</section>

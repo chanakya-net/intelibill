@@ -1,18 +1,38 @@
-<section class="ib-panel policy-card" aria-labelledby="expiry-policy-title">
-  <header class="policy-header">
-    <h3 id="expiry-policy-title" class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h3>
-    @if (state(); as current) {
-      <p class="policy-meta">
-        {{
-          'expiry.version'
-            | transloco
-              : { version: current.effectivePolicy.version, catalog: current.catalogVersion }
-        }}
-        · {{ zone }}
-      </p>
-    }
-  </header>
+@if (itemId) {
+  <details class="product-policy-disclosure">
+    <summary>
+      <span class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</span>
+      <span class="product-policy-status">{{ productPolicySummary() | transloco }}</span>
+    </summary>
+    <div class="ib-panel policy-card product-policy-body">
+      <ng-container [ngTemplateOutlet]="policyMeta" />
+      <ng-container [ngTemplateOutlet]="policyBody" />
+    </div>
+  </details>
+} @else {
+  <section class="ib-panel policy-card" aria-labelledby="expiry-policy-title">
+    <header class="policy-header">
+      <h3 id="expiry-policy-title" class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h3>
+      <ng-container [ngTemplateOutlet]="policyMeta" />
+    </header>
+    <ng-container [ngTemplateOutlet]="policyBody" />
+  </section>
+}
 
+<ng-template #policyMeta>
+  @if (state(); as current) {
+    <p class="policy-meta">
+      {{
+        'expiry.version'
+          | transloco
+            : { version: current.effectivePolicy.version, catalog: current.catalogVersion }
+      }}
+      · {{ zone }}
+    </p>
+  }
+</ng-template>
+
+<ng-template #policyBody>
   @if (state()) {
     @if (readinessBusy()) {
       <p role="status" class="ib-field__hint">{{ 'expiry.readinessLoading' | transloco }}</p>
@@ -147,6 +167,9 @@
           ></textarea>
         </div>
         <div class="policy-actions ib-form-grid__wide">
+          @if (itemId && !busy()) {
+            <ng-container [ngTemplateOutlet]="refreshButton" />
+          }
           <button
             type="button"
             ibButton
@@ -170,18 +193,22 @@
     <p role="status" class="policy-feedback">{{ message() | transloco }}</p>
   }
 
-  @if (!busy()) {
+  @if (!busy() && (!itemId || !state() || !canEdit || service.role() !== 'owner')) {
     <div class="policy-refresh">
-      <button
-        type="button"
-        ibButton
-        variant="ghost"
-        size="sm"
-        (click)="load()"
-      >
-        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
-        <span>{{ 'expiry.refresh' | transloco }}</span>
-      </button>
+      <ng-container [ngTemplateOutlet]="refreshButton" />
     </div>
   }
-</section>
+</ng-template>
+
+<ng-template #refreshButton>
+  <button
+    type="button"
+    ibButton
+    variant="ghost"
+    size="sm"
+    (click)="load()"
+  >
+    <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+    <span>{{ 'expiry.refresh' | transloco }}</span>
+  </button>
+</ng-template>

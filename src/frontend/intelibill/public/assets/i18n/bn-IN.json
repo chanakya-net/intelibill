@@ -735,6 +735,9 @@
       "status": "স্থিতি",
       "stock": "স্টক স্তর"
     },
+    "productPolicyInherited": "দোকানের নীতি প্রযোজ্য",
+    "productPolicyOverride": "পণ্যের নিজস্ব নীতি",
+    "saveProduct": "পণ্য সংরক্ষণ করুন",
     "editProduct": "পণ্য সম্পাদনা করুন",
     "editProductDescription": "বর্তমান সক্রিয় শপের জন্য পণ্যের বিবরণ আপডেট করুন।",
     "batchInboundTitle": "ইনভেন্টরি যোগ করুন",
@@ -805,6 +808,7 @@
     "newBatchQuantity": "নতুন ব্যাচ পরিমাণ",
     "unitCost": "ইউনিট খরচ",
     "costImpact": "P/L প্রভাব",
+    "adjustmentImpact": "সমন্বয়ের প্রভাব",
     "submitAdjustment": "সমন্বয় জমা দিন",
     "adjustmentNotesPlaceholder": "এই সমন্বয়ের জন্য নোট যোগ করুন",
     "adjustmentDirection": {
@@ -3487,6 +3491,8 @@
     "allCounters": "সব কাউন্টার",
     "manageShopSettings": "দোকান পরিচালনা",
     "exactCount": "সঠিক",
+    "sessionDetails": "সেশনের বিবরণ",
+    "entryRange": "{{total}}টির মধ্যে {{start}}–{{end}}",
     "transactionsTab": "লেনদেন",
     "sourceRecordsTab": "উৎস রেকর্ড"
   },
@@ -3526,7 +3532,8 @@
     "newItemInherits": "নতুন পণ্য দোকানের নীতি মেনে চলে। তৈরির পরে মালিক আলাদা নীতি দিতে পারেন।",
     "receiptRequired": "এই পণ্যের মেয়াদের তারিখ আবশ্যক।",
     "dateOrder": "উৎপাদনের তারিখ মেয়াদের তারিখের পরে হতে পারে না।",
-    "noActiveHolds": "এই ব্যাচে বর্তমানে কোনো আলাদা করে রাখা স্টক নেই। ছাড় বা নিষ্পত্তি করার মতো স্টক নেই।",
+    "noActiveHolds": "এই ব্যাচে বর্তমানে কোনো আলাদা করে রাখা স্টক নেই।",
+    "noActiveHoldsDetail": "ছাড় বা নিষ্পত্তি করার মতো স্টক নেই।",
     "historyTitle": "পৃথক মজুত ও ইতিহাস",
     "historySubtitle": "এই ব্যাচের মেয়াদোত্তীর্ণ হোল্ড, ক্লিয়ারেন্স এবং রাইট-অফ পর্যালোচনা করুন।",
     "valuationNote": "বাস্তব মজুতে পৃথক পণ্যের নথিভুক্ত খরচ রয়েছে। পৃথক রাখা স্বয়ংক্রিয় ক্ষতি বা মূল্যের নিশ্চয়তা নয়।",

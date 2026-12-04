@@ -12,6 +12,8 @@ How code in the merchant web app is written. Repository-wide rules, the Angular 
 - Store state that several pages share is registered with `provideState` on the shell route. The root store holds
   app-wide UI state only.
 
+Print preview pages use `closePrintView` with their list route as the fallback when the browser cannot go back or close the tab.
+
 ## Calling the API
 
 - Requests are made in a feature service or store effect, on `API_BASE_URL`, with types from `@intelibill/api`.
@@ -77,6 +79,9 @@ the view keeps showing what it has until the new answer arrives.
 - In details, editors and forms with multiple record collections, use a bounded `ib-table-viewport` per
   collection. Table-led dialogs can place their actions in the shared dialog footer. Let shorter windows
   scroll the surrounding content as needed to reach every control.
+- The till inspector pages transactions and source records independently of session history. Its pager follows the
+  active collection's total and sizes pages to the available height using rendered rows. Inventory editors group fields above
+  full-width policy or stock summaries so an expanded section can use the entire dialog width.
 - Use `IbDataTable` with `scrollLabel` where it fits the rows. Use the same viewport on specialized markup
   for grouped sections, bulk selection or editable cells. Print documents keep their own pagination.
 

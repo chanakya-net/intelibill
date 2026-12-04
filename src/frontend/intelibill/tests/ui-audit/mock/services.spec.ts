@@ -26,6 +26,17 @@ test.describe('services', () => {
     try {
       await openServices(page);
 
+      const header = page.locator('app-services-table .table-header');
+      const insets = await header.evaluate((row) => {
+        const frame = row.getBoundingClientRect();
+        const heading = row.querySelector('h2')?.getBoundingClientRect();
+        const count = row.querySelector('.table-caption')?.getBoundingClientRect();
+        if (!heading || !count) throw new Error('Service heading or range is missing');
+        return [heading.left - frame.left, frame.right - count.right];
+      });
+      expect(insets[0]).toBeGreaterThan(0);
+      expect(insets[0]).toBeCloseTo(insets[1], 0);
+
       if (testInfo.project.name === 'chromium-mobile') {
         await expect(page.locator('.service-card')).toHaveCount(SERVICES.length);
         await expect(page.locator('.service-card').first()).toContainText('Installation');

@@ -27,7 +27,7 @@ const policy = {
 const state = {
   defaultPolicy: policy,
   effectivePolicy: policy,
-  overridePolicy: null,
+  overridePolicy: null as typeof policy | null,
   catalogVersion: 3,
 };
 const decision = (allowed = true, approval = false) => ({
@@ -280,11 +280,15 @@ async function fixtures(page: Page) {
     if (path.startsWith('/api/expiry-policies')) {
       if (r.request().method() === 'PUT') {
         const request = r.request().postDataJSON();
+        const updated = request.policy ? { ...request.policy, version: 3 } : null;
+        const previous = controls.policyState;
+        const itemPolicy = path.includes('/items/');
+        const defaultPolicy = itemPolicy ? previous.defaultPolicy : updated;
         controls.policyState = {
-          ...controls.policyState,
-          catalogVersion: controls.policyState.catalogVersion + 1,
-          defaultPolicy: { ...request.policy, version: 3 },
-          effectivePolicy: { ...request.policy, version: 3 },
+          catalogVersion: previous.catalogVersion + 1,
+          defaultPolicy,
+          overridePolicy: itemPolicy ? updated : null,
+          effectivePolicy: updated ?? defaultPolicy,
         };
         controls.missingDateLots = 4;
       }
@@ -1213,8 +1217,32 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      const form = page.locator('.cdk-overlay-pane.edit-item-dialog app-expiry-policy-form');
+      const editor = page.locator('.cdk-overlay-pane.edit-item-dialog');
+      const form = editor.locator('app-expiry-policy-form');
+      const productSections = editor.locator('.product-form__section');
+      await expect(productSections).toHaveCount(2);
+      const sections = await productSections.evaluateAll((elements) =>
+        elements.map((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+      if (width > 680) {
+        expect(sections[0].top).toBe(sections[1].top);
+        expect(sections[1].left).toBeGreaterThan(sections[0].right);
+      } else {
+        expect(sections[0].left).toBe(sections[1].left);
+        expect(sections[1].top).toBeGreaterThan(sections[0].bottom);
+      }
+      await expect(editor.locator('.stock-display')).toContainText('10 kg');
+      await expect(editor.getByRole('button', { name: 'Save product', exact: true })).toBeVisible();
+      const disclosure = form.locator('summary');
+      await expect(disclosure).toContainText('Using shop policy');
+      await expect(form.getByLabel('Use the shop policy', { exact: true })).toBeHidden();
+      await disclosure.focus();
+      await page.keyboard.press('Enter');
       await form.getByLabel('Use the shop policy', { exact: true }).uncheck();
+      await expect(disclosure).toContainText('Using shop policy');
       await form
         .getByRole('combobox', { name: 'Expiry rule', exact: true })
         .selectOption({ label: 'Block expired goods' });
@@ -1223,10 +1251,6 @@ for (const width of [1440, 390]) {
         .getByLabel('Reason (required, up to 500 characters)')
         .fill('Item-specific expiry rule');
       expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      await expect(form.getByRole('heading', { name: 'Expiry policy' })).toHaveCSS(
-        'font-size',
-        '16.8px',
-      );
       await form.scrollIntoViewIfNeeded();
       await capture(page, { path: `${OUTPUT}/${width}-edit-item-policy.png` });
       const request = page.waitForRequest(
@@ -1239,6 +1263,7 @@ for (const width of [1440, 390]) {
         policy: { mode: 'Block', warningDays: 14 },
       });
       await expect(form.getByRole('status')).toContainText('Expiry policy saved');
+      await expect(disclosure).toContainText('Product override');
     } finally {
       await server.close();
     }

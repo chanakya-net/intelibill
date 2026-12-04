@@ -2,6 +2,29 @@
  * Editor dialog content using Bazaar Ledger A5 tokens (Light + Dark mode).
  */
 @layer ib-kit {
+  :is(.batch-adjustment-dialog, .batch-disposition-dialog) .ib-modal {
+    width: min(45rem, calc(100vw - 2rem));
+  }
+
+  :is(.batch-adjustment-dialog, .batch-disposition-dialog) .ib-modal__subtitle {
+    overflow-wrap: anywhere;
+  }
+
+  .ib-dialog-metrics.ib-kpi-ticker > .ib-kpi {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    gap: 0.25rem;
+    padding: 0.65rem clamp(0.45rem, 2vw, 1rem);
+    background: var(--ib-surface-2);
+  }
+
+  .ib-dialog-metrics.ib-kpi-ticker .ib-kpi__label {
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .ib-editor-dialog-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

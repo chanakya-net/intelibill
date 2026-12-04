@@ -1,4 +1,4 @@
-import { injectScopedPrint } from '../../../../core/context/scoped-print';
+import { closePrintView, injectScopedPrint } from '../../../../core/context/scoped-print';
 import {
   ApiErrorMessageService,
   type LocalizedError,
@@ -106,7 +106,7 @@ export class SaleInvoicePrintPageComponent {
   }
 
   onClose(): void {
-    window.close();
+    closePrintView('/sales');
   }
 
   private loadInvoice(): void {

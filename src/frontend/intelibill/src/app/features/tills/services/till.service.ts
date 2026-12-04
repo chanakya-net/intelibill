@@ -46,9 +46,9 @@ export class TillService {
       params: new HttpParams().set('page', page).set('pageSize', 20).set('state', state),
     });
   }
-  detail(id: string, page = 1) {
+  detail(id: string, page = 1, pageSize = 20) {
     return this.http.get<TillSessionDetail>(`${this.base}/sessions/${encodeURIComponent(id)}`, {
-      params: { page, pageSize: 20 },
+      params: { page, pageSize },
     });
   }
   /** Frozen owner/action/target/payload commits before lookup or POST. Never discard unknown work. */

@@ -1,0 +1,113 @@
+@if (ledger.detail(); as d) {
+  <section class="till-ledger">
+    <div class="till-ledger__toolbar">
+      <h3>{{ 'tills.sourceAudit' | transloco }}</h3>
+      <div class="ib-seg-filter" role="group" [attr.aria-label]="'tills.sourceAudit' | transloco">
+        <button
+          type="button"
+          class="ib-seg-filter__item"
+          [attr.aria-pressed]="ledger.tab() === 'movements'"
+          (click)="ledger.changeTab('movements')"
+        >
+          {{ 'tills.transactionsTab' | transloco }} ({{ d.movements.totalCount }})
+        </button>
+        <button
+          type="button"
+          class="ib-seg-filter__item"
+          [attr.aria-pressed]="ledger.tab() === 'sources'"
+          (click)="ledger.changeTab('sources')"
+        >
+          {{ 'tills.sourceRecordsTab' | transloco }} ({{ d.sources.totalCount }})
+        </button>
+      </div>
+    </div>
+
+    <div
+      #viewport
+      class="tills-audit ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-busy]="ledger.loading()"
+      [attr.aria-label]="'tills.sourceAudit' | transloco"
+    >
+      @if (ledger.tab() === 'movements') {
+        @for (m of d.movements.items; track m.id) {
+          <section class="tills-audit__item">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong>#{{ m.sequence }} {{ 'tills.sources.' + m.sourceType | transloco }}</strong>
+              <strong class="ib-num">{{ m.signedAmount | currency: 'INR' }}</strong>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {{ 'tills.methods.' + m.method | transloco }} · {{ m.occurredAt | date: 'short' }}
+                @if (m.reason) {
+                  · {{ m.reason }}
+                }
+              </span>
+              @if (m.parentSaleId) {
+                <a class="tills-link" [routerLink]="['/sales', m.parentSaleId, 'print']">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              } @else if (m.paymentReceiptId) {
+                <a class="tills-link" [routerLink]="['/payments', m.paymentReceiptId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              } @else if (m.expenseId) {
+                <a class="tills-link" [routerLink]="['/tills/expenses', m.expenseId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              }
+            </div>
+          </section>
+        }
+      } @else {
+        @for (source of d.sources.items; track source.id) {
+          <section class="tills-audit__item">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong>
+                {{ 'tills.sources.' + source.sourceType | transloco }} ·
+                {{ purposeLabel(source.purpose) | transloco }}
+              </strong>
+              <code>{{ source.operationKey }}</code>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <code>{{ source.sourceId }}</code>
+              @if (source.parentSaleId) {
+                <a class="tills-link" [routerLink]="['/sales', source.parentSaleId, 'print']">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              } @else if (source.paymentReceiptId) {
+                <a class="tills-link" [routerLink]="['/payments', source.paymentReceiptId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              } @else if (source.expenseId) {
+                <a class="tills-link" [routerLink]="['/tills/expenses', source.expenseId]">
+                  {{ 'tills.openSource' | transloco }}
+                </a>
+              }
+            </div>
+            @if (source.reason || source.overrideReason) {
+              <small>{{ source.reason }} {{ source.overrideReason }}</small>
+            }
+          </section>
+        }
+      }
+      @if (!ledger.entries()?.totalCount) {
+        <p class="till-ledger__empty">{{ 'common.noResults' | transloco }}</p>
+      }
+    </div>
+
+    @if (ledger.entries(); as entries) {
+      <ib-pagination
+        [page]="entries.page"
+        [pageSize]="entries.pageSize"
+        [total]="entries.totalCount"
+        [summaryText]="'tills.entryRange' | transloco: range()"
+        [prevLabel]="'tills.previous' | transloco"
+        [nextLabel]="'tills.next' | transloco"
+        [loading]="ledger.loading()"
+        (pageChange)="ledger.changePage($event)"
+      />
+    }
+  </section>
+}
