@@ -529,10 +529,12 @@ test('a later deployment is picked up by a check and applied through the update 
   await page.waitForTimeout(2_000);
   expect(await page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate)).toBe(true);
 
-  await notice.locator('.shell-app-update-action').click();
-
-  await expect.poll(() => page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate ?? false), { timeout: 30_000 }).toBe(false);
+  await Promise.all([
+    page.waitForEvent('load', { timeout: 30_000 }),
+    notice.locator('.shell-app-update-action').click(),
+  ]);
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { beforeUpdate?: boolean }).beforeUpdate ?? false)).toBe(false);
   await expect(page.locator('.shell-app-update')).toHaveCount(0);
   expect(await workerState(page)).toContain(`Latest manifest hash: ${nextLiteHash}`);
   expect(pageErrors).toEqual([]);
