@@ -135,6 +135,49 @@
     resize: vertical;
   }
 
+  /*
+   * The native arrow sits on the box edge and the value runs under it. Draw the chevron from two
+   * token-coloured diagonal strokes so it follows the palette, and reserve room for it.
+   */
+  .ib-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: 2rem;
+    background-image:
+      linear-gradient(
+        45deg,
+        transparent calc(50% - 0.75px),
+        var(--ib-ink-2) calc(50% - 0.75px) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+      ),
+      linear-gradient(
+        -45deg,
+        transparent calc(50% - 0.75px),
+        var(--ib-ink-2) calc(50% - 0.75px) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+      );
+    background-position:
+      right 1.15rem center,
+      right 0.75rem center;
+    background-size: 0.4rem 0.4rem;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .ib-select:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    .ib-select {
+      appearance: auto;
+      -webkit-appearance: auto;
+      padding-inline-end: 0.75rem;
+      background-image: none;
+    }
+  }
+
   .ib-input::placeholder,
   .ib-textarea::placeholder {
     color: var(--ib-muted);
