@@ -2,7 +2,11 @@
   [open]="true"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'expiry.historyTitle' | transloco"
-  [subtitle]="canSeeDetails() ? batch.itemName + ' · ' + batch.batchNumber : ''"
+  [subtitle]="
+    canSeeDetails()
+      ? batch.itemName + ' · ' + batch.batchNumber
+      : ('expiry.historySubtitle' | transloco)
+  "
   [closeLabel]="'common.close' | transloco"
   size="lg"
   [flushBody]="true"

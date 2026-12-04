@@ -104,19 +104,13 @@
 
 .dashboard-bento {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 0.65rem;
   min-width: 0;
 }
 
-.dashboard-bento__main {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  min-width: 0;
-}
-
+.dashboard-bento__sales,
 .dashboard-bento__alerts {
   min-width: 0;
 }

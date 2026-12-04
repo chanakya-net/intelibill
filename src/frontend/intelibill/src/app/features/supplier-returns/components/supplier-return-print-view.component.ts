@@ -14,4 +14,8 @@ import { SupplierReturnDetail } from '../services/supplier-return.models';
 })
 export class SupplierReturnPrintViewComponent {
   @Input({ required: true }) document!: SupplierReturnDetail;
+
+  get totalAcceptedCredit(): number {
+    return this.document.lines.reduce((sum, line) => sum + (line.acceptedAmount ?? 0), 0);
+  }
 }

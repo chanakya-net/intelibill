@@ -88,6 +88,7 @@ import {
 
 type CustomerStatusFilter = 'all' | 'active' | 'inactive';
 type AccountLedgerFilter = 'all' | 'purchases' | 'payments';
+type AccountWorkspaceTab = 'ledger' | 'invoices' | 'receipts';
 
 interface AccountLedgerRow {
   entry: CustomerLedgerEntry;
@@ -261,6 +262,18 @@ export class CustomersPageComponent {
   readonly submittingPayment = signal(false);
   readonly hasAccount = computed(() => this.selectedAccount() !== null);
   readonly accountLedgerFilter = signal<AccountLedgerFilter>('all');
+  readonly accountWorkspaceTab = signal<AccountWorkspaceTab>('ledger');
+  readonly accountPaymentExpanded = signal<boolean | null>(null);
+  readonly isAccountPaymentOpen = computed(() => {
+    if (this.pendingPayment()) {
+      return true;
+    }
+    const explicit = this.accountPaymentExpanded();
+    if (explicit !== null) {
+      return explicit;
+    }
+    return (this.selectedAccount()?.outstandingDue ?? 0) > 0;
+  });
 
   readonly selectedAccountInitials = computed(() => {
     const name = this.selectedAccount()?.name ?? this.selectedAccountCustomer()?.name ?? '';
@@ -561,6 +574,8 @@ export class CustomersPageComponent {
     this.accountError.set('');
     this.accountLocalizedError.set(undefined);
     this.accountLedgerFilter.set('all');
+    this.accountWorkspaceTab.set('ledger');
+    this.accountPaymentExpanded.set(null);
     this.showAccountOverlay.set(true);
     this.paymentForm.patchValue({
       amount: 0,
@@ -742,6 +757,17 @@ export class CustomersPageComponent {
 
   onAccountLedgerFilterChange(filter: AccountLedgerFilter): void {
     this.accountLedgerFilter.set(filter);
+  }
+
+  onToggleAccountPayment(): void {
+    this.accountPaymentExpanded.set(!this.isAccountPaymentOpen());
+  }
+
+  onFillFullDue(): void {
+    const due = this.selectedAccount()?.outstandingDue ?? 0;
+    if (due > 0) {
+      this.paymentForm.patchValue({ amount: due });
+    }
   }
 
   accountFieldError(field: string) {

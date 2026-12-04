@@ -11,11 +11,9 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   IbButtonDirective,
-  IbCardComponent,
   IbEmptyStateComponent,
   IbErrorBannerComponent,
   IbKbdComponent,
-  IbPageHeaderComponent,
   IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
@@ -63,11 +61,9 @@ import { TillService } from '../services/till.service';
     DefinitionAccessNoticeComponent,
     FormsModule,
     IbButtonDirective,
-    IbCardComponent,
     IbEmptyStateComponent,
     IbErrorBannerComponent,
     IbKbdComponent,
-    IbPageHeaderComponent,
     IbPaginationComponent,
     IbTagComponent,
     KeyValuePipe,
@@ -127,6 +123,48 @@ export class TillSessionPageComponent {
   readonly pending = signal(0);
   readonly page = signal(1);
   readonly total = signal(0);
+  readonly statusFilter = signal<'all' | 'open' | 'review' | 'closed'>('all');
+  readonly counterFilter = signal('');
+  readonly setupPanel = signal<'open' | 'create' | null>(null);
+  readonly auditTab = signal<'movements' | 'sources'>('movements');
+
+  readonly counterNames = computed(() => {
+    const names = new Set<string>();
+    for (const till of this.tills()) {
+      names.add(till.name);
+    }
+    for (const session of this.history()) {
+      names.add(session.tillName);
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+  });
+
+  readonly filteredHistory = computed(() => {
+    const status = this.statusFilter();
+    const counter = this.counterFilter();
+    return this.history().filter((session) => {
+      if (counter && session.tillName !== counter) {
+        return false;
+      }
+      if (status === 'open') {
+        return session.state === 'Open';
+      }
+      if (status === 'review') {
+        return session.awaitingReview;
+      }
+      if (status === 'closed') {
+        return session.state === 'Closed';
+      }
+      return true;
+    });
+  });
+
+  readonly openSessionCount = computed(
+    () => this.history().filter((session) => session.state === 'Open').length,
+  );
+  readonly reviewSessionCount = computed(
+    () => this.history().filter((session) => session.awaitingReview).length,
+  );
 
   name = '';
   tillId = '';
@@ -180,6 +218,9 @@ export class TillSessionPageComponent {
       this.total.set(sessions.totalCount);
       this.pending.set(actions.filter((x) => x.pending).length);
       this.cashierId ||= owner.userId;
+      if (!this.detail() && sessions.items.length > 0) {
+        void this.inspect(sessions.items[0].id);
+      }
     } catch {
       if (sameOwner(owner, this.context.owner())) {
         this.error.set('tills.loadError');
@@ -194,6 +235,7 @@ export class TillSessionPageComponent {
       this.countedCash = null;
       this.reason = '';
       this.finalizeOverdue = false;
+      this.auditTab.set('movements');
     }
     const owner = this.context.owner();
     this.error.set('');
@@ -371,6 +413,10 @@ export class TillSessionPageComponent {
   onHistoryPageChange(nextPage: number): void {
     this.page.set(nextPage);
     void this.reload();
+  }
+
+  toggleSetupPanel(panel: 'open' | 'create'): void {
+    this.setupPanel.update((current) => (current === panel ? null : panel));
   }
 
   auditTotal(detail: TillSessionDetail): number {

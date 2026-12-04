@@ -5,7 +5,9 @@
   [flushBody]="true"
   [eyebrow]="'shops.workspaceSetup' | transloco"
   [title]="(firstShop ? 'shops.createFirstShop' : 'shops.createShop') | transloco"
-  [subtitle]="firstShop ? ('shops.createFirstShopDescription' | transloco) : ''"
+  [subtitle]="
+    (firstShop ? 'shops.createFirstShopDescription' : 'shops.createShopDescription') | transloco
+  "
   [closeLabel]="'common.close' | transloco"
   [busy]="isSubmitting()"
   [showFooter]="false"

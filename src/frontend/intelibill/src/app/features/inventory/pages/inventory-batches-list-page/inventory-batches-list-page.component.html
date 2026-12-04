@@ -99,6 +99,7 @@
   [open]="isEditDialogOpen()"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.editPricesAndDetails' | transloco"
+  [subtitle]="'inventory.editPricesSubtitle' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="lg"
   [flushBody]="true"
@@ -252,6 +253,7 @@
   [open]="isAdjustmentDialogOpen()"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.adjustBatch' | transloco"
+  [subtitle]="'inventory.adjustBatchSubtitle' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="lg"
   [flushBody]="true"
@@ -485,7 +487,10 @@
   [open]="isCostCorrectionDialogOpen()"
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.correctReceiptCost' | transloco"
-  [subtitle]="costCorrectionBlocked() ? '' : ('inventory.receiptCostHint' | transloco)"
+  [subtitle]="
+    (costCorrectionBlocked() ? 'inventory.receiptCostBlockedSubtitle' : 'inventory.receiptCostHint')
+      | transloco
+  "
   [closeLabel]="'common.close' | transloco"
   size="sm"
   [dismissible]="!isCostCorrectionSaving()"
