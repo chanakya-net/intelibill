@@ -63,6 +63,17 @@
       padding: 0.45rem 0.75rem;
     }
 
+    .ib-table-page :is(.po-pagination-bar, .suppliers-pagination-bar, .customers-pagination-bar) {
+      padding: 0.45rem 0.75rem;
+      border-top: 1px solid var(--ib-border);
+      background: var(--ib-surface);
+    }
+
+    .ib-table-page :is(.po-pagination-bar, .suppliers-pagination-bar, .customers-pagination-bar) .ib-pagination {
+      padding: 0;
+      border-top: 0;
+    }
+
     .ib-table-fill,
     .ib-table-viewport--fill {
       flex: 1 1 auto;

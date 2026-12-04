@@ -17,14 +17,17 @@ import {
   IbButtonDirective,
   IbConfirmService,
   IbKbdComponent,
+  IbPageHeaderComponent,
   IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
+  type IbKpiTone,
   type IbTagTone,
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideEllipsisVertical,
+  LucideFunnelX,
   LucideInbox,
   LucidePencil,
   LucidePlus,
@@ -67,9 +70,11 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     LocaleInstantPipe,
     IbButtonDirective,
     IbKbdComponent,
+    IbPageHeaderComponent,
     IbPaginationComponent,
     IbTagComponent,
     LucideEllipsisVertical,
+    LucideFunnelX,
     LucideInbox,
     LucidePencil,
     LucidePlus,
@@ -161,13 +166,29 @@ export class PurchaseOrdersListPageComponent implements OnInit {
     labelKey: string;
     value: number;
     variant: 'count' | 'money' | 'progress';
-    tone: string;
+    tone: IbKpiTone;
   }> {
+    const pendingCount = this.pendingReceiptCount();
     return [
-      { labelKey: 'purchaseOrders.summary.totalOrders', value: this.pagination.totalCount, variant: 'count', tone: 'amber' },
-      { labelKey: 'purchaseOrders.summary.pendingReceipt', value: this.pendingReceiptCount(), variant: 'count', tone: 'sage' },
-      { labelKey: 'purchaseOrders.summary.receivedProgress', value: this.totalReceivedQuantity(), variant: 'progress', tone: 'terracotta' },
-      { labelKey: 'purchaseOrders.summary.expectedTotal', value: this.totalExpectedValue(), variant: 'money', tone: 'ink' },
+      { labelKey: 'purchaseOrders.summary.totalOrders', value: this.pagination.totalCount, variant: 'count', tone: 'neutral' },
+      {
+        labelKey: 'purchaseOrders.summary.pendingReceipt',
+        value: pendingCount,
+        variant: 'count',
+        tone: pendingCount > 0 ? 'warn' : 'neutral',
+      },
+      {
+        labelKey: 'purchaseOrders.summary.receivedProgress',
+        value: this.totalReceivedQuantity(),
+        variant: 'progress',
+        tone: 'success',
+      },
+      {
+        labelKey: 'purchaseOrders.summary.expectedTotal',
+        value: this.totalExpectedValue(),
+        variant: 'money',
+        tone: 'primary',
+      },
     ];
   }
 
@@ -349,6 +370,10 @@ export class PurchaseOrdersListPageComponent implements OnInit {
 
   protected totalReceivedQuantity(): number {
     return this.facade.orders().reduce((total, order) => total + order.receivedQuantity, 0);
+  }
+
+  protected statusClass(status: PurchaseOrderStatus): string {
+    return status === 'PartiallyReceived' ? 'partial' : status.toLowerCase();
   }
 
   protected statusTagTone(status: PurchaseOrderStatus): IbTagTone {

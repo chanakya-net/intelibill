@@ -52,22 +52,22 @@
       </div>
     }
 
-    <header class="po-hero ib-page-header">
-      <div class="po-hero__copy ib-page-header__copy">
-        <p class="ib-eyebrow">{{ 'purchaseOrders.directory' | transloco }}</p>
-        <h1 class="ib-page-title">{{ 'purchaseOrders.title' | transloco }}</h1>
-        <p class="ib-subtitle ib-subtitle--measure">{{ 'purchaseOrders.subtitle' | transloco }}</p>
-        <div class="po-hero__meta ib-meta-row">
-          <span class="ib-meta-chip ib-meta-chip--primary ib-num">
-            {{
-              'purchaseOrders.showingCount'
-                | transloco: { visible: facade.orders().length, total: pagination.totalCount }
-            }}
-          </span>
-        </div>
+    <ib-page-header
+      class="po-hero"
+      [eyebrow]="'purchaseOrders.directory' | transloco"
+      [title]="'purchaseOrders.title' | transloco"
+      [subtitle]="'purchaseOrders.subtitle' | transloco"
+    >
+      <div ibHeaderMeta class="po-hero__meta ib-meta-row">
+        <ib-tag tone="primary" class="ib-num">
+          {{
+            'purchaseOrders.showingCount'
+              | transloco: { visible: facade.orders().length, total: pagination.totalCount }
+          }}
+        </ib-tag>
       </div>
 
-      <div class="po-hero__actions ib-page-header__actions">
+      <div ibHeaderActions class="po-hero__actions ib-page-header__actions">
         <button
           ibButton
           variant="secondary"
@@ -75,7 +75,7 @@
           [disabled]="facade.isLoadingList()"
           (click)="refreshOrders()"
         >
-          <svg lucideRefreshCw [size]="15" />
+          <svg lucideRefreshCw [size]="15" aria-hidden="true" />
           <span>{{ 'tills.refresh' | transloco }}</span>
           <ib-kbd keys="R" />
         </button>
@@ -89,19 +89,19 @@
             [disabled]="!!receivingAccess.hint.blockingMessage()"
             (click)="openNewOrder()"
           >
-            <svg lucidePlus [size]="15" />
+            <svg lucidePlus [size]="15" aria-hidden="true" />
             <span>{{ 'purchaseOrders.newPo' | transloco }}</span>
             <ib-kbd keys="N" />
           </button>
         }
       </div>
-    </header>
+    </ib-page-header>
 
-    <div class="summary-grid ib-summary-grid" [attr.aria-label]="'purchaseOrders.summary.ariaLabel' | transloco">
+    <div class="summary-grid ib-kpi-grid" [attr.aria-label]="'purchaseOrders.summary.ariaLabel' | transloco">
       @for (card of summaryCards(); track card.labelKey) {
-        <article class="summary-card ib-summary-card" [ngClass]="'ib-summary-card--' + card.tone">
-          <div class="ib-summary-card__label">{{ card.labelKey | transloco }}</div>
-          <div class="ib-summary-card__value ib-num">
+        <article class="summary-card ib-kpi" [ngClass]="'ib-kpi--' + card.tone">
+          <div class="ib-kpi__label">{{ card.labelKey | transloco }}</div>
+          <div class="ib-kpi__value ib-num">
             @if (card.variant === 'money') {
               {{ card.value | localeMoney }}
             } @else if (card.variant === 'progress') {
@@ -114,10 +114,14 @@
       }
     </div>
 
-    <section class="directory-panel ib-panel ib-table-fill">
+    <section
+      class="directory-panel ib-panel ib-table-fill"
+      [class.directory-panel--loading]="facade.isLoadingList()"
+      [attr.aria-busy]="facade.isLoadingList()"
+    >
       <div class="po-filter-bar">
         <div class="po-search-field">
-          <svg lucideSearch [size]="15" class="po-search-field__icon" />
+          <svg lucideSearch [size]="15" class="po-search-field__icon" aria-hidden="true" />
           <input
             #poSearchInput
             type="text"
@@ -129,35 +133,44 @@
           <ib-kbd keys="/" class="po-search-field__kbd" />
         </div>
 
-        <select
-          class="ib-select po-filter-bar__select"
+        <div
+          class="ib-seg-filter po-filter-bar__status"
+          role="group"
           [attr.aria-label]="'purchaseOrders.statusLabel' | transloco"
-          [ngModel]="filters.status"
-          (ngModelChange)="onStatusChange($event)"
         >
           @for (option of statusOptions; track option.value) {
-            <option [value]="option.value">{{ option.labelKey | transloco }}</option>
+            <button
+              type="button"
+              class="ib-seg-filter__item"
+              [attr.aria-pressed]="filters.status === option.value"
+              (click)="onStatusChange(option.value)"
+            >
+              {{ option.labelKey | transloco }}
+            </button>
           }
-        </select>
+        </div>
 
-        <input
-          type="date"
-          class="ib-input po-filter-bar__date po-filter-bar__date-input"
-          [attr.aria-label]="'purchaseOrders.detail.orderDate' | transloco"
-          [ngModel]="orderDateFromValue()"
-          (ngModelChange)="onOrderDateFromChange($event)"
-        />
-
-        <input
-          type="date"
-          class="ib-input po-filter-bar__date po-filter-bar__date-input"
-          [attr.aria-label]="'purchaseOrders.detail.expectedDeliveryDate' | transloco"
-          [ngModel]="orderDateToValue()"
-          (ngModelChange)="onOrderDateToChange($event)"
-        />
+        <div class="ib-date-range po-date-range">
+          <input
+            type="date"
+            class="ib-input ib-date-range__input po-filter-bar__date po-filter-bar__date-input"
+            [attr.aria-label]="'purchaseOrders.detail.orderDate' | transloco"
+            [ngModel]="orderDateFromValue()"
+            (ngModelChange)="onOrderDateFromChange($event)"
+          />
+          <span class="ib-date-range__sep" aria-hidden="true">–</span>
+          <input
+            type="date"
+            class="ib-input ib-date-range__input po-filter-bar__date po-filter-bar__date-input"
+            [attr.aria-label]="'purchaseOrders.detail.expectedDeliveryDate' | transloco"
+            [ngModel]="orderDateToValue()"
+            (ngModelChange)="onOrderDateToChange($event)"
+          />
+        </div>
 
         <button ibButton variant="ghost" size="sm" type="button" (click)="clearFilters()">
-          {{ 'common.clear' | transloco }}
+          <svg lucideFunnelX [size]="14" aria-hidden="true" />
+          <span>{{ 'common.clear' | transloco }}</span>
         </button>
       </div>
 
@@ -207,14 +220,18 @@
                       {{ order.supplierReference || '—' }}
                     </td>
                     <td>
-                      <ib-tag class="po-status-pill" [tone]="statusTagTone(order.status)" [dot]="true">
+                      <ib-tag
+                        [class]="'po-status-pill po-status-pill--' + statusClass(order.status)"
+                        [tone]="statusTagTone(order.status)"
+                        [dot]="true"
+                      >
                         {{ 'purchaseOrders.status.' + order.status | transloco }}
                       </ib-tag>
                     </td>
                     <td class="ib-table__num">{{ receivedProgress(order.receivedQuantity, order.expectedQuantity) }}</td>
                     <td class="ib-table__num">{{ order.lineCount }}</td>
                     <td class="money ib-table__num">{{ order.expectedTotal | localeMoney }}</td>
-                    <td class="ib-num">{{ order.createdAt | localeInstant }}</td>
+                    <td class="po-created-at ib-num">{{ order.createdAt | localeInstant }}</td>
                     <td>
                       <div class="po-row-action-group">
                         @if (permissions.canManagePurchaseOrders() && order.status === 'Draft') {
@@ -222,12 +239,13 @@
                             <button
                               ibButton
                               variant="secondary"
-                              size="sm"
+                              size="icon"
                               type="button"
+                              [attr.title]="'purchaseOrders.editPo' | transloco"
                               (click)="openEditOrder(order.purchaseOrderId, $event)"
                             >
-                              <svg lucidePencil [size]="14" />
-                              <span>{{ 'purchaseOrders.editPo' | transloco }}</span>
+                              <svg lucidePencil [size]="14" aria-hidden="true" />
+                              <span class="sr-only">{{ 'purchaseOrders.editPo' | transloco }}</span>
                             </button>
                             <button
                               ibButton
@@ -237,18 +255,19 @@
                               [disabled]="!!receivingAccess.hint.blockingMessage()"
                               (click)="placeOrder(order.purchaseOrderId, $event)"
                             >
-                              <svg lucideSend [size]="14" />
+                              <svg lucideSend [size]="14" aria-hidden="true" />
                               <span>{{ 'purchaseOrders.actions.placeOrder' | transloco }}</span>
                             </button>
                             <button
                               ibButton
                               variant="danger-soft"
-                              size="sm"
+                              size="icon"
                               type="button"
+                              [attr.title]="'purchaseOrders.actions.deleteDraft' | transloco"
                               (click)="deleteDraft(order.purchaseOrderId, $event)"
                             >
-                              <svg lucideTrash [size]="14" />
-                              <span>{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
+                              <svg lucideTrash [size]="14" aria-hidden="true" />
+                              <span class="sr-only">{{ 'purchaseOrders.actions.deleteDraft' | transloco }}</span>
                             </button>
                           </div>
                         } @else if (

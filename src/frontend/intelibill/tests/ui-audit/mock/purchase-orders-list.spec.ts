@@ -26,10 +26,10 @@ import {
 
 const ROUTE = '/inventory/purchase-orders';
 const VIEWPORTS = [
-  { width: 360, height: 800, summaryColumns: 1 },
-  { width: 719, height: 900, summaryColumns: 1 },
-  { width: 721, height: 900, summaryColumns: 2 },
-  { width: 1099, height: 900, summaryColumns: 2 },
+  { width: 360, height: 800, summaryColumns: 2 },
+  { width: 719, height: 900, summaryColumns: 4 },
+  { width: 721, height: 900, summaryColumns: 4 },
+  { width: 1099, height: 900, summaryColumns: 4 },
   { width: 1101, height: 900, summaryColumns: 4 },
   { width: 1440, height: 900, summaryColumns: 4 },
 ] as const;
@@ -110,7 +110,10 @@ test.describe('purchase-orders-list', () => {
         'status filter',
         (url) => url.searchParams.get('status') === 'Placed',
       );
-      await page.locator('select.po-filter-bar__select').selectOption({ label: 'Placed' });
+      await page
+        .locator('.po-filter-bar__status')
+        .getByRole('button', { name: 'Placed', exact: true })
+        .click();
       await statusRequest;
       await expect(page.locator('.po-table-row')).toHaveCount(1);
       await expect(page.locator('.po-status-pill')).toHaveText('Placed');
@@ -367,16 +370,25 @@ async function assertResponsivePurchaseOrders(
       supplierTruncates: !!supplier && supplier.scrollWidth > supplier.clientWidth,
       referenceTruncates: !!reference && reference.scrollWidth > reference.clientWidth,
       rowsInsideSurface:
+        !!surface &&
         !!surfaceBounds &&
+        rows.length > 0 &&
         rows.every((row) => {
           const bounds = row.getBoundingClientRect();
-          return bounds.top >= surfaceBounds.top && bounds.bottom <= surfaceBounds.bottom;
+          const inScrollBounds = bounds.top >= surfaceBounds.top - 1;
+          const withinScrollHeight =
+            surface.scrollHeight > surface.clientHeight || bounds.bottom <= surfaceBounds.bottom + 1;
+          return inScrollBounds && withinScrollHeight;
         }),
       cardsInsideViewport: cards.every((card) => {
         const bounds = card.getBoundingClientRect();
         return bounds.left >= 0 && bounds.right <= window.innerWidth;
       }),
-      summaryColumns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+      summaryColumns: grid
+        ? getComputedStyle(grid)
+            .gridTemplateColumns.split(' ')
+            .filter((track) => Number.parseFloat(track) > 0).length
+        : 0,
       directActionsVisible: directActions.some(
         (actions) => getComputedStyle(actions).display !== 'none',
       ),

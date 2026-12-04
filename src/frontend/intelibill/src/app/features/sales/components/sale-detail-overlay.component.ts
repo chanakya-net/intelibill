@@ -111,11 +111,6 @@ export class SaleDetailOverlayComponent {
     return this.sale()?.customerName || this.transloco.translate('sales.invoice.walkInCustomer');
   });
 
-  readonly customerPhone = computed(() => {
-    this.activeLanguage();
-    return this.sale()?.customerPhone || this.transloco.translate('sales.detail.notProvided');
-  });
-
   readonly canPreviewReturns = computed(() => {
     const role = this.activeShopRole().toLowerCase();
     return (

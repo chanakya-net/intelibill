@@ -149,16 +149,17 @@
     .ib-table-page .ib-summary-grid > .ib-summary-card,
     .ib-kpi-ticker > .ib-kpi {
       min-width: 0;
+      min-height: 0;
       gap: 0.12rem;
       padding: 0.45rem 0.8rem;
       background: var(--ib-surface);
       border: 0;
-      border-inline-end: 1px solid var(--ib-border);
-      border-block-end: 1px solid var(--ib-border);
+      border-inline-start: 1px solid var(--ib-border);
+      border-block-start: 1px solid var(--ib-border);
       border-radius: 0;
       box-shadow: none;
-      margin-inline-end: -1px;
-      margin-block-end: -1px;
+      margin-inline-start: -1px;
+      margin-block-start: -1px;
     }
 
     .ib-table-page .ib-kpi-grid > .ib-kpi--primary,
@@ -172,6 +173,8 @@
       font-size: 0.72rem;
       font-weight: 500;
       line-height: 1.25;
+      letter-spacing: 0;
+      text-transform: none;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -211,7 +214,16 @@
       background: var(--ib-surface-2);
     }
 
-    .ib-table-page :is(.ib-table-fill > .ib-panel, .ib-panel.ib-table-fill) :is(.expenses-filter-bar__search, .customers-filter-bar__search, .suppliers-search-field, .users-search-wrap, .discounts-search-wrap) {
+    .ib-table-page
+      :is(.ib-table-fill > .ib-panel, .ib-panel.ib-table-fill)
+      :is(
+        .expenses-filter-bar__search,
+        .customers-filter-bar__search,
+        .suppliers-search-field,
+        .users-search-wrap,
+        .discounts-search-wrap,
+        .po-search-field
+      ) {
       position: relative;
       display: flex;
       align-items: center;
