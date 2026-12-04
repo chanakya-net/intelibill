@@ -1,6 +1,6 @@
 <app-definition-access-notice />
 <form class="po-line-form" [formGroup]="form" (ngSubmit)="submitLine()">
-  <div class="po-line-form__field">
+  <div class="po-line-form__field po-line-form__item">
     <label class="ib-label" for="po-line-item-input">{{ 'purchaseOrders.builder.item' | transloco }}</label>
     <div class="po-line-form__combobox">
       <input
@@ -13,6 +13,7 @@
         aria-autocomplete="list"
         [attr.aria-expanded]="itemSuggestionsOpen() && itemSuggestions().length > 0"
         aria-controls="po-line-item-listbox"
+        [attr.aria-activedescendant]="activeItemOptionId()"
         (input)="onDescriptionInput($event)"
         (focus)="onDescriptionFocus()"
         (blur)="onDescriptionBlur()"
@@ -21,12 +22,17 @@
       @if (itemSuggestionsOpen() && itemSuggestions().length > 0) {
         <ul id="po-line-item-listbox" class="po-line-form__suggestions" role="listbox">
           @for (suggestion of itemSuggestions(); track suggestion) {
-            <li role="option" [attr.aria-selected]="activeSuggestionIndex() === $index">
+            <li
+              role="option"
+              [id]="itemOptionId($index)"
+              [attr.aria-selected]="activeSuggestionIndex() === $index"
+            >
               <button
                 type="button"
                 class="po-line-form__suggestion"
                 [class.po-line-form__suggestion--active]="activeSuggestionIndex() === $index"
                 (mousedown)="$event.preventDefault()"
+                (mouseenter)="activeSuggestionIndex.set($index)"
                 (click)="selectSuggestion(suggestion)"
               >
                 {{ suggestion }}
@@ -38,7 +44,7 @@
     </div>
   </div>
 
-  <div class="po-line-form__field">
+  <div class="po-line-form__field po-line-form__qty">
     <label class="ib-label" for="po-line-qty-input">{{ 'purchaseOrders.builder.qty' | transloco }}</label>
     <div class="po-line-form__qty-input">
       <button
@@ -75,7 +81,7 @@
     </div>
   </div>
 
-  <label class="po-line-form__field">
+  <label class="po-line-form__field po-line-form__cost">
     <span class="ib-label">{{ 'purchaseOrders.builder.unitCost' | transloco }}</span>
     <input
       type="number"
@@ -86,12 +92,13 @@
     />
   </label>
 
-  <button ibButton variant="primary" type="submit" [disabled]="form.invalid">
+  <button class="po-line-form__add" ibButton variant="primary" type="submit" [disabled]="form.invalid">
     <svg lucidePlus [size]="15" />
     <span>{{ 'purchaseOrders.builder.addLine' | transloco }}</span>
   </button>
 
   <button
+    class="po-line-form__quick"
     ibButton
     variant="secondary"
     type="button"

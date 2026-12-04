@@ -1,5 +1,6 @@
 <ib-dialog
   [open]="visible"
+  [eyebrow]="'sales.invoice.returns' | transloco"
   [title]="'sales.returns.void.title' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="sm"
@@ -44,6 +45,9 @@
 
   <ng-container ibDialogFooter>
     <div class="void-dialog-footer">
+      <button type="button" ibButton variant="secondary" (click)="close()">
+        {{ 'common.cancel' | transloco }}
+      </button>
       <button
         type="button"
         ibButton
@@ -54,9 +58,6 @@
       >
         <svg lucideBan [size]="15" aria-hidden="true" />
         <span>{{ 'sales.returns.void.submit' | transloco }}</span>
-      </button>
-      <button type="button" ibButton variant="secondary" (click)="close()">
-        {{ 'common.cancel' | transloco }}
       </button>
     </div>
   </ng-container>

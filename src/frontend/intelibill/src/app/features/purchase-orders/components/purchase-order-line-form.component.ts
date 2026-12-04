@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,6 +15,10 @@ import { firstValueFrom } from 'rxjs';
 
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
+import {
+  nextComboboxIndex,
+  scrollComboboxOptionIntoView,
+} from '../../../shared/utils/combobox-navigation.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import type { AddItemRequest } from '../../inventory/services/inventory.models';
@@ -39,6 +43,7 @@ import type { CreatePurchaseOrderLineRequest } from '../services/purchase-order.
   styleUrl: './purchase-order-line-form.component.scss',
 })
 export class PurchaseOrderLineFormComponent {
+  private readonly document = inject(DOCUMENT);
   private readonly fb = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);
   private readonly catalogSync = inject(ProductCatalogSyncService);
@@ -79,23 +84,39 @@ export class PurchaseOrderLineFormComponent {
     this.activeSuggestionIndex.set(-1);
   }
 
+  protected itemOptionId(index: number): string {
+    return `po-line-item-option-${index}`;
+  }
+
+  protected activeItemOptionId(): string | null {
+    const index = this.activeSuggestionIndex();
+    return this.itemSuggestionsOpen() && index >= 0 && index < this.itemSuggestions().length
+      ? this.itemOptionId(index)
+      : null;
+  }
+
   protected onDescriptionKeydown(event: KeyboardEvent): void {
     const suggestions = this.itemSuggestions();
-    if (!this.itemSuggestionsOpen() || suggestions.length === 0) {
+    const isOpen = this.itemSuggestionsOpen() && suggestions.length > 0;
+    const next = nextComboboxIndex(event.key, this.activeSuggestionIndex(), suggestions.length, isOpen);
+    if (next !== null) {
+      event.preventDefault();
+      if (!this.itemSuggestionsOpen()) {
+        this.itemSuggestionsOpen.set(true);
+      }
+      this.activeSuggestionIndex.set(next);
+      scrollComboboxOptionIntoView(this.itemOptionId(next), this.document);
       return;
     }
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'Enter' && isOpen && this.activeSuggestionIndex() >= 0) {
       event.preventDefault();
-      this.activeSuggestionIndex.update((index) => (index + 1) % suggestions.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.activeSuggestionIndex.update((index) =>
-        index <= 0 ? suggestions.length - 1 : index - 1,
-      );
-    } else if (event.key === 'Enter' && this.activeSuggestionIndex() >= 0) {
-      event.preventDefault();
+      event.stopPropagation();
       this.selectSuggestion(suggestions[this.activeSuggestionIndex()]);
-    } else if (event.key === 'Escape') {
+      return;
+    }
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
       this.itemSuggestionsOpen.set(false);
       this.activeSuggestionIndex.set(-1);
     }

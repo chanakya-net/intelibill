@@ -6,35 +6,40 @@
   [subtitle]="(bankAccount ? 'bankAccounts.editAccountDescription' : 'bankAccounts.addAccountDescription') | transloco"
   [closeLabel]="'common.close' | transloco"
   [busy]="isSubmitting()"
-  [showFooter]="false"
   (closed)="onClose()"
 >
-  <form class="bank-account-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
+  <form
+    id="manage-bank-account-form"
+    class="bank-account-overlay__form"
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+  >
     <app-bank-account-form [form]="form" idPrefix="manage" />
 
     @if (serverError()) {
       <ib-error-banner class="ib-overlay__error" [message]="serverError() | transloco" />
     }
-
-    <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ib-border)]">
-      <button
-        type="button"
-        ibButton
-        variant="secondary"
-        [disabled]="isSubmitting()"
-        (click)="onClose()"
-      >
-        {{ 'common.cancel' | transloco }}
-      </button>
-      <button
-        type="submit"
-        ibButton
-        variant="primary"
-        [loading]="isSubmitting()"
-        [disabled]="isSubmitting()"
-      >
-        {{ 'bankAccounts.saveChanges' | transloco }}
-      </button>
-    </div>
   </form>
+
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      type="submit"
+      form="manage-bank-account-form"
+      ibButton
+      variant="primary"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting()"
+    >
+      {{ 'bankAccounts.saveChanges' | transloco }}
+    </button>
+  </ng-container>
 </ib-dialog>

@@ -159,6 +159,11 @@
   font-size: 0.8rem;
 }
 
+.ib-dialog-split__rail .dialog-summary,
+.ib-dialog-split__rail .dialog-preview {
+  background: var(--ib-surface);
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

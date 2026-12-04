@@ -1,6 +1,7 @@
 <ib-dialog
   [open]="visible()"
   size="xl"
+  [flushBody]="true"
   panelClass="discount-rule-editor-dialog"
   [eyebrow]="'shell.manageDiscounts' | transloco"
   [title]="titleKey() | transloco"
@@ -10,34 +11,42 @@
   [busy]="isBusy()"
   (closed)="close()"
 >
-  <div class="editor-shell" [attr.aria-busy]="isBusy()">
-    @if (submitErrorMessage()) {
-      <ib-error-banner [message]="submitErrorMessage()" />
-    } @else if (submitErrorKey()) {
-      <ib-error-banner [message]="submitErrorKey() | transloco" />
-    }
+  <div class="editor-shell ib-dialog-split" [attr.aria-busy]="isBusy()">
+    <div class="ib-dialog-split__banner">
+      @if (submitErrorMessage()) {
+        <ib-error-banner [message]="submitErrorMessage()" />
+      } @else if (submitErrorKey()) {
+        <ib-error-banner [message]="submitErrorKey() | transloco" />
+      }
+    </div>
 
-    <form class="editor-form" (ngSubmit)="onSubmit()">
-      <fieldset class="editor-fields" [disabled]="isBusy()">
-        <app-discount-conditions-form
-          [initialConditions]="conditions()"
-          [mode]="mode()"
-          [shouldShowBelowCostReason]="shouldAskBelowCostReason() || conditions().belowCostConfirmed"
-          (conditionsChange)="onConditionsChange($event)"
-        />
-
-        @if (isBatchRule()) {
-          <app-discount-target-items
-            [selectedItemIds]="selectedItemIds()"
-            (selectionChange)="onTargetSelectionChange($event)"
+    <div class="ib-dialog-split__main">
+      <form class="editor-form" (ngSubmit)="onSubmit()">
+        <fieldset class="editor-fields" [disabled]="isBusy()">
+          <app-discount-conditions-form
+            [initialConditions]="conditions()"
+            [mode]="mode()"
+            [shouldShowBelowCostReason]="shouldAskBelowCostReason() || conditions().belowCostConfirmed"
+            (conditionsChange)="onConditionsChange($event)"
           />
-        }
-      </fieldset>
 
-      <div class="editor-actions editor-actions--inline">
+          @if (isBatchRule()) {
+            <app-discount-target-items
+              [selectedItemIds]="selectedItemIds()"
+              (selectionChange)="onTargetSelectionChange($event)"
+            />
+          }
+        </fieldset>
+      </form>
+    </div>
+
+    <div class="ib-dialog-split__rail">
+      <div class="editor-preview-head">
+        <p class="ib-section-label">{{ 'discounts.editor.preview.title' | transloco }}</p>
         <button
           ibButton
           variant="secondary"
+          size="sm"
           type="button"
           [loading]="previewLoading()"
           [disabled]="isBusy()"
@@ -47,17 +56,16 @@
           <span>{{ 'discounts.editor.actions.preview' | transloco }}</span>
         </button>
       </div>
-    </form>
 
-    @if (preview(); as result) {
-      <ib-card
-        [title]="'discounts.editor.preview.title' | transloco"
-        [subtitle]="'discounts.editor.preview.affectedCount' | transloco: { count: result.affectedCount }"
-      >
+      @if (preview(); as result) {
+        <p class="ib-field__hint m-0">
+          {{ 'discounts.editor.preview.affectedCount' | transloco: { count: result.affectedCount } }}
+        </p>
+
         <div class="preview-summary">
-          <div>
+          <div class="preview-stat">
             <p class="preview-label">{{ 'discounts.editor.preview.safeMaxPercentage' | transloco }}</p>
-            <p class="preview-value">
+            <p class="preview-value ib-num">
               @if (result.safeMaxPercentage === null) {
                 {{ 'discounts.editor.preview.notAvailable' | transloco }}
               } @else {
@@ -148,8 +156,8 @@
             </div>
           </div>
         }
-      </ib-card>
-    }
+      }
+    </div>
   </div>
 
   <ng-container ibDialogFooter>

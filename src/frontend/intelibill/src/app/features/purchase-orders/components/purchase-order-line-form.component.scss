@@ -1,8 +1,33 @@
 .po-line-form {
   display: grid;
-  gap: 0.75rem;
-  grid-template-columns: minmax(0, 1fr) 11.5rem 9rem auto auto;
+  gap: 0.7rem 0.75rem;
+  grid-template-columns: 10rem minmax(7rem, 1fr) auto;
+  grid-template-areas:
+    'item item quick'
+    'qty cost add';
   align-items: end;
+}
+
+.po-line-form__item {
+  grid-area: item;
+}
+
+.po-line-form__qty {
+  grid-area: qty;
+}
+
+.po-line-form__cost {
+  grid-area: cost;
+}
+
+.po-line-form__add {
+  grid-area: add;
+  justify-self: stretch;
+}
+
+.po-line-form__quick {
+  grid-area: quick;
+  justify-self: stretch;
 }
 
 .po-line-form__field {
@@ -56,6 +81,10 @@
   color: var(--ib-primary-ink);
 }
 
+.po-line-form__suggestion--active {
+  box-shadow: inset 2px 0 0 var(--ib-primary);
+}
+
 .po-line-form__qty-input {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -72,8 +101,14 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .po-line-form {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'item'
+      'quick'
+      'qty'
+      'cost'
+      'add';
   }
 }

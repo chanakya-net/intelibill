@@ -70,16 +70,18 @@
         </div>
       }
     </section>
-
-    <p class="barcode-label-print-dialog__total ib-num">
-      {{ 'inventory.barcodeLabels.totalQuantity' | transloco: { total: getTotalQuantity() } }}
-    </p>
   }
 
   @if (validationMessage()) {
     <div class="barcode-label-print-dialog__validation">
       <ib-error-banner [message]="validationMessage() | transloco" />
     </div>
+  }
+
+  @if (rows().length > 0) {
+    <p ibDialogFooterStart class="barcode-label-print-dialog__total ib-num">
+      {{ 'inventory.barcodeLabels.totalQuantity' | transloco: { total: getTotalQuantity() } }}
+    </p>
   }
 
   <ng-container ibDialogFooter>

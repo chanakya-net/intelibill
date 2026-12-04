@@ -7,181 +7,186 @@
   [dismissible]="!isSubmitting()"
   [busy]="isSubmitting()"
   size="lg"
+  [flushBody]="true"
   (closed)="onClose()"
 >
-  <div class="editor-shell">
-    <app-definition-access-notice />
-    @if (serverError()) {
-      <ib-error-banner [message]="serverError() | transloco" />
-    }
+  <form
+    id="add-service-form"
+    class="editor-form ib-dialog-split"
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+  >
+    <div class="ib-dialog-split__banner">
+      <app-definition-access-notice />
+      @if (serverError()) {
+        <ib-error-banner [message]="serverError() | transloco" />
+      }
+    </div>
 
-    <form id="add-service-form" class="editor-form" [formGroup]="form" (ngSubmit)="onSubmit()">
-      <section class="ib-form-section">
-        <p class="ib-section-label">{{ 'services.title' | transloco }}</p>
+    <div class="ib-dialog-split__main">
+      <p class="ib-section-label">{{ 'services.title' | transloco }}</p>
 
-        <div class="ib-form-grid">
-          <div class="ib-field">
-            <label for="add-service-name">{{ 'services.name' | transloco }}</label>
-            <input
-              id="add-service-name"
-              type="text"
-              class="ib-input"
-              formControlName="name"
-              (blur)="onNameBlur()"
-              [attr.aria-invalid]="
-                form.controls.name.invalid && form.controls.name.touched ? 'true' : null
-              "
-              [attr.aria-describedby]="
-                form.controls.name.invalid && form.controls.name.touched
-                  ? 'add-service-name-error'
-                  : null
-              "
-            />
-            @if (form.controls.name.invalid && form.controls.name.touched) {
-              <p id="add-service-name-error" class="field-error ib-field__error">
-                @if (form.controls.name.errors?.['required']) {
-                  {{ 'common.required' | transloco }}
-                } @else {
-                  {{ 'services.validation.nameMaxLength' | transloco }}
-                }
-              </p>
+      <div class="ib-field">
+        <label for="add-service-name">{{ 'services.name' | transloco }}</label>
+        <input
+          id="add-service-name"
+          type="text"
+          class="ib-input"
+          formControlName="name"
+          (blur)="onNameBlur()"
+          [attr.aria-invalid]="
+            form.controls.name.invalid && form.controls.name.touched ? 'true' : null
+          "
+          [attr.aria-describedby]="
+            form.controls.name.invalid && form.controls.name.touched
+              ? 'add-service-name-error'
+              : null
+          "
+        />
+        @if (form.controls.name.invalid && form.controls.name.touched) {
+          <p id="add-service-name-error" class="field-error ib-field__error">
+            @if (form.controls.name.errors?.['required']) {
+              {{ 'common.required' | transloco }}
+            } @else {
+              {{ 'services.validation.nameMaxLength' | transloco }}
             }
-          </div>
+          </p>
+        }
+      </div>
 
-          <div class="ib-field">
-            <label for="add-service-price">{{ 'services.price' | transloco }}</label>
-            <input
-              id="add-service-price"
-              type="number"
-              class="ib-input ib-num"
-              formControlName="price"
-              min="0"
-              step="0.01"
-              [attr.aria-invalid]="
-                form.controls.price.invalid && form.controls.price.touched ? 'true' : null
-              "
-              [attr.aria-describedby]="
-                form.controls.price.invalid && form.controls.price.touched
-                  ? 'add-service-price-error'
-                  : null
-              "
-            />
-            @if (form.controls.price.invalid && form.controls.price.touched) {
-              <p id="add-service-price-error" class="field-error ib-field__error">
-                @if (form.controls.price.errors?.['required']) {
-                  {{ 'common.required' | transloco }}
-                } @else {
-                  {{ 'services.validation.priceMin' | transloco }}
-                }
-              </p>
-            }
-          </div>
+      <div class="ib-field">
+        <label for="add-service-description">{{ 'services.description' | transloco }}</label>
+        <textarea
+          id="add-service-description"
+          class="ib-textarea"
+          rows="2"
+          formControlName="description"
+          [attr.aria-invalid]="
+            form.controls.description.invalid && form.controls.description.touched ? 'true' : null
+          "
+          [attr.aria-describedby]="
+            form.controls.description.invalid && form.controls.description.touched
+              ? 'add-service-description-error'
+              : null
+          "
+        ></textarea>
+        @if (form.controls.description.invalid && form.controls.description.touched) {
+          <p id="add-service-description-error" class="field-error ib-field__error">
+            {{ 'services.validation.descriptionMaxLength' | transloco }}
+          </p>
+        }
+      </div>
+    </div>
 
-          <div class="ib-field ib-form-grid__wide">
-            <label for="add-service-description">{{ 'services.description' | transloco }}</label>
-            <textarea
-              id="add-service-description"
-              class="ib-textarea"
-              rows="3"
-              formControlName="description"
-              [attr.aria-invalid]="
-                form.controls.description.invalid && form.controls.description.touched
-                  ? 'true'
-                  : null
-              "
-              [attr.aria-describedby]="
-                form.controls.description.invalid && form.controls.description.touched
-                  ? 'add-service-description-error'
-                  : null
-              "
-            ></textarea>
-            @if (form.controls.description.invalid && form.controls.description.touched) {
-              <p id="add-service-description-error" class="field-error ib-field__error">
-                {{ 'services.validation.descriptionMaxLength' | transloco }}
-              </p>
+    <div class="ib-dialog-split__rail">
+      <p class="ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
+
+      <div class="ib-field">
+        <label for="add-service-price">{{ 'services.price' | transloco }}</label>
+        <input
+          id="add-service-price"
+          type="number"
+          class="ib-input ib-num"
+          formControlName="price"
+          min="0"
+          step="0.01"
+          [attr.aria-invalid]="
+            form.controls.price.invalid && form.controls.price.touched ? 'true' : null
+          "
+          [attr.aria-describedby]="
+            form.controls.price.invalid && form.controls.price.touched
+              ? 'add-service-price-error'
+              : null
+          "
+        />
+        @if (form.controls.price.invalid && form.controls.price.touched) {
+          <p id="add-service-price-error" class="field-error ib-field__error">
+            @if (form.controls.price.errors?.['required']) {
+              {{ 'common.required' | transloco }}
+            } @else {
+              {{ 'services.validation.priceMin' | transloco }}
             }
-          </div>
+          </p>
+        }
+      </div>
+
+      <div class="ib-form-grid">
+        <div class="ib-field">
+          <label for="add-service-tax">{{ 'services.taxRatePercent' | transloco }}</label>
+          <input
+            id="add-service-tax"
+            type="number"
+            class="ib-input ib-num"
+            formControlName="taxRatePercent"
+            min="0"
+            max="100"
+            step="0.01"
+            [attr.aria-invalid]="
+              form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
+                ? 'true'
+                : null
+            "
+            [attr.aria-describedby]="
+              form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
+                ? 'add-service-tax-error'
+                : null
+            "
+          />
+          @if (form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched) {
+            <p id="add-service-tax-error" class="field-error ib-field__error">
+              @if (form.controls.taxRatePercent.errors?.['required']) {
+                {{ 'common.required' | transloco }}
+              } @else {
+                {{ 'services.validation.taxRateRange' | transloco }}
+              }
+            </p>
+          }
         </div>
-      </section>
 
-      <section class="ib-form-section">
-        <p class="ib-section-label">{{ 'services.hsnSac' | transloco }}</p>
-
-        <div class="ib-form-grid">
-          <div class="ib-field">
-            <label for="add-service-tax">{{ 'services.taxRatePercent' | transloco }}</label>
-            <input
-              id="add-service-tax"
-              type="number"
-              class="ib-input ib-num"
-              formControlName="taxRatePercent"
-              min="0"
-              max="100"
-              step="0.01"
-              [attr.aria-invalid]="
-                form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
-                  ? 'true'
-                  : null
-              "
-              [attr.aria-describedby]="
-                form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched
-                  ? 'add-service-tax-error'
-                  : null
-              "
-            />
-            @if (form.controls.taxRatePercent.invalid && form.controls.taxRatePercent.touched) {
-              <p id="add-service-tax-error" class="field-error ib-field__error">
-                @if (form.controls.taxRatePercent.errors?.['required']) {
-                  {{ 'common.required' | transloco }}
-                } @else {
-                  {{ 'services.validation.taxRateRange' | transloco }}
-                }
-              </p>
-            }
-          </div>
-
-          <div class="ib-field">
-            <label for="add-service-hsn">{{ 'services.hsnSac' | transloco }}</label>
-            <input
-              #hsnInput
-              id="add-service-hsn"
-              type="text"
-              class="ib-input"
-              formControlName="hsnCode"
-              [attr.aria-invalid]="
-                form.controls.hsnCode.invalid && form.controls.hsnCode.touched ? 'true' : null
-              "
-              [attr.aria-describedby]="
-                form.controls.hsnCode.invalid && form.controls.hsnCode.touched
-                  ? 'add-service-hsn-error'
-                  : null
-              "
-            />
-            @if (form.controls.hsnCode.invalid && form.controls.hsnCode.touched) {
-              <p id="add-service-hsn-error" class="field-error ib-field__error">
-                {{ 'services.validation.hsnSacPattern' | transloco }}
-              </p>
-            }
-            <app-hsn-suggestion-popup
-              [anchor]="hsnInput"
-              [suggestions]="hsnLookup.choices()"
-              (selected)="onHsnSuggestionPicked($event)"
-            />
-          </div>
-
-          <div class="ib-field ib-checkbox-field ib-form-grid__wide">
-            <input
-              id="add-service-tax-included"
-              type="checkbox"
-              class="service-checkbox"
-              formControlName="taxIncluded"
-            />
-            <label for="add-service-tax-included">{{ 'services.taxIncluded' | transloco }}</label>
-          </div>
+        <div class="ib-field">
+          <label for="add-service-hsn">{{ 'services.hsnSac' | transloco }}</label>
+          <input
+            #hsnInput
+            id="add-service-hsn"
+            type="text"
+            class="ib-input"
+            formControlName="hsnCode"
+            [attr.aria-invalid]="
+              form.controls.hsnCode.invalid && form.controls.hsnCode.touched ? 'true' : null
+            "
+            [attr.aria-describedby]="
+              form.controls.hsnCode.invalid && form.controls.hsnCode.touched
+                ? 'add-service-hsn-error'
+                : null
+            "
+          />
+          @if (form.controls.hsnCode.invalid && form.controls.hsnCode.touched) {
+            <p id="add-service-hsn-error" class="field-error ib-field__error">
+              {{ 'services.validation.hsnSacPattern' | transloco }}
+            </p>
+          }
+          <app-hsn-suggestion-popup
+            [anchor]="hsnInput"
+            [suggestions]="hsnLookup.choices()"
+            (selected)="onHsnSuggestionPicked($event)"
+          />
         </div>
-      </section>
-    </form>
-  </div>
+      </div>
+
+      <div class="ib-dialog-split__rail-footer">
+        <div class="ib-switch-field">
+          <label for="add-service-tax-included">{{ 'services.taxIncluded' | transloco }}</label>
+          <input
+            id="add-service-tax-included"
+            type="checkbox"
+            role="switch"
+            class="ib-switch"
+            formControlName="taxIncluded"
+          />
+        </div>
+      </div>
+    </div>
+  </form>
 
   <ng-container ibDialogFooter>
     <button

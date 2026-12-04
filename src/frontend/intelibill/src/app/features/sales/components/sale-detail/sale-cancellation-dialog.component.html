@@ -1,184 +1,198 @@
 <ib-dialog
   [open]="visible"
+  [eyebrow]="'sales.history.eyebrow' | transloco"
   [title]="'sales.cancellation.title' | transloco"
   [closeLabel]="'common.close' | transloco"
-  size="lg"
-  [showFooter]="false"
+  size="xl"
+  [flushBody]="true"
   [busy]="busy()"
   (closed)="close()"
 >
-  <div class="cancel-dialog" data-testid="sale-cancellation-dialog">
-    @if (error() && (error() !== 'sales.cancellation.unknown' || !record()?.pending)) {
-      <p class="ib-error-banner" role="alert">{{ error() | transloco }}</p>
-    }
+  <div class="cancel-dialog ib-dialog-split" data-testid="sale-cancellation-dialog">
+    <div class="ib-dialog-split__banner">
+      @if (error() && (error() !== 'sales.cancellation.unknown' || !record()?.pending)) {
+        <p class="ib-error-banner" role="alert">{{ error() | transloco }}</p>
+      }
+      @if (!canManage()) {
+        <p class="cancel-dialog__note">{{ 'sales.cancellation.restricted' | transloco }}</p>
+      }
+    </div>
 
-    @if (!canManage()) {
-      <p class="cancel-dialog__note">{{ 'sales.cancellation.restricted' | transloco }}</p>
-    } @else if (record()?.pending; as pending) {
-      <p class="cancel-dialog__status" role="status">{{ 'sales.cancellation.unknown' | transloco }}</p>
-      @if (!securityBlocked()) {
-        <dl class="cancel-dialog__kv">
-          <dt>{{ 'sales.cancellation.operation' | transloco }}</dt>
-          <dd class="cancel-dialog__mono">{{ pending.operationKey }}</dd>
-          <dt>{{ 'sales.cancellation.reason' | transloco }}</dt>
-          <dd>{{ pending.payload.reason }}</dd>
-        </dl>
-        <p class="cancel-dialog__confirm-note">✓ {{ 'sales.cancellation.goodsConfirmed' | transloco }}</p>
-        @if (pending.payload.cashRefundConfirmed) {
-          <p class="cancel-dialog__confirm-note">✓ {{ 'sales.cancellation.cashConfirmed' | transloco }}</p>
-        }
-      }
-      <div class="cancel-dialog__actions">
-        <button
-          type="button"
-          ibButton
-          variant="outline"
-          [disabled]="busy() || !canManage()"
-          (click)="checkStatus()"
-        >
-          {{ 'sales.cancellation.checkStatus' | transloco }}
-        </button>
-        <button
-          type="button"
-          ibButton
-          variant="danger"
-          [disabled]="busy() || !canManage()"
-          (click)="retry()"
-        >
-          {{ 'sales.cancellation.retry' | transloco }}
-        </button>
-      </div>
-    } @else if (preview(); as p) {
-      <div class="cancel-dialog__header-card">
-        <strong class="cancel-dialog__mono">{{ p.document?.number || p.invoiceNumber }}</strong>
-        <p class="cancel-dialog__meta">{{ p.document?.seller?.legalName }} · {{ p.document?.buyer?.name }}</p>
-        <p class="cancel-dialog__meta">{{ 'sales.cancellation.postingDate' | transloco }}: {{ p.businessDate }}</p>
-        <a
-          class="cancel-dialog__link"
-          [href]="'/sales/' + p.saleId + '/print?template=a4'"
-          target="_blank"
-          rel="noopener"
-        >
-          {{ 'sales.cancellation.original' | transloco }}
-        </a>
-      </div>
-
-      @if (p.sourceCompletionOnly) {
-        <p role="status" class="cancel-dialog__warn">
-          {{ 'sales.cancellation.sourceCompletionOnly' | transloco }}
-        </p>
-      }
-      @if (!p.postingEnabled) {
-        <p role="status" class="cancel-dialog__warn">
-          {{ 'sales.cancellation.disabled' | transloco }}
-        </p>
-      }
-      @if (p.reasons.length) {
-        <ul class="cancel-dialog__reasons">
-          @for (reason of p.reasons; track reason.code) {
-            <li>
-              <strong>{{ reason.code }}</strong> — {{ reason.message }}
-            </li>
+    <div class="ib-dialog-split__main">
+      @if (canManage() && record()?.pending; as pending) {
+        <p class="cancel-dialog__status" role="status">{{ 'sales.cancellation.unknown' | transloco }}</p>
+        @if (!securityBlocked()) {
+          <dl class="cancel-dialog__kv">
+            <dt>{{ 'sales.cancellation.operation' | transloco }}</dt>
+            <dd class="cancel-dialog__mono">{{ pending.operationKey }}</dd>
+            <dt>{{ 'sales.cancellation.reason' | transloco }}</dt>
+            <dd>{{ pending.payload.reason }}</dd>
+          </dl>
+          <p class="cancel-dialog__confirm-note">✓ {{ 'sales.cancellation.goodsConfirmed' | transloco }}</p>
+          @if (pending.payload.cashRefundConfirmed) {
+            <p class="cancel-dialog__confirm-note">✓ {{ 'sales.cancellation.cashConfirmed' | transloco }}</p>
           }
-        </ul>
-        <a class="cancel-dialog__link" href="/sales">{{ 'sales.cancellation.existingWorkflows' | transloco }}</a>
-      }
+        }
+      } @else if (canManage() && preview(); as p) {
+        <div class="cancel-dialog__header-card">
+          <strong class="cancel-dialog__mono">{{ p.document?.number || p.invoiceNumber }}</strong>
+          <p class="cancel-dialog__meta">{{ p.document?.seller?.legalName }} · {{ p.document?.buyer?.name }}</p>
+          <p class="cancel-dialog__meta">{{ 'sales.cancellation.postingDate' | transloco }}: {{ p.businessDate }}</p>
+          <a
+            class="cancel-dialog__link"
+            [href]="'/sales/' + p.saleId + '/print?template=a4'"
+            target="_blank"
+            rel="noopener"
+          >
+            {{ 'sales.cancellation.original' | transloco }}
+          </a>
+        </div>
 
-      <div class="ib-table-wrap">
-        <table class="ib-table">
-          <tbody>
-            @for (line of p.lines; track line.saleItemId) {
-              <tr>
-                <td>{{ line.description }}</td>
-                <td class="ib-table__num ib-num">
-                  {{ line.quantity | number: '1.0-3' }} {{ line.uqc }}
-                  @if ((line.quarantinedQuantity ?? 0) > 0) {
-                    <p class="cancel-dialog__quarantine">
-                      {{
-                        'expiry.returnQuarantine'
-                          | transloco
-                            : {
-                                physical: line.physicalRestorationQuantity,
-                                quarantine: line.quarantinedQuantity,
-                              }
-                      }}
-                    </p>
-                  }
-                </td>
-              </tr>
+        @if (p.sourceCompletionOnly) {
+          <p role="status" class="cancel-dialog__warn">
+            {{ 'sales.cancellation.sourceCompletionOnly' | transloco }}
+          </p>
+        }
+        @if (!p.postingEnabled) {
+          <p role="status" class="cancel-dialog__warn">
+            {{ 'sales.cancellation.disabled' | transloco }}
+          </p>
+        }
+        @if (p.reasons.length) {
+          <ul class="cancel-dialog__reasons">
+            @for (reason of p.reasons; track reason.code) {
+              <li>
+                <strong>{{ reason.code }}</strong> — {{ reason.message }}
+              </li>
             }
-          </tbody>
-        </table>
-      </div>
+          </ul>
+          <a class="cancel-dialog__link" href="/sales">{{ 'sales.cancellation.existingWorkflows' | transloco }}</a>
+        }
 
-      <dl class="cancel-dialog__kv">
-        <dt>{{ 'sales.cancellation.total' | transloco }}</dt>
-        <dd class="ib-num">{{ p.totalAmount | currency: 'INR' }}</dd>
-        <dt>{{ 'sales.cancellation.dueReduction' | transloco }}</dt>
-        <dd class="ib-num">{{ p.dueReductionAmount | currency: 'INR' }}</dd>
-        <dt>{{ 'sales.cancellation.cashObligation' | transloco }}</dt>
-        <dd class="ib-num">{{ p.cashRefundAmount | currency: 'INR' }}</dd>
-        <dt>{{ 'sales.cancellation.externalRefund' | transloco }}</dt>
-        <dd class="ib-num">{{ p.externalRefundAmount | currency: 'INR' }}</dd>
-        <dt>{{ 'sales.cancellation.creditRestoration' | transloco }}</dt>
-        <dd class="ib-num">{{ p.creditRestorationAmount | currency: 'INR' }}</dd>
-      </dl>
+        <div class="ib-table-wrap">
+          <table class="ib-table">
+            <tbody>
+              @for (line of p.lines; track line.saleItemId) {
+                <tr>
+                  <td>{{ line.description }}</td>
+                  <td class="ib-table__num ib-num">
+                    {{ line.quantity | number: '1.0-3' }} {{ line.uqc }}
+                    @if ((line.quarantinedQuantity ?? 0) > 0) {
+                      <p class="cancel-dialog__quarantine">
+                        {{
+                          'expiry.returnQuarantine'
+                            | transloco
+                              : {
+                                  physical: line.physicalRestorationQuantity,
+                                  quarantine: line.quarantinedQuantity,
+                                }
+                        }}
+                      </p>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
 
-      @if (p.externalRefundAmount > 0) {
-        <p class="cancel-dialog__meta">{{ 'sales.cancellation.externalNotice' | transloco }}</p>
-      }
-      @if (p.creditRestorationAmount > 0) {
-        <p class="cancel-dialog__meta">{{ 'sales.cancellation.creditNotice' | transloco }}</p>
-      }
+        <div class="ib-field">
+          <label for="cancellation-reason">{{ 'sales.cancellation.reason' | transloco }}</label>
+          <textarea
+            id="cancellation-reason"
+            class="ib-textarea"
+            rows="3"
+            maxlength="255"
+            [(ngModel)]="reason"
+            (ngModelChange)="save()"
+            [disabled]="busy() || !p.eligible || !p.postingEnabled"
+          ></textarea>
+        </div>
 
-      <div class="ib-field">
-        <label for="cancellation-reason">{{ 'sales.cancellation.reason' | transloco }}</label>
-        <textarea
-          id="cancellation-reason"
-          class="ib-textarea"
-          rows="3"
-          maxlength="255"
-          [(ngModel)]="reason"
-          (ngModelChange)="save()"
-          [disabled]="busy() || !p.eligible || !p.postingEnabled"
-        ></textarea>
-      </div>
-
-      <label class="ib-checkbox-field cancel-dialog__check">
-        <input
-          type="checkbox"
-          [(ngModel)]="goodsConfirmed"
-          (ngModelChange)="save()"
-          [disabled]="busy() || !p.eligible || !p.postingEnabled"
-        />
-        <span>{{ 'sales.cancellation.goodsConfirmed' | transloco }}</span>
-      </label>
-
-      @if (p.requiresCashRefundConfirmation) {
         <label class="ib-checkbox-field cancel-dialog__check">
           <input
             type="checkbox"
-            [(ngModel)]="cashConfirmed"
+            [(ngModel)]="goodsConfirmed"
             (ngModelChange)="save()"
             [disabled]="busy() || !p.eligible || !p.postingEnabled"
           />
-          <span class="ib-num">
-            {{ 'sales.cancellation.cashConfirmed' | transloco }} ({{
-              p.cashRefundAmount | currency: 'INR'
-            }})
-          </span>
+          <span>{{ 'sales.cancellation.goodsConfirmed' | transloco }}</span>
         </label>
+
+        @if (p.requiresCashRefundConfirmation) {
+          <label class="ib-checkbox-field cancel-dialog__check">
+            <input
+              type="checkbox"
+              [(ngModel)]="cashConfirmed"
+              (ngModelChange)="save()"
+              [disabled]="busy() || !p.eligible || !p.postingEnabled"
+            />
+            <span class="ib-num">
+              {{ 'sales.cancellation.cashConfirmed' | transloco }} ({{
+                p.cashRefundAmount | currency: 'INR'
+              }})
+            </span>
+          </label>
+        }
+      }
+    </div>
+
+    <div class="ib-dialog-split__rail">
+      @if (canManage() && !record()?.pending && preview(); as p) {
+        <dl class="cancel-dialog__kv">
+          <dt>{{ 'sales.cancellation.total' | transloco }}</dt>
+          <dd class="ib-num">{{ p.totalAmount | currency: 'INR' }}</dd>
+          <dt>{{ 'sales.cancellation.dueReduction' | transloco }}</dt>
+          <dd class="ib-num">{{ p.dueReductionAmount | currency: 'INR' }}</dd>
+          <dt>{{ 'sales.cancellation.cashObligation' | transloco }}</dt>
+          <dd class="ib-num">{{ p.cashRefundAmount | currency: 'INR' }}</dd>
+          <dt>{{ 'sales.cancellation.externalRefund' | transloco }}</dt>
+          <dd class="ib-num">{{ p.externalRefundAmount | currency: 'INR' }}</dd>
+          <dt>{{ 'sales.cancellation.creditRestoration' | transloco }}</dt>
+          <dd class="ib-num">{{ p.creditRestorationAmount | currency: 'INR' }}</dd>
+        </dl>
+
+        @if (p.externalRefundAmount > 0) {
+          <p class="cancel-dialog__meta">{{ 'sales.cancellation.externalNotice' | transloco }}</p>
+        }
+        @if (p.creditRestorationAmount > 0) {
+          <p class="cancel-dialog__meta">{{ 'sales.cancellation.creditNotice' | transloco }}</p>
+        }
       }
 
-      <div class="cancel-dialog__actions">
-        <button type="button" ibButton variant="danger" [disabled]="!valid()" (click)="submit()">
-          {{ 'sales.cancellation.submit' | transloco }}
-        </button>
-      </div>
-    }
+      @if (!securityBlocked() && canManage()) {
+        <app-till-posting-fields [sale]="true" [disabled]="busy() || !!record()?.pending" />
+      }
+    </div>
   </div>
 
-  @if (!securityBlocked() && canManage()) {
-    <app-till-posting-fields [sale]="true" [disabled]="busy() || !!record()?.pending" />
-  }
+  <ng-container ibDialogFooter>
+    <button type="button" ibButton variant="secondary" [disabled]="busy()" (click)="close()">
+      {{ 'common.close' | transloco }}
+    </button>
+    @if (canManage() && record()?.pending) {
+      <button
+        type="button"
+        ibButton
+        variant="outline"
+        [disabled]="busy() || !canManage()"
+        (click)="checkStatus()"
+      >
+        {{ 'sales.cancellation.checkStatus' | transloco }}
+      </button>
+      <button
+        type="button"
+        ibButton
+        variant="danger"
+        [disabled]="busy() || !canManage()"
+        (click)="retry()"
+      >
+        {{ 'sales.cancellation.retry' | transloco }}
+      </button>
+    } @else if (canManage() && preview()) {
+      <button type="button" ibButton variant="danger" [disabled]="!valid()" (click)="submit()">
+        {{ 'sales.cancellation.submit' | transloco }}
+      </button>
+    }
+  </ng-container>
 </ib-dialog>

@@ -35,6 +35,7 @@
               [class.customer-combobox__option--active]="activeIndex() === i"
               [attr.aria-selected]="activeIndex() === i ? 'true' : 'false'"
               (mousedown)="$event.preventDefault()"
+              (mouseenter)="activeIndex.set(i)"
               (click)="onCustomerSelect(suggestion)"
             >
               {{ suggestion }}

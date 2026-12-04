@@ -1,8 +1,4 @@
-/*
- * Shared popover pane and Spartan select / autocomplete dropdown panel styles.
- * Loaded by ib-overlays.css (shell and admin) and ib-auth.scss (public auth pages)
- * inside @layer ib-kit so public pages style IbSelectComponent without loading shell modals.
- */
+/* Shared popover pane and select/autocomplete panel styles (@layer ib-kit). */
 @layer ib-kit {
   .cdk-overlay-container {
     z-index: 90;

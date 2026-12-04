@@ -1,9 +1,4 @@
-.expense-overlay__form {
-  display: grid;
-  gap: 1rem;
-}
-
-.expense-overlay__form > app-till-pending-actions:empty,
-.expense-overlay__form > app-till-posting-fields:empty {
+.expense-overlay__form app-till-pending-actions:empty,
+.expense-overlay__form app-till-posting-fields:empty {
   display: none;
 }

@@ -1,6 +1,7 @@
 <ib-dialog
   [open]="true"
   size="lg"
+  [flushBody]="true"
   panelClass="edit-supplier-dialog"
   [eyebrow]="'suppliers.title' | transloco"
   [title]="'suppliers.editSupplier' | transloco"
@@ -12,69 +13,85 @@
 >
   <form
     id="edit-supplier-form"
-    class="grid gap-4"
+    class="ib-dialog-split ib-dialog-split--even"
     [formGroup]="form"
     (ngSubmit)="onSubmit()"
   >
-    <app-definition-access-notice class="contents" />
-
-    <div class="ib-form-grid">
-      <label class="ib-field ib-form-grid__wide">
-        <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="name" />
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="contactPersonName" />
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="contactPersonPhone" />
-      </label>
-
-      <label class="ib-field ib-form-grid__wide">
-        <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="address" />
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="city" />
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="state" />
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
-        <input type="text" class="ib-input" formControlName="pin" />
-      </label>
+    <div class="ib-dialog-split__banner">
+      <app-definition-access-notice />
+      @if (serverError()) {
+        <ib-error-banner [message]="serverError() | transloco" />
+      }
     </div>
 
-    <div class="edit-supplier-toggles">
-      <label class="ib-field ib-checkbox-field" for="isActiveEdit">
-        <input id="isActiveEdit" type="checkbox" class="edit-supplier-checkbox" formControlName="isActive" />
-        <span>{{ 'suppliers.isActive' | transloco }}</span>
-      </label>
+    <div class="ib-dialog-split__main">
+      <div class="ib-form-grid">
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'suppliers.name' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="name" />
+        </label>
 
-      <label class="ib-field ib-checkbox-field" for="isPreferredEdit">
-        <input
-          id="isPreferredEdit"
-          type="checkbox"
-          class="edit-supplier-checkbox"
-          formControlName="isPreferred"
-        />
-        <span>{{ 'suppliers.isPreferred' | transloco }}</span>
-      </label>
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.contactPerson' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="contactPersonName" />
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.contactPhone' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="contactPersonPhone" />
+        </label>
+
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'suppliers.address' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="address" />
+        </label>
+      </div>
     </div>
 
-    @if (serverError()) {
-      <ib-error-banner [message]="serverError() | transloco" />
-    }
+    <div class="ib-dialog-split__rail">
+      <div class="ib-form-grid">
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'suppliers.city' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="city" />
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.state' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="state" />
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'suppliers.pin' | transloco }}</span>
+          <input type="text" class="ib-input" formControlName="pin" />
+        </label>
+      </div>
+
+      <div class="ib-dialog-split__rail-footer">
+        <div class="edit-supplier-toggles">
+          <label class="ib-switch-field" for="isActiveEdit">
+            <span>{{ 'suppliers.isActive' | transloco }}</span>
+            <input
+              id="isActiveEdit"
+              type="checkbox"
+              role="switch"
+              class="ib-switch"
+              formControlName="isActive"
+            />
+          </label>
+
+          <label class="ib-switch-field" for="isPreferredEdit">
+            <span>{{ 'suppliers.isPreferred' | transloco }}</span>
+            <input
+              id="isPreferredEdit"
+              type="checkbox"
+              role="switch"
+              class="ib-switch"
+              formControlName="isPreferred"
+            />
+          </label>
+        </div>
+      </div>
+    </div>
   </form>
 
   <ng-container ibDialogFooter>

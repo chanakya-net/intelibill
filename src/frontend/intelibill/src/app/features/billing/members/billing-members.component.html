@@ -173,15 +173,20 @@
 
 <ib-dialog
   [open]="!!removing()"
+  [eyebrow]="'billing.eyebrow' | transloco"
   [title]="'billing.removal.action' | transloco"
   [closeLabel]="'common.close' | transloco"
   size="sm"
-  [showFooter]="false"
   [busy]="loading() || submitting()"
   (closed)="removing.set(null)"
 >
   @if (removing(); as member) {
-    <form class="billing-form-stack" data-testid="billing-remove-form" (submit)="confirmRemoval($event, reason.value)">
+    <form
+      id="billing-remove-form"
+      class="billing-form-stack"
+      data-testid="billing-remove-form"
+      (submit)="confirmRemoval($event, reason.value)"
+    >
       <p class="text-sm">
         {{ 'billing.removal.confirm' | transloco: { account: roster()?.accountName, id: memberLabel(member) } }}
       </p>
@@ -197,26 +202,28 @@
           required
         ></textarea>
       </div>
-      <div class="billing-actions justify-end">
-        <button
-          ibButton
-          variant="secondary"
-          type="button"
-          data-testid="billing-remove-cancel"
-          (click)="removing.set(null)"
-        >
-          {{ 'billing.removal.cancel' | transloco }}
-        </button>
-        <button
-          ibButton
-          variant="danger"
-          type="submit"
-          data-testid="billing-remove-confirm"
-          [disabled]="loading() || submitting()"
-        >
-          {{ 'billing.removal.action' | transloco }}
-        </button>
-      </div>
     </form>
   }
+
+  <ng-container ibDialogFooter>
+    <button
+      ibButton
+      variant="secondary"
+      type="button"
+      data-testid="billing-remove-cancel"
+      (click)="removing.set(null)"
+    >
+      {{ 'billing.removal.cancel' | transloco }}
+    </button>
+    <button
+      ibButton
+      variant="danger"
+      type="submit"
+      form="billing-remove-form"
+      data-testid="billing-remove-confirm"
+      [disabled]="loading() || submitting()"
+    >
+      {{ 'billing.removal.action' | transloco }}
+    </button>
+  </ng-container>
 </ib-dialog>
