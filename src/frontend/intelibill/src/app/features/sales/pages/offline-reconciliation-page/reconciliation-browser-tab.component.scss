@@ -1,0 +1,84 @@
+@use './reconciliation-shared' as shared;
+
+:host {
+  display: block;
+}
+
+.panel-header {
+  @include shared.panel-header;
+}
+
+.panel-title {
+  @include shared.panel-title;
+}
+
+.panel-hint,
+.queue-group-hint {
+  @include shared.panel-hint;
+}
+
+.queue-counts,
+.queue-row-main,
+.queue-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.queue-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--ib-radius-md);
+  border: 1px solid var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.queue-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.queue-group-title {
+  @include shared.block-title;
+}
+
+.queue-count {
+  display: inline-flex;
+  padding: 0.05rem 0.45rem;
+  margin-left: 0.35rem;
+  border-radius: var(--ib-radius-pill);
+  background: var(--ib-surface-2);
+  color: var(--ib-ink-2);
+  font-size: 0.78rem;
+}
+
+.queue-list {
+  @include shared.queue-list-base;
+}
+
+.queue-row {
+  @include shared.queue-row-base;
+}
+
+.queue-invoice {
+  font-family: var(--ib-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.queue-meta {
+  @include shared.muted-sub;
+}
+
+.print-link {
+  @include shared.print-link-base;
+}

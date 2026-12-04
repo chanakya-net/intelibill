@@ -1,0 +1,134 @@
+<div class="detail-subtab-section">
+  <div class="detail-section-group">
+    <h3 class="detail-block-title">
+      {{ 'sales.offlineReconciliation.detail.peopleTitle' | transloco }}
+    </h3>
+    <dl class="people-list">
+      @if (detail().submission; as sent) {
+        <div class="detail-field">
+          <dt>
+            {{ 'sales.offlineReconciliation.detail.people.originalIssuer' | transloco }}
+          </dt>
+          <dd>
+            <ng-container
+              *ngTemplateOutlet="personTpl; context: { $implicit: sent.originalIssuer }"
+            />
+          </dd>
+        </div>
+        @if (!sent.originalIssuer && sent.assertedIssuer) {
+          <div class="detail-field">
+            <dt>
+              {{ 'sales.offlineReconciliation.detail.people.assertedIssuer' | transloco }}
+            </dt>
+            <dd>
+              <ng-container
+                *ngTemplateOutlet="personTpl; context: { $implicit: sent.assertedIssuer }"
+              />
+            </dd>
+          </div>
+        }
+        <div class="detail-field">
+          <dt>{{ 'sales.offlineReconciliation.detail.people.submittedBy' | transloco }}</dt>
+          <dd>
+            <ng-container *ngTemplateOutlet="personTpl; context: { $implicit: sent.submittedBy }" />
+            <span class="detail-sub">
+              {{ submissionSourceLabelKey(sent.source) | transloco }}
+            </span>
+            <span class="detail-sub ib-num">
+              {{
+                'sales.offlineReconciliation.detail.receivedAt'
+                  | transloco: { date: (sent.receivedAt | localeInstant) }
+              }}
+            </span>
+          </dd>
+        </div>
+        @if (sent.recoveryOperationId) {
+          <div class="detail-field">
+            <dt>
+              {{ 'sales.offlineReconciliation.detail.people.recoveryOperation' | transloco }}
+            </dt>
+            <dd class="mono">{{ sent.recoveryOperationId }}</dd>
+          </div>
+        }
+      } @else {
+        <div class="detail-field">
+          <dt>
+            {{ 'sales.offlineReconciliation.detail.people.originalIssuer' | transloco }}
+          </dt>
+          <dd>{{ 'sales.offlineReconciliation.notRecorded' | transloco }}</dd>
+        </div>
+      }
+      <div class="detail-field">
+        <dt>{{ 'sales.offlineReconciliation.detail.people.openedBy' | transloco }}</dt>
+        <dd>
+          <ng-container *ngTemplateOutlet="personTpl; context: { $implicit: detail().createdBy }" />
+        </dd>
+      </div>
+      @if (detail().resolvedBy) {
+        <div class="detail-field">
+          <dt>{{ 'sales.offlineReconciliation.detail.people.resolvedBy' | transloco }}</dt>
+          <dd>
+            <ng-container
+              *ngTemplateOutlet="personTpl; context: { $implicit: detail().resolvedBy }"
+            />
+            @if (detail().resolvedAt; as resolvedAt) {
+              <span class="detail-sub ib-num">{{ resolvedAt | localeInstant }}</span>
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+  </div>
+
+  <div class="detail-block">
+    <h3 class="detail-block-title">
+      {{ 'sales.offlineReconciliation.detail.eventsTitle' | transloco }}
+    </h3>
+    @if (detail().events.length === 0) {
+      <p class="panel-hint">
+        {{ 'sales.offlineReconciliation.detail.noEvents' | transloco }}
+      </p>
+    } @else {
+      <ol class="event-list">
+        @for (event of detail().events; track $index) {
+          <li class="event-item">
+            <div class="event-head">
+              <strong>{{ actionLabelKey(event.action) | transloco }}</strong>
+              <span class="detail-sub">
+                {{ caseStatusLabelKey(event.fromStatus) | transloco }} →
+                {{ caseStatusLabelKey(event.toStatus) | transloco }}
+              </span>
+            </div>
+            <div class="detail-sub ib-num">
+              <ng-container *ngTemplateOutlet="personTpl; context: { $implicit: event.actor }" />
+              · {{ event.occurredAt | localeInstant }}
+            </div>
+            <p class="event-reason">{{ event.reason }}</p>
+            @if (event.linkedOperationId) {
+              <div class="detail-sub mono">
+                {{
+                  'sales.offlineReconciliation.detail.linkedOperation'
+                    | transloco: { id: event.linkedOperationId }
+                }}
+              </div>
+            }
+          </li>
+        }
+      </ol>
+    }
+  </div>
+</div>
+
+<ng-template #personTpl let-person>
+  @if (!person) {
+    <span class="person-name unknown">
+      {{ 'sales.offlineReconciliation.notRecorded' | transloco }}
+    </span>
+  } @else if (personName(person); as name) {
+    <span class="person-name">{{ name }}</span>
+  } @else {
+    <span class="person-name unknown">
+      {{ 'sales.offlineReconciliation.unknownUser' | transloco }}
+    </span>
+  }
+</ng-template>

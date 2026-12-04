@@ -61,6 +61,7 @@ test.describe('offline-reconciliation', () => {
       await installConsoleScenario(page, { resolveBodies, seed: true });
       await visitConsole(page);
 
+      await page.locator('[data-testid="rec-tab-browser"]').click();
       const unsent = page.locator('.queue-group.unsent .queue-row');
       await expect(unsent).toHaveCount(1);
       await expect(unsent).toContainText(LOCAL_RECORDS[0].invoiceNumber);
@@ -70,8 +71,11 @@ test.describe('offline-reconciliation', () => {
       await expect(awaiting).toHaveCount(2);
       await expect(awaiting.first()).toContainText(OTHER_CASHIER_ID);
       await expect(page.locator('.queue-group.awaiting button')).toHaveCount(0);
-      await expect(page.locator('.handoff-notice.unsafe')).toContainText('4 invoices have not reached the server.');
 
+      await page.locator('[data-testid="rec-tab-recovery"]').click();
+      await expect(page.locator('.handoff-notice.unsafe')).toContainText('4 invoices for this shop on this browser have not reached the server.');
+
+      await page.locator('[data-testid="rec-tab-cases"]').click();
       await expect(page.locator('.case-row')).toHaveCount(3);
       await expect(page.locator('.cases-table')).toContainText('Reached the server after its invoice range expired');
       await expect(page.locator('.unresolved-count')).toContainText('3 unresolved');
@@ -93,15 +97,22 @@ test.describe('offline-reconciliation', () => {
       await expect(page.locator('.case-row')).toHaveCount(3);
 
       // A held local invoice opens its own server case.
+      await page.locator('[data-testid="rec-tab-browser"]').click();
       await page.locator('.queue-group.review').getByRole('button', { name: 'Open case' }).click();
       const detail = page.locator('.case-detail');
       await expect(detail).toBeVisible();
       await expect(page.locator('.case-row.selected')).toContainText('OFF-2026-27-0002');
+      await expect(detail.locator('.linked-sale a')).toHaveAttribute('href', '/sales/sale-linked-001/print');
+
+      await detail.locator('[data-testid="detail-tab-invoice"]').click();
+      await expect(detail.locator('.snapshot-lines')).toContainText('Masala chai with a very long localized catalogue name');
+
+      await detail.locator('[data-testid="detail-tab-audit"]').click();
       await expect(detail.locator('.people-list')).toContainText('Unknown user');
       await expect(detail.locator('.people-list')).toContainText('Not recorded');
-      await expect(detail.locator('.snapshot-lines')).toContainText('Masala chai with a very long localized catalogue name');
       await expect(detail.locator('.event-list')).toContainText('Asked the cashier for the paper copy');
-      await expect(detail.locator('.linked-sale a')).toHaveAttribute('href', '/sales/sale-linked-001/print');
+
+      await detail.locator('[data-testid="detail-tab-overview"]').click();
 
       await detail
         .locator('select.resolve-action-select')
@@ -142,7 +153,8 @@ test.describe('offline-reconciliation', () => {
       await expect(detail).toHaveCount(0);
 
       const retried = page.waitForResponse((response) => response.url().includes('/api/sales/offline-sync'));
-      await unsent.getByRole('button', { name: /Retry invoice/ }).click();
+      await page.locator('[data-testid="rec-tab-browser"]').click();
+      await page.locator('.queue-group.unsent .queue-row').getByRole('button', { name: /Retry invoice/ }).click();
       await retried;
       await expect(page.locator('.queue-group.unsent')).toHaveCount(0);
 
@@ -168,6 +180,7 @@ test.describe('offline-reconciliation', () => {
           await visitConsole(page);
           await expect(page.locator('.case-row')).toHaveCount(3);
           await page.locator('.case-row').first().locator('.case-open-btn').click();
+          await page.locator('[data-testid="detail-tab-invoice"]').click();
           await expect(page.locator('.case-detail .snapshot-lines')).toBeVisible();
           await expect(page.locator('.reconciliation-page')).not.toContainText('sales.offlineReconciliation.');
           await expect(page.locator('.reconciliation-page')).not.toContainText('sales.history.');
@@ -192,7 +205,7 @@ test.describe('offline-reconciliation', () => {
 
       await page.locator('.case-row').first().locator('.case-open-btn').click();
       await expect(page.locator('.detail-loading')).toBeVisible();
-      await expect(page.locator('.case-detail .snapshot-lines')).toBeVisible();
+      await expect(page.locator('.case-detail .detail-grid')).toBeVisible();
       assertNoUnexpectedBrowserFailures(loadingCollector.failures);
     } finally {
       loadingCollector.dispose();
@@ -204,7 +217,9 @@ test.describe('offline-reconciliation', () => {
       await installConsoleScenario(page, { listState: 'empty' });
       await visitConsole(page);
       await expect(page.locator('.case-empty')).toContainText('No cases match this filter.');
+      await page.locator('[data-testid="rec-tab-browser"]').click();
       await expect(page.locator('.queue-empty')).toContainText('Every invoice billed on this browser has reached the server.');
+      await page.locator('[data-testid="rec-tab-recovery"]').click();
       await expect(page.locator('.handoff-notice.safe')).toBeVisible();
       await expect(page.locator('button.export-bundle-btn')).toBeDisabled();
       assertNoUnexpectedBrowserFailures(emptyCollector.failures);
@@ -237,6 +252,7 @@ test.describe('offline-reconciliation', () => {
     try {
       await installConsoleScenario(page, { seed: true, recoveryBodies });
       await visitConsole(page);
+      await page.locator('[data-testid="rec-tab-recovery"]').click();
       await expect(page.locator('.handoff-notice.unsafe')).toBeVisible();
 
       const downloadEvent = page.waitForEvent('download');
@@ -255,7 +271,7 @@ test.describe('offline-reconciliation', () => {
       const fileInput = page.locator('.import-box input[type="file"]');
       await fileInput.setInputFiles({ name: 'tampered.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"x"}') });
       await page.locator('button.submit-import-btn').click();
-      await expect(page.locator('.import-error')).toContainText("The bundle's invoices do not match its checksum.");
+      await expect(page.locator('.import-error')).toContainText('This backup file failed its safety check.');
 
       await fileInput.setInputFiles({ name: download.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(bundleText) });
       await page.locator('button.submit-import-btn').click();
@@ -281,9 +297,11 @@ test.describe('offline-reconciliation', () => {
       await installConsoleScenario(page, { seed: true, role: 'Staff' });
       await visitConsole(page);
       await expect(page.locator('.case-row')).toHaveCount(3);
+      await page.locator('[data-testid="rec-tab-recovery"]').click();
       await expect(page.locator('.import-box')).toHaveCount(0);
       await expect(page.locator('button.export-bundle-btn')).toBeEnabled();
 
+      await page.locator('[data-testid="rec-tab-cases"]').click();
       await page.locator('.case-row').first().locator('.case-open-btn').click();
       await expect(page.locator('.case-detail .case-status')).toContainText('Open');
       await page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -291,8 +309,11 @@ test.describe('offline-reconciliation', () => {
       await expect(page.locator('.stale-notice')).toContainText('The server cannot be reached.');
       await expect(page.locator('button.refresh-cases-btn')).toBeDisabled();
       await expect(page.locator('button.resolve-submit-btn')).toBeDisabled();
-      await expect(page.locator('.queue-group.unsent button')).toBeDisabled();
       await expect(page.locator('.case-detail .case-status')).toContainText('Open');
+
+      await page.locator('[data-testid="rec-tab-browser"]').click();
+      await expect(page.locator('.queue-group.unsent button')).toBeDisabled();
+      await page.locator('[data-testid="rec-tab-recovery"]').click();
       await expect(page.locator('button.export-bundle-btn')).toBeEnabled();
 
       assertNoUnexpectedBrowserFailures(collector.failures);

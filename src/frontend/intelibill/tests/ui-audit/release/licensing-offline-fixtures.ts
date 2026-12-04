@@ -125,6 +125,7 @@ export async function verifyLegacyOfflinePrintAndAccess(page: Page, context: Bro
 export async function verifyLegacyRecoveryRoundTrip(page: Page, context: BrowserContext, origin: string): Promise<string> {
   await context.setOffline(false);
   await page.goto(`${origin}/sales/offline-reconciliation`);
+  await page.locator('[data-testid="rec-tab-recovery"]').click();
   await expect(page.locator('.export-bundle-btn')).toBeEnabled({ timeout: 30_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.export-bundle-btn').click()]);
   const downloadedPath = (await download.path())!;

@@ -1,0 +1,75 @@
+@use './reconciliation-shared' as shared;
+
+:host {
+  display: block;
+}
+
+.detail-subtab-section,
+.detail-section-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ib-border);
+}
+
+.detail-block-title {
+  @include shared.block-title;
+}
+
+.panel-hint {
+  @include shared.panel-hint;
+}
+
+.people-list {
+  @include shared.detail-grid-base;
+}
+
+.detail-field {
+  @include shared.detail-field-base;
+}
+
+.event-list {
+  @include shared.queue-list-base;
+}
+
+.event-item {
+  @include shared.subtle-box;
+}
+
+.event-head {
+  @include shared.panel-header;
+}
+
+.detail-sub {
+  @include shared.muted-sub;
+}
+
+.event-reason {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ib-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--ib-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.person-name.unknown {
+  color: var(--ib-muted);
+  font-style: italic;
+}
+
+@media (max-width: 640px) {
+  .people-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
