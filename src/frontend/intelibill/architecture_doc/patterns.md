@@ -1,79 +1,66 @@
 # Merchant Web Patterns
 
-Implementation patterns of the merchant Angular app with canonical file references. See [`architecture.md`](architecture.md) for folder structure, state shape, and routing flow, and [`README.md`](../README.md) for commands.
+How code in the merchant web app is written. Repository-wide rules, the Angular ones included, are in
+[`.agents/rules/maintainability.md`](../../../../.agents/rules/maintainability.md); design and invariants are in
+[architecture.md](architecture.md). Before adding code, copy the nearest existing feature.
 
-Check the referenced files for the canonical implementation before adding new code.
+## Adding a feature
 
-### 1. Standalone Components
+- Code lives in `src/app/features/<feature>/`: `pages/`, `components/`, `services/`, `state/`.
+- Pages are lazy routes under the shell in `core/layout/shell.routes.ts`. A guard goes on the highest route it
+  covers.
+- Store state that several pages share is registered with `provideState` on the shell route. The root store holds
+  app-wide UI state only.
 
-No NgModules. Every component declares its own `imports` array.
+## Calling the API
 
-**Convention:** Always use `standalone: true`. Import only what the component template directly uses — no barrel imports of entire feature sets.
+- Requests are made in a feature service or store effect, on `API_BASE_URL`, with types from `@intelibill/api`.
+- A request for the current user and shop is sent with `scopedRequestContext(owner)`, where `owner` is captured
+  when the work starts, not when the answer arrives.
+- A write that must finish before the tab may switch shop holds `ShopContextService.beginMutation()` until it has
+  an outcome.
+- Refusals are read with `shared/utils/problem-code.util.ts` and mapped to translation keys in one map per area.
+- A cross-cutting HTTP concern is an interceptor in `core/interceptors/`, registered in `app.config.ts`.
 
----
+## Surviving a change of owner
 
-### 2. Feature-First Layout
+- State in the store is reset for you. State kept anywhere else (a service field, a timer, a subscription) is
+  cleared in a `ShopContextService.onDetach` hook.
+- Records stored in IndexedDB carry the user and shop in their key, and are read back only for that owner.
 
-Each feature is self-contained: its own routes, state, and components under `features/<name>/`.
+## Writes that must not be lost
 
-**Convention:** New features go in `src/frontend/intelibill/src/app/features/<feature-name>/`. Shared concerns (auth service, guards, interceptors) go in `core/`. Do not put feature-specific state in the root store.
+Build on `FinancialActionDraftStore` (`core/services/`), as the till, sale cancellation and receipt cost correction
+drafts do:
 
----
+1. Store the operation key and the exact request, then send it.
+2. On a lost answer, offer Check (a read-only lookup) and Retry (the stored request, unchanged). Never create a
+   new key for the same intent.
+3. After confirmation, keep a confirmed record until clean-up, so another tab cannot send it again.
 
-### 3. NgRx State Boundaries
+## Lists
 
-Root store holds global/shared state; all domain feature states are provided lazily at the shell route level and shared across child pages.
+A server-paged list keeps its whole query (search, filter, page, size) in the store. Each load has a request id and
+the reducer drops answers for another id. A change to search or filter returns to page 1. The customer, supplier
+and expense lists are the reference.
 
-**Where it appears:**
-- Root reducers wired in: `src/frontend/intelibill/src/app/app.config.ts`
-- Shell-scoped feature state (shops, users, suppliers, inventory, customers, sales, expenses, bankAccounts) provided in: `src/frontend/intelibill/src/app/core/layout/shell.routes.ts`
+## Realtime
 
-**Convention:** Use NgRx for shared or async state. Use component-local state (`signal` or property) for simple UI-only cases. Never put transient UI state (e.g., a single dropdown open/close) in the store.
+Subscribe through `HubConnectionFactory`. A notice triggers a refetch through the view's normal scoped request;
+the view keeps showing what it has until the new answer arrives.
 
----
+## UI
 
-### 4. Interceptor Chain
+- Use `@intelibill/ui` components first. For drawers, popovers, collapsibles and tabs, import the Spartan directive
+  from `@spartan-ng/brain/<entry>`.
+- Styles shared by several components belong in the kit as `ib-` classes; a component keeps only its own rules.
+  Portaled overlays are styled in the global `ib-kit` layer with `--ib-*` tokens.
+- Loading pages and panels use `PageSkeletonComponent`.
+- New text goes into all nine files in `public/assets/i18n/` in the same change. A feature checks its own keys in
+  every locale with an `i18n-coverage.spec.ts`.
 
-Auth and loading concerns are cross-cutting and wired once in `app.config.ts`.
+## Tests
 
-**Where it appears:**
-- `src/frontend/intelibill/src/app/core/interceptors/` — `authInterceptor` (bearer token + 401 refresh with loop prevention), HTTP loading tracker
-- Wired in: `src/frontend/intelibill/src/app/app.config.ts`
-
-**Convention:** Add new cross-cutting HTTP concerns as interceptors, not as service wrappers. Order matters — auth interceptor must run before the loading tracker.
-
----
-
-### 5. Route Guards
-
-`authGuard` protects all shell/app routes. Public routes (`/login`, `/register`) are unguarded.
-
-**Where it appears:**
-- `src/frontend/intelibill/src/app/core/guards/`
-- Applied in: `src/frontend/intelibill/src/app/app.routes.ts`
-
-**Convention:** Apply `authGuard` at the shell route level, not on individual leaf routes.
-
----
-
-### 6. Spartan/UI Brain + Bazaar Ledger Helm UI Primitives
-
-Interactive UI primitives follow the **Spartan/UI (`@spartan-ng/brain` 1.11) + Bazaar Ledger Helm (`@intelibill/ui`) + `@angular/cdk` 22.3 + Tailwind CSS 4.3** architecture.
-
-| Spartan Brain Primitive | Backing / Usage |
-|---|---|
-| `BrnButton` | `@intelibill/ui` `IbButtonDirective` (`hostDirectives`) |
-| `BrnDialog` | `@intelibill/ui` `IbDialogComponent`, `IbShortcutsDialogComponent`, `IbCommandPaletteComponent` |
-| `BrnAlertDialog` | `@intelibill/ui` `IbConfirmHostComponent` / `IbConfirmService` |
-| `BrnCommand` | `@intelibill/ui` `IbCommandPaletteComponent` |
-| `BrnToggleGroup` | `@intelibill/ui` `IbSegmentedControlComponent` |
-| `BrnSelect` | `@intelibill/ui` `IbSelectComponent` (`SalesPageComponent` rows-per-page selector) |
-| `BrnCollapsible` | `SidebarNavComponent` (nav sections), `BatchRowFormComponent` (collapsible batch details), `CreditNotesPageComponent` (expandable row details) |
-| `BrnSheet` | `MobileNavComponent` (mobile navigation drawer) |
-| `BrnPopover` | `ShellComponent` (active shop switcher), `SidebarProfileMenuComponent` (profile/language menu), `SalesExportToolbarComponent` (export menu) |
-| `BrnTabs` | `PhoneVerificationPageComponent` (verification method tabs) |
-
-**Convention:**
-- Prefer `@intelibill/ui` Helm components (`ibButton`, `<ib-dialog>`, `<ib-confirm-host>`, `<ib-segmented-control>`, `<ib-command-palette>`) whenever a shared primitive exists.
-- For app-specific drawers, popovers, collapsibles, and tabs, import the exact standalone directives directly from `@spartan-ng/brain/<entry>` (e.g., `@spartan-ng/brain/sheet`, `@spartan-ng/brain/popover`, `@spartan-ng/brain/collapsible`, `@spartan-ng/brain/tabs`) so Angular AOT resolves every symbol without unused-import warnings.
-- Style portaled overlay panes (`.cdk-overlay-pane` for `BrnDialog`, `BrnAlertDialog`, `BrnSheet`, `BrnPopover`) in global `@layer ib-kit` stylesheets (`ib-overlays.css` or shell/app global CSS) using `--ib-*` tokens so Light and Dark themes remain consistent outside component view encapsulation.
+- Specs sit beside the code; each builds what it tests through one `setup()` helper.
+- A flow across pages and storage gets a mocked Playwright spec in `tests/ui-audit/mock/`. Anything that needs the
+  built service worker or real IndexedDB recovery goes in `tests/ui-audit/release/`.

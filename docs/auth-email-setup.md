@@ -1,166 +1,117 @@
-# Email ownership: manual setup
+# Identity mail: manual setup
 
-This feature needs a working mail transport before users can complete email signup. New email signup requests do not create a user, password, shop, or session. The mailbox owner chooses their password after opening the verification email.
+The merchant API sends verification, password reset, invitation and security-notice mail over SMTP from an
+encrypted outbox. Email sign-up, recovery and invitations need a transport and an outbox key. Environment
+variables use `__` (`Email__Host`); `appsettings.Development.json` uses nested sections (`Email:Host`).
 
-## 1. Choose a development mail transport
+## 1. Local delivery
 
-### Resend: delivery to an actual inbox
+### Mailpit (default)
 
-1. Create a free [Resend account](https://resend.com/signup).
-2. Create a sending API key. Store the key in local user secrets or the deployment secret store.
-3. For solo testing, use `onboarding@resend.dev` as the sender and the email address associated with your Resend account as the recipient.
-4. To send to other testers, add a domain you control in Resend, publish the DNS records it supplies, and wait for verification. Then use a sender address on that domain.
+[Mailpit](https://mailpit.axllent.org/) captures mail and sends nothing outside the machine. The full Docker
+stack (`docker compose --profile full up -d`) starts it and points both APIs at it. Read the mail at
+`http://localhost:8025`.
 
-Configure the API with these settings; the SMTP password is the Resend API key:
+For a merchant API that runs on the host:
 
-| Configuration | Value |
-|---|---|
-| `Email__Enabled` | `true` |
-| `Email__Host` | `smtp.resend.com` |
-| `Email__Port` | `587` |
-| `Email__UseStartTls` | `true` |
-| `Email__Username` | `resend` |
-| `Email__Password` | Your sending API key, supplied as a secret |
-| `Email__FromEmail` | `onboarding@resend.dev` for solo testing, or your verified sender |
-| `Email__FromName` | `Intelibill` |
+1. Start Mailpit alone: `docker compose --profile full up -d mailpit` (SMTP on `127.0.0.1:1025`).
+2. Run the API in `Development` with these settings.
 
-Use `:` instead of `__` when setting keys through .NET user secrets. Do not put credentials in tracked settings files. Keep click tracking disabled for security mail.
-
-MailKit verifies certificate revocation by default and macOS cannot complete that OCSP/CRL lookup, so the TLS handshake with a real provider fails there with `SslHandshakeException: An incomplete certificate revocation check occurred`. `MailKitSmtpClientFactory` therefore skips the check in Development and Testing only. Production and every other environment keep it, which is what `MailKitSmtpClientFactoryTests` pins. A local run that must exercise the production setting can relay through Mailpit instead of relaxing it.
-
-Provider references, checked 22 October 2026: [SMTP settings](https://resend.com/docs/send-with-smtp), [test sender restrictions](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain), [domain verification](https://resend.com/docs/dashboard/domains/introduction). The free tier has provider quotas; use local capture for repeated automated tests.
-
-### Mailpit: local capture
-
-[Mailpit](https://mailpit.axllent.org/about/) captures email and displays it in a browser. It does not deliver messages to Gmail or other external inboxes.
-
-The full Docker stack already includes it — `docker compose --profile full up -d`
-starts Mailpit alongside the API, which is configured to relay to it. Nothing
-below is needed in that case; read the captured mail at `http://localhost:8025`.
-
-For an API running on the host instead, start Mailpit on its own:
-
-```sh
-docker run --rm --name intelibill-mailpit \
-  -p 127.0.0.1:1025:1025 \
-  -p 127.0.0.1:8025:8025 \
-  axllent/mailpit
-```
-
-Open `http://localhost:8025` to inspect messages and follow verification links. Run the API in `Development` and configure:
-
-| Configuration | Value |
+| Key | Value |
 |---|---|
 | `Email__Enabled` | `true` |
 | `Email__LocalCapture` | `true` |
 | `Email__Host` | `localhost` |
 | `Email__Port` | `1025` |
-| `Email__UseStartTls` | `false` |
-| `Email__Username`, `Email__Password` | Empty |
-| `Email__FromEmail` | `noreply@intelibill.test` |
-| `Email__FromName` | `Intelibill development` |
+| `Email__FromEmail`, `Email__FromName` | Any non-empty values |
+| `Identity__OutboxKey` | Output of `openssl rand -base64 32` |
+| `App__BaseUrl` | The web origin the links must open, for example `http://localhost:4200` |
 
-The local capture host is restricted. If the API runs in a container, use the explicitly supported `mailpit` service hostname rather than `localhost`. Production SMTP requires TLS and authentication.
+Rules:
 
-`Email__Enabled` alone is not enough: `IIdentityMailOutbox` reports itself unavailable unless it also holds `Identity__OutboxKey`, a base64-encoded 32-byte key it encrypts stored message bodies with. Without it every enrolment request answers `503 Auth.EmailUnavailable` — "Verification email is unavailable or this address cannot be used" in the browser — and nothing in the log says which of the two settings is missing. The compose stack sets both.
+- `Email:LocalCapture` sends without TLS or authentication. Startup refuses it outside `Development` and
+  `Testing`, and with any host other than `localhost`, `127.0.0.1`, `::1` or `mailpit` (the compose service).
+- Without a valid `Identity:OutboxKey` a Development API still starts, but email enrolment and email change
+  answer `503 Auth.EmailUnavailable` and password reset answers `503 Auth.EmailDeliveryUnavailable`. The log
+  does not say which setting is missing.
+- Captured messages hold live single-use links. Do not paste them into issues, pull requests or logs.
+
+### A real SMTP provider
+
+Any provider with username and password authentication works, for example
+[Resend over SMTP](https://resend.com/docs/send-with-smtp). Set `Email__LocalCapture=false` and `Email__Host`,
+`Email__Port`, `Email__Username`, `Email__Password`, `Email__FromEmail` and `Email__FromName`, plus the outbox
+key and base URL above. Keep the password out of tracked files.
+
+- The connection is always encrypted: STARTTLS when `Email__UseStartTls=true` (the default, with port 587),
+  implicit TLS when it is `false`.
+- Certificate revocation checking is skipped in `Development` and `Testing` only, because macOS cannot complete
+  the lookup and the TLS handshake fails there. Every other environment keeps the check.
 
 ## 2. Configure Azure delivery and encrypted mail storage
 
-The Dev Azure APIs use authenticated DotPlus SMTP on port 587 with STARTTLS.
-Their managed identities resolve the connection values and sender address from
-versionless Key Vault references. The deployed Merchant API requires mail and
-an outbox encryption key to start.
+Both Dev APIs send through one authenticated SMTP account on port 587 with STARTTLS. Their managed identities
+read the values through versionless Key Vault references. OpenTofu (`.tofu/envs/dev/mail.tf`) names the
+secrets; an authorised operator creates them.
 
-1. Create the following secrets directly in the Dev Key Vault using an
-   authorized operator account.
+1. Create these secrets in the Dev Key Vault.
 
-   | Key Vault secret name | Value |
-   |---|---|
-   | `dotplus-smtp-host` | SMTP server |
-   | `dotplus-smtp-username` | SMTP username |
-   | `dotplus-smtp-password` | SMTP password |
-   | `dotplus-smtp-from-email` | Verified sender address |
-   | `identity-mail-aes-key` | Separate base64 32-byte key for the Merchant outbox |
+   | Key Vault secret | Value | Setting it feeds |
+   |---|---|---|
+   | `dotplus-smtp-host` | SMTP server | `Email__Host`, `AdminMail__Host` |
+   | `dotplus-smtp-username` | SMTP username | `Email__Username`, `AdminMail__Username` |
+   | `dotplus-smtp-password` | SMTP password | `Email__Password`, `AdminMail__Password` |
+   | `dotplus-smtp-from-email` | Verified sender address | `Email__FromEmail`, `AdminMail__FromEmail` |
+   | `identity-mail-aes-key` | Base64 32-byte key for the Merchant mail outbox | `Identity__OutboxKey` |
 
-   Keep the established outbox key for any existing database. Generate a new
-   one for a fresh database using a trusted session, then place it directly
-   in Key Vault and protected backup storage.
-2. The Merchant API identity receives `Key Vault Secrets User` through the
-   Dev vault module. For a fresh setup, give the Licensing API identity
-   `Key Vault Secrets User` at each of the four SMTP secret scopes in the
-   same vault. Use that identity's principal ID from the Dev
-   `licensing` output. The Licensing Console session and MFA secrets use
-   their own vault and assignments.
-3. Remove the first-time `enable_mail_delivery = false` override after the
-   secrets and grants are ready. Review the Dev plan for both APIs'
-   references and the Merchant outbox reference, then apply the approved plan
-   before deploying the application images. GitHub Actions uses the same
-   references from the Dev OpenTofu root.
-4. After deploying the real images, verify the Merchant API is ready and
-   delivers a test message. Use the Provider Console invitation flow to
-   verify Licensing delivery.
+   `Email__*` and `Identity__OutboxKey` belong to the Merchant API, `AdminMail__*` to the Licensing API. For an
+   existing database keep the existing `identity-mail-aes-key` (see [section 3](#3-the-outbox-key)). For a new
+   database generate one with `openssl rand -base64 32` and write it straight to the vault.
+2. Grant the Licensing API identity `Key Vault Secrets User` on each of the four SMTP secrets. OpenTofu does
+   not: it grants the Merchant API identity that role on the whole Dev vault, and the Licensing API identity
+   only on the secrets of its own Console vault.
 
-- Set `App__BaseUrl` to the frontend origin used by the recipient, including its scheme and port. A local frontend and a deployed frontend need different values. Azure infrastructure already derives this from the web ingress FQDN; verify that it is the intended recipient-visible HTTPS origin.
-- Set `Identity__OutboxKey` to a securely generated, base64-encoded 32-byte key. Generate one with `openssl rand -base64 32`, then place it directly in secret storage.
-- Keep the same outbox key across restarts and all API replicas that share the database. Retain it with the encrypted pending mail during backups and recovery.
-- Do not rotate the outbox key while pending messages still require it. Drain or expire that work before a coordinated rotation. This feature's key setting is not a complete managed key-rotation system.
-- Disabled or invalid mail configuration must not be treated as successful delivery. A request being accepted into the queue also does not establish inbox receipt.
+   ```bash
+   vault_id="$(tofu -chdir=.tofu/envs/dev output -json key_vault | jq -r .id)"
+   principal="$(tofu -chdir=.tofu/envs/dev output -json licensing | jq -r .identities.app.principal_id)"
+   for name in dotplus-smtp-host dotplus-smtp-username dotplus-smtp-password dotplus-smtp-from-email; do
+     az role assignment create --role "Key Vault Secrets User" --assignee-object-id "$principal" \
+       --assignee-principal-type ServicePrincipal --scope "$vault_id/secrets/$name"
+   done
+   ```
 
-Verification links expire after 30 minutes; recent-authentication proofs expire after five minutes and work once. The initial shared destination budget is one send per minute and five per hour. A throttled or ineligible request retains the generic accepted response. The worker polls every five seconds, uses a 30-second SMTP timeout, and attempts delivery at most five times within the mail expiry window.
+3. Remove the `enable_mail_delivery = false` override from the Dev tfvars and apply the reviewed plan before
+   deploying application images ([first deployment](../.tofu/README.md#first-deployment)). While the override
+   is set the Merchant API receives `Email__Enabled=false`, and the real image refuses to start with that.
+4. After the images are deployed, check `/health/ready` on the Merchant API, send one message to the Dev test
+   inbox and open its link. Check Licensing delivery with a Provider Console invitation.
 
-Password-reset links travel the same way. The reset request stores the token hash and queues the encrypted link in one transaction, so a provider outage delays the message instead of losing it, and a rollback leaves neither. Reset links expire after 15 minutes; a newer request, a used token or an expired token makes the worker drop the queued message without sending it. Changing or resetting a password queues a non-bearer "Your Intelibill password was changed" notice to the verified address in the same transaction. Reset links are built from `App__BaseUrl` only; the request carries no origin.
+The infrastructure workflow refuses a plan that would change or remove a live `Email__*`,
+`Identity__OutboxKey` or `AdminMail__*` setting (`.tofu/scripts/guard-dev-live-settings.sh`).
 
-`/health/ready` includes an `identity-mail` check: Unhealthy when a deployed replica cannot queue mail, Degraded (still ready) when a message exhausted its five attempts or the oldest pending message is more than five minutes old. A provider outage therefore shows up for operators without draining every replica.
+## 3. The outbox key
 
-Verification tokens are stored as hashes. The mail queue needs the actual link to deliver it, so its payload is encrypted. Never include real tokens, full verification links, or mail payloads in screenshots, PRs, logs, or deployment evidence.
+`Identity:OutboxKey` encrypts queued mail bodies, which contain live links, and queued identity SMS.
 
-For rotation, first close identity requests and let pending delivery finish or expire; security notices may remain eligible for one day. Retain the old key with its database backups. After confirming that no live queued ciphertext needs it, replace the vault value and coordinate a new API revision/restart across every replica before reopening writes. Versionless vault references can refresh independently, so do not update the key during active processing. This release has one active encryption key and no old-key fallback. SMTP API key rotation is separate: publish the replacement credential, restart/verify delivery, then revoke the prior credential in Resend.
+- Every replica that shares a database uses the same key, across restarts.
+- There is one active key and no fallback to an old one. After a change, messages queued under the old key
+  cannot be decrypted: each fails its five delivery attempts and is abandoned, and the recipient must request
+  a new link.
+- To rotate, let queued mail deliver or expire (security notices stay eligible for one day), replace the vault
+  value, then restart every replica together.
+- Outside `Development` and `Testing` the API refuses to start unless `Email:Enabled=true`,
+  `Email:LocalCapture=false`, the host, credentials and sender are set, `App:BaseUrl` is an absolute `https`
+  URL and the key decodes to 32 bytes. OpenTofu sets `App__BaseUrl` from the web ingress FQDN.
+- `/health/ready` includes an `identity-mail` check. It is Unhealthy on a deployed replica that cannot queue
+  mail, and Degraded (still ready) when a message has used its five attempts or the oldest pending message is
+  more than five minutes old.
 
-## 3. Apply migrations before the release
+## 4. Rules for operators
 
-Deployed environments use the existing migration job, which must succeed before the new API/frontend revisions serve traffic. API startup does not apply migrations.
-
-For an explicitly selected local development database:
-
-```sh
-dotnet ef database update \
-  --project src/backend/intelibill/Intelibill.Infrastructure \
-  --startup-project src/backend/intelibill/Intelibill.Api
-```
-
-Supply the mail settings, link origin, and shared outbox key before enabling enrollment. Deploy the matching API and frontend contracts together.
-
-## 4. Ownership review
-
-Every account that has ever held a shop membership carries `users.requires_operator_recovery`, set by the database when the membership is inserted and never cleared by an ordinary write. Such an account cannot bind a first verified email or phone through a self-service route: the request answers `409 Auth.RecoverySupportRequired`, and the account's shop and financial records stay intact. A support-required response must not be bypassed by changing database flags.
-
-Do not bulk set `IsEmailVerified=true` because an address exists. An email match is insufficient evidence of account ownership. Ownership/security changes invalidate prior access and refresh credentials.
-
-Establish verified email through Account security **before creating or joining a shop**. Account security is available without a shop.
-
-Resolve ownership with the merchant and a reviewed recovery procedure that removes untrusted credentials and invalidates sessions atomically. **No privileged operator recovery console or turnkey recovery command is implemented.** Mailbox access alone must not silently transfer an existing business account, and flipping recovery/verification flags is not a recovery procedure.
-
-Staff join a shop through invitations (`POST /api/shops/{shopId}/invitations`): the invited person accepts from their own verified account, and the shop receives a membership, never control of that person's sign-in details.
-
-## 5. Perform a delivery and security smoke test
-
-Use a dedicated test mailbox and disposable development data:
-
-1. Request email signup. Confirm the UI shows a check-inbox message and has no authenticated session; protected shop creation must fail before confirmation.
-2. Observe the email in the actual inbox or Mailpit. Choose a fresh password on the confirmation page, finish registration, and sign in.
-3. Try the same link again and an expired link; both must fail. After the resend cooldown, request another link and confirm the earlier link is no longer usable.
-4. Try an existing address and confirm the request response does not reveal account existence. Check destination limits also apply when email case or whitespace changes.
-5. Confirm the removed provider endpoints are gone: `POST /api/auth/login/external`, `login/external/init`, `login/external/callback` and the `GET /auth/{google,facebook}/callback` relays all answer 404, and the sign-in page offers no provider button.
-6. With a verified account and no shop, open Account security from shop setup, verify email, then return to shop setup. Confirm mandatory onboarding resumes when leaving Account security; authentication must still be required.
-7. Request an email change. Confirmation requires a session for the same existing account as well as the mailbox token; on a different device, sign in with the original email first. Confirm anonymous and different-account attempts fail without consuming the proof. The old address remains active until confirmation, notifications reach the appropriate addresses, and old access/refresh credentials fail afterward.
-8. With queued mail present, restart the API using the same outbox key. Confirm delivery can continue. Simulate a provider outage and verify retries do not create additional usable proofs.
-
-Record timestamps, safe message IDs, and pass/fail outcomes. Actual inbox receipt is a manual external check; SMTP acceptance alone is insufficient evidence.
-
-## 6. Release gates and rollback
-
-Run normal backend build/tests and frontend tests/build without hiding dependency-audit failures. Feature tests executed with diagnostic overrides do not establish a clean release gate. Fix any outstanding vulnerable dependencies before public release.
-
-Rollback must stop new enrollment and preserve challenge, audit, encrypted mail, and key material needed for inspection or recovery. Do not restore an older API that automatically links accounts by matching email. Keep schema compatibility in the rollback decision.
-
-No live Resend account/domain setup, Azure secret resolution, infrastructure apply, production migration, or actual inbox delivery is established by automated tests. Complete and record these external checks manually; a passing mocked transport test does not validate delivery or a safe production rollout.
+- An address is a credential only after its owner proves it. Never set `users.is_email_verified` by hand
+  because an address exists.
+- An account that has held a shop membership (`users.requires_operator_recovery`) and has no verified email
+  cannot bind its first email itself: the API answers `409 Auth.RecoverySupportRequired`. Verify the email
+  before creating or joining a shop. No operator recovery tool exists, and clearing the flag in the database
+  is not a recovery procedure: it hands a business account to whoever controls the mailbox.
+- SMTP acceptance is not inbox delivery. After changing a transport, send one message to a real inbox.

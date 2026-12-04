@@ -1,112 +1,77 @@
 # intelibill — Agent Guide
 
-`CLAUDE.md` and `GEMINI.md` are committed symlinks to this file. Keep it under 12,000 characters (Antigravity's rule-file limit). Each project owns its docs: `<project>/README.md` and `<project>/architecture_doc/`; cross-project setup, rollout and operations notes go in `docs/`. Link them in the index below.
+`CLAUDE.md` and `GEMINI.md` are committed symlinks to this file. Keep it, and every file under `.agents/rules/`, under 12,000 characters (Antigravity's rule-file limit; `scripts/agents/check-agent-rules.sh` enforces it). Keep it to rules that apply across the repository. Anything that belongs to one project goes in that project's docs.
 
-## Build & Test
+## Start Here: Project Docs
 
-**Merchant Backend** (`src/backend/intelibill/Intelibill.slnx`):
-- Build: `dotnet build src/backend/intelibill/Intelibill.slnx`
-- Run: `dotnet run --project src/backend/intelibill/Intelibill.Api`
-- Unit tests: `dotnet test --project tests/backend/intelibill/unit/Intelibill.Domain.Unit.Tests/Intelibill.Domain.Unit.Tests.csproj` (also `Application`, `Api`)
-- Integration tests (Docker): `scripts/dev/test-integration.sh [-- --filter-class "*..."]` (pre-generates Wolverine handlers, runs on Testcontainers PostgreSQL, cleans generated files)
-
-**Licensing Service** (`src/backend/licensing/Intelibill.Licensing.slnx`):
-- Build: `dotnet build src/backend/licensing/Intelibill.Licensing.slnx`
-- Integration tests (Docker): `scripts/dev/test-integration.sh --licensing [-- --filter-class "*..."]` (reuses cached generated handlers; keep default `INTEGRATION_TEST_PARALLELISM`, see `docs/licensing-rollout.md`)
-- Scoping: run targeted `-- --filter-class` suites first; run the unfiltered licensing suite only when shared DB, entitlement, or delegation seams change.
-
-**EF Core Migrations** — API startup never applies migrations automatically; run `database update` locally (deployed environments use the migration job):
-```bash
-dotnet ef migrations add <MigrationName> --project src/backend/intelibill/Intelibill.Infrastructure --startup-project src/backend/intelibill/Intelibill.Api
-dotnet ef database update --project src/backend/intelibill/Intelibill.Infrastructure --startup-project src/backend/intelibill/Intelibill.Api
-```
-For licensing migrations, target `--project src/backend/licensing/Intelibill.Licensing.Infrastructure --startup-project src/backend/licensing/Intelibill.Licensing.Api --context LicensingDbContext`.
-Each context starts from one `Baseline` migration that runs an embedded, verified `pg_dump` script (`Migrations/*_Baseline.sql`); never edit it, add new migrations after it, and recreate a database instead of reverting the baseline (see `src/backend/intelibill/architecture_doc/architecture.md` § Migration baselines).
-
-**Web Workspaces** (Bun `1.3.11` only — never `npm` or `yarn`; single root `bun.lock`):
-- Merchant web (`src/frontend/intelibill`): `bun install`, `bun run start`, `bun run build`, `bun run test --watch=false` (or `--run <spec>`)
-- Admin web (`src/frontend/licensing`): `bun run build`, `bun run test --watch=false`, `bun run audit:release`
-- **Mandatory fast checks when touching frontend:**
-  - Whenever templates, copy, or `src/frontend/intelibill/public/assets/i18n/*.json` change, run `(cd src/frontend/intelibill && bun run test --run src/app/core/i18n)` (validates all 9 locales).
-  - Preserve style duplicate ceiling (`15`, only goes down): `(cd src/frontend/intelibill && bun run audit:styles:duplicates)`.
-  - Production build & service worker: `(cd src/frontend/intelibill && bun run build)` wraps `ngsw-worker.js` with `service-worker/protected-api-worker.js` so `/api` and `/hubs` bypass cache. Do not run `audit:ui:release` unless explicitly requested.
-
-**Mobile** (`src/mobile/android/intelibill_mobile`, Flutter Android only, `.flutter-version` `3.44.2`):
-- Setup & codegen: `flutter pub get`, `./tool/codegen.sh` (commit `lib/**/*.g.dart`, `lib/**/*.freezed.dart`, `lib/src/core/localization/`)
-- Verify: `flutter analyze`, `dart format --set-exit-if-changed .`, `flutter test --coverage`, `flutter build apk --debug`
-
-**CI scope**: `.github/workflows/build.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping (tested by `.github/scripts/tests/detect-changed-projects.test.sh`); when you add a project, a test root or a shared path, update both and `workflow-contracts.test.sh`. Barcode, HSN and infrastructure have their own path-filtered workflows. Mobile CI is paused.
-
-## Architecture & Conventions
-
-**Layer order**: `Domain ← Application ← Infrastructure ← Api` (each layer registers via `DependencyInjection.cs`).
-
-| Layer | Deps | Purpose |
-|---|---|---|
-| **Domain** | None | Entities, value objects, domain interfaces |
-| **Application** | Domain | Wolverine handlers, FluentValidation validators, errors (`Application/Common/Errors/Errors.cs`) |
-| **Infrastructure** | Domain + App | EF Core DbContexts, repositories, `IEntityTypeConfiguration<T>` mappings |
-| **Api** | App + Infra | ASP.NET Core controllers, endpoints, middleware |
-
-**Hard conventions**:
-- ErrorOr result pattern (no exception-driven control flow) and FluentValidation for requests.
-- Repository abstractions + `IUnitOfWork` for writes; no entity data annotations; `IEntityTypeConfiguration<T>` for EF mappings.
-- C# warnings are errors (`Directory.Build.props`): builds must be analyzer-clean.
-- Central Package Management: versions only in `Directory.Packages.props`; `<PackageReference>` is versionless.
-- Angular 21 standalone components, NgRx root/feature stores, PrimeNG + shared `@intelibill/ui` and `@intelibill/api` workspace packages, Transloco i18n (`src/frontend/intelibill/public/assets/i18n`).
-- Mobile: feature-first clean architecture (domain-independent), Riverpod codegen, GoRouter, Dio, Freezed/Json Serializable, Very Good Analysis.
-
-## Maintainability Rules (All Code)
-
-Read `.agents/rules/maintainability.md` (rules and checklist) before writing or reviewing code. Hard limits:
-- One statement per line; lines ≤ 140 chars; wrapped argument lists one per line.
-- Methods ≤ 60 lines (never > 100), split into named steps; source files ≤ 400 lines.
-- ≤ 10 injected dependencies per class (never > 12): move cohesive work into a collaborator (`patterns.md` §17), no pass-through wrappers. Locks, fences, transactions and saves stay in the handler's top-level method, in lock order.
-- One definition and one message per error code, in `Errors`; no inline `Error.X("Code", …)` outside Domain. Check `IsError` before `.Value`.
-- Application never names EF Core or Npgsql types: use `IUnitOfWork.IsConcurrencyConflict` / `IsWriteFailure`.
-- No business logic in SQL: triggers only guard recorded evidence; new SQL functions only read (`SqlLogicPolicyTests`).
-- Web: `OnPush`, no bare `.subscribe(`, no `any`, components ≤ 300 lines. Mobile: Freezed state, controllers ≤ 400 lines.
-- Refactors change no behaviour and no test assertion; behaviour changes get their own commit. No dead, template, cache or generated files.
-
-## Security, Tenancy & Runtime Invariants
-
-- **Multi-shop RLS**: interceptors set `app.current_user_id` and `app.active_shop_id` per statement or transaction, never on the session; tenant tables enforce RLS.
-- **Auth & sessions**: verified email/phone credentials only (no external IdP). Every access JWT carries `active_shop_id` and `AuthSession` `sid` (tokens without `sid` are refused). Refresh tokens are single-use SHA-256 hashes chained per session; roles are `Owner`, `Manager`, `Staff`.
-- **Rate limiting**: `RateLimitAttribute` / `RateLimitFilter` over `IAtomicRateLimitStore` (`rate_limit_buckets`); auth endpoints answer `503` when the store is down.
-- **Safe logging & errors**: Serilog sinks sit behind `LogEventRedactor` (`Intelibill.Shared.Web`). Never log exception messages, tokens, links, or DTOs by hand. Unhandled/API errors answer `{type,title,status,code,traceId,errors?}` via `SafeErrorFactory` and `SafeDiagnosticWriter`.
-- **Tests**: Testcontainers PostgreSQL; xUnit v3 (MTP v2) runs on slot-leased DBs and warm host pools (`parallelMode: all` on Merchant, `collections` on Licensing; `SerialIntegrationTestGroup`, `MerchantLogCaptureTests`, `LicensingDatabaseTests` serial).
-
-## Environment & Tech Stack
-
-- **.NET**: `global.json` (`11.0.100`, `latestMinor`, MTP v2 runner); ASP.NET Core 11, C# latest, EF Core 11, Npgsql, Wolverine 6.66.1, FluentValidation 12.2, ErrorOr 2.1.1, xUnit v3 (`4.0.3`).
-- **Database**: PostgreSQL (`src/backend/intelibill/Intelibill.Api/appsettings.Development.json` or `docker compose up -d`; `DatabaseOptions` in `Intelibill.Infrastructure/Options/`). `appsettings.json` is intentionally empty.
-- **Web tests**: Vitest + Playwright.
-
-## NuGet Packages & Supporting Services
-
-- **Supporting services** (`barcode-master-api`, `hsn-finder-ai` under `src/backend/` and `tests/backend/`): separate deployables with their own solutions (`BarcodeAPI.sln`, `Sankra.HsnFinder.sln`), also in the root `Intelibill.slnx`; HSN projects also in the merchant solution, neither in licensing (`ProjectBoundaryAssertions` enforces this). Their local `Directory.Build.props` / `Directory.Packages.props` disable root CPM: keep those copies identical and **never** add service packages to the root `Directory.Packages.props`.
-
-## CodeGraph
-
-`.codegraph/` holds the code knowledge graph. Use `codegraph_context` for broad tasks, `codegraph_search` / `codegraph_node` for symbols, `codegraph_callers` / `codegraph_callees` to trace calls, `codegraph_impact` before changing shared symbols; `rg` for config and docs. If `.codegraph/` is missing, ask before running `codegraph init -i`.
-
-## Documentation Index (Read Before Editing a Project)
-
-Read **only the row for the project you are working in**; open another project's docs only when your change crosses into it.
+Each project owns its docs. Its `README.md` holds the commands, local setup and the checks a change must pass; its `architecture_doc/` holds the design, invariants and patterns. Before changing a project, read the row for it below. Open another project's docs only when your change crosses into it.
 
 | Working in | Read |
 |---|---|
-| `src/backend/intelibill/` (merchant API), `tests/backend/intelibill/` | `src/backend/intelibill/README.md`, `src/backend/intelibill/architecture_doc/architecture.md` (tenancy, auth, financial ops, credit, returns, stock/purchase receipts, posting periods, offline sync/reconciliation, locking orders, integration parallelism), `src/backend/intelibill/architecture_doc/patterns.md` |
-| `src/backend/licensing/`, `tests/backend/licensing/`, `tests/contracts/licensing/` | `src/backend/licensing/README.md`, `src/backend/licensing/architecture_doc/architecture.md`, `docs/licensing-rollout.md` |
+| `src/backend/intelibill/` (merchant API), `tests/backend/intelibill/` | `src/backend/intelibill/README.md`, `src/backend/intelibill/architecture_doc/architecture.md`, `src/backend/intelibill/architecture_doc/patterns.md` |
+| `src/backend/licensing/`, `tests/backend/licensing/`, `tests/contracts/licensing/` | `src/backend/licensing/README.md`, `src/backend/licensing/architecture_doc/architecture.md` |
 | `src/backend/shared/`, `tests/backend/shared/` | `src/backend/shared/README.md`, `src/backend/shared/architecture_doc/architecture.md` |
 | `src/backend/barcode-master-api/`, `tests/backend/barcode-master-api/` | `src/backend/barcode-master-api/AGENTS.md`, `README.md` and `architecture_doc/architecture.md` in that folder |
 | `src/backend/hsn-finder-ai/` | `src/backend/hsn-finder-ai/README.md`, `src/backend/hsn-finder-ai/architecture_doc/architecture.md` |
-| `src/frontend/intelibill/` (merchant web) | `src/frontend/intelibill/README.md`, `src/frontend/intelibill/architecture_doc/architecture.md` (shop context transitions, protected API service worker, offline pack & printing, shared styles), `src/frontend/intelibill/architecture_doc/patterns.md` |
+| `src/frontend/intelibill/` (merchant web) | `src/frontend/intelibill/README.md`, `src/frontend/intelibill/architecture_doc/architecture.md`, `src/frontend/intelibill/architecture_doc/patterns.md` |
 | `src/frontend/licensing/` (admin web) | `src/frontend/licensing/README.md`, `src/frontend/licensing/architecture_doc/architecture.md` |
 | `src/frontend/shared/` (`@intelibill/ui`, `@intelibill/api`) | `src/frontend/shared/README.md`, `src/frontend/shared/architecture_doc/architecture.md` |
-| `src/mobile/android/intelibill_mobile/` | `README.md` and `architecture_doc/architecture.md` in that folder |
-| `.tofu/`, `.github/workflows/infra-*.yml` | `.tofu/README.md`, `.tofu/architecture_doc/architecture.md`, `docs/infrastructure-decisions.md`, `docs/infrastructure-implementation-guide.md` |
+| `.tofu/`, `.github/workflows/infra-*.yml` | `.tofu/README.md`, `.tofu/architecture_doc/architecture.md` |
 
-Repo-wide: `README.md` (overview, local setup, Docker stack) and `docs/` (auth setup, rollout, operations, security notes that span projects). Tests: `tests/backend/<project>/`. Root `Directory.Build.props`, `Directory.Packages.props`, `global.json`: MSBuild, CPM, SDK pin.
+The repo-root `README.md` covers the overview, local setup and the Docker stack. When you change a project's behaviour or structure, update its `README.md` and `architecture_doc/` in the same change. Do not create a root `architecture_doc/`.
 
-When you change a project's behaviour or structure, update that project's README and `architecture_doc/` in the same change. Do not recreate a root `architecture_doc/`.
+`docs/` holds notes that span projects. Read one only when your change touches its subject. Keep them to facts the code cannot state: no migration steps, verification logs or plans.
+
+| Subject | Read |
+|---|---|
+| Till sessions, expiry-aware selling, sale cancellation, guided onboarding, export limits | `docs/merchant-feature-rules.md` |
+| Offline billing: operating policy for shops and support | `docs/operations/offline-sales.md` |
+| GST documents the app issues or refuses | `docs/gst-invoice-capability-matrix.md` |
+| Licence status, trials, affiliation, entitlement delivery, cancellation, grants, billing, admin recovery | `docs/licensing-feature-rules.md` |
+| Running both services together: local stack, signed channels, operator steps | `docs/licensing-rollout.md` |
+| Mail and SMS delivery setup | `docs/auth-email-setup.md`, `docs/auth-phone-setup.md` |
+| Classifying a table for row-level security | `docs/security/tenant-policy-matrix.md` |
+| Why the infrastructure has its shape, and what is deferred | `docs/infrastructure-decisions.md` |
+
+## Toolchain
+
+- **.NET**: SDK pinned in `global.json` (Microsoft Testing Platform runner). Warnings are errors (`Directory.Build.props`), so every build must be analyzer-clean. The backend Dockerfiles pin the SDK and runtime images by digest: move all of them together.
+- **NuGet**: Central Package Management. Versions live only in the root `Directory.Packages.props`; `<PackageReference>` is versionless. The supporting services (`barcode-master-api`, `hsn-finder-ai`) disable root CPM with their own `Directory.Build.props` / `Directory.Packages.props`: keep those copies identical and **never** add service packages to the root file.
+- **Solutions**: the root `Intelibill.slnx` lists every backend and test project. Each backend also has its own solution; the merchant solution includes HSN, and the licensing solution includes neither supporting service (`ProjectBoundaryAssertions` enforces this).
+- **Web**: Bun `1.3.11` only, never `npm` or `yarn`, with a single root `bun.lock`.
+- **Database**: PostgreSQL. `docker compose up -d` starts a local one. Integration tests need Docker (Testcontainers).
+- **Mobile**: `src/mobile/` is paused and its workflows are off. Do not change it unless asked.
+
+## CI Scope
+
+`.github/workflows/build.yml` builds and tests only the projects a change can affect. `.github/scripts/detect-changed-projects.sh` owns the path-to-project mapping, tested by `.github/scripts/tests/detect-changed-projects.test.sh`. When you add a project, a test root or a shared path, update both and `.github/scripts/tests/workflow-contracts.test.sh`. Barcode, HSN, infrastructure and the agent rule files (`.github/workflows/agent-rules.yml`) have their own path-filtered workflows.
+
+## Backend Conventions (Merchant and Licensing)
+
+- Layers: `Domain ← Application ← Infrastructure ← Api`, each registered through its own `DependencyInjection.cs`. Domain holds entities, value objects and domain interfaces; Application holds handlers (Wolverine in the merchant API, plain classes called from endpoints in licensing) and FluentValidation validators; Infrastructure holds EF Core contexts, repositories and `IEntityTypeConfiguration<T>` mappings; Api holds controllers, endpoints and middleware.
+- ErrorOr results for expected failures; FluentValidation for requests.
+- Writes go through repository abstractions and `IUnitOfWork`. Map entities with `IEntityTypeConfiguration<T>`, never data annotations.
+- The API never applies migrations at startup. Each database starts from one `Baseline` migration: never edit it; add new migrations after it.
+
+## Web Conventions
+
+Angular 22 standalone components, NgRx root and feature stores (merchant web), Spartan primitives through the shared `@intelibill/ui` package, the shared API contract types in `@intelibill/api`, and Transloco i18n. Tests use Vitest (unit) and Playwright (release and UI audits). Do not run the merchant web release audit (`bun run audit:ui:release`) unless explicitly requested.
+
+## Maintainability Rules (All Code)
+
+Every code change follows `.agents/rules/maintainability.md` (rules and a pre-finish checklist). Read it before writing or reviewing code. Tools that support imports load it from the line below. The limits, for tools that do not:
+
+- One statement per line; lines of 140 characters or fewer.
+- Methods of 60 lines or fewer (never over 100); source files of 400 lines or fewer; nesting no deeper than three.
+- Ten injected dependencies or fewer per class (never over twelve). Every error code defined once, in its catalogue.
+- Web: `OnPush`, components of 300 lines or fewer, no bare `.subscribe(`, no unexplained `any`, every string translated.
+
+@.agents/rules/maintainability.md
+
+## Security Invariants (Merchant and Licensing)
+
+The full rules live in each project's architecture doc. Never weaken these:
+
+- **Row-level security** protects tenant and account data. Session values that policies read are set per statement or per transaction, never left on the connection.
+- **Safe logging**: Serilog sinks sit behind `LogEventRedactor` (`Intelibill.Shared.Web`). Never log exception messages, tokens, links or DTOs by hand.
+- **Safe errors**: unhandled and API errors answer `{type,title,status,code,traceId,errors?}` through `SafeErrorFactory` and `SafeDiagnosticWriter`. Never return exception text.
