@@ -358,9 +358,12 @@ The release palette matrix covers the overview and contract-shaped, populated mo
 both resolved modes, and 1440px/390px layouts. It checks rendered colours, values, status/amount contrast,
 selected report filters, visible focus, native select affordance contrast, and in-place report palette switching. Existing appearance tests exercise keyboard selection, focus return,
 touch and sign-in persistence; the language menu test changes palette from another tab while the menu stays open.
-Secondary-surface labels, queue metadata, the session footer, hovered card descriptions and authenticator captions use `--ib-muted-on-surface-2`: it equals `--ib-muted` for IB-Default and other modes, but
-raises Lagoon Light contrast on the secondary surface. QR codes intentionally retain their white plate and dark
-modules for scan reliability. Additional-palette native select chevrons use the shared secondary ink; IB-Default retains its existing SVG.
+Secondary-surface labels, queue metadata, permit disclaimers, payment confirmation metadata, the session footer,
+hovered card descriptions and authenticator captions use `--ib-muted-on-surface-2`: it equals `--ib-muted` for
+IB-Default and other modes, but raises Lagoon Light contrast on the secondary surface. QR codes intentionally retain
+their white plate and dark modules for scan reliability. Additional-palette native select chevrons use the shared
+secondary ink in normal mode and fall back to the native dropdown indicator under `forced-colors: active`;
+IB-Default retains its existing SVG.
 
 The route audit visits `/`, `/registered-shops`, `/security/sessions`, `/security/recovery`, `/audit`, `/payments`,
 `/payments/review`, `/payments/refunds`, `/payments/refunds/:account/:request/approve`, `/payments/documents`,

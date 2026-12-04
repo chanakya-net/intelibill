@@ -2,7 +2,12 @@ import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectContrastAtLeast } from '../../../intelibill/tests/ui-audit/fixtures/palette-audit.helper';
 import { seedPalette } from './palette-matrix.fixture';
-import { installEmptyFinanceFixture, installSecondaryFixtures } from './secondary-surface-fixture';
+import {
+  installEmptyFinanceFixture,
+  installSecondaryFixtures,
+  secondaryFixtureAccount,
+  secondaryFixtureOrder,
+} from './secondary-surface-fixture';
 import { startStaticServer } from './static-server';
 
 for (const width of [1440, 390]) {
@@ -26,6 +31,15 @@ for (const width of [1440, 390]) {
         await expect(page.locator('.attention-count-card dt').first()).toBeVisible();
         await expectContrastAtLeast(page.locator('.attention-count-card dt').first(), 4.5, `${path} count`);
       }
+      await expect(page.getByTestId('access-permit-disclaimer')).toBeVisible();
+      await expectContrastAtLeast(page.getByTestId('access-permit-disclaimer'), 4.5, 'access permit disclaimer');
+      await page.goto(`${server.origin}/payments?account=${secondaryFixtureAccount}&order=${secondaryFixtureOrder}`);
+      await page.getByTestId('admin-confirmation-list').click();
+      const confirmationMeta = page.locator('.confirmation-row small').first();
+      await expect(confirmationMeta).toContainText('Manual');
+      await expect(confirmationMeta).toContainText('RCT-2345-6789');
+      await expect(confirmationMeta).toContainText('500.00');
+      await expectContrastAtLeast(confirmationMeta, 4.5, 'payment confirmation metadata');
       await installEmptyFinanceFixture(page);
       await page.goto(server.origin + '/attention/finance');
       await expect(page.getByTestId('attention-empty')).toBeVisible();

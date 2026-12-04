@@ -20,3 +20,7 @@ section {
   border-radius: var(--ib-radius-md);
   background: var(--ib-surface-2);
 }
+
+.confirmation-row small {
+  color: var(--ib-muted-on-surface-2);
+}

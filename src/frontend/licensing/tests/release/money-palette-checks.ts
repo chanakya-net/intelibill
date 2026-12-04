@@ -1,7 +1,14 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   compositeOver, contrastRatio, expectContrastAtLeast, parseRgbaChannels, readRootTokenRgb, sampleElementColors,
 } from '../../../intelibill/tests/ui-audit/fixtures/palette-audit.helper';
+
+async function settleTransitions(locator: Locator): Promise<void> {
+  await locator.evaluate(async element => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await Promise.all(element.getAnimations().map(animation => animation.finished));
+  });
+}
 
 export async function assertMoneyFocus(page: Page): Promise<void> {
   const currency = page.getByTestId('money-currency');
@@ -31,17 +38,38 @@ export async function assertSelectChevron(page: Page): Promise<void> {
   expect(contrastRatio(foreground, sample.effectiveBackground), 'select chevron contrast').toBeGreaterThanOrEqual(3);
 }
 
+export async function assertSelectForcedColors(page: Page): Promise<void> {
+  const currency = page.getByTestId('money-currency');
+  await page.emulateMedia({ forcedColors: 'active' });
+  try {
+    const style = await currency.evaluate(element => {
+      const computed = getComputedStyle(element);
+      return { appearance: computed.appearance, backgroundImage: computed.backgroundImage };
+    });
+    const hasNativeIndicator = style.appearance !== 'none';
+    const hasUrlIndicator = style.backgroundImage.includes('url(');
+    expect(hasNativeIndicator || hasUrlIndicator, `forced-colors select indicator: ${JSON.stringify(style)}`).toBe(true);
+  } finally {
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
+}
+
 export async function assertRefundSelection(page: Page): Promise<void> {
   const selected = page.getByTestId('money-view-Refund');
+  const idle = page.getByTestId('money-view-Receipt');
   await selected.click();
   await expect(selected).toHaveAttribute('aria-pressed', 'true');
-  await selected.evaluate(async element => {
-    await Promise.all(element.getAnimations().map(animation => animation.finished));
-  });
+  await page.mouse.move(0, 0);
+  await selected.evaluate(element => (element as HTMLElement).blur());
+  await Promise.all([settleTransitions(selected), settleTransitions(idle)]);
+  expect(await selected.evaluate(element => element.matches(':hover') || element.matches(':focus'))).toBe(false);
+  expect(await idle.evaluate(element => element.matches(':hover') || element.matches(':focus'))).toBe(false);
   await expectContrastAtLeast(selected, 4.5, 'selected refund filter');
-  const idle = page.getByTestId('money-view-Receipt');
-  expect(await selected.evaluate(element => getComputedStyle(element).backgroundColor))
-    .not.toBe(await idle.evaluate(element => getComputedStyle(element).backgroundColor));
+  const readStyle = (locator: Locator) => locator.evaluate(element => {
+    const computed = getComputedStyle(element);
+    return { bg: computed.backgroundColor, color: computed.color, border: computed.borderTopColor };
+  });
+  expect(await readStyle(selected), 'settled selected vs idle filter').not.toEqual(await readStyle(idle));
   await expect(page.getByTestId('money-row')).toHaveCount(1);
   await expect(page.getByTestId('money-row')).toHaveAttribute('data-kind', 'Refund');
   await expect(page.getByTestId('money-row')).toContainText('Outcome unknown');

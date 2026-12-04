@@ -324,6 +324,15 @@ body {
     background-size: 0.32rem 0.32rem;
   }
 
+  @media (forced-colors: active) {
+    :root:is([data-palette='indigo-ink'], [data-palette='cobalt'], [data-palette='graphite'], [data-palette='lagoon']) main select {
+      appearance: auto;
+      -webkit-appearance: auto;
+      padding-inline-end: 0.75rem;
+      background-image: none;
+    }
+  }
+
   main textarea {
     min-height: 5.25rem;
     resize: vertical;

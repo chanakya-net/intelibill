@@ -1,5 +1,7 @@
 import { serveChoices, selectFixture } from './record-picker-fixture';
-import { assertMoneyFocus, assertRefundSelection, assertSelectChevron, switchReportPalette } from './money-palette-checks';
+import {
+  assertMoneyFocus, assertRefundSelection, assertSelectChevron, assertSelectForcedColors, switchReportPalette,
+} from './money-palette-checks';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -383,6 +385,7 @@ for (const width of [1440, 390]) {
       await serveChoices(page, [account], [], true);
       await page.goto(server.origin + '/reports/money');
       await expect(page.getByTestId('money-row')).toHaveCount(25);
+      await assertSelectForcedColors(page);
       await assertRefundSelection(page);
       await switchReportPalette(page);
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -391,6 +394,7 @@ for (const width of [1440, 390]) {
       await expect(page.getByTestId('money-row')).toHaveCount(1);
       await expect(page.getByTestId('money-row')).toHaveAttribute('data-kind', 'Refund');
       await expectContrastAtLeast(page.getByTestId('money-uncertain-total'), 4.5, 'switched refund status');
+      await assertSelectForcedColors(page);
       await assertSelectChevron(page);
       await assertMoneyFocus(page);
       await assertRefundSelection(page);

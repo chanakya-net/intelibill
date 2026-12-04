@@ -1,5 +1,10 @@
 import { chromium } from '@playwright/test';
-import { installEmptyFinanceFixture, installSecondaryFixtures } from './secondary-surface-fixture';
+import {
+  installEmptyFinanceFixture,
+  installSecondaryFixtures,
+  secondaryFixtureAccount,
+  secondaryFixtureOrder,
+} from './secondary-surface-fixture';
 // Run against baseline and candidate dev servers on ports 4392 and 4391 respectively.
 const browser = await chromium.launch();
 const fields = ['color', 'backgroundColor', 'borderTopColor', 'fontSize'];
@@ -47,8 +52,16 @@ async function sample(origin: string, mode: string, width: number) {
     await page.goto(origin + path);
     await page.locator(selector).first().waitFor();
     result[path] = await take(selector);
+    if (path === '/attention/access') {
+      await page.getByTestId('access-permit-disclaimer').waitFor();
+      result.accessPermitDisclaimer = await take('[data-testid=access-permit-disclaimer]');
+    }
   }
   result.selectImage = await page.getByTestId('money-currency').evaluate(element => getComputedStyle(element).backgroundImage);
+  await page.goto(`${origin}/payments?account=${secondaryFixtureAccount}&order=${secondaryFixtureOrder}`);
+  await page.getByTestId('admin-confirmation-list').click();
+  await page.locator('.confirmation-row small').first().waitFor();
+  result.paymentConfirmationMeta = await take('.confirmation-row small');
   await installEmptyFinanceFixture(page);
   await page.goto(origin + '/attention/finance');
   await page.getByTestId('attention-empty').waitFor();
