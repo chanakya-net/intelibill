@@ -149,7 +149,7 @@ export const ROUTE_MANIFEST: readonly RouteManifestEntry[] = [
   shellRoute('inventory/batches'),
   shellRoute('inventory/adjustments'),
   shellRoute('inventory'),
-  shellRoute('services'),
+  shellRoute('services', MANAGEMENT_ROLES),
   shellRoute('suppliers'),
   shellRoute('customers'),
   shellRoute('users'),

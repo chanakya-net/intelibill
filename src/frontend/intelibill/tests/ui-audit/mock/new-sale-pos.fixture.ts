@@ -25,6 +25,8 @@ export const SELLABLES = [
 interface PosScenarioOptions {
   readonly sellables?: 'ready' | 'error';
   readonly offline?: boolean;
+  readonly theme?: 'light' | 'dark';
+  readonly palette?: string;
 }
 
 interface PreviewItem {
@@ -42,9 +44,14 @@ export async function installPosScenario(
   page: Page,
   options: PosScenarioOptions = {},
 ): Promise<void> {
+  const localStorageEntries: Record<string, string> = {
+    ...(options.offline ? offlinePosLocalStorageEntries() : {}),
+    ...(options.theme ? { 'intelibill.theme.v1': options.theme } : {}),
+    ...(options.palette ? { 'intelibill.merchant.palette.v1': options.palette } : {}),
+  };
   await mockExternalRequests(page, {
     authenticated: true,
-    localStorageEntries: options.offline ? offlinePosLocalStorageEntries() : undefined,
+    localStorageEntries,
   });
   await installPosRoutes(page, options);
 }

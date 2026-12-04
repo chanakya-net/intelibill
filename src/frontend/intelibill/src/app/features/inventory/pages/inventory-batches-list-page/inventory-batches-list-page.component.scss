@@ -30,7 +30,7 @@
   flex-wrap: wrap;
   padding: 0.75rem 1rem;
   border: 1px solid var(--ib-warn-border);
-  border-radius: var(--ib-r-md);
+  border-radius: var(--ib-radius-md);
   background: var(--ib-warn-bg);
   color: var(--ib-warn);
   font-size: 0.875rem;
@@ -46,7 +46,7 @@
   justify-content: center;
   gap: 0.6rem;
   padding: 2rem 1rem;
-  color: var(--ib-ink-muted);
+  color: var(--ib-muted);
 }
 
 .editor-dialog-form {
@@ -59,7 +59,7 @@
 .dialog-notice {
   margin: 0;
   font-size: 0.84rem;
-  color: var(--ib-ink-muted);
+  color: var(--ib-muted);
 }
 
 .dialog-summary {
@@ -69,7 +69,7 @@
   flex-wrap: wrap;
   padding: 0.65rem 0.875rem;
   border: 1px solid var(--ib-border);
-  border-radius: var(--ib-r-sm);
+  border-radius: var(--ib-radius-sm);
   background: var(--ib-surface-2);
 
   strong {
@@ -83,7 +83,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ib-ink-muted);
+  color: var(--ib-ink-2);
 }
 
 .dialog-summary__name {
@@ -100,7 +100,7 @@
 .currency-field__prefix {
   position: absolute;
   left: 0.75rem;
-  color: var(--ib-ink-muted);
+  color: var(--ib-muted);
   font-size: 0.875rem;
   pointer-events: none;
 }
@@ -116,7 +116,7 @@
   gap: 0.65rem;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--ib-border);
-  border-radius: var(--ib-r-sm);
+  border-radius: var(--ib-radius-sm);
   background: var(--ib-surface-2);
 
   > div {
@@ -127,7 +127,7 @@
 
   span {
     font-size: 0.72rem;
-    color: var(--ib-ink-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
   }
 
   strong {
@@ -145,8 +145,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tone-danger {
-  color: var(--ib-danger);
+.tone-danger,
+.dialog-preview strong.tone-danger {
+  color: var(--ib-danger-fg);
 }
 
 .tone-success {
@@ -154,7 +155,7 @@
 }
 
 .field-error {
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
   font-size: 0.8rem;
 }
 

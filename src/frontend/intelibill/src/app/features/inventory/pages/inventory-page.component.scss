@@ -20,7 +20,7 @@
 .catalog-pagination-pill {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
   background: var(--ib-surface-2);
   border: 1px solid var(--ib-border);
   padding: 0.25rem 0.65rem;

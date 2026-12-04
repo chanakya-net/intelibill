@@ -40,6 +40,8 @@ export interface DeclaredShellError {
 export interface ShellScenario {
   readonly role: ShellRole;
   readonly locale: SupportedLanguage;
+  readonly theme?: 'light' | 'dark';
+  readonly palette?: string;
   readonly session: AuthSession;
   readonly shops: readonly UserShop[];
   readonly shopDetails: Readonly<Record<string, ShopDetails>>;
@@ -52,6 +54,8 @@ export interface ShellScenario {
 export interface ShellScenarioOptions {
   readonly role?: ShellRole;
   readonly locale?: SupportedLanguage;
+  readonly theme?: 'light' | 'dark';
+  readonly palette?: string;
   readonly offlineEnabled?: boolean;
   readonly longLabels?: boolean;
   readonly apiStates?: ShellScenario['apiStates'];
@@ -121,6 +125,8 @@ export function createShellScenario(options: ShellScenarioOptions = {}): ShellSc
   return {
     role,
     locale,
+    theme: options.theme,
+    palette: options.palette,
     session,
     shops,
     shopDetails,
@@ -285,11 +291,17 @@ function createOfflineSettings(
 
 async function seedShellStorage(page: Page, scenario: ShellScenario): Promise<void> {
   await page.addInitScript(
-    ({ session, locale, settings, authKey, languageKey, devicePrefix, settingsPrefix }) => {
+    ({ session, locale, theme, palette, settings, authKey, languageKey, devicePrefix, settingsPrefix }) => {
       localStorage.clear();
       sessionStorage.clear();
       localStorage.setItem(authKey, JSON.stringify(session));
       localStorage.setItem(languageKey, locale);
+      if (theme) {
+        localStorage.setItem('intelibill.theme.v1', theme);
+      }
+      if (palette) {
+        localStorage.setItem('intelibill.merchant.palette.v1', palette);
+      }
       for (const value of Object.values(settings)) {
         localStorage.setItem(`${devicePrefix}:${value.shopId}`, value.deviceId);
         localStorage.setItem(
@@ -301,6 +313,8 @@ async function seedShellStorage(page: Page, scenario: ShellScenario): Promise<vo
     {
       session: scenario.session,
       locale: scenario.locale,
+      theme: scenario.theme ?? null,
+      palette: scenario.palette ?? null,
       settings: scenario.offlineSettings,
       authKey: AUTH_SESSION_KEY,
       languageKey: LANGUAGE_KEY,

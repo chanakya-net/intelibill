@@ -24,7 +24,7 @@
     padding: 0.65rem 0.85rem;
     border-bottom: 1px solid var(--ib-border);
     background: var(--ib-surface-2);
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-family: var(--ib-font-display);
     font-size: 0.72rem;
     font-weight: 700;
@@ -121,7 +121,7 @@
     height: 3rem;
     border-radius: var(--ib-radius-lg);
     background: var(--ib-surface-2);
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
   }
 
   .ib-empty__title {
