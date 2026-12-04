@@ -117,21 +117,23 @@ test.describe('dashboard', () => {
     try {
       await openDashboard(page, scenario);
       await expect(page.locator('.dashboard-page')).toBeVisible();
-      await expect(page.locator('.dashboard-hero h1')).toBeVisible();
-      await expect(page.locator('.dashboard-hero__subtitle')).toBeVisible();
-      await expect(page.locator('.dashboard-hero__period-pill')).toBeVisible();
-      await expect(page.locator('.period-toggle__button')).toHaveCount(3);
-      await expect(page.locator('.period-toggle__button.is-active')).toHaveCount(1);
-      await expect(page.locator('.kpi-card')).toHaveCount(8);
+      await expect(page.locator('ib-page-header h1')).toBeVisible();
+      await expect(page.locator('ib-page-header .ib-subtitle')).toBeVisible();
+      await expect(page.locator('.dashboard-header__meta ib-tag')).toBeVisible();
+      await expect(page.locator('.dashboard-header__controls .ib-segmented__item')).toHaveCount(3);
+      await expect(
+        page.locator('.dashboard-header__controls .ib-segmented__item[aria-pressed="true"]'),
+      ).toHaveCount(1);
+      await expect(page.locator('.kpi-cards article')).toHaveCount(8);
       await expect(page.getByTestId('sales-revenue-card')).toBeVisible();
       await expect(page.getByTestId('expenses-kpi-value')).toBeVisible();
-      await expect(page.locator('.dashboard-chart-card')).toHaveCount(2);
-      await expect(page.locator('.dashboard-chart-card h2')).toHaveCount(2);
-      await expect(page.locator('.dashboard-chart-card canvas')).toHaveCount(2);
+      await expect(page.locator('.dashboard-charts ib-card')).toHaveCount(2);
+      await expect(page.locator('.dashboard-charts ib-card h2')).toHaveCount(2);
+      await expect(page.locator('.dashboard-charts ib-card canvas')).toHaveCount(2);
       await expect(page.locator('.latest-sales-list__item')).toHaveCount(3);
       await expect(page.locator('.alerts-list__item')).toHaveCount(3);
-      await expect(page.locator('.alerts-list__badge')).toHaveCount(3);
-      await expect(page.locator('.dashboard-quick-actions__button')).toHaveCount(5);
+      await expect(page.locator('.alerts-list__item ib-tag')).toHaveCount(3);
+      await expect(page.locator('.dashboard-quick-actions__btn')).toHaveCount(5);
       await assertChartCanvasesRendered(page);
       assertNoUnexpectedBrowserFailures(
         filterDeclaredDashboardFailures(collector.failures, scenario),
@@ -398,7 +400,7 @@ interface ChartCanvasProbe {
 }
 
 async function probeChartCanvases(page: Page): Promise<ChartCanvasProbe[]> {
-  return page.locator('.dashboard-chart-card canvas').evaluateAll(
+  return page.locator('.dashboard-charts ib-card canvas').evaluateAll(
     (elements, bandRatio) =>
       elements.map((element) => {
         const canvas = element as HTMLCanvasElement;
