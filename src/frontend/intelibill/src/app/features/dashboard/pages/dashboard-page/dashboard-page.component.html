@@ -96,6 +96,7 @@
       <button
         type="button"
         ibButton
+        size="sm"
         [variant]="action.primary ? 'primary' : 'secondary'"
         class="dashboard-quick-actions__btn"
         [attr.data-testid]="action.testId"
@@ -125,60 +126,64 @@
 
     @if (dashboard(); as activeDashboard) {
       <app-dashboard-kpi-cards [dashboard]="activeDashboard" />
-      <app-dashboard-chart [dashboard]="activeDashboard" />
 
-      <div class="dashboard-panels">
-        <ib-card
-          [eyebrow]="'dashboard.latestSales.eyebrow' | transloco"
-          [title]="'dashboard.latestSales.title' | transloco"
-        >
-          <button
-            ibCardActions
-            type="button"
-            ibButton
-            variant="ghost"
-            size="sm"
-            [attr.aria-label]="'dashboard.latestSales.viewSalesAria' | transloco"
-            (click)="openQuickAction('/sales')"
+      <div class="dashboard-bento">
+        <div class="dashboard-bento__main">
+          <app-dashboard-chart [dashboard]="activeDashboard" />
+
+          <ib-card
+            [compact]="true"
+            [title]="'dashboard.latestSales.title' | transloco"
           >
-            <span>{{ 'dashboard.latestSales.viewSales' | transloco }}</span>
-            <svg lucideArrowRight [size]="15" aria-hidden="true" />
-          </button>
+            <button
+              ibCardActions
+              type="button"
+              ibButton
+              variant="ghost"
+              size="sm"
+              [attr.aria-label]="'dashboard.latestSales.viewSalesAria' | transloco"
+              (click)="openQuickAction('/sales')"
+            >
+              <span>{{ 'dashboard.latestSales.viewSales' | transloco }}</span>
+              <svg lucideArrowRight [size]="15" aria-hidden="true" />
+            </button>
 
-          @if (activeDashboard.latestSales.length === 0) {
-            <ib-empty-state
-              [title]="'dashboard.latestSales.emptyTitle' | transloco"
-              [description]="'dashboard.latestSales.emptyDescription' | transloco"
-            />
-          } @else {
-            <ul class="latest-sales-list">
-              @for (sale of activeDashboard.latestSales; track sale.saleId) {
-                <li class="latest-sales-list__item">
-                  <div class="latest-sales-list__primary">
-                    <span class="latest-sales-list__invoice">{{ sale.invoiceNumber }}</span>
-                    @if (sale.status === 'Cancelled') {
-                      <ib-tag tone="danger">
-                        {{ 'sales.cancellation.cancelled' | transloco }} ·
-                        {{ sale.cancellationReference }} ·
-                        {{ sale.cancelledAt | date: 'dd MMM yyyy' }}
-                      </ib-tag>
-                    }
-                    <span class="latest-sales-list__customer">{{ sale.customerDisplayName }}</span>
-                  </div>
-                  <div class="latest-sales-list__meta">
-                    <strong class="ib-num">
-                      {{ sale.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
-                    </strong>
-                    <span>{{ sale.soldAt | date: 'dd MMM, h:mm a' }}</span>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </ib-card>
+            @if (activeDashboard.latestSales.length === 0) {
+              <ib-empty-state
+                [title]="'dashboard.latestSales.emptyTitle' | transloco"
+                [description]="'dashboard.latestSales.emptyDescription' | transloco"
+              />
+            } @else {
+              <ul class="latest-sales-list">
+                @for (sale of activeDashboard.latestSales; track sale.saleId) {
+                  <li class="latest-sales-list__item">
+                    <div class="latest-sales-list__primary">
+                      <span class="latest-sales-list__invoice">{{ sale.invoiceNumber }}</span>
+                      @if (sale.status === 'Cancelled') {
+                        <ib-tag tone="danger">
+                          {{ 'sales.cancellation.cancelled' | transloco }} ·
+                          {{ sale.cancellationReference }} ·
+                          {{ sale.cancelledAt | date: 'dd MMM yyyy' }}
+                        </ib-tag>
+                      }
+                      <span class="latest-sales-list__customer">{{ sale.customerDisplayName }}</span>
+                    </div>
+                    <div class="latest-sales-list__meta">
+                      <strong class="ib-num">
+                        {{ sale.totalAmount | currency: 'INR' : 'symbol' : '1.0-0' }}
+                      </strong>
+                      <span>{{ sale.soldAt | date: 'dd MMM, h:mm a' }}</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </ib-card>
+        </div>
 
         <ib-card
-          [eyebrow]="'dashboard.alerts.eyebrow' | transloco"
+          class="dashboard-bento__alerts"
+          [compact]="true"
           [title]="'dashboard.alerts.needsAttention' | transloco"
         >
           @if (displayAlerts().length === 0) {

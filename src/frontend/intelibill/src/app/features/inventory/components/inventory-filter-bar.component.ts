@@ -7,7 +7,6 @@ import {
   Output,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbKbdComponent } from '@intelibill/ui';
 import { LucideSearch, LucideX } from '@lucide/angular';
@@ -22,7 +21,7 @@ interface StatusOption {
 @Component({
   selector: 'app-inventory-filter-bar',
   standalone: true,
-  imports: [FormsModule, IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
+  imports: [IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
   templateUrl: './inventory-filter-bar.component.html',
   styleUrl: './inventory-filter-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

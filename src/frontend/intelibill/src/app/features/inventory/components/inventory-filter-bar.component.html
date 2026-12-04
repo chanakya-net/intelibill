@@ -1,6 +1,6 @@
 <div class="inventory-filter-bar">
   <div class="inventory-search">
-    <svg lucideSearch [size]="16" class="inventory-search__icon" aria-hidden="true" />
+    <svg lucideSearch [size]="15" class="inventory-search__icon" aria-hidden="true" />
     <input
       #searchInput
       type="text"
@@ -16,25 +16,29 @@
         [attr.aria-label]="'common.clear' | transloco"
         (click)="clearSearch()"
       >
-        <svg lucideX [size]="15" aria-hidden="true" />
+        <svg lucideX [size]="14" aria-hidden="true" />
       </button>
     } @else {
       <ib-kbd keys="/" class="inventory-search__kbd" />
     }
   </div>
 
-  <label for="inventory-status-filter" class="sr-only">{{ 'common.status' | transloco }}</label>
   <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <select
+  <div
     id="inventory-status-filter"
-    class="ib-select inventory-status-select"
-    [ngModel]="statusFilter"
-    (ngModelChange)="onStatusChange($event)"
-    [ngModelOptions]="{ standalone: true }"
+    class="ib-seg-filter"
+    role="group"
     [attr.aria-label]="'common.status' | transloco"
   >
     @for (option of statusOptions; track option.value) {
-      <option [value]="option.value">{{ option.label | transloco }}</option>
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter === option.value"
+        (click)="onStatusChange(option.value)"
+      >
+        {{ option.label | transloco }}
+      </button>
     }
-  </select>
+  </div>
 </div>

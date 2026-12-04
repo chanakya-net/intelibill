@@ -91,8 +91,13 @@ export class ProfitLossPageComponent {
   readonly isExporting = signal(false);
   readonly serverError = this.salesFacade.errorMessage;
   readonly exportError = signal('');
+  readonly showEconomicsNotes = signal(false);
   readonly loadingRows = [1, 2, 3, 4, 5];
   private readonly lastAppliedFilterKey = signal('');
+
+  toggleEconomicsNotes(): void {
+    this.showEconomicsNotes.update((open) => !open);
+  }
 
   readonly typeFilterOptions = [
     { label: 'sales.profitLoss.filters.type.all', value: 'all' as const },

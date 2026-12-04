@@ -77,12 +77,13 @@ Cascade contract (documented in `ui-kit-layer-order.css`): `theme, base, primeng
 
 ## Resolution
 
-The table style family supplies a bounded `ib-table-viewport` for embedded tables and card lists.
-The `--fill` modifier uses available height provided by a flex layout. It reserves more room for visible
-rows at desktop sizes. A report with tall headers can provide `--ib-table-min-block-size` for its viewport.
-Use `ib-table-viewport-header`
-on custom column headers and leave pagination outside the viewport. `IbDataTable` opts into the bounded
-layout when given a translated `scrollLabel` and projects its footer as a sibling of the scroll area.
+The table style family supplies a bounded `ib-table-viewport` for embedded tables and card lists, plus the
+compact Command Strip header and unified segmented KPI ticker (`ib-kpi-ticker` and `.ib-table-page` KPI grids)
+with regular-density table rows. The `--fill` modifier uses available height provided by a flex layout. It
+reserves more room for visible rows at desktop sizes. A report with tall headers can provide
+`--ib-table-min-block-size` for its viewport. Use `ib-table-viewport-header` on custom column headers and leave
+pagination outside the viewport. `IbDataTable` opts into the bounded layout when given a translated
+`scrollLabel` and projects its footer as a sibling of the scroll area.
 
 | Kind | Mechanism |
 |---|---|

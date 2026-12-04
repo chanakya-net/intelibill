@@ -27,23 +27,24 @@
     }
   </div>
 
-  <label for="discounts-status-filter" class="sr-only">
-    {{ 'discounts.filters.status.label' | transloco }}
-  </label>
-  <select
+  <div
     id="discounts-status-filter"
-    class="ib-select w-full"
-    [value]="statusFilter"
+    class="ib-seg-filter"
+    role="group"
     [attr.aria-label]="'discounts.filters.status.label' | transloco"
     data-testid="discounts-status-filter"
-    (change)="onStatusSelect($event)"
   >
     @for (option of statusOptions(); track option.value) {
-      <option [value]="option.value" [selected]="option.value === statusFilter">
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter === option.value"
+        (click)="statusFilterChange.emit(option.value)"
+      >
         {{ option.label }}
-      </option>
+      </button>
     }
-  </select>
+  </div>
 
   <label for="discounts-type-filter" class="sr-only">
     {{ 'discounts.filters.type.label' | transloco }}

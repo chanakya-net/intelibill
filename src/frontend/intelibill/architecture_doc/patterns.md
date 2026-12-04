@@ -67,8 +67,13 @@ the view keeps showing what it has until the new answer arrives.
 - Keep filters, pagination and actions outside the record viewport. Keep the table header inside it so the
   header sticks and tracks the columns on horizontal scroll. Give the viewport a translated name and
   keyboard focus. Use an overlay for row menus that must extend past a clipped scroll boundary.
-- Use the merchant shell's padding for table-led routes. Let secondary filters share a row where space permits,
-  and use the pagination footer for totals that belong with the result count.
+- Use the merchant shell's padding for table-led routes. Table-led routes use the compact Command Strip header
+  and single-row segmented KPI ticker provided by `ib-table-page` (and `ib-kpi-ticker` on Dashboard); avoid
+  repeating page titles, eyebrows, or KPI chips inside the table panel header. Collapse secondary multi-field
+  filters behind a toggle row where needed, keep filters on a single row where space permits, and use the
+  pagination footer for totals that belong with the result count.
+- The shop subscription cue renders as a compact inline status pill in the shell topbar so it does not consume
+  vertical viewport height above page content.
 - In details, editors and forms with multiple record collections, use a bounded `ib-table-viewport` per
   collection. Table-led dialogs can place their actions in the shared dialog footer. Let shorter windows
   scroll the surrounding content as needed to reach every control.

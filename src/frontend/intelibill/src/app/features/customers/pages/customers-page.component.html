@@ -13,14 +13,6 @@
             | transloco: { visible: filteredRowCount(), total: totalCustomers() }
         }}
       </ib-tag>
-      <ib-tag tone="neutral" class="ib-num">
-        {{ 'customers.summary.totalCreditIssued' | transloco }}:
-        {{ totalCreditIssued() | localeMoney }}
-      </ib-tag>
-      <ib-tag tone="info" class="ib-num">
-        {{ 'customers.summary.accountsWithCredit' | transloco }}:
-        {{ accountsWithCredit() }}
-      </ib-tag>
     </div>
 
     <div ibHeaderActions class="flex flex-wrap items-center gap-2">
@@ -94,32 +86,7 @@
     </ib-card>
   }
 
-  <ib-card
-    class="ib-table-fill"
-    [eyebrow]="'customers.customerDirectory' | transloco"
-    [title]="'customers.title' | transloco"
-    [subtitle]="'customers.subtitle' | transloco"
-    [attr.aria-busy]="isLoading()"
-  >
-    <div
-      ibCardActions
-      class="flex flex-wrap gap-1.5"
-      [attr.aria-label]="'customers.directoryMetrics' | transloco"
-    >
-      <ib-tag tone="neutral" class="ib-num">
-        {{ 'customers.summary.totalCreditIssued' | transloco }}:
-        {{ totalCreditIssued() | localeMoney }}
-      </ib-tag>
-      <ib-tag tone="info" class="ib-num">
-        {{ 'customers.summary.accountsWithCredit' | transloco }}:
-        {{ accountsWithCredit() | number: '1.0-0' }}
-      </ib-tag>
-      <ib-tag tone="primary" class="ib-num">
-        {{ 'customers.summary.filteredRows' | transloco }}:
-        {{ filteredRowCount() | number: '1.0-0' }}
-      </ib-tag>
-    </div>
-
+  <ib-card class="ib-table-fill" [attr.aria-busy]="isLoading()">
     <app-customers-filter-bar
       [searchValue]="searchValue()"
       [statusFilter]="statusFilter()"

@@ -25,17 +25,22 @@
     }
   </div>
 
-  <label for="users-role-filter" class="sr-only">{{ 'users.role' | transloco }}</label>
   <span class="sr-only" data-role-filter-value>{{ roleFilter }}</span>
-  <select
+  <div
     id="users-role-filter"
-    class="ib-select"
-    [ngModel]="roleFilter"
-    (ngModelChange)="onRoleChange($event)"
-    [ngModelOptions]="{ standalone: true }"
+    class="ib-seg-filter"
+    role="group"
+    [attr.aria-label]="'users.role' | transloco"
   >
     @for (option of roleOptions; track option.value) {
-      <option [value]="option.value">{{ option.label | transloco }}</option>
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="roleFilter === option.value"
+        (click)="onRoleChange(option.value)"
+      >
+        {{ option.label | transloco }}
+      </button>
     }
-  </select>
+  </div>
 </div>

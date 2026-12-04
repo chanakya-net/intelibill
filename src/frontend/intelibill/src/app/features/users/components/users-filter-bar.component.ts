@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output, viewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideSearch, LucideX } from '@lucide/angular';
@@ -14,7 +13,7 @@ interface RoleOption {
 @Component({
   selector: 'app-users-filter-bar',
   standalone: true,
-  imports: [FormsModule, IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
+  imports: [IbKbdComponent, LucideSearch, LucideX, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-filter-bar.component.html',
   styleUrl: './users-filter-bar.component.scss',

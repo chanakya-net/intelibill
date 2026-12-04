@@ -25,7 +25,7 @@
     </div>
   </ib-page-header>
 
-  <div class="kpi-row">
+  <div class="kpi-row ib-kpi-grid">
     <div class="ib-kpi kpi-card">
       <p class="ib-kpi__label kpi-label">{{ 'sales.history.kpi.periodSales' | transloco }}</p>
       <p class="ib-kpi__value kpi-value ib-num">
@@ -161,74 +161,28 @@
   }
 
   <section class="ledger-panel ib-table-fill">
-    <div class="ledger-workflow">
-      <div class="controls-row">
-        <h2 class="ledger-title">{{ 'sales.history.ledger.title' | transloco }}</h2>
-
-        <div class="control-group">
-          <label class="control-label" for="sales-from-date">
-            {{ 'sales.history.controls.from' | transloco }}
-          </label>
-          <input
-            id="sales-from-date"
-            type="date"
-            class="ib-input"
-            [ngModel]="fromDateValue()"
-            (ngModelChange)="onFromDateChange($event)"
-            [disabled]="isLoading()"
-          />
-        </div>
-
-        <div class="control-group">
-          <label class="control-label" for="sales-to-date">
-            {{ 'sales.history.controls.to' | transloco }}
-          </label>
-          <input
-            id="sales-to-date"
-            type="date"
-            class="ib-input"
-            [ngModel]="toDateValue()"
-            (ngModelChange)="onToDateChange($event)"
-            [disabled]="isLoading()"
-          />
-        </div>
-
-        <div class="control-group">
-          <label class="control-label" for="sales-report-level">
-            {{ 'sales.history.controls.reportLevel' | transloco }}
-          </label>
-          <select
-            id="sales-report-level"
-            class="ib-select report-select"
-            [ngModel]="reportLevel()"
-            (ngModelChange)="reportLevel.set($event)"
-            [disabled]="isLoading()"
-          >
-            @for (option of reportLevelOptions; track option.value) {
-              <option [ngValue]="option.value">{{ option.label | transloco }}</option>
-            }
-          </select>
-        </div>
-
-        <app-sales-export-toolbar
-          class="inline-export"
-          [startDate]="fromDate()"
-          [endDate]="toDate()"
-          [level]="reportLevel()"
-        />
-      </div>
-    </div>
-
     <div class="filters-row">
+      <div class="search-field">
+        <svg lucideSearch [size]="15" class="search-field__icon" aria-hidden="true" />
+        <input
+          class="ib-input search-field__input"
+          type="text"
+          [ngModel]="searchValue()"
+          (ngModelChange)="searchValue.set($event)"
+          [placeholder]="'sales.history.controls.searchPlaceholder' | transloco"
+        />
+        <ib-kbd keys="/" class="search-field__kbd" />
+      </div>
+
       <div
-        class="ib-segmented status-filter"
+        class="ib-seg-filter status-filter"
         role="group"
         [attr.aria-label]="'sales.history.controls.status' | transloco"
       >
         @for (option of statusFilterOptions; track option.value) {
           <button
             type="button"
-            class="ib-segmented__item"
+            class="ib-seg-filter__item"
             [attr.aria-pressed]="statusFilter() === option.value"
             [disabled]="isLoading()"
             (click)="statusFilter.set(option.value)"
@@ -238,31 +192,59 @@
         }
       </div>
 
-      <div class="search-actions">
-        <button
-          type="button"
-          ibButton
-          variant="outline"
-          size="sm"
-          class="clear-filters-btn"
+      <div class="sales-date-range">
+        <input
+          id="sales-from-date"
+          type="date"
+          class="ib-input sales-date-input"
+          [attr.aria-label]="'sales.history.controls.from' | transloco"
+          [ngModel]="fromDateValue()"
+          (ngModelChange)="onFromDateChange($event)"
           [disabled]="isLoading()"
-          (click)="clearFilters()"
-        >
-          {{ 'sales.history.controls.clearFilters' | transloco }}
-        </button>
-
-        <div class="search-field">
-          <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
-          <input
-            class="ib-input search-field__input"
-            type="text"
-            [ngModel]="searchValue()"
-            (ngModelChange)="searchValue.set($event)"
-            [placeholder]="'sales.history.controls.searchPlaceholder' | transloco"
-          />
-          <ib-kbd keys="/" class="search-field__kbd" />
-        </div>
+        />
+        <span class="sales-date-sep" aria-hidden="true">–</span>
+        <input
+          id="sales-to-date"
+          type="date"
+          class="ib-input sales-date-input"
+          [attr.aria-label]="'sales.history.controls.to' | transloco"
+          [ngModel]="toDateValue()"
+          (ngModelChange)="onToDateChange($event)"
+          [disabled]="isLoading()"
+        />
       </div>
+
+      <select
+        id="sales-report-level"
+        class="ib-select report-select"
+        [attr.aria-label]="'sales.history.controls.reportLevel' | transloco"
+        [ngModel]="reportLevel()"
+        (ngModelChange)="reportLevel.set($event)"
+        [disabled]="isLoading()"
+      >
+        @for (option of reportLevelOptions; track option.value) {
+          <option [ngValue]="option.value">{{ option.label | transloco }}</option>
+        }
+      </select>
+
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="sm"
+        class="clear-filters-btn"
+        [disabled]="isLoading()"
+        (click)="clearFilters()"
+      >
+        {{ 'sales.history.controls.clearFilters' | transloco }}
+      </button>
+
+      <app-sales-export-toolbar
+        class="inline-export"
+        [startDate]="fromDate()"
+        [endDate]="toDate()"
+        [level]="reportLevel()"
+      />
     </div>
 
     <div

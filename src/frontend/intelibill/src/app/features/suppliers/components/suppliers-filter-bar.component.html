@@ -24,19 +24,22 @@
     }
   </div>
 
-  <label for="suppliers-status-filter" class="sr-only">{{ 'common.status' | transloco }}</label>
   <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-  <select
+  <div
     id="suppliers-status-filter"
-    class="ib-select suppliers-status-select"
-    [value]="statusFilter"
+    class="ib-seg-filter"
+    role="group"
     [attr.aria-label]="'common.status' | transloco"
-    (change)="onStatusSelect($event)"
   >
     @for (option of statusOptions; track option.value) {
-      <option [value]="option.value" [selected]="option.value === statusFilter">
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="statusFilter === option.value"
+        (click)="onStatusChange(option.value)"
+      >
         {{ option.label | transloco }}
-      </option>
+      </button>
     }
-  </select>
+  </div>
 </div>

@@ -21,11 +21,11 @@
 }
 
 .ib-kpi--positive .summary-card__value {
-  color: var(--ib-success);
+  color: var(--ib-success-fg);
 }
 
 .ib-kpi--negative .summary-card__value {
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
 }
 
 .summary-loading {

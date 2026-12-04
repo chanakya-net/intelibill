@@ -15,43 +15,43 @@
   </div>
 
   <div class="batches-filter-controls">
-    <div class="filter-item">
-      <label for="batch-status" class="ib-label">{{ 'inventory.status' | transloco }}</label>
-      <select
-        id="batch-status"
-        name="batchFilterStatus"
-        class="ib-select"
-        [ngModel]="filters.status"
-        [ngModelOptions]="{ standalone: true }"
-        (ngModelChange)="onStatusChange($event)"
-      >
-        @for (option of statusOptions; track option.value) {
-          <option [value]="option.value">{{ option.label }}</option>
-        }
-      </select>
+    <div
+      id="batch-status"
+      class="ib-seg-filter"
+      role="group"
+      [attr.aria-label]="'inventory.status' | transloco"
+    >
+      @for (option of statusOptions; track option.value) {
+        <button
+          type="button"
+          class="ib-seg-filter__item"
+          [attr.aria-pressed]="filters.status === option.value"
+          (click)="onStatusChange(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
     </div>
 
-    <div class="filter-item">
-      <label for="batch-from-date" class="ib-label">{{ 'inventory.fromDate' | transloco }}</label>
+    <div class="batches-date-range">
       <input
         id="batch-from-date"
         name="batchFilterFromDate"
         type="date"
-        class="ib-input"
+        class="ib-input batches-date-input"
+        [attr.aria-label]="'inventory.fromDate' | transloco"
         [ngModel]="filters.fromDate"
         [ngModelOptions]="{ standalone: true }"
         [max]="filters.toDate || null"
         (ngModelChange)="onFromDateIsoChange($event)"
       />
-    </div>
-
-    <div class="filter-item">
-      <label for="batch-to-date" class="ib-label">{{ 'inventory.toDate' | transloco }}</label>
+      <span class="batches-date-sep" aria-hidden="true">–</span>
       <input
         id="batch-to-date"
         name="batchFilterToDate"
         type="date"
-        class="ib-input"
+        class="ib-input batches-date-input"
+        [attr.aria-label]="'inventory.toDate' | transloco"
         [ngModel]="filters.toDate"
         [ngModelOptions]="{ standalone: true }"
         [min]="filters.fromDate || null"
@@ -62,12 +62,12 @@
     <button
       type="button"
       ibButton
-      variant="outline"
+      variant="ghost"
       size="sm"
       class="filter-clear-btn"
       (click)="onClearFilters()"
     >
-      <svg lucideFunnelX [size]="15" aria-hidden="true" />
+      <svg lucideFunnelX [size]="14" aria-hidden="true" />
       <span>{{ 'common.clear' | transloco }}</span>
     </button>
   </div>

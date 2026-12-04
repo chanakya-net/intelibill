@@ -81,6 +81,13 @@
           <ib-kbd [keys]="cmdkKeys" class="shell-cmdk-trigger__kbd" />
         </button>
 
+        @if (session() && activeShopId() && !isScopeTransitioning() && !hideShopData()) {
+          <app-shop-subscription-ribbon
+            class="shell-header-subscription"
+            [hiddenOnCurrentRoute]="isBillingRoute()"
+          ></app-shop-subscription-ribbon>
+        }
+
         <div class="shell-header-controls">
           @if (!isShopDataRestricted() && canManageOfflineSales() && activeShopId()) {
             <button
@@ -246,7 +253,6 @@
     }
 
     @if (session() && activeShopId() && !isScopeTransitioning() && !hideShopData()) {
-      <app-shop-subscription-ribbon [hiddenOnCurrentRoute]="isBillingRoute()"></app-shop-subscription-ribbon>
       <app-license-notice mode="shop"></app-license-notice>
     }
 

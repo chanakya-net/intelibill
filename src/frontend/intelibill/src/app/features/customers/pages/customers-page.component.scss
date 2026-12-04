@@ -2,19 +2,6 @@
   display: block;
 }
 
-.customers-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.customers-page__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.55rem;
-}
-
 .customers-page__skeletons {
   display: grid;
   gap: 0.75rem;

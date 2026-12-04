@@ -2,30 +2,26 @@
   display: block;
 }
 
-.inventory-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  min-width: 0;
-}
-
-.inventory-header__actions,
-.catalog-header__actions {
+.inventory-header__actions {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
 
-.catalog-pagination-pill {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ib-muted-on-surface-2, var(--ib-muted));
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--ib-border);
   background: var(--ib-surface-2);
-  border: 1px solid var(--ib-border);
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--ib-radius-pill);
-  white-space: nowrap;
+}
+
+.catalog-toolbar__filters {
+  flex: 1 1 20rem;
+  min-width: 0;
 }
 
 .loading-skeleton-stack {

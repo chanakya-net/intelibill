@@ -171,13 +171,6 @@
               }
               <td>
                 <div class="product-cell">
-                  <span
-                    class="product-avatar"
-                    [style.background-color]="productAvatarColor(item.name)"
-                    aria-hidden="true"
-                  >
-                    {{ productInitials(item.name) }}
-                  </span>
                   <div class="product-cell__copy">
                     <span class="product-cell__name">{{ item.name }}</span>
                     @if (item.hsnCode || item.description) {
@@ -220,14 +213,12 @@
               </td>
               <td>
                 <div class="status-group">
-                  <ib-tag [tone]="item.isActive ? 'success' : 'danger'" [dot]="true">
-                    {{
-                      item.isActive
-                        ? ('inventory.active' | transloco)
-                        : ('inventory.inactive' | transloco)
-                    }}
-                  </ib-tag>
-                  <ib-tag [tone]="stockStatusTone(item.stockStatus)">
+                  @if (!item.isActive) {
+                    <ib-tag tone="danger" [dot]="true">
+                      {{ 'inventory.inactive' | transloco }}
+                    </ib-tag>
+                  }
+                  <ib-tag [tone]="stockStatusTone(item.stockStatus)" [dot]="item.isActive">
                     {{ stockStatusLabelKey(item.stockStatus) | transloco }}
                   </ib-tag>
                 </div>

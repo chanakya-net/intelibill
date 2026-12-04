@@ -4,6 +4,9 @@
     [title]="'sales.creditNotes.title' | transloco"
     [subtitle]="'sales.creditNotes.subtitle' | transloco"
   >
+    <div ibHeaderMeta class="count-pill ib-num">
+      {{ 'sales.creditNotes.list.count' | transloco: { total: totalCount() } }}
+    </div>
     <div ibHeaderActions>
       <button
         type="button"
@@ -21,14 +24,69 @@
   </ib-page-header>
 
   <section class="ib-panel command-panel">
-    <div class="command-group">
-      <label class="control-label">{{ 'sales.creditNotes.verify.label' | transloco }}</label>
+    <div class="command-toolbar">
+      <div class="search-field command-search">
+        <svg lucideSearch [size]="15" class="search-field__icon" aria-hidden="true" />
+        <input
+          class="ib-input search-field__input credit-note-search-input"
+          type="text"
+          [attr.aria-label]="'sales.creditNotes.controls.search' | transloco"
+          [ngModel]="searchValue()"
+          (ngModelChange)="onSearchChange($event)"
+          [placeholder]="'sales.creditNotes.controls.searchPlaceholder' | transloco"
+        />
+        <ib-kbd keys="/" class="search-field__kbd" />
+      </div>
+
+      <div
+        id="credit-notes-status"
+        class="ib-seg-filter credit-note-status-filter"
+        role="group"
+        [attr.aria-label]="'sales.creditNotes.controls.status' | transloco"
+      >
+        @for (option of statusOptions; track option.value) {
+          <button
+            type="button"
+            class="ib-seg-filter__item"
+            [attr.aria-pressed]="statusFilter() === option.value"
+            (click)="onStatusChange(option.value)"
+          >
+            {{ option.label | transloco }}
+          </button>
+        }
+      </div>
+
+      <select
+        id="credit-notes-page-size"
+        class="ib-select page-size-select"
+        [attr.aria-label]="'sales.creditNotes.controls.pageSize' | transloco"
+        [ngModel]="pageSize()"
+        (ngModelChange)="onPageSizeChange($event)"
+      >
+        @for (option of pageSizeOptions; track option.value) {
+          <option [ngValue]="option.value">{{ option.label }}</option>
+        }
+      </select>
+
+      <button
+        type="button"
+        ibButton
+        variant="ghost"
+        size="sm"
+        class="clear-btn"
+        (click)="clearFilters()"
+      >
+        <svg lucideUndo2 [size]="14" aria-hidden="true" />
+        <span>{{ 'sales.creditNotes.controls.clear' | transloco }}</span>
+      </button>
+
       <div class="verify-row">
-        <div class="search-field">
-          <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
+        <div class="search-field verify-field">
+          <svg lucideSearch [size]="15" class="search-field__icon" aria-hidden="true" />
           <input
             class="ib-input search-field__input"
             type="text"
+            [attr.aria-label]="'sales.creditNotes.verify.label' | transloco"
             [ngModel]="verifyCode()"
             (ngModelChange)="verifyCode.set($event)"
             (keydown.enter)="onVerifyCode()"
@@ -39,82 +97,24 @@
           type="button"
           ibButton
           variant="primary"
+          size="sm"
           (click)="onVerifyCode()"
           [disabled]="loadingDetail() || !verifyCode().trim()"
         >
-          <svg lucideCheck [size]="15" aria-hidden="true" />
+          <svg lucideCheck [size]="14" aria-hidden="true" />
           <span>{{ 'sales.creditNotes.verify.action' | transloco }}</span>
         </button>
       </div>
-      @if (detailErrorMessage()) {
-        <div class="ib-error-banner error-state error" role="alert">
-          <span class="error-state__copy">
-            <svg lucideAlertCircle [size]="16" aria-hidden="true" />
-            <span>{{ detailErrorMessage() | transloco }}</span>
-          </span>
-        </div>
-      }
     </div>
 
-    <div class="command-group">
-      <label class="control-label">{{ 'sales.creditNotes.controls.search' | transloco }}</label>
-      <div class="search-field">
-        <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
-        <input
-          class="ib-input search-field__input credit-note-search-input"
-          type="text"
-          [ngModel]="searchValue()"
-          (ngModelChange)="onSearchChange($event)"
-          [placeholder]="'sales.creditNotes.controls.searchPlaceholder' | transloco"
-        />
-        <ib-kbd keys="/" class="search-field__kbd" />
+    @if (detailErrorMessage()) {
+      <div class="ib-error-banner error-state error" role="alert">
+        <span class="error-state__copy">
+          <svg lucideAlertCircle [size]="16" aria-hidden="true" />
+          <span>{{ detailErrorMessage() | transloco }}</span>
+        </span>
       </div>
-    </div>
-
-    <div class="filters-row">
-      <div class="command-group">
-        <label class="control-label" for="credit-notes-status">
-          {{ 'sales.creditNotes.controls.status' | transloco }}
-        </label>
-        <select
-          id="credit-notes-status"
-          class="ib-select credit-note-status-filter"
-          [ngModel]="statusFilter()"
-          (ngModelChange)="onStatusChange($event)"
-        >
-          @for (option of statusOptions; track option.value) {
-            <option [ngValue]="option.value">{{ option.label | transloco }}</option>
-          }
-        </select>
-      </div>
-
-      <div class="command-group">
-        <label class="control-label" for="credit-notes-page-size">
-          {{ 'sales.creditNotes.controls.pageSize' | transloco }}
-        </label>
-        <select
-          id="credit-notes-page-size"
-          class="ib-select"
-          [ngModel]="pageSize()"
-          (ngModelChange)="onPageSizeChange($event)"
-        >
-          @for (option of pageSizeOptions; track option.value) {
-            <option [ngValue]="option.value">{{ option.label }}</option>
-          }
-        </select>
-      </div>
-
-      <button
-        type="button"
-        ibButton
-        variant="outline"
-        class="clear-btn"
-        (click)="clearFilters()"
-      >
-        <svg lucideUndo2 [size]="15" aria-hidden="true" />
-        <span>{{ 'sales.creditNotes.controls.clear' | transloco }}</span>
-      </button>
-    </div>
+    }
   </section>
 
   @if (showStandaloneDetail()) {
@@ -129,16 +129,6 @@
   }
 
   <section class="ib-panel ledger-panel credit-notes-list ib-table-fill" [attr.aria-busy]="loadingNotes()">
-    <header class="ledger-header">
-      <div>
-        <h2 class="ib-panel__title">{{ 'sales.creditNotes.list.title' | transloco }}</h2>
-        <p class="ib-panel__subtitle">{{ 'sales.creditNotes.list.subtitle' | transloco }}</p>
-      </div>
-      <div class="count-pill ib-num">
-        {{ 'sales.creditNotes.list.count' | transloco: { total: totalCount() } }}
-      </div>
-    </header>
-
     @if (loadingNotes()) {
       <app-page-skeleton variant="table" [rows]="5" [label]="'sales.creditNotes.loading' | transloco" />
     } @else if (listErrorMessage()) {

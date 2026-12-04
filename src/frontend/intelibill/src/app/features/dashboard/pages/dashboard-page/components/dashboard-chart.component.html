@@ -1,20 +1,31 @@
 <section class="dashboard-charts" [attr.aria-label]="'dashboard.charts.ariaLabel' | transloco">
   <ib-card
-    [eyebrow]="'dashboard.charts.trend' | transloco"
-    [title]="'dashboard.charts.salesTrend' | transloco"
-    [subtitle]="'dashboard.charts.salesTrendSubtitle' | transloco"
+    [compact]="true"
+    [title]="(chartMode() === 'compare' ? 'dashboard.charts.revenueVsExpenses' : 'dashboard.charts.salesTrend') | transloco"
   >
-    <div class="dashboard-chart__canvas">
+    <div ibCardActions class="ib-seg-filter" role="group" [attr.aria-label]="'dashboard.charts.ariaLabel' | transloco">
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="chartMode() === 'compare'"
+        (click)="setChartMode('compare')"
+      >
+        {{ 'dashboard.charts.revenueVsExpenses' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="ib-seg-filter__item"
+        [attr.aria-pressed]="chartMode() === 'sales'"
+        (click)="setChartMode('sales')"
+      >
+        {{ 'dashboard.charts.salesTrend' | transloco }}
+      </button>
+    </div>
+
+    <div class="dashboard-chart__canvas" [class.dashboard-chart__canvas--hidden]="chartMode() !== 'sales'">
       <canvas #salesTrendCanvas class="dashboard-chart__el"></canvas>
     </div>
-  </ib-card>
-
-  <ib-card
-    [eyebrow]="'dashboard.charts.comparison' | transloco"
-    [title]="'dashboard.charts.revenueVsExpenses' | transloco"
-    [subtitle]="'dashboard.charts.revenueVsExpensesSubtitle' | transloco"
-  >
-    <div class="dashboard-chart__canvas">
+    <div class="dashboard-chart__canvas" [class.dashboard-chart__canvas--hidden]="chartMode() !== 'compare'">
       <canvas #revenueVsExpensesCanvas class="dashboard-chart__el"></canvas>
     </div>
   </ib-card>

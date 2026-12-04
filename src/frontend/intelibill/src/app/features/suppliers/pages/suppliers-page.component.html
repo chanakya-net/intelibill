@@ -8,13 +8,6 @@
       <span class="ib-meta-chip ib-meta-chip--primary ib-num">
         {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
       </span>
-      <span class="ib-meta-chip ib-num">
-        {{ activeSuppliers() | number: '1.0-0' }} {{ 'suppliers.active' | transloco | lowercase }}
-      </span>
-      <span class="ib-meta-chip ib-num">
-        {{ preferredSuppliers() | number: '1.0-0' }}
-        {{ 'suppliers.preferred' | transloco | lowercase }}
-      </span>
     </div>
 
     <ng-container ibHeaderActions>
@@ -77,18 +70,6 @@
   }
 
   <section class="directory-panel ib-panel ib-table-fill" [attr.aria-busy]="isLoading()">
-    <header class="ib-panel__header">
-      <div>
-        <p class="ib-eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
-        <h2 class="ib-panel__title">{{ 'suppliers.supplierDirectory' | transloco }}</h2>
-      </div>
-      <div class="ib-panel__metrics">
-        <span class="ib-meta-chip ib-num">
-          {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
-        </span>
-      </div>
-    </header>
-
     <div class="directory-panel__surface ib-table-fill">
       <app-suppliers-table
         class="ib-table-fill"

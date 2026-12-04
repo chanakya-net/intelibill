@@ -29,6 +29,7 @@ import {
   LucidePlus,
   LucideRefreshCw,
   LucideSearch,
+  LucideSlidersHorizontal,
 } from '@lucide/angular';
 import { finalize } from 'rxjs';
 
@@ -79,6 +80,7 @@ interface SelectOption<T extends string | boolean> {
     LucidePlus,
     LucideRefreshCw,
     LucideSearch,
+    LucideSlidersHorizontal,
     LucideFunnelX,
     LucideBan,
     AdjustmentRowFormComponent,
@@ -113,6 +115,7 @@ export class InventoryAdjustmentsPageComponent {
   readonly selectedAdjustment = signal<InventoryAdjustmentHistoryItem | null>(null);
   readonly fromDateValue = signal<Date | null>(null);
   readonly toDateValue = signal<Date | null>(null);
+  readonly showMoreFilters = signal(false);
   private readonly filterDirection = signal<InventoryAdjustmentDirection | null>(null);
 
   readonly adjustmentSummaryRows = computed(() =>
@@ -228,6 +231,43 @@ export class InventoryAdjustmentsPageComponent {
     to: [''],
     includeVoided: [false],
   });
+
+  private readonly filterValues = toSignal(this.filterForm.valueChanges, {
+    initialValue: this.filterForm.getRawValue(),
+  });
+
+  readonly activeExtraFilterCount = computed(() => {
+    const values = this.filterValues();
+    let count = 0;
+    if (values.batchId) {
+      count += 1;
+    }
+    if (values.reason) {
+      count += 1;
+    }
+    if (this.fromDateValue()) {
+      count += 1;
+    }
+    if (this.toDateValue()) {
+      count += 1;
+    }
+    return count;
+  });
+
+  readonly showVoidDetailsColumn = computed(
+    () => Boolean(this.filterValues().includeVoided) || this.adjustments().some((item) => item.isVoided),
+  );
+
+  readonly selectedDirection = computed(() => this.filterValues().direction ?? null);
+
+  setDirectionFilter(direction: InventoryAdjustmentDirection | null): void {
+    this.filterForm.controls.direction.setValue(direction);
+    this.onApplyFilters();
+  }
+
+  toggleMoreFilters(): void {
+    this.showMoreFilters.update((open) => !open);
+  }
 
   readonly voidForm = this.formBuilder.nonNullable.group({
     reason: ['', InputValidators.requiredText(500)],

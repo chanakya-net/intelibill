@@ -48,39 +48,29 @@
 
   <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'inventory.title' | transloco" />
 
-  <ib-card class="ib-table-fill" [title]="'inventory.productCatalog' | transloco">
-    <div ibCardActions class="catalog-header__actions">
-      @if (canManageInventory() && selectedCatalogItems().length > 0) {
-        <button
-          type="button"
-          ibButton
-          variant="secondary"
-          size="sm"
-          (click)="onPrintSelectedLabels()"
-        >
-          <svg lucidePrinter [size]="15" aria-hidden="true" />
-          <span>{{ 'inventory.printLabels' | transloco }}</span>
-        </button>
-      }
-
-      @if (pagination().totalCount) {
-        <span class="catalog-pagination-pill">
-          {{
-            'inventory.paginationFooter'
-              | transloco
-                : { start: footerStart(), end: footerEnd(), total: pagination().totalCount }
-          }}
-        </span>
-      }
-    </div>
-
+  <ib-card class="ib-table-fill">
     @if (!loadError()) {
-      <app-inventory-filter-bar
-        [searchValue]="searchValue()"
-        [statusFilter]="statusFilter()"
-        (searchValueChange)="onSearchChange($event)"
-        (statusFilterChange)="onStatusFilterChange($event)"
-      />
+      <div class="catalog-toolbar">
+        <app-inventory-filter-bar
+          class="catalog-toolbar__filters"
+          [searchValue]="searchValue()"
+          [statusFilter]="statusFilter()"
+          (searchValueChange)="onSearchChange($event)"
+          (statusFilterChange)="onStatusFilterChange($event)"
+        />
+        @if (canManageInventory() && selectedCatalogItems().length > 0) {
+          <button
+            type="button"
+            ibButton
+            variant="secondary"
+            size="sm"
+            (click)="onPrintSelectedLabels()"
+          >
+            <svg lucidePrinter [size]="15" aria-hidden="true" />
+            <span>{{ 'inventory.printLabels' | transloco }}</span>
+          </button>
+        }
+      </div>
     }
 
     @if (isLoadingItems()) {

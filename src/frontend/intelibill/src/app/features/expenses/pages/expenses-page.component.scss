@@ -2,19 +2,6 @@
   display: block;
 }
 
-.expenses-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.expenses-page__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.55rem;
-}
-
 .expenses-page__reference {
   margin: 0.35rem 0 0;
   color: var(--ib-muted);

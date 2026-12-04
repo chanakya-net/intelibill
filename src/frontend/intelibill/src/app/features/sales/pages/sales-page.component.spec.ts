@@ -457,14 +457,17 @@ describe('SalesPageComponent', () => {
   });
 
   describe('Layout regression coverage', () => {
-    it('controls layout: ledger title sits on the same row as period controls', () => {
+    it('controls layout: search, segmented status, dates, report level, and export sit in one toolbar row', () => {
       const fixture = TestBed.createComponent(SalesPageComponent);
       fixture.detectChanges();
 
-      const controlsRow = fixture.nativeElement.querySelector('.controls-row');
-      expect(controlsRow).toBeTruthy();
-      expect(controlsRow.querySelector('.ledger-title')).toBeTruthy();
-      const style = window.getComputedStyle(controlsRow);
+      const filtersRow = fixture.nativeElement.querySelector('.filters-row');
+      expect(filtersRow).toBeTruthy();
+      expect(filtersRow.querySelector('.search-field')).toBeTruthy();
+      expect(filtersRow.querySelector('.status-filter.ib-seg-filter')).toBeTruthy();
+      expect(filtersRow.querySelector('.sales-date-range')).toBeTruthy();
+      expect(filtersRow.querySelector('#sales-report-level')).toBeTruthy();
+      const style = window.getComputedStyle(filtersRow);
       expect(style.display).toBe('flex');
     });
 
@@ -472,8 +475,8 @@ describe('SalesPageComponent', () => {
       const fixture = TestBed.createComponent(SalesPageComponent);
       fixture.detectChanges();
 
-      const controlsRow = fixture.nativeElement.querySelector('.controls-row');
-      const toolbar = controlsRow.querySelector('app-sales-export-toolbar.inline-export');
+      const filtersRow = fixture.nativeElement.querySelector('.filters-row');
+      const toolbar = filtersRow.querySelector('app-sales-export-toolbar.inline-export');
       expect(toolbar).toBeTruthy();
       const style = window.getComputedStyle(toolbar);
       expect(style.display).toBe('block');
@@ -482,19 +485,15 @@ describe('SalesPageComponent', () => {
       expect(trigger.getAttribute('aria-haspopup')).toBe('menu');
     });
 
-    it('filters layout: clear filters is grouped with the search box', () => {
+    it('filters layout: clear filters is in the unified filter bar', () => {
       const fixture = TestBed.createComponent(SalesPageComponent);
       fixture.detectChanges();
 
-      const searchActions = fixture.nativeElement.querySelector('.search-actions');
-      expect(searchActions).toBeTruthy();
-
-      const searchField = searchActions.querySelector('.search-field');
-      const button = searchActions.querySelector('.clear-filters-btn');
+      const filtersRow = fixture.nativeElement.querySelector('.filters-row');
+      const searchField = filtersRow.querySelector('.search-field');
+      const button = filtersRow.querySelector('.clear-filters-btn');
       expect(searchField).toBeTruthy();
       expect(button).toBeTruthy();
-      const style = window.getComputedStyle(button);
-      expect(style.marginLeft).not.toBe('auto');
     });
 
     it('search-field element present with appropriate width', () => {
@@ -504,21 +503,6 @@ describe('SalesPageComponent', () => {
       const searchField = fixture.nativeElement.querySelector('.search-field');
       expect(searchField).toBeTruthy();
       expect(searchField.querySelector('input[type="text"]')).toBeTruthy();
-    });
-
-    it('filters-row contains status filter and search-field without overflow', () => {
-      const fixture = TestBed.createComponent(SalesPageComponent);
-      fixture.detectChanges();
-
-      const filtersRow = fixture.nativeElement.querySelector('.filters-row');
-      expect(filtersRow).toBeTruthy();
-
-      const statusFilter = filtersRow.querySelector('.status-filter.ib-segmented');
-      const searchActions = filtersRow.querySelector('.search-actions');
-      expect(statusFilter).toBeTruthy();
-      expect(searchActions).toBeTruthy();
-      expect(searchActions.querySelector('.search-field')).toBeTruthy();
-      expect(searchActions.querySelector('.clear-filters-btn')).toBeTruthy();
     });
   });
   it('keeps the cancelled filter when refreshing history after cancellation', () => {

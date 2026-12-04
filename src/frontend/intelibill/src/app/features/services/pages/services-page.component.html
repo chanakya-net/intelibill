@@ -66,18 +66,23 @@
           <ib-kbd keys="/" class="services-search__kbd" />
         </div>
 
-        <select
+        <div
           id="services-status-filter"
-          class="ib-select services-status-select"
-          [ngModel]="statusFilter()"
-          (ngModelChange)="onStatusFilterChange($event)"
-          [ngModelOptions]="{ standalone: true }"
+          class="ib-seg-filter"
+          role="group"
           [attr.aria-label]="'services.status' | transloco"
         >
           @for (option of statusOptions(); track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
+            <button
+              type="button"
+              class="ib-seg-filter__item"
+              [attr.aria-pressed]="statusFilter() === option.value"
+              (click)="onStatusFilterChange(option.value)"
+            >
+              {{ option.label }}
+            </button>
           }
-        </select>
+        </div>
       </div>
 
       @if (isLoading()) {

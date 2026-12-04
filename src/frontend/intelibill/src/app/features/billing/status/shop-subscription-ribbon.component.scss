@@ -1,32 +1,26 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
 .sub-ribbon {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.55rem clamp(0.75rem, 2.5vw, 1.5rem);
-  border-bottom: 1px solid var(--ib-primary-border);
+  gap: 0.45rem;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.65rem;
+  border: 1px solid var(--ib-primary-border);
+  border-radius: var(--ib-radius-pill);
   background: var(--ib-primary-soft);
   color: var(--ib-primary-ink);
-  font-size: 0.84rem;
-  line-height: 1.4;
-}
-
-.sub-ribbon__body {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  min-width: 0;
-  flex: 1 1 16rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
 }
 
 .sub-ribbon__dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.45rem;
+  height: 0.45rem;
   border-radius: 9999px;
   background: var(--ib-primary);
   flex: 0 0 auto;
@@ -34,20 +28,22 @@
 
 .sub-ribbon__text {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sub-ribbon__cta {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  min-height: 2rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--ib-radius-md);
+  gap: 0.25rem;
+  min-height: 1.65rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--ib-radius-pill);
   background: var(--ib-primary);
   color: var(--ib-primary-fg);
   font-family: var(--ib-font-display);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -58,5 +54,24 @@
     background: var(--ib-primary-hover);
     color: var(--ib-primary-fg);
     text-decoration: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .sub-ribbon__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .sub-ribbon {
+    padding: 0.15rem 0.2rem 0.15rem 0.45rem;
+    gap: 0.35rem;
   }
 }

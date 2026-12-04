@@ -54,21 +54,7 @@
       </div>
     </ib-card>
   } @else {
-    <ib-card
-      class="ib-table-fill"
-      [eyebrow]="'shell.manageDiscounts' | transloco"
-      [title]="'discounts.list.title' | transloco"
-      [subtitle]="'discounts.subtitle' | transloco"
-    >
-      <div ibCardActions class="discounts-metrics" [attr.aria-label]="'discounts.directoryMetrics' | transloco">
-        @for (metric of directoryMetrics(); track metric.labelKey) {
-          <ib-tag>
-            <strong>{{ metric.value | number: '1.0-0' }}</strong>
-            <span>{{ metric.labelKey | transloco }}</span>
-          </ib-tag>
-        }
-      </div>
-
+    <ib-card class="ib-table-fill">
       <app-discounts-filter-bar
         [searchValue]="searchValue()"
         [statusFilter]="statusFilter()"

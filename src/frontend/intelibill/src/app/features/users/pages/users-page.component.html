@@ -52,21 +52,7 @@
       </div>
     </ib-card>
   } @else {
-    <ib-card
-      class="ib-table-fill"
-      [eyebrow]="'users.teamAccess' | transloco"
-      [title]="'users.shopUsers' | transloco"
-      [subtitle]="'users.subtitle' | transloco"
-    >
-      <div ibCardActions class="users-metrics" [attr.aria-label]="'users.directoryMetrics' | transloco">
-        @for (metric of directoryMetrics(); track metric.labelKey) {
-          <ib-tag>
-            <strong>{{ metric.value | number: '1.0-0' }}</strong>
-            <span>{{ metric.labelKey | transloco }}</span>
-          </ib-tag>
-        }
-      </div>
-
+    <ib-card class="ib-table-fill">
       <app-users-filter-bar
         [searchValue]="searchValue()"
         [roleFilter]="roleFilter()"

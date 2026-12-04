@@ -42,10 +42,25 @@
 
     .ib-table-page {
       block-size: 100%;
+      gap: 0.45rem;
     }
 
-    .ib-table-page .ib-page-header {
-      margin-block-end: 0;
+    .ib-table-page .ib-table thead th {
+      padding: 0.45rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .ib-table-page .ib-table tbody td {
+      padding: 0.55rem 0.7rem;
+    }
+
+    .ib-table-page .ib-pagination {
+      padding: 0.45rem 0.75rem;
     }
 
     .ib-table-fill,
@@ -111,17 +126,23 @@
         padding: 0.65rem;
       }
 
-      .ib-table-page .ib-kpi-grid {
+      .ib-table-page .ib-kpi-grid,
+      .ib-table-page .ib-summary-grid,
+      .ib-kpi-ticker {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.5rem;
+        gap: 0;
       }
 
-      .ib-table-page .ib-kpi {
-        padding: 0.45rem 0.6rem;
+      .ib-table-page .ib-kpi,
+      .ib-table-page .ib-summary-card,
+      .ib-kpi-ticker > .ib-kpi {
+        padding: 0.4rem 0.6rem;
       }
 
-      .ib-table-page .ib-kpi__value {
-        font-size: 1rem;
+      .ib-table-page .ib-kpi__value,
+      .ib-table-page .ib-summary-card__value,
+      .ib-kpi-ticker .ib-kpi__value {
+        font-size: 0.98rem;
         overflow-wrap: anywhere;
       }
     }
