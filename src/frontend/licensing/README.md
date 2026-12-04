@@ -64,6 +64,9 @@ Run from `src/frontend/licensing` after `bun install` at the repository root.
 | `bun run test` | `ng test` | Vitest unit tests (`src/**/*.spec.ts`). Use `bun run test --watch=false` for a single run. |
 | `bun run audit:release` | `ng build && bun x playwright test --config tests/release/playwright.release.config.ts` | Builds the admin app, then runs the Playwright release suite against the built files. The same-origin appearance profile case in `admin-landing.spec.ts` also builds Merchant (`../intelibill`) once inside its worker fixture. |
 
+The Merchant palette storage check uses the same appearance profile fixture and opts into building
+the Provider Console bundle within its worker.
+
 The runtime server has its own test suite, run from the repository root:
 
 ```bash

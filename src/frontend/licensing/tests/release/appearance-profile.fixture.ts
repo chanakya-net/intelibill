@@ -6,8 +6,9 @@ import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { startStaticServer } from './static-server';
 
 const run = promisify(execFile);
-const adminDist = resolve('dist/ADMIN/browser');
-const merchantWorkspace = resolve('../intelibill');
+const licensingWorkspace = resolve(__dirname, '../..');
+const adminDist = resolve(licensingWorkspace, 'dist/ADMIN/browser');
+const merchantWorkspace = resolve(licensingWorkspace, '../intelibill');
 const merchantDist = resolve(merchantWorkspace, 'dist/INVENTORY/browser');
 const APP_HEADER = 'x-intelibill-app';
 
@@ -18,24 +19,28 @@ export interface AppearanceProfileFixture {
   openAppPage(context: BrowserContext, app: SameOriginApp): Promise<Page>;
 }
 
-async function buildMerchantBundle(): Promise<void> {
+async function buildBundle(workspace: string, app: SameOriginApp): Promise<void> {
   try {
     await run('bun', ['run', 'build'], {
-      cwd: merchantWorkspace,
+      cwd: workspace,
       timeout: 180_000,
       maxBuffer: 10 * 1024 * 1024,
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to build Merchant bundle for same-origin appearance verification: ${detail}`);
+    throw new Error(`Failed to build ${app} bundle for same-origin appearance verification: ${detail}`);
   }
 }
 
 async function withAppearanceProfileFixture(
+  licensingBundle: 'prebuilt' | 'build',
   use: (fixture: AppearanceProfileFixture) => Promise<void>,
 ): Promise<void> {
+  if (licensingBundle === 'build') {
+    await buildBundle(licensingWorkspace, 'licensing');
+  }
   await access(join(adminDist, 'index.html'));
-  await buildMerchantBundle();
+  await buildBundle(merchantWorkspace, 'merchant');
   await access(join(merchantDist, 'index.html'));
 
   const server = await startStaticServer(adminDist, {
@@ -62,9 +67,15 @@ async function withAppearanceProfileFixture(
   }
 }
 
-export const appearanceTest = base.extend<{}, { appearanceProfile: AppearanceProfileFixture }>({
+interface AppearanceProfileWorkerFixtures {
+  licensingBundle: 'prebuilt' | 'build';
+  appearanceProfile: AppearanceProfileFixture;
+}
+
+export const appearanceTest = base.extend<{}, AppearanceProfileWorkerFixtures>({
+  licensingBundle: ['prebuilt', { scope: 'worker', option: true }],
   appearanceProfile: [
-    async ({}, use) => withAppearanceProfileFixture(use),
+    async ({ licensingBundle }, use) => withAppearanceProfileFixture(licensingBundle, use),
     { scope: 'worker', timeout: 240_000 },
   ],
 });

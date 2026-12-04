@@ -80,6 +80,12 @@ UI_AUDIT_REQUIRE_BASELINE=1 bun x playwright test --config playwright.config.ts 
 
 Do not run `bun run audit:ui:release` as part of routine changes; run it only when explicitly requested.
 
+Run the same-origin palette storage check from this workspace. Its worker fixture builds both apps.
+
+```bash
+bun x playwright test --config playwright.config.ts --project=chromium-desktop tests/ui-audit/mock/palette-storage-sync.spec.ts
+```
+
 ## Documentation
 
 - [Architecture](architecture_doc/architecture.md): folder structure, routing and auth, state, storage, shop context transitions, protected API cache isolation, offline pack and printing, shared styles, feature notes, tests.
