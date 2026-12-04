@@ -135,7 +135,8 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
 - [Shared web packages (`@intelibill/ui`, `@intelibill/api`)](../shared/architecture_doc/architecture.md)
 - [Licensing backend](../../backend/licensing/architecture_doc/architecture.md)
 - [Merchant web app](../intelibill/architecture_doc/architecture.md)
-- [Licensing stack rollout and compose notes](../../../docs/licensing-rollout.md)
+- [Local two-service stack, signed channels and operations](../../../docs/licensing-rollout.md)
+- [Licensing feature rules](../../../docs/licensing-feature-rules.md)
 
 ## Shop registration directory
 
