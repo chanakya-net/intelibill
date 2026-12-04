@@ -183,13 +183,11 @@ function key(target: Element, name: string, shiftKey = false) {
 
 async function pickPalette(
   fixture: { detectChanges(): void; whenStable(): Promise<unknown> },
-  combobox: HTMLButtonElement,
+  container: HTMLElement,
   optionLabel: string,
 ) {
-  combobox.click();
-  await settle(fixture);
-  const options = Array.from(document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]'));
-  options.find((option) => option.textContent?.trim() === optionLabel)!.click();
+  const swatch = container.querySelector<HTMLButtonElement>(`.ib-palette-bar button[aria-label="${optionLabel}"]`);
+  swatch!.click();
   await settle(fixture);
 }
 
@@ -206,8 +204,8 @@ async function assertLocalizedAppearanceLabels(
     expect(el.querySelector('.adm-topbar button.ib-theme-trigger')?.getAttribute('aria-label')).toBe(shell.themeAppearance);
     const sidebarToggle = el.querySelector('aside.adm-sidebar--desktop ib-theme-toggle.is-inline')!;
     expect(sidebarToggle.querySelector('.ib-segmented')?.getAttribute('aria-label')).toBe(shell.themeLabel);
-    expect(sidebarToggle.querySelector('[role="combobox"]')?.getAttribute('aria-label'))
-      .toBe(`${shell.themePalette}: ${expectedPaletteName}`);
+    expect(sidebarToggle.querySelector('.ib-palette-bar')?.getAttribute('aria-label')).toBe(shell.themePalette);
+    expect(sidebarToggle.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(expectedPaletteName);
     const modeButtons = Array.from(sidebarToggle.querySelectorAll('.ib-segmented__item'))
       .map((button) => button.textContent?.trim());
     expect(modeButtons).toEqual([shell.themeLight, shell.themeDark, shell.themeSystem]);
@@ -397,14 +395,12 @@ describe('provider console navigation', () => {
       .find((button) => button.textContent?.trim() === 'Dark');
     expect(darkBtn?.getAttribute('aria-pressed')).toBe('true');
 
-    const combobox = dialog!.querySelector<HTMLButtonElement>('[role="combobox"]');
-    expect(combobox?.getAttribute('aria-label')).toBe('Palette: IB-Default');
-    combobox!.click();
-    await settle(fixture);
-
-    const options = Array.from(document.querySelectorAll<HTMLElement>('[role="listbox"] [role="option"]'));
-    expect(options.map((option) => option.textContent?.trim())).toEqual([...CANONICAL_PALETTES]);
-    options.find((option) => option.textContent?.trim() === 'Lagoon')!.click();
+    const paletteBar = dialog!.querySelector<HTMLElement>('.ib-palette-bar');
+    expect(paletteBar?.getAttribute('aria-label')).toBe('Palette');
+    const swatches = Array.from(paletteBar!.querySelectorAll<HTMLButtonElement>('button'));
+    expect(swatches.map((btn) => btn.getAttribute('aria-label'))).toEqual([...CANONICAL_PALETTES]);
+    expect(swatches[0]?.getAttribute('aria-pressed')).toBe('true');
+    swatches.find((btn) => btn.getAttribute('aria-label') === 'Lagoon')!.click();
     await settle(fixture);
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
@@ -430,19 +426,17 @@ describe('provider console navigation', () => {
 
     const desktopInline = el.querySelector<HTMLElement>('aside.adm-sidebar--desktop ib-theme-toggle.is-inline');
     expect(desktopInline).toBeTruthy();
-    const inlineCombobox = desktopInline!.querySelector<HTMLButtonElement>('[role="combobox"]')!;
-    expect(inlineCombobox.getAttribute('aria-label')).toBe('Palette: IB-Default');
-    await pickPalette(fixture, inlineCombobox, 'Cobalt');
+    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('IB-Default');
+    await pickPalette(fixture, desktopInline!, 'Cobalt');
     expect(document.documentElement.dataset['palette']).toBe('cobalt');
 
     const compactTrigger = el.querySelector<HTMLButtonElement>('.adm-topbar button[aria-label="Appearance"]')!;
     compactTrigger.click();
     await settle(fixture);
     const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]')!;
-    const dialogCombobox = dialog.querySelector<HTMLButtonElement>('[role="combobox"]')!;
-    expect(dialogCombobox.getAttribute('aria-label')).toBe('Palette: Cobalt');
-    await pickPalette(fixture, dialogCombobox, 'Lagoon');
-    expect(inlineCombobox.getAttribute('aria-label')).toBe('Palette: Lagoon');
+    expect(dialog.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Cobalt');
+    await pickPalette(fixture, dialog, 'Lagoon');
+    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
     key(document.body, 'Escape');
     await settle(fixture);
 
@@ -469,8 +463,10 @@ describe('provider console navigation', () => {
     toggle(el).click();
     await settle(fixture);
     const sheetInline = sidebar()!.querySelector<HTMLElement>('ib-theme-toggle.is-inline');
-    expect(sheetInline?.querySelector<HTMLButtonElement>('[role="combobox"]')?.getAttribute('aria-label'))
-      .toBe('Palette: Lagoon');
+    expect(sheetInline?.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
+    expect(
+      sheetInline?.querySelector('.ib-palette-bar button[aria-label="Lagoon"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
     key(document.activeElement!, 'Escape');
     await settle(fixture);
     resize(false);

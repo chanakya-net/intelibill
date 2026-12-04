@@ -32,13 +32,16 @@ test('keeps the palette selected by touch after reloading phone sign-in', async 
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' }))
     .toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('combobox', { name: 'Palette: IB-Default' }).tap();
-
-  const listbox = page.getByRole('listbox', { name: 'Palette: IB-Default' });
-  await expect(listbox.getByRole('option')).toHaveText([...CANONICAL_PALETTES]);
-  await expect(listbox.getByRole('option', { name: 'IB-Default', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await listbox.getByRole('option', { name: 'Graphite', exact: true }).tap();
-  await expect(dialog.getByRole('combobox', { name: 'Palette: Graphite' })).toHaveText('Graphite');
+  const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
+  const swatches = paletteGroup.getByRole('button');
+  await expect(swatches).toHaveCount(CANONICAL_PALETTES.length);
+  for (const [index, name] of CANONICAL_PALETTES.entries()) {
+    await expect(swatches.nth(index)).toHaveAttribute('aria-label', name);
+  }
+  await expect(swatches.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await paletteGroup.getByRole('button', { name: 'Graphite', exact: true }).tap();
+  await expect(paletteGroup.getByRole('button', { name: 'Graphite', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('Graphite');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'graphite');
 
   await page.reload();
@@ -47,7 +50,10 @@ test('keeps the palette selected by touch after reloading phone sign-in', async 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.adm-auth-shell')).toHaveCSS('background-color', 'rgb(234, 236, 239)');
   await trigger.tap();
-  await expect(dialog.getByRole('combobox', { name: 'Palette: Graphite' })).toHaveText('Graphite');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('Graphite');
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: 'Graphite', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   expect(await readAppearanceStorage(page)).toEqual({ mode: null, licensing: 'graphite', merchant: null });
 });
 
@@ -60,20 +66,15 @@ async function exercisePhoneSheetInlineAppearance(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await sheet.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).tap();
-  const sheetCombo = sheet.getByRole('combobox', { name: 'Palette: Cobalt' });
-  await sheetCombo.tap();
-  const sheetList = page.locator('.cdk-overlay-container').getByRole('listbox', { name: 'Palette: Cobalt' });
-  await expect(sheetList.getByRole('option', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await sheetList.getByRole('option', { name: 'Lagoon', exact: true }).tap();
-  await expect(sheet.getByRole('combobox', { name: 'Palette: Lagoon' })).toHaveText('Lagoon');
+  const sheetPalettes = sheet.getByRole('group', { name: 'Palette' });
+  await expect(sheetPalettes.getByRole('button', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await sheetPalettes.getByRole('button', { name: 'Lagoon', exact: true }).tap();
+  await expect(sheetPalettes.getByRole('button', { name: 'Lagoon', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('.ib-theme-field__value')).toHaveText('Lagoon');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(228, 242, 241)');
 
-  await sheet.getByRole('combobox', { name: 'Palette: Lagoon' }).tap();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.cdk-overlay-container').getByRole('listbox')).toHaveCount(0);
-  await expect(sheet.getByRole('combobox', { name: 'Palette: Lagoon' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(menuToggle).toBeFocused();
@@ -89,10 +90,10 @@ test('operates compact and expanded licensing appearance by touch in the phone c
   await page.locator('.adm-topbar').getByRole('button', { name: 'Appearance' }).tap();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).tap();
-  await dialog.getByRole('combobox', { name: 'Palette: IB-Default' }).tap();
-  const compactList = page.locator('.cdk-overlay-container').getByRole('listbox', { name: 'Palette: IB-Default' });
-  await expect(compactList.getByRole('option')).toHaveText([...CANONICAL_PALETTES]);
-  await compactList.getByRole('option', { name: 'Cobalt', exact: true }).tap();
+  const compactPalettes = dialog.getByRole('group', { name: 'Palette' });
+  await expect(compactPalettes.getByRole('button')).toHaveCount(CANONICAL_PALETTES.length);
+  await compactPalettes.getByRole('button', { name: 'Cobalt', exact: true }).tap();
+  await expect(compactPalettes.getByRole('button', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(16, 25, 43)');

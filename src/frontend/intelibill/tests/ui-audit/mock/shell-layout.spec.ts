@@ -191,18 +191,19 @@ test.describe('Merchant palette', () => {
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('group', { name: 'Theme' })).toBeVisible();
 
-      const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
-      await expect(paletteSelect).toHaveText('IB-Default');
-      await paletteSelect.focus();
-      await page.keyboard.press('ArrowDown');
+      const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
+      await expect(paletteGroup).toBeVisible();
+      await expect(dialog.locator('.ib-theme-field__value')).toHaveText('IB-Default');
+      const swatches = paletteGroup.getByRole('button');
+      await expect(swatches).toHaveCount(CANONICAL_PALETTE_NAMES.length);
+      for (const [index, name] of CANONICAL_PALETTE_NAMES.entries()) {
+        await expect(swatches.nth(index)).toHaveAttribute('aria-label', name);
+      }
+      await expect(swatches.nth(0)).toHaveAttribute('aria-pressed', 'true');
 
-      const listbox = await expectNamedPaletteListbox(page, /Palette/, 1);
-      const options = listbox.getByRole('option');
-      await expect(options).toHaveText([...CANONICAL_PALETTE_NAMES]);
-      await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
-
-      await options.filter({ hasText: 'Cobalt' }).click();
-      await expect(paletteSelect).toHaveText('Cobalt');
+      await paletteGroup.getByRole('button', { name: 'Cobalt', exact: true }).click();
+      await expect(paletteGroup.getByRole('button', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(dialog.locator('.ib-theme-field__value')).toHaveText('Cobalt');
       await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');
       await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(237, 242, 252)');
 
@@ -228,16 +229,16 @@ test.describe('Merchant palette', () => {
       await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
       const dialog = page.getByRole('dialog', { name: 'Appearance' });
       await expect(dialog).toBeVisible();
-      const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
+      const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
 
       for (const mode of ['light', 'dark'] as const) {
         const modeLabel = mode === 'light' ? 'Light' : 'Dark';
         await dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: modeLabel }).click();
         for (const spec of APPROVED_PALETTES) {
-          await paletteSelect.click();
-          const listbox = await expectNamedPaletteListbox(page, /Palette/, 1);
-          await listbox.getByRole('option', { name: spec.name, exact: true }).click();
-          await expect(paletteSelect).toHaveText(spec.name);
+          const swatch = paletteGroup.getByRole('button', { name: spec.name, exact: true });
+          await swatch.click();
+          await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+          await expect(dialog.locator('.ib-theme-field__value')).toHaveText(spec.name);
           await assertRenderedPalette(page, spec, mode);
         }
       }
@@ -318,25 +319,22 @@ async function assertDesktopOpenProfileLivePalette(page: Page): Promise<void> {
     await expect(profileMenu).toBeVisible();
     await expect(profileMenu).toHaveCSS('background-color', hexToCssRgb(initial.dark.surface));
 
-    const paletteSelect = profileMenu.getByRole('combobox', { name: /Palette/ });
-    await paletteSelect.focus();
-    await page.keyboard.press('ArrowDown');
-    const listbox = await expectNamedPaletteListbox(page, /Palette/, 0);
-    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(initial.dark.surface));
-    await expect(listbox.getByRole('option', { name: initial.name, exact: true })).toHaveAttribute(
-      'aria-selected',
+    const paletteGroup = profileMenu.getByRole('group', { name: 'Palette' });
+    await expect(paletteGroup).toBeVisible();
+    await expect(paletteGroup.getByRole('button', { name: initial.name, exact: true })).toHaveAttribute(
+      'aria-pressed',
       'true',
     );
+    await expect(profileMenu.locator('.ib-theme-field__value')).toHaveText(initial.name);
 
     await switchPaletteViaSiblingTab(page, next.id);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(profileMenu).toBeVisible();
     await expect(profileMenu).toHaveCSS('background-color', hexToCssRgb(next.dark.surface));
     await expect(profileMenu).toHaveCSS('color', hexToCssRgb(next.dark.ink));
-    await expect(paletteSelect).toHaveText(next.name);
-    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(next.dark.surface));
-    await expect(listbox.getByRole('option', { name: next.name, exact: true })).toHaveAttribute(
-      'aria-selected',
+    await expect(profileMenu.locator('.ib-theme-field__value')).toHaveText(next.name);
+    await expect(paletteGroup.getByRole('button', { name: next.name, exact: true })).toHaveAttribute(
+      'aria-pressed',
       'true',
     );
 
@@ -344,11 +342,8 @@ async function assertDesktopOpenProfileLivePalette(page: Page): Promise<void> {
       .locator('.shell-sidebar a.ib-nav-link.is-active')
       .evaluate((el) => getComputedStyle(el, '::before').backgroundColor);
     expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.dark.activeStripe));
-    await expectContrastAtLeast(listbox.getByRole('option', { name: next.name, exact: true }), 4.5, 'desktop listbox selected option');
+    await expectContrastAtLeast(profileMenu.locator('.ib-theme-field__value'), 4.5, 'desktop profile active palette label');
 
-    await page.keyboard.press('Escape');
-    await expect(listbox).toHaveCount(0);
-    await expect(paletteSelect).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(profileMenu).toHaveCount(0);
     await expect(profileTrigger).toBeFocused();
@@ -383,11 +378,9 @@ async function assertPhoneOpenDrawerLivePalette(
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS('background-color', hexToCssRgb(initial.light.surface));
 
-    const paletteSelect = drawer.getByRole('combobox', { name: /Palette/ });
-    await paletteSelect.focus();
-    await page.keyboard.press('ArrowDown');
-    const listbox = await expectNamedPaletteListbox(page, /Palette/, 1);
-    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(initial.light.surface));
+    const paletteGroup = drawer.getByRole('group', { name: 'Palette' });
+    await expect(paletteGroup).toBeVisible();
+    await expect(drawer.locator('.ib-theme-field__value')).toHaveText(initial.name);
 
     await switchPaletteViaSiblingTab(page, next.id);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -395,8 +388,11 @@ async function assertPhoneOpenDrawerLivePalette(
     await expect(drawer).toHaveCSS('background-color', hexToCssRgb(next.light.surface));
     await expect(drawer).toHaveCSS('color', hexToCssRgb(next.light.ink));
     await expect(bottomNav).toHaveCSS('background-color', hexToCssRgb(next.light.rail));
-    await expect(paletteSelect).toHaveText(next.name);
-    await expect(listbox.locator('..')).toHaveCSS('background-color', hexToCssRgb(next.light.surface));
+    await expect(drawer.locator('.ib-theme-field__value')).toHaveText(next.name);
+    await expect(paletteGroup.getByRole('button', { name: next.name, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     const stripeColor = await drawer
       .locator('a.ib-nav-link.is-active')
@@ -404,9 +400,6 @@ async function assertPhoneOpenDrawerLivePalette(
     expect(stripeColor).toBe(hexToCssRgb(STATUS_HEX.light.activeStripe));
     await expectAxeColorContrastClean(page, '.mobile-nav-drawer');
 
-    await page.keyboard.press('Escape');
-    await expect(listbox).toHaveCount(0);
-    await expect(paletteSelect).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveCount(0);
     await expect(opener).toBeFocused();
@@ -429,19 +422,6 @@ async function createMobileTouchShellContext(browser: import('@playwright/test')
     serviceWorkers: 'block',
     baseURL: 'http://127.0.0.1:4300',
   });
-}
-
-async function expectNamedPaletteListbox(
-  page: Page,
-  labelPattern: RegExp,
-  expectedDialogCount: number,
-) {
-  const overlay = page.locator('.cdk-overlay-container');
-  const listbox = overlay.getByRole('listbox', { name: labelPattern });
-  await expect(listbox).toBeVisible();
-  await expect(overlay.locator('[role="dialog"]:not([aria-label]):not([aria-labelledby])')).toHaveCount(0);
-  await expect(overlay.locator('[role="dialog"]')).toHaveCount(expectedDialogCount);
-  return listbox;
 }
 
 async function createDesktopPublicContext(browser: import('@playwright/test').Browser) {
@@ -493,14 +473,11 @@ async function selectPublicPalette(page: Page, paletteName: string): Promise<voi
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await expect(dialog).toBeVisible();
-  const select = dialog.getByRole('combobox', { name: /Palette/ });
-  await expect(select).toHaveText('IB-Default');
-  await select.click();
-  const listbox = await expectNamedPaletteListbox(page, /Palette/, 1);
-  await expect(listbox.locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await listbox.getByRole('option', { name: paletteName, exact: true }).click();
-  await expect(listbox).toHaveCount(0);
-  await expect(select).toHaveText(paletteName);
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('IB-Default');
+  const swatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: paletteName, exact: true });
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(paletteName);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
@@ -523,7 +500,10 @@ async function assertPublicPaletteState(
   const trigger = page.locator('.ib-auth-topbar__controls').getByRole('button', { name: 'Appearance' });
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
-  await expect(dialog.getByRole('combobox', { name: /Palette/ })).toHaveText(expectedLabel);
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(expectedLabel);
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: expectedLabel, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -549,7 +529,10 @@ async function assertShellPaletteState(
   expect(stored.mode).toBeNull();
   await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
-  await expect(dialog.getByRole('combobox', { name: /Palette/ })).toHaveText(expectedLabel);
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(expectedLabel);
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: expectedLabel, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -601,24 +584,17 @@ async function assertProfilePaletteKeyboardSelection(page: Page): Promise<void> 
   const profileMenu = page.locator('.ib-profile__popover');
   await expect(profileMenu).toBeVisible();
 
-  const paletteSelect = profileMenu.getByRole('combobox', { name: /Palette/ });
-  await expect(paletteSelect).toHaveText('IB-Default');
-  await paletteSelect.focus();
-  await page.keyboard.press('ArrowDown');
-  const listbox = await expectNamedPaletteListbox(page, /Palette/, 0);
-  await expect(listbox.getByRole('option', { name: 'IB-Default', exact: true })).toHaveAttribute(
-    'data-highlighted',
-    '',
-  );
-  await page.keyboard.press('ArrowDown');
-  await expect(listbox.getByRole('option', { name: 'Indigo Ink', exact: true })).toHaveAttribute(
-    'data-highlighted',
-    '',
-  );
-  await page.keyboard.press('Enter');
-  await expect(listbox).toHaveCount(0);
-  await expect(paletteSelect).toHaveText('Indigo Ink');
-  await expect(paletteSelect).toBeFocused();
+  const paletteGroup = profileMenu.getByRole('group', { name: 'Palette' });
+  const defaultSwatch = paletteGroup.getByRole('button', { name: 'IB-Default', exact: true });
+  await expect(defaultSwatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(profileMenu.locator('.ib-theme-field__value')).toHaveText('IB-Default');
+
+  await defaultSwatch.focus();
+  await page.keyboard.press('ArrowRight');
+  const indigoSwatch = paletteGroup.getByRole('button', { name: 'Indigo Ink', exact: true });
+  await expect(indigoSwatch).toBeFocused();
+  await expect(indigoSwatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(profileMenu.locator('.ib-theme-field__value')).toHaveText('Indigo Ink');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
   await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(241, 242, 247)');
 }
@@ -626,24 +602,6 @@ async function assertProfilePaletteKeyboardSelection(page: Page): Promise<void> 
 async function assertProfilePaletteEscapeAndShortcut(page: Page): Promise<void> {
   const profileTrigger = page.locator('.shell-sidebar .ib-profile__trigger');
   const profileMenu = page.locator('.ib-profile__popover');
-  const paletteSelect = profileMenu.getByRole('combobox', { name: /Palette/ });
-
-  await page.keyboard.press('ArrowDown');
-  const listbox = await expectNamedPaletteListbox(page, /Palette/, 0);
-  await expect(listbox.getByRole('option', { name: 'Indigo Ink', exact: true })).toHaveAttribute(
-    'data-highlighted',
-    '',
-  );
-  await page.keyboard.press('ArrowDown');
-  await expect(listbox.getByRole('option', { name: 'Cobalt', exact: true })).toHaveAttribute(
-    'data-highlighted',
-    '',
-  );
-  await page.keyboard.press('Escape');
-  await expect(listbox).toHaveCount(0);
-  await expect(paletteSelect).toHaveText('Indigo Ink');
-  await expect(paletteSelect).toBeFocused();
-  await expect(profileMenu).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(profileMenu).toHaveCount(0);
@@ -714,13 +672,16 @@ async function assertPhoneTouchModeAndPaletteSelection(page: Page): Promise<void
   await expect(modeGroup.getByRole('button', { name: 'डार्क' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  const paletteSelect = drawer.getByRole('combobox', { name: /रंग पैलेट/ });
-  await expect(paletteSelect).toHaveText('IB-Default');
-  await paletteSelect.tap();
-  const listbox = await expectNamedPaletteListbox(page, /रंग पैलेट/, 1);
-  await expect(listbox.getByRole('option')).toHaveText([...CANONICAL_PALETTE_NAMES]);
-  await listbox.getByRole('option', { name: 'Lagoon', exact: true }).tap();
-  await expect(paletteSelect).toHaveText('Lagoon');
+  const paletteGroup = drawer.getByRole('group', { name: 'रंग पैलेट' });
+  await expect(drawer.locator('.ib-theme-field__value')).toHaveText('IB-Default');
+  const swatches = paletteGroup.getByRole('button');
+  await expect(swatches).toHaveCount(CANONICAL_PALETTE_NAMES.length);
+  for (const [index, name] of CANONICAL_PALETTE_NAMES.entries()) {
+    await expect(swatches.nth(index)).toHaveAttribute('aria-label', name);
+  }
+  await paletteGroup.getByRole('button', { name: 'Lagoon', exact: true }).tap();
+  await expect(paletteGroup.getByRole('button', { name: 'Lagoon', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(drawer.locator('.ib-theme-field__value')).toHaveText('Lagoon');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
   await expect(page.locator('.app-shell')).toHaveCSS('background-color', 'rgb(12, 32, 36)');
 
@@ -736,16 +697,10 @@ async function assertPhoneDrawerReopenedState(page: Page): Promise<void> {
     'aria-pressed',
     'true',
   );
-  const reopenedSelect = drawer.getByRole('combobox', { name: 'रंग पैलेट: Lagoon' });
-  await expect(reopenedSelect).toHaveText('Lagoon');
-  await reopenedSelect.tap();
-  const listbox = await expectNamedPaletteListbox(page, /^रंग पैलेट: Lagoon$/, 1);
-  await expect(listbox.getByRole('option', { name: 'Lagoon', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await page.keyboard.press('Escape');
-  await expect(listbox).toHaveCount(0);
+  await expect(drawer.locator('.ib-theme-field__value')).toHaveText('Lagoon');
+  await expect(
+    drawer.getByRole('group', { name: 'रंग पैलेट' }).getByRole('button', { name: 'Lagoon', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
 }
@@ -761,15 +716,12 @@ async function assertPhoneKeyboardOpenerFocusReturn(
   const drawer = page.locator('.mobile-nav-drawer');
   await expect(drawer).toBeVisible();
 
-  const paletteSelect = drawer.getByRole('combobox', { name: /रंग पैलेट/ });
-  await paletteSelect.focus();
-  await page.keyboard.press('ArrowDown');
-  const listbox = await expectNamedPaletteListbox(page, /रंग पैलेट/, 1);
-  await moveHighlightToPalette(page, listbox, paletteName);
-  await page.keyboard.press('Enter');
-  await expect(listbox).toHaveCount(0);
-  await expect(paletteSelect).toHaveText(paletteName);
-  await expect(paletteSelect).toBeFocused();
+  const paletteGroup = drawer.getByRole('group', { name: 'रंग पैलेट' });
+  const activeSwatch = paletteGroup.locator('button[aria-pressed="true"]');
+  await activeSwatch.focus();
+  await moveFocusToPaletteSwatch(page, paletteGroup, paletteName);
+  await expect(paletteGroup.getByRole('button', { name: paletteName, exact: true })).toBeFocused();
+  await expect(drawer.locator('.ib-theme-field__value')).toHaveText(paletteName);
   await expect(page.locator('html')).toHaveAttribute('data-palette', expectedId);
 
   await page.keyboard.press('Escape');
@@ -777,15 +729,15 @@ async function assertPhoneKeyboardOpenerFocusReturn(
   await expect(opener).toBeFocused();
 }
 
-async function moveHighlightToPalette(
+async function moveFocusToPaletteSwatch(
   page: Page,
-  listbox: import('@playwright/test').Locator,
+  paletteGroup: import('@playwright/test').Locator,
   paletteName: string,
 ): Promise<void> {
-  const highlighted = listbox.locator('[role="option"][data-highlighted]');
-  await expect(highlighted).toHaveCount(1);
+  const active = paletteGroup.locator('button[aria-pressed="true"]');
+  await expect(active).toHaveCount(1);
   for (let step = 0; step < CANONICAL_PALETTE_NAMES.length; step += 1) {
-    const current = (await highlighted.textContent())?.trim();
+    const current = await active.getAttribute('aria-label');
     if (current === paletteName) {
       return;
     }
@@ -793,15 +745,15 @@ async function moveHighlightToPalette(
       current as (typeof CANONICAL_PALETTE_NAMES)[number],
     );
     const nextName = CANONICAL_PALETTE_NAMES[(currentIndex + 1) % CANONICAL_PALETTE_NAMES.length];
-    await page.keyboard.press('ArrowDown');
-    await expect(listbox.getByRole('option', { name: nextName, exact: true })).toHaveAttribute(
-      'data-highlighted',
-      '',
+    await page.keyboard.press('ArrowRight');
+    await expect(paletteGroup.getByRole('button', { name: nextName, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   }
-  await expect(listbox.getByRole('option', { name: paletteName, exact: true })).toHaveAttribute(
-    'data-highlighted',
-    '',
+  await expect(paletteGroup.getByRole('button', { name: paletteName, exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
 }
 

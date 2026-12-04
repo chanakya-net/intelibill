@@ -78,11 +78,10 @@ export async function assertRefundSelection(page: Page): Promise<void> {
 export async function switchReportPalette(page: Page): Promise<void> {
   await page.locator('.adm-topbar').getByRole('button', { name: 'Appearance' }).click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
-  await dialog.getByRole('combobox', { name: /Palette/ }).click();
-  const listbox = page.getByRole('listbox', { name: /Palette/ });
-  await listbox.getByRole('option', { name: 'Cobalt', exact: true }).click();
-  await expect(listbox).toHaveCount(0);
-  await dialog.getByRole('combobox', { name: 'Palette: Cobalt' }).focus();
+  const cobaltSwatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: 'Cobalt', exact: true });
+  await cobaltSwatch.click();
+  await expect(cobaltSwatch).toHaveAttribute('aria-pressed', 'true');
+  await cobaltSwatch.focus();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'cobalt');

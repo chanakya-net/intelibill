@@ -24,27 +24,23 @@ const admin = resolve('dist/ADMIN/browser');
 
 async function selectPaletteByKeyboard(
   page: Page,
-  combobox: ReturnType<Page['getByRole']>,
+  container: ReturnType<Page['locator']>,
   currentName: string,
   targetName: string,
-  direction: 'ArrowDown' | 'ArrowUp',
+  direction: 'ArrowRight' | 'ArrowLeft',
   steps: number,
 ): Promise<void> {
-  await combobox.focus();
-  await page.keyboard.press('ArrowDown');
-  const listbox = page.locator('.cdk-overlay-container').getByRole('listbox', { name: `Palette: ${currentName}` });
-  await expect(listbox).toBeVisible();
-  await expect(listbox.getByRole('option', { name: currentName, exact: true }))
-    .toHaveAttribute('aria-selected', 'true');
-  await expect(listbox.getByRole('option', { name: currentName, exact: true }))
-    .toHaveAttribute('data-highlighted', '');
+  const paletteGroup = container.getByRole('group', { name: 'Palette' });
+  const currentSwatch = paletteGroup.getByRole('button', { name: currentName, exact: true });
+  await expect(currentSwatch).toHaveAttribute('aria-pressed', 'true');
+  await currentSwatch.focus();
   for (let i = 0; i < steps; i += 1) {
     await page.keyboard.press(direction);
   }
-  await expect(listbox.getByRole('option', { name: targetName, exact: true }))
-    .toHaveAttribute('data-highlighted', '');
-  await page.keyboard.press('Enter');
-  await expect(listbox).toHaveCount(0);
+  const targetSwatch = paletteGroup.getByRole('button', { name: targetName, exact: true });
+  await expect(targetSwatch).toBeFocused();
+  await expect(targetSwatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(container.locator('.ib-theme-field__value')).toHaveText(targetName);
 }
 
 async function exerciseDesktopPublicAppearance(page: Page, origin: string): Promise<void> {
@@ -63,19 +59,15 @@ async function exerciseDesktopPublicAppearance(page: Page, origin: string): Prom
   await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'System' }))
     .toHaveAttribute('aria-pressed', 'true');
 
-  const combobox = dialog.getByRole('combobox', { name: 'Palette: IB-Default' });
-  await combobox.focus();
-  await page.keyboard.press('ArrowDown');
-  const listbox = page.locator('.cdk-overlay-container').getByRole('listbox', { name: 'Palette: IB-Default' });
-  await expect(listbox).toBeVisible();
-  await expect(listbox.getByRole('option')).toHaveText([...CANONICAL_PALETTES]);
-  await expect(listbox.getByRole('option', { name: 'IB-Default', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
+  const swatches = paletteGroup.getByRole('button');
+  await expect(swatches).toHaveCount(CANONICAL_PALETTES.length);
+  for (const [index, name] of CANONICAL_PALETTES.entries()) {
+    await expect(swatches.nth(index)).toHaveAttribute('aria-label', name);
+  }
+  await expect(swatches.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('IB-Default');
 
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Escape');
-  await expect(listbox).toHaveCount(0);
-  await expect(combobox).toBeFocused();
-  await expect(combobox).toHaveText('IB-Default');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -86,8 +78,7 @@ async function exerciseDesktopPublicAppearance(page: Page, origin: string): Prom
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.adm-auth-shell')).toHaveCSS('background-color', 'rgb(15, 17, 21)');
 
-  await selectPaletteByKeyboard(page, combobox, 'IB-Default', 'Lagoon', 'ArrowDown', 4);
-  await expect(dialog.getByRole('combobox', { name: 'Palette: Lagoon' })).toHaveText('Lagoon');
+  await selectPaletteByKeyboard(page, dialog, 'IB-Default', 'Lagoon', 'ArrowRight', 4);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'lagoon');
   await expect(page.locator('.adm-auth-shell')).toHaveCSS('background-color', 'rgb(12, 32, 36)');
@@ -102,7 +93,10 @@ async function checkDesktopCompactAppearance(page: Page, selectedPalette: string
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('combobox', { name: `Palette: ${selectedPalette}` })).toHaveText(selectedPalette);
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(selectedPalette);
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: selectedPalette, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -121,10 +115,8 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(12, 32, 36)');
 
   const sidebar = page.locator('aside.adm-sidebar--desktop');
-  const inlineCombo = sidebar.getByRole('combobox', { name: 'Palette: Lagoon' });
-  await expect(inlineCombo).toHaveText('Lagoon');
-  await selectPaletteByKeyboard(page, inlineCombo, 'Lagoon', 'Indigo Ink', 'ArrowUp', 3);
-  await expect(sidebar.getByRole('combobox', { name: 'Palette: Indigo Ink' })).toHaveText('Indigo Ink');
+  await expect(sidebar.locator('.ib-theme-field__value')).toHaveText('Lagoon');
+  await selectPaletteByKeyboard(page, sidebar, 'Lagoon', 'Indigo Ink', 'ArrowLeft', 3);
   await checkDesktopCompactAppearance(page, 'Indigo Ink');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'indigo-ink');
   await expect(page.locator('.adm-shell')).toHaveCSS('background-color', 'rgb(26, 27, 41)');
@@ -183,12 +175,10 @@ async function selectPublicPalette(page: Page, topbarSelector: string, paletteNa
   await page.locator(topbarSelector).getByRole('button', { name: 'Appearance' }).click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await expect(dialog).toBeVisible();
-  const combobox = dialog.getByRole('combobox', { name: /Palette/ });
-  await combobox.click();
-  const listbox = page.locator('.cdk-overlay-container').getByRole('listbox', { name: /Palette/ });
-  await expect(listbox).toBeVisible();
-  await listbox.getByRole('option', { name: paletteName, exact: true }).click();
-  await expect(combobox).toHaveText(paletteName);
+  const swatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: paletteName, exact: true });
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(paletteName);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
@@ -202,7 +192,10 @@ async function assertPublicPickerState(
   await page.locator(topbarSelector).getByRole('button', { name: 'Appearance' }).click();
   const dialog = page.getByRole('dialog', { name: 'Appearance' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('combobox', { name: `Palette: ${expectedPalette}` })).toHaveText(expectedPalette);
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(expectedPalette);
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: expectedPalette, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: expectedMode }))
     .toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');

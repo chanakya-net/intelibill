@@ -124,10 +124,10 @@ function modeButton(dialog: Locator, name: 'Dark' | 'System'): Locator {
 
 async function selectPalette(page: Page, name: string): Promise<void> {
   const dialog = await openAppearance(page);
-  const combobox = dialog.getByRole('combobox', { name: /Palette/ });
-  await combobox.click();
-  await page.getByRole('listbox', { name: /Palette/ }).getByRole('option', { name, exact: true }).click();
-  await expect(combobox).toHaveText(name);
+  const swatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name, exact: true });
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(name);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 }
@@ -143,7 +143,10 @@ async function expectAppearance(
   await expect(root).toHaveAttribute('data-palette', paletteId);
   await expect(root).toHaveAttribute('data-theme', resolvedMode);
   const dialog = await openAppearance(page);
-  await expect(dialog.getByRole('combobox', { name: `Palette: ${paletteName}` })).toHaveText(paletteName);
+  await expect(
+    dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: paletteName, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(paletteName);
   await expect(modeButton(dialog, mode)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

@@ -263,10 +263,10 @@ async function selectCobaltDarkAppearance(page: Page): Promise<void> {
   await darkMode.click();
   await expect(darkMode).toHaveAttribute('aria-pressed', 'true');
 
-  const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
-  await paletteSelect.click();
-  await page.getByRole('listbox', { name: /Palette/ }).getByRole('option', { name: 'Cobalt', exact: true }).click();
-  await expect(paletteSelect).toHaveText('Cobalt');
+  const cobaltSwatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: 'Cobalt', exact: true });
+  await cobaltSwatch.click();
+  await expect(cobaltSwatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('Cobalt');
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

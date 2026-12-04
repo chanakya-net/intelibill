@@ -553,7 +553,7 @@ describe('@intelibill/ui foundation', () => {
       });
     });
 
-    it('exposes a localized named listbox without an extra dialog in inline and compact palette pickers', async () => {
+    it('exposes a localized swatch bar without a nested listbox in inline and compact palette pickers', async () => {
       await withSelectDomStubs(async () => {
         mockMatchMedia(false);
         TestBed.configureTestingModule({
@@ -570,10 +570,20 @@ describe('@intelibill/ui foundation', () => {
         inlineFixture.componentRef.setInput('systemLabel', 'सिस्टम');
         inlineFixture.detectChanges();
 
-        (inlineFixture.nativeElement.querySelector('button[role="combobox"]') as HTMLButtonElement).click();
-        inlineFixture.detectChanges();
-        await inlineFixture.whenStable();
-        expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('रंग पैलेट: IB-Default');
+        const inlineBar = inlineFixture.nativeElement.querySelector('.ib-palette-bar') as HTMLElement | null;
+        expect(inlineBar?.getAttribute('aria-label')).toBe('रंग पैलेट');
+        const inlineSwatches = Array.from(inlineBar?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+        expect(inlineSwatches.map((btn) => btn.getAttribute('aria-label'))).toEqual([
+          'IB-Default',
+          'Indigo Ink',
+          'Cobalt',
+          'Graphite',
+          'Lagoon',
+        ]);
+        expect(inlineSwatches[0]?.getAttribute('aria-pressed')).toBe('true');
+        expect(inlineFixture.nativeElement.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(
+          'IB-Default',
+        );
         expect(document.querySelectorAll('[role="dialog"]').length).toBe(0);
         inlineFixture.destroy();
 
@@ -591,13 +601,19 @@ describe('@intelibill/ui foundation', () => {
         (compactFixture.nativeElement.querySelector('button.ib-theme-trigger') as HTMLButtonElement).click();
         compactFixture.detectChanges();
         await compactFixture.whenStable();
-        (document.querySelector('.ib-theme-popover button[role="combobox"]') as HTMLButtonElement).click();
-        compactFixture.detectChanges();
-        await compactFixture.whenStable();
 
         const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'));
         expect(dialogs.map((dialog) => dialog.getAttribute('aria-label'))).toEqual(['रूप-रंग']);
-        expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('रंग पैलेट: IB-Default');
+        const popoverBar = document.querySelector<HTMLElement>('.ib-theme-popover .ib-palette-bar');
+        expect(popoverBar?.getAttribute('aria-label')).toBe('रंग पैलेट');
+        const indigoBtn = popoverBar?.querySelector<HTMLButtonElement>('button[aria-label="Indigo Ink"]');
+        indigoBtn?.click();
+        compactFixture.detectChanges();
+        expect(indigoBtn?.getAttribute('aria-pressed')).toBe('true');
+        expect(document.querySelector('.ib-theme-popover .ib-theme-field__value')?.textContent?.trim()).toBe(
+          'Indigo Ink',
+        );
+        expect(document.querySelectorAll('[role="listbox"]').length).toBe(0);
         compactFixture.destroy();
       });
     });

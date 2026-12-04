@@ -293,15 +293,19 @@ export async function exerciseFailedThemeWrites(browser: Browser, origin: string
     const picker = page.getByRole('dialog', { name: 'Appearance' });
 
     await trigger.click();
-    await picker.getByRole('combobox', { name: 'Palette: Cobalt' }).click();
-    await page.getByRole('listbox', { name: /Palette/ }).getByRole('option', { name: 'Lagoon', exact: true }).click();
-    await expect(picker.getByRole('combobox', { name: 'Palette: Lagoon' })).toHaveText('Lagoon');
+    const paletteGroup = picker.getByRole('group', { name: 'Palette' });
+    await expect(paletteGroup.getByRole('button', { name: 'Cobalt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const lagoonSwatch = paletteGroup.getByRole('button', { name: 'Lagoon', exact: true });
+    await lagoonSwatch.click();
+    await expect(lagoonSwatch).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker.locator('.ib-theme-field__value')).toHaveText('Lagoon');
     await assertSignInAppearance(page, entry, 'light', 'lagoon');
 
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await expect(picker.getByRole('combobox', { name: 'Palette: Lagoon' })).toHaveText('Lagoon');
+    await expect(picker.locator('.ib-theme-field__value')).toHaveText('Lagoon');
+    await expect(paletteGroup.getByRole('button', { name: 'Lagoon', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const darkMode = picker.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' });
     await darkMode.click();
     await expect(darkMode).toHaveAttribute('aria-pressed', 'true');

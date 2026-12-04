@@ -413,14 +413,13 @@ async function assertLoginDefaultAndSwitchedPalette(
   });
   await modeButton.click();
 
-  const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
-  await paletteSelect.click();
-  const listbox = page.locator('.cdk-overlay-container').getByRole('listbox', { name: /Palette/ });
-  await expect(listbox).toBeVisible();
-  await expectContrastAtLeast(listbox.getByRole('option', { name: spec.name, exact: true }), 4.5, 'public listbox option');
-  await listbox.getByRole('option', { name: spec.name, exact: true }).click();
-  await expect(listbox).toHaveCount(0);
-  await expect(paletteSelect).toHaveText(spec.name);
+  const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
+  await expect(paletteGroup).toBeVisible();
+  const swatch = paletteGroup.getByRole('button', { name: spec.name, exact: true });
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(spec.name);
+  await expectContrastAtLeast(dialog.locator('.ib-theme-field__value'), 4.5, 'public palette active label');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.mouse.move(0, 0);
