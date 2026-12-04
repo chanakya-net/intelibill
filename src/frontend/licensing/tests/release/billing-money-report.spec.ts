@@ -9,6 +9,8 @@ import type {
   MoneySummary,
 } from '../../src/app/features/reports/billing-money-report-api.service';
 import { startStaticServer } from './static-server';
+import { assertConsolePalette, PALETTE_MODE_MATRIX, seedPalette } from './palette-matrix.fixture';
+import { expectContrastAtLeast, hexToCssRgb } from '../../../intelibill/tests/ui-audit/fixtures/palette-audit.helper';
 
 // The provider session and every HTTP answer below are fixtures shaped by the pinned v1 contract sample; the Angular
 // assets are the real production build. This proves what the built report shows for those facts, not live provider
@@ -334,4 +336,45 @@ async function assertDeniedWithoutBilling(page: Page, fixture: Fixture) {
   await expect(page.getByTestId('money-denied')).toContainText('Only Billing administrators');
   await expect(page.getByTestId('money-summary')).toHaveCount(0);
   expect(fixture.pages.length).toBe(before);
+}
+
+for (const width of [1440, 390]) {
+  for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+    test(`money report palette ${spec.id} ${mode} at ${width}px`, async ({ page }) => {
+      const server = await startStaticServer(resolve('dist/ADMIN/browser'));
+      const fixture: Fixture = { capabilities: ['billing'], pages: [], problems: [] };
+      try {
+        await seedPalette(page, spec.id, mode);
+        await serveFixtures(page, fixture, width);
+        await serveChoices(page, [account], [], true);
+        await page.goto(server.origin + '/reports/money');
+        await expect(page.getByTestId('money-row')).toHaveCount(25);
+        await assertConsolePalette(page, spec, mode);
+        await expect(page.getByTestId('money-gross')).toContainText('₹2,420.00');
+        await expect(page.getByTestId('money-uncertain')).toContainText('Outcome unknown');
+        await expect(page.getByTestId('money-apply')).toHaveCSS('background-color', hexToCssRgb(spec[mode].primary));
+        await expectContrastAtLeast(page.getByTestId('money-gross').locator('dd'), 4.5, 'gross amount');
+        await expectContrastAtLeast(page.getByTestId('money-net').locator('dd'), 4.5, 'net amount');
+        await expectContrastAtLeast(page.getByTestId('money-forecast'), 4.5, 'forecast warning');
+        await expectContrastAtLeast(page.getByTestId('money-uncertain-total'), 4.5, 'uncertain refund');
+        await expectContrastAtLeast(page.getByTestId('money-row').first().locator('td').first(), 4.5, 'refund row');
+        await expectContrastAtLeast(page.getByTestId('money-apply'), 4.5, 'apply button');
+        await expect(page.getByTestId('money-currency')).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+        await page.getByTestId('money-currency').focus();
+        await expect(page.getByTestId('money-currency')).toBeFocused();
+        await expect(page.getByTestId('money-currency')).not.toHaveCSS('box-shadow', 'none');
+        await page.getByTestId('money-view-Refund').click();
+        await expect(page.getByTestId('money-view-Refund')).toHaveAttribute('aria-pressed', 'true');
+        const selected = page.getByTestId('money-view-Refund');
+        await selected.evaluate(async element => {
+          await Promise.all(element.getAnimations().map(animation => animation.finished));
+        });
+        await expectContrastAtLeast(selected, 4.5, 'selected refund filter');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        expect(fixture.problems).toEqual([]);
+      } finally {
+        await server.close();
+      }
+    });
+  }
 }

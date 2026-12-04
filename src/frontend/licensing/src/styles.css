@@ -570,7 +570,7 @@ body {
   }
 
   main dt {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2);
     font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.45;
