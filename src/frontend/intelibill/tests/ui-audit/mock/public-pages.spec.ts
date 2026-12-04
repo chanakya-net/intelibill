@@ -326,6 +326,27 @@ test.describe('public-pages: locales and wildcard', () => {
     }
   });
 
+  test('themes login auth footer and shell with WCAG AA contrast in lagoon light @palette-public', async ({
+    page,
+  }, info) => {
+    const isMobile = info.project.name.includes('mobile');
+    const lagoon = APPROVED_PALETTES[3];
+    await auditPublicPage(
+      page,
+      '/login',
+      async (current) => {
+        await seedPublicTheme(current, lagoon.id, 'light');
+      },
+      async (current) => {
+        await assertPublicRoutePalette(current, lagoon, 'light', isMobile);
+        const footer = current.locator('.ib-auth-footer');
+        await expect(footer).toBeVisible();
+        await expectContrastAtLeast(footer, 4.5, 'lagoon light login auth footer');
+        await expectAxeColorContrastClean(current, '.ib-auth-shell');
+      },
+    );
+  });
+
   test('wildcard route picks up stored palette and updates live while open @palette-public', async ({
     page,
   }) => {
@@ -423,6 +444,10 @@ async function assertLoginDefaultAndSwitchedPalette(
   const validationError = page.locator('.ib-auth-field-error').first();
   await expect(validationError).toBeVisible();
   await expectContrastAtLeast(validationError, 4.5, 'login validation ink');
+  const footer = page.locator('.ib-auth-footer');
+  if (await footer.count()) {
+    await expectContrastAtLeast(footer, 4.5, `${spec.id} ${mode} auth footer`);
+  }
   await expectAxeColorContrastClean(page, '.ib-auth-shell');
 }
 
@@ -444,6 +469,10 @@ async function assertPublicRoutePalette(
       await expectContrastAtLeast(visual.locator('.ib-auth-visual__eyebrow'), 4.5, 'non-default auth visual eyebrow');
       await expectContrastAtLeast(visual.locator('.ib-auth-visual__meta'), 4.5, 'non-default auth visual meta');
     }
+  }
+  const footer = page.locator('.ib-auth-footer');
+  if (await footer.count()) {
+    await expectContrastAtLeast(footer, 4.5, `${spec.id} ${mode} auth footer`);
   }
   await expectAxeColorContrastClean(page, '.ib-auth-shell');
 }

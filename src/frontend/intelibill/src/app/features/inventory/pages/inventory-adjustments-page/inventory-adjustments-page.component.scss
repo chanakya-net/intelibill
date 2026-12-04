@@ -70,7 +70,7 @@
   }
 
   span {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.78rem;
     overflow-wrap: anywhere;
   }
@@ -87,7 +87,7 @@
 }
 
 .money--negative {
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
 }
 
 .adjustment-list {
@@ -143,7 +143,7 @@
   }
 
   span {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.8125rem;
   }
 }
@@ -152,7 +152,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
   font-size: 0.78rem;
   line-height: 1.35;
   margin-top: 0.35rem;
@@ -164,7 +164,7 @@
 }
 
 .muted {
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .validation-message {
@@ -172,7 +172,7 @@
   border: 1px solid var(--ib-danger-border);
   border-radius: var(--ib-radius-sm);
   background: var(--ib-danger-bg);
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
   font-size: 0.8125rem;
 }
 

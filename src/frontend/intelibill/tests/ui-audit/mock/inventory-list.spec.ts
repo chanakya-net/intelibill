@@ -392,18 +392,10 @@ async function assertPopulatedInventoryPalette(
   await expect(primaryAdd).toHaveCSS('color', hexToCssRgb(colors.primaryFg));
 
   const scope = isMobile ? page.locator('.mobile-grid-container') : page.locator('.desktop-table');
-  const lowRow = scope
-    .locator(isMobile ? '.product-card-item' : 'tbody tr')
-    .filter({ hasText: RUNNING_LOW_ITEM.name })
-    .first();
-  const criticalRow = scope
-    .locator(isMobile ? '.product-card-item' : 'tbody tr')
-    .filter({ hasText: 'Critical stock product' })
-    .first();
-  const healthyRow = scope
-    .locator(isMobile ? '.product-card-item' : 'tbody tr')
-    .filter({ hasText: 'Fresh milk' })
-    .first();
+  const rowSelector = isMobile ? '.product-card-item' : 'tbody tr';
+  const lowRow = scope.locator(rowSelector).filter({ hasText: RUNNING_LOW_ITEM.name }).first();
+  const criticalRow = scope.locator(rowSelector).filter({ hasText: 'Critical stock product' }).first();
+  const healthyRow = scope.locator(rowSelector).filter({ hasText: 'Fresh milk' }).first();
 
   await expect(healthyRow).toContainText('In Stock');
   const reorderTag = lowRow.locator('.ib-tag', { hasText: 'Reorder' });
@@ -413,6 +405,18 @@ async function assertPopulatedInventoryPalette(
   await expectContrastAtLeast(reorderTag, 4.5, `${spec.id} ${mode} Reorder badge`);
   await expectContrastAtLeast(outOfStockTag, 4.5, `${spec.id} ${mode} Out of Stock badge`);
 
+  await assertInventoryRowPricesAndControls(page, lowRow, spec, mode, isMobile);
+  await expectAxeColorContrastClean(page, '.inventory-page');
+}
+
+async function assertInventoryRowPricesAndControls(
+  page: Page,
+  lowRow: import('@playwright/test').Locator,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  const colors = spec[mode];
   const stockValueCell = isMobile
     ? lowRow.locator('.product-card__metrics strong', { hasText: '₹340.00' })
     : lowRow.locator('td.ib-table__num', { hasText: '₹340.00' });
@@ -447,7 +451,6 @@ async function assertPopulatedInventoryPalette(
     await editButton.focus();
   }
   await expect(editButton).toBeFocused();
-  await expectAxeColorContrastClean(page, '.inventory-page');
 }
 
 async function assertAddDialogLivePalette(

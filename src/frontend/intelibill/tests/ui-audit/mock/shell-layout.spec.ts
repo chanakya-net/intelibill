@@ -364,17 +364,7 @@ async function assertPhoneOpenDrawerLivePalette(
   const initial = APPROVED_PALETTES[1];
   const next = APPROVED_PALETTES[3];
   const scenario = createShellScenario({ role: 'Owner', theme: 'light', palette: initial.id });
-  const context = await browser.newContext({
-    viewport: { width: 360, height: 800 },
-    hasTouch: true,
-    isMobile: true,
-    locale: 'en-IN',
-    timezoneId: 'Asia/Kolkata',
-    colorScheme: 'light',
-    reducedMotion: 'reduce',
-    serviceWorkers: 'block',
-    baseURL: 'http://127.0.0.1:4300',
-  });
+  const context = await createMobileTouchShellContext(browser);
   const page = await context.newPage();
   const collector = collectBrowserFailures(page);
   try {
@@ -425,6 +415,20 @@ async function assertPhoneOpenDrawerLivePalette(
     collector.dispose();
     await context.close();
   }
+}
+
+async function createMobileTouchShellContext(browser: import('@playwright/test').Browser) {
+  return browser.newContext({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+    locale: 'en-IN',
+    timezoneId: 'Asia/Kolkata',
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    serviceWorkers: 'block',
+    baseURL: 'http://127.0.0.1:4300',
+  });
 }
 
 async function expectNamedPaletteListbox(

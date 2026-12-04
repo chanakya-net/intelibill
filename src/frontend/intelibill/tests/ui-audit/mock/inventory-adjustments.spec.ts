@@ -187,7 +187,7 @@ async function assertAdjustmentControlsAndPressedPrimary(
     `${spec.id} ${mode} include-voided checkbox accent`,
   );
 
-  const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted-on-surface-2'));
   const mutedTarget = isMobile
     ? page.locator('.adjustment-card-info span').first()
     : page.locator('.item-cell span').first();
@@ -197,6 +197,12 @@ async function assertAdjustmentControlsAndPressedPrimary(
     [mutedToken[0], mutedToken[1], mutedToken[2]],
     `${spec.id} ${mode} adjustment muted text`,
   );
+  const negativeMoney = isMobile
+    ? page.locator('.adjustment-card .money--negative').first()
+    : page.locator('.desktop-table .money--negative').first();
+  await expect(negativeMoney).toBeVisible();
+  await expectContrastAtLeast(negativeMoney, 4.5, `${spec.id} ${mode} negative cost impact`);
+  await expectAxeColorContrastClean(page, '.adjustments-page');
   if (isMobile) {
     await expect(page.locator('.adjustment-card').first()).toHaveCSS(
       'background-color',
@@ -228,6 +234,7 @@ async function assertAdjustmentLookupMenuPalette(
   const dialog = page.locator('.cdk-overlay-pane.adjustment-row-form-dialog [role="dialog"]');
   await expect(dialog).toBeVisible();
   const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  const mutedSurface2 = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted-on-surface-2'));
   expectCloseRgb(
     (await sampleElementColors(dialog.locator('.batch-autocomplete__icon'))).color,
     [mutedToken[0], mutedToken[1], mutedToken[2]],
@@ -239,10 +246,15 @@ async function assertAdjustmentLookupMenuPalette(
   await expect(menu).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
   expectCloseRgb(
     (await sampleElementColors(menu.locator('.batch-option span').first())).color,
-    [mutedToken[0], mutedToken[1], mutedToken[2]],
+    [mutedSurface2[0], mutedSurface2[1], mutedSurface2[2]],
     `${spec.id} ${mode} lookup option subtitle`,
   );
   await expectContrastAtLeast(menu.locator('.batch-option strong').first(), 4.5, 'lookup option title');
+  await menu.getByText('BATCH-EMPTY-LONG', { exact: false }).click();
+  const validation = dialog.getByTestId('adjustment-validation');
+  await expect(validation).toBeVisible();
+  await expectContrastAtLeast(validation, 4.5, `${spec.id} ${mode} adjustment validation message`);
+  await expectAxeColorContrastClean(page, '.cdk-overlay-pane.adjustment-row-form-dialog .ib-modal');
   await dialog.getByTestId('cancel-adjustment-action').click();
   await expect(dialog).toBeHidden();
 }
@@ -258,6 +270,17 @@ async function assertVoidDangerContrastAndToasts(
   const confirmVoid = page.getByTestId('confirm-void-action');
   await expect(confirmVoid).toBeDisabled();
   await expect(confirmVoid).toHaveCSS('opacity', '0.55');
+  await expectContrastAtLeast(
+    voidDialog.locator('.void-summary span'),
+    4.5,
+    `${spec.id} ${mode} void summary subtitle`,
+  );
+
+  await voidDialog.locator('textarea').fill('   ');
+  await voidDialog.locator('textarea').blur();
+  const voidValidation = voidDialog.getByTestId('void-validation');
+  await expect(voidValidation).toBeVisible();
+  await expectContrastAtLeast(voidValidation, 4.5, `${spec.id} ${mode} void validation message`);
 
   await voidDialog.locator('textarea').fill('Verified palette void reason');
   await expect(confirmVoid).toBeEnabled();
@@ -268,6 +291,15 @@ async function assertVoidDangerContrastAndToasts(
 
   await confirmVoid.click();
   await expect(voidDialog).toBeHidden();
+  await assertAdjustmentStatusAndAlertToasts(page, scenario, spec, mode);
+}
+
+async function assertAdjustmentStatusAndAlertToasts(
+  page: Page,
+  scenario: Scenario,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
   const successToast = toast(page, 'Adjustment voided successfully');
   await expect(successToast).toBeVisible();
   await expect(successToast).toHaveAttribute('role', 'status');
@@ -276,6 +308,7 @@ async function assertVoidDangerContrastAndToasts(
 
   scenario.void = 'error';
   await openVoidDialog(page);
+  const voidDialog = page.getByTestId('void-adjustment-dialog');
   await voidDialog.locator('textarea').fill('Trigger danger alert toast');
   await page.getByTestId('confirm-void-action').click();
   const alertToast = toast(page, 'Void rejected by deterministic fixture.');

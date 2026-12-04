@@ -47,21 +47,7 @@ async function runLoginBaselineAudit(
   };
 
   try {
-    await page.addInitScript((selectedMode) => {
-      localStorage.setItem('intelibill.theme.v1', selectedMode);
-      localStorage.removeItem('intelibill.merchant.palette.v1');
-    }, mode);
-    await mockExternalRequests(page);
-    await page.goto('/login');
-    await waitForStablePage(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
-    await expect(page.locator('html')).toHaveAttribute('data-palette', 'ib-default');
-    await expect(page.locator('.ib-auth-card')).toBeVisible();
-    await expect(page.locator('#identifier')).toBeVisible();
-    await expect(page.locator('#password')).toBeVisible();
-    await expect(page.locator('button[type="submit"]')).toBeVisible();
-    await assertLoginLayout(page, viewport);
-
+    await loadAndAssertLoginSurface(page, viewport, mode);
     const screenshot = await compareScreenshot({
       page,
       baselinePath: join(process.cwd(), '.ui-audit', 'baselines', `${artifactName}.png`),
@@ -89,6 +75,27 @@ async function runLoginBaselineAudit(
     });
     collector.dispose();
   }
+}
+
+async function loadAndAssertLoginSurface(
+  page: import('@playwright/test').Page,
+  viewport: (typeof AUDIT_VIEWPORTS)[number],
+  mode: 'light' | 'dark',
+): Promise<void> {
+  await page.addInitScript((selectedMode) => {
+    localStorage.setItem('intelibill.theme.v1', selectedMode);
+    localStorage.removeItem('intelibill.merchant.palette.v1');
+  }, mode);
+  await mockExternalRequests(page);
+  await page.goto('/login');
+  await waitForStablePage(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'ib-default');
+  await expect(page.locator('.ib-auth-card')).toBeVisible();
+  await expect(page.locator('#identifier')).toBeVisible();
+  await expect(page.locator('#password')).toBeVisible();
+  await expect(page.locator('button[type="submit"]')).toBeVisible();
+  await assertLoginLayout(page, viewport);
 }
 
 function getAuditViewport(projectName: string) {

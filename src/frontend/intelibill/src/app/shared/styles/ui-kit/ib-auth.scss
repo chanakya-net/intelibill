@@ -289,7 +289,7 @@
     padding: 0.8rem 1.45rem;
     border-top: 1px solid var(--ib-border);
     background: var(--ib-surface-2);
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.85rem;
   }
 

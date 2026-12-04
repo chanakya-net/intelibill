@@ -256,9 +256,12 @@ export async function expectAxeColorContrastClean(
     .include(includeSelector)
     .withRules(['color-contrast'])
     .analyze();
+  const details = results.violations.map((violation) =>
+    violation.nodes.map((node) => ({ target: node.target, summary: node.failureSummary })),
+  );
   expect(
     results.violations,
-    `axe color-contrast violations in ${includeSelector}: ${JSON.stringify(results.violations.map((v) => v.nodes.map((n) => ({ target: n.target, summary: n.failureSummary }))))}`,
+    `axe color-contrast violations in ${includeSelector}: ${JSON.stringify(details)}`,
   ).toEqual([]);
 }
 

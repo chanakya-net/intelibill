@@ -81,7 +81,7 @@
   }
 
   .ib-editor-dialog-summary__name {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.88rem;
   }
 
@@ -135,7 +135,7 @@
   }
 
   .ib-editor-dialog-preview span {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.78rem;
     font-weight: 600;
   }

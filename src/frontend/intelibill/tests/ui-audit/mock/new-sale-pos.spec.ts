@@ -369,7 +369,11 @@ async function assertTaxedPosPaletteAndControls(
   await expect(summary).toContainText('Discount-₹37.50');
   await expect(summary).toContainText('Total Due₹337.50');
   await expect(summary).toContainText('Balance Due₹237.50');
-  await expectContrastAtLeast(summary.locator('.summary-row--total strong, .summary-total, strong').first(), 4.5, `${spec.id} ${mode} summary total`);
+  await expectContrastAtLeast(
+    summary.locator('.summary-total__amount'),
+    4.5,
+    `${spec.id} ${mode} summary total`,
+  );
 
   const recordSale = page.getByRole('button', { name: 'Record Sale' });
   await recordSale.scrollIntoViewIfNeeded();

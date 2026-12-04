@@ -451,6 +451,42 @@ function isHandledByShellFixture(method: string, path: string): boolean {
   );
 }
 
+const PALETTE_PAGED_PATHS = new Set([
+  '/api/expenses',
+  '/api/inventory/adjustments',
+  '/api/purchase-orders',
+  '/api/supplier-returns',
+  '/api/sales/credit-notes',
+  '/api/sales/offline-reconciliation',
+]);
+
+const PALETTE_ARRAY_PATHS = new Set([
+  '/api/services',
+  '/api/discounts',
+  '/api/inventory/batches',
+  '/api/tills',
+  '/api/tills/sessions',
+  '/api/billing/accounts',
+  '/api/billing/plans',
+  '/api/billing/invitations',
+  '/api/billing/ownership-transfers',
+]);
+
+const MOCK_TILL_SESSION = {
+  sessionId: 'session-001',
+  tillName: 'Main Till',
+  businessDate: '2026-07-29',
+  cashierName: 'Owner Auditor',
+  openedAt: '2026-07-29T04:00:00.000Z',
+  closedAt: '2026-07-29T13:00:00.000Z',
+  openingFloat: 1000,
+  expectedCash: 2500,
+  countedCash: 2500,
+  variance: 0,
+  status: 'Closed',
+  lateSupplements: [],
+} as const;
+
 async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void> {
   if (path === '/api/sales/sale-001') {
     await fulfillJson(route, { ...NORMAL_SALE, saleId: 'sale-001' });
@@ -465,31 +501,10 @@ async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void
     return;
   }
   if (path === '/api/tills/sessions/session-001') {
-    await fulfillJson(route, {
-      sessionId: 'session-001',
-      tillName: 'Main Till',
-      businessDate: '2026-07-29',
-      cashierName: 'Owner Auditor',
-      openedAt: '2026-07-29T04:00:00.000Z',
-      closedAt: '2026-07-29T13:00:00.000Z',
-      openingFloat: 1000,
-      expectedCash: 2500,
-      countedCash: 2500,
-      variance: 0,
-      status: 'Closed',
-      lateSupplements: [],
-    });
+    await fulfillJson(route, MOCK_TILL_SESSION);
     return;
   }
-  if (
-    path.endsWith('/directory') ||
-    path === '/api/expenses' ||
-    path === '/api/inventory/adjustments' ||
-    path === '/api/purchase-orders' ||
-    path === '/api/supplier-returns' ||
-    path === '/api/sales/credit-notes' ||
-    path === '/api/sales/offline-reconciliation'
-  ) {
+  if (path.endsWith('/directory') || PALETTE_PAGED_PATHS.has(path)) {
     await fulfillJson(route, {
       items: [],
       totalCount: 0,
@@ -499,17 +514,7 @@ async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void
     });
     return;
   }
-  if (
-    path === '/api/services' ||
-    path === '/api/discounts' ||
-    path === '/api/inventory/batches' ||
-    path === '/api/tills' ||
-    path === '/api/tills/sessions' ||
-    path === '/api/billing/accounts' ||
-    path === '/api/billing/plans' ||
-    path === '/api/billing/invitations' ||
-    path === '/api/billing/ownership-transfers'
-  ) {
+  if (PALETTE_ARRAY_PATHS.has(path)) {
     await fulfillJson(route, []);
     return;
   }
