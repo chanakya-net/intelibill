@@ -25,13 +25,9 @@ const OFFLINE_PACK_KEY = 'intelibill.offlineSales.offlinePack.v1';
 @Injectable({ providedIn: 'root' })
 export class OfflinePackStatusStorage {
   loadPackStatus(): OfflinePackStatus | null {
-    if (typeof localStorage === 'undefined') {
-      return null;
-    }
-
     let raw: Partial<OfflinePackStatus> | null;
     try {
-      raw = JSON.parse(localStorage.getItem(OFFLINE_PACK_KEY) ?? 'null') as Partial<OfflinePackStatus> | null;
+      raw = JSON.parse(globalThis.localStorage?.getItem(OFFLINE_PACK_KEY) ?? 'null') as Partial<OfflinePackStatus> | null;
     } catch {
       return null;
     }
@@ -51,15 +47,11 @@ export class OfflinePackStatusStorage {
 
   /** Stores the pack status; null forgets it (offline is off on this device). */
   savePackStatus(status: OfflinePackStatus | null): void {
-    if (typeof localStorage === 'undefined') {
-      return;
-    }
-
     try {
       if (status) {
-        localStorage.setItem(OFFLINE_PACK_KEY, JSON.stringify(status));
+        globalThis.localStorage?.setItem(OFFLINE_PACK_KEY, JSON.stringify(status));
       } else {
-        localStorage.removeItem(OFFLINE_PACK_KEY);
+        globalThis.localStorage?.removeItem(OFFLINE_PACK_KEY);
       }
     } catch {
       // Storage full or denied: the status is advisory and is worked out again on the next check.

@@ -1,5 +1,6 @@
 <brn-popover
   brnSelect
+  [role]="null"
   [value]="value()"
   [disabled]="disabled()"
   [itemToString]="resolveLabel"
@@ -20,7 +21,12 @@
 
   <ng-template brnPopoverContent class="ib-popover-pane">
     <div brnSelectContent class="ib-autocomplete__panel ib-select-panel">
-      <div brnSelectList class="ib-select-list">
+      <div
+        brnSelectList
+        class="ib-select-list"
+        [attr.aria-label]="ariaLabel() || null"
+        [attr.aria-labelledby]="ariaLabel() ? null : (triggerId() || 'ib-select-trigger')"
+      >
         @for (option of options(); track option.value) {
           <div brnSelectItem [value]="option.value" class="ib-autocomplete__item ib-select-item ib-num">
             <span>{{ option.label }}</span>

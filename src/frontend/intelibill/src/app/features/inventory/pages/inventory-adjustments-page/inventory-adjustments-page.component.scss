@@ -41,7 +41,7 @@
   input[type='checkbox'] {
     width: 1rem;
     height: 1rem;
-    accent-color: var(--ib-accent);
+    accent-color: var(--ib-primary);
   }
 }
 
@@ -70,7 +70,7 @@
   }
 
   span {
-    color: var(--ib-ink-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.78rem;
     overflow-wrap: anywhere;
   }
@@ -87,7 +87,7 @@
 }
 
 .money--negative {
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
 }
 
 .adjustment-list {
@@ -99,8 +99,8 @@
 .adjustment-card {
   padding: 0.875rem 1rem;
   border: 1px solid var(--ib-border);
-  border-radius: var(--ib-r-md);
-  background: var(--ib-surface-1);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
 }
 
 .adjustment-card-content {
@@ -136,14 +136,14 @@
   padding: 0.75rem 0.875rem;
   background: var(--ib-surface-2);
   border: 1px solid var(--ib-border);
-  border-radius: var(--ib-r-sm);
+  border-radius: var(--ib-radius-sm);
 
   strong {
     color: var(--ib-ink);
   }
 
   span {
-    color: var(--ib-ink-muted);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
     font-size: 0.8125rem;
   }
 }
@@ -152,7 +152,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  color: var(--ib-ink-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
   font-size: 0.78rem;
   line-height: 1.35;
   margin-top: 0.35rem;
@@ -164,15 +164,15 @@
 }
 
 .muted {
-  color: var(--ib-ink-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .validation-message {
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--ib-danger-border);
-  border-radius: var(--ib-r-sm);
+  border-radius: var(--ib-radius-sm);
   background: var(--ib-danger-bg);
-  color: var(--ib-danger);
+  color: var(--ib-danger-fg);
   font-size: 0.8125rem;
 }
 

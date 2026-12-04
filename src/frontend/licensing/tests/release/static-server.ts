@@ -14,6 +14,11 @@ export interface StaticServer {
   close(): Promise<void>;
 }
 
+export interface StaticServerOptions {
+  readonly rootHeader: string;
+  readonly roots: Readonly<Record<string, string>>;
+}
+
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -26,7 +31,25 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-export async function startStaticServer(root: string): Promise<StaticServer> {
+function selectRoot(
+  defaultRoot: string,
+  req: http.IncomingMessage,
+  options?: StaticServerOptions,
+): string {
+  if (!options) {
+    return defaultRoot;
+  }
+  const value = req.headers[options.rootHeader.toLowerCase()];
+  if (typeof value === 'string' && Object.hasOwn(options.roots, value)) {
+    return options.roots[value];
+  }
+  return defaultRoot;
+}
+
+export async function startStaticServer(
+  root: string,
+  options?: StaticServerOptions,
+): Promise<StaticServer> {
   const paths: string[] = [];
   const server = http.createServer(async (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://admin.test');
@@ -35,9 +58,13 @@ export async function startStaticServer(root: string): Promise<StaticServer> {
       res.writeHead(404, { 'Cache-Control': 'no-store' }).end();
       return;
     }
-    const file = (await resolveFile(root, pathname)) ?? join(root, 'index.html');
+    const activeRoot = selectRoot(root, req, options);
+    const file = (await resolveFile(activeRoot, pathname)) ?? join(activeRoot, 'index.html');
     const type = CONTENT_TYPES[extname(file)] ?? 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    const headers: http.OutgoingHttpHeaders = options
+      ? { 'Content-Type': type, 'Cache-Control': 'no-store', Vary: options.rootHeader }
+      : { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    res.writeHead(200, headers);
     res.end(await readFile(file));
   });
 

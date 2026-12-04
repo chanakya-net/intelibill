@@ -46,7 +46,7 @@
 
 .notif-card__sep {
   margin-inline: 0.35rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
 }
 
 .notif-card__badges {
@@ -71,7 +71,7 @@
 
 .notif-facts dt {
   font-weight: 600;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
 }
 
 .notif-facts dd {

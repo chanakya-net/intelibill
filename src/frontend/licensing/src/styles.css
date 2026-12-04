@@ -317,6 +317,22 @@ body {
     cursor: pointer;
   }
 
+  :root:is([data-palette='indigo-ink'], [data-palette='cobalt'], [data-palette='graphite'], [data-palette='lagoon']) main select {
+    background-image: linear-gradient(45deg, transparent 50%, var(--ib-ink-2) 50%),
+      linear-gradient(135deg, var(--ib-ink-2) 50%, transparent 50%);
+    background-position: right 1.02rem center, right 0.7rem center;
+    background-size: 0.32rem 0.32rem;
+  }
+
+  @media (forced-colors: active) {
+    :root:is([data-palette='indigo-ink'], [data-palette='cobalt'], [data-palette='graphite'], [data-palette='lagoon']) main select {
+      appearance: auto;
+      -webkit-appearance: auto;
+      padding-inline-end: 0.75rem;
+      background-image: none;
+    }
+  }
+
   main textarea {
     min-height: 5.25rem;
     resize: vertical;
@@ -570,7 +586,7 @@ body {
   }
 
   main dt {
-    color: var(--ib-muted);
+    color: var(--ib-muted-on-surface-2);
     font-size: 0.8rem;
     font-weight: 600;
     line-height: 1.45;
@@ -660,6 +676,10 @@ body {
     border-radius: var(--ib-radius-md);
     background: var(--ib-surface-2);
     min-width: 0;
+  }
+
+  :is(.adm-subcard, .ib-form-section, main details, main fieldset) :is(.ib-subtitle, .adm-panel-sub, .adm-field__hint, small) {
+    color: var(--ib-muted-on-surface-2);
   }
 
   .adm-list-stack {

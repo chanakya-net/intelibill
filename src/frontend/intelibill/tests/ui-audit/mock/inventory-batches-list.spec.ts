@@ -1,6 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  APPROVED_PALETTES,
+  alternatePaletteFor,
+  expectAxeColorContrastClean,
+  expectCloseRgb,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  parseRgbaChannels,
+  readRootTokenRgb,
+  sampleElementColors,
+  switchPaletteViaSiblingTab,
+  type ApprovedPaletteSpec,
+} from '../fixtures/palette-audit.helper';
+import {
   assertNoUnexpectedBrowserFailures,
   collectBrowserFailures,
   mockExternalRequests,
@@ -159,7 +172,110 @@ test.describe('inventory-batches-list', () => {
       collector.dispose();
     }
   });
+
+  for (const [spec, mode] of [
+    [APPROVED_PALETTES[1], 'dark'],
+    [APPROVED_PALETTES[3], 'light'],
+  ] as const) {
+    test(`themes batch editor muted roles, count dialog states, and row menu @palette-state ${spec.id} ${mode}`, async ({
+      page,
+    }, testInfo) => {
+      const collector = collectBrowserFailures(page);
+      const isMobile = testInfo.project.name === 'chromium-mobile';
+      try {
+        await openBatches(page, 'ready', BATCHES, 'en-IN', mode, spec.id);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+        await expect(page.locator('html')).toHaveAttribute('data-palette', spec.id);
+
+        await assertEditBatchDialogPalette(page, spec, mode, isMobile);
+        await assertCountStockDialogPalette(page, spec, mode, isMobile);
+        assertNoUnexpectedBrowserFailures(collector.failures);
+      } finally {
+        collector.dispose();
+      }
+    });
+  }
 });
+
+async function assertEditBatchDialogPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  const rows = page.locator(isMobile ? '.batch-card-item' : '.desktop-table tbody tr');
+  await rows.first().getByRole('button', { name: 'Actions' }).click();
+  const menu = page.locator('.row-menu[role="menu"]:visible');
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  await menu.getByText('Edit prices & details', { exact: true }).click();
+
+  const dialog = page.locator('[role="dialog"] .ib-modal:visible');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  const mutedToken = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted'));
+  for (const [selector, label] of [
+    ['.dialog-hint', 'batch editor hint'],
+    ['.currency-field__prefix', 'batch currency prefix'],
+  ] as const) {
+    const target = dialog.locator(selector).first();
+    await expect(target).toBeVisible();
+    expectCloseRgb(
+      (await sampleElementColors(target)).color,
+      [mutedToken[0], mutedToken[1], mutedToken[2]],
+      `${spec.id} ${mode} ${label}`,
+    );
+    await expectContrastAtLeast(target, 4.5, `${spec.id} ${mode} ${label}`);
+  }
+  const summaryLabel = dialog.locator('.dialog-summary__label').first();
+  await expect(summaryLabel).toBeVisible();
+  await expectContrastAtLeast(summaryLabel, 4.5, `${spec.id} ${mode} batch summary label`);
+  await expectAxeColorContrastClean(page, '.cdk-overlay-pane .ib-modal');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+async function assertCountStockDialogPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  const rows = page.locator(isMobile ? '.batch-card-item' : '.desktop-table tbody tr');
+  await rows.first().getByRole('button', { name: 'Actions' }).click();
+  const menu = page.locator('.row-menu[role="menu"]:visible');
+  await expect(menu).toBeVisible();
+  await menu.getByText('Count stock', { exact: true }).click();
+
+  const dialog = page.locator('[role="dialog"] .ib-modal:visible');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+
+  const countedInput = dialog.locator('#countedQuantity');
+  await countedInput.fill('2.1234');
+  await expectContrastAtLeast(
+    dialog.locator('.dialog-preview span').first(),
+    4.5,
+    `${spec.id} ${mode} count preview label`,
+  );
+  const negativeDelta = dialog.locator('.dialog-preview strong.tone-danger');
+  await expect(negativeDelta).toBeVisible();
+  const dangerFg = parseRgbaChannels(await readRootTokenRgb(page, '--ib-danger-fg'));
+  expectCloseRgb(
+    (await sampleElementColors(negativeDelta)).color,
+    [dangerFg[0], dangerFg[1], dangerFg[2]],
+    `${spec.id} ${mode} count negative delta color`,
+  );
+  await expectContrastAtLeast(negativeDelta, 4.5, `${spec.id} ${mode} count negative delta`);
+  const precisionError = dialog.getByTestId('count-quantity-precision');
+  await expect(precisionError).toBeVisible();
+  await expectContrastAtLeast(precisionError, 4.5, `${spec.id} ${mode} count field error`);
+  await expectAxeColorContrastClean(page, '.cdk-overlay-pane .ib-modal');
+
+  const alternate = alternatePaletteFor(spec.id);
+  await switchPaletteViaSiblingTab(page, alternate.id);
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(alternate[mode].surface));
+}
 
 type BatchState = 'loading' | 'error' | 'ready';
 
@@ -212,8 +328,14 @@ async function openBatches(
   state: BatchState,
   batches: readonly MockBatch[] = [],
   locale = 'en-IN',
+  theme?: 'light' | 'dark',
+  palette?: ApprovedPaletteSpec['id'],
 ): Promise<void> {
-  await mockExternalRequests(page, { authenticated: true, locale });
+  const localStorageEntries: Record<string, string> = {
+    ...(theme ? { 'intelibill.theme.v1': theme } : {}),
+    ...(palette ? { 'intelibill.merchant.palette.v1': palette } : {}),
+  };
+  await mockExternalRequests(page, { authenticated: true, locale, localStorageEntries });
   await page.route('http://localhost:5277/api/suppliers', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });

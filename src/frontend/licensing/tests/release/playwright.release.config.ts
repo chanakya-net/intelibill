@@ -1,8 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * Runs the admin production build in Chromium. `bun run audit:release` builds the app first, so the
- * suite never depends on the merchant app or on output left by an earlier build.
+ * Runs the admin production build in Chromium. `bun run audit:release` builds the admin app first.
+ * Most release specs depend only on `dist/ADMIN/browser`; the same-origin appearance profile case
+ * in `admin-landing.spec.ts` also builds the Merchant bundle once inside its worker fixture.
  */
 export default defineConfig({
   testDir: '.',

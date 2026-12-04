@@ -6,6 +6,7 @@ import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import {
   assertNoUnexpectedBrowserFailures,
   compareScreenshot,
+  isBaselineRequired,
   isBaselineUpdateEnabled,
   type BrowserFailure,
 } from './audit-page';
@@ -18,6 +19,12 @@ describe('audit baseline contract', () => {
 
   it('only enables baseline writes in the explicit baseline mode', () => {
     expect(isBaselineUpdateEnabled({ UI_AUDIT_UPDATE_BASELINE: '1' })).toBe(true);
+  });
+
+  it('requires approved baselines only when UI_AUDIT_REQUIRE_BASELINE=1', () => {
+    expect(isBaselineRequired({})).toBe(false);
+    expect(isBaselineRequired({ UI_AUDIT_REQUIRE_BASELINE: '0' })).toBe(false);
+    expect(isBaselineRequired({ UI_AUDIT_REQUIRE_BASELINE: '1' })).toBe(true);
   });
 });
 
@@ -108,5 +115,22 @@ describe('compareScreenshot baseline contract', () => {
     expect(result.status).toBe('matched');
     const onDisk = await readFile(baselinePath);
     expect(onDisk).toEqual(screenshot);
+  });
+
+  it('throws when requireBaseline=true and the approved baseline is missing', async () => {
+    const baselinePath = join(testDir, 'missing-baseline.png');
+    const mockPage = {
+      screenshot: vi.fn().mockResolvedValue(Buffer.from('current-render')),
+      waitForTimeout: vi.fn().mockResolvedValue(undefined),
+    };
+
+    await expect(
+      compareScreenshot({
+        page: mockPage as any,
+        baselinePath,
+        updateBaseline: false,
+        requireBaseline: true,
+      }),
+    ).rejects.toThrow(/required approved baseline is missing/);
   });
 });

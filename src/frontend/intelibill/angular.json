@@ -38,6 +38,11 @@
                 "glob": "**/*",
                 "input": "node_modules/@intelibill/ui/fonts",
                 "output": "fonts"
+              },
+              {
+                "glob": "ib-theme-startup.v1.js",
+                "input": "node_modules/@intelibill/ui/bootstrap",
+                "output": "/"
               }
             ],
             "styles": [

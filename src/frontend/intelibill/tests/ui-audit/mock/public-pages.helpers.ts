@@ -51,11 +51,11 @@ export async function isolatedLocalePage(
 export async function assertAuthLayout(page: Page, viewport: Viewport): Promise<void> {
   const metrics = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
-    const card = rect('.auth-card');
-    const form = rect('.auth-card form');
+    const card = rect('.ib-auth-card');
+    const form = rect('.ib-auth-card form');
     const language = rect('#language');
-    const panel = document.querySelector<HTMLElement>('.visual-panel');
-    const stage = document.querySelector<HTMLElement>('.auth-stage');
+    const panel = document.querySelector<HTMLElement>('.ib-auth-visual');
+    const stage = document.querySelector<HTMLElement>('.ib-auth-stage');
 
     return {
       documentWidth: document.documentElement.scrollWidth,
@@ -101,7 +101,7 @@ export async function assertAuthenticatedDestination(page: Page): Promise<void> 
 
 export async function assertActiveLocale(page: Page, language: SupportedLanguage): Promise<void> {
   await expect(page.locator('#language')).toHaveValue(language);
-  await expect(page.locator('.auth-card h2')).not.toContainText('auth.');
+  await expect(page.locator('.ib-auth-card h1, .ib-auth-card h2').first()).not.toContainText('auth.');
 }
 
 export async function fillRegisterForm(page: Page): Promise<void> {

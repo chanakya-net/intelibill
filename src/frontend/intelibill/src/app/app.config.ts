@@ -17,6 +17,7 @@ import { metaReducers, rootReducers } from './core/state';
 import { provideServiceWorker } from '@angular/service-worker';
 import { firstValueFrom } from 'rxjs';
 import { provideTransloco, translocoConfig } from '@jsverse/transloco';
+import { IB_THEME_APP_ID, IbThemeService } from '@intelibill/ui/theme';
 
 import { AuthService } from './core/auth/auth.service';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
@@ -32,6 +33,7 @@ import { OfflineSalesQueueSyncService } from './features/sales/services/offline-
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    { provide: IB_THEME_APP_ID, useValue: 'merchant' },
     BillingRealtime,
     provideBrowserGlobalErrorListeners(),
     provideAnimationsAsync(),
@@ -65,6 +67,7 @@ export const appConfig: ApplicationConfig = {
 };
 
 function initializeAppServices(): () => Promise<void> {
+  inject(IbThemeService);
   const localizationService = inject(LocalizationService);
   const authService = inject(AuthService);
   const injector = inject(Injector);

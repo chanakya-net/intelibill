@@ -6,6 +6,7 @@
     // Compile workspace TypeScript with the app in development and in the Angular test builder.
     "paths": {
       "@intelibill/ui": ["../shared/ui/src/index.ts"],
+      "@intelibill/ui/theme": ["../shared/ui/src/theme/ib-theme.service.ts"],
       "@intelibill/api": ["../shared/api/src/index.ts"]
     },
     "strict": true,

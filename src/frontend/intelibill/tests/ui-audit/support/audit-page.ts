@@ -24,7 +24,11 @@ export interface FailureCollectorOptions {
 }
 
 export function isBaselineUpdateEnabled(environment: NodeJS.ProcessEnv): boolean {
-  return environment.UI_AUDIT_UPDATE_BASELINE === '1';
+  return environment['UI_AUDIT_UPDATE_BASELINE'] === '1';
+}
+
+export function isBaselineRequired(environment: NodeJS.ProcessEnv): boolean {
+  return environment['UI_AUDIT_REQUIRE_BASELINE'] === '1';
 }
 
 export function collectBrowserFailures(
@@ -406,13 +410,75 @@ export async function mockExternalRequests(
       return;
     }
 
+    if (route.request().method() === 'GET' && requestUrl.pathname === '/api/auth/phone/availability') {
+      await fulfillJson(route, { enabled: false });
+      return;
+    }
+
+    if (route.request().method() === 'GET' && requestUrl.pathname === '/api/auth/sign-in-methods') {
+      await fulfillJson(route, { hasPassword: true });
+      return;
+    }
+
+    if (
+      route.request().method() === 'GET' &&
+      /^\/api\/licensing\/shops\/[^/]+\/status$/.test(requestUrl.pathname)
+    ) {
+      const shopId = requestUrl.pathname.split('/')[4] ?? 'ui-audit-shop';
+      await fulfillJson(route, {
+        schemaVersion: 1,
+        shopId,
+        evaluatedAt: '2026-07-29T00:00:00.000Z',
+        state: 'Active',
+        term: {
+          termId: 'term-ui-audit',
+          state: 'Active',
+          evidenceState: 'Complete',
+          basis: 'Paid',
+          billingPeriod: 'Month',
+          timeZone: 'Asia/Kolkata',
+          startsAt: '2026-07-01T00:00:00.000Z',
+          paidThrough: '2099-01-01T00:00:00.000Z',
+          graceEndsAt: '2099-01-08T00:00:00.000Z',
+          accessEndsAt: '2099-01-08T00:00:00.000Z',
+          nextDeadline: '2099-01-01T00:00:00.000Z',
+          nextPeriodEndsAt: null,
+          coverageMode: 'Independent',
+          purchasedCapacity: 1,
+          memberAllowance: 5,
+          sourceReference: 'ui-audit',
+          developmentFixture: false,
+          commercial: null,
+        },
+        accountId: null,
+        observeOnly: true,
+        entitlementSynchronization: 'NotAvailable',
+        paymentVerification: 'NotAvailable',
+      });
+      return;
+    }
+
+    if (
+      route.request().method() === 'GET' &&
+      /^\/api\/licensing\/shops\/[^/]+\/notices$/.test(requestUrl.pathname)
+    ) {
+      const shopId = requestUrl.pathname.split('/')[4] ?? 'ui-audit-shop';
+      await fulfillJson(route, {
+        schemaVersion: 1,
+        shopId,
+        evaluatedAt: '2026-07-29T00:00:00.000Z',
+        notices: [],
+        nextDueAt: null,
+        nextCursor: null,
+      });
+      return;
+    }
+
     if (route.request().method() === 'GET' && requestUrl.pathname === '/api/tills/capabilities') {
       await fulfillJson(route, {
         enabled: false,
         mixedTenderEnabled: false,
-        businessDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
-          new Date(),
-        ),
+        businessDate: '2026-07-29',
       });
       return;
     }
@@ -707,6 +773,7 @@ export async function compareScreenshot(options: {
   readonly page: Page;
   readonly baselinePath: string;
   readonly updateBaseline: boolean;
+  readonly requireBaseline?: boolean;
 }): Promise<{
   readonly status: 'updated' | 'matched' | 'stable-without-baseline';
   readonly bytes: Buffer;
@@ -720,6 +787,9 @@ export async function compareScreenshot(options: {
   }
 
   if (!(await fileExists(options.baselinePath))) {
+    if (options.requireBaseline) {
+      throw new Error(`required approved baseline is missing: ${options.baselinePath}`);
+    }
     await options.page.waitForTimeout(250);
     const repeat = await options.page.screenshot({ fullPage: true, animations: 'disabled' });
     if (!bytes.equals(repeat)) {

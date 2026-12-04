@@ -53,7 +53,7 @@
 .attention-count-card dt {
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
 }
 
 .attention-count-card dd {
@@ -156,7 +156,7 @@
   border: 1px dashed var(--ib-border-strong);
   border-radius: var(--ib-radius-md);
   background: var(--ib-surface-2);
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
   text-align: center;
   font-size: 0.88rem;
 }

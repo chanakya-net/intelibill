@@ -1,66 +1,164 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ValueProvider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { IB_THEME_APP_ID, IB_THEME_STORAGE_KEY, ibPaletteStorageKey } from '@intelibill/ui/theme';
+import { IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import bn from '../assets/i18n/bn-IN.json';
 import en from '../assets/i18n/en-IN.json';
+import gu from '../assets/i18n/gu-IN.json';
 import hi from '../assets/i18n/hi-IN.json';
+import kn from '../assets/i18n/kn-IN.json';
+import ml from '../assets/i18n/ml-IN.json';
+import mr from '../assets/i18n/mr-IN.json';
+import ta from '../assets/i18n/ta-IN.json';
+import te from '../assets/i18n/te-IN.json';
 import { App } from './app';
+import { appConfig } from './app.config';
+import { ADMIN_SUPPORTED_LANGUAGE_CODES } from './core/i18n/admin-languages';
 import { AdminSessionService } from './features/auth/admin-session.service';
 
 @Component({
+  selector: 'adm-overview-stub',
   template: '<h1 class="ib-page-title">Overview page</h1>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class OverviewStub {}
 
 @Component({
+  selector: 'adm-finance-stub',
   template: '<h1 class="ib-page-title">Finance queue</h1>',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class FinanceStub {}
 
+@Component({
+  selector: 'adm-sign-in-stub',
+  template: '<h1 class="ib-page-title">Sign in</h1>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class SignInStub {}
+
 interface MediaStub {
-  matches: boolean;
-  listeners: ((event: { matches: boolean }) => void)[];
+  narrow: boolean;
+  systemDark: boolean;
+  narrowListeners: ((event: { matches: boolean }) => void)[];
+  colorListeners: ((event: { matches: boolean }) => void)[];
 }
 
-let media: MediaStub;
+interface RenderOptions {
+  grants?: string[];
+  state?: 'authenticated' | 'unauthenticated';
+  url?: string;
+}
 
-function stubViewport(narrow: boolean) {
-  media = { matches: narrow, listeners: [] };
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    get matches() { return media.matches; },
-    media: query,
-    addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => media.listeners.push(listener),
-    removeEventListener: vi.fn(),
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-  }));
+const CANONICAL_PALETTES = ['IB-Default', 'Indigo Ink', 'Cobalt', 'Graphite', 'Lagoon'] as const;
+
+const LOCALE_DICTS = {
+  'en-IN': en,
+  'hi-IN': hi,
+  'ta-IN': ta,
+  'te-IN': te,
+  'bn-IN': bn,
+  'ml-IN': ml,
+  'kn-IN': kn,
+  'mr-IN': mr,
+  'gu-IN': gu,
+} as const;
+
+let media: MediaStub;
+const storage = new Map<string, string>();
+const mockStorage: Storage = {
+  get length() {
+    return storage.size;
+  },
+  clear: () => storage.clear(),
+  getItem: (key: string) => storage.get(key) ?? null,
+  key: (index: number) => Array.from(storage.keys())[index] ?? null,
+  removeItem: (key: string) => {
+    storage.delete(key);
+  },
+  setItem: (key: string, value: string) => {
+    storage.set(key, value);
+  },
+};
+
+let origScrollIntoView: typeof HTMLElement.prototype.scrollIntoView;
+
+function stubSelectDom() {
+  origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal('ResizeObserver', class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  });
+}
+
+function stubStorage() {
+  storage.clear();
+  vi.stubGlobal('localStorage', mockStorage);
+  Object.defineProperty(window, 'localStorage', { value: mockStorage, configurable: true });
+}
+
+function stubViewport(narrow: boolean, systemDark = false) {
+  media = { narrow, systemDark, narrowListeners: [], colorListeners: [] };
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const isColorScheme = query.includes('prefers-color-scheme: dark');
+    const listeners = isColorScheme ? media.colorListeners : media.narrowListeners;
+    return {
+      get matches() {
+        return isColorScheme ? media.systemDark : media.narrow;
+      },
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) => listeners.push(listener),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    };
+  });
 }
 
 function resize(narrow: boolean) {
-  media.matches = narrow;
-  media.listeners.forEach(listener => listener({ matches: narrow }));
+  media.narrow = narrow;
+  media.narrowListeners.forEach((listener) => listener({ matches: narrow }));
 }
 
-async function render(grants: string[] = ['billing']) {
-  const capabilities = signal(grants);
+function findThemeAppProvider(): ValueProvider | undefined {
+  return appConfig.providers.find(
+    (provider): provider is ValueProvider =>
+      typeof provider === 'object' && provider !== null && 'provide' in provider && provider.provide === IB_THEME_APP_ID,
+  );
+}
+
+async function render(grantsOrOptions: string[] | RenderOptions = ['billing']) {
+  const options: RenderOptions = Array.isArray(grantsOrOptions) ? { grants: grantsOrOptions } : grantsOrOptions;
+  const capabilities = signal(options.grants ?? ['billing']);
+  const state = signal<'authenticated' | 'unauthenticated'>(options.state ?? 'authenticated');
+  const url = options.url ?? (state() === 'authenticated' ? '/' : '/auth/sign-in');
+  const themeAppProvider = findThemeAppProvider();
   TestBed.configureTestingModule({
     imports: [TranslocoTestingModule.forRoot({
-      langs: { 'en-IN': en, 'hi-IN': hi },
-      translocoConfig: { availableLangs: ['en-IN', 'hi-IN'], defaultLang: 'en-IN', reRenderOnLangChange: true },
+      langs: LOCALE_DICTS,
+      translocoConfig: {
+        availableLangs: [...ADMIN_SUPPORTED_LANGUAGE_CODES],
+        defaultLang: 'en-IN',
+        reRenderOnLangChange: true,
+      },
       preloadLangs: true,
     })],
     providers: [
+      ...(themeAppProvider ? [themeAppProvider] : []),
       provideRouter([
         { path: '', component: OverviewStub },
         { path: 'attention/finance', component: FinanceStub },
+        { path: 'auth/sign-in', component: SignInStub },
       ]),
       {
         provide: AdminSessionService,
         useValue: {
-          state: signal('authenticated'), capabilities, notice: signal('none'), signOutNotice: signal(null),
+          state, capabilities, notice: signal('none'), signOutNotice: signal(null),
           adminId: signal('a1'), sessionId: signal('s1'), signOut: vi.fn(),
         },
       },
@@ -68,9 +166,9 @@ async function render(grants: string[] = ['billing']) {
   });
   const fixture = TestBed.createComponent(App);
   document.body.appendChild(fixture.nativeElement);
-  await TestBed.inject(Router).navigateByUrl('/');
+  await TestBed.inject(Router).navigateByUrl(url);
   await settle(fixture);
-  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities };
+  return { fixture, el: fixture.nativeElement as HTMLElement, capabilities, state };
 }
 
 async function settle(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) {
@@ -83,18 +181,59 @@ function key(target: Element, name: string, shiftKey = false) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true, cancelable: true }));
 }
 
+async function pickPalette(
+  fixture: { detectChanges(): void; whenStable(): Promise<unknown> },
+  container: HTMLElement,
+  optionLabel: string,
+) {
+  const swatch = container.querySelector<HTMLButtonElement>(`.ib-palette-bar button[aria-label="${optionLabel}"]`);
+  swatch!.click();
+  await settle(fixture);
+}
+
+async function assertLocalizedAppearanceLabels(
+  fixture: { detectChanges(): void; whenStable(): Promise<unknown> },
+  el: HTMLElement,
+  expectedPaletteName: string,
+) {
+  const transloco = TestBed.inject(TranslocoService);
+  for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
+    transloco.setActiveLang(code);
+    await settle(fixture);
+    const shell = LOCALE_DICTS[code].console.shell;
+    expect(el.querySelector('.adm-topbar button.ib-theme-trigger')?.getAttribute('aria-label')).toBe(shell.themeAppearance);
+    const sidebarToggle = el.querySelector('aside.adm-sidebar--desktop ib-theme-toggle.is-inline')!;
+    expect(sidebarToggle.querySelector('.ib-segmented')?.getAttribute('aria-label')).toBe(shell.themeLabel);
+    expect(sidebarToggle.querySelector('.ib-palette-bar')?.getAttribute('aria-label')).toBe(shell.themePalette);
+    expect(sidebarToggle.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(expectedPaletteName);
+    const modeButtons = Array.from(sidebarToggle.querySelectorAll('.ib-segmented__item'))
+      .map((button) => button.textContent?.trim());
+    expect(modeButtons).toEqual([shell.themeLight, shell.themeDark, shell.themeSystem]);
+  }
+}
+
 const sidebar = () => document.querySelector('aside.adm-sidebar') as HTMLElement | null;
 const sheetDialog = () => document.querySelector('cdk-dialog-container[role="dialog"]') as HTMLElement | null;
 const toggle = (el: HTMLElement) => el.querySelector('button.adm-menu-toggle') as HTMLButtonElement;
 const langTrigger = (el: HTMLElement) => el.querySelector('button.adm-lang-trigger') as HTMLButtonElement;
 const langPopover = () => document.querySelector('.adm-lang-popover') as HTMLElement | null;
 
-beforeEach(() => stubViewport(true));
+beforeEach(() => {
+  stubStorage();
+  stubSelectDom();
+  stubViewport(true);
+});
 
 afterEach(() => {
   TestBed.resetTestingModule();
+  HTMLElement.prototype.scrollIntoView = origScrollIntoView;
   vi.unstubAllGlobals();
+  storage.clear();
   document.body.innerHTML = '';
+  document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-palette');
+  document.documentElement.style.colorScheme = '';
+  document.documentElement.lang = '';
 });
 
 describe('provider console navigation', () => {
@@ -234,5 +373,105 @@ describe('provider console navigation', () => {
     await settle(fixture);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeNull();
     expect(el.querySelector('a[href="/reports/money"]')).toBeNull();
+  });
+
+  it('opens sign-in in the saved mode and changes only the licensing palette', async () => {
+    stubViewport(false);
+    localStorage.setItem(IB_THEME_STORAGE_KEY, 'dark');
+
+    const { fixture, el } = await render({ state: 'unauthenticated', grants: [], url: '/auth/sign-in' });
+    expect(el.querySelector('.adm-auth-shell')).toBeTruthy();
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['palette']).toBe('ib-default');
+
+    const trigger = el.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]');
+    expect(trigger).toBeTruthy();
+    trigger!.click();
+    await settle(fixture);
+
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]');
+    expect(dialog).toBeTruthy();
+    const darkBtn = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('[aria-label="Theme"] button'))
+      .find((button) => button.textContent?.trim() === 'Dark');
+    expect(darkBtn?.getAttribute('aria-pressed')).toBe('true');
+
+    const paletteBar = dialog!.querySelector<HTMLElement>('.ib-palette-bar');
+    expect(paletteBar?.getAttribute('aria-label')).toBe('Palette');
+    const swatches = Array.from(paletteBar!.querySelectorAll<HTMLButtonElement>('button'));
+    expect(swatches.map((btn) => btn.getAttribute('aria-label'))).toEqual([...CANONICAL_PALETTES]);
+    expect(swatches[0]?.getAttribute('aria-pressed')).toBe('true');
+    swatches.find((btn) => btn.getAttribute('aria-label') === 'Lagoon')!.click();
+    await settle(fixture);
+
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['palette']).toBe('lagoon');
+    expect(localStorage.getItem(IB_THEME_STORAGE_KEY)).toBe('dark');
+    expect(localStorage.getItem(ibPaletteStorageKey('licensing'))).toBe('lagoon');
+    expect(localStorage.getItem(ibPaletteStorageKey('merchant'))).toBeNull();
+
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+    localStorage.setItem(ibPaletteStorageKey('licensing'), 'unknown-palette');
+    localStorage.setItem(ibPaletteStorageKey('merchant'), 'cobalt');
+
+    await render({ state: 'unauthenticated', grants: [], url: '/auth/sign-in' });
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['palette']).toBe('ib-default');
+    expect(localStorage.getItem(ibPaletteStorageKey('merchant'))).toBe('cobalt');
+  });
+
+  it('keeps console appearance controls and mode shortcuts in sync', async () => {
+    stubViewport(false);
+    const { fixture, el } = await render(['billing']);
+
+    const desktopInline = el.querySelector<HTMLElement>('aside.adm-sidebar--desktop ib-theme-toggle.is-inline');
+    expect(desktopInline).toBeTruthy();
+    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('IB-Default');
+    await pickPalette(fixture, desktopInline!, 'Cobalt');
+    expect(document.documentElement.dataset['palette']).toBe('cobalt');
+
+    const compactTrigger = el.querySelector<HTMLButtonElement>('.adm-topbar button[aria-label="Appearance"]')!;
+    compactTrigger.click();
+    await settle(fixture);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]')!;
+    expect(dialog.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Cobalt');
+    await pickPalette(fixture, dialog, 'Lagoon');
+    expect(desktopInline!.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
+    key(document.body, 'Escape');
+    await settle(fixture);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(document.documentElement.dataset['palette']).toBe('lagoon');
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['palette']).toBe('lagoon');
+
+    const themeCmd = TestBed.inject(IbShortcutRegistryService).commands().find((cmd) => cmd.id === 'adm-cmd-theme');
+    expect(themeCmd).toBeTruthy();
+    themeCmd!.run();
+    await settle(fixture);
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(localStorage.getItem(IB_THEME_STORAGE_KEY)).toBe('system');
+    expect(document.documentElement.dataset['palette']).toBe('lagoon');
+
+    resize(true);
+    await settle(fixture);
+    toggle(el).click();
+    await settle(fixture);
+    const sheetInline = sidebar()!.querySelector<HTMLElement>('ib-theme-toggle.is-inline');
+    expect(sheetInline?.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
+    expect(
+      sheetInline?.querySelector('.ib-palette-bar button[aria-label="Lagoon"]')?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    key(document.activeElement!, 'Escape');
+    await settle(fixture);
+    resize(false);
+    await settle(fixture);
+
+    await assertLocalizedAppearanceLabels(fixture, el, 'Lagoon');
   });
 });

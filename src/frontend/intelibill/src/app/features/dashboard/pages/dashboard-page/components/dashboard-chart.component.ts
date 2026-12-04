@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { IbCardComponent, IbThemeService } from '@intelibill/ui';
+import { IbCardComponent, type IbPaletteId, IbThemeService } from '@intelibill/ui';
 import {
   BarController,
   BarElement,
@@ -30,6 +31,11 @@ import {
 } from '../../../services/dashboard.models';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Legend, Tooltip);
+
+interface UpdatableTooltip {
+  getActiveElements(): readonly unknown[];
+  update?: (changed?: boolean) => void;
+}
 
 interface ChartPalette {
   revenueBorder: string;
@@ -72,6 +78,73 @@ const DARK_PALETTE: ChartPalette = {
   tooltipBody: '#d1d5db',
   tooltipBorder: '#37404f',
 };
+
+const HARMONIZED_EXPENSE_COLORS: Record<IbPaletteId, { light: string; dark: string }> = {
+  'ib-default': { light: '#047857', dark: '#6ee7b7' },
+  'indigo-ink': { light: '#0d9488', dark: '#5eead4' },
+  cobalt: { light: '#0f766e', dark: '#5eead4' },
+  graphite: { light: '#0d9488', dark: '#5eead4' },
+  lagoon: { light: '#d97706', dark: '#fbbf24' },
+};
+
+function parseRgbChannels(color: string): readonly [number, number, number] | null {
+  const trimmed = color.trim();
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+  if (hexMatch) {
+    const raw = hexMatch[1];
+    const full = raw.length === 3 ? raw.split('').map((ch) => ch + ch).join('') : raw;
+    return [
+      Number.parseInt(full.slice(0, 2), 16),
+      Number.parseInt(full.slice(2, 4), 16),
+      Number.parseInt(full.slice(4, 6), 16),
+    ];
+  }
+
+  const rgbMatch = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)$/i.exec(trimmed);
+  if (!rgbMatch) {
+    return null;
+  }
+
+  return [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])];
+}
+
+function withAlpha(color: string, alpha: number, fallback: string): string {
+  const channels = parseRgbChannels(color);
+  if (!channels) {
+    return fallback;
+  }
+
+  return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${alpha})`;
+}
+
+function resolveChartPalette(
+  document: Document,
+  paletteId: IbPaletteId,
+  isDark: boolean,
+): ChartPalette {
+  const fallback = isDark ? DARK_PALETTE : LIGHT_PALETTE;
+  const styles = document.defaultView?.getComputedStyle(document.documentElement);
+  const primary = styles?.getPropertyValue('--ib-primary').trim() || fallback.revenueBorder;
+  const ink = styles?.getPropertyValue('--ib-ink').trim() || fallback.legendColor;
+  const surface = styles?.getPropertyValue('--ib-surface').trim() || fallback.tooltipBg;
+  const expense = isDark
+    ? HARMONIZED_EXPENSE_COLORS[paletteId].dark
+    : HARMONIZED_EXPENSE_COLORS[paletteId].light;
+
+  return {
+    revenueBorder: primary,
+    revenueFill: withAlpha(primary, isDark ? 0.88 : 0.86, primary),
+    expensesBorder: expense,
+    expensesFill: withAlpha(expense, 0.82, expense),
+    tickColor: withAlpha(ink, 0.78, ink),
+    legendColor: ink,
+    gridColor: withAlpha(ink, isDark ? 0.12 : 0.1, fallback.gridColor),
+    tooltipBg: surface,
+    tooltipTitle: ink,
+    tooltipBody: ink,
+    tooltipBorder: primary,
+  };
+}
 
 const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -211,6 +284,7 @@ function buildRevenueVsExpensesData(
 export class DashboardChartComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly theme = inject(IbThemeService);
+  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly dashboard = input<DashboardDto | null>(null);
@@ -218,7 +292,15 @@ export class DashboardChartComponent {
   readonly salesTrendCanvas = viewChild<ElementRef<HTMLCanvasElement>>('salesTrendCanvas');
   readonly revenueVsExpensesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueVsExpensesCanvas');
 
-  private readonly palette = computed<ChartPalette>(() => (this.theme.isDark() ? DARK_PALETTE : LIGHT_PALETTE));
+  private readonly palette = computed<ChartPalette>(() => {
+    const isDark = this.theme.isDark();
+    const paletteId = this.theme.palette();
+    if (paletteId === 'ib-default') {
+      return isDark ? DARK_PALETTE : LIGHT_PALETTE;
+    }
+
+    return resolveChartPalette(this.document, paletteId, isDark);
+  });
 
   readonly salesTrendChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
   readonly revenueVsExpensesChartOptionsSignal = computed(() => createCurrencyBarChartOptions(this.palette()));
@@ -290,6 +372,12 @@ export class DashboardChartComponent {
       existing.data = data;
       existing.options = options;
       existing.update('none');
+      const tooltip = existing.tooltip as unknown as UpdatableTooltip | undefined;
+      if (tooltip && tooltip.getActiveElements().length > 0 && typeof tooltip.update === 'function') {
+        // Chart.js caches tooltip labelTextColors across chart.update() until tooltip.update(true) runs.
+        tooltip.update(true);
+        existing.draw();
+      }
       return existing;
     }
 

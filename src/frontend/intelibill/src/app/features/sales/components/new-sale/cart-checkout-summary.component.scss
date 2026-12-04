@@ -88,7 +88,7 @@
 }
 
 .summary-line--muted {
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .summary-line--discount {
@@ -127,7 +127,7 @@
 .summary-hint {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .discount-editor {

@@ -1,7 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { AUTH_ENDPOINTS } from '../../../src/app/core/auth/auth.constants';
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
+import {
+  APPROVED_PALETTES,
+  expectAxeColorContrastClean,
+  expectCloseRgb,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  hexToRgb,
+  sampleElementColors,
+  switchPaletteViaSiblingTab,
+  type ApprovedPaletteSpec,
+} from '../fixtures/palette-audit.helper';
 import {
   mockAuthenticatedShellRequests,
   mockForgotPasswordDelayed,
@@ -280,4 +291,187 @@ test.describe('public-pages: locales and wildcard', () => {
       expect(width).toBeLessThanOrEqual(viewportFor(info.project.name).width + 1);
     });
   });
+
+  test('themes all public auth and invitation pages, focus, validation, and desktop visual panel @palette-public', async ({
+    page,
+  }, info) => {
+    const isMobile = info.project.name.includes('mobile');
+    const targetSpec = isMobile ? APPROVED_PALETTES[3] : APPROVED_PALETTES[1];
+    const targetMode = isMobile ? 'dark' : 'light';
+
+    await auditPublicPage(page, '/login', undefined, async (current) => {
+      await assertLoginDefaultAndSwitchedPalette(current, targetSpec, targetMode, isMobile);
+    });
+
+    const otherPublicRoutes = [
+      '/register',
+      '/forgot-password',
+      `/reset-password${RESET_QUERY}`,
+      '/auth/verify-email',
+      '/auth/phone',
+      '/invitations/accept',
+    ] as const;
+
+    for (const route of otherPublicRoutes) {
+      await auditPublicPage(
+        page,
+        route,
+        async (current) => {
+          await seedPublicTheme(current, targetSpec.id, targetMode);
+        },
+        async (current) => {
+          await assertPublicRoutePalette(current, targetSpec, targetMode, isMobile);
+        },
+      );
+    }
+  });
+
+  test('themes login auth footer and shell with WCAG AA contrast in lagoon light @palette-public', async ({
+    page,
+  }, info) => {
+    const isMobile = info.project.name.includes('mobile');
+    const lagoon = APPROVED_PALETTES[3];
+    await auditPublicPage(
+      page,
+      '/login',
+      async (current) => {
+        await seedPublicTheme(current, lagoon.id, 'light');
+      },
+      async (current) => {
+        await assertPublicRoutePalette(current, lagoon, 'light', isMobile);
+        const footer = current.locator('.ib-auth-footer');
+        await expect(footer).toBeVisible();
+        await expectContrastAtLeast(footer, 4.5, 'lagoon light login auth footer');
+        await expectAxeColorContrastClean(current, '.ib-auth-shell');
+      },
+    );
+  });
+
+  test('wildcard route picks up stored palette and updates live while open @palette-public', async ({
+    page,
+  }) => {
+    const initial = APPROVED_PALETTES[1];
+    const next = APPROVED_PALETTES[3];
+    await auditPublicPage(
+      page,
+      '/this-route-does-not-exist',
+      async (current) => {
+        await seedPublicTheme(current, initial.id, 'dark');
+      },
+      async (current) => {
+        const shell = current.locator('.not-found-shell');
+        const card = current.locator('.not-found-card');
+        await expect(card).toBeVisible();
+        await expect(current.locator('html')).toHaveAttribute('data-palette', initial.id);
+        await expect(current.locator('html')).toHaveAttribute('data-theme', 'dark');
+        await expect(shell).toHaveCSS('background-color', hexToCssRgb(initial.dark.canvas));
+        await expect(card).toHaveCSS('background-color', hexToCssRgb(initial.dark.surface));
+
+        await switchPaletteViaSiblingTab(current, next.id);
+        await expect(current.locator('html')).toHaveAttribute('data-theme', 'dark');
+        await expect(shell).toHaveCSS('background-color', hexToCssRgb(next.dark.canvas));
+        await expect(card).toHaveCSS('background-color', hexToCssRgb(next.dark.surface));
+        await expectContrastAtLeast(card.locator('.not-found-card__title'), 4.5, 'wildcard title');
+        await expectAxeColorContrastClean(current, '.not-found-shell');
+      },
+    );
+  });
 });
+
+async function seedPublicTheme(
+  page: Page,
+  paletteId: ApprovedPaletteSpec['id'],
+  mode: 'light' | 'dark',
+): Promise<void> {
+  await page.addInitScript(
+    ([palette, theme]) => {
+      localStorage.setItem('intelibill.merchant.palette.v1', palette);
+      localStorage.setItem('intelibill.theme.v1', theme);
+    },
+    [paletteId, mode] as const,
+  );
+}
+
+async function assertLoginDefaultAndSwitchedPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  if (!isMobile) {
+    const visual = page.locator('.ib-auth-visual');
+    await expect(visual).toHaveCSS('background-color', 'rgb(20, 23, 29)');
+    await expect(visual.locator('.ib-auth-visual__eyebrow')).toHaveCSS('color', 'rgb(244, 162, 130)');
+  }
+
+  const trigger = page.locator('.ib-auth-topbar__controls').getByRole('button', { name: 'Appearance' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog).toBeVisible();
+  const modeButton = dialog.getByRole('group', { name: 'Theme' }).getByRole('button', {
+    name: mode === 'dark' ? 'Dark' : 'Light',
+  });
+  await modeButton.click();
+
+  const paletteGroup = dialog.getByRole('group', { name: 'Palette' });
+  await expect(paletteGroup).toBeVisible();
+  const swatch = paletteGroup.getByRole('button', { name: spec.name, exact: true });
+  await swatch.click();
+  await expect(swatch).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('.ib-theme-field__value')).toHaveText(spec.name);
+  await expectContrastAtLeast(dialog.locator('.ib-theme-field__value'), 4.5, 'public palette active label');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.mouse.move(0, 0);
+
+  await assertPublicRoutePalette(page, spec, mode, isMobile);
+
+  const langSelect = page.locator('.ib-lang-pick select');
+  await langSelect.focus();
+  await expect(langSelect).toBeFocused();
+  expectCloseRgb(
+    (await sampleElementColors(page.locator('.ib-lang-pick'))).borderColor,
+    hexToRgb(spec[mode].primary),
+    'language select focus border',
+  );
+
+  const submitButton = page.locator('button[type="submit"]');
+  await expect(submitButton).toHaveCSS('background-color', hexToCssRgb(spec[mode].primary));
+  await expect(submitButton).toHaveCSS('color', hexToCssRgb(spec[mode].primaryFg));
+  await expectContrastAtLeast(submitButton, 4.5, 'login primary submit');
+  await submitButton.click();
+  const validationError = page.locator('.ib-auth-field-error').first();
+  await expect(validationError).toBeVisible();
+  await expectContrastAtLeast(validationError, 4.5, 'login validation ink');
+  const footer = page.locator('.ib-auth-footer');
+  if (await footer.count()) {
+    await expectContrastAtLeast(footer, 4.5, `${spec.id} ${mode} auth footer`);
+  }
+  await expectAxeColorContrastClean(page, '.ib-auth-shell');
+}
+
+async function assertPublicRoutePalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-palette', spec.id);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(page.locator('.ib-auth-shell')).toHaveCSS('background-color', hexToCssRgb(spec[mode].canvas));
+  await expect(page.locator('.ib-auth-card')).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  if (!isMobile) {
+    const visual = page.locator('.ib-auth-visual');
+    if (await visual.count()) {
+      await expect(visual).toHaveCSS('background-color', hexToCssRgb(spec[mode].rail));
+      await expect(visual.locator('.ib-auth-visual__title')).toHaveCSS('color', hexToCssRgb(spec[mode].ink));
+      await expectContrastAtLeast(visual.locator('.ib-auth-visual__eyebrow'), 4.5, 'non-default auth visual eyebrow');
+      await expectContrastAtLeast(visual.locator('.ib-auth-visual__meta'), 4.5, 'non-default auth visual meta');
+    }
+  }
+  const footer = page.locator('.ib-auth-footer');
+  if (await footer.count()) {
+    await expectContrastAtLeast(footer, 4.5, `${spec.id} ${mode} auth footer`);
+  }
+  await expectAxeColorContrastClean(page, '.ib-auth-shell');
+}

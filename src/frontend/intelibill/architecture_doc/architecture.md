@@ -97,10 +97,25 @@ the background. A pack is reported ready only once every file is verified. A dev
 because of an update, a storage error or a missing setting. A new version is offered to the user and applied only
 after their drafts are saved.
 
-## Shared styles
+## Shared styles, themes and palettes
 
 Styles used by more than one component live once, in the shared UI kit, with `--ib-*` design tokens so light, dark
 and print stay consistent. A component's own rule always wins over the kit.
+
+- **Independent Merchant palette and mode.** The app registers `IB_THEME_APP_ID` as `'merchant'` and eagerly starts
+  `IbThemeService` so every route (including wildcard `/not-found`) applies the saved palette
+  (`ib-default | indigo-ink | cobalt | graphite | lagoon`, persisted in `intelibill.merchant.palette.v1`) and
+  brightness (`system | light | dark`, persisted in `intelibill.theme.v1`) and syncs live across same-origin tabs via
+  `storage` events without leaking into Provider Console. Missing, invalid or unreadable values fall back to
+  `ib-default` and `system`; write failures keep the choice in memory for the current page.
+- **First paint.** `src/index.html` loads `ib-theme-startup.v1.js` before Angular starts to restore `data-palette`,
+  `data-theme`, canvas colour and native `color-scheme` without flash. The offline pack prefetches the script.
+- **Controls and charts.** `<ib-theme-toggle>` exposes brightness (`Light / Dark / System`) alongside a compact
+  five-swatch `BrnToggleGroup` palette bar in the topbar, sidebar profile menu, phone drawer, auth pages and
+  invitation page. Open dashboard Chart.js canvases recolour immediately on palette or resolved mode changes (with
+  active tooltip refresh and harmonized expense series) while preserving original `ib-default` chart colours.
+- **Intentional exceptions.** The active sidebar link stripe (`--ib-nav-active-indicator`) stays terracotta across
+  palettes; avatar identity palettes and `@media print` / standalone document printouts keep fixed light-paper ink.
 
 ## Integrations
 
@@ -122,5 +137,6 @@ and print stay consistent. A component's own rule always wins over the kit.
 ## Tests
 
 Unit specs sit beside the code. Browser suites cover screens against a mocked API, printouts, the production build
-with its service worker, onboarding against a fixture API, and a smoke run against a real one. Contract files in `tests/contracts/` are shared with the
-merchant API. Commands are in the [README](../README.md#ui-audits).
+with its service worker, onboarding against a fixture API, scoped palette/mode coverage across desktop and phone, and
+a smoke run against a real API. Contract files in `tests/contracts/` are shared with the merchant API. Commands are
+in the [README](../README.md#ui-audits).

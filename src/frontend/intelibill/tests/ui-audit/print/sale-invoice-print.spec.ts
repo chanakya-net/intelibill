@@ -17,6 +17,8 @@ import {
   type SaleInvoiceScenario,
 } from '../fixtures/sale-invoices.fixture';
 import { installShellFixture } from '../fixtures/shell.fixture';
+import { APPROVED_PALETTES, PALETTE_MODE_MATRIX } from '../fixtures/palette-audit.helper';
+import { assertScreenAppearance, printAppearance, selectScreenAppearance } from './palette-print.helper';
 import type { SaleDto } from '../../../src/app/features/sales/services/sale.models';
 import type { SaleInvoiceApiState } from '../fixtures/sale-invoices.fixture';
 
@@ -319,6 +321,42 @@ test.describe('sale-invoice-print (80mm thermal media audit)', () => {
     );
   });
 });
+
+for (const template of ['a4', 'thermal'] as const) {
+  for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+    test(`preserves ${template} print baseline for ${spec.id} ${mode}`, async ({ page }) => {
+      await withPrintDocument(
+        page,
+        createSaleInvoiceScenario({ sales: [NORMAL_SALE] }),
+        NORMAL_SALE.saleId,
+        template,
+        async () => {
+          await expect(page.locator('.invoice-document')).toBeVisible();
+          await selectScreenAppearance(page, APPROVED_PALETTES[4], 'light');
+          await page.emulateMedia({ media: 'print' });
+          await expect(page.locator('.invoice-document')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+          await expect(page.locator('.invoice-document')).toHaveCSS('color', 'rgb(22, 21, 20)');
+          const baseline = await printAppearance(page);
+          await selectScreenAppearance(page, spec, mode);
+          await page.emulateMedia({ media: 'print' });
+          expect(await printAppearance(page)).toEqual(baseline);
+          if (template === 'a4') {
+            await assertA4Totals(page, NORMAL_SALE);
+            await assertA4Output(page, 1, { requiredFragments: [NORMAL_SALE.invoiceNumber, 'Grand Total', formatCurrency(NORMAL_SALE.totalAmount)] });
+          } else {
+            await assertThermalTotals(page, NORMAL_SALE);
+            await assertThermalOutput(page, {
+              requiredFragments: [NORMAL_SALE.invoiceNumber, 'Grand Total', formatCurrency(NORMAL_SALE.totalAmount)],
+              expectContentFittedHeight: true,
+            });
+          }
+          await page.emulateMedia({ media: 'screen' });
+          await assertScreenAppearance(page, spec, mode);
+        },
+      );
+    });
+  }
+}
 
 async function withPrintDocument(
   page: Page,

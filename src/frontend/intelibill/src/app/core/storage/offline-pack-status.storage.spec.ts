@@ -50,6 +50,19 @@ describe('OfflinePackStatusStorage', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it('treats a denied localStorage getter as an unavailable advisory record', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Storage denied', 'SecurityError');
+      },
+    });
+
+    expect(storage.loadPackStatus()).toBeNull();
+    expect(() => storage.savePackStatus(STATUS)).not.toThrow();
+    expect(() => storage.savePackStatus(null)).not.toThrow();
+  });
+
   it('ignores a damaged or unknown record', () => {
     localStorage.setItem(KEY, '{nope');
     expect(storage.loadPackStatus()).toBeNull();

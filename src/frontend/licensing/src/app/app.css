@@ -154,6 +154,16 @@
   opacity: 0.72;
 }
 
+.adm-sidebar__appearance {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.65rem 0.65rem 0.7rem;
+  border-top: 1px solid var(--ib-border);
+  background: var(--ib-rail);
+}
+
 .adm-sidebar__footer {
   padding: 0.75rem 0.9rem;
   border-top: 1px solid var(--ib-border);
@@ -162,7 +172,7 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.78rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2);
 }
 
 .adm-session-dot {

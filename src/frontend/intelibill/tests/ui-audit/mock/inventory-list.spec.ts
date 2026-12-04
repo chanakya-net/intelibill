@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import {
   chromium,
   expect,
@@ -10,12 +12,30 @@ import {
 } from '@playwright/test';
 
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
+import type { Item } from '../../../src/app/features/inventory/services/inventory.models';
 import { SHELL_ENGLISH_VIEWPORTS, SHELL_LOCALE_VIEWPORTS } from '../fixtures/shell.fixture';
 import {
   assertNoUnexpectedBrowserFailures,
   collectBrowserFailures,
+  compareScreenshot,
+  isBaselineRequired,
+  isBaselineUpdateEnabled,
   waitForStablePage,
 } from '../support/audit-page';
+import {
+  PALETTE_MODE_MATRIX,
+  alternatePaletteFor,
+  expectAxeColorContrastClean,
+  expectCloseRgb,
+  expectContrastAtLeast,
+  hexToCssRgb,
+  hexToRgb,
+  parseRgbaChannels,
+  readRootTokenRgb,
+  sampleElementColors,
+  switchPaletteViaSiblingTab,
+  type ApprovedPaletteSpec,
+} from '../fixtures/palette-audit.helper';
 import {
   createInventoryScenario,
   DENSE_INVENTORY_ITEMS,
@@ -28,6 +48,29 @@ import {
 const ROUTE = '/inventory';
 const ITEMS_URL = 'http://localhost:5277/api/items';
 const BROWSER_TYPES = [chromium, firefox, webkit] as const;
+const RUNNING_LOW_ITEM: Item = {
+  id: 'running-low',
+  name: 'Low stock rice',
+  barcode: 'LOW-004',
+  description: null,
+  uom: 'KG',
+  isActive: true,
+  currentStock: 4,
+  unitPrice: 85,
+  currentStockValue: 340,
+  reorderLevel: 10,
+  stockStatus: 'runningLow',
+  hsnCode: '1006',
+  defaultTaxRatePercent: 5,
+  defaultTaxIncluded: false,
+};
+const PALETTE_INVENTORY_ITEMS: readonly Item[] = [
+  INVENTORY_ITEMS[0],
+  RUNNING_LOW_ITEM,
+  INVENTORY_ITEMS[1],
+  INVENTORY_ITEMS[2],
+  INVENTORY_ITEMS[3],
+];
 
 test.describe('inventory-list', () => {
   test('separates loading, empty, populated, and catalog API error states', async ({
@@ -272,7 +315,200 @@ test.describe('inventory-list', () => {
       }
     }
   });
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`matches IB-Default baseline @ib-default-baseline ${mode}`, async ({ page }, testInfo) => {
+      const collector = collectBrowserFailures(page);
+      const viewportName = testInfo.project.name.includes('mobile') ? 'mobile' : 'desktop';
+      const requireBaseline = isBaselineRequired(process.env);
+      try {
+        await openInventory(
+          page,
+          createInventoryScenario({ items: PALETTE_INVENTORY_ITEMS, theme: mode }),
+        );
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+        await expect(page.locator('html')).toHaveAttribute('data-palette', 'ib-default');
+        await expect(rowsFor(page, testInfo.project.name)).toHaveCount(PALETTE_INVENTORY_ITEMS.length);
+        await expect(representationFor(page, testInfo.project.name)).toContainText('₹340.00');
+        await expect(representationFor(page, testInfo.project.name)).toContainText('Low stock rice');
+
+        const baselinePath = join(
+          process.cwd(),
+          '.ui-audit',
+          'baselines',
+          `inventory-ib-default-${viewportName}-${mode}.png`,
+        );
+        const screenshot = await compareScreenshot({
+          page,
+          baselinePath,
+          updateBaseline: isBaselineUpdateEnabled(process.env),
+          requireBaseline,
+        });
+        if (requireBaseline) {
+          expect(screenshot.status).toBe('matched');
+        }
+        assertNoUnexpectedBrowserFailures(collector.failures);
+      } finally {
+        collector.dispose();
+      }
+    });
+  }
+
+  for (const { spec, mode } of PALETTE_MODE_MATRIX) {
+    test(`themes populated inventory, stock badges, and open add dialog @palette-matrix ${spec.id} ${mode}`, async ({
+      page,
+    }, testInfo) => {
+      const collector = collectBrowserFailures(page);
+      const isMobile = testInfo.project.name === 'chromium-mobile';
+      try {
+        await assertPopulatedInventoryPalette(page, spec, mode, isMobile);
+        await assertAddDialogLivePalette(page, spec, mode);
+        await assertInventorySkeletonPalette(page, spec, mode);
+        assertNoUnexpectedBrowserFailures(collector.failures);
+      } finally {
+        collector.dispose();
+      }
+    });
+  }
 });
+
+async function assertPopulatedInventoryPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  await openInventory(
+    page,
+    createInventoryScenario({ items: PALETTE_INVENTORY_ITEMS, theme: mode, palette: spec.id }),
+  );
+  const colors = spec[mode];
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', spec.id);
+  await expect(page.locator('.app-shell')).toHaveCSS('background-color', hexToCssRgb(colors.canvas));
+
+  const primaryAdd = page.locator('.inventory-header__actions button.ib-btn--primary');
+  await expect(primaryAdd).toHaveCSS('background-color', hexToCssRgb(colors.primary));
+  await expect(primaryAdd).toHaveCSS('color', hexToCssRgb(colors.primaryFg));
+
+  const scope = isMobile ? page.locator('.mobile-grid-container') : page.locator('.desktop-table');
+  const rowSelector = isMobile ? '.product-card-item' : 'tbody tr';
+  const lowRow = scope.locator(rowSelector).filter({ hasText: RUNNING_LOW_ITEM.name }).first();
+  const criticalRow = scope.locator(rowSelector).filter({ hasText: 'Critical stock product' }).first();
+  const healthyRow = scope.locator(rowSelector).filter({ hasText: 'Fresh milk' }).first();
+
+  await expect(healthyRow).toContainText('In Stock');
+  const reorderTag = lowRow.locator('.ib-tag', { hasText: 'Reorder' });
+  const outOfStockTag = criticalRow.locator('.ib-tag', { hasText: 'Out of Stock' });
+  await expect(reorderTag).toBeVisible();
+  await expect(outOfStockTag).toBeVisible();
+  await expectContrastAtLeast(reorderTag, 4.5, `${spec.id} ${mode} Reorder badge`);
+  await expectContrastAtLeast(outOfStockTag, 4.5, `${spec.id} ${mode} Out of Stock badge`);
+
+  await assertInventoryRowPricesAndControls(page, lowRow, spec, mode, isMobile);
+  await expectAxeColorContrastClean(page, '.inventory-page');
+}
+
+async function assertInventoryRowPricesAndControls(
+  page: Page,
+  lowRow: import('@playwright/test').Locator,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+  isMobile: boolean,
+): Promise<void> {
+  const colors = spec[mode];
+  const stockValueCell = isMobile
+    ? lowRow.locator('.product-card__metrics strong', { hasText: '₹340.00' })
+    : lowRow.locator('td.ib-table__num', { hasText: '₹340.00' });
+  await expect(stockValueCell).toBeVisible();
+  await expectContrastAtLeast(stockValueCell, 4.5, `${spec.id} ${mode} stock value`);
+  if (isMobile) {
+    const title = lowRow.locator('.product-card__title');
+    expectCloseRgb((await sampleElementColors(title)).color, hexToRgb(colors.ink), 'mobile card title ink');
+    const mutedRgb = parseRgbaChannels(await readRootTokenRgb(page, '--ib-muted-on-surface-2'));
+    expectCloseRgb(
+      (await sampleElementColors(stockValueCell)).color,
+      [mutedRgb[0], mutedRgb[1], mutedRgb[2]],
+      'mobile stock value ink',
+    );
+  } else {
+    expectCloseRgb((await sampleElementColors(stockValueCell)).color, hexToRgb(colors.ink), 'stock value ink');
+    const unitPriceCell = lowRow.locator('td.ib-table__num', { hasText: '₹85.00' });
+    await expect(unitPriceCell).toBeVisible();
+    await expectContrastAtLeast(unitPriceCell, 4.5, `${spec.id} ${mode} unit price`);
+    expectCloseRgb((await sampleElementColors(unitPriceCell)).color, hexToRgb(colors.ink), 'unit price ink');
+  }
+
+  const checkbox = lowRow.locator('input.row-checkbox');
+  await checkbox.check();
+  await expect(checkbox).toBeChecked();
+  expectCloseRgb((await sampleElementColors(checkbox)).accentColor, hexToRgb(colors.primary), 'checkbox accent');
+
+  const editButton = lowRow.getByRole('button', { name: 'Edit' });
+  await checkbox.focus();
+  await page.keyboard.press('Tab');
+  if (!(await editButton.evaluate((el) => el === document.activeElement))) {
+    await editButton.focus();
+  }
+  await expect(editButton).toBeFocused();
+}
+
+async function assertAddDialogLivePalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  const dialog = await openAddDialog(page);
+  const nameInput = dialog.locator('#add-product-name');
+  const uomInput = dialog.locator('#add-product-uom');
+  await nameInput.fill('Palette Retained Product');
+  const submitButton = dialog.locator('.ib-modal__footer button.ib-btn--primary');
+  const expectedBorder = await readRootTokenRgb(page, '--ib-border-strong');
+
+  const [r, g, b] = parseRgbaChannels(expectedBorder);
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  await expect(nameInput).toHaveCSS('color', hexToCssRgb(spec[mode].ink));
+  expectCloseRgb((await sampleElementColors(nameInput)).borderColor, hexToRgb(spec[mode].primary), 'focused dialog input border');
+  expectCloseRgb((await sampleElementColors(uomInput)).borderColor, [r, g, b], 'idle dialog input border');
+  await expect(submitButton).toHaveCSS('background-color', hexToCssRgb(spec[mode].primary));
+  await expect(submitButton).toHaveCSS('color', hexToCssRgb(spec[mode].primaryFg));
+  await expectAxeColorContrastClean(page, '.cdk-overlay-pane.add-product-dialog .ib-modal');
+
+  const alternate = alternatePaletteFor(spec.id);
+  await switchPaletteViaSiblingTab(page, alternate.id);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+  await expect(nameInput).toHaveValue('Palette Retained Product');
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(alternate[mode].surface));
+  await expect(submitButton).toHaveCSS('background-color', hexToCssRgb(alternate[mode].primary));
+  await expect(submitButton).toHaveCSS('color', hexToCssRgb(alternate[mode].primaryFg));
+
+  await switchPaletteViaSiblingTab(page, spec.id);
+  await expect(nameInput).toHaveValue('Palette Retained Product');
+  await expect(dialog).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function assertInventorySkeletonPalette(
+  page: Page,
+  spec: ApprovedPaletteSpec,
+  mode: 'light' | 'dark',
+): Promise<void> {
+  await openInventory(
+    page,
+    createInventoryScenario({ apiState: 'loading', theme: mode, palette: spec.id }),
+  );
+  const stack = page.locator('.loading-skeleton-stack');
+  await expect(stack).toHaveAttribute('aria-busy', 'true');
+  const skeleton = stack.locator('.ib-skeleton').first();
+  await expect(skeleton).toBeVisible();
+  const surface2 = await readRootTokenRgb(page, '--ib-surface-2');
+  const surface3 = await readRootTokenRgb(page, '--ib-surface-3');
+  const bgImage = (await sampleElementColors(skeleton)).backgroundImage;
+  expect(bgImage).toContain('linear-gradient');
+  expect(bgImage).toContain(surface2);
+  expect(bgImage).toContain(surface3);
+}
 
 async function openInventory(page: Page, scenario: InventoryScenario): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });

@@ -76,7 +76,7 @@
   gap: 0.45rem;
   flex-wrap: wrap;
   font-size: 0.78rem;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .product-card__side {
@@ -131,7 +131,7 @@
 }
 
 .product-cell__sub {
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
   font-size: 0.76rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -150,7 +150,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ib-muted);
+  color: var(--ib-muted-on-surface-2, var(--ib-muted));
 }
 
 .meta-sep,
