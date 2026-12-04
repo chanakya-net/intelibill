@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -10,6 +11,7 @@ import {
 } from '../../../src/app/core/service-worker/service-worker-registration';
 import { accessibilityFixtures } from './accessibility-localization-fixtures';
 import { buildLegacyManifest } from './legacy-manifest';
+import { BARCODE, ITEM_NAME, batchRecord } from './offline-permit-finalization-fixture';
 import { SHOP_A, session, startPurchaseReceivingServer } from './purchase-receiving-server';
 
 /**
@@ -26,14 +28,51 @@ import { SHOP_A, session, startPurchaseReceivingServer } from './purchase-receiv
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
 const WORKER_READY_MS = 45_000;
 const PACK_READY_MS = 120_000;
+const COBALT_DARK_CANVAS = 'rgb(16, 25, 43)';
+const COBALT_DARK_INK = 'rgb(236, 241, 255)';
+
+interface AppearanceSample {
+  readonly palette: string | undefined;
+  readonly mode: string | undefined;
+  readonly dark: boolean;
+  readonly colorScheme: string;
+  readonly htmlCanvas: string;
+  readonly bodyCanvas: string;
+  readonly themeColors: readonly { readonly content: string; readonly media: string | null }[];
+}
+
+interface InteractiveAppearanceSample extends AppearanceSample {
+  readonly rootEmpty: boolean;
+}
+
+interface OfflineAppearanceTrace {
+  interactive: InteractiveAppearanceSample | null;
+  readonly frames: AppearanceSample[];
+  checkoutVisible: boolean;
+}
+
+const COBALT_DARK_SAMPLE: AppearanceSample = {
+  palette: 'cobalt',
+  mode: 'dark',
+  dark: true,
+  colorScheme: 'dark',
+  htmlCanvas: COBALT_DARK_CANVAS,
+  bodyCanvas: COBALT_DARK_CANVAS,
+  themeColors: [{ content: '#10192b', media: null }],
+};
 
 type FixtureServer = Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
 let server: FixtureServer | undefined;
 let pageErrors: string[];
 
 interface Manifest {
-  readonly assetGroups: readonly { readonly name: string; readonly installMode: string; readonly urls: readonly string[] }[];
-  readonly appData?: { readonly buildId?: string };
+  readonly assetGroups: readonly {
+    readonly name: string;
+    readonly installMode: string;
+    readonly urls: readonly string[];
+  }[];
+  readonly hashTable?: Readonly<Record<string, string>>;
+  readonly appData?: { readonly buildId?: string; readonly offlinePack?: string };
   readonly [key: string]: unknown;
 }
 
@@ -78,7 +117,8 @@ async function signIn(page: Page): Promise<void> {
   }, session());
   await accessibilityFixtures(page);
   await page.context().route('**/api/sales/offline-snapshot/stream**', (route) => {
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
     const lines = [
       {
         type: 'metadata',
@@ -91,12 +131,13 @@ async function signIn(page: Page): Promise<void> {
           startedAt: now,
         },
       },
+      { type: 'batch', batch: batchRecord(nowMs) },
       {
         type: 'complete',
         complete: {
           snapshotId: 'snapshot-pack',
           completedAt: now,
-          batchCount: 0,
+          batchCount: 1,
           customerCount: 0,
           discountRuleCount: 0,
           activeLeaseCount: 0,
@@ -213,6 +254,161 @@ async function enableOfflineFromShell(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: PACK_READY_MS });
 }
 
+async function selectCobaltDarkAppearance(page: Page): Promise<void> {
+  await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Appearance' });
+  await expect(dialog).toBeVisible();
+
+  const darkMode = dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' });
+  await darkMode.click();
+  await expect(darkMode).toHaveAttribute('aria-pressed', 'true');
+
+  const paletteSelect = dialog.getByRole('combobox', { name: /Palette/ });
+  await paletteSelect.click();
+  await page.getByRole('listbox', { name: /Palette/ }).getByRole('option', { name: 'Cobalt', exact: true }).click();
+  await expect(paletteSelect).toHaveText('Cobalt');
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  const stored = await page.evaluate(() => ({
+    theme: localStorage.getItem('intelibill.theme.v1'),
+    palette: localStorage.getItem('intelibill.merchant.palette.v1'),
+  }));
+  expect(stored).toEqual({ theme: 'dark', palette: 'cobalt' });
+}
+
+async function installOfflineAppearanceObserver(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const trace: OfflineAppearanceTrace = { interactive: null, frames: [], checkoutVisible: false };
+    Object.defineProperty(window, '__offlineAppearanceTrace', { value: trace });
+
+    function readSample(): AppearanceSample {
+      const html = document.documentElement;
+      const rootStyle = getComputedStyle(html);
+      return {
+        palette: html.dataset['palette'],
+        mode: html.dataset['theme'],
+        dark: html.classList.contains('dark'),
+        colorScheme: rootStyle.colorScheme,
+        htmlCanvas: rootStyle.backgroundColor,
+        bodyCanvas: getComputedStyle(document.body).backgroundColor,
+        themeColors: Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'), (meta) => ({
+          content: meta.content.toLowerCase(),
+          media: meta.getAttribute('media'),
+        })),
+      };
+    }
+
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState !== 'interactive' || trace.interactive !== null || !document.body) {
+        return;
+      }
+      const root = document.querySelector('app-root');
+      trace.interactive = {
+        ...readSample(),
+        rootEmpty: root !== null && root.childElementCount === 0,
+      };
+    });
+
+    function sampleFrame(): void {
+      if (!document.body) {
+        requestAnimationFrame(sampleFrame);
+        return;
+      }
+      trace.frames.push(readSample());
+      const summary = document.querySelector('app-cart-checkout-summary .summary-total');
+      trace.checkoutVisible =
+        summary !== null && summary.getClientRects().length > 0 && getComputedStyle(summary).visibility === 'visible';
+      if (!trace.checkoutVisible) {
+        requestAnimationFrame(sampleFrame);
+      }
+    }
+
+    requestAnimationFrame(sampleFrame);
+  });
+}
+
+async function assertOfflineAppearanceTrace(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => (window as unknown as { __offlineAppearanceTrace?: OfflineAppearanceTrace }).__offlineAppearanceTrace?.checkoutVisible === true,
+    undefined,
+    { timeout: 30_000 },
+  );
+  const trace = await page.evaluate(
+    () => (window as unknown as { __offlineAppearanceTrace: OfflineAppearanceTrace }).__offlineAppearanceTrace,
+  );
+  expect(trace.interactive).not.toBeNull();
+  expect(trace.interactive).toEqual({ ...COBALT_DARK_SAMPLE, rootEmpty: true });
+  expect(trace.frames.length).toBeGreaterThan(0);
+  expect(trace.frames).toEqual(trace.frames.map(() => COBALT_DARK_SAMPLE));
+}
+
+async function navigateOfflineWithBootstrap(page: Page, navigate: () => Promise<unknown>): Promise<void> {
+  const bootstrapResponsePromise = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/ib-theme-startup.v1.js',
+    { timeout: 30_000 },
+  );
+  await navigate();
+  await page.locator('.shell-main').waitFor({ timeout: 30_000 });
+  const bootstrapResponse = await bootstrapResponsePromise;
+  expect(bootstrapResponse.status()).toBe(200);
+  expect(bootstrapResponse.fromServiceWorker()).toBe(true);
+}
+
+async function reopenOfflineSales(context: BrowserContext): Promise<Page> {
+  const reopened = await context.newPage();
+  reopened.on('pageerror', (error) => pageErrors.push(error.message));
+  await reopened.emulateMedia({ colorScheme: 'light' });
+  await installOfflineAppearanceObserver(reopened);
+  await navigateOfflineWithBootstrap(reopened, () => reopened.goto(`${origin()}/sales/new`));
+  expect(await controlledByProtectedWorker(reopened)).toBe(true);
+  await assertOfflineAppearanceTrace(reopened);
+  return reopened;
+}
+
+async function exerciseOfflineCheckoutWithCobaltDark(page: Page): Promise<void> {
+  const input = page.locator('app-batch-search-bar input').first();
+  await input.fill(BARCODE);
+  await input.press('Enter');
+
+  const picker = page.getByRole('dialog', { name: /Select a Batch/i });
+  await expect(picker).toBeVisible();
+  await picker.locator('.batch-option').first().press('Enter');
+  await picker.getByRole('button', { name: /Add to Cart$/i }).click();
+  await expect(picker).toBeHidden();
+
+  await expect(page.locator('app-cart-table')).toContainText(ITEM_NAME);
+  const summary = page.locator('app-cart-checkout-summary');
+  await expect(summary).toContainText('₹50.00');
+
+  const totalLabel = summary.locator('.summary-total > span').first();
+  await expect(totalLabel).toBeVisible();
+  await expect(totalLabel).toHaveCSS('color', COBALT_DARK_INK);
+  await expect(page.locator('.app-shell')).toHaveCSS('background-color', COBALT_DARK_CANVAS);
+  await expect(page.locator('.offline-sales-toggle')).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('full pack prefetches the Merchant palette bootstrap', () => {
+  const full = builtManifest();
+  const lite = builtManifest('ngsw-lite.json');
+  const appGroup = full.assetGroups.find((group) => group.name === 'app');
+
+  expect(appGroup?.installMode).toBe('prefetch');
+
+  for (const url of ['/index.html', '/ib-theme-startup.v1.js']) {
+    const filePath = join(BUILD, url.slice(1));
+    expect(existsSync(filePath), url).toBe(true);
+    const sha1 = createHash('sha1').update(readFileSync(filePath)).digest('hex');
+    expect(appGroup?.urls).toContain(url);
+    expect(full.hashTable?.[url]).toBe(sha1);
+  }
+
+  expect(lite.appData?.buildId).toBe(full.appData?.buildId);
+  expect(lite.assetGroups).toEqual([]);
+  expect(lite.hashTable).toEqual({});
+});
+
 test('fresh device with offline off: only the opened route is downloaded and the worker holds no app files', async ({ page }) => {
   await signIn(page);
   await openSales(page);
@@ -240,6 +436,7 @@ test('fresh device with offline off: only the opened route is downloaded and the
 });
 
 test('enabling downloads and verifies the full pack, and /sales/new then reloads with the network cut', async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await signIn(page);
   await openSales(page);
 
@@ -259,15 +456,23 @@ test('enabling downloads and verifies the full pack, and /sales/new then reloads
   );
   expect(everyCachedUrl.filter((url) => /\/(api|hubs)\//.test(new URL(url).pathname))).toEqual([]);
 
-  // The network goes away; the counter reloads the billing screen.
+  await selectCobaltDarkAppearance(page);
+
+  // The network goes away; the cashier closes the tab and reopens /sales/new offline in the same profile.
   await context.unrouteAll({ behavior: 'ignoreErrors' });
   await context.setOffline(true);
   const before = staticRequests().length;
-  await page.reload();
-  await page.locator('.shell-main').waitFor({ timeout: 30_000 });
-  await expect(page).toHaveURL(/\/sales\/new$/);
-  await expect(page.locator('app-new-sale-page')).toBeAttached();
-  await expect(page.locator('.offline-sales-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await page.close();
+
+  const reopened = await reopenOfflineSales(context);
+  await exerciseOfflineCheckoutWithCobaltDark(reopened);
+  expect(staticRequests().length).toBe(before);
+
+  await navigateOfflineWithBootstrap(reopened, () => reopened.reload());
+  await expect(reopened).toHaveURL(/\/sales\/new$/);
+  await expect(reopened.locator('app-new-sale-page')).toBeAttached();
+  await expect(reopened.locator('.offline-sales-toggle')).toHaveAttribute('aria-pressed', 'true');
+  await assertOfflineAppearanceTrace(reopened);
   // Served from the pack: the server saw nothing.
   expect(staticRequests().length).toBe(before);
   expect(pageErrors.filter((message) => !/fetch|network|Failed to load/i.test(message))).toEqual([]);
