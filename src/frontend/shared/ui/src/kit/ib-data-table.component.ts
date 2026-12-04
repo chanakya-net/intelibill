@@ -32,6 +32,7 @@ export class IbDataTableComponent<T> {
   readonly columns = input.required<readonly IbTableColumn<T>[]>();
   readonly trackBy = input<((row: T, index: number) => string | number) | null>(null);
   readonly ariaLabel = input('');
+  readonly scrollLabel = input('');
   readonly loading = input(false);
   readonly skeletonCount = input(5);
   readonly clickable = input(false);

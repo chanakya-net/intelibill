@@ -1,4 +1,4 @@
-<section class="suppliers-page">
+<section class="suppliers-page ib-table-page">
   <ib-page-header
     [eyebrow]="'suppliers.supplierDirectory' | transloco"
     [title]="'suppliers.title' | transloco"
@@ -7,13 +7,6 @@
     <div ibHeaderMeta class="ib-meta-row">
       <span class="ib-meta-chip ib-meta-chip--primary ib-num">
         {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
-      </span>
-      <span class="ib-meta-chip ib-num">
-        {{ activeSuppliers() | number: '1.0-0' }} {{ 'suppliers.active' | transloco | lowercase }}
-      </span>
-      <span class="ib-meta-chip ib-num">
-        {{ preferredSuppliers() | number: '1.0-0' }}
-        {{ 'suppliers.preferred' | transloco | lowercase }}
       </span>
     </div>
 
@@ -76,21 +69,10 @@
     </section>
   }
 
-  <section class="directory-panel ib-panel" [attr.aria-busy]="isLoading()">
-    <header class="ib-panel__header">
-      <div>
-        <p class="ib-eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
-        <h2 class="ib-panel__title">{{ 'suppliers.supplierDirectory' | transloco }}</h2>
-      </div>
-      <div class="ib-panel__metrics">
-        <span class="ib-meta-chip ib-num">
-          {{ totalSuppliers() | number: '1.0-0' }} {{ 'suppliers.title' | transloco | lowercase }}
-        </span>
-      </div>
-    </header>
-
-    <div class="directory-panel__surface">
+  <section class="directory-panel ib-panel ib-table-fill" [attr.aria-busy]="isLoading()">
+    <div class="directory-panel__surface ib-table-fill">
       <app-suppliers-table
+        class="ib-table-fill"
         [suppliers]="userSuppliers()"
         [search]="searchValue()"
         [status]="statusFilter()"

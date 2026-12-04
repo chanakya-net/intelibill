@@ -14,8 +14,14 @@
   <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
 }
 
-<div class="mobile-grid-container">
-  <div class="batch-list">
+<div class="mobile-grid-container ib-table-fill">
+  <div
+    class="batch-list ib-table-viewport ib-table-viewport--fill"
+    cdkScrollable
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'inventory.batchListTitle' | transloco"
+  >
     @for (batch of batches; track batch.id) {
       <article class="batch-card-item" [class.batch-card-item--voided]="batch.isVoided">
         <div class="batch-card-content">
@@ -73,35 +79,18 @@
             {{ 'common.currencySymbol' | transloco }} {{ batch.salesPrice | number: '1.2-2' }}
           </div>
 
-          <div class="batch-card-actions menu-anchor" (click)="$event.stopPropagation()">
+          <div class="batch-card-actions" (click)="$event.stopPropagation()">
             <button
               type="button"
               ibButton
               variant="ghost"
               size="icon"
               [attr.aria-label]="'common.actions' | transloco"
-              [attr.aria-expanded]="openMenuBatchId() === batch.id"
-              (click)="toggleBatchMenu($event, batch)"
+              [cdkMenuTriggerFor]="batchActions"
+              (cdkMenuOpened)="prepareRowActions(batch)"
             >
               <svg lucideEllipsisVertical [size]="17" aria-hidden="true" />
             </button>
-            @if (openMenuBatchId() === batch.id) {
-              <div class="row-menu" role="menu">
-                @for (item of rowMenuItems; track item.id) {
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="row-menu__item"
-                    [class.row-menu__item--danger]="item.id === 'void'"
-                    [disabled]="item.disabled"
-                    (click)="runMenuItem(item)"
-                  >
-                    <svg [lucideIcon]="item.icon" [size]="15" aria-hidden="true" />
-                    <span>{{ item.label }}</span>
-                  </button>
-                }
-              </div>
-            }
           </div>
         </div>
       </article>
@@ -111,8 +100,14 @@
   </div>
 </div>
 
-<div class="desktop-table">
-  <div class="ib-table-wrap">
+<div class="desktop-table ib-table-fill">
+  <div
+    class="ib-table-wrap ib-table-viewport ib-table-viewport--fill"
+    cdkScrollable
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'inventory.batchListTitle' | transloco"
+  >
     @if (pagedBatches.length === 0) {
       <ib-empty-state [description]="'inventory.noItemsFound' | transloco" />
     } @else {
@@ -202,53 +197,36 @@
                   {{ (batch.isVoided ? 'inventory.voided' : 'inventory.active') | transloco }}
                 </ib-tag>
               </td>
-              <td class="col-actions menu-anchor" (click)="$event.stopPropagation()">
+              <td class="col-actions" (click)="$event.stopPropagation()">
                 <button
                   type="button"
                   ibButton
                   variant="ghost"
                   size="icon"
                   [attr.aria-label]="'common.actions' | transloco"
-                  [attr.aria-expanded]="openMenuBatchId() === batch.id"
-                  (click)="toggleBatchMenu($event, batch)"
+                  [cdkMenuTriggerFor]="batchActions"
+                  (cdkMenuOpened)="prepareRowActions(batch)"
                 >
                   <svg lucideEllipsisVertical [size]="17" aria-hidden="true" />
                 </button>
-                @if (openMenuBatchId() === batch.id) {
-                  <div class="row-menu" role="menu">
-                    @for (item of rowMenuItems; track item.id) {
-                      <button
-                        type="button"
-                        role="menuitem"
-                        class="row-menu__item"
-                        [class.row-menu__item--danger]="item.id === 'void'"
-                        [disabled]="item.disabled"
-                        (click)="runMenuItem(item)"
-                      >
-                        <svg [lucideIcon]="item.icon" [size]="15" aria-hidden="true" />
-                        <span>{{ item.label }}</span>
-                      </button>
-                    }
-                  </div>
-                }
               </td>
             </tr>
           }
         </tbody>
       </table>
     }
-
-    @if (batches.length > pageSize) {
-      <ib-pagination
-        [page]="currentPage()"
-        [pageSize]="pageSize"
-        [total]="batches.length"
-        [prevLabel]="'shops.previousStep' | transloco"
-        [nextLabel]="'shops.nextStep' | transloco"
-        (pageChange)="currentPage.set($event)"
-      />
-    }
   </div>
+
+  @if (batches.length > pageSize) {
+    <ib-pagination
+      [page]="currentPage()"
+      [pageSize]="pageSize"
+      [total]="batches.length"
+      [prevLabel]="'shops.previousStep' | transloco"
+      [nextLabel]="'shops.nextStep' | transloco"
+      (pageChange)="currentPage.set($event)"
+    />
+  }
 </div>
 
 @if (dispositionBatch; as batch) {
@@ -258,3 +236,21 @@
     (changed)="onRowAction('refresh', batch.id)"
   />
 }
+
+<ng-template #batchActions>
+  <div cdkMenu class="row-menu">
+    @for (item of rowMenuItems; track item.id) {
+      <button
+        type="button"
+        cdkMenuItem
+        class="row-menu__item"
+        [class.row-menu__item--danger]="item.id === 'void'"
+        [cdkMenuItemDisabled]="item.disabled"
+        (cdkMenuItemTriggered)="item.command()"
+      >
+        <svg [lucideIcon]="item.icon" [size]="15" aria-hidden="true" />
+        <span>{{ item.label }}</span>
+      </button>
+    }
+  </div>
+</ng-template>

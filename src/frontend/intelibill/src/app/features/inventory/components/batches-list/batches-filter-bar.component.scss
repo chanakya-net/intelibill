@@ -4,9 +4,8 @@
 
 .batches-filter-bar {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
   flex-wrap: wrap;
 }
 
@@ -14,8 +13,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 16rem;
-  min-width: min(16rem, 100%);
+  flex: 0 1 16rem;
+  min-width: min(14rem, 100%);
 }
 
 .batches-filter-search__icon {
@@ -38,20 +37,25 @@
 
 .batches-filter-controls {
   display: flex;
-  align-items: flex-end;
-  gap: 0.6rem;
+  align-items: center;
+  gap: 0.5rem;
   flex-wrap: wrap;
+  flex: 1 1 auto;
 }
 
-.filter-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 9.5rem;
+.batches-date-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
-.filter-clear-btn {
-  min-height: var(--ib-touch-min);
+.batches-date-input {
+  width: 8.6rem;
+}
+
+.batches-date-sep {
+  color: var(--ib-muted);
+  font-size: 0.8rem;
 }
 
 @media (max-width: 640px) {
@@ -61,7 +65,10 @@
     align-items: stretch;
   }
 
-  .filter-item {
+  .batches-filter-search,
+  .batches-date-range,
+  .batches-date-input {
     width: 100%;
+    flex: 1 1 auto;
   }
 }

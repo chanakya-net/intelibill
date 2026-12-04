@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,7 +25,6 @@ import { LucidePlus, LucideRefreshCw } from '@lucide/angular';
 import { AuthService } from '../../../core/auth/auth.service';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
-import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { CorrectExpenseOverlayComponent } from '../components/correct-expense-overlay.component';
@@ -46,7 +44,6 @@ import { ExpensesFacade } from '../state/expenses.facade';
   standalone: true,
   imports: [
     CorrectExpenseOverlayComponent,
-    DecimalPipe,
     DefinitionAccessNoticeComponent,
     ExpensesFilterBarComponent,
     ExpensesTableComponent,
@@ -57,7 +54,6 @@ import { ExpensesFacade } from '../state/expenses.facade';
     IbKpiStripComponent,
     IbPageHeaderComponent,
     IbTagComponent,
-    LocaleMoneyPipe,
     LucidePlus,
     LucideRefreshCw,
     RecordExpenseOverlayComponent,

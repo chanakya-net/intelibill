@@ -5,6 +5,16 @@
   }
 }
 
+.cart-table tfoot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+}
+
+.ib-table-viewport:has(.cart-table tfoot) {
+  scroll-padding-block-end: var(--ib-touch-min);
+}
+
 .cart-section + .cart-section {
   margin-top: 1rem;
 }

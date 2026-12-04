@@ -243,13 +243,21 @@ describe('DiscountsPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
-      (element) => {
-        const select = element as HTMLSelectElement;
-        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
-      },
-    );
+    const selectedLabels = [
+      ...Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'app-discounts-filter-bar [data-testid="discounts-status-filter"] button[aria-pressed="true"]',
+        ),
+        (element) => (element as HTMLButtonElement).textContent?.trim() ?? '',
+      ),
+      ...Array.from(
+        fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+        (element) => {
+          const select = element as HTMLSelectElement;
+          return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+        },
+      ),
+    ];
 
     expect(selectedLabels).toEqual(
       expect.arrayContaining(['Active', 'All types', 'Created newest']),
@@ -268,13 +276,21 @@ describe('DiscountsPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const selectedLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
-      (element) => {
-        const select = element as HTMLSelectElement;
-        return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
-      },
-    );
+    const selectedLabels = [
+      ...Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'app-discounts-filter-bar [data-testid="discounts-status-filter"] button[aria-pressed="true"]',
+        ),
+        (element) => (element as HTMLButtonElement).textContent?.trim() ?? '',
+      ),
+      ...Array.from(
+        fixture.nativeElement.querySelectorAll('app-discounts-filter-bar select.ib-select'),
+        (element) => {
+          const select = element as HTMLSelectElement;
+          return select.options[select.selectedIndex]?.textContent?.trim() ?? '';
+        },
+      ),
+    ];
 
     expect(selectedLabels).toEqual(
       expect.arrayContaining([

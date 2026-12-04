@@ -108,8 +108,10 @@ describe('ServicesPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const select = fixture.nativeElement.querySelector('#services-status-filter') as HTMLSelectElement | null;
-    const selectedLabel = select?.options[select.selectedIndex]?.textContent?.trim();
+    const selected = fixture.nativeElement.querySelector(
+      '#services-status-filter button[aria-pressed="true"]',
+    ) as HTMLButtonElement | null;
+    const selectedLabel = selected?.textContent?.trim();
 
     expect(selectedLabel).toBe('All');
     expect(selectedLabel).not.toContain('common.all');

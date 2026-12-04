@@ -27,17 +27,23 @@
   </div>
 
   <div class="expenses-filter-bar__status">
-    <label for="expenses-status-filter" class="sr-only">{{ 'expenses.status' | transloco }}</label>
     <span class="sr-only" data-status-filter-value>{{ statusFilter }}</span>
-    <select
+    <div
       id="expenses-status-filter"
-      class="ib-select"
-      [value]="statusFilter"
-      (change)="onStatusSelect($event)"
+      class="ib-seg-filter"
+      role="group"
+      [attr.aria-label]="'expenses.status' | transloco"
     >
       @for (option of statusOptions; track option.value) {
-        <option [value]="option.value">{{ option.label | transloco }}</option>
+        <button
+          type="button"
+          class="ib-seg-filter__item"
+          [attr.aria-pressed]="statusFilter === option.value"
+          (click)="onStatusChange(option.value)"
+        >
+          {{ option.label | transloco }}
+        </button>
       }
-    </select>
+    </div>
   </div>
 </div>

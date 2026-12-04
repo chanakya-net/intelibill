@@ -51,6 +51,52 @@ const RESOLVED_CASES: readonly ReconciliationCaseSummary[] = [
 ];
 
 test.describe('offline-reconciliation', () => {
+  test('scrolls case rows and keeps the filter and pager visible', async ({ page }, testInfo) => {
+    await installConsoleScenario(page, {});
+    const items = Array.from({ length: 20 }, (_, index) => ({
+      ...OPEN_CASES[0],
+      caseId: `scroll-case-${index}`,
+      invoiceNumber: `OFF-2026-SCROLL-${index}`,
+    }));
+    await page.route(/\/api\/offline-reconciliation\?/, (route) => fulfillJson(route, {
+      items,
+      page: 1,
+      pageSize: 20,
+      totalCount: 26,
+      unresolvedCount: 26,
+    }));
+    await visitConsole(page);
+    await page.locator('[data-testid="rec-tab-cases"]').click();
+    const rows = page.locator('.case-row');
+    await expect(rows).toHaveCount(20);
+    const viewport = page.locator('.cases-table-wrap');
+    const controls = page.locator('.cases-controls');
+    const header = viewport.locator('thead th').first();
+    const footer = page.locator('.cases-footer');
+    await expect(footer).toBeInViewport();
+    const top = (locator: ReturnType<Page['locator']>) =>
+      locator.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    const before = await Promise.all([top(controls), top(header), top(footer)]);
+    await rows.first().locator('td').first().hover();
+    await page.mouse.wheel(0, 320);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await Promise.all([top(controls), top(header), top(footer)])).toEqual(before);
+
+    const openCase = rows.nth(4).getByRole('button');
+    await openCase.click();
+    await expect(page.locator('.case-detail')).toBeVisible();
+    if (testInfo.project.name === 'chromium-mobile') {
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.locator('.case-detail')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(openCase).toBeFocused();
+    } else {
+      await expect(viewport).toBeInViewport();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('lists local and server work, filters, pages, and resolves a case through a version conflict', async ({ page }) => {
     const collector = collectBrowserFailures(page, {
       ignoreConsole: (message) => message.includes('409') && message.includes('Failed to load resource'),

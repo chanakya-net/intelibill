@@ -134,7 +134,8 @@
   align-items: center;
   gap: 0.55rem;
   min-height: var(--ib-touch-min);
-  width: min(21rem, 100%);
+  width: min(19rem, 100%);
+  flex: 0 1 19rem;
   padding: 0 0.75rem;
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-md);
@@ -148,6 +149,12 @@
     border-color: var(--ib-border-strong);
     color: var(--ib-ink);
   }
+}
+
+.shell-header-subscription {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(26rem, 42vw);
 }
 
 .shell-cmdk-trigger__text {
@@ -311,7 +318,35 @@
 .shell-main {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 1.25rem 1.5rem 2rem;
+  padding: 0.9rem 1.25rem 1.5rem;
+}
+
+@media screen and (min-height: 42rem) {
+  .shell-body:has(.shell-main .ib-table-page) {
+    block-size: 100dvh;
+  }
+
+  .shell-main:has(.ib-table-page) {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-block-size: 0;
+    padding: 0.7rem 1.25rem 0.85rem;
+    overflow: auto;
+  }
+
+  .shell-main:has(.ib-table-page) > router-outlet {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .shell-body:has(.shell-main .ib-table-page) {
+      block-size: calc(100dvh - 3.6rem - env(safe-area-inset-bottom, 0px));
+    }
+
+    .shell-main:has(.ib-table-page) {
+      padding-block-end: 0.75rem;
+    }
+  }
 }
 
 .shell-scope-transition {
@@ -341,8 +376,12 @@
     display: none;
   }
 
+  .shell-header-subscription {
+    max-width: min(14rem, 38vw);
+  }
+
   .shell-main {
-    padding: 1rem 0.9rem 2rem;
+    padding: 0.75rem 0.85rem 1.5rem;
   }
 }
 

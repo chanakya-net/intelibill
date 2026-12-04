@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -116,7 +115,6 @@ const LEDGER_LABEL_KEYS: Record<string, string> = {
     AddCustomerOverlayComponent,
     CustomersFilterBarComponent,
     CustomersTableComponent,
-    DecimalPipe,
     DefinitionAccessNoticeComponent,
     EditCustomerOverlayComponent,
     FormsModule,

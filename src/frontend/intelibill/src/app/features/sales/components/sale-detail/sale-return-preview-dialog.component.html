@@ -97,120 +97,127 @@
                 </span>
               </header>
 
-              <div class="rp-lines">
-                @for (item of sale.items; track item.saleItemId) {
-                  <div class="return-preview-line" [class.is-disabled]="isFullyReturned(item)">
-                    <div>
-                      <input
-                        type="checkbox"
-                        class="ib-checkbox"
-                        [disabled]="isFullyReturned(item)"
-                        [ngModel]="getDraft(item.saleItemId)?.selected ?? false"
-                        (ngModelChange)="toggleReturnLine(item, $event)"
-                      />
-                    </div>
-
-                    <div class="rp-col rp-item">
-                      <strong>
-                        {{ item.itemName || ('sales.detail.unknownItem' | transloco) }}
-                      </strong>
-                      <span>
-                        {{
-                          'sales.returns.preview.soldQuantity'
-                            | transloco: { quantity: item.quantity }
-                        }}
-                        · {{ lineTypeLabel(item) }} · {{ returnLineHint(item) }}
-                      </span>
-                    </div>
-
-                    <div class="return-preview-control rp-col">
-                      <span class="rp-lbl">
-                        {{ 'sales.returns.preview.quantityToReturn' | transloco }}
-                      </span>
-                      <div class="return-preview-stepper">
-                        <button
-                          type="button"
-                          [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
-                          (click)="decreaseReturnQuantity(item)"
-                        >
-                          −
-                        </button>
+              <div
+                class="ib-table-viewport"
+                role="region"
+                tabindex="0"
+                [attr.aria-label]="'sales.returns.preview.eligibleItems' | transloco"
+              >
+                <div class="rp-lines">
+                  @for (item of sale.items; track item.saleItemId) {
+                    <div class="return-preview-line" [class.is-disabled]="isFullyReturned(item)">
+                      <div>
                         <input
-                          class="ib-num"
-                          type="number"
-                          min="0"
-                          [step]="returnStep(item)"
-                          [attr.aria-invalid]="isReturnQuantityTooPrecise(item) ? 'true' : null"
-                          [max]="item.returnableQuantity"
-                          [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
-                          [value]="getDraft(item.saleItemId)?.quantity ?? 0"
-                          (input)="updateReturnQuantity(item, $any($event.target).value)"
+                          type="checkbox"
+                          class="ib-checkbox"
+                          [disabled]="isFullyReturned(item)"
+                          [ngModel]="getDraft(item.saleItemId)?.selected ?? false"
+                          (ngModelChange)="toggleReturnLine(item, $event)"
                         />
-                        <button
-                          type="button"
-                          [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
-                          (click)="increaseReturnQuantity(item)"
-                        >
-                          +
-                        </button>
                       </div>
-                      @if (isReturnQuantityTooPrecise(item)) {
-                        <small class="rp-err" role="alert">
-                          {{ tooPreciseMessage(item) }}
-                        </small>
-                      }
-                    </div>
 
-                    <label class="return-preview-control rp-col">
-                      <span class="rp-lbl">
-                        {{ 'sales.returns.preview.col.condition' | transloco }}
-                      </span>
-                      <select
-                        class="ib-select return-preview-select"
-                        [disabled]="
-                          !(getDraft(item.saleItemId)?.selected ?? false) || isServiceLine(item)
-                        "
-                        [ngModel]="getDraft(item.saleItemId)?.condition ?? null"
-                        (ngModelChange)="updateReturnCondition(item, $event)"
-                      >
-                        <option [ngValue]="null">{{ getLineConditionPlaceholder(item) }}</option>
-                        @for (option of returnConditionOptions; track option.value) {
-                          <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
-                        }
-                      </select>
-                    </label>
+                      <div class="rp-col rp-item">
+                        <strong>
+                          {{ item.itemName || ('sales.detail.unknownItem' | transloco) }}
+                        </strong>
+                        <span>
+                          {{
+                            'sales.returns.preview.soldQuantity'
+                              | transloco: { quantity: item.quantity }
+                          }}
+                          · {{ lineTypeLabel(item) }} · {{ returnLineHint(item) }}
+                        </span>
+                      </div>
 
-                    @if (hasFinancialAccess()) {
-                      <label class="return-preview-control rp-col rp-refund">
+                      <div class="return-preview-control rp-col">
                         <span class="rp-lbl">
-                          {{ 'sales.returns.preview.col.refund' | transloco }}
+                          {{ 'sales.returns.preview.quantityToReturn' | transloco }}
+                        </span>
+                        <div class="return-preview-stepper">
+                          <button
+                            type="button"
+                            [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
+                            (click)="decreaseReturnQuantity(item)"
+                          >
+                            −
+                          </button>
+                          <input
+                            class="ib-num"
+                            type="number"
+                            min="0"
+                            [step]="returnStep(item)"
+                            [attr.aria-invalid]="isReturnQuantityTooPrecise(item) ? 'true' : null"
+                            [max]="item.returnableQuantity"
+                            [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
+                            [value]="getDraft(item.saleItemId)?.quantity ?? 0"
+                            (input)="updateReturnQuantity(item, $any($event.target).value)"
+                          />
+                          <button
+                            type="button"
+                            [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
+                            (click)="increaseReturnQuantity(item)"
+                          >
+                            +
+                          </button>
+                        </div>
+                        @if (isReturnQuantityTooPrecise(item)) {
+                          <small class="rp-err" role="alert">
+                            {{ tooPreciseMessage(item) }}
+                          </small>
+                        }
+                      </div>
+
+                      <label class="return-preview-control rp-col">
+                        <span class="rp-lbl">
+                          {{ 'sales.returns.preview.col.condition' | transloco }}
+                        </span>
+                        <select
+                          class="ib-select return-preview-select"
+                          [disabled]="
+                            !(getDraft(item.saleItemId)?.selected ?? false) || isServiceLine(item)
+                          "
+                          [ngModel]="getDraft(item.saleItemId)?.condition ?? null"
+                          (ngModelChange)="updateReturnCondition(item, $event)"
+                        >
+                          <option [ngValue]="null">{{ getLineConditionPlaceholder(item) }}</option>
+                          @for (option of returnConditionOptions; track option.value) {
+                            <option [ngValue]="option.value">{{ option.labelKey | transloco }}</option>
+                          }
+                        </select>
+                      </label>
+
+                      @if (hasFinancialAccess()) {
+                        <label class="return-preview-control rp-col rp-refund">
+                          <span class="rp-lbl">
+                            {{ 'sales.returns.preview.col.refund' | transloco }}
+                          </span>
+                          <input
+                            class="ib-num"
+                            type="number"
+                            min="0"
+                            [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
+                            [ngModel]="getDraft(item.saleItemId)?.approvedRefundAmount"
+                            (ngModelChange)="updateRefundAmount(item, $event)"
+                          />
+                        </label>
+                      }
+
+                      <label class="return-preview-control rp-col">
+                        <span class="rp-lbl">
+                          {{ 'sales.returns.preview.col.notes' | transloco }}
                         </span>
                         <input
-                          class="ib-num"
-                          type="number"
-                          min="0"
+                          class="ib-input"
+                          type="text"
+                          [placeholder]="'sales.returns.preview.notesPlaceholder' | transloco"
                           [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
-                          [ngModel]="getDraft(item.saleItemId)?.approvedRefundAmount"
-                          (ngModelChange)="updateRefundAmount(item, $event)"
+                          [ngModel]="getDraft(item.saleItemId)?.notes ?? ''"
+                          (ngModelChange)="updateNotes(item, $event)"
                         />
                       </label>
-                    }
-
-                    <label class="return-preview-control rp-col">
-                      <span class="rp-lbl">
-                        {{ 'sales.returns.preview.col.notes' | transloco }}
-                      </span>
-                      <input
-                        class="ib-input"
-                        type="text"
-                        [placeholder]="'sales.returns.preview.notesPlaceholder' | transloco"
-                        [disabled]="!(getDraft(item.saleItemId)?.selected ?? false)"
-                        [ngModel]="getDraft(item.saleItemId)?.notes ?? ''"
-                        (ngModelChange)="updateNotes(item, $event)"
-                      />
-                    </label>
-                  </div>
-                }
+                    </div>
+                  }
+                </div>
               </div>
 
               @if (hasFinancialAccess()) {

@@ -9,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   IbButtonDirective,
@@ -54,7 +53,6 @@ const rupeeFormatter = new Intl.NumberFormat('en-IN', {
   standalone: true,
   imports: [
     DefinitionAccessNoticeComponent,
-    FormsModule,
     IbButtonDirective,
     IbCardComponent,
     IbErrorBannerComponent,

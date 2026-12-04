@@ -1,5 +1,10 @@
-<div class="mobile-grid-container">
-  <div class="product-list">
+<div class="mobile-grid-container ib-table-fill">
+  <div
+    class="product-list ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'inventory.productCatalog' | transloco"
+  >
     @for (item of items; track item.id) {
       <article
         class="product-card-item"
@@ -111,8 +116,13 @@
   }
 </div>
 
-<div class="desktop-table">
-  <div class="ib-table-wrap">
+<div class="desktop-table ib-table-fill">
+  <div
+    class="ib-table-wrap ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'inventory.productCatalog' | transloco"
+  >
     @if (tableItems.length === 0) {
       <ib-empty-state
         [title]="'inventory.noItemsFound' | transloco"
@@ -161,13 +171,6 @@
               }
               <td>
                 <div class="product-cell">
-                  <span
-                    class="product-avatar"
-                    [style.background-color]="productAvatarColor(item.name)"
-                    aria-hidden="true"
-                  >
-                    {{ productInitials(item.name) }}
-                  </span>
                   <div class="product-cell__copy">
                     <span class="product-cell__name">{{ item.name }}</span>
                     @if (item.hsnCode || item.description) {
@@ -210,14 +213,12 @@
               </td>
               <td>
                 <div class="status-group">
-                  <ib-tag [tone]="item.isActive ? 'success' : 'danger'" [dot]="true">
-                    {{
-                      item.isActive
-                        ? ('inventory.active' | transloco)
-                        : ('inventory.inactive' | transloco)
-                    }}
-                  </ib-tag>
-                  <ib-tag [tone]="stockStatusTone(item.stockStatus)">
+                  @if (!item.isActive) {
+                    <ib-tag tone="danger" [dot]="true">
+                      {{ 'inventory.inactive' | transloco }}
+                    </ib-tag>
+                  }
+                  <ib-tag [tone]="stockStatusTone(item.stockStatus)" [dot]="item.isActive">
                     {{ stockStatusLabelKey(item.stockStatus) | transloco }}
                   </ib-tag>
                 </div>
@@ -255,20 +256,20 @@
         </tbody>
       </table>
     }
-
-    @if (totalCount > pageSize) {
-      <ib-pagination
-        [page]="pageNumber"
-        [pageSize]="pageSize"
-        [total]="totalCount"
-        [summaryText]="
-          'inventory.paginationFooter'
-            | transloco: { start: footerStart, end: footerEnd, total: totalCount }
-        "
-        [prevLabel]="'shops.previousStep' | transloco"
-        [nextLabel]="'shops.nextStep' | transloco"
-        (pageChange)="onPaginationChange($event)"
-      />
-    }
   </div>
+
+  @if (totalCount > pageSize) {
+    <ib-pagination
+      [page]="pageNumber"
+      [pageSize]="pageSize"
+      [total]="totalCount"
+      [summaryText]="
+        'inventory.paginationFooter'
+          | transloco: { start: footerStart, end: footerEnd, total: totalCount }
+      "
+      [prevLabel]="'shops.previousStep' | transloco"
+      [nextLabel]="'shops.nextStep' | transloco"
+      (pageChange)="onPaginationChange($event)"
+    />
+  }
 </div>

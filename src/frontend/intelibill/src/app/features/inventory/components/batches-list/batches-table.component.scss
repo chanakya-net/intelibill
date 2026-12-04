@@ -1,6 +1,6 @@
 :host {
-  display: block;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .ship-selected-banner {
@@ -27,7 +27,7 @@
 }
 
 .mobile-grid-container {
-  display: block;
+  display: flex;
 }
 
 .batch-list {
@@ -46,7 +46,7 @@
   }
 
   .desktop-table {
-    display: block;
+    display: flex;
   }
 }
 
@@ -156,15 +156,7 @@
   cursor: pointer;
 }
 
-.menu-anchor {
-  position: relative;
-}
-
 .row-menu {
-  position: absolute;
-  right: calc(100% + 0.25rem);
-  top: 0;
-  z-index: 50;
   min-width: 13rem;
   padding: 0.3rem;
   border: 1px solid var(--ib-border-strong);
@@ -192,7 +184,7 @@
   cursor: pointer;
 }
 
-.row-menu__item:hover:not(:disabled) {
+.row-menu__item:hover:not([aria-disabled='true']) {
   background: var(--ib-surface-2);
 }
 
@@ -200,7 +192,7 @@
   color: var(--ib-danger-fg);
 }
 
-.row-menu__item:disabled {
+.row-menu__item[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
 }

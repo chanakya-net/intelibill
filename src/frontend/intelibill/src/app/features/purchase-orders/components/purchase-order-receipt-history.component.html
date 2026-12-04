@@ -37,7 +37,12 @@
             <span class="receipt-meta">{{ receipt.receivedByDisplayName }}</span>
           }
         </div>
-        <div class="directory-panel__surface ib-table-wrap">
+        <div
+          class="directory-panel__surface ib-table-wrap ib-table-viewport"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'purchaseOrders.receipts.title' | transloco"
+        >
           <table class="ib-table">
             <thead>
               <tr>

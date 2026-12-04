@@ -6,8 +6,13 @@
       <p>{{ 'discounts.list.empty' | transloco }}</p>
     </div>
   } @else {
-    <div class="table-scroll">
-      <div class="ib-table-wrap p-datatable-table-container">
+    <div class="table-scroll ib-table-fill">
+      <div
+        class="ib-table-wrap p-datatable-table-container ib-table-viewport ib-table-viewport--fill"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'discounts.list.title' | transloco"
+      >
         <table class="ib-table discounts-table" data-testid="discounts-table">
           <thead>
             <tr>

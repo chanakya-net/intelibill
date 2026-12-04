@@ -102,6 +102,10 @@ after their drafts are saved.
 Styles used by more than one component live once, in the shared UI kit, with `--ib-*` design tokens so light, dark
 and print stay consistent. A component's own rule always wins over the kit.
 
+Table-led routes allocate the space between the shell chrome and the page controls to the record viewport.
+Embedded tables use bounded scroll areas. Reconciliation keeps its independent list and inspector panes on
+desktop and opens the inspector in the shared dialog on narrower screens.
+
 - **Independent Merchant palette and mode.** The app registers `IB_THEME_APP_ID` as `'merchant'` and eagerly starts
   `IbThemeService` so every route (including wildcard `/not-found`) applies the saved palette
   (`ib-default | indigo-ink | cobalt | graphite | lagoon`, persisted in `intelibill.merchant.palette.v1`) and

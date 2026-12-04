@@ -42,7 +42,12 @@
       </div>
     </dl>
 
-    <div class="snapshot-table-wrap" tabindex="0">
+    <div
+      class="snapshot-table-wrap ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'sales.offlineReconciliation.detail.title' | transloco"
+    >
       <table class="ib-table snapshot-lines">
         <thead>
           <tr>

@@ -1,4 +1,4 @@
-<section class="discounts-page">
+<section class="discounts-page ib-table-page">
   <ib-page-header
     [eyebrow]="'shell.manageDiscounts' | transloco"
     [title]="'discounts.title' | transloco"
@@ -54,20 +54,7 @@
       </div>
     </ib-card>
   } @else {
-    <ib-card
-      [eyebrow]="'shell.manageDiscounts' | transloco"
-      [title]="'discounts.list.title' | transloco"
-      [subtitle]="'discounts.subtitle' | transloco"
-    >
-      <div ibCardActions class="discounts-metrics" [attr.aria-label]="'discounts.directoryMetrics' | transloco">
-        @for (metric of directoryMetrics(); track metric.labelKey) {
-          <ib-tag>
-            <strong>{{ metric.value | number: '1.0-0' }}</strong>
-            <span>{{ metric.labelKey | transloco }}</span>
-          </ib-tag>
-        }
-      </div>
-
+    <ib-card class="ib-table-fill">
       <app-discounts-filter-bar
         [searchValue]="searchValue()"
         [statusFilter]="statusFilter()"
@@ -79,9 +66,10 @@
         (sortValueChange)="onSortChange($event)"
       />
 
-      <div class="discounts-workspace">
-        <div class="discounts-list-surface">
+      <div class="discounts-workspace ib-table-fill">
+        <div class="discounts-list-surface ib-table-fill">
           <app-discounts-table
+            class="ib-table-fill"
             [listItems]="listItems()"
             [listLoading]="listLoading()"
             [selectedRuleId]="selectedRuleId()"

@@ -8,6 +8,10 @@ only to the [merchant API](../../backend/intelibill/README.md). Shared UI and AP
 Design, state, storage and offline rules: [architecture_doc/architecture.md](architecture_doc/architecture.md).
 How code is written: [architecture_doc/patterns.md](architecture_doc/patterns.md).
 
+Long tables fill the available page space and scroll inside the page or dialog. Sales History keeps the
+results and cancellation totals in the pagination footer. Use the
+[table layout pattern](architecture_doc/patterns.md#tables-and-record-lists) for new records screens.
+
 Bun `1.3.11` only, never `npm` or `yarn`. The single lockfile is the root `bun.lock`.
 
 ## Commands

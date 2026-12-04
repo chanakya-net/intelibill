@@ -1,23 +1,51 @@
-<section class="profit-loss-page">
+<section class="profit-loss-page ib-table-page">
   <header class="profit-loss-hero ib-page-header">
     <div class="ib-page-header__copy">
       <p class="ib-eyebrow ib-eyebrow--large">{{ 'sales.profitLoss.eyebrow' | transloco }}</p>
       <h1 class="ib-page-title">{{ 'sales.profitLoss.title' | transloco }}</h1>
-      <p class="ib-subtitle ib-subtitle--measure">{{ 'sales.profitLoss.subtitle' | transloco }}</p>
-    </div>
-
-    <div class="ib-page-header__actions">
-      <p class="period-pill ib-num">
+      <span class="period-inline ib-num">
         {{
           'sales.profitLoss.reportingPeriod'
             | transloco
               : { from: (fromDate() | date: 'dd MMM, yyyy'), to: (toDate() | date: 'dd MMM, yyyy') }
         }}
-      </p>
+      </span>
+      <p class="ib-subtitle ib-subtitle--measure">{{ 'sales.profitLoss.subtitle' | transloco }}</p>
+    </div>
+
+    <div class="ib-page-header__actions">
+      @if (economics(); as e) {
+        <button
+          type="button"
+          ibButton
+          variant="outline"
+          size="sm"
+          class="economics-toggle-btn"
+          [class.economics-toggle-btn--warn]="e.operatingProfitStatus !== 'Complete'"
+          [attr.aria-expanded]="showEconomicsNotes()"
+          (click)="toggleEconomicsNotes()"
+        >
+          <svg lucideInfo [size]="14" aria-hidden="true" />
+          <span>{{ 'sales.profitLoss.economics.operating' | transloco }}</span>
+        </button>
+      }
       <button
         type="button"
         ibButton
         variant="outline"
+        size="sm"
+        class="export-btn"
+        [disabled]="isLoading() || isExporting() || !!serverError()"
+        (click)="onExport()"
+        data-qa="profit-loss-export"
+      >
+        <svg lucideUpload [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.profitLoss.actions.export' | transloco }}</span>
+      </button>
+      <button
+        type="button"
+        ibButton
+        variant="primary"
         size="sm"
         [disabled]="isLoading()"
         (click)="refreshReport()"
@@ -41,23 +69,32 @@
   }
 
   @if (economics(); as e) {
-    <aside class="ib-panel economics-notes" aria-live="polite">
-      <div class="economics-notes__summaries">
-        <div class="economics-notes__summary">
-          <p class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</p>
-          <p
+    <aside
+      class="ib-panel ib-panel--compact economics-notes"
+      [class.economics-notes--collapsed]="!showEconomicsNotes()"
+      aria-live="polite"
+    >
+      <div class="economics-notes__bar">
+        <span class="economics-notes__summary-inline">
+          <span class="economics-notes__label">
+            {{ 'sales.profitLoss.economics.operating' | transloco }}:
+          </span>
+          <strong
             class="economics-notes__status"
             [class.economics-notes__status--complete]="e.operatingProfitStatus === 'Complete'"
           >
             {{ 'sales.profitLoss.status.' + e.operatingProfitStatus | transloco }}
-          </p>
-        </div>
-        <div class="economics-notes__summary">
-          <p class="ib-kpi__label">{{ 'sales.profitLoss.economics.returnWastage' | transloco }}</p>
-          <p class="economics-notes__value ib-num">
+          </strong>
+        </span>
+        <span class="economics-notes__sep" aria-hidden="true">·</span>
+        <span class="economics-notes__summary-inline">
+          <span class="economics-notes__label">
+            {{ 'sales.profitLoss.economics.returnWastage' | transloco }}:
+          </span>
+          <strong class="economics-notes__value ib-num">
             {{ totalAmount(e.returnedGoodsWastageIncludedInCogs) }}
-          </p>
-        </div>
+          </strong>
+        </span>
       </div>
 
       @if (e.unclassifiedExpenseCount > 0) {
@@ -82,14 +119,11 @@
           <span>{{ 'sales.profitLoss.economics.basis' | transloco }}</span>
         </p>
         @if (e.limitations.length > 0) {
-          <details class="economics-notes__details">
-            <summary>{{ 'dashboard.kpis.calculationDetails' | transloco }}</summary>
-            <ul>
-              @for (limitation of e.limitations; track limitation) {
-                <li>{{ 'sales.profitLoss.limitations.' + limitation | transloco }}</li>
-              }
-            </ul>
-          </details>
+          <ul class="economics-notes__list">
+            @for (limitation of e.limitations; track limitation) {
+              <li>{{ 'sales.profitLoss.limitations.' + limitation | transloco }}</li>
+            }
+          </ul>
         }
       </div>
     </aside>
@@ -99,114 +133,94 @@
     <p class="ib-error-banner error" role="alert">{{ serverError() | transloco }}</p>
   }
 
-  <section class="ib-panel ledger-panel">
-    <header class="ledger-header">
-      <div>
-        <h2 class="ib-panel__title">{{ 'sales.profitLoss.ledgerTitle' | transloco }}</h2>
-        <p class="ib-panel__subtitle">{{ 'sales.profitLoss.ledgerSubtitle' | transloco }}</p>
-      </div>
-      <button
-        type="button"
-        ibButton
-        variant="outline"
-        size="sm"
-        class="export-btn"
-        [disabled]="isLoading() || isExporting() || !!serverError()"
-        (click)="onExport()"
-        data-qa="profit-loss-export"
-      >
-        <svg lucideUpload [size]="15" aria-hidden="true" />
-        <span>{{ 'sales.profitLoss.actions.export' | transloco }}</span>
-      </button>
-    </header>
-
+  <section class="ib-panel ledger-panel ib-table-fill">
     @if (exportError()) {
       <p class="ib-error-banner error">{{ exportError() | transloco }}</p>
     }
 
     @if (!serverError()) {
       <div class="controls-wrap">
-        <div class="control-group">
-          <label class="control-label" for="profit-loss-from">
-            {{ 'sales.profitLoss.controls.from' | transloco }}
-          </label>
+        <div class="search-field">
+          <svg lucideSearch [size]="15" class="search-field__icon" aria-hidden="true" />
+          <input
+            class="ib-input search-field__input"
+            type="text"
+            [ngModel]="searchValue()"
+            (ngModelChange)="searchValue.set($event)"
+            [placeholder]="'sales.profitLoss.controls.searchPlaceholder' | transloco"
+          />
+          @if (searchValue() && !isLoading()) {
+            <button
+              type="button"
+              class="search-field__clear"
+              [attr.aria-label]="'common.clear' | transloco"
+              (click)="searchValue.set('')"
+            >
+              <svg lucideX [size]="14" aria-hidden="true" />
+            </button>
+          } @else {
+            <ib-kbd keys="/" class="search-field__kbd" />
+          }
+        </div>
+
+        <div
+          class="ib-seg-filter"
+          role="group"
+          [attr.aria-label]="'sales.profitLoss.controls.type' | transloco"
+        >
+          @for (option of typeFilterOptions; track option.value) {
+            <button
+              type="button"
+              class="ib-seg-filter__item"
+              [attr.aria-pressed]="typeFilter() === option.value"
+              [disabled]="isLoading()"
+              (click)="typeFilter.set(option.value)"
+            >
+              {{ option.label | transloco }}
+            </button>
+          }
+        </div>
+
+        <div class="date-range-group">
           <input
             id="profit-loss-from"
             type="date"
-            class="ib-input"
+            class="ib-input date-range-input"
+            [attr.aria-label]="'sales.profitLoss.controls.from' | transloco"
             [ngModel]="fromDateValue()"
             (ngModelChange)="onFromDateChange($event)"
             [disabled]="isLoading()"
           />
-        </div>
-
-        <div class="control-group">
-          <label class="control-label" for="profit-loss-to">
-            {{ 'sales.profitLoss.controls.to' | transloco }}
-          </label>
+          <span class="date-range-sep" aria-hidden="true">–</span>
           <input
             id="profit-loss-to"
             type="date"
-            class="ib-input"
+            class="ib-input date-range-input"
+            [attr.aria-label]="'sales.profitLoss.controls.to' | transloco"
             [ngModel]="toDateValue()"
             (ngModelChange)="onToDateChange($event)"
             [disabled]="isLoading()"
           />
         </div>
 
-        <div class="control-group">
-          <label class="control-label" for="profit-loss-type">
-            {{ 'sales.profitLoss.controls.type' | transloco }}
-          </label>
-          <select
-            id="profit-loss-type"
-            class="ib-select profit-loss-type"
-            [ngModel]="typeFilter()"
-            (ngModelChange)="typeFilter.set($event)"
-            [disabled]="isLoading()"
-          >
-            @for (option of typeFilterOptions; track option.value) {
-              <option [ngValue]="option.value">{{ option.label | transloco }}</option>
-            }
-          </select>
-        </div>
+        <button
+          type="button"
+          ibButton
+          variant="ghost"
+          size="sm"
+          class="clear-filters-btn"
+          [disabled]="isLoading()"
+          (click)="clearFilters()"
+        >
+          {{ 'sales.profitLoss.controls.clearFilters' | transloco }}
+        </button>
 
-        <div class="search-actions">
-          <button
-            type="button"
-            ibButton
-            variant="outline"
-            size="sm"
-            class="clear-filters-btn"
-            [disabled]="isLoading()"
-            (click)="clearFilters()"
-          >
-            {{ 'sales.profitLoss.controls.clearFilters' | transloco }}
-          </button>
-
-          <div class="search-field">
-            <svg lucideSearch [size]="16" class="search-field__icon" aria-hidden="true" />
-            <input
-              class="ib-input search-field__input"
-              type="text"
-              [ngModel]="searchValue()"
-              (ngModelChange)="searchValue.set($event)"
-              [placeholder]="'sales.profitLoss.controls.searchPlaceholder' | transloco"
-            />
-            @if (searchValue() && !isLoading()) {
-              <button
-                type="button"
-                class="search-field__clear"
-                [attr.aria-label]="'common.clear' | transloco"
-                (click)="searchValue.set('')"
-              >
-                <svg lucideX [size]="14" aria-hidden="true" />
-              </button>
-            } @else {
-              <ib-kbd keys="/" class="search-field__kbd" />
-            }
-          </div>
-        </div>
+        <span class="controls-count ib-num">
+          {{
+            'sales.profitLoss.pagination.showing'
+              | transloco: { start: rangeStart(), end: rangeEnd(), total: pagination().totalCount }
+          }}
+        </span>
       </div>
 
       @if (isLoading()) {
@@ -214,9 +228,9 @@
           <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
         </section>
       } @else {
-        <div class="report-content">
+        <div class="report-content ib-table-fill">
           <div
-            class="desktop-table"
+            class="desktop-table ib-table-viewport ib-table-viewport--fill"
             role="region"
             tabindex="0"
             [attr.aria-label]="'sales.profitLoss.ledgerTitle' | transloco"
@@ -232,8 +246,11 @@
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.stockLoss' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
-                  <th class="ib-table__num col-wastage">
-                    {{ 'sales.profitLoss.economics.returnWastage' | transloco }}
+                  <th
+                    class="ib-table__num col-wastage"
+                    [attr.title]="'sales.profitLoss.economics.returnWastage' | transloco"
+                  >
+                    {{ 'sales.profitLoss.wastageCost' | transloco }}
                   </th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
@@ -323,7 +340,12 @@
             </table>
           </div>
 
-          <div class="mobile-list">
+          <div
+            class="mobile-list ib-table-viewport ib-table-viewport--fill"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'sales.profitLoss.ledgerTitle' | transloco"
+          >
             @for (
               item of tableData();
               track item.rowType + '-' + item.referenceNumber + '-' + item.occurredAt
@@ -425,6 +447,12 @@
               {{ 'sales.profitLoss.footer.adjustments' | transloco }}:
               {{ summary()?.adjustmentCount ?? 0 }}
             </p>
+            <p class="cancellation-summary">
+              {{ 'sales.cancellation.summary' | transloco }}: ₹{{
+                summary()?.cancellationAmount ?? 0 | number: '1.2-2'
+              }}
+              · {{ summary()?.cancellationCount ?? 0 }}
+            </p>
           </div>
 
           <div class="showing ib-num">
@@ -514,11 +542,4 @@
       }
     }
   </section>
-
-  <p class="cancellation-summary ib-num">
-    {{ 'sales.cancellation.summary' | transloco }}: ₹{{
-      summary()?.cancellationAmount ?? 0 | number: '1.2-2'
-    }}
-    · {{ summary()?.cancellationCount ?? 0 }}
-  </p>
 </section>

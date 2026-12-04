@@ -2,10 +2,6 @@
 <section class="returns-page">
   <header class="returns-hero ib-page-header no-print">
     <div class="ib-page-header__copy">
-      <a ibButton variant="ghost" size="sm" routerLink="/inventory/batches" class="returns-back">
-        <svg lucideArrowLeft [size]="15" />
-        <span>{{ 'supplierReturns.back' | transloco }}</span>
-      </a>
       <p class="ib-eyebrow">{{ 'inventory.directory' | transloco }}</p>
       <h1 class="ib-page-title">{{ 'supplierReturns.title' | transloco }}</h1>
       <p class="ib-subtitle ib-subtitle--measure">{{ 'supplierReturns.noRefund' | transloco }}</p>
@@ -148,7 +144,12 @@
         <svg lucidePackage [size]="18" class="returns-panel-icon" aria-hidden="true" />
       </header>
 
-      <div class="ib-table-wrap" tabindex="0">
+      <div
+        class="ib-table-wrap ib-table-viewport"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'supplierReturns.title' | transloco"
+      >
         <table class="ib-table">
           <thead>
             <tr>

@@ -2,20 +2,6 @@
   display: block;
 }
 
-.users-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 0.25rem 0 1.25rem;
-}
-
-.users-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.5rem;
-}
-
 .users-header-actions,
 .users-metrics {
   display: flex;
@@ -166,6 +152,6 @@
   }
 
   .desktop-table {
-    display: block;
+    display: flex;
   }
 }

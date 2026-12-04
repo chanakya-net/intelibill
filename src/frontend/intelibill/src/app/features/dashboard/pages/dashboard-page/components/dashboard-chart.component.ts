@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -288,9 +289,14 @@ export class DashboardChartComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly dashboard = input<DashboardDto | null>(null);
+  readonly chartMode = signal<'compare' | 'sales'>('compare');
 
   readonly salesTrendCanvas = viewChild<ElementRef<HTMLCanvasElement>>('salesTrendCanvas');
   readonly revenueVsExpensesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('revenueVsExpensesCanvas');
+
+  setChartMode(mode: 'compare' | 'sales'): void {
+    this.chartMode.set(mode);
+  }
 
   private readonly palette = computed<ChartPalette>(() => {
     const isDark = this.theme.isDark();

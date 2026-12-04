@@ -1,4 +1,4 @@
-<section class="reconciliation-page">
+<section class="reconciliation-page" [class.ib-table-page]="activeTab() === 'cases'">
   <div class="page-header-row">
     <ib-page-header
       [eyebrow]="'sales.offlineReconciliation.eyebrow' | transloco"
@@ -115,7 +115,7 @@
       class="split-inbox"
       [class.has-detail]="selectedCaseId() !== null"
     >
-      <section class="ib-panel console-panel cases-panel" aria-labelledby="cases-title">
+      <section class="ib-panel console-panel cases-panel ib-table-fill" aria-labelledby="cases-title">
         <div class="cases-panel__head">
           <div class="panel-header">
             <div>
@@ -187,7 +187,7 @@
           }
         </div>
 
-        <div class="cases-table-wrap" role="region" aria-labelledby="cases-title" tabindex="0">
+        <div class="cases-table-wrap ib-table-viewport ib-table-viewport--fill" role="region" aria-labelledby="cases-title" tabindex="0">
           @if (casesState() === 'loading') {
             <table class="ib-table cases-table">
               <thead>
@@ -294,7 +294,7 @@
         }
       </section>
 
-      <div class="inspector-pane">
+      <ng-template #caseInspector>
         @if (selectedCaseId()) {
           <section class="ib-panel console-panel case-detail" aria-labelledby="case-detail-title">
             <div class="case-detail__header">
@@ -840,8 +840,29 @@
             </p>
           </section>
         }
-      </div>
+      </ng-template>
+      @if (!narrowCaseLayout()) {
+        <div class="inspector-pane">
+          <ng-container *ngTemplateOutlet="caseInspector" />
+        </div>
+      }
     </div>
+
+    @if (narrowCaseLayout()) {
+      <ib-dialog
+        [open]="selectedCaseId() !== null"
+        [title]="'sales.offlineReconciliation.detail.title' | transloco"
+        [closeLabel]="'sales.offlineReconciliation.detail.close' | transloco"
+        size="full"
+        [flushBody]="true"
+        [showFooter]="false"
+        (closed)="closeCase()"
+      >
+        @if (selectedCaseId()) {
+          <ng-container *ngTemplateOutlet="caseInspector" />
+        }
+      </ib-dialog>
+    }
   } @else if (activeTab() === 'browser') {
     <div
       id="rec-panel-browser"

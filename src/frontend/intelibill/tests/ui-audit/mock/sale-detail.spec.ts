@@ -25,6 +25,22 @@ interface Scenario {
 const scenario = (): Scenario => ({ detailMode: 'ready', previewMode: 'ready' });
 
 test.describe('sale-detail', () => {
+  test('scrolls invoice line items independently of dialog controls', async ({ page }) => {
+    await installScenario(page, scenario());
+    const detail = await openDetail(page);
+    const viewport = detail.locator('.sale-lines-section .ib-table-viewport').first();
+    const heading = viewport.getByRole('columnheader').first();
+    const footer = detail.locator('.ib-modal__footer');
+    await expect(footer.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await viewport.locator('.sale-lines-row:not(.sale-lines-row-head)').first().scrollIntoViewIfNeeded();
+    await viewport.hover();
+    const before = await Promise.all([heading.boundingBox(), footer.boundingBox()]);
+    await page.mouse.wheel(0, 240);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const after = await Promise.all([heading.boundingBox(), footer.boundingBox()]);
+    expect(after.map((box) => Math.round(box?.y ?? -1))).toEqual(before.map((box) => Math.round(box?.y ?? -1)));
+  });
+
   test('renders dense line items and authoritative totals', async ({ page }) => {
     const collector = collectBrowserFailures(page);
     try {
@@ -42,7 +58,7 @@ test.describe('sale-detail', () => {
       await expect(detail).toContainText('Due Amount');
       await expect(detail).toContainText('Partially Paid');
       await expect(detail).toContainText('CN-LONG-SETTLEMENT-0000000001');
-      await expect(detail.locator('.sale-lines-section').first()).toHaveCSS('overflow-x', 'auto');
+      await expect(detail.locator('.sale-lines-section .ib-table-viewport').first()).toHaveCSS('overflow-x', 'auto');
 
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
@@ -136,7 +152,7 @@ test.describe('sale-detail', () => {
         const detail = await openDetail(page);
         await assertOverlayFits(detail, viewport);
         await expect(detail.locator('.ib-modal__body')).toHaveCSS('overflow-y', 'auto');
-        await expect(detail.locator('.sale-lines-section').first()).toHaveCSS('overflow-x', 'auto');
+        await expect(detail.locator('.sale-lines-section .ib-table-viewport').first()).toHaveCSS('overflow-x', 'auto');
         await expect(detail).not.toContainText(/sales\.(detail|invoice|returns)\./);
         const detailFinalAction = detail.locator('.sale-detail-actions button').last();
         await detailFinalAction.scrollIntoViewIfNeeded();

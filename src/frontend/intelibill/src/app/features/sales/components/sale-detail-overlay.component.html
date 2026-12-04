@@ -6,7 +6,7 @@
   size="full"
   [flushBody]="true"
   panelClass="sale-detail-dialog"
-  [showFooter]="false"
+  [showFooter]="!!sale() && !isLoading() && !cancellationSecurityRefused()"
   (closed)="onClose()"
 >
   @if (cancellationSecurityRefused()) {
@@ -86,7 +86,12 @@
                   }
                 }
               }
-              <div class="sale-detail-returns-scroll">
+              <div
+                class="sale-detail-returns-scroll ib-table-viewport"
+                role="region"
+                tabindex="0"
+                [attr.aria-label]="'sales.returns.history' | transloco"
+              >
                 <table class="ib-table">
                   <thead>
                     <tr>
@@ -149,52 +154,49 @@
           <app-sale-summary-panel [sale]="currentSale" currency="INR" />
         </aside>
       </section>
-
-      <footer class="sale-detail-footer">
-        <p>{{ returnFooterNote() }}</p>
-        <div class="sale-detail-actions">
-          @if (canCancel()) {
-            <button
-              type="button"
-              ibButton
-              variant="danger-soft"
-              (click)="showCancellation.set(true)"
-            >
-              <svg lucideBan [size]="15" aria-hidden="true" />
-              <span>{{ 'sales.cancellation.title' | transloco }}</span>
-            </button>
-          }
-          @if (canPreviewReturns()) {
-            <button
-              type="button"
-              ibButton
-              variant="danger-soft"
-              (click)="openReturnPreview()"
-            >
-              <svg lucideUndo2 [size]="15" aria-hidden="true" />
-              <span>{{ 'sales.invoice.returnItems' | transloco }}</span>
-            </button>
-          }
-          <button type="button" ibButton variant="outline" (click)="printA4()">
-            <svg lucidePrinter [size]="15" aria-hidden="true" />
-            <span>{{ 'sales.invoice.printA4' | transloco }}</span>
-          </button>
-          <button
-            type="button"
-            ibButton
-            variant="outline"
-            (click)="printThermal()"
-          >
-            <svg lucidePrinter [size]="15" aria-hidden="true" />
-            <span>{{ 'sales.invoice.printThermal' | transloco }}</span>
-          </button>
-          <button type="button" ibButton variant="secondary" (click)="onClose()">
-            {{ 'sales.invoice.close' | transloco }}
-          </button>
-        </div>
-      </footer>
     </article>
   }
+  <p ibDialogFooterStart class="sale-detail-note">{{ returnFooterNote() }}</p>
+  <div ibDialogFooter class="sale-detail-actions">
+    @if (canCancel()) {
+      <button
+        type="button"
+        ibButton
+        variant="danger-soft"
+        (click)="showCancellation.set(true)"
+      >
+        <svg lucideBan [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.cancellation.title' | transloco }}</span>
+      </button>
+    }
+    @if (canPreviewReturns()) {
+      <button
+        type="button"
+        ibButton
+        variant="danger-soft"
+        (click)="openReturnPreview()"
+      >
+        <svg lucideUndo2 [size]="15" aria-hidden="true" />
+        <span>{{ 'sales.invoice.returnItems' | transloco }}</span>
+      </button>
+    }
+    <button type="button" ibButton variant="outline" (click)="printA4()">
+      <svg lucidePrinter [size]="15" aria-hidden="true" />
+      <span>{{ 'sales.invoice.printA4' | transloco }}</span>
+    </button>
+    <button
+      type="button"
+      ibButton
+      variant="outline"
+      (click)="printThermal()"
+    >
+      <svg lucidePrinter [size]="15" aria-hidden="true" />
+      <span>{{ 'sales.invoice.printThermal' | transloco }}</span>
+    </button>
+    <button type="button" ibButton variant="secondary" (click)="onClose()">
+      {{ 'sales.invoice.close' | transloco }}
+    </button>
+  </div>
 </ib-dialog>
 
 <app-sale-void-return-dialog

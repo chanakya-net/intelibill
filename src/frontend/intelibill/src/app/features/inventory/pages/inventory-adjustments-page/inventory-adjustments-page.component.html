@@ -1,4 +1,4 @@
-<section class="adjustments-page">
+<section class="adjustments-page ib-table-page">
   <ib-page-header
     [eyebrow]="'inventory.adjustmentLedger' | transloco"
     [title]="'inventory.adjustmentsTitle' | transloco"
@@ -57,112 +57,156 @@
     </ib-card>
   } @else {
     <ib-card
-      [eyebrow]="'inventory.adjustmentSummary' | transloco"
-      [title]="'inventory.adjustmentsTitle' | transloco"
-      [subtitle]="'inventory.adjustmentsSubtitle' | transloco"
+      class="ib-table-fill"
       data-testid="adjustment-ledger"
       aria-busy="false"
     >
-      <div class="ledger-body">
+      <div class="ledger-body ib-table-fill">
         <form [formGroup]="filterForm" class="adjustments-filter-bar" (ngSubmit)="onApplyFilters()">
-          <div class="ib-field">
-            <label for="adjustment-item">{{ 'inventory.item' | transloco }}</label>
-            <select id="adjustment-item" class="ib-select" formControlName="itemId">
-              <option value="">{{ 'common.all' | transloco }}</option>
+          <div class="adjustments-filter-row">
+            <select
+              id="adjustment-item"
+              class="ib-select filter-item-select"
+              formControlName="itemId"
+              [attr.aria-label]="'inventory.item' | transloco"
+            >
+              <option value="">{{ 'inventory.item' | transloco }}: {{ 'common.all' | transloco }}</option>
               @for (option of itemOptions(); track option.value) {
                 <option [value]="option.value">{{ option.label }}</option>
               }
             </select>
-          </div>
 
-          <div class="ib-field">
-            <label for="adjustment-batch">{{ 'inventory.batchNumber' | transloco }}</label>
-            <select id="adjustment-batch" class="ib-select" formControlName="batchId">
-              <option value="">{{ 'common.all' | transloco }}</option>
-              @for (option of batchOptions(); track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </div>
-
-          <div class="ib-field">
-            <label for="adjustment-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
-            <select id="adjustment-direction" class="ib-select" formControlName="direction">
-              <option [ngValue]="null">{{ 'common.all' | transloco }}</option>
-              @for (option of directionOptions(); track option.value) {
-                <option [ngValue]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </div>
-
-          <div class="ib-field">
-            <label for="adjustment-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
-            <select id="adjustment-reason" class="ib-select" formControlName="reason">
-              <option [ngValue]="null">{{ 'common.all' | transloco }}</option>
-              @for (option of reasonOptions(); track option.value) {
-                <option [ngValue]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </div>
-
-          <div class="ib-field">
-            <label for="adjustment-from">{{ 'inventory.fromDate' | transloco }}</label>
-            <input
-              id="adjustment-from"
-              type="date"
-              class="ib-input"
-              [value]="formatDateInput(fromDateValue())"
-              [max]="formatDateInput(toDateValue()) || null"
-              (input)="onFromDateInput($any($event.target).value)"
-            />
-          </div>
-
-          <div class="ib-field">
-            <label for="adjustment-to">{{ 'inventory.toDate' | transloco }}</label>
-            <input
-              id="adjustment-to"
-              type="date"
-              class="ib-input"
-              [value]="formatDateInput(toDateValue())"
-              [min]="formatDateInput(fromDateValue()) || null"
-              (input)="onToDateInput($any($event.target).value)"
-            />
-          </div>
-
-          <div class="filter-checkbox">
-            <input
-              id="adjustment-include-voided"
-              type="checkbox"
-              formControlName="includeVoided"
-            />
-            <label for="adjustment-include-voided">{{ 'inventory.includeVoided' | transloco }}</label>
-          </div>
-
-          <div class="filter-actions">
-            <button ibButton type="submit" variant="primary">
-              <svg lucideSearch [size]="16" aria-hidden="true" />
-              {{ 'common.search' | transloco }}
-            </button>
-            <button
-              ibButton
-              type="button"
-              variant="outline"
-              (click)="onClearFilters()"
+            <div
+              id="adjustment-direction"
+              class="ib-seg-filter"
+              role="group"
+              [attr.aria-label]="'inventory.adjustmentDirectionLabel' | transloco"
             >
-              <svg lucideFunnelX [size]="16" aria-hidden="true" />
-              {{ 'common.clear' | transloco }}
-            </button>
+              <button
+                type="button"
+                class="ib-seg-filter__item"
+                [attr.aria-pressed]="selectedDirection() === null"
+                (click)="setDirectionFilter(null)"
+              >
+                {{ 'common.all' | transloco }}
+              </button>
+              @for (option of directionOptions(); track option.value) {
+                <button
+                  type="button"
+                  class="ib-seg-filter__item"
+                  [attr.aria-pressed]="selectedDirection() === option.value"
+                  (click)="setDirectionFilter(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+
+            <div class="filter-checkbox">
+              <input
+                id="adjustment-include-voided"
+                type="checkbox"
+                formControlName="includeVoided"
+              />
+              <label for="adjustment-include-voided">{{ 'inventory.includeVoided' | transloco }}</label>
+            </div>
+
+            <div class="filter-actions">
+              <button
+                ibButton
+                type="button"
+                variant="outline"
+                size="sm"
+                [attr.aria-expanded]="showMoreFilters()"
+                (click)="toggleMoreFilters()"
+              >
+                <svg lucideSlidersHorizontal [size]="14" aria-hidden="true" />
+                <span>{{ 'common.filters' | transloco }}</span>
+                @if (activeExtraFilterCount() > 0) {
+                  <span class="filter-count-badge ib-num">{{ activeExtraFilterCount() }}</span>
+                }
+              </button>
+              <button ibButton type="submit" variant="primary" size="sm">
+                <svg lucideSearch [size]="14" aria-hidden="true" />
+                {{ 'common.search' | transloco }}
+              </button>
+              <button
+                ibButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                (click)="onClearFilters()"
+              >
+                <svg lucideFunnelX [size]="14" aria-hidden="true" />
+                {{ 'common.clear' | transloco }}
+              </button>
+            </div>
           </div>
+
+          @if (showMoreFilters()) {
+            <div class="adjustments-filter-extra">
+              <div class="ib-field">
+                <label for="adjustment-batch">{{ 'inventory.batchNumber' | transloco }}</label>
+                <select id="adjustment-batch" class="ib-select" formControlName="batchId">
+                  <option value="">{{ 'common.all' | transloco }}</option>
+                  @for (option of batchOptions(); track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="ib-field">
+                <label for="adjustment-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
+                <select id="adjustment-reason" class="ib-select" formControlName="reason">
+                  <option [ngValue]="null">{{ 'common.all' | transloco }}</option>
+                  @for (option of reasonOptions(); track option.value) {
+                    <option [ngValue]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="ib-field">
+                <label for="adjustment-from">{{ 'inventory.fromDate' | transloco }}</label>
+                <input
+                  id="adjustment-from"
+                  type="date"
+                  class="ib-input"
+                  [value]="formatDateInput(fromDateValue())"
+                  [max]="formatDateInput(toDateValue()) || null"
+                  (input)="onFromDateInput($any($event.target).value)"
+                />
+              </div>
+
+              <div class="ib-field">
+                <label for="adjustment-to">{{ 'inventory.toDate' | transloco }}</label>
+                <input
+                  id="adjustment-to"
+                  type="date"
+                  class="ib-input"
+                  [value]="formatDateInput(toDateValue())"
+                  [min]="formatDateInput(fromDateValue()) || null"
+                  (input)="onToDateInput($any($event.target).value)"
+                />
+              </div>
+            </div>
+          }
         </form>
 
-        <div class="desktop-table">
+        <div
+          class="desktop-table ib-table-fill"
+        >
           @if (adjustments().length === 0) {
             <ib-empty-state
               [title]="'inventory.noAdjustments' | transloco"
               [description]="'inventory.noAdjustmentsDescription' | transloco"
             />
           } @else {
-            <div class="ib-table-wrap">
+            <div
+              class="ib-table-wrap ib-table-viewport ib-table-viewport--fill"
+              tabindex="0"
+              role="region"
+              [attr.aria-label]="'inventory.adjustmentsTitle' | transloco"
+            >
               <table class="ib-table">
                 <thead>
                   <tr>
@@ -175,7 +219,9 @@
                     <th class="ib-num">{{ 'inventory.costImpact' | transloco }}</th>
                     <th>{{ 'inventory.performedAt' | transloco }}</th>
                     <th>{{ 'inventory.status' | transloco }}</th>
-                    <th>{{ 'inventory.voidMetadata' | transloco }}</th>
+                    @if (showVoidDetailsColumn()) {
+                      <th>{{ 'inventory.voidMetadata' | transloco }}</th>
+                    }
                     <th class="ib-actions">{{ 'inventory.actions' | transloco }}</th>
                   </tr>
                 </thead>
@@ -189,7 +235,7 @@
                           <span>{{ adjustment.barcode }}</span>
                         </div>
                       </td>
-                      <td>{{ adjustment.batchNumber }}</td>
+                      <td class="batch-cell">{{ adjustment.batchNumber }}</td>
                       <td>
                         <ib-tag
                           [tone]="adjustment.direction === 'Increase' ? 'success' : 'danger'"
@@ -211,27 +257,29 @@
                       >
                         {{ 'common.currencySymbol' | transloco }} {{ adjustment.costImpact | number: '1.2-2' }}
                       </td>
-                      <td>{{ adjustment.performedAt | date: 'medium' }}</td>
+                      <td class="performed-cell ib-num">{{ adjustment.performedAt | date: 'medium' }}</td>
                       <td>
                         <ib-tag [tone]="adjustment.isVoided ? 'danger' : 'success'" [dot]="true">
                           {{ (adjustment.isVoided ? 'inventory.voided' : 'inventory.active') | transloco }}
                         </ib-tag>
                       </td>
-                      <td>
-                        @if (adjustment.isVoided) {
-                          <div class="void-metadata">
-                            <span>{{ 'inventory.voidedAt' | transloco }}: {{ adjustment.voidedAt | date: 'medium' }}</span>
-                            <span>{{ 'inventory.voidedBy' | transloco }}: {{ adjustment.voidedByDisplayName || '-' }}</span>
-                            <span>{{ 'inventory.voidReason' | transloco }}: {{ adjustment.voidReason || '-' }}</span>
-                            <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span>
-                              {{ 'inventory.reversalStockTransactionId' | transloco }}:
-                              {{ adjustment.reversalStockTransactionId || '-' }}
-                            </span></details>
-                          </div>
-                        } @else {
-                          <span class="muted">-</span>
-                        }
-                      </td>
+                      @if (showVoidDetailsColumn()) {
+                        <td>
+                          @if (adjustment.isVoided) {
+                            <div class="void-metadata">
+                              <span>{{ 'inventory.voidedAt' | transloco }}: {{ adjustment.voidedAt | date: 'medium' }}</span>
+                              <span>{{ 'inventory.voidedBy' | transloco }}: {{ adjustment.voidedByDisplayName || '-' }}</span>
+                              <span>{{ 'inventory.voidReason' | transloco }}: {{ adjustment.voidReason || '-' }}</span>
+                              <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span>
+                                {{ 'inventory.reversalStockTransactionId' | transloco }}:
+                                {{ adjustment.reversalStockTransactionId || '-' }}
+                              </span></details>
+                            </div>
+                          } @else {
+                            <span class="muted">-</span>
+                          }
+                        </td>
+                      }
                       <td class="ib-actions">
                         @if (canVoidAdjustment(adjustment)) {
                           <button
@@ -255,7 +303,12 @@
           }
         </div>
 
-        <div class="mobile-grid-container">
+        <div
+          class="mobile-grid-container ib-table-viewport ib-table-viewport--fill"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'inventory.adjustmentsTitle' | transloco"
+        >
           @if (adjustments().length === 0) {
             <ib-empty-state
               [title]="'inventory.noAdjustments' | transloco"

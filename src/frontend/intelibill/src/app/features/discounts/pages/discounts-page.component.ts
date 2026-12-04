@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -59,7 +58,6 @@ type DiscountDirectoryMetric = {
   selector: 'app-discounts-page',
   standalone: true,
   imports: [
-    DecimalPipe,
     PageSkeletonComponent,
     TranslocoPipe,
     IbButtonDirective,

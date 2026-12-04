@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -70,7 +69,6 @@ type UserSortColumn = 'firstName' | 'phoneNumber' | 'email' | 'role' | 'status';
   selector: 'app-users-page',
   standalone: true,
   imports: [
-    DecimalPipe,
     IbButtonDirective,
     IbCardComponent,
     IbEmptyStateComponent,

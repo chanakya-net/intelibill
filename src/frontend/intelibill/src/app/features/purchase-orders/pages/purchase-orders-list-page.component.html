@@ -1,4 +1,4 @@
-<section class="po-page">
+<section class="po-page ib-table-page">
   <app-definition-access-notice />
   @if (!receivingAccess.securityHidden()) {
     @if (actionOrder(); as menuOrder) {
@@ -64,13 +64,6 @@
                 | transloco: { visible: facade.orders().length, total: pagination.totalCount }
             }}
           </span>
-          <span class="ib-meta-chip ib-num">
-            {{ 'purchaseOrders.summary.pendingReceipt' | transloco }}: {{ pendingReceiptCount() }}
-          </span>
-          <span class="ib-meta-chip ib-num">
-            {{ 'purchaseOrders.receivedProgress' | transloco }}: {{ totalReceivedQuantity() }} /
-            {{ totalExpectedQuantity() }}
-          </span>
         </div>
       </div>
 
@@ -121,33 +114,7 @@
       }
     </div>
 
-    <section class="directory-panel ib-panel">
-      <header class="ib-panel__header">
-        <div>
-          <p class="ib-eyebrow">{{ 'purchaseOrders.directory' | transloco }}</p>
-          <h2 class="ib-panel__title">{{ 'purchaseOrders.title' | transloco }}</h2>
-          <p class="ib-panel__subtitle">{{ 'purchaseOrders.subtitle' | transloco }}</p>
-        </div>
-
-        <div
-          class="ib-panel__metrics"
-          [attr.aria-label]="'purchaseOrders.list.metrics' | transloco"
-        >
-          @for (metric of directoryMetrics(); track metric.labelKey) {
-            <span class="ib-metric-chip">
-              <strong class="ib-num">
-                @if (metric.variant === 'money') {
-                  {{ metric.value | localeMoney }}
-                } @else {
-                  {{ metric.value | number: '1.0-0' }}
-                }
-              </strong>
-              <span>{{ metric.labelKey | transloco }}</span>
-            </span>
-          }
-        </div>
-      </header>
-
+    <section class="directory-panel ib-panel ib-table-fill">
       <div class="po-filter-bar">
         <div class="po-search-field">
           <svg lucideSearch [size]="15" class="po-search-field__icon" />
@@ -210,7 +177,7 @@
 
         @if (!facade.errorMessage() || facade.orders().length > 0) {
           <div
-            class="directory-panel__surface ib-table-wrap"
+            class="directory-panel__surface ib-table-wrap ib-table-viewport ib-table-viewport--fill"
             role="region"
             tabindex="0"
             [attr.aria-label]="'purchaseOrders.list.metrics' | transloco"

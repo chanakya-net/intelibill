@@ -25,7 +25,6 @@ import { filter, firstValueFrom, Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  LucideArrowLeft,
   LucideCheck,
   LucideChevronDown,
   LucidePackage,
@@ -110,7 +109,6 @@ export function validCreditAmount(amount: unknown): boolean {
     IbErrorBannerComponent,
     IbKbdComponent,
     IbTagComponent,
-    LucideArrowLeft,
     LucideCheck,
     LucideChevronDown,
     LucidePackage,
