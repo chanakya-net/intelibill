@@ -18,6 +18,10 @@ Angular 22.3 (standalone components, signals, `OnPush`, `withRouterConfig({ para
 
 The sidebar and mobile menu group Stock & Supply, Money & Accounts, and Store into expandable cards. Opening a page expands its group. Counter links stay visible. Users can choose any of the five approved palettes (**IB-Default**, **Indigo Ink**, **Cobalt**, **Graphite**, **Lagoon**) alongside System/Light/Dark mode from the desktop topbar, sidebar profile menu, phone drawer, and public authentication/invitation pages; choices persist in the browser under `intelibill.merchant.palette.v1` independently of the brightness setting.
 
+Merchant restores the saved palette and brightness from the first frame of sign-in. Missing, invalid,
+or unreadable palette choices use **IB-Default**, with the saved brightness or the operating system
+appearance. When storage rejects a write, the choice still applies for the current page.
+
 | Path | Purpose |
 |---|---|
 | `src/app/core/` | Auth, guards, interceptors, shell layout, i18n, root state, IndexedDB storage, service-worker services |

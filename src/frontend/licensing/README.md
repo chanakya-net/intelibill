@@ -122,6 +122,9 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
   vs. `intelibill.merchant.palette.v1`) alongside the shared mode key (`intelibill.theme.v1`), so both
   apps remember independent palettes even on the same origin. A fresh browser profile starts in
   **IB-Default** following the operating system appearance.
+- **Sign-in**: the saved palette and brightness appear from the first frame. Unreadable storage
+  uses **IB-Default** and the operating system appearance. A choice still applies on the current
+  page if storage rejects the write.
 
 ## Documentation
 

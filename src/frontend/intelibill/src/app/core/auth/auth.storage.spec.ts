@@ -6,7 +6,6 @@ describe('AuthStorage remembered identifier', () => {
   const LAST_IDENTIFIER_KEY = 'inventory.auth.last-identifier';
   const LAST_EMAIL_KEY = 'inventory.auth.last-email';
 
-  const originalLocalStorage = globalThis.localStorage;
   let storage: AuthStorage;
   let backingStore: Map<string, string>;
 
@@ -31,11 +30,7 @@ describe('AuthStorage remembered identifier', () => {
   });
 
   afterEach(() => {
-    if (originalLocalStorage) {
-      vi.stubGlobal('localStorage', originalLocalStorage);
-    } else {
-      vi.unstubAllGlobals();
-    }
+    vi.unstubAllGlobals();
   });
 
   it('writes remembered identifier to the new key', () => {
@@ -70,6 +65,45 @@ describe('AuthStorage remembered identifier', () => {
     expect(localStorage.getItem(LAST_IDENTIFIER_KEY)).toBeNull();
     expect(localStorage.getItem(LAST_EMAIL_KEY)).toBeNull();
   });
+
+  it('falls back to signed-out defaults when localStorage access is denied', () => {
+    denyLocalStorage();
+
+    expect(storage.loadSession()).toBeNull();
+    expect(storage.getLanguage()).toBe('en-IN');
+    expect(storage.getLastIdentifier()).toBe('');
+  });
+
+  it('restores a temporary session when localStorage access is denied', () => {
+    const session = {
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      accessTokenExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      refreshTokenExpiresAt: new Date(Date.now() + 120_000).toISOString(),
+      rememberMe: false,
+      user: { id: 'user-1', email: 'user@example.com', phoneNumber: null, firstName: 'Test', lastName: 'User' },
+      activeShopId: null,
+      shops: [],
+      sessionId: 'temporary-session',
+    };
+    storage.saveSession(session);
+    denyLocalStorage();
+
+    try {
+      expect(storage.loadSession()).toEqual(session);
+    } finally {
+      sessionStorage.removeItem('inventory.auth.session.temporary');
+    }
+  });
+
+  function denyLocalStorage(): void {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('Storage denied', 'SecurityError');
+      },
+    });
+  }
 
   it('keeps the device session id across a reload', () => {
     const session = {

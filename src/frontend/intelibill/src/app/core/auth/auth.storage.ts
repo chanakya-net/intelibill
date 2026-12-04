@@ -11,10 +11,8 @@ const LANGUAGE_KEY = 'inventory.preferences.language';
 @Injectable({ providedIn: 'root' })
 export class AuthStorage {
   loadSession(): AuthSession | null {
-    const session = this.readSessionFromStorage(localStorage, LOCAL_SESSION_KEY)
-      ?? this.readSessionFromStorage(sessionStorage, SESSION_SESSION_KEY);
-
-    return session;
+    return this.tryRead(() => this.readSessionFromStorage(localStorage, LOCAL_SESSION_KEY))
+      ?? this.tryRead(() => this.readSessionFromStorage(sessionStorage, SESSION_SESSION_KEY));
   }
 
   saveSession(session: AuthSession): void {
@@ -38,7 +36,9 @@ export class AuthStorage {
   }
 
   getLastIdentifier(): string {
-    return localStorage.getItem(LAST_IDENTIFIER_KEY) ?? localStorage.getItem(LEGACY_LAST_EMAIL_KEY) ?? '';
+    return this.tryRead(() => localStorage.getItem(LAST_IDENTIFIER_KEY))
+      ?? this.tryRead(() => localStorage.getItem(LEGACY_LAST_EMAIL_KEY))
+      ?? '';
   }
 
   clearLastIdentifier(): void {
@@ -51,11 +51,19 @@ export class AuthStorage {
   }
 
   getLanguage(): string {
-    return localStorage.getItem(LANGUAGE_KEY) ?? 'en-IN';
+    return this.tryRead(() => localStorage.getItem(LANGUAGE_KEY)) ?? 'en-IN';
   }
 
   clearLanguage(): void {
     localStorage.removeItem(LANGUAGE_KEY);
+  }
+
+  private tryRead<T>(read: () => T): T | null {
+    try {
+      return read();
+    } catch {
+      return null;
+    }
   }
 
   private readSessionFromStorage(storage: Storage, key: string): AuthSession | null {
