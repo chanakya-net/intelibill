@@ -3,7 +3,7 @@
   [eyebrow]="'sales.history.eyebrow' | transloco"
   [title]="'sales.detail.title' | transloco"
   [closeLabel]="'sales.invoice.close' | transloco"
-  size="full"
+  size="wide"
   [flushBody]="true"
   panelClass="sale-detail-dialog"
   [showFooter]="!!sale() && !isLoading() && !cancellationSecurityRefused()"
@@ -30,30 +30,19 @@
   } @else if (sale(); as currentSale) {
     <article class="sale-detail-shell">
       <header class="sale-detail-header">
-        <div class="sale-detail-title-row">
-          <div class="sale-detail-title-wrap">
-            <span class="sale-detail-payment-pill">
-              {{ 'sales.detail.paymentWithMethod' | transloco: { method: paymentMethodLabel() } }}
-            </span>
-          </div>
+        <div class="sale-detail-header__primary">
+          <span class="sale-detail-invoice-strip">{{ currentSale.invoiceNumber }}</span>
+          <span class="sale-detail-header__sep" aria-hidden="true">·</span>
+          <span class="sale-detail-header__meta ib-num">
+            {{ currentSale.soldAt | date: 'dd MMM yyyy, h:mm a' }}
+          </span>
+          <span class="sale-detail-header__sep" aria-hidden="true">·</span>
+          <span class="sale-detail-header__meta">{{ customerName() }}</span>
         </div>
 
-        <div class="sale-detail-invoice-strip">{{ currentSale.invoiceNumber }}</div>
-
-        <div class="sale-detail-meta-grid">
-          <div class="sale-detail-meta-card">
-            <span>{{ 'sales.detail.date' | transloco }}</span>
-            <strong class="ib-num">{{ currentSale.soldAt | date: 'dd MMM yyyy, h:mm a' }}</strong>
-          </div>
-          <div class="sale-detail-meta-card">
-            <span>{{ 'sales.invoice.customer' | transloco }}</span>
-            <strong>{{ customerName() }}</strong>
-          </div>
-          <div class="sale-detail-meta-card">
-            <span>{{ 'sales.newSale.customerPhone' | transloco }}</span>
-            <strong class="ib-num">{{ customerPhone() }}</strong>
-          </div>
-        </div>
+        <span class="sale-detail-payment-pill">
+          {{ 'sales.detail.paymentWithMethod' | transloco: { method: paymentMethodLabel() } }}
+        </span>
       </header>
 
       <div class="sale-detail-cancel-wrap">

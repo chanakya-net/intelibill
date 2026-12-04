@@ -2,36 +2,38 @@
   <section class="sale-summary-card">
     <h3>{{ 'sales.detail.customerAndPayment' | transloco }}</h3>
 
-    <div class="sale-summary-field">
+    <div class="sale-summary-kv">
       <span>{{ 'sales.newSale.customerName' | transloco }}</span>
       <strong>{{ customerName() }}</strong>
     </div>
 
-    <div class="sale-summary-field">
+    <div class="sale-summary-kv">
       <span>{{ 'sales.newSale.customerPhone' | transloco }}</span>
       <strong class="ib-num">{{ customerPhone() }}</strong>
     </div>
 
-    <div class="sale-summary-field">
+    <div class="sale-summary-kv">
       <span>{{ 'sales.invoice.paymentMode' | transloco }}</span>
       <strong class="sale-summary-pill">{{ paymentMethodLabel() }}</strong>
     </div>
 
-    <div class="sale-summary-field">
+    <div class="sale-summary-kv">
       <span>{{ 'sales.invoice.paymentStatus' | transloco }}</span>
-      <strong class="sale-summary-pill">{{ paymentStatusLabel() }}</strong>
+      <strong class="sale-summary-pill" [class.sale-summary-pill--paid]="sale.dueAmount <= 0">
+        {{ paymentStatusLabel() }}
+      </strong>
     </div>
 
     <div class="sale-summary-payment-grid">
-      <div class="sale-summary-field">
+      <div class="sale-summary-metric">
         <span>{{ 'sales.invoice.paidAmount' | transloco }}</span>
         <strong class="ib-num">
           {{ sale.paidAmount | currency: currency : 'symbol' : '1.2-2' }}
         </strong>
       </div>
-      <div class="sale-summary-field">
+      <div class="sale-summary-metric">
         <span>{{ 'sales.invoice.dueAmount' | transloco }}</span>
-        <strong class="ib-num">
+        <strong class="ib-num" [class.sale-summary-metric--due]="sale.dueAmount > 0">
           {{ sale.dueAmount | currency: currency : 'symbol' : '1.2-2' }}
         </strong>
       </div>

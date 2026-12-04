@@ -16,4 +16,19 @@
     border-color: var(--ib-primary);
     box-shadow: 0 0 0 3px var(--ib-ring);
   }
+
+  .ib-date-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .ib-date-range__input {
+    width: 8.6rem;
+  }
+
+  .ib-date-range__sep {
+    color: var(--ib-muted);
+    font-size: 0.8rem;
+  }
 }

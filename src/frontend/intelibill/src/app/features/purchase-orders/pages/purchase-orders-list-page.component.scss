@@ -17,16 +17,17 @@
 }
 
 .po-filter-bar {
-  display: grid;
-  grid-template-columns: minmax(14rem, 1fr) 11rem minmax(9rem, 12.5rem) minmax(9rem, 12.5rem) auto;
-  align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem 0.5rem;
 }
 
 .po-search-field {
-  position: relative;
-  display: flex;
-  align-items: center;
+  flex: 1 1 12.5rem;
+  max-width: 15.5rem;
+  min-width: min(12rem, 100%);
+}
+
+.po-filter-bar__status .ib-seg-filter__item {
+  padding-inline: 0.52rem;
 }
 
 .po-search-field__icon {
@@ -38,20 +39,17 @@
 
 .po-filter-bar__search {
   padding-left: 2.2rem;
-  padding-right: 2.5rem;
+  padding-right: 2.35rem;
 }
 
 .po-search-field__kbd {
   position: absolute;
-  right: 0.6rem;
+  right: 0.55rem;
   pointer-events: none;
 }
 
-.po-filter-bar__date {
-  width: 100%;
-}
-
 .directory-panel__surface {
+  position: relative;
   overscroll-behavior-inline: contain;
 }
 
@@ -63,6 +61,11 @@
 .money {
   font-weight: 700;
   color: var(--ib-ink);
+}
+
+.po-number,
+.po-created-at {
+  white-space: nowrap;
 }
 
 .po-table-cell {
@@ -96,6 +99,10 @@
 .po-row-action-group {
   width: max-content;
   margin-inline-start: auto;
+}
+
+.po-row-actions button {
+  position: relative;
 }
 
 .po-row-action-menu-trigger {
@@ -179,19 +186,22 @@
   color: var(--ib-danger-fg);
 }
 
-@media (max-width: 1100px) {
-  .po-filter-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 720px) {
-  .po-page {
-    padding: 0.75rem;
+  .po-search-field {
+    max-width: none;
+    width: 100%;
+    flex: 1 1 100%;
   }
 
-  .po-filter-bar {
-    grid-template-columns: 1fr;
+  .po-date-range {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .po-filter-bar__date {
+    min-width: 0;
+    flex: 1 1 0;
+    width: auto;
   }
 
   .po-row-actions {
