@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { installEmptyFinanceFixture, installSecondaryFixtures } from './secondary-surface-fixture';
 // Run against baseline and candidate dev servers on ports 4392 and 4391 respectively.
 const browser = await chromium.launch();
 const fields = ['color', 'backgroundColor', 'borderTopColor', 'fontSize'];
@@ -6,10 +7,7 @@ async function sample(origin: string, mode: string, width: number) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
   await page.addInitScript(mode => { localStorage.setItem('intelibill.theme.v1', mode); }, mode);
-  await page.route('**/api/admin/auth/session', route => route.fulfill({ json: {
-    adminId: 'a3333333-3333-4333-8333-333333333333', sessionId: 'a4444444-4444-4444-8444-444444444444',
-    capabilities: ['billing', 'support'], accessExpiresAt: new Date(Date.now() + 300_000).toISOString(),
-  } }));
+  await installSecondaryFixtures(page);
   await page.route('**/api/admin/sessions', route => route.fulfill({ json: { items: [{
     id: 'a4444444-4444-4444-8444-444444444444', isCurrent: true,
     createdAt: '2026-01-01T00:00:00Z', lastSeenAt: '2026-01-01T00:00:00Z', absoluteExpiresAt: '2027-01-01T00:00:00Z',
@@ -24,6 +22,13 @@ async function sample(origin: string, mode: string, width: number) {
   for (const selector of ['.adm-shell', '.landing-hero', 'h1', '.capability-card', '.capability-link']) {
     result[selector] = await take(selector);
   }
+  if (width < 960) await page.locator('.adm-menu-toggle').click();
+  result.footer = await take('.adm-sidebar__footer:visible');
+  if (width < 960) await page.keyboard.press('Escape');
+  const card = page.locator('.adm-action-card').first();
+  await card.hover();
+  await card.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished)); });
+  result.hoveredDescription = await take('.adm-action-card__desc');
   await page.getByTestId('console-language').click();
   await page.locator('.adm-lang-popover').waitFor();
   result.menu = await take('.adm-lang-popover');
@@ -31,6 +36,23 @@ async function sample(origin: string, mode: string, width: number) {
   await page.getByText('Signed in', { exact: true }).waitFor();
   result.label = await take('main dl dt');
   result.button = await take('main button.ib-btn');
+  for (const [path, selector] of [
+    ['/attention/finance', '.attention-count-card dt'],
+    ['/attention/access', '.attention-count-card dt'],
+    ['/audit', '.event-time'],
+    ['/catalogue', '.plan__meta'],
+    ['/auth/mfa-enrollment', '.adm-qr-meta__account'],
+    ['/reports/money', '[data-testid=money-currency]'],
+  ]) {
+    await page.goto(origin + path);
+    await page.locator(selector).first().waitFor();
+    result[path] = await take(selector);
+  }
+  result.selectImage = await page.getByTestId('money-currency').evaluate(element => getComputedStyle(element).backgroundImage);
+  await installEmptyFinanceFixture(page);
+  await page.goto(origin + '/attention/finance');
+  await page.getByTestId('attention-empty').waitFor();
+  result.emptyQueue = await take('[data-testid=attention-empty]');
   await context.close();
   return result;
 }

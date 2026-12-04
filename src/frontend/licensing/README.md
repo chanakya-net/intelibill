@@ -157,5 +157,5 @@ An open invoice history follows new versions. If another operator replaces the v
 
 The release suite checks the Provider Console overview and populated money report in all five palettes, in light
 and dark, at desktop and phone widths. It also checks capability-scoped routes, authentication, an open language
-menu during a palette change, and secondary-surface label contrast. See the architecture notes for fixture and
+menu and a populated report during palette changes, focus and selection, native select contrast, and secondary-surface labels. See the architecture notes for fixture and
 route-audit limits.

@@ -1,4 +1,5 @@
 import { serveChoices, selectFixture } from './record-picker-fixture';
+import { assertMoneyFocus, assertRefundSelection, assertSelectChevron, switchReportPalette } from './money-palette-checks';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Page, expect, test } from '@playwright/test';
@@ -360,16 +361,9 @@ for (const width of [1440, 390]) {
         await expectContrastAtLeast(page.getByTestId('money-row').first().locator('td').first(), 4.5, 'refund row');
         await expectContrastAtLeast(page.getByTestId('money-apply'), 4.5, 'apply button');
         await expect(page.getByTestId('money-currency')).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
-        await page.getByTestId('money-currency').focus();
-        await expect(page.getByTestId('money-currency')).toBeFocused();
-        await expect(page.getByTestId('money-currency')).not.toHaveCSS('box-shadow', 'none');
-        await page.getByTestId('money-view-Refund').click();
-        await expect(page.getByTestId('money-view-Refund')).toHaveAttribute('aria-pressed', 'true');
-        const selected = page.getByTestId('money-view-Refund');
-        await selected.evaluate(async element => {
-          await Promise.all(element.getAnimations().map(animation => animation.finished));
-        });
-        await expectContrastAtLeast(selected, 4.5, 'selected refund filter');
+        await assertMoneyFocus(page);
+        if (spec.id !== 'ib-default') await assertSelectChevron(page);
+        await assertRefundSelection(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         expect(fixture.problems).toEqual([]);
       } finally {
@@ -377,4 +371,32 @@ for (const width of [1440, 390]) {
       }
     });
   }
+}
+
+for (const width of [1440, 390]) {
+  test(`populated report keeps selection through palette switch at ${width}px`, async ({ page }) => {
+    const server = await startStaticServer(resolve('dist/ADMIN/browser'));
+    const fixture: Fixture = { capabilities: ['billing'], pages: [], problems: [] };
+    try {
+      await seedPalette(page, 'lagoon', 'dark');
+      await serveFixtures(page, fixture, width);
+      await serveChoices(page, [account], [], true);
+      await page.goto(server.origin + '/reports/money');
+      await expect(page.getByTestId('money-row')).toHaveCount(25);
+      await assertRefundSelection(page);
+      await switchReportPalette(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(page.getByTestId('money-gross')).toContainText('₹2,420.00');
+      await expect(page.getByTestId('money-view-Refund')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('money-row')).toHaveCount(1);
+      await expect(page.getByTestId('money-row')).toHaveAttribute('data-kind', 'Refund');
+      await expectContrastAtLeast(page.getByTestId('money-uncertain-total'), 4.5, 'switched refund status');
+      await assertSelectChevron(page);
+      await assertMoneyFocus(page);
+      await assertRefundSelection(page);
+      expect(fixture.problems).toEqual([]);
+    } finally {
+      await server.close();
+    }
+  });
 }
