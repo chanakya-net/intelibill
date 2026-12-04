@@ -257,8 +257,10 @@ async function assertExactPrintFonts(page: Page): Promise<void> {
     document: getComputedStyle(article).fontFamily,
     heading: getComputedStyle(article.querySelector('h1')!).fontFamily,
   }));
-  expect(fonts.document).toBe('Arial, sans-serif');
-  expect(fonts.heading).toBe('Georgia, "Times New Roman", serif');
+  expect(fonts.document).toBe('"IBM Plex Sans", "Segoe UI", system-ui, sans-serif');
+  expect(fonts.heading).toBe(
+    '"Plus Jakarta Sans", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif',
+  );
 }
 
 async function assertA4Output(page: Page, minimumPages: number): Promise<void> {
