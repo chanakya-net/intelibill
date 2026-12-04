@@ -68,6 +68,47 @@ const SEARCH_SALES: readonly SaleListItemDto[] = [
 ];
 
 test.describe('sales-history', () => {
+  test('uses the available desktop height for sales rows', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'wide desktop layout');
+    await page.setViewportSize({ width: 1480, height: 900 });
+    await installLongLedger(page);
+    await visitSales(page);
+
+    const viewport = page.locator('.ledger-panel .ib-table-viewport');
+    await expect(viewport.locator('tbody tr')).toHaveCount(20);
+    const fullyVisibleRows = await viewport.evaluate((element) => {
+      const visibleBottom = element.getBoundingClientRect().top + element.clientHeight;
+      return Array.from(element.querySelectorAll('tbody tr'))
+        .filter((row) => row.getBoundingClientRect().bottom <= visibleBottom).length;
+    });
+    expect(fullyVisibleRows).toBeGreaterThanOrEqual(5);
+
+    const pager = page.locator('.pagination-bar');
+    await expect(pager).toBeInViewport({ ratio: 1 });
+    await expect(pager.locator('.cancellation-summary')).toBeVisible();
+    const pagerTop = (await pager.boundingBox())!.y;
+    await viewport.hover();
+    await page.mouse.wheel(0, 260);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect((await pager.boundingBox())!.y).toBeCloseTo(pagerTop, 0);
+  });
+
+  test('keeps rows and pagination reachable below tall ledger controls', async ({ page }, testInfo) => {
+    if (testInfo.project.name === 'chromium-desktop') {
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
+    await installLongLedger(page);
+    await visitSales(page);
+
+    const viewport = page.locator('.ledger-panel .ib-table-viewport');
+    await expect(viewport.locator('tbody tr')).toHaveCount(20);
+    await viewport.hover({ position: { x: 45, y: 54 } });
+    await page.mouse.wheel(0, 260);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.locator('.pager > .pager-btn').last().click();
+    await expect(viewport.locator('tbody')).toContainText('INV-PAGE-TWO-ONLY');
+  });
+
   test('filters, clears, paginates, and opens a dense sales row', async ({
     page,
   }) => {
@@ -370,6 +411,30 @@ async function visitSales(page: Page): Promise<void> {
   await page.goto('/sales');
   await waitForStablePage(page);
   await expect(page.locator('.sales-ledger-page')).toBeVisible();
+}
+
+async function installLongLedger(page: Page): Promise<void> {
+  await installSalesScenario(page, 'ready');
+  await page.route('**/api/sales?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('page') === '2') {
+      await route.fallback();
+      return;
+    }
+
+    await route.fulfill({
+      json: {
+        items: Array.from({ length: 20 }, (_, index) => sale({
+          saleId: `sale-scroll-${index}`,
+          invoiceNumber: `INV-SCROLL-${index}`,
+          status: 'paid',
+        })),
+        totalCount: 60,
+        pageNumber: 1,
+        pageSize: 20,
+        summary: { periodSales: 123456.78, invoiceCount: 60, refundAmount: 0 },
+      },
+    });
+  });
 }
 
 async function fulfillSales(route: Route, state: SalesState): Promise<void> {

@@ -1,4 +1,4 @@
-<section class="discounts-page">
+<section class="discounts-page ib-table-page">
   <ib-page-header
     [eyebrow]="'shell.manageDiscounts' | transloco"
     [title]="'discounts.title' | transloco"
@@ -55,6 +55,7 @@
     </ib-card>
   } @else {
     <ib-card
+      class="ib-table-fill"
       [eyebrow]="'shell.manageDiscounts' | transloco"
       [title]="'discounts.list.title' | transloco"
       [subtitle]="'discounts.subtitle' | transloco"
@@ -79,9 +80,10 @@
         (sortValueChange)="onSortChange($event)"
       />
 
-      <div class="discounts-workspace">
-        <div class="discounts-list-surface">
+      <div class="discounts-workspace ib-table-fill">
+        <div class="discounts-list-surface ib-table-fill">
           <app-discounts-table
+            class="ib-table-fill"
             [listItems]="listItems()"
             [listLoading]="listLoading()"
             [selectedRuleId]="selectedRuleId()"

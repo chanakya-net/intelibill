@@ -68,6 +68,30 @@ const LOCALE_EXPECTATIONS = {
 } as const;
 
 test.describe('expenses', () => {
+  test('fills the available desktop height with expense rows', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop');
+    await openExpenses(page, {
+      items: Array.from({ length: 24 }, (_, index) => ({
+        ...EXPENSES[index % EXPENSES.length],
+        id: `expense-layout-${index}`,
+      })),
+    });
+    const viewport = page.locator('.expenses-page .ib-table-viewport:visible');
+    await expect(viewport.locator('tbody tr')).toHaveCount(20);
+    const layout = await viewport.evaluate((region) => {
+      const bounds = region.getBoundingClientRect();
+      const headingBottom = region.querySelector('thead')?.getBoundingClientRect().bottom ?? bounds.top;
+      const fullyVisibleRows = [...region.querySelectorAll('tbody tr')].filter((row) => {
+        const { top, bottom } = row.getBoundingClientRect();
+        return top >= headingBottom - 1 && bottom <= bounds.bottom;
+      }).length;
+      const pagerBottom = document.querySelector('.expenses-page ib-pagination')?.getBoundingClientRect().bottom ?? 0;
+      return { fullyVisibleRows, unusedHeight: window.innerHeight - pagerBottom };
+    });
+    expect(layout.fullyVisibleRows).toBeGreaterThanOrEqual(3);
+    expect(layout.unusedHeight).toBeLessThan(90);
+  });
+
   test('renders desktop table, mobile cards, filters, and status values', async ({
     page,
   }, testInfo) => {

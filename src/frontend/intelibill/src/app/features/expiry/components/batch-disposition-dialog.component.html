@@ -146,7 +146,12 @@
         @if (history().length) {
           <div class="ib-dialog-split__divider">
             <h3 class="ib-section-label mb-2">{{ 'expiry.historyTitle' | transloco }}</h3>
-            <ol class="history-list">
+            <ol
+              class="history-list ib-table-viewport"
+              role="region"
+              tabindex="0"
+              [attr.aria-label]="'expiry.historyTitle' | transloco"
+            >
               @for (event of history(); track event.id) {
                 <li>
                   <strong>

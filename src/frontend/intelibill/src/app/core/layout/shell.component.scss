@@ -314,6 +314,33 @@
   padding: 1.25rem 1.5rem 2rem;
 }
 
+@media screen and (min-height: 42rem) {
+  .shell-body:has(.shell-main .ib-table-page) {
+    block-size: 100dvh;
+  }
+
+  .shell-main:has(.ib-table-page) {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-block-size: 0;
+    overflow: auto;
+  }
+
+  .shell-main:has(.ib-table-page) > router-outlet {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .shell-body:has(.shell-main .ib-table-page) {
+      block-size: calc(100dvh - 3.6rem - env(safe-area-inset-bottom, 0px));
+    }
+
+    .shell-main:has(.ib-table-page) {
+      padding-block-end: 0.75rem;
+    }
+  }
+}
+
 .shell-scope-transition {
   padding: 2rem;
   color: var(--ib-muted);

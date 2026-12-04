@@ -20,7 +20,6 @@
 
 .sale-detail-shell {
   background: var(--ib-surface);
-  min-height: min(720px, 84vh);
 }
 
 .sale-detail-header {
@@ -31,7 +30,6 @@
 
 .sale-detail-title-row,
 .sale-detail-title-wrap,
-.sale-detail-footer,
 .sale-detail-actions {
   display: flex;
   align-items: center;
@@ -226,20 +224,9 @@
   overflow-wrap: anywhere;
 }
 
-.sale-detail-footer {
-  justify-content: space-between;
-  gap: 0.85rem;
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--ib-border);
-  background: var(--ib-surface-2);
-
-  p {
-    max-width: 440px;
-    margin: 0;
-    color: var(--ib-muted);
-    font-size: 0.875rem;
-    line-height: 1.45;
-  }
+.sale-detail-note {
+  max-width: 32rem;
+  margin: 0;
 }
 
 .sale-detail-actions {
@@ -261,26 +248,19 @@
 @media (max-width: 720px) {
   .sale-detail-header,
   .sale-detail-body,
-  .sale-detail-footer,
   .sale-detail-cancel-wrap {
     padding-inline: 1rem;
   }
 
   .sale-detail-meta-grid {
-    grid-template-columns: 1fr;
     max-width: none;
   }
 
-  .sale-detail-footer {
-    align-items: stretch;
-    flex-direction: column;
+  .sale-detail-meta-card {
+    padding: 0.5rem;
   }
 
   .sale-detail-actions {
-    justify-content: stretch;
-
-    .ib-btn {
-      width: 100%;
-    }
+    justify-content: flex-start;
   }
 }

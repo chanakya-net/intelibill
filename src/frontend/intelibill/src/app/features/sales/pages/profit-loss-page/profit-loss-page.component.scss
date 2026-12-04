@@ -5,10 +5,8 @@
 .profit-loss-page {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-  padding: clamp(1rem, 2.2vw, 1.5rem);
+  gap: 0.75rem;
   background: var(--ib-bg);
-  min-height: calc(100vh - 4rem);
 }
 
 .period-pill {
@@ -85,7 +83,14 @@
   ul { margin: 0.35rem 0 0; padding-left: 1.25rem; }
 }
 
-.ledger-panel { padding: 0; gap: 0; overflow: hidden; }
+.ledger-panel {
+  padding: 0;
+  gap: 0;
+}
+
+.report-content {
+  --ib-table-min-block-size: min(17rem, 42dvh);
+}
 
 .ledger-header {
   display: flex;
@@ -192,7 +197,6 @@
 
 .desktop-table {
   width: 100%;
-  overflow-x: auto;
 
   table {
     width: 100%;
@@ -325,6 +329,15 @@
 }
 
 @media (min-width: 1024px) {
+  .profit-loss-page .ib-kpi {
+    padding: 0.65rem 0.8rem;
+  }
+
+  .ledger-header,
+  .controls-wrap {
+    padding-block: 0.7rem;
+  }
+
   .page-status { display: none; }
   .page-buttons { display: inline-flex; }
 }
@@ -340,4 +353,9 @@
   .search-actions { flex-direction: column; align-items: stretch; }
   .control-group,
   .search-field { max-width: none; width: 100%; min-width: 0; }
+
+  .control-group,
+  .search-actions {
+    flex-basis: auto;
+  }
 }

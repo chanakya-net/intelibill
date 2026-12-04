@@ -64,6 +64,11 @@ The zoned instant formatter consistently uses Bengali digits for the supported `
 
 `IbRecordPickerComponent` in `@intelibill/ui` browses and filters paginated records. Supply the translated labels, a scope that identifies the active authority and parent, and a page loader returning choices with `id` and `label`. The `picked` event carries the selected choice.
 
+`IbDataTableComponent` accepts a translated `scrollLabel` to enable a keyboard-focusable scrolling table
+with sticky column headers and a footer outside the scrolling area. Custom tables can use
+`ib-table-viewport` from the same kit. Page tables use `ib-table-viewport--fill`
+to take the available height and can reserve room for tall headers with `--ib-table-min-block-size`.
+
 Screens that receive live updates can bind `refreshVersion` to refresh an open record picker. A selected record can be revalidated through `resolveValue` and the `resolved` output.
 
 ## Theme palettes

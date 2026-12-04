@@ -258,32 +258,7 @@
           </div>
         }
 
-        <div class="directory-panel__surface ib-table-wrap">
-          <table class="ib-table">
-            <thead>
-              <tr>
-                <th>{{ 'purchaseOrders.lineDescription' | transloco }}</th>
-                <th class="ib-table__num">{{ 'purchaseOrders.expectedQuantity' | transloco }}</th>
-                <th class="ib-table__num">{{ 'purchaseOrders.receivedQuantity' | transloco }}</th>
-                <th class="ib-table__num">{{ 'purchaseOrders.remainingQuantity' | transloco }}</th>
-                <th class="ib-table__num">{{ 'purchaseOrders.unitCost' | transloco }}</th>
-                <th class="ib-table__num">{{ 'purchaseOrders.lineTotal' | transloco }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (line of order.lines; track line.lineId) {
-                <tr>
-                  <td>{{ line.description }}</td>
-                  <td class="ib-table__num">{{ line.expectedQuantity }}</td>
-                  <td class="ib-table__num">{{ line.receivedQuantity ?? 0 }}</td>
-                  <td class="ib-table__num">{{ line.remainingQuantity ?? line.expectedQuantity }}</td>
-                  <td class="money ib-table__num">{{ line.unitCost | localeMoney }}</td>
-                  <td class="money ib-table__num">{{ line.lineTotal | localeMoney }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <app-purchase-order-detail-lines [lines]="order.lines" />
       </section>
 
       <app-purchase-order-receipt-history [receipts]="order.receipts ?? []" />

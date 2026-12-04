@@ -7,7 +7,12 @@
   />
 </div>
 
-<div class="mobile-grid-container">
+<div
+  class="mobile-grid-container ib-table-viewport ib-table-viewport--fill"
+  tabindex="0"
+  role="region"
+  [attr.aria-label]="'suppliers.supplierDirectory' | transloco"
+>
   <div class="supplier-list">
     @for (supplier of filteredSuppliers(); track supplier.supplierId) {
       <article
@@ -92,7 +97,12 @@
 </div>
 
 <div class="desktop-table">
-  <div class="ib-table-wrap">
+  <div
+    class="ib-table-wrap ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'suppliers.supplierDirectory' | transloco"
+  >
     <table class="ib-table suppliers-directory-table">
       <thead>
         <tr>
@@ -206,27 +216,27 @@
         }
       </tbody>
     </table>
-
-    <div class="suppliers-pagination-bar">
-      <div class="suppliers-page-size">
-        <select
-          class="ib-select suppliers-page-size__select"
-          [attr.aria-label]="'suppliers.title' | transloco"
-          [ngModel]="pageSize"
-          (ngModelChange)="onPageSizeChange($event)"
-        >
-          @for (size of pageSizeOptions; track size) {
-            <option [ngValue]="size">{{ size }}</option>
-          }
-        </select>
-      </div>
-      <ib-pagination
-        [page]="pageNumber"
-        [pageSize]="pageSize"
-        [total]="totalRows"
-        [summaryText]="pageSummaryText()"
-        (pageChange)="onIbPageChange($event)"
-      />
-    </div>
   </div>
+</div>
+
+<div class="suppliers-pagination-bar">
+  <div class="suppliers-page-size">
+    <select
+      class="ib-select suppliers-page-size__select"
+      [attr.aria-label]="'suppliers.title' | transloco"
+      [ngModel]="pageSize"
+      (ngModelChange)="onPageSizeChange($event)"
+    >
+      @for (size of pageSizeOptions; track size) {
+        <option [ngValue]="size">{{ size }}</option>
+      }
+    </select>
+  </div>
+  <ib-pagination
+    [page]="pageNumber"
+    [pageSize]="pageSize"
+    [total]="totalRows"
+    [summaryText]="pageSummaryText()"
+    (pageChange)="onIbPageChange($event)"
+  />
 </div>

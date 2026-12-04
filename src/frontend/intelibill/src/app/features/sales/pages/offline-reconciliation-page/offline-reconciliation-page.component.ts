@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { CommonModule, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -16,8 +17,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { map } from 'rxjs';
 import {
   IbButtonDirective,
+  IbDialogComponent,
   IbKbdComponent,
   IbPageHeaderComponent,
   IbPaginationComponent,
@@ -122,6 +125,7 @@ const CANDIDATE_KIND: Readonly<
   imports: [
     CommonModule,
     FormsModule,
+    IbDialogComponent,
     IbButtonDirective,
     IbKbdComponent,
     IbPageHeaderComponent,
@@ -175,6 +179,10 @@ export class OfflineReconciliationPageComponent {
   });
 
   private readonly detailHeading = viewChild<ElementRef<HTMLElement>>('detailHeading');
+  readonly narrowCaseLayout = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 1024px)').pipe(map(({ matches }) => matches)),
+    { initialValue: false },
+  );
 
   readonly pageSize = PAGE_SIZE;
   readonly reasonMaxLength = RESOLVE_REASON_MAX_LENGTH;

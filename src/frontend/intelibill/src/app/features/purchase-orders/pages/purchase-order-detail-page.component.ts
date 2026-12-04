@@ -40,6 +40,7 @@ import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
+import { PurchaseOrderDetailLinesComponent } from '../components/purchase-order-detail-lines.component';
 import { PurchaseOrderReceiptHistoryComponent } from '../components/purchase-order-receipt-history.component';
 import { ReceivePurchaseOrderDialogComponent } from '../components/receive-purchase-order-dialog.component';
 import { PurchaseOrderDetail, PurchaseOrderStatus } from '../services/purchase-order.service';
@@ -74,6 +75,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
     LucideX,
     DefinitionAccessNoticeComponent,
     ReceivePurchaseOrderDialogComponent,
+    PurchaseOrderDetailLinesComponent,
     PurchaseOrderReceiptHistoryComponent,
     PurchaseOrderBuilderPageComponent,
   ],

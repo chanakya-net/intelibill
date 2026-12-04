@@ -3,6 +3,10 @@
   min-width: 0;
 }
 
+:host(.ib-table-fill) {
+  display: flex;
+}
+
 .mobile-grid-container {
   display: flex;
   flex-direction: column;
@@ -25,7 +29,7 @@
   }
 
   .desktop-table {
-    display: block;
+    display: flex;
   }
 }
 

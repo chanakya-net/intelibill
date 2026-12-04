@@ -5,10 +5,15 @@
 }
 
 .sale-lines-section {
-  overflow-x: auto;
+  overflow: clip;
+  --ib-table-max-block-size: min(22rem, 50dvh);
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-lg);
   background: var(--ib-surface);
+}
+
+.sale-lines-section .ib-table-viewport {
+  overscroll-behavior-block: contain;
 }
 
 .sale-lines-heading {

@@ -1,4 +1,4 @@
-<section class="credit-notes-page">
+<section class="credit-notes-page ib-table-page">
   <ib-page-header
     [eyebrow]="'sales.creditNotes.eyebrow' | transloco"
     [title]="'sales.creditNotes.title' | transloco"
@@ -128,7 +128,7 @@
     />
   }
 
-  <section class="ib-panel ledger-panel credit-notes-list" [attr.aria-busy]="loadingNotes()">
+  <section class="ib-panel ledger-panel credit-notes-list ib-table-fill" [attr.aria-busy]="loadingNotes()">
     <header class="ledger-header">
       <div>
         <h2 class="ib-panel__title">{{ 'sales.creditNotes.list.title' | transloco }}</h2>
@@ -149,7 +149,12 @@
         </span>
       </div>
     } @else {
-      <div class="desktop-table credit-note-table">
+      <div
+        class="desktop-table credit-note-table ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'sales.creditNotes.list.title' | transloco"
+      >
         <table class="ib-table">
           <thead>
             <tr>
@@ -279,7 +284,12 @@
         </table>
       </div>
 
-      <div class="mobile-list">
+      <div
+        class="mobile-list ib-table-viewport ib-table-viewport--fill"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="'sales.creditNotes.list.title' | transloco"
+      >
         @for (note of notes(); track note.creditNoteId) {
           <article
             brnCollapsible

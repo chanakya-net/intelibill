@@ -1,4 +1,4 @@
-<div class="services-table-card">
+<div class="services-table-card ib-table-fill">
   <div class="table-header">
     <p class="table-eyebrow">
       <svg lucideWrench [size]="17" class="table-eyebrow__icon" aria-hidden="true" />
@@ -14,7 +14,12 @@
     }
   </div>
 
-  <div class="ib-table-wrap desktop-table">
+  <div
+    class="ib-table-wrap desktop-table ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'services.title' | transloco"
+  >
     @if (tableServices.length === 0) {
       <ib-empty-state
         [title]="'services.noServicesFound' | transloco"
@@ -111,7 +116,12 @@
     }
   </div>
 
-  <div class="mobile-service-list">
+  <div
+    class="mobile-service-list ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'services.title' | transloco"
+  >
     @for (service of tableServices; track service.serviceId) {
       <article class="service-card">
         <div class="service-card__header">

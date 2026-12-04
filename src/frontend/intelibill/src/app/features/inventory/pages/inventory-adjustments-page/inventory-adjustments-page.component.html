@@ -1,4 +1,4 @@
-<section class="adjustments-page">
+<section class="adjustments-page ib-table-page">
   <ib-page-header
     [eyebrow]="'inventory.adjustmentLedger' | transloco"
     [title]="'inventory.adjustmentsTitle' | transloco"
@@ -57,13 +57,14 @@
     </ib-card>
   } @else {
     <ib-card
+      class="ib-table-fill"
       [eyebrow]="'inventory.adjustmentSummary' | transloco"
       [title]="'inventory.adjustmentsTitle' | transloco"
       [subtitle]="'inventory.adjustmentsSubtitle' | transloco"
       data-testid="adjustment-ledger"
       aria-busy="false"
     >
-      <div class="ledger-body">
+      <div class="ledger-body ib-table-fill">
         <form [formGroup]="filterForm" class="adjustments-filter-bar" (ngSubmit)="onApplyFilters()">
           <div class="ib-field">
             <label for="adjustment-item">{{ 'inventory.item' | transloco }}</label>
@@ -155,14 +156,21 @@
           </div>
         </form>
 
-        <div class="desktop-table">
+        <div
+          class="desktop-table ib-table-fill"
+        >
           @if (adjustments().length === 0) {
             <ib-empty-state
               [title]="'inventory.noAdjustments' | transloco"
               [description]="'inventory.noAdjustmentsDescription' | transloco"
             />
           } @else {
-            <div class="ib-table-wrap">
+            <div
+              class="ib-table-wrap ib-table-viewport ib-table-viewport--fill"
+              tabindex="0"
+              role="region"
+              [attr.aria-label]="'inventory.adjustmentsTitle' | transloco"
+            >
               <table class="ib-table">
                 <thead>
                   <tr>
@@ -255,7 +263,12 @@
           }
         </div>
 
-        <div class="mobile-grid-container">
+        <div
+          class="mobile-grid-container ib-table-viewport ib-table-viewport--fill"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="'inventory.adjustmentsTitle' | transloco"
+        >
           @if (adjustments().length === 0) {
             <ib-empty-state
               [title]="'inventory.noAdjustments' | transloco"

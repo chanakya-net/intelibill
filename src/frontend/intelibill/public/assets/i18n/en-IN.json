@@ -3221,7 +3221,6 @@
   },
   "supplierReturns": {
     "title": "Supplier returns",
-    "back": "Back to inventory",
     "printTitle": "Supplier return reference",
     "commercialDisclaimer": "Commercial reference — not a GST credit/debit note",
     "item": "Item",

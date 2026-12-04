@@ -1,4 +1,4 @@
-<section class="customers-page">
+<section class="customers-page ib-table-page">
   <ib-page-header
     [eyebrow]="'customers.customerDirectory' | transloco"
     [title]="'customers.title' | transloco"
@@ -95,6 +95,7 @@
   }
 
   <ib-card
+    class="ib-table-fill"
     [eyebrow]="'customers.customerDirectory' | transloco"
     [title]="'customers.title' | transloco"
     [subtitle]="'customers.subtitle' | transloco"
@@ -127,6 +128,7 @@
     />
 
     <app-customers-table
+      class="ib-table-fill"
       [customers]="filteredCustomers()"
       [visibleRows]="customers().length"
       [totalRows]="totalCount()"
@@ -461,7 +463,7 @@
           >
             <h3 class="ib-panel__title">{{ 'customers.account.openInvoices' | transloco }}</h3>
             <div
-              class="ib-table-wrap"
+              class="ib-table-wrap ib-table-viewport"
               role="region"
               tabindex="0"
               [attr.aria-label]="'customers.account.openInvoices' | transloco"
@@ -558,7 +560,7 @@
             }
 
             <div
-              class="ib-table-wrap"
+              class="ib-table-wrap ib-table-viewport"
               role="region"
               tabindex="0"
               [attr.aria-label]="'customers.account.receipts' | transloco"
@@ -715,7 +717,7 @@
           </header>
 
           <div
-            class="ib-table-wrap"
+            class="ib-table-wrap ib-table-viewport"
             role="region"
             tabindex="0"
             [attr.aria-label]="'customers.transactionLedger' | transloco"

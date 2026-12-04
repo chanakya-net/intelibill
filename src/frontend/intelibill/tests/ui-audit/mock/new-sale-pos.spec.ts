@@ -36,6 +36,25 @@ import {
 import { seedOfflinePosSnapshot } from './new-sale-pos.offline-fixture';
 
 test.describe('new-sale-pos', () => {
+  test('keeps the cart total visible while scrolling a long cart', async ({ page }) => {
+    await installPosScenario(page);
+    await openPos(page);
+    await openBatchPicker(page);
+    for (let index = 0; index < 8; index += 1) {
+      await addBatchAt(page, index);
+    }
+
+    const viewport = page.locator('app-cart-table .ib-table-viewport');
+    const total = viewport.locator('tfoot');
+    await viewport.scrollIntoViewIfNeeded();
+    await viewport.hover({ position: { x: 75, y: 80 } });
+    await expect(total).toBeInViewport();
+    const y = await total.evaluate((element) => Math.round(element.getBoundingClientRect().top));
+    await page.mouse.wheel(0, 180);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await total.evaluate((element) => Math.round(element.getBoundingClientRect().top))).toBe(y);
+  });
+
   test('keeps empty-cart search, quick tiles, and batch actions reachable', async ({ page }) => {
     const collector = collectBrowserFailures(page);
     try {

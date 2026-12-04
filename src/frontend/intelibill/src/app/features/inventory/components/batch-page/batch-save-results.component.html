@@ -26,7 +26,12 @@
   }
 
   @if (!loadingDraft()) {
-    <div class="mobile-rows-list">
+    <div
+      class="mobile-rows-list ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'inventory.pendingRows' | transloco"
+    >
       @for (row of pendingRows(); track row.clientRowId) {
         <article
           class="pending-row-card"
@@ -94,7 +99,12 @@
       }
     </div>
 
-    <div class="ib-table-wrap desktop-pending-table">
+    <div
+      class="ib-table-wrap desktop-pending-table ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'inventory.pendingRows' | transloco"
+    >
       <table class="ib-table">
         <thead>
           <tr>

@@ -3,6 +3,10 @@
   min-width: 0;
 }
 
+:host(.ib-table-fill) {
+  display: flex;
+}
+
 .discounts-table-loading {
   display: flex;
   justify-content: center;
@@ -11,7 +15,6 @@
 
 .table-scroll {
   width: 100%;
-  overflow-x: auto;
 }
 
 .discounts-table {

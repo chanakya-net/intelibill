@@ -1,4 +1,4 @@
-<section class="profit-loss-page">
+<section class="profit-loss-page ib-table-page">
   <header class="profit-loss-hero ib-page-header">
     <div class="ib-page-header__copy">
       <p class="ib-eyebrow ib-eyebrow--large">{{ 'sales.profitLoss.eyebrow' | transloco }}</p>
@@ -41,7 +41,7 @@
   }
 
   @if (economics(); as e) {
-    <aside class="ib-panel economics-notes" aria-live="polite">
+    <aside class="ib-panel ib-panel--compact economics-notes" aria-live="polite">
       <div class="economics-notes__summaries">
         <div class="economics-notes__summary">
           <p class="ib-kpi__label">{{ 'sales.profitLoss.economics.operating' | transloco }}</p>
@@ -99,7 +99,7 @@
     <p class="ib-error-banner error" role="alert">{{ serverError() | transloco }}</p>
   }
 
-  <section class="ib-panel ledger-panel">
+  <section class="ib-panel ledger-panel ib-table-fill">
     <header class="ledger-header">
       <div>
         <h2 class="ib-panel__title">{{ 'sales.profitLoss.ledgerTitle' | transloco }}</h2>
@@ -214,9 +214,9 @@
           <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
         </section>
       } @else {
-        <div class="report-content">
+        <div class="report-content ib-table-fill">
           <div
-            class="desktop-table"
+            class="desktop-table ib-table-viewport ib-table-viewport--fill"
             role="region"
             tabindex="0"
             [attr.aria-label]="'sales.profitLoss.ledgerTitle' | transloco"
@@ -232,8 +232,11 @@
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.cogs' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.stockLoss' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.trading' | transloco }}</th>
-                  <th class="ib-table__num col-wastage">
-                    {{ 'sales.profitLoss.economics.returnWastage' | transloco }}
+                  <th
+                    class="ib-table__num col-wastage"
+                    [attr.title]="'sales.profitLoss.economics.returnWastage' | transloco"
+                  >
+                    {{ 'sales.profitLoss.wastageCost' | transloco }}
                   </th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.margin' | transloco }}</th>
                   <th class="ib-table__num col-metric">{{ 'sales.profitLoss.economics.markup' | transloco }}</th>
@@ -323,7 +326,12 @@
             </table>
           </div>
 
-          <div class="mobile-list">
+          <div
+            class="mobile-list ib-table-viewport ib-table-viewport--fill"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'sales.profitLoss.ledgerTitle' | transloco"
+          >
             @for (
               item of tableData();
               track item.rowType + '-' + item.referenceNumber + '-' + item.occurredAt

@@ -59,6 +59,22 @@ the view keeps showing what it has until the new answer arrives.
 - New text goes into all nine files in `public/assets/i18n/` in the same change. A feature checks its own keys in
   every locale with an `i18n-coverage.spec.ts`.
 
+### Tables and record lists
+
+- Mark a table-led route with `ib-table-page`. Use `ib-table-fill` on the card that holds the rendered rows and intermediate flex columns
+  leading to the records, then `ib-table-viewport ib-table-viewport--fill` on the table or its mobile card list.
+  The shell provides the available height and keeps the mobile navigation clear of the paginator.
+- Keep filters, pagination and actions outside the record viewport. Keep the table header inside it so the
+  header sticks and tracks the columns on horizontal scroll. Give the viewport a translated name and
+  keyboard focus. Use an overlay for row menus that must extend past a clipped scroll boundary.
+- Use the merchant shell's padding for table-led routes. Let secondary filters share a row where space permits,
+  and use the pagination footer for totals that belong with the result count.
+- In details, editors and forms with multiple record collections, use a bounded `ib-table-viewport` per
+  collection. Table-led dialogs can place their actions in the shared dialog footer. Let shorter windows
+  scroll the surrounding content as needed to reach every control.
+- Use `IbDataTable` with `scrollLabel` where it fits the rows. Use the same viewport on specialized markup
+  for grouped sections, bulk selection or editable cells. Print documents keep their own pagination.
+
 ## Tests
 
 - Specs sit beside the code; each builds what it tests through one `setup()` helper.

@@ -3,12 +3,8 @@
 }
 
 .sales-ledger-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: clamp(0.9rem, 2vw, 1.5rem);
+  gap: 0.75rem;
   background: var(--ib-bg);
-  min-height: calc(100vh - 4rem);
 }
 
 .sales-header-actions,
@@ -34,7 +30,6 @@
 }
 
 .ledger-panel {
-  overflow: hidden;
   min-width: 0;
   background: var(--ib-surface);
   border: 1px solid var(--ib-border);
@@ -94,10 +89,6 @@
   padding: 0.75rem 1rem;
   border-block: 1px solid var(--ib-border);
   background: var(--ib-surface-2);
-}
-
-.status-filter {
-  flex-wrap: wrap;
 }
 
 .sales-sk {
@@ -163,8 +154,6 @@
 }
 
 .table-wrap {
-  overflow-x: auto;
-  overflow-y: hidden;
   max-width: 100%;
   background: var(--ib-surface);
 }
@@ -266,6 +255,18 @@
 .showing {
   color: var(--ib-muted);
   font-weight: 600;
+}
+
+.pagination-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.pagination-bar {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
 }
 
 .pagination-controls {
@@ -397,6 +398,24 @@
 }
 
 @media (min-width: 1024px) {
+  .kpi-card {
+    padding-block: 0.55rem;
+  }
+
+  .ledger-workflow,
+  .filters-row {
+    padding-block: 0.55rem;
+  }
+
+  .status-filter {
+    width: max-content;
+    grid-auto-columns: auto;
+  }
+
+  .ledger-table tbody td:not(.empty-cell) {
+    padding-block: 0.45rem;
+  }
+
   .page-status {
     display: none;
   }
@@ -418,6 +437,12 @@
     align-items: stretch;
   }
 
+  .control-group,
+  .search-actions,
+  .search-field {
+    flex-basis: auto;
+  }
+
   .ledger-title {
     margin-right: 0;
     white-space: normal;
@@ -429,10 +454,6 @@
   .search-field {
     max-width: none;
     min-width: 100%;
-    width: 100%;
-  }
-
-  .status-filter {
     width: 100%;
   }
 

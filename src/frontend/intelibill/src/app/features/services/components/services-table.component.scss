@@ -3,8 +3,11 @@
   width: 100%;
 }
 
+:host(.ib-table-fill) {
+  display: flex;
+}
+
 .services-table-card {
-  display: grid;
   gap: 0.85rem;
   width: 100%;
 }

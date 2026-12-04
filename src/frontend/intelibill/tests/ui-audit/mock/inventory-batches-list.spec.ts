@@ -23,6 +23,20 @@ import {
 const BATCHES_URL = 'http://localhost:5277/api/inventory/batches';
 
 test.describe('inventory-batches-list', () => {
+  test('opens the last visible batch action menu above the table scroll boundary', async ({ page }) => {
+    await openBatches(page, 'ready', DENSE_BATCHES);
+    const viewport = page.locator('app-batches-table .ib-table-viewport:visible');
+    const trigger = viewport.getByRole('button', { name: 'Actions' }).last();
+    await trigger.click();
+
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Print labels' })).toBeInViewport({ ratio: 0.95 });
+    await expect(viewport.getByRole('menu')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   test('keeps loading separate from an API error state', async ({ page }) => {
     const loadingCollector = collectBrowserFailures(page);
     try {
@@ -115,7 +129,7 @@ test.describe('inventory-batches-list', () => {
       const menu = page.locator('.row-menu[role="menu"]:visible');
       await expect(menu).toBeVisible();
       await expect(menu.getByText('Adjust Batch', { exact: true })).toBeVisible();
-      await expect(menu).toHaveCSS('z-index', /\d+/);
+      await expect(menu).toBeInViewport();
       await menu.getByText('Adjust Batch', { exact: true }).click();
       await expect(page.locator('[role="dialog"] .ib-modal:visible')).toBeVisible();
       assertNoUnexpectedBrowserFailures(collector.failures);

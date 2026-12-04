@@ -1,5 +1,10 @@
-<section class="customers-table-shell" [attr.aria-label]="'customers.directoryResults' | transloco">
-  <div class="mobile-grid-container">
+<section class="customers-table-shell ib-table-fill" [attr.aria-label]="'customers.directoryResults' | transloco">
+  <div
+    class="mobile-grid-container ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'customers.directoryResults' | transloco"
+  >
     @for (customer of tableCustomers; track customer.customerId) {
       <article
         class="customer-card"
@@ -92,7 +97,12 @@
     }
   </div>
 
-  <div class="ib-table-wrap desktop-table">
+  <div
+    class="ib-table-wrap desktop-table ib-table-viewport ib-table-viewport--fill"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'customers.directoryResults' | transloco"
+  >
     @if (tableCustomers.length === 0) {
       <ib-empty-state
         class="empty-state"

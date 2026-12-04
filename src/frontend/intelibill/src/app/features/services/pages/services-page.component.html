@@ -1,4 +1,4 @@
-<section class="services-page">
+<section class="services-page ib-table-page">
   <ib-page-header
     [eyebrow]="'services.directory' | transloco"
     [title]="'services.title' | transloco"
@@ -51,7 +51,7 @@
 
     <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'services.title' | transloco" />
 
-    <ib-card>
+    <ib-card class="ib-table-fill">
       <div class="ib-filter-bar services-filters">
         <div class="services-search">
           <svg lucideSearch [size]="16" class="services-search__icon" aria-hidden="true" />
@@ -88,6 +88,7 @@
         </div>
       } @else {
         <app-services-table
+        class="ib-table-fill"
           [services]="pagedServices()"
           [canManageServices]="canManageServices()"
           [isSubmitting]="isMutating()"

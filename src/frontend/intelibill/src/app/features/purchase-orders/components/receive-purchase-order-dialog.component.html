@@ -99,7 +99,13 @@
     </div>
 
     <div class="ib-dialog-split__main">
-      <div class="receipt-lines" formArrayName="lines">
+      <div
+        class="receipt-lines ib-table-viewport"
+        role="region"
+        tabindex="0"
+        [attr.aria-label]="'purchaseOrders.receiveDialog.title' | transloco"
+        formArrayName="lines"
+      >
       @for (index of filteredLineIndexes(); track lines.at(index).controls.clientLineId.value) {
         @let row = lines.at(index);
         <div class="receipt-row" data-testid="receipt-row" [formGroup]="row">

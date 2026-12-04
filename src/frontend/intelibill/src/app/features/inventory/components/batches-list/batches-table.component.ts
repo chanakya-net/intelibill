@@ -1,9 +1,10 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  HostListener,
   Input,
   Output,
   inject,
@@ -60,6 +61,10 @@ export interface RowMenuHandle {
   standalone: true,
   imports: [
     BatchDispositionDialogComponent,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    CdkScrollable,
     RouterLink,
     DecimalPipe,
     IbButtonDirective,
@@ -97,7 +102,6 @@ export class BatchesTableComponent {
 
   readonly pageSize = 10;
   readonly currentPage = signal(1);
-  readonly openMenuBatchId = signal<string | null>(null);
 
   private _selectedBatchIds: readonly string[] = [];
   private selectedBatchIdSet = new Set<string>();
@@ -109,31 +113,13 @@ export class BatchesTableComponent {
     return this.batches.slice(start, start + this.pageSize);
   }
 
-  @HostListener('document:click')
-  onDocumentClick(): void {
-    if (this.openMenuBatchId() !== null) {
-      this.openMenuBatchId.set(null);
-    }
-  }
-
-  toggleBatchMenu(event: MouseEvent, batch: InventoryBatchDto): void {
-    event.stopPropagation();
-    if (this.openMenuBatchId() === batch.id) {
-      this.openMenuBatchId.set(null);
-      return;
-    }
+  prepareRowActions(batch: InventoryBatchDto): void {
     this.rowMenuItems = this.rowActionItems(batch);
-    this.openMenuBatchId.set(batch.id);
-  }
-
-  runMenuItem(item: BatchRowMenuItem): void {
-    this.openMenuBatchId.set(null);
-    item.command();
   }
 
   openRowActions(event: MouseEvent, menu: RowMenuHandle, batch: InventoryBatchDto): void {
     event.stopPropagation();
-    this.rowMenuItems = this.rowActionItems(batch);
+    this.prepareRowActions(batch);
     if (this.pendingRowMenu || (menu.visible && menu.target !== event.currentTarget)) {
       this.pendingRowMenu = { menu, target: event.currentTarget };
       menu.hide();

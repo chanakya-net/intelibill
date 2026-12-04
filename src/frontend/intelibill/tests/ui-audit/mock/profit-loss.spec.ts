@@ -85,6 +85,55 @@ const POPULATED_REPORT: ProfitLossReportResultDto = {
 };
 
 test.describe('profit-loss', () => {
+  test('shows report rows below the sticky headers when summary panels take space', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop');
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await installProfitLossScenario(page);
+    const report = {
+      ...POPULATED_REPORT,
+      items: Array.from({ length: 20 }, (_, index) => ({
+        ...POPULATED_REPORT.items[index % POPULATED_REPORT.items.length],
+        referenceNumber: `INV-LAYOUT-${index}`,
+      })),
+      summary: {
+        ...POPULATED_REPORT.summary,
+        economics: {
+          version: 2,
+          netSalesExcludingTax: 49000,
+          cogs: 34000,
+          stockLoss: 0,
+          returnedGoodsWastageIncludedInCogs: 120,
+          grossTradingProfit: 15000,
+          grossMarginPercent: 30,
+          markupPercent: 44,
+          costBasis: 'RecordedGoodsCost',
+          operatingExpenses: 3000,
+          operatingProfit: null,
+          unclassifiedExpenseCount: 0,
+          unclassifiedExpenseAmount: 0,
+          operatingProfitStatus: 'ServiceCostsUnmodeled' as const,
+          limitations: ['service-costs-unmodeled'],
+        },
+      },
+    };
+    await page.route(`**${API_PATH}?**`, (route) => fulfillReport(route, report));
+    await page.clock.setFixedTime(new Date('2026-07-29T09:30:00+05:30'));
+    await page.goto(ROUTE);
+    const viewport = page.locator('.profit-loss-page .desktop-table');
+    await expect(viewport.locator('tbody tr')).toHaveCount(20);
+    const layout = await viewport.evaluate((region) => {
+      const bounds = region.getBoundingClientRect();
+      const rows = [...region.querySelectorAll('tbody tr')].map((row) => row.getBoundingClientRect());
+      return {
+        visibleRows: rows.filter((row) => row.bottom <= bounds.bottom).length,
+        viewportHeight: Math.round(bounds.height),
+        headerHeight: region.querySelector('thead')?.getBoundingClientRect().height,
+        firstRowHeights: rows.slice(0, 3).map((row) => Math.round(row.height)),
+      };
+    });
+    expect(layout.visibleRows, JSON.stringify(layout)).toBeGreaterThanOrEqual(2);
+  });
+
   test('allows management roles and redirects staff', async ({ browser }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'representative guard outcomes');
     for (const role of ['Owner', 'Manager'] as const) {

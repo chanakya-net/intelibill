@@ -8,7 +8,6 @@
   gap: 0.9rem;
   padding: clamp(0.9rem, 2vw, 1.5rem);
   background: var(--ib-bg);
-  min-height: calc(100vh - 4rem);
 }
 
 .command-panel {
@@ -83,7 +82,6 @@
 
 .ledger-panel {
   padding: 0;
-  overflow: hidden;
 }
 
 .ledger-header {
@@ -108,7 +106,6 @@
 
 .desktop-table {
   width: 100%;
-  overflow-x: auto;
 
   table {
     min-width: 68rem;

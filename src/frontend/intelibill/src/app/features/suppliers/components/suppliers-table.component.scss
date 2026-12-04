@@ -1,5 +1,6 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .suppliers-toolbar {
@@ -189,7 +190,9 @@
   }
 
   .desktop-table {
-    display: block;
+    display: flex;
+    flex: 1 1 auto;
+    min-block-size: 0;
   }
 }
 

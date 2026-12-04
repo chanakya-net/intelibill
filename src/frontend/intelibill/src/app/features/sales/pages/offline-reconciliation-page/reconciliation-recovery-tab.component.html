@@ -209,10 +209,10 @@
 
           @if (importResults(); as result) {
             <div class="import-results" role="status">
-              <h3 class="queue-group-title">
+              <h3 id="rec-import-results-title" class="queue-group-title">
                 {{ 'sales.offlineReconciliation.bundle.resultsTitle' | transloco }}
               </h3>
-              <ul class="queue-list">
+              <ul class="queue-list ib-table-viewport" tabindex="0" aria-labelledby="rec-import-results-title">
                 @for (row of result.results; track row.clientSaleId) {
                   <li class="queue-row import-result">
                     <div class="queue-row-main">

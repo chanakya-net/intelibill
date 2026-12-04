@@ -1,4 +1,4 @@
-<section class="sales-ledger-page">
+<section class="sales-ledger-page ib-table-page">
   <ib-page-header
     [eyebrow]="'sales.history.eyebrow' | transloco"
     [title]="'sales.history.title' | transloco"
@@ -160,7 +160,7 @@
     </section>
   }
 
-  <section class="ledger-panel">
+  <section class="ledger-panel ib-table-fill">
     <div class="ledger-workflow">
       <div class="controls-row">
         <h2 class="ledger-title">{{ 'sales.history.ledger.title' | transloco }}</h2>
@@ -265,7 +265,12 @@
       </div>
     </div>
 
-    <div class="table-wrap" tabindex="0">
+    <div
+      class="table-wrap ib-table-viewport ib-table-viewport--fill"
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="'sales.history.ledger.title' | transloco"
+    >
       @if (localizedError()?.correlationId; as reference) {
         <p class="error-reference">
           {{ 'apiErrors.supportReference' | transloco: { reference } }}
@@ -408,12 +413,19 @@
     </div>
 
     <footer class="pagination-bar ib-pagination">
-      <div class="showing ib-num">
-        {{
-          'sales.history.pagination.showing'
-            | transloco
-              : { start: rangeStart(), end: rangeEnd(), total: salesPagination().totalCount }
-        }}
+      <div class="pagination-summary ib-num">
+        <span class="showing">
+          {{
+            'sales.history.pagination.showing'
+              | transloco
+                : { start: rangeStart(), end: rangeEnd(), total: salesPagination().totalCount }
+          }}
+        </span>
+        <p class="cancellation-summary">
+          {{ 'sales.cancellation.summary' | transloco }}:
+          {{ salesHistorySummary()?.cancellationAmount ?? 0 | localeMoney }}
+          · {{ salesHistorySummary()?.cancellationCount ?? 0 }}
+        </p>
       </div>
 
       <div class="pagination-controls">
@@ -488,12 +500,6 @@
       </div>
     </footer>
   </section>
-
-  <p class="cancellation-summary ib-num">
-    {{ 'sales.cancellation.summary' | transloco }}:
-    {{ salesHistorySummary()?.cancellationAmount ?? 0 | localeMoney }}
-    · {{ salesHistorySummary()?.cancellationCount ?? 0 }}
-  </p>
 
   <app-sale-detail-overlay
     (cancellationCompleted)="refreshAfterCancellation()"

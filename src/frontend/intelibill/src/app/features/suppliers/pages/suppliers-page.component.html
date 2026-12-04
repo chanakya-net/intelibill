@@ -1,4 +1,4 @@
-<section class="suppliers-page">
+<section class="suppliers-page ib-table-page">
   <ib-page-header
     [eyebrow]="'suppliers.supplierDirectory' | transloco"
     [title]="'suppliers.title' | transloco"
@@ -76,7 +76,7 @@
     </section>
   }
 
-  <section class="directory-panel ib-panel" [attr.aria-busy]="isLoading()">
+  <section class="directory-panel ib-panel ib-table-fill" [attr.aria-busy]="isLoading()">
     <header class="ib-panel__header">
       <div>
         <p class="ib-eyebrow">{{ 'suppliers.supplierDirectory' | transloco }}</p>
@@ -89,8 +89,9 @@
       </div>
     </header>
 
-    <div class="directory-panel__surface">
+    <div class="directory-panel__surface ib-table-fill">
       <app-suppliers-table
+        class="ib-table-fill"
         [suppliers]="userSuppliers()"
         [search]="searchValue()"
         [status]="statusFilter()"

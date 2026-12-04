@@ -11,7 +11,12 @@
   @if (rows().length === 0) {
     <p class="ib-field__hint">{{ 'inventory.barcodeLabels.noItems' | transloco }}</p>
   } @else {
-    <section class="ib-form-section barcode-label-print-dialog__table">
+    <section
+      class="ib-form-section barcode-label-print-dialog__table ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'inventory.barcodeLabels.title' | transloco"
+    >
       <div class="barcode-label-print-dialog__header">
         <span>{{ 'inventory.barcodeLabels.table.item' | transloco }}</span>
         <span>{{ 'inventory.barcodeLabels.table.barcode' | transloco }}</span>

@@ -3,7 +3,12 @@
   @if (!members.length) {
     <p class="ib-field__hint">{{ 'shops.members.empty' | transloco }}</p>
   } @else {
-    <div class="ib-table-wrap">
+    <div
+      class="ib-table-wrap ib-table-viewport"
+      role="region"
+      tabindex="0"
+      [attr.aria-label]="'shops.members.title' | transloco"
+    >
       <table class="ib-table">
         <thead>
           <tr>

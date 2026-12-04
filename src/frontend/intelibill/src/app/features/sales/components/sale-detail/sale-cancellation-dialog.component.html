@@ -69,7 +69,12 @@
           <a class="cancel-dialog__link" href="/sales">{{ 'sales.cancellation.existingWorkflows' | transloco }}</a>
         }
 
-        <div class="ib-table-wrap">
+        <div
+          class="ib-table-wrap ib-table-viewport"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'sales.cancellation.title' | transloco"
+        >
           <table class="ib-table">
             <tbody>
               @for (line of p.lines; track line.saleItemId) {

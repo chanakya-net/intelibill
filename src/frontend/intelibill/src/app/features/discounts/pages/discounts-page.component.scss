@@ -33,6 +33,7 @@
 .discounts-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 0.85rem;
   min-width: 0;
 }
@@ -46,6 +47,7 @@
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
+  overflow: auto;
   padding: 0.9rem 1rem;
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-lg);
@@ -159,5 +161,6 @@
 @media (max-width: 1100px) {
   .discounts-workspace {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(min(14rem, 45dvh), 1fr) auto;
   }
 }

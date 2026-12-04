@@ -1,4 +1,4 @@
-<section class="inventory-page">
+<section class="inventory-page ib-table-page">
   <ib-page-header
     [eyebrow]="'inventory.directory' | transloco"
     [title]="'inventory.title' | transloco"
@@ -48,7 +48,7 @@
 
   <ib-kpi-strip [items]="kpiItems()" [ariaLabel]="'inventory.title' | transloco" />
 
-  <ib-card [title]="'inventory.productCatalog' | transloco">
+  <ib-card class="ib-table-fill" [title]="'inventory.productCatalog' | transloco">
     <div ibCardActions class="catalog-header__actions">
       @if (canManageInventory() && selectedCatalogItems().length > 0) {
         <button
@@ -91,6 +91,7 @@
       </div>
     } @else if (!loadError()) {
       <app-inventory-table
+        class="ib-table-fill"
         [items]="items()"
         [canManageInventory]="canManageInventory()"
         [isSubmitting]="isSubmitting()"

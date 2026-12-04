@@ -33,14 +33,14 @@
 
   @if (unsentRows().length > 0) {
     <div class="queue-group unsent">
-      <h3 class="queue-group-title">
+      <h3 id="rec-unsent-title" class="queue-group-title">
         {{ 'sales.offlineReconciliation.queue.unsentTitle' | transloco }}
         <span class="queue-count ib-num">{{ unsentRows().length }}</span>
       </h3>
       <p class="queue-group-hint">
         {{ 'sales.offlineReconciliation.queue.unsentHint' | transloco }}
       </p>
-      <ul class="queue-list">
+      <ul class="queue-list ib-table-viewport" tabindex="0" aria-labelledby="rec-unsent-title">
         @for (row of unsentRows(); track row.clientSaleId) {
           <li class="queue-row">
             <div class="queue-row-main">
@@ -103,14 +103,14 @@
 
   @if (reviewRows().length > 0) {
     <div class="queue-group review">
-      <h3 class="queue-group-title">
+      <h3 id="rec-review-title" class="queue-group-title">
         {{ 'sales.offlineReconciliation.queue.reviewTitle' | transloco }}
         <span class="queue-count ib-num">{{ reviewRows().length }}</span>
       </h3>
       <p class="queue-group-hint">
         {{ 'sales.offlineReconciliation.queue.reviewHint' | transloco }}
       </p>
-      <ul class="queue-list">
+      <ul class="queue-list ib-table-viewport" tabindex="0" aria-labelledby="rec-review-title">
         @for (row of reviewRows(); track row.clientSaleId) {
           <li class="queue-row">
             <div class="queue-row-main">
@@ -168,14 +168,14 @@
 
   @if (awaitingRows().length > 0) {
     <div class="queue-group awaiting">
-      <h3 class="queue-group-title">
+      <h3 id="rec-awaiting-title" class="queue-group-title">
         {{ 'sales.offlineReconciliation.queue.awaitingTitle' | transloco }}
         <span class="queue-count ib-num">{{ awaitingRows().length }}</span>
       </h3>
       <p class="queue-group-hint">
         {{ 'sales.offlineReconciliation.queue.awaitingHint' | transloco }}
       </p>
-      <ul class="queue-list">
+      <ul class="queue-list ib-table-viewport" tabindex="0" aria-labelledby="rec-awaiting-title">
         @for (row of awaitingRows(); track row.clientSaleId) {
           <li class="queue-row">
             <div class="queue-row-main">
