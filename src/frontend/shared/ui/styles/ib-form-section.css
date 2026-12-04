@@ -11,6 +11,20 @@
     background: var(--ib-surface);
   }
 
+  /* Inside dialogs, drop outer card borders so modals stay flat and avoid double-boxing */
+  .ib-modal .ib-form-section {
+    gap: 0.7rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ib-modal .ib-form-section + .ib-form-section {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--ib-border);
+  }
+
   .ib-section-label {
     margin: 0;
     color: var(--ib-primary-ink);
@@ -83,6 +97,73 @@
     cursor: pointer;
   }
 
+  .ib-switch-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: var(--ib-touch-min);
+    cursor: pointer;
+  }
+
+  .ib-switch-field label,
+  .ib-switch-field > span {
+    margin: 0;
+    color: var(--ib-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .ib-switch {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 2.25rem;
+    height: 1.25rem;
+    margin: 0;
+    flex-shrink: 0;
+    border-radius: var(--ib-radius-pill);
+    border: 1px solid var(--ib-border-strong);
+    background: var(--ib-border-strong);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .ib-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.25rem - 6px);
+    height: calc(1.25rem - 6px);
+    border-radius: 50%;
+    background: var(--ib-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 140ms ease;
+  }
+
+  .ib-switch:checked {
+    background: var(--ib-primary);
+    border-color: var(--ib-primary);
+  }
+
+  .ib-switch:checked::after {
+    background: var(--ib-primary-fg);
+    transform: translateX(1rem);
+  }
+
+  .ib-switch:focus-visible {
+    outline: 2px solid var(--ib-primary);
+    outline-offset: 2px;
+  }
+
+  .ib-switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
   .ib-currency-field {
     position: relative;
     display: flex;
@@ -121,6 +202,96 @@
     color: var(--ib-danger-fg);
     font-size: 0.875rem;
     line-height: 1.45;
+  }
+
+  /* Variant A: Asymmetric 2-Column Split + Soft Tinted Rail */
+  .ib-dialog-split {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    min-height: 100%;
+  }
+
+  .ib-dialog-split--even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ib-dialog-split--rail-left {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+
+  .ib-dialog-split__banner {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem 0;
+  }
+
+  .ib-dialog-split__banner:empty,
+  .ib-dialog-split__banner:not(:has(> :not(:empty))) {
+    display: none;
+  }
+
+  .ib-dialog-split__main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1rem 1.25rem;
+    min-width: 0;
+  }
+
+  .ib-dialog-split__rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1rem 1.25rem;
+    background: var(--ib-surface-2);
+    border-inline-start: 1px solid var(--ib-border);
+    min-width: 0;
+  }
+
+  .ib-dialog-split--rail-left > .ib-dialog-split__rail {
+    border-inline-start: 0;
+    border-inline-end: 1px solid var(--ib-border);
+  }
+
+  .ib-dialog-split__rail-footer {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--ib-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .ib-dialog-split__note {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .ib-dialog-split__divider {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--ib-border);
+  }
+
+  @media (max-width: 768px) {
+    .ib-dialog-split,
+    .ib-dialog-split--even,
+    .ib-dialog-split--rail-left {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ib-dialog-split__rail,
+    .ib-dialog-split--rail-left > .ib-dialog-split__rail {
+      border-inline: 0;
+      border-top: 1px solid var(--ib-border);
+    }
   }
 
   @media (max-width: 640px) {

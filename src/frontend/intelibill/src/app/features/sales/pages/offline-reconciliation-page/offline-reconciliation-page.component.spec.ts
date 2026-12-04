@@ -188,6 +188,20 @@ describe('OfflineReconciliationPageComponent', () => {
     await settle();
   }
 
+  async function selectTab(tab: 'cases' | 'browser' | 'recovery'): Promise<void> {
+    const btn = el().querySelector<HTMLButtonElement>(`[data-testid="rec-tab-${tab}"]`);
+    expect(btn).toBeTruthy();
+    btn!.click();
+    await settle();
+  }
+
+  async function selectDetailTab(tab: 'overview' | 'invoice' | 'audit'): Promise<void> {
+    const btn = el().querySelector<HTMLButtonElement>(`[data-testid="detail-tab-${tab}"]`);
+    expect(btn).toBeTruthy();
+    btn!.click();
+    await settle();
+  }
+
   async function fillResolveForm(
     action: ReconciliationCase['availableActions'][number],
     reason: string,
@@ -444,6 +458,7 @@ describe('OfflineReconciliationPageComponent', () => {
   it('shows the invoice number reservation window of the original envelope', async () => {
     await render();
     await openCase();
+    await selectDetailTab('invoice');
     const lease = el().querySelector('.lease-window')?.textContent ?? '';
     expect(lease).toContain('Invoice number reservation');
     expect(lease).toMatch(/30 Oct 2026, .+ to 6 Nov 2026, /);
@@ -457,6 +472,7 @@ describe('OfflineReconciliationPageComponent', () => {
       ),
     );
     await openCase('case-2');
+    await selectDetailTab('invoice');
     expect(el().querySelector('.lease-window')?.textContent).toContain('No reservation recorded');
   });
 
@@ -545,27 +561,33 @@ describe('OfflineReconciliationPageComponent', () => {
     await render();
     await openCase();
 
+    expect(el().querySelector<HTMLAnchorElement>('.linked-sale a')?.getAttribute('href')).toBe(
+      '/sales/sale-77/print',
+    );
+
+    await selectDetailTab('invoice');
+    expect(el().querySelector('.snapshot-lines')?.textContent).toContain('Masala chai');
+
+    await selectDetailTab('audit');
     const people = el().querySelector('.people-list')?.textContent ?? '';
     expect(people).toContain('Unknown user');
     expect(people).toContain('Not recorded');
     expect(people).toContain('recovery-op-1');
     expect(people).toContain('Asha Owner');
     expect(el().querySelector('.event-list')?.textContent).toContain('Needs a second look');
-    expect(el().querySelector('.snapshot-lines')?.textContent).toContain('Masala chai');
-    expect(el().querySelector<HTMLAnchorElement>('.linked-sale a')?.getAttribute('href')).toBe(
-      '/sales/sale-77/print',
-    );
   });
 
   it('hides import for staff', async () => {
     session.set(makeSession('Staff'));
     await render();
+    await selectTab('recovery');
     expect(el().querySelector('.import-box')).toBeNull();
     expect(el().querySelector('.export-bundle-btn')).toBeTruthy();
 
     fixture.destroy();
     session.set(makeSession('Manager'));
     await render();
+    await selectTab('recovery');
     expect(el().querySelector('.import-box input[type="file"]')).toBeTruthy();
   });
 
@@ -576,9 +598,10 @@ describe('OfflineReconciliationPageComponent', () => {
     ]);
     unsentSales.set([record('own-1', 'Pending')]);
     await render();
+    await selectTab('recovery');
 
     expect(el().querySelector('.handoff-scope')?.textContent).toContain(
-      'This check covers only the shop you are working in now.',
+      'Checks only the shop open right now.',
     );
     expect(el().querySelector('.handoff-notice.unsafe')?.textContent).toContain(
       '1 invoices for this shop on this browser have not reached the server. Export a support bundle before clearing or retiring this browser.',
@@ -612,6 +635,7 @@ describe('OfflineReconciliationPageComponent', () => {
 
     fixture.destroy();
     await render();
+    await selectTab('recovery');
     expect(el().querySelector('.handoff-notice.safe')).toBeTruthy();
   });
 
@@ -665,6 +689,7 @@ describe('OfflineReconciliationPageComponent', () => {
     queueDb.getAllByShopDevice.mockResolvedValue(records);
     unsentSales.set(records);
     await render();
+    await selectTab('recovery');
 
     await component.exportBundle();
     await settle();
@@ -717,8 +742,9 @@ describe('OfflineReconciliationPageComponent', () => {
     );
     unsentSales.set([record('own-1', 'Pending')]);
     await render();
+    await selectTab('recovery');
 
-    expect(el().querySelector('.last-export')?.textContent).toContain('checksum abcdef012345');
+    expect(el().querySelector('.last-export')?.textContent).toContain('code abcdef012345');
     expect(el().querySelector('.handoff-notice.safe')).toBeTruthy();
   });
 
@@ -727,6 +753,7 @@ describe('OfflineReconciliationPageComponent', () => {
     queueDb.getAllByShopDevice.mockResolvedValue([pending]);
     unsentSales.set([pending]);
     await render();
+    await selectTab('browser');
     expect(el().querySelectorAll('.queue-group.unsent .queue-row')).toHaveLength(1);
     expect(el().querySelector('.queue-group.review')).toBeNull();
 
@@ -750,6 +777,7 @@ describe('OfflineReconciliationPageComponent', () => {
       'Review case case-held',
     );
 
+    await selectTab('recovery');
     await component.exportBundle();
     await settle();
     await component.confirmExportSaved();
@@ -826,6 +854,7 @@ describe('OfflineReconciliationPageComponent', () => {
       },
     ]);
     await render();
+    await selectTab('browser');
 
     const row = el().querySelector('.queue-group.review .queue-row')!;
     expect(row.textContent).toContain('INV-HELD');
@@ -835,6 +864,7 @@ describe('OfflineReconciliationPageComponent', () => {
     buttonByText(row, 'Open case')!.click();
     await settle();
 
+    expect(component.activeTab()).toBe('cases');
     expect(reconciliation.getCase).toHaveBeenCalledWith('case-held');
     expect(component.selectedCaseId()).toBe('case-held');
     expect(el().querySelector('.case-detail')).toBeTruthy();
@@ -855,6 +885,7 @@ describe('OfflineReconciliationPageComponent', () => {
       },
     ]);
     await render();
+    await selectTab('browser');
 
     const unsentRows = el().querySelectorAll('.queue-group.unsent .queue-row');
     expect(unsentRows).toHaveLength(1);
@@ -899,6 +930,7 @@ describe('OfflineReconciliationPageComponent', () => {
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
       .mockReturnValue(of(result));
     await render();
+    await selectTab('recovery');
 
     await component.onImportFileSelected(
       fileEvent('bundle.json', '{"format":"intelibill.offline-recovery"}'),
@@ -927,6 +959,7 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(rows[1].textContent).toContain('The invoice number was not reserved for the bundle');
     buttonByText(rows[0], 'Open case')!.click();
     await settle();
+    expect(component.activeTab()).toBe('cases');
     expect(reconciliation.getCase).toHaveBeenCalledWith('case-r1');
   });
 
@@ -941,11 +974,12 @@ describe('OfflineReconciliationPageComponent', () => {
       ),
     );
     await render();
+    await selectTab('recovery');
     await component.onImportFileSelected(fileEvent('bundle.json', '{}'));
     component.submitImport();
     await settle();
     expect(el().querySelector('.import-error')?.textContent).toContain(
-      "The bundle's invoices do not match its checksum.",
+      'This backup file failed its safety check.',
     );
   });
 
@@ -969,11 +1003,17 @@ describe('OfflineReconciliationPageComponent', () => {
       el().querySelector<HTMLButtonElement>('.refresh-cases-btn button, button.refresh-cases-btn')
         ?.disabled,
     ).toBe(true);
+
+    await selectTab('recovery');
     expect(
       el().querySelector<HTMLButtonElement>('.submit-import-btn button, button.submit-import-btn')
         ?.disabled,
     ).toBe(true);
+    expect(
+      el().querySelector<HTMLButtonElement>('.export-bundle-btn button, button.export-bundle-btn'),
+    ).toBeTruthy();
 
+    await selectTab('cases');
     component.submitResolve();
     component.submitImport();
     component.refreshCases();
@@ -984,9 +1024,34 @@ describe('OfflineReconciliationPageComponent', () => {
     expect(reconciliation.listCases).toHaveBeenCalledTimes(1);
     expect(el().querySelector('.case-detail .case-status')?.textContent).toContain('Open');
     expect(el().querySelector('.resolve-message.success')).toBeNull();
-    expect(
-      el().querySelector<HTMLButtonElement>('.export-bundle-btn button, button.export-bundle-btn'),
-    ).toBeTruthy();
+  });
+
+  it('surfaces unsynced alert banner on Cases tab and supports page filtering and prev/next case navigation', async () => {
+    unsentSales.set([record('own-1', 'Pending')]);
+    await render();
+
+    const alertBtn = el().querySelector<HTMLButtonElement>('[data-testid="unsynced-alert-jump"]');
+    expect(alertBtn?.textContent).toContain('1 invoices on this browser have not reached the server yet.');
+    alertBtn!.click();
+    await settle();
+    expect(component.activeTab()).toBe('browser');
+
+    await selectTab('cases');
+    component.onCaseFilterChange('INV-002');
+    await settle();
+    expect(el().querySelectorAll('.case-row')).toHaveLength(1);
+    expect(el().querySelector('.case-row')?.textContent).toContain('INV-002');
+
+    component.onCaseFilterChange('');
+    await settle();
+    await openCase('case-1');
+    expect(component.previousCaseId()).toBeNull();
+    expect(component.nextCaseId()).toBe('case-2');
+
+    component.openNextCase();
+    await settle();
+    expect(component.selectedCaseId()).toBe('case-2');
+    expect(component.previousCaseId()).toBe('case-1');
   });
 
   it('renders licence history evidence, reloads after proof changes, and handles missing observations safely', async () => {

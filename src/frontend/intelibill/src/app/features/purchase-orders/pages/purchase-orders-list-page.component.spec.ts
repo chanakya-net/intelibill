@@ -532,11 +532,13 @@ describe('PurchaseOrdersListPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const closeBtn = fixture.nativeElement.querySelector(
-      'app-purchase-order-builder-page .ib-overlay__close',
+    const closeBtn = document.querySelector(
+      '.po-builder-dialog .ib-modal__close',
     ) as HTMLButtonElement | null;
     expect(closeBtn).toBeTruthy();
     closeBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('app-purchase-order-builder-page')).toBeNull();

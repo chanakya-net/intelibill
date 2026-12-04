@@ -1,0 +1,221 @@
+<section class="ib-panel console-panel device-queue" aria-labelledby="device-queue-title">
+  <div class="panel-header">
+    <div>
+      <h2 id="device-queue-title" class="panel-title">
+        {{ 'sales.offlineReconciliation.queue.title' | transloco }}
+      </h2>
+      <p class="panel-hint">{{ 'sales.offlineReconciliation.queue.hint' | transloco }}</p>
+    </div>
+    <div class="queue-counts">
+      <ib-tag tone="warn" class="ib-num">
+        {{ 'sales.history.offlineQueue.pending' | transloco }} {{ visibleCounts().pending }}
+      </ib-tag>
+      <ib-tag tone="danger" class="ib-num">
+        {{ 'sales.history.offlineQueue.failed' | transloco }} {{ visibleCounts().failed }}
+      </ib-tag>
+      <ib-tag tone="primary" class="ib-num">
+        {{ 'sales.history.offlineQueue.needsReview' | transloco }}
+        {{ visibleCounts().needsReview }}
+      </ib-tag>
+    </div>
+  </div>
+
+  @if (localState() === 'error') {
+    <p class="ib-error-banner panel-error" role="alert">
+      {{ 'sales.offlineReconciliation.queue.loadError' | transloco }}
+    </p>
+  } @else if (localState() === 'ready' && !hasLocalRows()) {
+    <p class="queue-empty">
+      <svg lucideCircleCheck [size]="16" aria-hidden="true" />
+      <span>{{ 'sales.offlineReconciliation.queue.empty' | transloco }}</span>
+    </p>
+  }
+
+  @if (unsentRows().length > 0) {
+    <div class="queue-group unsent">
+      <h3 class="queue-group-title">
+        {{ 'sales.offlineReconciliation.queue.unsentTitle' | transloco }}
+        <span class="queue-count ib-num">{{ unsentRows().length }}</span>
+      </h3>
+      <p class="queue-group-hint">
+        {{ 'sales.offlineReconciliation.queue.unsentHint' | transloco }}
+      </p>
+      <ul class="queue-list">
+        @for (row of unsentRows(); track row.clientSaleId) {
+          <li class="queue-row">
+            <div class="queue-row-main">
+              <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
+              <span class="queue-meta ib-num">{{ row.soldAt | localeInstant }}</span>
+              <ib-tag
+                [tone]="
+                  row.status === 'Failed' ? 'danger' : row.status === 'Syncing' ? 'info' : 'warn'
+                "
+              >
+                {{
+                  (row.status === 'Failed'
+                    ? 'sales.offlineReconciliation.queue.status.failed'
+                    : row.status === 'Syncing'
+                      ? 'sales.offlineReconciliation.queue.status.syncing'
+                      : 'sales.offlineReconciliation.queue.status.pending'
+                  ) | transloco
+                }}
+              </ib-tag>
+            </div>
+            <div class="queue-row-actions">
+              <a
+                class="print-link"
+                [href]="offlinePrintHref(row.clientSaleId)"
+                target="_blank"
+                rel="noopener"
+                [attr.aria-label]="
+                  'sales.offlineReconciliation.printInvoice'
+                    | transloco: { invoice: row.invoiceNumber }
+                "
+              >
+                <svg lucidePrinter [size]="14" aria-hidden="true" />
+                <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
+              </a>
+              @if (row.status !== 'Syncing') {
+                <button
+                  type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  class="row-action-btn"
+                  [attr.aria-label]="
+                    'sales.offlineReconciliation.queue.retryInvoice'
+                      | transloco: { invoice: row.invoiceNumber }
+                  "
+                  [loading]="isRetrying(row.clientSaleId)"
+                  [disabled]="isOffline() || isRetrying(row.clientSaleId)"
+                  (click)="retrySale.emit(row.clientSaleId)"
+                >
+                  <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.queue.retry' | transloco }}</span>
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (reviewRows().length > 0) {
+    <div class="queue-group review">
+      <h3 class="queue-group-title">
+        {{ 'sales.offlineReconciliation.queue.reviewTitle' | transloco }}
+        <span class="queue-count ib-num">{{ reviewRows().length }}</span>
+      </h3>
+      <p class="queue-group-hint">
+        {{ 'sales.offlineReconciliation.queue.reviewHint' | transloco }}
+      </p>
+      <ul class="queue-list">
+        @for (row of reviewRows(); track row.clientSaleId) {
+          <li class="queue-row">
+            <div class="queue-row-main">
+              <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
+              <span class="queue-meta">{{ reviewReasonKey(row.errorCode) | transloco }}</span>
+              @if (row.reviewCaseId) {
+                <details>
+                  <summary>{{ 'recordReferences.details' | transloco }}</summary>
+                  <span class="queue-meta">
+                    {{
+                      'sales.history.offlineQueue.review.caseId'
+                        | transloco: { id: row.reviewCaseId }
+                    }}
+                  </span>
+                </details>
+              } @else {
+                <span class="queue-meta">
+                  {{ 'sales.offlineReconciliation.queue.noCase' | transloco }}
+                </span>
+              }
+            </div>
+            <div class="queue-row-actions">
+              <a
+                class="print-link"
+                [href]="offlinePrintHref(row.clientSaleId)"
+                target="_blank"
+                rel="noopener"
+                [attr.aria-label]="
+                  'sales.offlineReconciliation.printInvoice'
+                    | transloco: { invoice: row.invoiceNumber }
+                "
+              >
+                <svg lucidePrinter [size]="14" aria-hidden="true" />
+                <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
+              </a>
+              @if (row.reviewCaseId; as caseId) {
+                <button
+                  type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  class="row-action-btn"
+                  (click)="openCase.emit(caseId)"
+                >
+                  <span>{{ 'sales.offlineReconciliation.openCase' | transloco }}</span>
+                  <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (awaitingRows().length > 0) {
+    <div class="queue-group awaiting">
+      <h3 class="queue-group-title">
+        {{ 'sales.offlineReconciliation.queue.awaitingTitle' | transloco }}
+        <span class="queue-count ib-num">{{ awaitingRows().length }}</span>
+      </h3>
+      <p class="queue-group-hint">
+        {{ 'sales.offlineReconciliation.queue.awaitingHint' | transloco }}
+      </p>
+      <ul class="queue-list">
+        @for (row of awaitingRows(); track row.clientSaleId) {
+          <li class="queue-row">
+            <div class="queue-row-main">
+              <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
+              <details>
+                <summary>{{ 'recordReferences.details' | transloco }}</summary>
+                <span class="queue-meta">
+                  {{
+                    'sales.offlineReconciliation.queue.issuedBy'
+                      | transloco: { id: row.issuedByUserId }
+                  }}
+                </span>
+              </details>
+              <ib-tag [tone]="row.status === 'Failed' ? 'danger' : 'warn'">
+                {{
+                  (row.status === 'Failed'
+                    ? 'sales.offlineReconciliation.queue.status.failed'
+                    : 'sales.offlineReconciliation.queue.status.pending'
+                  ) | transloco
+                }}
+              </ib-tag>
+            </div>
+            <div class="queue-row-actions">
+              <a
+                class="print-link"
+                [href]="offlinePrintHref(row.clientSaleId)"
+                target="_blank"
+                rel="noopener"
+                [attr.aria-label]="
+                  'sales.offlineReconciliation.printInvoice'
+                    | transloco: { invoice: row.invoiceNumber }
+                "
+              >
+                <svg lucidePrinter [size]="14" aria-hidden="true" />
+                <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
+              </a>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</section>

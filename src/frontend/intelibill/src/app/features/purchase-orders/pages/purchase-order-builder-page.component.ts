@@ -17,9 +17,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { IbButtonDirective } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { LucideSave, LucideSend, LucideTrash, LucideX } from '@lucide/angular';
+import { LucideSave, LucideSend, LucideTrash } from '@lucide/angular';
 import type { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -30,6 +30,7 @@ import { InputValidators } from '../../../shared/forms/input-validation';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
+import { handleComboboxKeydown } from '../../../shared/utils/combobox-navigation.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { Supplier, SupplierService } from '../../suppliers/services/supplier.service';
@@ -48,10 +49,10 @@ import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
     ReactiveFormsModule,
     TranslocoPipe,
     IbButtonDirective,
+    IbDialogComponent,
     LucideSave,
     LucideSend,
     LucideTrash,
-    LucideX,
     DefinitionAccessNoticeComponent,
     PurchaseOrderLineFormComponent,
     PurchaseOrderLinesTableComponent,
@@ -186,24 +187,27 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     this.activeSupplierIndex.set(-1);
   }
 
+  protected supplierOptionId(index: number): string {
+    return `po-builder-supplier-option-${index}`;
+  }
+
+  protected activeSupplierOptionId(): string | null {
+    const index = this.activeSupplierIndex();
+    return this.supplierSuggestionsOpen() && index >= 0 && index < this.supplierNameSuggestions().length
+      ? this.supplierOptionId(index)
+      : null;
+  }
+
   protected onSupplierKeydown(event: KeyboardEvent): void {
-    const suggestions = this.supplierNameSuggestions();
-    if (!this.supplierSuggestionsOpen() || suggestions.length === 0) {
-      return;
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.activeSupplierIndex.update((index) => (index + 1) % suggestions.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.activeSupplierIndex.update((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
-    } else if (event.key === 'Enter' && this.activeSupplierIndex() >= 0) {
-      event.preventDefault();
-      this.onSupplierSelected(suggestions[this.activeSupplierIndex()]);
-    } else if (event.key === 'Escape') {
-      this.supplierSuggestionsOpen.set(false);
-      this.activeSupplierIndex.set(-1);
-    }
+    handleComboboxKeydown(event, {
+      items: this.supplierNameSuggestions(),
+      isOpen: this.supplierSuggestionsOpen(),
+      activeIndex: this.activeSupplierIndex(),
+      optionId: (index) => this.supplierOptionId(index),
+      setOpen: (open) => this.supplierSuggestionsOpen.set(open),
+      setActiveIndex: (index) => this.activeSupplierIndex.set(index),
+      onSelect: (label) => this.onSupplierSelected(label),
+    });
   }
 
   protected onSupplierSelected(label: string): void {

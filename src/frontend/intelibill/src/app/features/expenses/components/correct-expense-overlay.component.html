@@ -1,19 +1,163 @@
 <ib-dialog
   [open]="true"
   size="lg"
+  [flushBody]="true"
   panelClass="correct-expense-dialog"
   [eyebrow]="'expenses.title' | transloco"
   [title]="'expenses.correctExpense' | transloco"
   [subtitle]="'expenses.correctExpenseDescription' | transloco"
   [closeLabel]="'common.close' | transloco"
   [busy]="isSubmitting()"
-  [showFooter]="false"
   (closed)="onClose()"
 >
-  <form class="correct-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-    <div class="ib-form-grid">
+  <form
+    id="correct-expense-form"
+    class="correct-overlay__form ib-dialog-split"
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+  >
+    <div class="ib-dialog-split__banner">
+      @if (access.blockingMessage() && !securityBlocked()) {
+        <p class="correct-overlay__hint" role="note" data-testid="restricted-correction-hint">
+          {{ 'expenses.restrictedCorrectionHint' | transloco }}
+        </p>
+      }
+      @if (securityBlocked()) {
+        <ib-error-banner [message]="'billing.status.suspension.enforcedSecurity' | transloco" />
+      }
+      @if (serverError() && !securityBlocked()) {
+        <ib-error-banner [message]="serverError() | transloco: localizedError()?.params ?? {}" />
+      }
+      @if (tillError()) {
+        <ib-error-banner [message]="tillError() | transloco" />
+      }
+      @if (serverError() && localizedError()?.correlationId; as reference) {
+        <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+          {{ 'apiErrors.supportReference' | transloco: { reference } }}
+        </p>
+      }
+      @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
+        <small class="ib-field__error" [id]="'correct-expense-overlay-' + error.field + '-error'">
+          {{ error.messageKey | transloco: error.params }}
+        </small>
+      }
+    </div>
+
+    <div class="ib-dialog-split__main">
+      <div class="ib-form-grid">
+        <label
+          class="ib-field"
+          [class.field-invalid]="
+            form.controls.categoryName.touched && form.controls.categoryName.invalid
+          "
+        >
+          <span class="ib-label">{{ 'expenses.category' | transloco }}</span>
+          <ib-autocomplete
+            listId="correct-expense-category-options"
+            [options]="selectableCategoryNames()"
+            [value]="form.controls.categoryName.value"
+            [disabled]="form.controls.categoryName.disabled"
+            [ariaLabel]="'expenses.category' | transloco"
+            (selected)="form.controls.categoryName.setValue($event)"
+          >
+            <input
+              type="text"
+              class="ib-input"
+              formControlName="categoryName"
+              autocomplete="off"
+              [placeholder]="'expenses.category' | transloco"
+              [attr.aria-invalid]="controlInvalid('categoryName') ? 'true' : null"
+              [attr.aria-describedby]="
+                controlDescriptions('categoryName', 'correct-category-error') ?? null
+              "
+            />
+          </ib-autocomplete>
+          @if (form.controls.categoryName.touched && form.controls.categoryName.invalid) {
+            <p id="correct-category-error" class="ib-field__error">
+              {{ 'common.required' | transloco }}
+            </p>
+          }
+        </label>
+
+        <label
+          class="ib-field"
+          [class.field-invalid]="form.controls.paidTo.touched && form.controls.paidTo.invalid"
+        >
+          <span class="ib-label">{{ 'expenses.paidTo' | transloco }}</span>
+          <input
+            type="text"
+            class="ib-input"
+            formControlName="paidTo"
+            [attr.aria-invalid]="controlInvalid('paidTo') ? 'true' : null"
+            [attr.aria-describedby]="controlDescriptions('paidTo', 'correct-paid-to-error')"
+          />
+          @if (form.controls.paidTo.touched && form.controls.paidTo.invalid) {
+            <p id="correct-paid-to-error" class="ib-field__error">
+              {{ 'common.required' | transloco }}
+            </p>
+          }
+        </label>
+
+        <label
+          class="ib-field"
+          [class.field-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
+        >
+          <span class="ib-label">{{ 'expenses.amount' | transloco }}</span>
+          <div class="ib-currency-field relative flex items-center">
+            <span
+              class="ib-currency-prefix absolute left-3 font-semibold text-[var(--ib-muted)] pointer-events-none"
+              aria-hidden="true"
+            >
+              {{ 'common.currencySymbol' | transloco }}
+            </span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              class="ib-input ib-num pl-7"
+              formControlName="amount"
+              [attr.aria-invalid]="controlInvalid('amount') ? 'true' : null"
+              [attr.aria-describedby]="controlDescriptions('amount', 'correct-amount-error') ?? null"
+            />
+          </div>
+          @if (form.controls.amount.touched && form.controls.amount.invalid) {
+            <p id="correct-amount-error" class="ib-field__error">{{ 'common.required' | transloco }}</p>
+          }
+        </label>
+
+        <label class="ib-field">
+          <span class="ib-label">{{ 'expenses.expenseDate' | transloco }}</span>
+          <input
+            type="date"
+            class="ib-input ib-num"
+            data-testid="expense-date"
+            [value]="expenseDateInputValue()"
+            [disabled]="form.controls.expenseDate.disabled"
+            [attr.aria-invalid]="controlInvalid('expenseDate') ? 'true' : null"
+            [attr.aria-describedby]="controlDescriptions('expenseDate') ?? null"
+            (input)="onExpenseDateInput($event)"
+            (blur)="form.controls.expenseDate.markAsTouched()"
+          />
+        </label>
+
+        <label class="ib-field ib-form-grid__wide">
+          <span class="ib-label">{{ 'expenses.description' | transloco }}</span>
+          <textarea
+            class="ib-textarea"
+            rows="3"
+            formControlName="description"
+            [attr.aria-describedby]="
+              fieldError('description') ? 'correct-expense-overlay-description-error' : null
+            "
+            [attr.aria-invalid]="fieldError('description') ? 'true' : null"
+          ></textarea>
+        </label>
+      </div>
+    </div>
+
+    <div class="ib-dialog-split__rail">
       @if (treatment() === 'SupplierSettlement') {
-        <p class="correct-overlay__provenance ib-form-grid__wide" data-testid="settlement-provenance">
+        <p class="correct-overlay__provenance" data-testid="settlement-provenance">
           {{ 'expenses.treatment.supplierProvenance' | transloco }}
         </p>
       } @else {
@@ -33,176 +177,41 @@
         </label>
       }
 
-      <label
-        class="ib-field"
-        [class.field-invalid]="
-          form.controls.categoryName.touched && form.controls.categoryName.invalid
+      <app-till-pending-actions
+        (lockedChange)="onTillLocked($event)"
+        action="expense-correction"
+        [target]="expenseId"
+      />
+      <app-till-posting-fields
+        [disabled]="tillLocked()"
+        [evidence]="true"
+        [direction]="
+          form.controls.amount.value >= originalExpense.amount ? 'MoneyPaid' : 'MoneyReceived'
         "
-      >
-        <span class="ib-label">{{ 'expenses.category' | transloco }}</span>
-        <ib-autocomplete
-          listId="correct-expense-category-options"
-          [options]="selectableCategoryNames()"
-          [value]="form.controls.categoryName.value"
-          [disabled]="form.controls.categoryName.disabled"
-          [ariaLabel]="'expenses.category' | transloco"
-          (selected)="form.controls.categoryName.setValue($event)"
-        >
-          <input
-            type="text"
-            class="ib-input"
-            formControlName="categoryName"
-            autocomplete="off"
-            [placeholder]="'expenses.category' | transloco"
-            [attr.aria-invalid]="controlInvalid('categoryName') ? 'true' : null"
-            [attr.aria-describedby]="
-              controlDescriptions('categoryName', 'correct-category-error') ?? null
-            "
-          />
-        </ib-autocomplete>
-        @if (form.controls.categoryName.touched && form.controls.categoryName.invalid) {
-          <p id="correct-category-error" class="ib-field__error">
-            {{ 'common.required' | transloco }}
-          </p>
-        }
-      </label>
-
-      <label
-        class="ib-field"
-        [class.field-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
-      >
-        <span class="ib-label">{{ 'expenses.amount' | transloco }}</span>
-        <div class="ib-currency-field relative flex items-center">
-          <span
-            class="ib-currency-prefix absolute left-3 font-semibold text-[var(--ib-muted)] pointer-events-none"
-            aria-hidden="true"
-          >
-            {{ 'common.currencySymbol' | transloco }}
-          </span>
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            class="ib-input ib-num pl-7"
-            formControlName="amount"
-            [attr.aria-invalid]="controlInvalid('amount') ? 'true' : null"
-            [attr.aria-describedby]="controlDescriptions('amount', 'correct-amount-error') ?? null"
-          />
-        </div>
-        @if (form.controls.amount.touched && form.controls.amount.invalid) {
-          <p id="correct-amount-error" class="ib-field__error">{{ 'common.required' | transloco }}</p>
-        }
-      </label>
-
-      <label class="ib-field">
-        <span class="ib-label">{{ 'expenses.expenseDate' | transloco }}</span>
-        <input
-          type="date"
-          class="ib-input ib-num"
-          data-testid="expense-date"
-          [value]="expenseDateInputValue()"
-          [disabled]="form.controls.expenseDate.disabled"
-          [attr.aria-invalid]="controlInvalid('expenseDate') ? 'true' : null"
-          [attr.aria-describedby]="controlDescriptions('expenseDate') ?? null"
-          (input)="onExpenseDateInput($event)"
-          (blur)="form.controls.expenseDate.markAsTouched()"
-        />
-      </label>
-
-      <label
-        class="ib-field ib-form-grid__wide"
-        [class.field-invalid]="form.controls.paidTo.touched && form.controls.paidTo.invalid"
-      >
-        <span class="ib-label">{{ 'expenses.paidTo' | transloco }}</span>
-        <input
-          type="text"
-          class="ib-input"
-          formControlName="paidTo"
-          [attr.aria-invalid]="controlInvalid('paidTo') ? 'true' : null"
-          [attr.aria-describedby]="controlDescriptions('paidTo', 'correct-paid-to-error')"
-        />
-        @if (form.controls.paidTo.touched && form.controls.paidTo.invalid) {
-          <p id="correct-paid-to-error" class="ib-field__error">
-            {{ 'common.required' | transloco }}
-          </p>
-        }
-      </label>
-
-      <label class="ib-field ib-form-grid__wide">
-        <span class="ib-label">{{ 'expenses.description' | transloco }}</span>
-        <textarea
-          class="ib-textarea"
-          rows="3"
-          formControlName="description"
-          [attr.aria-describedby]="
-            fieldError('description') ? 'correct-expense-overlay-description-error' : null
-          "
-          [attr.aria-invalid]="fieldError('description') ? 'true' : null"
-        ></textarea>
-      </label>
-    </div>
-
-    @if (access.blockingMessage() && !securityBlocked()) {
-      <p class="correct-overlay__hint" role="note" data-testid="restricted-correction-hint">
-        {{ 'expenses.restrictedCorrectionHint' | transloco }}
-      </p>
-    }
-
-    @if (securityBlocked()) {
-      <ib-error-banner [message]="'billing.status.suspension.enforcedSecurity' | transloco" />
-    }
-
-    @if (serverError() && !securityBlocked()) {
-      <ib-error-banner [message]="serverError() | transloco: localizedError()?.params ?? {}" />
-    }
-
-    <app-till-pending-actions
-      (lockedChange)="onTillLocked($event)"
-      action="expense-correction"
-      [target]="expenseId"
-    />
-    <app-till-posting-fields
-      [disabled]="tillLocked()"
-      [evidence]="true"
-      [direction]="
-        form.controls.amount.value >= originalExpense.amount ? 'MoneyPaid' : 'MoneyReceived'
-      "
-    />
-
-    @if (tillError()) {
-      <ib-error-banner [message]="tillError() | transloco" />
-    }
-
-    @if (serverError() && localizedError()?.correlationId; as reference) {
-      <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
-    }
-
-    @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
-      <small class="ib-field__error" [id]="'correct-expense-overlay-' + error.field + '-error'">
-        {{ error.messageKey | transloco: error.params }}
-      </small>
-    }
-
-    <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ib-border)]">
-      <button
-        type="button"
-        ibButton
-        variant="secondary"
-        [disabled]="isSubmitting()"
-        (click)="onClose()"
-      >
-        {{ 'common.cancel' | transloco }}
-      </button>
-      <button
-        type="submit"
-        ibButton
-        variant="primary"
-        [loading]="isSubmitting()"
-        [disabled]="isSubmitting() || securityBlocked()"
-      >
-        <svg lucideCheck [size]="15" aria-hidden="true" />
-        <span>{{ 'expenses.correctExpense' | transloco }}</span>
-      </button>
+      />
     </div>
   </form>
+
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      type="submit"
+      form="correct-expense-form"
+      ibButton
+      variant="primary"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting() || securityBlocked()"
+    >
+      <svg lucideCheck [size]="15" aria-hidden="true" />
+      <span>{{ 'expenses.correctExpense' | transloco }}</span>
+    </button>
+  </ng-container>
 </ib-dialog>

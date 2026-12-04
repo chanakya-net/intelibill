@@ -1,8 +1,3 @@
-import { LocaleFormattingService } from '../../../../core/i18n/locale-formatting.service';
-import { LocaleInstantPipe } from '../../../../shared/pipes/locale-instant.pipe';
-import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
-import type { TenderMethod } from '../../../tills/services/till.models';
 import { CommonModule, formatNumber } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -33,13 +28,15 @@ import {
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideAlertTriangle,
-  LucideArrowRight,
   LucideCheck,
-  LucideCircleCheck,
-  LucideDownload,
+  LucideChevronLeft,
+  LucideChevronRight,
+  LucideInbox,
+  LucideMonitor,
   LucidePrinter,
   LucideRefreshCw,
-  LucideUpload,
+  LucideSearch,
+  LucideShieldCheck,
   LucideWifiOff,
   LucideX,
 } from '@lucide/angular';
@@ -47,10 +44,15 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../../core/context/shop-scope';
+import { LocaleFormattingService } from '../../../../core/i18n/locale-formatting.service';
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
 import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import { OfflineSalesDeviceSettingsStorage } from '../../../../core/storage/offline-sales-device-settings.storage';
+import { LocaleInstantPipe } from '../../../../shared/pipes/locale-instant.pipe';
+import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
 import { BlobDownloadService } from '../../../../shared/utils/blob-download.service';
+import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
+import type { TenderMethod } from '../../../tills/services/till.models';
 import type {
   ReconciliationAction,
   ReconciliationCase,
@@ -58,8 +60,8 @@ import type {
   ReconciliationLinkCandidate,
   ReconciliationPerson,
   ReconciliationStatusFilter,
-  ResolveReconciliationCaseRequest,
   RecoverySubmissionResult,
+  ResolveReconciliationCaseRequest,
 } from '../../services/offline-reconciliation.models';
 import { OfflineReconciliationService } from '../../services/offline-reconciliation.service';
 import { OfflineSalesQueueIndexedDbService } from '../../services/offline-sales-queue-indexeddb.service';
@@ -80,16 +82,22 @@ import {
   caseStatusSeverity,
   isUncertainFailure,
   issueTypeLabelKey,
-  licenceHistoryFieldKey,
-  licenceHistoryReasonKey,
-  licenceHistorySubreasonKey,
-  paymentMethodLabelKey,
   reconciliationErrorKey,
-  recoveryStatusLabelKey,
-  recoveryStatusSeverity,
   serverErrorCode,
-  submissionSourceLabelKey,
 } from './offline-reconciliation-page.messages';
+import type {
+  CaseDetailTab,
+  ConsoleMessage,
+  LoadState,
+  PendingSubmission,
+  ReconciliationTab,
+  SupportExportRecord,
+} from './offline-reconciliation-page.types';
+import { ReconciliationBrowserTabComponent } from './reconciliation-browser-tab.component';
+import { ReconciliationCaseAuditTabComponent } from './reconciliation-case-audit-tab.component';
+import { ReconciliationCaseInvoiceTabComponent } from './reconciliation-case-invoice-tab.component';
+import { ReconciliationLicenceHistoryComponent } from './reconciliation-licence-history.component';
+import { ReconciliationRecoveryTabComponent } from './reconciliation-recovery-tab.component';
 
 const PAGE_SIZE = 20;
 const MAX_BUNDLE_BYTES = 2 * 1024 * 1024;
@@ -103,33 +111,6 @@ const CANDIDATE_KIND: Readonly<
   LinkExistingSale: 'Sale',
 };
 
-type LoadState = 'idle' | 'loading' | 'ready' | 'error';
-
-interface SupportExportFile {
-  readonly fileName: string;
-  readonly checksum: string;
-}
-
-/**
- * The last support export this browser's user confirmed saving, every file of it; the hand-off check counts its
- * invoices as safe. A download that was only started is never recorded.
- */
-interface SupportExportRecord {
-  readonly exportedAt: string;
-  readonly files: readonly SupportExportFile[];
-  readonly clientSaleIds: readonly string[];
-}
-
-interface PendingSubmission {
-  readonly signature: string;
-  readonly operationId: string;
-}
-
-interface ConsoleMessage {
-  readonly kind: 'success' | 'error';
-  readonly key: string;
-}
-
 /**
  * The offline reconciliation console. Local rows come from this browser's queue; everything about a case comes
  * from the server's last answer and is never changed here before the server confirms it.
@@ -139,9 +120,6 @@ interface ConsoleMessage {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    LocaleMoneyPipe,
-    LocaleInstantPipe,
-    TillPendingActionsComponent,
     CommonModule,
     FormsModule,
     IbButtonDirective,
@@ -149,16 +127,26 @@ interface ConsoleMessage {
     IbPageHeaderComponent,
     IbPaginationComponent,
     IbTagComponent,
+    LocaleInstantPipe,
+    LocaleMoneyPipe,
     LucideAlertTriangle,
-    LucideArrowRight,
     LucideCheck,
-    LucideCircleCheck,
-    LucideDownload,
+    LucideChevronLeft,
+    LucideChevronRight,
+    LucideInbox,
+    LucideMonitor,
     LucidePrinter,
     LucideRefreshCw,
-    LucideUpload,
+    LucideSearch,
+    LucideShieldCheck,
     LucideWifiOff,
     LucideX,
+    ReconciliationBrowserTabComponent,
+    ReconciliationCaseAuditTabComponent,
+    ReconciliationCaseInvoiceTabComponent,
+    ReconciliationLicenceHistoryComponent,
+    ReconciliationRecoveryTabComponent,
+    TillPendingActionsComponent,
     TranslocoPipe,
   ],
   templateUrl: './offline-reconciliation-page.component.html',
@@ -197,19 +185,10 @@ export class OfflineReconciliationPageComponent {
       label: this.transloco.translate(option.label),
     }));
   });
-  readonly reviewReasonKey = offlineReviewReasonKey;
   readonly actionLabelKey = actionLabelKey;
   readonly caseStatusLabelKey = caseStatusLabelKey;
   readonly caseStatusSeverity = caseStatusSeverity;
   readonly issueTypeLabelKey = issueTypeLabelKey;
-  readonly licenceHistoryFieldKey = licenceHistoryFieldKey;
-  readonly licenceHistoryReasonKey = licenceHistoryReasonKey;
-  readonly licenceHistorySubreasonKey = licenceHistorySubreasonKey;
-  readonly paymentMethodLabelKey = paymentMethodLabelKey;
-  readonly recoveryStatusLabelKey = recoveryStatusLabelKey;
-  readonly recoveryStatusSeverity = recoveryStatusSeverity;
-  readonly reconciliationErrorKey = reconciliationErrorKey;
-  readonly submissionSourceLabelKey = submissionSourceLabelKey;
 
   readonly canReachApi = this.network.canReachApi;
   readonly isOffline = computed(() => !this.canReachApi());
@@ -223,7 +202,12 @@ export class OfflineReconciliationPageComponent {
     return shopId ? (this.deviceSettings.loadSettings(shopId)?.deviceId ?? null) : null;
   });
 
-  // Device queue (this browser's IndexedDB).
+  // Tab navigation.
+  readonly activeTab = signal<ReconciliationTab>('cases');
+  readonly detailSubTab = signal<CaseDetailTab>('overview');
+  readonly caseFilterQuery = signal('');
+
+  // Device queue (this browser's local queue).
   readonly visibleCounts = this.queueSync.visibleCounts;
   readonly reviewRows = this.queueSync.reviewSales;
   readonly awaitingRows = this.queueSync.awaitingIssuerSales;
@@ -237,9 +221,14 @@ export class OfflineReconciliationPageComponent {
       .filter((record) => UNSENT_STATUSES.has(record.status) && isSubmittableBy(record, userId))
       .sort((a, b) => a.soldAt.localeCompare(b.soldAt));
   });
-  readonly hasLocalRows = computed(
-    () => this.unsentRows().length + this.reviewRows().length + this.awaitingRows().length > 0,
+  readonly localWaitingCount = computed(
+    () => this.unsentRows().length + this.reviewRows().length + this.awaitingRows().length,
   );
+  readonly hasLocalRows = computed(() => this.localWaitingCount() > 0);
+  readonly browserTabBadgeTone = computed<IbTagTone>(() => {
+    if (this.visibleCounts().failed > 0) return 'danger';
+    return this.localWaitingCount() > 0 ? 'warn' : 'success';
+  });
 
   // Server cases.
   readonly statusFilter = signal<ReconciliationStatusFilter>('open');
@@ -247,7 +236,20 @@ export class OfflineReconciliationPageComponent {
   readonly casePage = signal<ReconciliationCasePage | null>(null);
   readonly casesState = signal<LoadState>('idle');
   readonly cases = computed(() => [...(this.casePage()?.items ?? [])]);
+  readonly filteredCases = computed(() => {
+    this.activeLang();
+    const query = this.caseFilterQuery().trim().toLowerCase();
+    const items = this.cases();
+    if (!query) return items;
+    return items.filter((item) => {
+      const invoice = (item.invoiceNumber ?? '').toLowerCase();
+      const reason = this.transloco.translate(this.reasonKey(item.reasonCodes)).toLowerCase();
+      const issue = this.transloco.translate(issueTypeLabelKey(item.issueType)).toLowerCase();
+      return invoice.includes(query) || reason.includes(query) || issue.includes(query);
+    });
+  });
   readonly totalCases = computed(() => this.casePage()?.totalCount ?? 0);
+  readonly unresolvedCaseCount = computed(() => this.casePage()?.unresolvedCount ?? null);
   readonly skeletonRows = [1, 2, 3, 4];
   private casesRequest = 0;
 
@@ -256,6 +258,24 @@ export class OfflineReconciliationPageComponent {
   readonly selectedCase = signal<ReconciliationCase | null>(null);
   readonly detailState = signal<LoadState>('idle');
   private detailRequest = 0;
+  readonly selectedCaseIndex = computed(() => {
+    const selectedId = this.selectedCaseId();
+    if (!selectedId) return -1;
+    return this.filteredCases().findIndex((item) => item.caseId === selectedId);
+  });
+  readonly previousCaseId = computed(() => {
+    const idx = this.selectedCaseIndex();
+    return idx > 0 ? this.filteredCases()[idx - 1].caseId : null;
+  });
+  readonly nextCaseId = computed(() => {
+    const idx = this.selectedCaseIndex();
+    const list = this.filteredCases();
+    return idx >= 0 && idx < list.length - 1 ? list[idx + 1].caseId : null;
+  });
+  readonly invoiceLineCount = computed(
+    () => this.selectedCase()?.submission?.invoice.lines.length ?? 0,
+  );
+  readonly auditEventCount = computed(() => this.selectedCase()?.events.length ?? 0);
 
   // Resolve form.
   readonly resolveLocked = signal(false);
@@ -356,6 +376,28 @@ export class OfflineReconciliationPageComponent {
     this.registerScreenShortcuts();
   }
 
+  selectTab(tab: ReconciliationTab): void {
+    this.activeTab.set(tab);
+  }
+
+  selectDetailTab(tab: CaseDetailTab): void {
+    this.detailSubTab.set(tab);
+  }
+
+  onCaseFilterChange(value: string): void {
+    this.caseFilterQuery.set(value);
+  }
+
+  openPreviousCase(): void {
+    const id = this.previousCaseId();
+    if (id) this.openCase(id);
+  }
+
+  openNextCase(): void {
+    const id = this.nextCaseId();
+    if (id) this.openCase(id);
+  }
+
   tagTone(severity: 'success' | 'info' | 'warn' | 'danger' | 'secondary'): IbTagTone {
     return severity === 'secondary' ? 'neutral' : severity;
   }
@@ -383,10 +425,16 @@ export class OfflineReconciliationPageComponent {
           label: this.transloco.translate('sales.offlineReconciliation.cases.title'),
           group,
           run: () => {
-            const firstBtn = this.element.nativeElement.querySelector<HTMLButtonElement>(
-              '.case-open-btn, .case-status-filter button',
+            this.activeTab.set('cases');
+            afterNextRender(
+              () => {
+                const firstBtn = this.element.nativeElement.querySelector<HTMLElement>(
+                  '.case-search-input, .case-open-btn, .case-status-filter button',
+                );
+                firstBtn?.focus();
+              },
+              { injector: this.injector },
             );
-            firstBtn?.focus();
           },
         },
       ],
@@ -395,10 +443,6 @@ export class OfflineReconciliationPageComponent {
   }
 
   // ---- Device queue -------------------------------------------------------------------------------------------
-
-  offlinePrintHref(clientSaleId: string): string {
-    return `/sales/${encodeURIComponent(clientSaleId)}/print?offline=1`;
-  }
 
   salePrintHref(saleId: string): string {
     return `/sales/${encodeURIComponent(saleId)}/print`;
@@ -487,8 +531,10 @@ export class OfflineReconciliationPageComponent {
   // ---- Case detail ----------------------------------------------------------------------------------------------
 
   openCase(caseId: string): void {
+    this.activeTab.set('cases');
     if (this.selectedCaseId() !== caseId) {
       this.selectedCase.set(null);
+      this.detailSubTab.set('overview');
       this.resetResolveForm();
       this.resolveMessage.set(null);
     }
@@ -501,6 +547,7 @@ export class OfflineReconciliationPageComponent {
     this.selectedCaseId.set(null);
     this.selectedCase.set(null);
     this.detailState.set('idle');
+    this.detailSubTab.set('overview');
     this.resetResolveForm();
     this.resolveMessage.set(null);
   }
@@ -535,7 +582,6 @@ export class OfflineReconciliationPageComponent {
           this.detailState.set('ready');
           const action = this.resolveAction();
           if (action && !detail.availableActions.includes(action)) this.resolveAction.set(null);
-          // A reload may withdraw a candidate (linked elsewhere, voided): never submit one the server no longer offers.
           if (
             !this.linkOptions().some((option) => option.value === this.resolveLinkedOperationId())
           ) {
@@ -614,46 +660,14 @@ export class OfflineReconciliationPageComponent {
 
     let tillReconciliationEvidence: ResolveReconciliationCaseRequest['tillReconciliationEvidence'];
     if (action === 'ReconcileTillSale') {
-      const invoice = current.submission?.invoice;
-      const hasFrozen = !!(
-        invoice &&
-        (invoice.till != null ||
-          invoice.tenderLines != null ||
-          invoice.tillBusinessDate != null ||
-          invoice.tillCashierId != null)
-      );
-      if (
-        !invoice ||
-        !this.evidenceStatus ||
-        !this.evidenceReason.trim() ||
-        (this.evidenceStatus === 'Unknown' && hasFrozen) ||
-        (this.evidenceStatus === 'Recorded' &&
-          invoice.paidAmount > 0 &&
-          invoice.tenderLines == null &&
-          !this.evidenceMethod)
-      ) {
+      const built = this.buildTillEvidence(current);
+      if (!built) {
         this.resolveMessage.set({ kind: 'error', key: 'tills.evidenceRequired' });
         return;
       }
-      tillReconciliationEvidence = {
-        evidenceStatus: this.evidenceStatus,
-        reason: this.evidenceReason.trim(),
-        tenderLines:
-          this.evidenceStatus === 'Unknown'
-            ? []
-            : structuredClone(
-                invoice.tenderLines ??
-                  (invoice.paidAmount > 0
-                    ? [
-                        {
-                          method: this.evidenceMethod as TenderMethod,
-                          appliedAmount: invoice.paidAmount,
-                        },
-                      ]
-                    : []),
-              ),
-      };
+      tillReconciliationEvidence = built;
     }
+
     const request: ResolveReconciliationCaseRequest = {
       operationId: this.resolveIntent.operationId,
       tillOwner: { userId: this.userId()!, shopId: this.shopId()! },
@@ -674,7 +688,6 @@ export class OfflineReconciliationPageComponent {
         next: (updated) => {
           this.resolving.set(false);
           this.loadCases();
-          // The reply belongs to the case it was sent for; another case may be open by now.
           if (this.selectedCaseId() !== submittedCaseId) return;
           this.resolveIntent = null;
           this.selectedCase.set(updated);
@@ -684,35 +697,75 @@ export class OfflineReconciliationPageComponent {
             key: 'sales.offlineReconciliation.resolve.success',
           });
         },
-        error: (error: unknown) => {
-          this.resolving.set(false);
-          const stillOpen = this.selectedCaseId() === submittedCaseId;
-          if (isUncertainFailure(error)) {
-            // The server may have committed it: the same submission keeps its operation id so a retry replays.
-            if (!stillOpen) return;
-            this.resolveMessage.set({ kind: 'error', key: this.uncertainFailureKey(error) });
-            return;
-          }
-
-          if (stillOpen) this.resolveIntent = null;
-          const status = (error as { status?: number }).status;
-          const code = serverErrorCode(error);
-          if (status === 409) {
-            this.loadCases();
-            if (!stillOpen) return;
-            const key = reconciliationErrorKey(code);
-            this.resolveMessage.set({
-              kind: 'error',
-              key: key === GENERIC_ERROR_KEY ? CASE_CHANGED_KEY : key,
-            });
-            this.loadSelectedCase();
-            return;
-          }
-
-          if (stillOpen)
-            this.resolveMessage.set({ kind: 'error', key: reconciliationErrorKey(code) });
-        },
+        error: (error: unknown) => this.handleResolveError(error, submittedCaseId),
       });
+  }
+
+  private buildTillEvidence(
+    current: ReconciliationCase,
+  ): ResolveReconciliationCaseRequest['tillReconciliationEvidence'] | null {
+    const invoice = current.submission?.invoice;
+    const hasFrozen = !!(
+      invoice &&
+      (invoice.till != null ||
+        invoice.tenderLines != null ||
+        invoice.tillBusinessDate != null ||
+        invoice.tillCashierId != null)
+    );
+    if (
+      !invoice ||
+      !this.evidenceStatus ||
+      !this.evidenceReason.trim() ||
+      (this.evidenceStatus === 'Unknown' && hasFrozen) ||
+      (this.evidenceStatus === 'Recorded' &&
+        invoice.paidAmount > 0 &&
+        invoice.tenderLines == null &&
+        !this.evidenceMethod)
+    ) {
+      return null;
+    }
+    return {
+      evidenceStatus: this.evidenceStatus,
+      reason: this.evidenceReason.trim(),
+      tenderLines:
+        this.evidenceStatus === 'Unknown'
+          ? []
+          : structuredClone(
+              invoice.tenderLines ??
+                (invoice.paidAmount > 0
+                  ? [{ method: this.evidenceMethod as TenderMethod, appliedAmount: invoice.paidAmount }]
+                  : []),
+            ),
+    };
+  }
+
+  private handleResolveError(error: unknown, submittedCaseId: string): void {
+    this.resolving.set(false);
+    const stillOpen = this.selectedCaseId() === submittedCaseId;
+    if (isUncertainFailure(error)) {
+      if (!stillOpen) return;
+      this.resolveMessage.set({ kind: 'error', key: this.uncertainFailureKey(error) });
+      return;
+    }
+
+    if (stillOpen) this.resolveIntent = null;
+    const status = (error as { status?: number }).status;
+    const code = serverErrorCode(error);
+    if (status === 409) {
+      this.loadCases();
+      if (!stillOpen) return;
+      const key = reconciliationErrorKey(code);
+      this.resolveMessage.set({
+        kind: 'error',
+        key: key === GENERIC_ERROR_KEY ? CASE_CHANGED_KEY : key,
+      });
+      this.loadSelectedCase();
+      return;
+    }
+
+    if (stillOpen) {
+      this.resolveMessage.set({ kind: 'error', key: reconciliationErrorKey(code) });
+    }
   }
 
   private resetResolveForm(): void {
@@ -725,11 +778,6 @@ export class OfflineReconciliationPageComponent {
 
   // ---- Support bundle -------------------------------------------------------------------------------------------
 
-  /**
-   * Downloads every part of the support export (each at most 100 invoices and under the server's size limit, each
-   * with its own checksum). Starting a download does not prove the files were kept, so the export counts for the
-   * hand-off only after the user confirms saving every file (`confirmExportSaved`).
-   */
   async exportBundle(): Promise<void> {
     const scope = this.context.scope();
     const deviceId = this.deviceId();
@@ -785,7 +833,6 @@ export class OfflineReconciliationPageComponent {
     this.writeLastExport(exported);
     this.lastExport.set(exported);
     this.pendingExport.set(null);
-    // Brings the live queue level with what the export captured, so the hand-off compares like with like.
     await this.queueSync.refreshActiveStatusCounts().catch(() => undefined);
   }
 
@@ -811,7 +858,6 @@ export class OfflineReconciliationPageComponent {
       this.importFile.set(null);
       this.importErrorKey.set('sales.offlineReconciliation.bundle.readError');
     } finally {
-      // Lets the same file be chosen again, for example to retry after a lost connection.
       if (input) input.value = '';
     }
   }
@@ -883,7 +929,6 @@ export class OfflineReconciliationPageComponent {
         return null;
       }
 
-      // Exports recorded before multi-file exports named their single file directly.
       const files =
         typeof parsed.fileName === 'string' && typeof parsed.checksum === 'string'
           ? [{ fileName: parsed.fileName, checksum: parsed.checksum }]

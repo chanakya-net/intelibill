@@ -192,4 +192,47 @@ describe('PurchaseOrderLineFormComponent', () => {
     expect(component.form.controls.description.value).toBe('New Item');
   });
 
+  it('supports ArrowDown, ArrowUp, Home, End, Escape, and Enter in the item combobox', () => {
+    catalog.filterByName.mockReturnValue([
+      { itemId: 'item-1', name: 'Alpha', barcode: 'A1' },
+      { itemId: 'item-2', name: 'Beta', barcode: 'B1' },
+      { itemId: 'item-3', name: 'Gamma', barcode: 'G1' },
+    ]);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#po-line-item-input') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    press('ArrowDown');
+    expect(component.activeSuggestionIndex()).toBe(0);
+    expect(input.getAttribute('aria-activedescendant')).toBe('po-line-item-option-0');
+
+    press('End');
+    expect(component.activeSuggestionIndex()).toBe(2);
+
+    press('ArrowUp');
+    expect(component.activeSuggestionIndex()).toBe(1);
+
+    press('Home');
+    expect(component.activeSuggestionIndex()).toBe(0);
+
+    const esc = press('Escape');
+    expect(esc.defaultPrevented).toBe(true);
+    expect(component.itemSuggestionsOpen()).toBe(false);
+
+    press('ArrowUp');
+    expect(component.itemSuggestionsOpen()).toBe(true);
+    expect(component.activeSuggestionIndex()).toBe(2);
+
+    press('Enter');
+    expect(component.form.controls.description.value).toBe('Gamma');
+    expect(component.itemSuggestionsOpen()).toBe(false);
+  });
 });

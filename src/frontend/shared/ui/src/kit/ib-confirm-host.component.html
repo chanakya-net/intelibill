@@ -20,17 +20,19 @@
         </div>
 
         <footer class="ib-modal__footer">
-          <button type="button" ibButton variant="secondary" (click)="confirmService.respond(false)">
-            {{ req.cancelLabel }}
-          </button>
-          <button
-            type="button"
-            ibButton
-            [variant]="req.tone === 'danger' ? 'danger' : 'primary'"
-            (click)="confirmService.respond(true)"
-          >
-            {{ req.confirmLabel }}
-          </button>
+          <div class="ib-modal__footer-end">
+            <button type="button" ibButton variant="secondary" (click)="confirmService.respond(false)">
+              {{ req.cancelLabel }}
+            </button>
+            <button
+              type="button"
+              ibButton
+              [variant]="req.tone === 'danger' ? 'danger' : 'primary'"
+              (click)="confirmService.respond(true)"
+            >
+              {{ req.confirmLabel }}
+            </button>
+          </div>
         </footer>
       </div>
     }

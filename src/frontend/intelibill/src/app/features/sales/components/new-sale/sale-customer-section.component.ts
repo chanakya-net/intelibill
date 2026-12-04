@@ -16,6 +16,10 @@ import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { customerOptionLabel } from '../../../../shared/models/party-directory.models';
+import {
+  nextComboboxIndex,
+  scrollComboboxOptionIntoView,
+} from '../../../../shared/utils/combobox-navigation.util';
 
 export interface CustomerDto {
   readonly customerId: string;
@@ -98,36 +102,29 @@ export class SaleCustomerSectionComponent implements OnInit {
   }
 
   onCustomerKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown') {
-      if (this.customerNameSuggestions.length === 0) {
-        return;
-      }
+    const next = nextComboboxIndex(
+      event.key,
+      this.activeIndex(),
+      this.customerNameSuggestions.length,
+      this.isPanelVisible,
+    );
+    if (next !== null) {
       event.preventDefault();
       if (!this.popupOpen()) {
         this.popupOpen.set(true);
-        this.activeIndex.set(0);
-      } else {
-        this.activeIndex.set((this.activeIndex() + 1) % this.customerNameSuggestions.length);
       }
-      return;
-    }
-
-    if (event.key === 'ArrowUp') {
-      if (!this.isPanelVisible) {
-        return;
-      }
-      event.preventDefault();
-      const next =
-        this.activeIndex() <= 0
-          ? this.customerNameSuggestions.length - 1
-          : this.activeIndex() - 1;
       this.activeIndex.set(next);
+      scrollComboboxOptionIntoView(
+        this.optionId(next),
+        (event.currentTarget as Element | null)?.ownerDocument,
+      );
       return;
     }
 
     if (event.key === 'Escape') {
       if (this.popupOpen()) {
         event.preventDefault();
+        event.stopPropagation();
         this.closePopup();
       }
       return;
@@ -137,6 +134,7 @@ export class SaleCustomerSectionComponent implements OnInit {
       const index = this.activeIndex();
       if (index >= 0 && index < this.customerNameSuggestions.length) {
         event.preventDefault();
+        event.stopPropagation();
         this.onCustomerSelect(this.customerNameSuggestions[index]);
       }
     }

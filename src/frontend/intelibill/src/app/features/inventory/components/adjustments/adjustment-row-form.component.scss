@@ -2,11 +2,6 @@
   display: block;
 }
 
-.adjustment-form {
-  display: grid;
-  gap: 1rem;
-}
-
 .batch-autocomplete {
   position: relative;
 }
@@ -66,8 +61,14 @@
   cursor: pointer;
 
   &:hover,
-  &:focus-visible {
-    background: var(--ib-surface-2);
+  &:focus-visible,
+  &--active {
+    background: var(--ib-primary-soft);
+    color: var(--ib-primary-ink);
+  }
+
+  &--active {
+    box-shadow: inset 2px 0 0 var(--ib-primary);
   }
 
   strong {

@@ -1,19 +1,39 @@
 <ib-dialog
   [open]="true"
   size="lg"
+  [flushBody]="true"
   panelClass="add-customer-dialog"
   [eyebrow]="'customers.title' | transloco"
   [title]="'customers.addCustomer' | transloco"
   [subtitle]="'customers.addCustomerDescription' | transloco"
   [closeLabel]="'common.close' | transloco"
   [busy]="isSubmitting()"
-  [showFooter]="false"
   (closed)="onClose()"
 >
-  <form id="add-customer-form" class="customer-overlay__form" [formGroup]="form" (ngSubmit)="onSubmit()">
-    <app-definition-access-notice class="contents" />
+  <form
+    id="add-customer-form"
+    class="customer-overlay__form ib-dialog-split ib-dialog-split--even"
+    [formGroup]="form"
+    (ngSubmit)="onSubmit()"
+  >
+    <div class="ib-dialog-split__banner">
+      <app-definition-access-notice />
+      @if (serverError()) {
+        <ib-error-banner [message]="serverError() | transloco: localizedError()?.params ?? {}" />
+      }
+      @if (serverError() && localizedError()?.correlationId; as reference) {
+        <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
+          {{ 'apiErrors.supportReference' | transloco: { reference } }}
+        </p>
+      }
+      @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
+        <small class="ib-field__error" [id]="'add-customer-overlay-' + error.field + '-error'">
+          {{ error.messageKey | transloco: error.params }}
+        </small>
+      }
+    </div>
 
-    <div class="ib-form-section">
+    <div class="ib-dialog-split__main">
       <div class="ib-form-grid">
         <label class="ib-field">
           <span class="ib-label">{{ 'customers.name' | transloco }}</span>
@@ -103,9 +123,9 @@
       </div>
     </div>
 
-    <div class="ib-form-section">
+    <div class="ib-dialog-split__rail">
       <div class="ib-form-grid">
-        <label class="ib-field">
+        <label class="ib-field ib-form-grid__wide">
           <span class="ib-label">{{ 'customers.creditLimit' | transloco }}</span>
           <div class="relative flex items-center">
             <span class="absolute left-3 font-semibold text-[var(--ib-muted)] pointer-events-none" aria-hidden="true">
@@ -126,7 +146,7 @@
           </div>
         </label>
 
-        <div class="ib-field">
+        <div class="ib-field ib-form-grid__wide">
           <label for="add-customer-credit-policy" class="ib-label">
             {{ 'customers.creditPolicy.label' | transloco }}
           </label>
@@ -174,50 +194,43 @@
           />
           <small class="ib-field__hint">{{ 'customers.creditPolicy.termsHint' | transloco }}</small>
         </label>
+      </div>
 
-        <label class="ib-field ib-checkbox-field ib-form-grid__wide" for="add-customer-active">
-          <input id="add-customer-active" type="checkbox" class="w-4 h-4 mt-0.5 shrink-0 accent-[var(--ib-primary)]" formControlName="isActive" />
+      <div class="ib-dialog-split__rail-footer">
+        <label class="ib-switch-field" for="add-customer-active">
           <span>{{ 'customers.isActive' | transloco }}</span>
+          <input
+            id="add-customer-active"
+            type="checkbox"
+            role="switch"
+            class="ib-switch"
+            formControlName="isActive"
+          />
         </label>
       </div>
     </div>
-
-    @if (serverError()) {
-      <ib-error-banner [message]="serverError() | transloco: localizedError()?.params ?? {}" />
-    }
-
-    @if (serverError() && localizedError()?.correlationId; as reference) {
-      <p class="m-0 font-mono text-xs text-[var(--ib-muted)]">
-        {{ 'apiErrors.supportReference' | transloco: { reference } }}
-      </p>
-    }
-
-    @for (error of localizedError()?.fieldErrors ?? []; track error.field) {
-      <small class="ib-field__error" [id]="'add-customer-overlay-' + error.field + '-error'">
-        {{ error.messageKey | transloco: error.params }}
-      </small>
-    }
-
-    <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ib-border)]">
-      <button
-        type="button"
-        ibButton
-        variant="secondary"
-        [disabled]="isSubmitting()"
-        (click)="onClose()"
-      >
-        {{ 'common.cancel' | transloco }}
-      </button>
-      <button
-        type="submit"
-        ibButton
-        variant="primary"
-        [loading]="isSubmitting()"
-        [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
-      >
-        <svg lucideCheck [size]="15" aria-hidden="true" />
-        <span>{{ 'customers.addCustomer' | transloco }}</span>
-      </button>
-    </div>
   </form>
+
+  <ng-container ibDialogFooter>
+    <button
+      type="button"
+      ibButton
+      variant="secondary"
+      [disabled]="isSubmitting()"
+      (click)="onClose()"
+    >
+      {{ 'common.cancel' | transloco }}
+    </button>
+    <button
+      type="submit"
+      form="add-customer-form"
+      ibButton
+      variant="primary"
+      [loading]="isSubmitting()"
+      [disabled]="isSubmitting() || !!definitionAccess.blockingMessage()"
+    >
+      <svg lucideCheck [size]="15" aria-hidden="true" />
+      <span>{{ 'customers.addCustomer' | transloco }}</span>
+    </button>
+  </ng-container>
 </ib-dialog>

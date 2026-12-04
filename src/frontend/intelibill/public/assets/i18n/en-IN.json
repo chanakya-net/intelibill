@@ -2228,7 +2228,7 @@
     "offlineReconciliation": {
       "eyebrow": "Offline sales",
       "title": "Reconciliation console",
-      "subtitle": "Find, print and settle invoices billed offline that have not posted cleanly.",
+      "subtitle": "Review offline invoices that need attention, check unsent bills on this browser, or back up before switching devices.",
       "staleNotice": "The server cannot be reached. Case details are from its last answer and may be out of date; refreshing, resolving and importing are paused until it is back.",
       "unknownUser": "Unknown user",
       "notRecorded": "Not recorded",
@@ -2238,7 +2238,7 @@
       "refresh": "Refresh",
       "queue": {
         "title": "Invoices on this browser",
-        "hint": "These invoices are kept only in this browser until the server receives them.",
+        "hint": "Saved only on this browser until they reach the server.",
         "empty": "Every invoice billed on this browser has reached the server.",
         "loadError": "Invoices saved in this browser could not be read.",
         "unsentTitle": "Waiting to sync",
@@ -2272,7 +2272,11 @@
         "noInvoiceNumber": "No invoice number",
         "empty": "No cases match this filter.",
         "loadError": "Review cases could not be loaded.",
-        "notLoaded": "Cases load when the server can be reached."
+        "notLoaded": "Cases load when the server can be reached.",
+        "searchPlaceholder": "Filter this page by invoice or reason",
+        "searchLabel": "Filter cases on this page",
+        "selectPromptTitle": "Select a case to inspect",
+        "selectPromptHint": "Choose any invoice on the left to view its details and take action."
       },
       "status": {
         "open": "Open",
@@ -2335,7 +2339,7 @@
         "leaseWindowValue": "{{from}} to {{to}}",
         "noLease": "No reservation recorded",
         "invoiceTitle": "Invoice as billed",
-        "invoiceHint": "A read-only copy of the invoice exactly as the device froze it.",
+        "invoiceHint": "Exact copy of the invoice as billed offline. It cannot be edited.",
         "soldAt": "Billed at",
         "customer": "Customer",
         "walkIn": "Walk-in customer",
@@ -2361,7 +2365,7 @@
         "linkedOperation": "Linked operation {{id}}",
         "licenceHistory": {
           "title": "Licence history evidence",
-          "hint": "Original invoice contents and recorded conflict observations stay read-only. Only evidence-backed actions are offered.",
+          "hint": "Saved invoice details cannot be changed. Only verified actions are shown below.",
           "currentAssessment": "Current assessment",
           "permittedOutcome": "Permitted outcome",
           "outcomeLinkReady": "Matching posted sale found; linking is available",
@@ -2446,7 +2450,16 @@
             "payloadJson": "Stored invoice payload",
             "unknown": "Other evidence field"
           }
-        }
+        },
+        "tabsAriaLabel": "Case detail sections",
+        "tabOverview": "Overview & resolve",
+        "tabInvoice": "Invoice",
+        "tabInvoiceCount": "Invoice ({{count}})",
+        "tabAudit": "Audit & people",
+        "tabAuditCount": "Audit & people ({{count}})",
+        "noInvoiceSnapshot": "No offline invoice copy was saved with this case.",
+        "previousCase": "Previous case",
+        "nextCase": "Next case"
       },
       "actions": {
         "retryHistoricalLease": "Post under the original invoice number",
@@ -2484,7 +2497,7 @@
       },
       "bundle": {
         "title": "Support bundle",
-        "hint": "A support bundle is a file of every invoice this browser has not yet delivered. It holds no passwords or sign-in details.",
+        "hint": "Save a backup file of every unsent invoice on this browser. It contains no passwords or login details.",
         "export": "Export support bundle",
         "exportEmpty": "Nothing to export: every invoice has reached the server.",
         "exportError": "The support bundle could not be created.",
@@ -2493,10 +2506,10 @@
         "confirmSavedOne": "I saved the file",
         "confirmSavedAll": "I saved all {{count}} files",
         "discardExport": "Discard this export",
-        "lastExport": "Last export {{date}}: {{count}} invoices, checksum {{checksum}}",
+        "lastExport": "Last export {{date}}: {{count}} invoices, code {{checksum}}",
         "lastExportParts": "Last export {{date}}: {{count}} invoices in {{parts}} files",
         "importTitle": "Import a support bundle",
-        "importHint": "Import a bundle from a retired or signed-out browser. Every invoice opens a review case; nothing posts until it is approved.",
+        "importHint": "Upload a backup file from another browser. Each invoice opens a review case and posts only after approval.",
         "chooseFile": "Bundle file",
         "selectedFile": "Selected: {{name}}",
         "submit": "Submit bundle",
@@ -2507,11 +2520,12 @@
           "escalated": "Escalated",
           "alreadyPosted": "Already posted",
           "rejected": "Rejected"
-        }
+        },
+        "exportTitle": "Export backup file"
       },
       "handoff": {
         "title": "Retiring this browser",
-        "scope": "This check covers only the shop you are working in now. If other shops billed on this browser, switch to each of them and check here before clearing it.",
+        "scope": "Checks only the shop open right now. Switch to any other shop that billed on this browser and check there before clearing it.",
         "safe": "Safe to clear or retire: every invoice for this shop on this browser has reached the server.",
         "safeCovered": "Safe to clear or retire: your last confirmed support export carries all {{count}} unsynced invoices for this shop on this browser. Keep those files until they are recovered.",
         "notSafe": "{{count}} invoices for this shop on this browser have not reached the server. Export a support bundle before clearing or retiring this browser.",
@@ -2533,7 +2547,7 @@
         "payloadMismatch": "A different request was already sent under this ID. Reload the case and try again.",
         "bundleInvalid": "This file is not a support bundle that can be read.",
         "bundleFormatUnsupported": "This support bundle's format or version is not supported.",
-        "bundleChecksumMismatch": "The bundle's invoices do not match its checksum. The file may have been edited or damaged.",
+        "bundleChecksumMismatch": "This backup file failed its safety check. It may have been edited or damaged.",
         "bundleShopMismatch": "This bundle belongs to another shop.",
         "bundleEmpty": "This bundle contains no invoices.",
         "bundleTooLarge": "This bundle is too large. A bundle can hold at most 100 invoices and 2 MB.",
@@ -2541,6 +2555,18 @@
         "issuerMismatch": "The recorded issuer has never been a member of this shop.",
         "notAuthorized": "Only an active owner or manager can import a support bundle.",
         "licenceSecuritySuspended": "This shop is under a security suspension and cannot process recovery actions."
+      },
+      "unsyncedAlert": "{{count}} invoices on this browser have not reached the server yet.",
+      "viewBrowserQueue": "View queue",
+      "tabs": {
+        "ariaLabel": "Reconciliation sections",
+        "cases": "Review cases",
+        "browser": "This browser",
+        "recovery": "Backup & device",
+        "cleanBadge": "All synced",
+        "activeBadge": "{{count}} waiting",
+        "safeBadge": "Safe",
+        "actionNeededBadge": "Backup needed"
       }
     },
     "cancellation": {

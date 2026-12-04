@@ -99,27 +99,22 @@
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.editPricesAndDetails' | transloco"
   [closeLabel]="'common.close' | transloco"
-  size="md"
+  size="lg"
+  [flushBody]="true"
   [dismissible]="!isSaving()"
   (closed)="isEditDialogOpen.set(false)"
 >
   <form
     id="editor-dialog-form"
     [formGroup]="editForm"
-    class="editor-dialog-form"
+    class="ib-dialog-split ib-dialog-split--even"
     (ngSubmit)="onSaveEdit()"
   >
-    <p class="dialog-hint" data-testid="edit-prices-hint">
-      {{ 'inventory.editPricesHint' | transloco }}
-    </p>
+    <div class="ib-dialog-split__main">
+      <p class="dialog-hint" data-testid="edit-prices-hint">
+        {{ 'inventory.editPricesHint' | transloco }}
+      </p>
 
-    <div class="dialog-summary">
-      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
-      <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
-    </div>
-
-    <section class="ib-form-section">
       <div class="ib-form-grid">
         <div class="ib-field">
           <label for="editMrp">{{ 'inventory.mrp' | transloco }}</label>
@@ -177,9 +172,26 @@
           </select>
         </div>
       </div>
-    </section>
 
-    <section class="ib-form-section">
+      <div class="ib-field">
+        <label for="editReason">{{ 'inventory.priceEditReason' | transloco }}</label>
+        <input
+          id="editReason"
+          type="text"
+          class="ib-input"
+          formControlName="reason"
+          [placeholder]="'inventory.priceEditReasonPlaceholder' | transloco"
+        />
+      </div>
+    </div>
+
+    <div class="ib-dialog-split__rail">
+      <div class="dialog-summary">
+        <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+        <strong>{{ selectedBatch()?.batchNumber }}</strong>
+        <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      </div>
+
       <div class="ib-field">
         <label for="editBatchNumber">{{ 'inventory.batchNumber' | transloco }}</label>
         <input id="editBatchNumber" type="text" class="ib-input" formControlName="batchNumber" />
@@ -208,18 +220,7 @@
           />
         </div>
       </div>
-
-      <div class="ib-field">
-        <label for="editReason">{{ 'inventory.priceEditReason' | transloco }}</label>
-        <input
-          id="editReason"
-          type="text"
-          class="ib-input"
-          formControlName="reason"
-          [placeholder]="'inventory.priceEditReasonPlaceholder' | transloco"
-        />
-      </div>
-    </section>
+    </div>
   </form>
 
   <div ibDialogFooter class="dialog-actions">
@@ -251,23 +252,18 @@
   [eyebrow]="'inventory.title' | transloco"
   [title]="'inventory.adjustBatch' | transloco"
   [closeLabel]="'common.close' | transloco"
-  size="md"
+  size="lg"
+  [flushBody]="true"
   [dismissible]="!isAdjustmentSaving()"
   (closed)="isAdjustmentDialogOpen.set(false)"
 >
   <form
     id="batch-adjustment-form"
     [formGroup]="adjustmentForm"
-    class="editor-dialog-form"
+    class="ib-dialog-split"
     (ngSubmit)="onSaveAdjustment()"
   >
-    <div class="dialog-summary">
-      <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
-      <strong>{{ selectedBatch()?.batchNumber }}</strong>
-      <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
-    </div>
-
-    <section class="ib-form-section">
+    <div class="ib-dialog-split__main">
       <div class="ib-form-grid">
         <div class="ib-field">
           <label for="batch-adj-direction">{{ 'inventory.adjustmentDirectionLabel' | transloco }}</label>
@@ -278,17 +274,6 @@
           </select>
         </div>
 
-        <div class="ib-field">
-          <label for="batch-adj-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
-          <select id="batch-adj-reason" class="ib-select" formControlName="reason">
-            @for (option of adjustmentReasonOptions(); track option.value) {
-              <option [value]="option.value">{{ option.label }}</option>
-            }
-          </select>
-        </div>
-      </div>
-
-      <div class="ib-form-grid">
         <div class="ib-field">
           <label for="batch-adj-quantity">{{ 'inventory.quantity' | transloco }}</label>
           <input
@@ -305,17 +290,45 @@
             </small>
           }
         </div>
+      </div>
 
-        <div class="ib-field">
-          <label for="batch-adj-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
-          <input
-            id="batch-adj-performed-at"
-            type="datetime-local"
-            class="ib-input"
-            [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
-            (input)="onAdjustmentPerformedAtInput($any($event.target).value)"
-          />
-        </div>
+      <div class="ib-field">
+        <label for="batch-adj-notes">{{ 'inventory.notes' | transloco }}</label>
+        <textarea
+          id="batch-adj-notes"
+          class="ib-textarea"
+          formControlName="notes"
+          rows="3"
+          [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="ib-dialog-split__rail">
+      <div class="dialog-summary">
+        <span class="dialog-summary__label">{{ 'inventory.batchNumber' | transloco }}</span>
+        <strong>{{ selectedBatch()?.batchNumber }}</strong>
+        <span class="dialog-summary__name">{{ selectedBatch()?.itemName }}</span>
+      </div>
+
+      <div class="ib-field">
+        <label for="batch-adj-reason">{{ 'inventory.adjustmentReasonLabel' | transloco }}</label>
+        <select id="batch-adj-reason" class="ib-select" formControlName="reason">
+          @for (option of adjustmentReasonOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="ib-field">
+        <label for="batch-adj-performed-at">{{ 'inventory.performedAt' | transloco }}</label>
+        <input
+          id="batch-adj-performed-at"
+          type="datetime-local"
+          class="ib-input"
+          [value]="formatDateTimeInput(adjustmentForm.controls.performedAt.value)"
+          (input)="onAdjustmentPerformedAtInput($any($event.target).value)"
+        />
       </div>
 
       @if (adjustmentPreview(); as preview) {
@@ -345,18 +358,7 @@
           </div>
         </div>
       }
-
-      <div class="ib-field">
-        <label for="batch-adj-notes">{{ 'inventory.notes' | transloco }}</label>
-        <textarea
-          id="batch-adj-notes"
-          class="ib-textarea"
-          formControlName="notes"
-          rows="3"
-          [placeholder]="'inventory.adjustmentNotesPlaceholder' | transloco"
-        ></textarea>
-      </div>
-    </section>
+    </div>
   </form>
 
   <div ibDialogFooter class="dialog-actions">

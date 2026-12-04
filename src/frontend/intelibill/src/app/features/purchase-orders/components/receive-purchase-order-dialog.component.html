@@ -1,98 +1,105 @@
 <ib-dialog
   [open]="visible"
+  [eyebrow]="'purchaseOrders.title' | transloco"
   [title]="'purchaseOrders.receiveDialog.title' | transloco"
   [closeLabel]="'common.close' | transloco"
-  size="lg"
+  size="xl"
+  [flushBody]="true"
   panelClass="receive-purchase-order-dialog"
   [dismissible]="true"
   [busy]="!canClose()"
-  [showFooter]="false"
   (closed)="hide()"
 >
-  @if (visible) {
-    <app-definition-access-notice />
-  }
+  <div class="ib-dialog-split__banner">
+    @if (visible) {
+      <app-definition-access-notice />
+    }
 
-  @if (status() === 'unknown') {
-    <div class="receive-notice receive-notice--warn" role="status">
-      <p>{{ 'purchaseOrders.receiving.unknown' | transloco }}</p>
-      <div class="receive-notice__actions">
-        <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="checkReceipt()">
-          {{ 'purchaseOrders.receiving.check' | transloco }}
-        </button>
-        <button ibButton variant="primary" size="sm" type="button" [disabled]="busy()" (click)="retryReceipt()">
-          {{ 'purchaseOrders.receiving.retry' | transloco }}
-        </button>
-      </div>
-    </div>
-  }
-
-  @if (status() === 'confirmed') {
-    <p class="receive-notice receive-notice--success" role="status">
-      {{ 'purchaseOrders.status.Received' | transloco }}
-    </p>
-  }
-
-  @if (busy()) {
-    <p class="receive-notice" role="status">
-      <span class="ib-spinner" aria-hidden="true"></span>
-      <span>{{ 'purchaseOrders.receiving.sending' | transloco }}</span>
-    </p>
-  }
-
-  @if (errorMessage()) {
-    <div class="ib-error-banner receive-error" role="alert">
-      <span>
-        {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
-        @if (localizedError()?.correlationId; as reference) {
-          <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
-        }
-      </span>
-    </div>
-  }
-
-  @if (recoveryOnly() && status() === 'editing') {
-    @if (!busy()) {
-      <div class="receive-notice">
-        @if (!errorMessage()) {
-          <p role="status">{{ 'purchaseOrders.receiving.noPending' | transloco }}</p>
-        }
-        <button ibButton variant="secondary" size="sm" type="button" (click)="lookForSavedReceipt()">
-          {{ 'purchaseOrders.receiving.lookForSaved' | transloco }}
-        </button>
+    @if (status() === 'unknown') {
+      <div class="receive-notice receive-notice--warn" role="status">
+        <p>{{ 'purchaseOrders.receiving.unknown' | transloco }}</p>
+        <div class="receive-notice__actions">
+          <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="checkReceipt()">
+            {{ 'purchaseOrders.receiving.check' | transloco }}
+          </button>
+          <button ibButton variant="primary" size="sm" type="button" [disabled]="busy()" (click)="retryReceipt()">
+            {{ 'purchaseOrders.receiving.retry' | transloco }}
+          </button>
+        </div>
       </div>
     }
-  }
+
+    @if (status() === 'confirmed') {
+      <p class="receive-notice receive-notice--success" role="status">
+        {{ 'purchaseOrders.status.Received' | transloco }}
+      </p>
+    }
+
+    @if (busy()) {
+      <p class="receive-notice" role="status">
+        <span class="ib-spinner" aria-hidden="true"></span>
+        <span>{{ 'purchaseOrders.receiving.sending' | transloco }}</span>
+      </p>
+    }
+
+    @if (errorMessage()) {
+      <div class="ib-error-banner receive-error" role="alert">
+        <span>
+          {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
+          @if (localizedError()?.correlationId; as reference) {
+            <span>{{ 'apiErrors.supportReference' | transloco: { reference } }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    @if (recoveryOnly() && status() === 'editing') {
+      @if (!busy()) {
+        <div class="receive-notice">
+          @if (!errorMessage()) {
+            <p role="status">{{ 'purchaseOrders.receiving.noPending' | transloco }}</p>
+          }
+          <button ibButton variant="secondary" size="sm" type="button" (click)="lookForSavedReceipt()">
+            {{ 'purchaseOrders.receiving.lookForSaved' | transloco }}
+          </button>
+        </div>
+      }
+    }
+  </div>
 
   <form
-    class="receive-form"
+    id="receive-po-form"
+    class="receive-form ib-dialog-split ib-dialog-split--rail-left"
     [hidden]="recoveryOnly() && status() === 'editing'"
     [formGroup]="form"
     (ngSubmit)="submit()"
   >
-    <label class="ib-field">
-      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.reference' | transloco }}</span>
-      <input type="text" class="ib-input" formControlName="referenceNumber" />
-    </label>
+    <div class="ib-dialog-split__rail">
+      <label class="ib-field">
+        <span class="ib-label">{{ 'purchaseOrders.receiveDialog.reference' | transloco }}</span>
+        <input type="text" class="ib-input" formControlName="referenceNumber" />
+      </label>
 
-    <label class="ib-field full-width">
-      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.notes' | transloco }}</span>
-      <textarea class="ib-textarea" rows="2" formControlName="notes"></textarea>
-    </label>
+      <label class="ib-field">
+        <span class="ib-label">{{ 'purchaseOrders.receiveDialog.notes' | transloco }}</span>
+        <textarea class="ib-textarea" rows="3" formControlName="notes"></textarea>
+      </label>
 
-    <label class="ib-field full-width">
-      <span class="ib-label">{{ 'purchaseOrders.receiveDialog.searchLines' | transloco }}</span>
-      <input
-        type="text"
-        class="ib-input"
-        data-testid="receive-line-search"
-        data-dialog-initial-focus
-        [value]="lineSearch()"
-        (input)="lineSearch.set($any($event.target).value)"
-      />
-    </label>
+      <label class="ib-field ib-dialog-split__divider">
+        <span class="ib-label">{{ 'purchaseOrders.receiveDialog.searchLines' | transloco }}</span>
+        <input
+          type="text"
+          class="ib-input"
+          data-testid="receive-line-search"
+          data-dialog-initial-focus
+          [value]="lineSearch()"
+          (input)="lineSearch.set($any($event.target).value)"
+        />
+      </label>
+    </div>
 
-    <div class="receipt-lines" formArrayName="lines">
+    <div class="ib-dialog-split__main">
+      <div class="receipt-lines" formArrayName="lines">
       @for (index of filteredLineIndexes(); track lines.at(index).controls.clientLineId.value) {
         @let row = lines.at(index);
         <div class="receipt-row" data-testid="receipt-row" [formGroup]="row">
@@ -311,27 +318,29 @@
             />
           </label>
 
-          <label class="checkbox-row" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
+          <label class="ib-switch-field" [for]="fieldId(row.controls.clientLineId.value, 'taxIncluded')">
+            <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
             <input
               type="checkbox"
-              class="receive-checkbox"
+              role="switch"
+              class="ib-switch"
               formControlName="taxIncluded"
               [id]="fieldId(row.controls.clientLineId.value, 'taxIncluded')"
             />
-            <span>{{ 'purchaseOrders.receiveDialog.taxIncluded' | transloco }}</span>
           </label>
 
           <label
-            class="checkbox-row"
+            class="ib-switch-field"
             [for]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
           >
+            <span>{{ 'purchaseOrders.receiveDialog.purchaseTaxIncluded' | transloco }}</span>
             <input
               type="checkbox"
-              class="receive-checkbox"
+              role="switch"
+              class="ib-switch"
               formControlName="purchaseTaxIncluded"
               [id]="fieldId(row.controls.clientLineId.value, 'purchaseTaxIncluded')"
             />
-            <span>{{ 'purchaseOrders.receiveDialog.purchaseTaxIncluded' | transloco }}</span>
           </label>
 
           <div class="receipt-row__remove">
@@ -351,44 +360,48 @@
       }
     </div>
 
-    <div class="full-width">
-      <button
-        ibButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        (click)="addLine()"
-        [disabled]="frozen()"
-      >
-        <svg lucidePlus [size]="14" />
-        <span>{{ 'purchaseOrders.receiving.addLot' | transloco }}</span>
-      </button>
+      <div>
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="addLine()"
+          [disabled]="frozen()"
+        >
+          <svg lucidePlus [size]="14" />
+          <span>{{ 'purchaseOrders.receiving.addLot' | transloco }}</span>
+        </button>
+      </div>
+
+      @if (remainingError()) {
+        <p class="ib-error-banner" role="alert">
+          {{ 'purchaseOrders.receiveDialog.quantityOverRemaining' | transloco }}
+        </p>
+      }
+      @if (duplicateLotError()) {
+        <p class="ib-error-banner" role="alert">
+          {{ 'purchaseOrders.receiving.duplicateLot' | transloco }}
+        </p>
+      }
+      @if ((!lines.length || !canReceiveNew()) && !busy() && status() === 'editing') {
+        <p class="receive-notice" role="status">
+          {{ 'purchaseOrders.receiving.noReceivable' | transloco }}
+        </p>
+      }
     </div>
+  </form>
 
-    @if (remainingError()) {
-      <p class="ib-error-banner full-width" role="alert">
-        {{ 'purchaseOrders.receiveDialog.quantityOverRemaining' | transloco }}
-      </p>
-    }
-    @if (duplicateLotError()) {
-      <p class="ib-error-banner full-width" role="alert">
-        {{ 'purchaseOrders.receiving.duplicateLot' | transloco }}
-      </p>
-    }
-    @if ((!lines.length || !canReceiveNew()) && !busy() && status() === 'editing') {
-      <p class="receive-notice full-width" role="status">
-        {{ 'purchaseOrders.receiving.noReceivable' | transloco }}
-      </p>
-    }
-
-    <div class="actions">
-      <button ibButton variant="secondary" type="button" (click)="hide()" [disabled]="!canClose()">
-        {{ 'purchaseOrders.actions.cancel' | transloco }}
-      </button>
+  <ng-container ibDialogFooter>
+    <button ibButton variant="secondary" type="button" (click)="hide()" [disabled]="!canClose()">
+      {{ 'purchaseOrders.actions.cancel' | transloco }}
+    </button>
+    @if (!(recoveryOnly() && status() === 'editing')) {
       <button
         ibButton
         variant="primary"
         type="submit"
+        form="receive-po-form"
         [disabled]="
           form.invalid ||
           remainingError() ||
@@ -400,6 +413,6 @@
       >
         {{ 'purchaseOrders.actions.receive' | transloco }}
       </button>
-    </div>
-  </form>
+    }
+  </ng-container>
 </ib-dialog>

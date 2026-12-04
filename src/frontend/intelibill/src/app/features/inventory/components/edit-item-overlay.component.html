@@ -8,15 +8,18 @@
   [dismissible]="!isSubmitting()"
   [busy]="isSubmitting()"
   size="lg"
+  [flushBody]="true"
   panelClass="edit-item-dialog"
   (closed)="onClose()"
 >
-  <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+  <form class="product-form ib-dialog-split" [formGroup]="form" (ngSubmit)="onSubmit()">
     @if (serverError()) {
-      <ib-error-banner [message]="serverError() | transloco" />
+      <div class="ib-dialog-split__banner">
+        <ib-error-banner [message]="serverError() | transloco" />
+      </div>
     }
 
-    <section class="ib-form-section">
+    <div class="ib-dialog-split__main">
       <p class="ib-section-label">{{ 'inventory.productFormSections.details' | transloco }}</p>
 
       <div class="ib-form-grid">
@@ -54,14 +57,23 @@
           <textarea
             id="edit-product-description"
             class="ib-textarea"
-            rows="3"
+            rows="2"
             formControlName="description"
           ></textarea>
         </div>
       </div>
-    </section>
 
-    <section class="ib-form-section">
+      <div class="ib-dialog-split__divider">
+        <app-expiry-policy-form
+          class="product-policy"
+          [shopId]="expiryPolicies.activeShopId() ?? ''"
+          [itemId]="item.id"
+          [canEdit]="expiryPolicies.role() === 'owner'"
+        />
+      </div>
+    </div>
+
+    <div class="ib-dialog-split__rail">
       <p class="ib-section-label">
         {{ 'inventory.productFormSections.classification' | transloco }}
       </p>
@@ -115,26 +127,18 @@
           />
         </div>
       </div>
-    </section>
 
-    <section class="ib-form-section">
-      <p class="ib-section-label">{{ 'inventory.productFormSections.stock' | transloco }}</p>
-
-      <div class="stock-display">
-        <span class="stock-label">{{ 'inventory.currentStock' | transloco }}</span>
-        <ib-tag [tone]="getStockSeverity()">
-          <span class="ib-num">{{ item.currentStock | number }}</span>
-        </ib-tag>
+      <div class="ib-dialog-split__rail-footer">
+        <p class="ib-section-label">{{ 'inventory.productFormSections.stock' | transloco }}</p>
+        <div class="stock-display">
+          <span class="stock-label">{{ 'inventory.currentStock' | transloco }}</span>
+          <ib-tag [tone]="getStockSeverity()">
+            <span class="ib-num">{{ item.currentStock | number }}</span>
+          </ib-tag>
+        </div>
       </div>
-    </section>
+    </div>
   </form>
-
-  <app-expiry-policy-form
-    class="product-policy"
-    [shopId]="expiryPolicies.activeShopId() ?? ''"
-    [itemId]="item.id"
-    [canEdit]="expiryPolicies.role() === 'owner'"
-  />
 
   <ng-container ibDialogFooter>
     <button

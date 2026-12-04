@@ -1,9 +1,31 @@
 <section class="reconciliation-page">
-  <ib-page-header
-    [eyebrow]="'sales.offlineReconciliation.eyebrow' | transloco"
-    [title]="'sales.offlineReconciliation.title' | transloco"
-    [subtitle]="'sales.offlineReconciliation.subtitle' | transloco"
-  />
+  <div class="page-header-row">
+    <ib-page-header
+      [eyebrow]="'sales.offlineReconciliation.eyebrow' | transloco"
+      [title]="'sales.offlineReconciliation.title' | transloco"
+      [subtitle]="'sales.offlineReconciliation.subtitle' | transloco"
+    />
+
+    @if (handoff().unsyncedCount > 0 && activeTab() !== 'browser') {
+      <button
+        type="button"
+        class="unsynced-alert-btn"
+        data-testid="unsynced-alert-jump"
+        (click)="selectTab('browser')"
+      >
+        <svg lucideAlertTriangle [size]="16" aria-hidden="true" />
+        <span>
+          {{
+            'sales.offlineReconciliation.unsyncedAlert'
+              | transloco: { count: handoff().unsyncedCount }
+          }}
+        </span>
+        <strong class="unsynced-alert-cta">
+          {{ 'sales.offlineReconciliation.viewBrowserQueue' | transloco }}
+        </strong>
+      </button>
+    }
+  </div>
 
   @if (isOffline()) {
     <p class="stale-notice" role="status">
@@ -12,1615 +34,860 @@
     </p>
   }
 
-  <!-- 1. Invoices kept on this browser -->
-  <section class="ib-panel console-panel device-queue" aria-labelledby="device-queue-title">
-    <div class="panel-header">
-      <div>
-        <h2 id="device-queue-title" class="panel-title">
-          {{ 'sales.offlineReconciliation.queue.title' | transloco }}
-        </h2>
-        <p class="panel-hint">{{ 'sales.offlineReconciliation.queue.hint' | transloco }}</p>
-      </div>
-      <div class="queue-counts">
-        <ib-tag tone="warn" class="ib-num">
-          {{ 'sales.history.offlineQueue.pending' | transloco }} {{ visibleCounts().pending }}
-        </ib-tag>
-        <ib-tag tone="danger" class="ib-num">
-          {{ 'sales.history.offlineQueue.failed' | transloco }} {{ visibleCounts().failed }}
-        </ib-tag>
-        <ib-tag tone="primary" class="ib-num">
-          {{ 'sales.history.offlineQueue.needsReview' | transloco }}
-          {{ visibleCounts().needsReview }}
-        </ib-tag>
-      </div>
-    </div>
+  <nav
+    class="console-tabs"
+    role="tablist"
+    [attr.aria-label]="'sales.offlineReconciliation.tabs.ariaLabel' | transloco"
+    data-testid="reconciliation-tabs"
+  >
+    <button
+      type="button"
+      role="tab"
+      id="rec-tab-cases"
+      class="console-tab"
+      data-testid="rec-tab-cases"
+      [class.is-active]="activeTab() === 'cases'"
+      [attr.aria-selected]="activeTab() === 'cases'"
+      aria-controls="rec-panel-cases"
+      (click)="selectTab('cases')"
+    >
+      <svg lucideInbox [size]="15" aria-hidden="true" />
+      <span>{{ 'sales.offlineReconciliation.tabs.cases' | transloco }}</span>
+      @if (unresolvedCaseCount(); as count) {
+        <ib-tag tone="primary" class="ib-num tab-badge">{{ count }}</ib-tag>
+      }
+    </button>
 
-    @if (localState() === 'error') {
-      <p class="ib-error-banner panel-error" role="alert">
-        {{ 'sales.offlineReconciliation.queue.loadError' | transloco }}
-      </p>
-    } @else if (localState() === 'ready' && !hasLocalRows()) {
-      <p class="queue-empty">
-        <svg lucideCircleCheck [size]="16" aria-hidden="true" />
-        <span>{{ 'sales.offlineReconciliation.queue.empty' | transloco }}</span>
-      </p>
-    }
+    <button
+      type="button"
+      role="tab"
+      id="rec-tab-browser"
+      class="console-tab"
+      data-testid="rec-tab-browser"
+      [class.is-active]="activeTab() === 'browser'"
+      [attr.aria-selected]="activeTab() === 'browser'"
+      aria-controls="rec-panel-browser"
+      (click)="selectTab('browser')"
+    >
+      <svg lucideMonitor [size]="15" aria-hidden="true" />
+      <span>{{ 'sales.offlineReconciliation.tabs.browser' | transloco }}</span>
+      <ib-tag [tone]="browserTabBadgeTone()" class="ib-num tab-badge">
+        @if (localWaitingCount() > 0) {
+          {{
+            'sales.offlineReconciliation.tabs.activeBadge'
+              | transloco: { count: localWaitingCount() }
+          }}
+        } @else {
+          {{ 'sales.offlineReconciliation.tabs.cleanBadge' | transloco }}
+        }
+      </ib-tag>
+    </button>
 
-    @if (unsentRows().length > 0) {
-      <div class="queue-group unsent">
-        <h3 class="queue-group-title">
-          {{ 'sales.offlineReconciliation.queue.unsentTitle' | transloco }}
-          <span class="queue-count ib-num">{{ unsentRows().length }}</span>
-        </h3>
-        <p class="queue-group-hint">
-          {{ 'sales.offlineReconciliation.queue.unsentHint' | transloco }}
-        </p>
-        <ul class="queue-list">
-          @for (row of unsentRows(); track row.clientSaleId) {
-            <li class="queue-row">
-              <div class="queue-row-main">
-                <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                <span class="queue-meta ib-num">{{ row.soldAt | localeInstant }}</span>
-                <ib-tag
-                  [tone]="
-                    row.status === 'Failed' ? 'danger' : row.status === 'Syncing' ? 'info' : 'warn'
-                  "
-                >
+    <button
+      type="button"
+      role="tab"
+      id="rec-tab-recovery"
+      class="console-tab"
+      data-testid="rec-tab-recovery"
+      [class.is-active]="activeTab() === 'recovery'"
+      [attr.aria-selected]="activeTab() === 'recovery'"
+      aria-controls="rec-panel-recovery"
+      (click)="selectTab('recovery')"
+    >
+      <svg lucideShieldCheck [size]="15" aria-hidden="true" />
+      <span>{{ 'sales.offlineReconciliation.tabs.recovery' | transloco }}</span>
+      <ib-tag [tone]="handoff().safeToRetire ? 'success' : 'warn'" class="tab-badge">
+        {{
+          (handoff().safeToRetire
+            ? 'sales.offlineReconciliation.tabs.safeBadge'
+            : 'sales.offlineReconciliation.tabs.actionNeededBadge'
+          ) | transloco
+        }}
+      </ib-tag>
+    </button>
+  </nav>
+
+  @if (activeTab() === 'cases') {
+    <div
+      id="rec-panel-cases"
+      role="tabpanel"
+      aria-labelledby="rec-tab-cases"
+      class="split-inbox"
+      [class.has-detail]="selectedCaseId() !== null"
+    >
+      <section class="ib-panel console-panel cases-panel" aria-labelledby="cases-title">
+        <div class="cases-panel__head">
+          <div class="panel-header">
+            <div>
+              <h2 id="cases-title" class="panel-title">
+                {{ 'sales.offlineReconciliation.cases.title' | transloco }}
+              </h2>
+              @if (casePage(); as pageData) {
+                <p class="unresolved-count ib-num">
                   {{
-                    (row.status === 'Failed'
-                      ? 'sales.offlineReconciliation.queue.status.failed'
-                      : row.status === 'Syncing'
-                        ? 'sales.offlineReconciliation.queue.status.syncing'
-                        : 'sales.offlineReconciliation.queue.status.pending'
-                    ) | transloco
+                    'sales.offlineReconciliation.cases.unresolved'
+                      | transloco: { count: pageData.unresolvedCount }
                   }}
-                </ib-tag>
-              </div>
-              <div class="queue-row-actions">
-                <a
-                  class="print-link"
-                  [href]="offlinePrintHref(row.clientSaleId)"
-                  target="_blank"
-                  rel="noopener"
-                  [attr.aria-label]="
-                    'sales.offlineReconciliation.printInvoice'
-                      | transloco: { invoice: row.invoiceNumber }
-                  "
-                >
-                  <svg lucidePrinter [size]="14" aria-hidden="true" />
-                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
-                </a>
-                @if (row.status !== 'Syncing') {
-                  <button
-                    type="button"
-                    ibButton
-                    variant="outline"
-                    size="sm"
-                    class="row-action-btn"
-                    [attr.aria-label]="
-                      'sales.offlineReconciliation.queue.retryInvoice'
-                        | transloco: { invoice: row.invoiceNumber }
-                    "
-                    [loading]="isRetrying(row.clientSaleId)"
-                    [disabled]="isOffline() || isRetrying(row.clientSaleId)"
-                    (click)="retry(row.clientSaleId)"
-                  >
-                    <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-                    <span>{{ 'sales.offlineReconciliation.queue.retry' | transloco }}</span>
-                  </button>
-                }
-              </div>
-            </li>
-          }
-        </ul>
-      </div>
-    }
+                </p>
+              }
+            </div>
+            <button
+              type="button"
+              ibButton
+              variant="outline"
+              size="sm"
+              class="refresh-cases-btn"
+              [disabled]="isOffline() || casesState() === 'loading'"
+              (click)="refreshCases()"
+            >
+              <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+              <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
+              <ib-kbd keys="R" />
+            </button>
+          </div>
 
-    @if (reviewRows().length > 0) {
-      <div class="queue-group review">
-        <h3 class="queue-group-title">
-          {{ 'sales.offlineReconciliation.queue.reviewTitle' | transloco }}
-          <span class="queue-count ib-num">{{ reviewRows().length }}</span>
-        </h3>
-        <p class="queue-group-hint">
-          {{ 'sales.offlineReconciliation.queue.reviewHint' | transloco }}
-        </p>
-        <ul class="queue-list">
-          @for (row of reviewRows(); track row.clientSaleId) {
-            <li class="queue-row">
-              <div class="queue-row-main">
-                <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                <span class="queue-meta">{{ reviewReasonKey(row.errorCode) | transloco }}</span>
-                @if (row.reviewCaseId) {
-                  <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span class="queue-meta">
-                    {{
-                      'sales.history.offlineQueue.review.caseId'
-                        | transloco: { id: row.reviewCaseId }
-                    }}
-                  </span></details>
-                } @else {
-                  <span class="queue-meta">
-                    {{ 'sales.offlineReconciliation.queue.noCase' | transloco }}
-                  </span>
-                }
-              </div>
-              <div class="queue-row-actions">
-                <a
-                  class="print-link"
-                  [href]="offlinePrintHref(row.clientSaleId)"
-                  target="_blank"
-                  rel="noopener"
-                  [attr.aria-label]="
-                    'sales.offlineReconciliation.printInvoice'
-                      | transloco: { invoice: row.invoiceNumber }
-                  "
+          <div class="cases-controls">
+            <div
+              class="ib-segmented case-status-filter"
+              role="group"
+              [attr.aria-label]="'sales.offlineReconciliation.cases.filterLabel' | transloco"
+            >
+              @for (option of statusFilterOptions(); track option.value) {
+                <button
+                  type="button"
+                  class="ib-segmented__item"
+                  [attr.aria-pressed]="statusFilter() === option.value"
+                  [disabled]="isOffline()"
+                  (click)="onStatusFilterChange(option.value)"
                 >
-                  <svg lucidePrinter [size]="14" aria-hidden="true" />
-                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
-                </a>
-                @if (row.reviewCaseId; as caseId) {
-                  <button
-                    type="button"
-                    ibButton
-                    variant="outline"
-                    size="sm"
-                    class="row-action-btn"
-                    (click)="openCase(caseId)"
-                  >
-                    <span>{{ 'sales.offlineReconciliation.openCase' | transloco }}</span>
-                    <svg lucideArrowRight [size]="14" aria-hidden="true" />
-                  </button>
-                }
-              </div>
-            </li>
-          }
-        </ul>
-      </div>
-    }
+                  {{ option.label }}
+                </button>
+              }
+            </div>
 
-    @if (awaitingRows().length > 0) {
-      <div class="queue-group awaiting">
-        <h3 class="queue-group-title">
-          {{ 'sales.offlineReconciliation.queue.awaitingTitle' | transloco }}
-          <span class="queue-count ib-num">{{ awaitingRows().length }}</span>
-        </h3>
-        <p class="queue-group-hint">
-          {{ 'sales.offlineReconciliation.queue.awaitingHint' | transloco }}
-        </p>
-        <ul class="queue-list">
-          @for (row of awaitingRows(); track row.clientSaleId) {
-            <li class="queue-row">
-              <div class="queue-row-main">
-                <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                <details><summary>{{ 'recordReferences.details' | transloco }}</summary><span class="queue-meta">
-                  {{
-                    'sales.offlineReconciliation.queue.issuedBy'
-                      | transloco: { id: row.issuedByUserId }
-                  }}
-                </span></details>
-                <ib-tag [tone]="row.status === 'Failed' ? 'danger' : 'warn'">
-                  {{
-                    (row.status === 'Failed'
-                      ? 'sales.offlineReconciliation.queue.status.failed'
-                      : 'sales.offlineReconciliation.queue.status.pending'
-                    ) | transloco
-                  }}
-                </ib-tag>
-              </div>
-              <div class="queue-row-actions">
-                <a
-                  class="print-link"
-                  [href]="offlinePrintHref(row.clientSaleId)"
-                  target="_blank"
-                  rel="noopener"
-                  [attr.aria-label]="
-                    'sales.offlineReconciliation.printInvoice'
-                      | transloco: { invoice: row.invoiceNumber }
-                  "
-                >
-                  <svg lucidePrinter [size]="14" aria-hidden="true" />
-                  <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
-                </a>
-              </div>
-            </li>
-          }
-        </ul>
-      </div>
-    }
-  </section>
+            <div class="case-search-wrap">
+              <svg lucideSearch [size]="14" class="case-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                class="ib-input case-search-input"
+                [ngModel]="caseFilterQuery()"
+                (ngModelChange)="onCaseFilterChange($event)"
+                [attr.aria-label]="'sales.offlineReconciliation.cases.searchLabel' | transloco"
+                [placeholder]="'sales.offlineReconciliation.cases.searchPlaceholder' | transloco"
+              />
+            </div>
+          </div>
 
-  <div class="console-grid" [class.has-detail]="selectedCaseId() !== null">
-    <!-- 2. Review cases on the server -->
-    <section class="ib-panel console-panel cases-panel" aria-labelledby="cases-title">
-      <div class="panel-header">
-        <div>
-          <h2 id="cases-title" class="panel-title">
-            {{ 'sales.offlineReconciliation.cases.title' | transloco }}
-          </h2>
-          @if (casePage(); as pageData) {
-            <p class="unresolved-count ib-num">
-              {{
-                'sales.offlineReconciliation.cases.unresolved'
-                  | transloco: { count: pageData.unresolvedCount }
-              }}
+          @if (casesState() === 'error') {
+            <p class="ib-error-banner panel-error cases-error" role="alert">
+              {{ 'sales.offlineReconciliation.cases.loadError' | transloco }}
             </p>
+          } @else if (casesState() === 'idle') {
+            <p class="panel-hint">{{ 'sales.offlineReconciliation.cases.notLoaded' | transloco }}</p>
           }
         </div>
-        <button
-          type="button"
-          ibButton
-          variant="outline"
-          size="sm"
-          class="refresh-cases-btn"
-          [disabled]="isOffline() || casesState() === 'loading'"
-          (click)="refreshCases()"
-        >
-          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-          <span>{{ 'sales.offlineReconciliation.refresh' | transloco }}</span>
-          <ib-kbd keys="R" />
-        </button>
-      </div>
 
-      <div
-        class="ib-segmented case-status-filter"
-        role="group"
-        [attr.aria-label]="'sales.offlineReconciliation.cases.filterLabel' | transloco"
-      >
-        @for (option of statusFilterOptions(); track option.value) {
-          <button
-            type="button"
-            class="ib-segmented__item"
-            [attr.aria-pressed]="statusFilter() === option.value"
-            [disabled]="isOffline()"
-            (click)="onStatusFilterChange(option.value)"
-          >
-            {{ option.label }}
-          </button>
-        }
-      </div>
-
-      @if (casesState() === 'error') {
-        <p class="ib-error-banner panel-error cases-error" role="alert">
-          {{ 'sales.offlineReconciliation.cases.loadError' | transloco }}
-        </p>
-      } @else if (casesState() === 'idle') {
-        <p class="panel-hint">{{ 'sales.offlineReconciliation.cases.notLoaded' | transloco }}</p>
-      }
-
-      <div class="cases-table-wrap" role="region" aria-labelledby="cases-title" tabindex="0">
-        @if (casesState() === 'loading') {
-          <table class="ib-table cases-table">
-            <thead>
-              <tr>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of skeletonRows; track row) {
+        <div class="cases-table-wrap" role="region" aria-labelledby="cases-title" tabindex="0">
+          @if (casesState() === 'loading') {
+            <table class="ib-table cases-table">
+              <thead>
                 <tr>
-                  <td><span class="ib-skeleton rec-sk rec-sk--md"></span></td>
-                  <td><span class="ib-skeleton rec-sk rec-sk--lg"></span></td>
-                  <td><span class="ib-skeleton rec-sk rec-sk--pill"></span></td>
-                  <td><span class="ib-skeleton rec-sk rec-sk--md"></span></td>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-        } @else if (casesState() === 'ready') {
-          <table class="ib-table cases-table">
-            <thead>
-              <tr>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
-                <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (cases().length === 0) {
-                <tr>
-                  <td colspan="4" class="case-empty">
-                    {{ 'sales.offlineReconciliation.cases.empty' | transloco }}
-                  </td>
-                </tr>
-              } @else {
-                @for (item of cases(); track item.caseId) {
-                  <tr class="case-row" [class.selected]="item.caseId === selectedCaseId()">
-                    <td class="case-invoice">
-                      <button
-                        type="button"
-                        class="case-open-btn"
-                        [attr.aria-label]="
-                          'sales.offlineReconciliation.cases.viewCase'
-                            | transloco
-                              : {
-                                  invoice:
-                                    item.invoiceNumber ??
-                                    ('sales.offlineReconciliation.cases.noInvoiceNumber'
-                                      | transloco),
-                                }
-                        "
-                        [attr.aria-current]="item.caseId === selectedCaseId() ? 'true' : null"
-                        (click)="openCase(item.caseId)"
-                      >
-                        {{
-                          item.invoiceNumber ??
-                            ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
-                        }}
-                      </button>
-                    </td>
-                    <td>
-                      <div>{{ reasonKey(item.reasonCodes) | transloco }}</div>
-                      <div class="case-sub">{{ issueTypeLabelKey(item.issueType) | transloco }}</div>
-                    </td>
-                    <td>
-                      <ib-tag [tone]="tagTone(caseStatusSeverity(item.status))">
-                        {{ caseStatusLabelKey(item.status) | transloco }}
-                      </ib-tag>
-                    </td>
-                    <td class="case-sub ib-num">{{ item.createdAt | localeInstant }}</td>
+              </thead>
+              <tbody>
+                @for (row of skeletonRows; track row) {
+                  <tr>
+                    <td><span class="ib-skeleton rec-sk" style="width: 7rem"></span></td>
+                    <td><span class="ib-skeleton rec-sk" style="width: 11rem"></span></td>
+                    <td><span class="ib-skeleton rec-sk" style="width: 4.5rem; height: 1.4rem"></span></td>
+                    <td><span class="ib-skeleton rec-sk" style="width: 7rem"></span></td>
                   </tr>
                 }
-              }
-            </tbody>
-          </table>
-        }
-      </div>
-
-      @if (totalCases() > pageSize) {
-        <ib-pagination
-          class="cases-paginator"
-          [page]="page()"
-          [pageSize]="pageSize"
-          [total]="totalCases()"
-          [loading]="casesState() === 'loading'"
-          [prevLabel]="'sales.history.pagination.prev' | transloco"
-          [nextLabel]="'sales.history.pagination.next' | transloco"
-          (pageChange)="onPageChange($event)"
-        />
-      }
-    </section>
-
-    <!-- 3. Case detail and 4. resolve form -->
-    @if (selectedCaseId()) {
-      <section class="ib-panel console-panel case-detail" aria-labelledby="case-detail-title">
-        <div class="panel-header">
-          <h2 id="case-detail-title" class="panel-title" tabindex="-1" #detailHeading>
-            {{ 'sales.offlineReconciliation.detail.title' | transloco }}
-          </h2>
-          <button
-            type="button"
-            ibButton
-            variant="ghost"
-            size="sm"
-            class="close-detail-btn"
-            (click)="closeCase()"
-          >
-            <svg lucideX [size]="15" aria-hidden="true" />
-            <span>{{ 'sales.offlineReconciliation.detail.close' | transloco }}</span>
-          </button>
+              </tbody>
+            </table>
+          } @else if (casesState() === 'ready') {
+            <table class="ib-table cases-table">
+              <thead>
+                <tr>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.invoice' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.reason' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.status' | transloco }}</th>
+                  <th>{{ 'sales.offlineReconciliation.cases.columns.created' | transloco }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (filteredCases().length === 0) {
+                  <tr>
+                    <td colspan="4" class="case-empty">
+                      {{ 'sales.offlineReconciliation.cases.empty' | transloco }}
+                    </td>
+                  </tr>
+                } @else {
+                  @for (item of filteredCases(); track item.caseId) {
+                    <tr
+                      class="case-row"
+                      [class.selected]="item.caseId === selectedCaseId()"
+                      (click)="openCase(item.caseId)"
+                    >
+                      <td class="case-invoice">
+                        <button
+                          type="button"
+                          class="case-open-btn"
+                          [attr.aria-label]="
+                            'sales.offlineReconciliation.cases.viewCase'
+                              | transloco
+                                : {
+                                    invoice:
+                                      item.invoiceNumber ??
+                                      ('sales.offlineReconciliation.cases.noInvoiceNumber'
+                                        | transloco),
+                                  }
+                          "
+                          [attr.aria-current]="item.caseId === selectedCaseId() ? 'true' : null"
+                          (click)="$event.stopPropagation(); openCase(item.caseId)"
+                        >
+                          {{
+                            item.invoiceNumber ??
+                              ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
+                          }}
+                        </button>
+                      </td>
+                      <td>
+                        <div class="case-reason">{{ reasonKey(item.reasonCodes) | transloco }}</div>
+                        <div class="case-sub">
+                          {{ issueTypeLabelKey(item.issueType) | transloco }}
+                        </div>
+                      </td>
+                      <td>
+                        <ib-tag [tone]="tagTone(caseStatusSeverity(item.status))">
+                          {{ caseStatusLabelKey(item.status) | transloco }}
+                        </ib-tag>
+                      </td>
+                      <td class="ib-num case-created">
+                        <span class="case-sub">{{ item.createdAt | localeInstant }}</span>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          }
         </div>
 
-        @if (detailState() === 'loading' && !selectedCase()) {
-          <div class="detail-loading">
-            <span class="ib-skeleton rec-sk rec-sk--60"></span>
-            <span class="ib-skeleton rec-sk rec-sk--80"></span>
-            <span class="ib-skeleton rec-sk rec-sk--40"></span>
+        @if (totalCases() > pageSize) {
+          <div class="cases-footer">
+            <ib-pagination
+              class="cases-paginator"
+              [page]="page()"
+              [pageSize]="pageSize"
+              [total]="totalCases()"
+              [loading]="casesState() === 'loading'"
+              [prevLabel]="'sales.history.pagination.prev' | transloco"
+              [nextLabel]="'sales.history.pagination.next' | transloco"
+              (pageChange)="onPageChange($event)"
+            />
           </div>
-        } @else if (detailState() === 'error') {
-          <p class="ib-error-banner panel-error" role="alert">
-            {{ 'sales.offlineReconciliation.detail.loadError' | transloco }}
-          </p>
-        } @else if (!selectedCase()) {
-          <p class="panel-hint">{{ 'sales.offlineReconciliation.cases.notLoaded' | transloco }}</p>
         }
+      </section>
 
-        @if (selectedCase(); as detail) {
-          <div class="detail-summary">
-            <strong class="detail-invoice">
-              {{
-                detail.invoiceNumber ??
-                  ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
-              }}
-            </strong>
-            <ib-tag class="case-status" [tone]="tagTone(caseStatusSeverity(detail.status))">
-              {{ caseStatusLabelKey(detail.status) | transloco }}
-            </ib-tag>
-          </div>
-
-          <dl class="detail-grid">
-            <div class="detail-field">
-              <dt>{{ 'sales.offlineReconciliation.detail.reason' | transloco }}</dt>
-              <dd>{{ reasonKey(detail.reasonCodes) | transloco }}</dd>
-            </div>
-            <div class="detail-field">
-              <dt>{{ 'sales.offlineReconciliation.detail.issueType' | transloco }}</dt>
-              <dd>{{ issueTypeLabelKey(detail.issueType) | transloco }}</dd>
-              @if (detail.issueType === 'ExpiryReview') {
-                <p role="status">{{ 'expiry.offline.review' | transloco }}</p>
-              }
-            </div>
-            <div class="detail-field wide">
-              <dt>{{ 'sales.offlineReconciliation.detail.message' | transloco }}</dt>
-              <dd>{{ detail.message }}</dd>
-            </div>
-            <div class="detail-field">
-              <dt>{{ 'sales.offlineReconciliation.detail.openedAt' | transloco }}</dt>
-              <dd class="ib-num">{{ detail.createdAt | localeInstant }}</dd>
-            </div>
-            <div class="detail-field wide">
-              <details>
-                <summary>{{ 'recordReferences.details' | transloco }}</summary>
-                <dl>
-            <div class="detail-field">
-              <dt>{{ 'sales.offlineReconciliation.detail.device' | transloco }}</dt>
-              <dd class="mono">{{ detail.deviceId }}</dd>
-            </div>
-            <div class="detail-field wide">
-              <dt>{{ 'sales.offlineReconciliation.detail.clientSaleId' | transloco }}</dt>
-              <dd class="mono">{{ detail.clientSaleId }}</dd>
-            </div>
-                </dl>
-              </details>
-            </div>
-            @if (detail.resolution) {
-              <div class="detail-field">
-                <dt>{{ 'sales.offlineReconciliation.detail.resolution' | transloco }}</dt>
-                <dd>{{ actionLabelKey(detail.resolution) | transloco }}</dd>
+      <div class="inspector-pane">
+        @if (selectedCaseId()) {
+          <section class="ib-panel console-panel case-detail" aria-labelledby="case-detail-title">
+            <div class="case-detail__header">
+              <div class="case-detail__title-group">
+                <h2 id="case-detail-title" class="panel-title" tabindex="-1" #detailHeading>
+                  @if (selectedCase(); as detail) {
+                    <span class="detail-invoice">
+                      {{
+                        detail.invoiceNumber ??
+                          ('sales.offlineReconciliation.cases.noInvoiceNumber' | transloco)
+                      }}
+                    </span>
+                  } @else {
+                    {{ 'sales.offlineReconciliation.detail.title' | transloco }}
+                  }
+                </h2>
+                @if (selectedCase(); as detail) {
+                  <ib-tag class="case-status" [tone]="tagTone(caseStatusSeverity(detail.status))">
+                    {{ caseStatusLabelKey(detail.status) | transloco }}
+                  </ib-tag>
+                }
               </div>
-            }
-            @if (detail.resolutionReason) {
-              <div class="detail-field wide">
-                <dt>{{ 'sales.offlineReconciliation.detail.resolutionReason' | transloco }}</dt>
-                <dd>{{ detail.resolutionReason }}</dd>
-              </div>
-            }
-          </dl>
 
-          @if (detail.saleId) {
-            <p class="linked-sale">
-              <span>{{ 'sales.offlineReconciliation.detail.linkedSale' | transloco }}</span>
-              <a
-                class="print-link"
-                [href]="salePrintHref(detail.saleId)"
-                target="_blank"
-                rel="noopener"
-              >
-                <svg lucidePrinter [size]="14" aria-hidden="true" />
-                <span>{{ 'sales.offlineReconciliation.detail.printSale' | transloco }}</span>
-              </a>
-            </p>
-          }
-
-          @if (detail.licenceHistory; as lh) {
-            <section
-              class="detail-block licence-history"
-              aria-labelledby="licence-history-title"
-            >
-              <div class="licence-history-head">
-                <div>
-                  <h3 id="licence-history-title" class="detail-block-title">
-                    {{ 'sales.offlineReconciliation.detail.licenceHistory.title' | transloco }}
-                  </h3>
-                  <p class="panel-hint">
-                    {{ 'sales.offlineReconciliation.detail.licenceHistory.hint' | transloco }}
-                  </p>
-                </div>
+              <div class="case-detail__actions">
                 <button
                   type="button"
                   ibButton
                   variant="outline"
                   size="sm"
-                  class="reload-licence-history-btn"
-                  [disabled]="isOffline() || detailState() === 'loading'"
-                  (click)="reloadCase()"
+                  class="case-nav-btn"
+                  [disabled]="!previousCaseId()"
+                  [attr.aria-label]="'sales.offlineReconciliation.detail.previousCase' | transloco"
+                  (click)="openPreviousCase()"
                 >
-                  <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-                  <span>{{ 'sales.offlineReconciliation.resolve.reloadCase' | transloco }}</span>
+                  <svg lucideChevronLeft [size]="15" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  ibButton
+                  variant="outline"
+                  size="sm"
+                  class="case-nav-btn"
+                  [disabled]="!nextCaseId()"
+                  [attr.aria-label]="'sales.offlineReconciliation.detail.nextCase' | transloco"
+                  (click)="openNextCase()"
+                >
+                  <svg lucideChevronRight [size]="15" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  ibButton
+                  variant="ghost"
+                  size="sm"
+                  class="close-detail-btn"
+                  (click)="closeCase()"
+                >
+                  <svg lucideX [size]="15" aria-hidden="true" />
+                  <span>{{ 'sales.offlineReconciliation.detail.close' | transloco }}</span>
                 </button>
               </div>
-
-              <dl class="detail-grid licence-history-summary">
-                <div class="detail-field">
-                  <dt>
-                    {{
-                      'sales.offlineReconciliation.detail.licenceHistory.currentAssessment'
-                        | transloco
-                    }}
-                  </dt>
-                  <dd class="licence-history-current-reason">
-                    {{ licenceHistoryReasonKey(lh.currentReasonCode) | transloco }}
-                    <span class="detail-sub licence-history-current-subreason">
-                      {{ licenceHistorySubreasonKey(lh.currentSubreason) | transloco }}
-                    </span>
-                  </dd>
-                </div>
-                <div class="detail-field">
-                  <dt>
-                    {{
-                      'sales.offlineReconciliation.detail.licenceHistory.permittedOutcome'
-                        | transloco
-                    }}
-                  </dt>
-                  <dd class="licence-history-outcome">
-                    @if (lh.linkEligible) {
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.outcomeLinkReady'
-                          | transloco
-                      }}
-                    } @else if (lh.retryEligible) {
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.outcomeRetryReady'
-                          | transloco
-                      }}
-                    } @else {
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.outcomeHeld' | transloco
-                      }}
-                    }
-                  </dd>
-                </div>
-                <div class="detail-field">
-                  <dt>
-                    {{
-                      'sales.offlineReconciliation.detail.licenceHistory.firstReceived' | transloco
-                    }}
-                  </dt>
-                  <dd class="ib-num">
-                    @if (lh.firstReceivedAt) {
-                      {{ lh.firstReceivedAt | localeInstant }}
-                    } @else {
-                      {{ 'sales.offlineReconciliation.notRecorded' | transloco }}
-                    }
-                  </dd>
-                </div>
-                <div class="detail-field">
-                  <dt>
-                    {{
-                      'sales.offlineReconciliation.detail.licenceHistory.permitWindow' | transloco
-                    }}
-                  </dt>
-                  <dd class="ib-num">
-                    @if (lh.permitNotBefore && lh.permitValidUntil) {
-                      {{
-                        'sales.offlineReconciliation.detail.leaseWindowValue'
-                          | transloco
-                            : {
-                                from: (lh.permitNotBefore | localeInstant),
-                                to: (lh.permitValidUntil | localeInstant),
-                              }
-                      }}
-                    } @else {
-                      {{ 'sales.offlineReconciliation.notRecorded' | transloco }}
-                    }
-                  </dd>
-                </div>
-                @if (lh.sourceCompletionCutoff) {
-                  <div class="detail-field">
-                    <dt>
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.sourceCutoff' | transloco
-                      }}
-                    </dt>
-                    <dd class="ib-num">{{ lh.sourceCompletionCutoff | localeInstant }}</dd>
-                  </div>
-                }
-                @if (lh.claimedPermitId || lh.retainedPermitId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.permitIds' | transloco
-                      }}
-                    </dt>
-                    <dd class="mono">
-                      <span>
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.claimedPermitId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                      <span class="detail-sub">
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.retainedPermitId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                    </dd>
-                  </div>
-                }
-                @if (lh.claimedGrantId || lh.retainedGrantId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{ 'sales.offlineReconciliation.detail.licenceHistory.grantIds' | transloco }}
-                    </dt>
-                    <dd class="mono">
-                      <span>
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.claimedGrantId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                      <span class="detail-sub">
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.retainedGrantId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                    </dd>
-                  </div>
-                }
-                @if (lh.claimedLeaseId || lh.originalLeaseId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{ 'sales.offlineReconciliation.detail.licenceHistory.leaseIds' | transloco }}
-                    </dt>
-                    <dd class="mono">
-                      <span>
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.claimedLeaseId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                      <span class="detail-sub">
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.originalLeaseId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                    </dd>
-                  </div>
-                }
-                @if (lh.claimedKeyId || lh.retainedKeyId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{ 'sales.offlineReconciliation.detail.licenceHistory.keyIds' | transloco }}
-                    </dt>
-                    <dd class="mono">
-                      <span>
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.claimedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.claimedKeyId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                      <span class="detail-sub">
-                        {{
-                          'sales.offlineReconciliation.detail.licenceHistory.retainedValue'
-                            | transloco
-                              : {
-                                  value:
-                                    lh.retainedKeyId ??
-                                    ('sales.offlineReconciliation.notRecorded' | transloco),
-                                }
-                        }}
-                      </span>
-                    </dd>
-                  </div>
-                }
-                @if (lh.claimedSnapshotId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{
-                        'sales.offlineReconciliation.detail.licenceHistory.snapshotId' | transloco
-                      }}
-                    </dt>
-                    <dd class="mono">{{ lh.claimedSnapshotId }}</dd>
-                  </div>
-                }
-              </dl>
-
-              <div class="licence-history-observations">
-                <h4 class="licence-history-subtitle">
-                  {{
-                    'sales.offlineReconciliation.detail.licenceHistory.observationsTitle'
-                      | transloco
-                  }}
-                </h4>
-                @if (!lh.hasStoredObservations) {
-                  <p class="panel-hint observations-unknown" role="note">
-                    {{
-                      'sales.offlineReconciliation.detail.licenceHistory.observationsUnknown'
-                        | transloco
-                    }}
-                  </p>
-                } @else {
-                  <ol class="observation-list">
-                    @for (obs of lh.observations; track $index) {
-                      <li class="observation-item">
-                        <div class="event-head">
-                          <strong>{{ licenceHistoryReasonKey(obs.reasonCode) | transloco }}</strong>
-                          <span class="detail-sub ib-num">{{ obs.observedAt | localeInstant }}</span>
-                        </div>
-                        <p class="event-reason">
-                          {{ licenceHistorySubreasonKey(obs.subreason) | transloco }}
-                        </p>
-                        @if (obs.comparedField) {
-                          <div class="detail-sub">
-                            {{
-                              'sales.offlineReconciliation.detail.licenceHistory.comparedFieldValue'
-                                | transloco
-                                  : {
-                                      field: (licenceHistoryFieldKey(obs.comparedField) | transloco),
-                                    }
-                            }}
-                          </div>
-                        }
-                        @if (obs.windowStart && obs.windowEnd) {
-                          <div class="detail-sub ib-num">
-                            {{
-                              'sales.offlineReconciliation.detail.licenceHistory.observedWindowValue'
-                                | transloco
-                                  : {
-                                      from: (obs.windowStart | localeInstant),
-                                      to: (obs.windowEnd | localeInstant),
-                                    }
-                            }}
-                          </div>
-                        }
-                        @if (obs.sourceCompletionCutoff) {
-                          <div class="detail-sub ib-num">
-                            {{
-                              'sales.offlineReconciliation.detail.licenceHistory.observedCutoffValue'
-                                | transloco: { date: (obs.sourceCompletionCutoff | localeInstant) }
-                            }}
-                          </div>
-                        }
-                        @if (
-                          obs.observedAccountRevision !== null || obs.observedShopRevision !== null
-                        ) {
-                          <div class="detail-sub ib-num">
-                            {{
-                              'sales.offlineReconciliation.detail.licenceHistory.observedRevisions'
-                                | transloco
-                                  : {
-                                      account:
-                                        obs.observedAccountRevision ??
-                                        ('sales.offlineReconciliation.notRecorded' | transloco),
-                                      shop:
-                                        obs.observedShopRevision ??
-                                        ('sales.offlineReconciliation.notRecorded' | transloco),
-                                    }
-                            }}
-                          </div>
-                        }
-                        @if (obs.competingSubmissionId) {
-                          <div class="detail-sub mono">
-                            {{
-                              'sales.offlineReconciliation.detail.licenceHistory.competingReceipt'
-                                | transloco: { id: obs.competingSubmissionId }
-                            }}
-                          </div>
-                        }
-                      </li>
-                    }
-                  </ol>
-                }
-              </div>
-            </section>
-          }
-
-          @if (detail.tillLatePosting; as late) {
-            <section class="detail-block">
-              <h3 class="detail-block-title">{{ 'tills.supplements' | transloco }}</h3>
-              <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
-              <p class="ib-num">
-                {{ late.evidenceStatus }} ·
-                {{
-                  late.supplementalAmount === null
-                    ? ('tills.unknownAmount' | transloco)
-                    : (late.supplementalAmount | localeMoney)
-                }}
-              </p>
-              <p class="detail-sub">
-                {{ late.sourceBusinessDate }} · {{ late.recordedAt | localeInstant }} ·
-                {{ late.managerReason }} · {{ late.evidenceReason }}
-              </p>
-            </section>
-          }
-
-          @if (detail.printedQuantity !== null || detail.unresolvedQuantity !== null) {
-            <div class="detail-block">
-              <h3 class="detail-block-title">
-                {{ 'sales.offlineReconciliation.detail.quantitiesTitle' | transloco }}
-              </h3>
-              <dl class="quantity-grid">
-                <div class="quantity-cell">
-                  <dt>{{ 'sales.offlineReconciliation.detail.quantities.printed' | transloco }}</dt>
-                  <dd class="ib-num">{{ detail.printedQuantity ?? 0 | number: '1.0-3' }}</dd>
-                </div>
-                <div class="quantity-cell">
-                  <dt>
-                    {{ 'sales.offlineReconciliation.detail.quantities.available' | transloco }}
-                  </dt>
-                  <dd class="ib-num">{{ detail.availableQuantity ?? 0 | number: '1.0-3' }}</dd>
-                </div>
-                <div class="quantity-cell">
-                  <dt>
-                    {{ 'sales.offlineReconciliation.detail.quantities.consumed' | transloco }}
-                  </dt>
-                  <dd class="ib-num">{{ detail.consumedQuantity ?? 0 | number: '1.0-3' }}</dd>
-                </div>
-                <div class="quantity-cell unresolved">
-                  <dt>
-                    {{ 'sales.offlineReconciliation.detail.quantities.unresolved' | transloco }}
-                  </dt>
-                  <dd class="ib-num">{{ detail.unresolvedQuantity ?? 0 | number: '1.0-3' }}</dd>
-                </div>
-              </dl>
             </div>
-          }
 
-          <div class="detail-block">
-            <h3 class="detail-block-title">
-              {{ 'sales.offlineReconciliation.detail.peopleTitle' | transloco }}
-            </h3>
-            <dl class="people-list">
-              @if (detail.submission; as sent) {
-                <div class="detail-field">
-                  <dt>
-                    {{ 'sales.offlineReconciliation.detail.people.originalIssuer' | transloco }}
-                  </dt>
-                  <dd>
-                    <ng-container
-                      *ngTemplateOutlet="personTpl; context: { $implicit: sent.originalIssuer }"
-                    />
-                  </dd>
-                </div>
-                @if (!sent.originalIssuer && sent.assertedIssuer) {
-                  <div class="detail-field">
-                    <dt>
-                      {{ 'sales.offlineReconciliation.detail.people.assertedIssuer' | transloco }}
-                    </dt>
-                    <dd>
-                      <ng-container
-                        *ngTemplateOutlet="personTpl; context: { $implicit: sent.assertedIssuer }"
-                      />
-                    </dd>
-                  </div>
-                }
-                <div class="detail-field">
-                  <dt>{{ 'sales.offlineReconciliation.detail.people.submittedBy' | transloco }}</dt>
-                  <dd>
-                    <ng-container
-                      *ngTemplateOutlet="personTpl; context: { $implicit: sent.submittedBy }"
-                    />
-                    <span class="detail-sub">
-                      {{ submissionSourceLabelKey(sent.source) | transloco }}
-                    </span>
-                    <span class="detail-sub ib-num">
-                      {{
-                        'sales.offlineReconciliation.detail.receivedAt'
-                          | transloco: { date: (sent.receivedAt | localeInstant) }
-                      }}
-                    </span>
-                  </dd>
-                </div>
-                @if (sent.recoveryOperationId) {
-                  <div class="detail-field">
-                    <dt>
-                      {{
-                        'sales.offlineReconciliation.detail.people.recoveryOperation' | transloco
-                      }}
-                    </dt>
-                    <dd class="mono">{{ sent.recoveryOperationId }}</dd>
-                  </div>
-                }
-              } @else {
-                <div class="detail-field">
-                  <dt>
-                    {{ 'sales.offlineReconciliation.detail.people.originalIssuer' | transloco }}
-                  </dt>
-                  <dd>{{ 'sales.offlineReconciliation.notRecorded' | transloco }}</dd>
-                </div>
-              }
-              <div class="detail-field">
-                <dt>{{ 'sales.offlineReconciliation.detail.people.openedBy' | transloco }}</dt>
-                <dd>
-                  <ng-container
-                    *ngTemplateOutlet="personTpl; context: { $implicit: detail.createdBy }"
-                  />
-                </dd>
-              </div>
-              @if (detail.resolvedBy) {
-                <div class="detail-field">
-                  <dt>{{ 'sales.offlineReconciliation.detail.people.resolvedBy' | transloco }}</dt>
-                  <dd>
-                    <ng-container
-                      *ngTemplateOutlet="personTpl; context: { $implicit: detail.resolvedBy }"
-                    />
-                    @if (detail.resolvedAt) {
-                      <span class="detail-sub ib-num">{{ detail.resolvedAt | localeInstant }}</span>
-                    }
-                  </dd>
-                </div>
-              }
-            </dl>
-          </div>
-
-          @if (detail.submission; as sent) {
-            <div class="detail-block invoice-snapshot">
-              <h3 class="detail-block-title">
-                {{ 'sales.offlineReconciliation.detail.invoiceTitle' | transloco }}
-              </h3>
-              <p class="panel-hint">
-                {{ 'sales.offlineReconciliation.detail.invoiceHint' | transloco }}
-              </p>
-              <dl class="detail-grid">
-                <div class="detail-field">
-                  <dt>{{ 'sales.offlineReconciliation.detail.soldAt' | transloco }}</dt>
-                  <dd class="ib-num">{{ sent.invoice.soldAt | localeInstant }}</dd>
-                </div>
-                <div class="detail-field lease-window">
-                  <dt>{{ 'sales.offlineReconciliation.detail.leaseWindow' | transloco }}</dt>
-                  <dd class="ib-num">
-                    @if (sent.leaseReservedAt && sent.leaseExpiresAt) {
-                      {{
-                        'sales.offlineReconciliation.detail.leaseWindowValue'
-                          | transloco
-                            : {
-                                from: (sent.leaseReservedAt | localeInstant),
-                                to: (sent.leaseExpiresAt | localeInstant),
-                              }
-                      }}
-                    } @else {
-                      {{ 'sales.offlineReconciliation.detail.noLease' | transloco }}
-                    }
-                  </dd>
-                </div>
-                <div class="detail-field">
-                  <dt>{{ 'sales.offlineReconciliation.detail.customer' | transloco }}</dt>
-                  <dd>
-                    {{
-                      sent.invoice.customerName ??
-                        ('sales.offlineReconciliation.detail.walkIn' | transloco)
-                    }}
-                    @if (sent.invoice.customerPhone) {
-                      <span class="detail-sub ib-num">{{ sent.invoice.customerPhone }}</span>
-                    }
-                  </dd>
-                </div>
-                <div class="detail-field">
-                  <dt>{{ 'sales.offlineReconciliation.detail.paymentMethod' | transloco }}</dt>
-                  <dd>{{ paymentMethodLabelKey(sent.invoice.paymentMethod) | transloco }}</dd>
-                </div>
-              </dl>
-              <div class="snapshot-table-wrap" tabindex="0">
-                <table class="ib-table snapshot-lines">
-                  <thead>
-                    <tr>
-                      <th scope="col">
-                        {{ 'sales.offlineReconciliation.detail.line.item' | transloco }}
-                      </th>
-                      <th scope="col" class="ib-table__num">
-                        {{ 'sales.offlineReconciliation.detail.line.quantity' | transloco }}
-                      </th>
-                      <th scope="col" class="ib-table__num">
-                        {{ 'sales.offlineReconciliation.detail.line.price' | transloco }}
-                      </th>
-                      <th scope="col" class="ib-table__num">
-                        {{ 'sales.offlineReconciliation.detail.line.tax' | transloco }}
-                      </th>
-                      <th scope="col" class="ib-table__num">
-                        {{ 'sales.offlineReconciliation.detail.line.total' | transloco }}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (line of sent.invoice.lines; track $index) {
-                      <tr>
-                        <td>
-                          <div>{{ line.itemName }}</div>
-                          @if (line.batchNumber) {
-                            <div class="detail-sub">
-                              {{
-                                'sales.offlineReconciliation.detail.line.batch'
-                                  | transloco: { batch: line.batchNumber }
-                              }}
-                            </div>
-                          }
-                        </td>
-                        <td class="ib-table__num ib-num">{{ line.quantity | number: '1.0-3' }}</td>
-                        <td class="ib-table__num ib-num">{{ line.salesPrice | localeMoney }}</td>
-                        <td class="ib-table__num ib-num">{{ line.taxAmount | localeMoney }}</td>
-                        <td class="ib-table__num ib-num">{{ line.totalAmount | localeMoney }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-              <dl class="snapshot-totals ib-num">
-                <div>
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.subtotal' | transloco }}</dt>
-                  <dd>{{ sent.invoice.subtotalBeforeDiscount | localeMoney }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.discount' | transloco }}</dt>
-                  <dd>{{ sent.invoice.totalDiscountAmount | localeMoney }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.tax' | transloco }}</dt>
-                  <dd>{{ sent.invoice.totalTaxAmount | localeMoney }}</dd>
-                </div>
-                <div class="grand">
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.total' | transloco }}</dt>
-                  <dd>{{ sent.invoice.totalAmount | localeMoney }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.paid' | transloco }}</dt>
-                  <dd>{{ sent.invoice.paidAmount | localeMoney }}</dd>
-                </div>
-                <div>
-                  <dt>{{ 'sales.offlineReconciliation.detail.totals.due' | transloco }}</dt>
-                  <dd>{{ sent.invoice.dueAmount | localeMoney }}</dd>
-                </div>
-              </dl>
-            </div>
-          }
-
-          <div class="detail-block">
-            <h3 class="detail-block-title">
-              {{ 'sales.offlineReconciliation.detail.eventsTitle' | transloco }}
-            </h3>
-            @if (detail.events.length === 0) {
-              <p class="panel-hint">
-                {{ 'sales.offlineReconciliation.detail.noEvents' | transloco }}
-              </p>
-            } @else {
-              <ol class="event-list">
-                @for (event of detail.events; track $index) {
-                  <li class="event-item">
-                    <div class="event-head">
-                      <strong>{{ actionLabelKey(event.action) | transloco }}</strong>
-                      <span class="detail-sub">
-                        {{ caseStatusLabelKey(event.fromStatus) | transloco }} →
-                        {{ caseStatusLabelKey(event.toStatus) | transloco }}
-                      </span>
-                    </div>
-                    <div class="detail-sub ib-num">
-                      <ng-container
-                        *ngTemplateOutlet="personTpl; context: { $implicit: event.actor }"
-                      />
-                      · {{ event.occurredAt | localeInstant }}
-                    </div>
-                    <p class="event-reason">{{ event.reason }}</p>
-                    @if (event.linkedOperationId) {
-                      <div class="detail-sub mono">
-                        {{
-                          'sales.offlineReconciliation.detail.linkedOperation'
-                            | transloco: { id: event.linkedOperationId }
-                        }}
-                      </div>
-                    }
-                  </li>
-                }
-              </ol>
-            }
-          </div>
-
-          @if (detail.status !== 'Resolved') {
-            <app-till-pending-actions
-              (lockedChange)="resolveLocked.set($event)"
-              action="reconciliation-resolution"
-              [target]="detail.caseId"
-            />
-            <form
-              [attr.inert]="resolveLocked() ? '' : null"
-              class="resolve-form"
-              (ngSubmit)="submitResolve()"
-              novalidate
-            >
-              <h3 class="detail-block-title">
-                {{ 'sales.offlineReconciliation.resolve.title' | transloco }}
-              </h3>
-              @if (detail.availableActions.length === 0) {
-                <p class="panel-hint no-actions">
-                  {{
-                    (isReviewer()
-                      ? 'sales.offlineReconciliation.resolve.noActionsReviewer'
-                      : 'sales.offlineReconciliation.resolve.noActions'
-                    ) | transloco
-                  }}
-                </p>
-              } @else {
-                <p class="panel-hint">
-                  {{ 'sales.offlineReconciliation.resolve.hint' | transloco }}
-                </p>
-
-                <div class="ib-field form-field">
-                  <label class="field-label" for="resolve-action">
-                    {{ 'sales.offlineReconciliation.resolve.action' | transloco }}
-                  </label>
-                  <select
-                    id="resolve-action"
-                    name="resolveAction"
-                    class="ib-select resolve-action-select"
-                    [ngModel]="resolveAction()"
-                    (ngModelChange)="resolveAction.set($event)"
-                    [disabled]="!canResolve()"
-                  >
-                    <option [ngValue]="null">
-                      {{ 'sales.offlineReconciliation.resolve.actionPlaceholder' | transloco }}
-                    </option>
-                    @for (option of actionOptions(); track option.value) {
-                      <option [ngValue]="option.value">{{ option.label }}</option>
-                    }
-                  </select>
-                  @if (resolveAttempted() && actionErrorKey(); as errorKey) {
-                    <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
-                  }
-                </div>
-
-                @if (needsLinkedOperation()) {
-                  <div class="ib-field form-field">
-                    <label class="field-label" for="resolve-linked">
-                      {{
-                        (resolveAction() === 'LinkExistingSale'
-                          ? 'sales.offlineReconciliation.resolve.linkedSale'
-                          : 'sales.offlineReconciliation.resolve.linkedAdjustment'
-                        ) | transloco
-                      }}
-                    </label>
-                    @if (linkOptions().length > 0) {
-                      <select
-                        id="resolve-linked"
-                        name="resolveLinked"
-                        class="ib-select linked-operation-select"
-                        [ngModel]="resolveLinkedOperationId() || null"
-                        (ngModelChange)="resolveLinkedOperationId.set($event ?? '')"
-                        [disabled]="!canResolve()"
-                      >
-                        <option [ngValue]="null">
-                          {{ 'sales.offlineReconciliation.resolve.candidatePlaceholder' | transloco }}
-                        </option>
-                        @for (option of linkOptions(); track option.value) {
-                          <option [ngValue]="option.value">{{ option.label }}</option>
-                        }
-                      </select>
-                      @if (resolveAttempted() && linkedErrorKey(); as errorKey) {
-                        <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
-                      }
-                    } @else {
-                      <div class="no-candidates" role="note">
-                        <p class="field-hint">
-                          @if (resolveAction() === 'LinkExistingSale') {
-                            {{ 'sales.offlineReconciliation.resolve.noSaleCandidates' | transloco }}
-                          } @else {
-                            {{
-                              'sales.offlineReconciliation.resolve.noAdjustmentCandidates'
-                                | transloco: { quantity: formatQuantity(detail.unresolvedQuantity) }
-                            }}
-                          }
-                        </p>
-                        <button
-                          type="button"
-                          ibButton
-                          variant="outline"
-                          size="sm"
-                          class="reload-case-btn"
-                          [disabled]="isOffline() || detailState() === 'loading'"
-                          (click)="reloadCase()"
-                        >
-                          <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-                          <span>{{
-                            'sales.offlineReconciliation.resolve.reloadCase' | transloco
-                          }}</span>
-                        </button>
-                      </div>
-                    }
-                  </div>
-                }
-
-                <div class="ib-field form-field">
-                  <label class="field-label" for="resolve-reason">
-                    {{ 'sales.offlineReconciliation.resolve.reason' | transloco }}
-                  </label>
-                  <textarea
-                    id="resolve-reason"
-                    name="resolveReason"
-                    class="ib-textarea resolve-reason"
-                    rows="3"
-                    [ngModel]="resolveReason()"
-                    (ngModelChange)="resolveReason.set($event)"
-                    [placeholder]="
-                      'sales.offlineReconciliation.resolve.reasonPlaceholder' | transloco
-                    "
-                    [disabled]="!canResolve()"
-                    [attr.aria-invalid]="resolveAttempted() && reasonErrorKey() ? 'true' : null"
-                    aria-describedby="resolve-reason-count"
-                  ></textarea>
-                  <p
-                    id="resolve-reason-count"
-                    class="reason-count ib-num"
-                    [class.over]="trimmedReasonLength() > reasonMaxLength"
-                  >
-                    {{
-                      'sales.offlineReconciliation.resolve.reasonCount'
-                        | transloco: { count: trimmedReasonLength() }
-                    }}
-                  </p>
-                  @if (resolveAttempted() && reasonErrorKey(); as errorKey) {
-                    <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
-                  }
-                </div>
-
-                @if (resolveAction() === 'ReconcileTillSale') {
-                  <fieldset class="till-evidence-fieldset">
-                    <legend>{{ 'tills.separateEvidence' | transloco }}</legend>
-                    <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
-                    <label class="ib-field">
-                      <span>{{ 'tills.evidenceStatus' | transloco }}</span>
-                      <select
-                        class="ib-select"
-                        name="tillEvidenceStatus"
-                        [(ngModel)]="evidenceStatus"
-                      >
-                        <option value="">{{ 'tills.choose' | transloco }}</option>
-                        <option value="Recorded">{{ 'tills.recorded' | transloco }}</option>
-                        <option value="Unknown">{{ 'tills.unknownAmount' | transloco }}</option>
-                      </select>
-                    </label>
-                    @if (
-                      detail.submission?.invoice?.tenderLines !== null &&
-                      detail.submission?.invoice?.tenderLines !== undefined
-                    ) {
-                      <pre class="mono">{{ detail.submission?.invoice?.tenderLines | json }}</pre>
-                    } @else if (evidenceStatus === 'Recorded') {
-                      <label class="ib-field">
-                        <span>{{ 'tills.tender' | transloco }}</span>
-                        <select
-                          class="ib-select"
-                          name="evidenceMethod"
-                          [(ngModel)]="evidenceMethod"
-                        >
-                          <option value="">{{ 'tills.choose' | transloco }}</option>
-                          @for (m of evidenceMethods; track m) {
-                            <option [value]="m">{{ 'tills.methods.' + m | transloco }}</option>
-                          }
-                        </select>
-                      </label>
-                    }
-                    <label class="ib-field">
-                      <span>{{ 'tills.evidenceReason' | transloco }}</span>
-                      <textarea
-                        class="ib-textarea"
-                        name="evidenceReason"
-                        maxlength="500"
-                        [(ngModel)]="evidenceReason"
-                      ></textarea>
-                    </label>
-                  </fieldset>
-                }
-
-                <div class="form-actions">
-                  <button
-                    type="submit"
-                    ibButton
-                    variant="primary"
-                    class="resolve-submit-btn"
-                    [loading]="resolving()"
-                    [disabled]="!canResolve()"
-                  >
-                    <svg lucideCheck [size]="15" aria-hidden="true" />
-                    <span>{{ 'sales.offlineReconciliation.resolve.submit' | transloco }}</span>
-                  </button>
-                </div>
-              }
-
-              @if (resolveMessage(); as message) {
-                <p
-                  class="resolve-message"
-                  [class.success]="message.kind === 'success'"
-                  [class.error]="message.kind === 'error'"
-                  [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
+            @if (selectedCase()) {
+              <div
+                class="detail-tabs"
+                role="tablist"
+                [attr.aria-label]="'sales.offlineReconciliation.detail.tabsAriaLabel' | transloco"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  class="detail-tab"
+                  data-testid="detail-tab-overview"
+                  [class.is-active]="detailSubTab() === 'overview'"
+                  [attr.aria-selected]="detailSubTab() === 'overview'"
+                  (click)="selectDetailTab('overview')"
                 >
-                  {{ message.key | transloco }}
+                  {{ 'sales.offlineReconciliation.detail.tabOverview' | transloco }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="detail-tab"
+                  data-testid="detail-tab-invoice"
+                  [class.is-active]="detailSubTab() === 'invoice'"
+                  [attr.aria-selected]="detailSubTab() === 'invoice'"
+                  (click)="selectDetailTab('invoice')"
+                >
+                  @if (invoiceLineCount() > 0) {
+                    {{
+                      'sales.offlineReconciliation.detail.tabInvoiceCount'
+                        | transloco: { count: invoiceLineCount() }
+                    }}
+                  } @else {
+                    {{ 'sales.offlineReconciliation.detail.tabInvoice' | transloco }}
+                  }
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="detail-tab"
+                  data-testid="detail-tab-audit"
+                  [class.is-active]="detailSubTab() === 'audit'"
+                  [attr.aria-selected]="detailSubTab() === 'audit'"
+                  (click)="selectDetailTab('audit')"
+                >
+                  @if (auditEventCount() > 0) {
+                    {{
+                      'sales.offlineReconciliation.detail.tabAuditCount'
+                        | transloco: { count: auditEventCount() }
+                    }}
+                  } @else {
+                    {{ 'sales.offlineReconciliation.detail.tabAudit' | transloco }}
+                  }
+                </button>
+              </div>
+            }
+
+            <div class="case-detail__body">
+              @if (detailState() === 'loading' && !selectedCase()) {
+                <div class="detail-loading">
+                  <span class="ib-skeleton rec-sk" style="width: 60%"></span>
+                  <span class="ib-skeleton rec-sk" style="width: 80%"></span>
+                  <span class="ib-skeleton rec-sk" style="width: 40%"></span>
+                </div>
+              } @else if (detailState() === 'error') {
+                <p class="ib-error-banner panel-error" role="alert">
+                  {{ 'sales.offlineReconciliation.detail.loadError' | transloco }}
+                </p>
+              } @else if (!selectedCase()) {
+                <p class="panel-hint">
+                  {{ 'sales.offlineReconciliation.cases.notLoaded' | transloco }}
                 </p>
               }
-            </form>
-          } @else if (resolveMessage(); as message) {
-            <p
-              class="resolve-message"
-              [class.success]="message.kind === 'success'"
-              [class.error]="message.kind === 'error'"
-              [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
-            >
-              {{ message.key | transloco }}
-            </p>
-          }
-        }
-      </section>
-    }
-  </div>
 
-  <!-- 5. Support bundle -->
-  <section class="ib-panel console-panel bundle-panel" aria-labelledby="bundle-title">
-    <div class="panel-header">
-      <div>
-        <h2 id="bundle-title" class="panel-title">
-          {{ 'sales.offlineReconciliation.bundle.title' | transloco }}
-        </h2>
-        <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.hint' | transloco }}</p>
-      </div>
-      <button
-        type="button"
-        ibButton
-        variant="primary"
-        class="export-bundle-btn"
-        [loading]="exporting()"
-        [disabled]="exporting() || handoff().unsyncedCount === 0"
-        (click)="exportBundle()"
-      >
-        <svg lucideDownload [size]="15" aria-hidden="true" />
-        <span>{{ 'sales.offlineReconciliation.bundle.export' | transloco }}</span>
-      </button>
-    </div>
-
-    @if (pendingExport(); as pending) {
-      <div class="pending-export" role="status">
-        <h3 class="detail-block-title">
-          {{ 'sales.offlineReconciliation.bundle.confirmTitle' | transloco }}
-        </h3>
-        <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.confirmHint' | transloco }}</p>
-        <ul class="pending-export-files">
-          @for (file of pending.files; track file.fileName) {
-            <li class="mono">{{ file.fileName }}</li>
-          }
-        </ul>
-        <div class="pending-export-actions">
-          <button
-            type="button"
-            ibButton
-            variant="primary"
-            size="sm"
-            class="confirm-export-btn"
-            (click)="confirmExportSaved()"
-          >
-            <svg lucideCheck [size]="14" aria-hidden="true" />
-            <span>
-              {{
-                (pending.files.length === 1
-                  ? 'sales.offlineReconciliation.bundle.confirmSavedOne'
-                  : 'sales.offlineReconciliation.bundle.confirmSavedAll'
-                ) | transloco: { count: pending.files.length }
-              }}
-            </span>
-          </button>
-          <button
-            type="button"
-            ibButton
-            variant="ghost"
-            size="sm"
-            class="discard-export-btn"
-            (click)="discardPendingExport()"
-          >
-            {{ 'sales.offlineReconciliation.bundle.discardExport' | transloco }}
-          </button>
-        </div>
-      </div>
-    }
-
-    @if (lastExport(); as exported) {
-      <p class="last-export ib-num">
-        @if (exported.files.length === 1) {
-          {{
-            'sales.offlineReconciliation.bundle.lastExport'
-              | transloco
-                : {
-                    date: (exported.exportedAt | localeInstant),
-                    count: exported.clientSaleIds.length,
-                    checksum: exported.files[0].checksum.slice(0, 12),
-                  }
-          }}
-        } @else {
-          {{
-            'sales.offlineReconciliation.bundle.lastExportParts'
-              | transloco
-                : {
-                    date: (exported.exportedAt | localeInstant),
-                    count: exported.clientSaleIds.length,
-                    parts: exported.files.length,
-                  }
-          }}
-        }
-      </p>
-    }
-    @if (handoff().unsyncedCount === 0) {
-      <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.exportEmpty' | transloco }}</p>
-    }
-    @if (exportErrorKey(); as errorKey) {
-      <p class="ib-error-banner panel-error" role="alert">{{ errorKey | transloco }}</p>
-    }
-
-    @if (canRecover()) {
-      <div class="import-box">
-        <h3 class="detail-block-title">
-          {{ 'sales.offlineReconciliation.bundle.importTitle' | transloco }}
-        </h3>
-        <p class="panel-hint">{{ 'sales.offlineReconciliation.bundle.importHint' | transloco }}</p>
-        <div class="import-row">
-          <label class="file-picker">
-            <span class="field-label">
-              {{ 'sales.offlineReconciliation.bundle.chooseFile' | transloco }}
-            </span>
-            <input
-              type="file"
-              class="file-input"
-              accept="application/json,.json"
-              [disabled]="importing()"
-              (change)="onImportFileSelected($event)"
-            />
-          </label>
-          <button
-            type="button"
-            ibButton
-            variant="secondary"
-            class="submit-import-btn"
-            [loading]="importing()"
-            [disabled]="isOffline() || importing() || !importFile()"
-            (click)="submitImport()"
-          >
-            <svg lucideUpload [size]="15" aria-hidden="true" />
-            <span>{{ 'sales.offlineReconciliation.bundle.submit' | transloco }}</span>
-          </button>
-        </div>
-        @if (importFile(); as file) {
-          <p class="panel-hint">
-            {{ 'sales.offlineReconciliation.bundle.selectedFile' | transloco: { name: file.name } }}
-          </p>
-        }
-        @if (importErrorKey(); as errorKey) {
-          <p class="ib-error-banner panel-error import-error" role="alert">
-            {{ errorKey | transloco }}
-          </p>
-        }
-
-        @if (importResults(); as result) {
-          <div class="import-results" role="status">
-            <h4 class="queue-group-title">
-              {{ 'sales.offlineReconciliation.bundle.resultsTitle' | transloco }}
-            </h4>
-            <ul class="queue-list">
-              @for (row of result.results; track row.clientSaleId) {
-                <li class="queue-row import-result">
-                  <div class="queue-row-main">
-                    <strong class="queue-invoice">{{ row.invoiceNumber }}</strong>
-                    <ib-tag [tone]="tagTone(recoveryStatusSeverity(row.status))">
-                      {{ recoveryStatusLabelKey(row.status) | transloco }}
-                    </ib-tag>
-                    @for (problem of row.errors; track $index) {
-                      <span class="queue-meta">
-                        {{ reconciliationErrorKey(problem.code) | transloco }}
-                      </span>
+              @if (selectedCase(); as detail) {
+                @if (detailSubTab() === 'overview') {
+                  <dl class="detail-grid">
+                    <div class="detail-field">
+                      <dt>{{ 'sales.offlineReconciliation.detail.reason' | transloco }}</dt>
+                      <dd>{{ reasonKey(detail.reasonCodes) | transloco }}</dd>
+                    </div>
+                    <div class="detail-field">
+                      <dt>{{ 'sales.offlineReconciliation.detail.issueType' | transloco }}</dt>
+                      <dd>{{ issueTypeLabelKey(detail.issueType) | transloco }}</dd>
+                      @if (detail.issueType === 'ExpiryReview') {
+                        <p role="status">{{ 'expiry.offline.review' | transloco }}</p>
+                      }
+                    </div>
+                    <div class="detail-field wide">
+                      <dt>{{ 'sales.offlineReconciliation.detail.message' | transloco }}</dt>
+                      <dd>{{ detail.message }}</dd>
+                    </div>
+                    <div class="detail-field">
+                      <dt>{{ 'sales.offlineReconciliation.detail.openedAt' | transloco }}</dt>
+                      <dd class="ib-num">{{ detail.createdAt | localeInstant }}</dd>
+                    </div>
+                    @if (detail.resolution) {
+                      <div class="detail-field">
+                        <dt>{{ 'sales.offlineReconciliation.detail.resolution' | transloco }}</dt>
+                        <dd>{{ actionLabelKey(detail.resolution) | transloco }}</dd>
+                      </div>
                     }
-                  </div>
-                  <div class="queue-row-actions">
-                    @if (row.saleId) {
+                    @if (detail.resolutionReason) {
+                      <div class="detail-field wide">
+                        <dt>
+                          {{ 'sales.offlineReconciliation.detail.resolutionReason' | transloco }}
+                        </dt>
+                        <dd>{{ detail.resolutionReason }}</dd>
+                      </div>
+                    }
+                    <div class="detail-field wide">
+                      <details>
+                        <summary>{{ 'recordReferences.details' | transloco }}</summary>
+                        <dl class="tech-ref-grid">
+                          <div class="detail-field">
+                            <dt>{{ 'sales.offlineReconciliation.detail.device' | transloco }}</dt>
+                            <dd class="mono">{{ detail.deviceId }}</dd>
+                          </div>
+                          <div class="detail-field">
+                            <dt>
+                              {{ 'sales.offlineReconciliation.detail.clientSaleId' | transloco }}
+                            </dt>
+                            <dd class="mono">{{ detail.clientSaleId }}</dd>
+                          </div>
+                        </dl>
+                      </details>
+                    </div>
+                  </dl>
+
+                  @if (detail.saleId) {
+                    <p class="linked-sale">
+                      <span>{{ 'sales.offlineReconciliation.detail.linkedSale' | transloco }}</span>
                       <a
                         class="print-link"
-                        [href]="salePrintHref(row.saleId)"
+                        [href]="salePrintHref(detail.saleId)"
                         target="_blank"
                         rel="noopener"
                       >
                         <svg lucidePrinter [size]="14" aria-hidden="true" />
-                        <span>{{ 'sales.offlineReconciliation.print' | transloco }}</span>
+                        <span>{{ 'sales.offlineReconciliation.detail.printSale' | transloco }}</span>
                       </a>
-                    }
-                    @if (row.caseId; as caseId) {
-                      <button
-                        type="button"
-                        ibButton
-                        variant="outline"
-                        size="sm"
-                        class="row-action-btn"
-                        (click)="openCase(caseId)"
-                      >
-                        <span>{{ 'sales.offlineReconciliation.openCase' | transloco }}</span>
-                        <svg lucideArrowRight [size]="14" aria-hidden="true" />
-                      </button>
-                    }
-                  </div>
-                </li>
+                    </p>
+                  }
+
+                  @if (detail.printedQuantity !== null || detail.unresolvedQuantity !== null) {
+                    <div class="detail-block">
+                      <h3 class="detail-block-title">
+                        {{ 'sales.offlineReconciliation.detail.quantitiesTitle' | transloco }}
+                      </h3>
+                      <dl class="quantity-grid">
+                        <div class="quantity-cell">
+                          <dt>
+                            {{ 'sales.offlineReconciliation.detail.quantities.printed' | transloco }}
+                          </dt>
+                          <dd class="ib-num">{{ detail.printedQuantity ?? 0 | number: '1.0-3' }}</dd>
+                        </div>
+                        <div class="quantity-cell">
+                          <dt>
+                            {{
+                              'sales.offlineReconciliation.detail.quantities.available' | transloco
+                            }}
+                          </dt>
+                          <dd class="ib-num">
+                            {{ detail.availableQuantity ?? 0 | number: '1.0-3' }}
+                          </dd>
+                        </div>
+                        <div class="quantity-cell">
+                          <dt>
+                            {{
+                              'sales.offlineReconciliation.detail.quantities.consumed' | transloco
+                            }}
+                          </dt>
+                          <dd class="ib-num">
+                            {{ detail.consumedQuantity ?? 0 | number: '1.0-3' }}
+                          </dd>
+                        </div>
+                        <div class="quantity-cell unresolved">
+                          <dt>
+                            {{
+                              'sales.offlineReconciliation.detail.quantities.unresolved' | transloco
+                            }}
+                          </dt>
+                          <dd class="ib-num">
+                            {{ detail.unresolvedQuantity ?? 0 | number: '1.0-3' }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                  }
+
+                  @if (detail.licenceHistory; as lh) {
+                    <app-reconciliation-licence-history
+                      [licenceHistory]="lh"
+                      [isOffline]="isOffline()"
+                      [loading]="detailState() === 'loading'"
+                      (reloadCase)="reloadCase()"
+                    />
+                  }
+
+                  @if (detail.tillLatePosting; as late) {
+                    <section class="detail-block">
+                      <h3 class="detail-block-title">{{ 'tills.supplements' | transloco }}</h3>
+                      <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
+                      <p class="ib-num">
+                        {{ late.evidenceStatus }} ·
+                        {{
+                          late.supplementalAmount === null
+                            ? ('tills.unknownAmount' | transloco)
+                            : (late.supplementalAmount | localeMoney)
+                        }}
+                      </p>
+                      <p class="detail-sub">
+                        {{ late.sourceBusinessDate }} · {{ late.recordedAt | localeInstant }} ·
+                        {{ late.managerReason }} · {{ late.evidenceReason }}
+                      </p>
+                    </section>
+                  }
+
+                  @if (detail.status !== 'Resolved') {
+                    <app-till-pending-actions
+                      (lockedChange)="resolveLocked.set($event)"
+                      action="reconciliation-resolution"
+                      [target]="detail.caseId"
+                    />
+                    <form
+                      [attr.inert]="resolveLocked() ? '' : null"
+                      class="resolve-form"
+                      (ngSubmit)="submitResolve()"
+                      novalidate
+                    >
+                      <h3 class="detail-block-title">
+                        {{ 'sales.offlineReconciliation.resolve.title' | transloco }}
+                      </h3>
+                      @if (detail.availableActions.length === 0) {
+                        <p class="panel-hint no-actions">
+                          {{
+                            (isReviewer()
+                              ? 'sales.offlineReconciliation.resolve.noActionsReviewer'
+                              : 'sales.offlineReconciliation.resolve.noActions'
+                            ) | transloco
+                          }}
+                        </p>
+                      } @else {
+                        <p class="panel-hint">
+                          {{ 'sales.offlineReconciliation.resolve.hint' | transloco }}
+                        </p>
+
+                        <div class="ib-field form-field">
+                          <label class="field-label" for="resolve-action">
+                            {{ 'sales.offlineReconciliation.resolve.action' | transloco }}
+                          </label>
+                          <select
+                            id="resolve-action"
+                            name="resolveAction"
+                            class="ib-select resolve-action-select"
+                            [ngModel]="resolveAction()"
+                            (ngModelChange)="resolveAction.set($event)"
+                            [disabled]="!canResolve()"
+                          >
+                            <option [ngValue]="null">
+                              {{
+                                'sales.offlineReconciliation.resolve.actionPlaceholder' | transloco
+                              }}
+                            </option>
+                            @for (option of actionOptions(); track option.value) {
+                              <option [ngValue]="option.value">{{ option.label }}</option>
+                            }
+                          </select>
+                          @if (resolveAttempted() && actionErrorKey(); as errorKey) {
+                            <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
+                          }
+                        </div>
+
+                        @if (needsLinkedOperation()) {
+                          <div class="ib-field form-field">
+                            <label class="field-label" for="resolve-linked">
+                              {{
+                                (resolveAction() === 'LinkExistingSale'
+                                  ? 'sales.offlineReconciliation.resolve.linkedSale'
+                                  : 'sales.offlineReconciliation.resolve.linkedAdjustment'
+                                ) | transloco
+                              }}
+                            </label>
+                            @if (linkOptions().length > 0) {
+                              <select
+                                id="resolve-linked"
+                                name="resolveLinked"
+                                class="ib-select linked-operation-select"
+                                [ngModel]="resolveLinkedOperationId() || null"
+                                (ngModelChange)="resolveLinkedOperationId.set($event ?? '')"
+                                [disabled]="!canResolve()"
+                              >
+                                <option [ngValue]="null">
+                                  {{
+                                    'sales.offlineReconciliation.resolve.candidatePlaceholder'
+                                      | transloco
+                                  }}
+                                </option>
+                                @for (option of linkOptions(); track option.value) {
+                                  <option [ngValue]="option.value">{{ option.label }}</option>
+                                }
+                              </select>
+                              @if (resolveAttempted() && linkedErrorKey(); as errorKey) {
+                                <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
+                              }
+                            } @else {
+                              <div class="no-candidates" role="note">
+                                <p class="field-hint">
+                                  @if (resolveAction() === 'LinkExistingSale') {
+                                    {{
+                                      'sales.offlineReconciliation.resolve.noSaleCandidates'
+                                        | transloco
+                                    }}
+                                  } @else {
+                                    {{
+                                      'sales.offlineReconciliation.resolve.noAdjustmentCandidates'
+                                        | transloco
+                                          : { quantity: formatQuantity(detail.unresolvedQuantity) }
+                                    }}
+                                  }
+                                </p>
+                                <button
+                                  type="button"
+                                  ibButton
+                                  variant="outline"
+                                  size="sm"
+                                  class="reload-case-btn"
+                                  [disabled]="isOffline() || detailState() === 'loading'"
+                                  (click)="reloadCase()"
+                                >
+                                  <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                                  <span>{{
+                                    'sales.offlineReconciliation.resolve.reloadCase' | transloco
+                                  }}</span>
+                                </button>
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        <div class="ib-field form-field">
+                          <label class="field-label" for="resolve-reason">
+                            {{ 'sales.offlineReconciliation.resolve.reason' | transloco }}
+                          </label>
+                          <textarea
+                            id="resolve-reason"
+                            name="resolveReason"
+                            class="ib-textarea resolve-reason"
+                            rows="3"
+                            [ngModel]="resolveReason()"
+                            (ngModelChange)="resolveReason.set($event)"
+                            [placeholder]="
+                              'sales.offlineReconciliation.resolve.reasonPlaceholder' | transloco
+                            "
+                            [disabled]="!canResolve()"
+                            [attr.aria-invalid]="
+                              resolveAttempted() && reasonErrorKey() ? 'true' : null
+                            "
+                            aria-describedby="resolve-reason-count"
+                          ></textarea>
+                          <p
+                            id="resolve-reason-count"
+                            class="reason-count ib-num"
+                            [class.over]="trimmedReasonLength() > reasonMaxLength"
+                          >
+                            {{
+                              'sales.offlineReconciliation.resolve.reasonCount'
+                                | transloco: { count: trimmedReasonLength() }
+                            }}
+                          </p>
+                          @if (resolveAttempted() && reasonErrorKey(); as errorKey) {
+                            <p class="field-error" role="alert">{{ errorKey | transloco }}</p>
+                          }
+                        </div>
+
+                        @if (resolveAction() === 'ReconcileTillSale') {
+                          <fieldset class="till-evidence-fieldset">
+                            <legend>{{ 'tills.separateEvidence' | transloco }}</legend>
+                            <p class="panel-hint">{{ 'tills.excluded' | transloco }}</p>
+                            <label class="ib-field">
+                              <span>{{ 'tills.evidenceStatus' | transloco }}</span>
+                              <select
+                                class="ib-select"
+                                name="tillEvidenceStatus"
+                                [(ngModel)]="evidenceStatus"
+                              >
+                                <option value="">{{ 'tills.choose' | transloco }}</option>
+                                <option value="Recorded">{{ 'tills.recorded' | transloco }}</option>
+                                <option value="Unknown">
+                                  {{ 'tills.unknownAmount' | transloco }}
+                                </option>
+                              </select>
+                            </label>
+                            @if (
+                              detail.submission?.invoice?.tenderLines !== null &&
+                              detail.submission?.invoice?.tenderLines !== undefined
+                            ) {
+                              <pre class="mono">{{ detail.submission?.invoice?.tenderLines | json }}</pre>
+                            } @else if (evidenceStatus === 'Recorded') {
+                              <label class="ib-field">
+                                <span>{{ 'tills.tender' | transloco }}</span>
+                                <select
+                                  class="ib-select"
+                                  name="evidenceMethod"
+                                  [(ngModel)]="evidenceMethod"
+                                >
+                                  <option value="">{{ 'tills.choose' | transloco }}</option>
+                                  @for (m of evidenceMethods; track m) {
+                                    <option [value]="m">
+                                      {{ 'tills.methods.' + m | transloco }}
+                                    </option>
+                                  }
+                                </select>
+                              </label>
+                            }
+                            <label class="ib-field">
+                              <span>{{ 'tills.evidenceReason' | transloco }}</span>
+                              <textarea
+                                class="ib-textarea"
+                                name="evidenceReason"
+                                maxlength="500"
+                                [(ngModel)]="evidenceReason"
+                              ></textarea>
+                            </label>
+                          </fieldset>
+                        }
+
+                        <div class="form-actions">
+                          <button
+                            type="submit"
+                            ibButton
+                            variant="primary"
+                            class="resolve-submit-btn"
+                            [loading]="resolving()"
+                            [disabled]="!canResolve()"
+                          >
+                            <svg lucideCheck [size]="15" aria-hidden="true" />
+                            <span>{{
+                              'sales.offlineReconciliation.resolve.submit' | transloco
+                            }}</span>
+                          </button>
+                        </div>
+                      }
+
+                      @if (resolveMessage(); as message) {
+                        <p
+                          class="resolve-message"
+                          [class.success]="message.kind === 'success'"
+                          [class.error]="message.kind === 'error'"
+                          [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
+                        >
+                          {{ message.key | transloco }}
+                        </p>
+                      }
+                    </form>
+                  } @else if (resolveMessage(); as message) {
+                    <p
+                      class="resolve-message"
+                      [class.success]="message.kind === 'success'"
+                      [class.error]="message.kind === 'error'"
+                      [attr.role]="message.kind === 'error' ? 'alert' : 'status'"
+                    >
+                      {{ message.key | transloco }}
+                    </p>
+                  }
+                } @else if (detailSubTab() === 'invoice') {
+                  <app-reconciliation-case-invoice-tab [submission]="detail.submission" />
+                } @else {
+                  <app-reconciliation-case-audit-tab [detail]="detail" />
+                }
               }
-            </ul>
-          </div>
+            </div>
+          </section>
+        } @else {
+          <section class="ib-panel console-panel case-detail-placeholder" aria-live="polite">
+            <svg lucideInbox [size]="28" class="placeholder-icon" aria-hidden="true" />
+            <h2 class="placeholder-title">
+              {{ 'sales.offlineReconciliation.cases.selectPromptTitle' | transloco }}
+            </h2>
+            <p class="panel-hint placeholder-hint">
+              {{ 'sales.offlineReconciliation.cases.selectPromptHint' | transloco }}
+            </p>
+          </section>
         }
       </div>
-    }
-  </section>
-
-  <!-- 6. Device hand-off -->
-  <section class="ib-panel console-panel handoff-panel" aria-labelledby="handoff-title">
-    <h2 id="handoff-title" class="panel-title">
-      {{ 'sales.offlineReconciliation.handoff.title' | transloco }}
-    </h2>
-    <p class="panel-hint handoff-scope">
-      {{ 'sales.offlineReconciliation.handoff.scope' | transloco }}
-    </p>
-    @if (handoff(); as check) {
-      @if (check.safeToRetire) {
-        <p class="handoff-notice safe" role="status">
-          <svg lucideCircleCheck [size]="18" aria-hidden="true" />
-          <span>
-            {{
-              (check.unsyncedCount === 0
-                ? 'sales.offlineReconciliation.handoff.safe'
-                : 'sales.offlineReconciliation.handoff.safeCovered'
-              ) | transloco: { count: check.unsyncedCount }
-            }}
-          </span>
-        </p>
-      } @else {
-        <div class="handoff-notice unsafe" role="alert">
-          <svg lucideAlertTriangle [size]="18" aria-hidden="true" />
-          <div>
-            <p>
-              {{
-                'sales.offlineReconciliation.handoff.notSafe'
-                  | transloco: { count: check.unsyncedCount }
-              }}
-            </p>
-            @if (lastExport() && check.uncoveredCount < check.unsyncedCount) {
-              <p>
-                {{
-                  'sales.offlineReconciliation.handoff.uncovered'
-                    | transloco: { count: check.uncoveredCount }
-                }}
-              </p>
-            }
-          </div>
-        </div>
-      }
-    }
-  </section>
-</section>
-
-<ng-template #personTpl let-person>
-  @if (personName(person); as name) {
-    <span class="person-name">{{ name }}</span>
-  } @else if (person) {
-    <span class="person-name unknown">
-      {{ 'sales.offlineReconciliation.unknownUser' | transloco }}
-    </span>
+    </div>
+  } @else if (activeTab() === 'browser') {
+    <div
+      id="rec-panel-browser"
+      role="tabpanel"
+      aria-labelledby="rec-tab-browser"
+      class="tab-content-narrow"
+    >
+      <app-reconciliation-browser-tab
+        [visibleCounts]="visibleCounts()"
+        [localState]="localState()"
+        [hasLocalRows]="hasLocalRows()"
+        [unsentRows]="unsentRows()"
+        [reviewRows]="reviewRows()"
+        [awaitingRows]="awaitingRows()"
+        [isOffline]="isOffline()"
+        [retryingIds]="retryingIds()"
+        (retrySale)="retry($event)"
+        (openCase)="openCase($event)"
+      />
+    </div>
   } @else {
-    <span class="person-name unknown">
-      {{ 'sales.offlineReconciliation.notRecorded' | transloco }}
-    </span>
+    <div
+      id="rec-panel-recovery"
+      role="tabpanel"
+      aria-labelledby="rec-tab-recovery"
+      class="tab-content-wide"
+    >
+      <app-reconciliation-recovery-tab
+        [handoff]="handoff()"
+        [lastExport]="lastExport()"
+        [pendingExport]="pendingExport()"
+        [exporting]="exporting()"
+        [exportErrorKey]="exportErrorKey()"
+        [canRecover]="canRecover()"
+        [isOffline]="isOffline()"
+        [importFile]="importFile()"
+        [importing]="importing()"
+        [importErrorKey]="importErrorKey()"
+        [importResults]="importResults()"
+        (exportBundle)="exportBundle()"
+        (confirmExportSaved)="confirmExportSaved()"
+        (discardPendingExport)="discardPendingExport()"
+        (importFileSelected)="onImportFileSelected($event)"
+        (submitImport)="submitImport()"
+        (openCase)="openCase($event)"
+      />
+    </div>
   }
-</ng-template>
+</section>

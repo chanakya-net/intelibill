@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { IbButtonDirective, IbCardComponent, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbDialogComponent, IbErrorBannerComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCheck, LucideEye } from '@lucide/angular';
 import { Subscription, finalize } from 'rxjs';
@@ -39,7 +39,6 @@ import { DiscountTargetItemsComponent } from './discount-rule-editor/discount-ta
     DecimalPipe,
     TranslocoPipe,
     IbButtonDirective,
-    IbCardComponent,
     IbDialogComponent,
     IbErrorBannerComponent,
     LucideCheck,

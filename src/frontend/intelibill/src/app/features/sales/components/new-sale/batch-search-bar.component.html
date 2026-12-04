@@ -36,6 +36,7 @@
                 [class.batch-combobox__option--active]="activeIndex() === i"
                 [attr.aria-selected]="activeIndex() === i ? 'true' : 'false'"
                 (mousedown)="$event.preventDefault()"
+                (mouseenter)="activeIndex.set(i)"
                 (click)="onSuggestionSelected(suggestion)"
               >
                 {{ suggestion }}

@@ -11,11 +11,13 @@
   <ng-template brnDialogContent [class]="overlayPaneClass()">
     <div [class]="modalClass()">
       <header class="ib-modal__header">
-        <div>
-          @if (eyebrow()) {
-            <p class="ib-eyebrow">{{ eyebrow() }}</p>
-          }
-          <h2 brnDialogTitle class="ib-modal__title">{{ title() }}</h2>
+        <div class="ib-modal__heading">
+          <div class="ib-modal__title-row">
+            <h2 brnDialogTitle class="ib-modal__title">{{ title() }}</h2>
+            @if (eyebrow()) {
+              <span class="ib-eyebrow ib-modal__eyebrow-pill">{{ eyebrow() }}</span>
+            }
+          </div>
           @if (subtitle()) {
             <p brnDialogDescription class="ib-modal__subtitle">{{ subtitle() }}</p>
           }
@@ -23,7 +25,7 @@
         @if (dismissible()) {
           <button
             type="button"
-            class="ib-btn ib-btn--ghost ib-btn--icon"
+            class="ib-btn ib-btn--ghost ib-btn--icon ib-modal__close"
             [disabled]="busy()"
             [attr.aria-label]="closeLabel()"
             (click)="requestClose()"
@@ -39,7 +41,12 @@
 
       @if (showFooter()) {
         <footer class="ib-modal__footer">
-          <ng-content select="[ibDialogFooter]" />
+          <div class="ib-modal__footer-start">
+            <ng-content select="[ibDialogFooterStart]" />
+          </div>
+          <div class="ib-modal__footer-end">
+            <ng-content select="[ibDialogFooter]" />
+          </div>
         </footer>
       }
 

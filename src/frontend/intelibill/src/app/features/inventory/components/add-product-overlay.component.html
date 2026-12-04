@@ -8,16 +8,19 @@
   [dismissible]="!isSubmitting()"
   [busy]="isSubmitting()"
   size="lg"
+  [flushBody]="true"
   panelClass="add-product-dialog"
   (closed)="onClose()"
 >
-  <form class="product-form" [formGroup]="form" (ngSubmit)="onSubmit()">
-    <app-definition-access-notice />
-    @if (serverError()) {
-      <ib-error-banner [message]="serverError() | transloco" />
-    }
+  <form class="product-form ib-dialog-split" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="ib-dialog-split__banner">
+      <app-definition-access-notice />
+      @if (serverError()) {
+        <ib-error-banner [message]="serverError() | transloco" />
+      }
+    </div>
 
-    <section class="ib-form-section">
+    <div class="ib-dialog-split__main">
       <p class="ib-section-label">{{ 'inventory.productFormSections.details' | transloco }}</p>
 
       <div class="ib-form-grid">
@@ -74,14 +77,14 @@
           <textarea
             id="add-product-description"
             class="ib-textarea"
-            rows="3"
+            rows="2"
             formControlName="description"
           ></textarea>
         </div>
       </div>
-    </section>
+    </div>
 
-    <section class="ib-form-section">
+    <div class="ib-dialog-split__rail">
       <p class="ib-section-label">
         {{ 'inventory.productFormSections.classification' | transloco }}
       </p>
@@ -156,18 +159,24 @@
           />
         </div>
       </div>
-    </section>
 
-    <section class="ib-form-section">
-      <p class="ib-section-label">{{ 'inventory.productFormSections.status' | transloco }}</p>
+      <div class="ib-dialog-split__rail-footer">
+        <div class="ib-switch-field">
+          <label for="isActive">{{ 'inventory.isActive' | transloco }}</label>
+          <input
+            id="isActive"
+            type="checkbox"
+            role="switch"
+            class="ib-switch"
+            formControlName="isActive"
+          />
+        </div>
 
-      <div class="ib-field ib-checkbox-field">
-        <input id="isActive" type="checkbox" class="product-checkbox" formControlName="isActive" />
-        <label for="isActive">{{ 'inventory.isActive' | transloco }}</label>
+        <p class="ib-dialog-split__note expiry-inheritance-note">
+          {{ 'expiry.newItemInherits' | transloco }}
+        </p>
       </div>
-    </section>
-
-    <p class="ib-field__hint expiry-inheritance-note">{{ 'expiry.newItemInherits' | transloco }}</p>
+    </div>
   </form>
 
   <ng-container ibDialogFooter>

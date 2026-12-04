@@ -1,0 +1,121 @@
+@if (submission(); as sent) {
+  <div class="detail-subtab-section invoice-snapshot">
+    <p class="panel-hint">
+      {{ 'sales.offlineReconciliation.detail.invoiceHint' | transloco }}
+    </p>
+    <dl class="detail-grid">
+      <div class="detail-field">
+        <dt>{{ 'sales.offlineReconciliation.detail.soldAt' | transloco }}</dt>
+        <dd class="ib-num">{{ sent.invoice.soldAt | localeInstant }}</dd>
+      </div>
+      <div class="detail-field lease-window">
+        <dt>{{ 'sales.offlineReconciliation.detail.leaseWindow' | transloco }}</dt>
+        <dd class="ib-num">
+          @if (sent.leaseReservedAt && sent.leaseExpiresAt) {
+            {{
+              'sales.offlineReconciliation.detail.leaseWindowValue'
+                | transloco
+                  : {
+                      from: (sent.leaseReservedAt | localeInstant),
+                      to: (sent.leaseExpiresAt | localeInstant),
+                    }
+            }}
+          } @else {
+            {{ 'sales.offlineReconciliation.detail.noLease' | transloco }}
+          }
+        </dd>
+      </div>
+      <div class="detail-field">
+        <dt>{{ 'sales.offlineReconciliation.detail.customer' | transloco }}</dt>
+        <dd>
+          {{
+            sent.invoice.customerName ?? ('sales.offlineReconciliation.detail.walkIn' | transloco)
+          }}
+          @if (sent.invoice.customerPhone) {
+            <span class="detail-sub ib-num">{{ sent.invoice.customerPhone }}</span>
+          }
+        </dd>
+      </div>
+      <div class="detail-field">
+        <dt>{{ 'sales.offlineReconciliation.detail.paymentMethod' | transloco }}</dt>
+        <dd>{{ paymentMethodLabelKey(sent.invoice.paymentMethod) | transloco }}</dd>
+      </div>
+    </dl>
+
+    <div class="snapshot-table-wrap" tabindex="0">
+      <table class="ib-table snapshot-lines">
+        <thead>
+          <tr>
+            <th scope="col">
+              {{ 'sales.offlineReconciliation.detail.line.item' | transloco }}
+            </th>
+            <th scope="col" class="ib-table__num">
+              {{ 'sales.offlineReconciliation.detail.line.quantity' | transloco }}
+            </th>
+            <th scope="col" class="ib-table__num">
+              {{ 'sales.offlineReconciliation.detail.line.price' | transloco }}
+            </th>
+            <th scope="col" class="ib-table__num">
+              {{ 'sales.offlineReconciliation.detail.line.tax' | transloco }}
+            </th>
+            <th scope="col" class="ib-table__num">
+              {{ 'sales.offlineReconciliation.detail.line.total' | transloco }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of sent.invoice.lines; track $index) {
+            <tr>
+              <td>
+                <div>{{ line.itemName }}</div>
+                @if (line.batchNumber) {
+                  <div class="detail-sub">
+                    {{
+                      'sales.offlineReconciliation.detail.line.batch'
+                        | transloco: { batch: line.batchNumber }
+                    }}
+                  </div>
+                }
+              </td>
+              <td class="ib-table__num ib-num">{{ line.quantity | number: '1.0-3' }}</td>
+              <td class="ib-table__num ib-num">{{ line.salesPrice | localeMoney }}</td>
+              <td class="ib-table__num ib-num">{{ line.taxAmount | localeMoney }}</td>
+              <td class="ib-table__num ib-num">{{ line.totalAmount | localeMoney }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <dl class="snapshot-totals ib-num">
+      <div>
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.subtotal' | transloco }}</dt>
+        <dd>{{ sent.invoice.subtotalBeforeDiscount | localeMoney }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.discount' | transloco }}</dt>
+        <dd>{{ sent.invoice.totalDiscountAmount | localeMoney }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.tax' | transloco }}</dt>
+        <dd>{{ sent.invoice.totalTaxAmount | localeMoney }}</dd>
+      </div>
+      <div class="grand">
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.total' | transloco }}</dt>
+        <dd>{{ sent.invoice.totalAmount | localeMoney }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.paid' | transloco }}</dt>
+        <dd>{{ sent.invoice.paidAmount | localeMoney }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'sales.offlineReconciliation.detail.totals.due' | transloco }}</dt>
+        <dd>{{ sent.invoice.dueAmount | localeMoney }}</dd>
+      </div>
+    </dl>
+  </div>
+} @else {
+  <p class="panel-hint detail-empty-note">
+    {{ 'sales.offlineReconciliation.detail.noInvoiceSnapshot' | transloco }}
+  </p>
+}

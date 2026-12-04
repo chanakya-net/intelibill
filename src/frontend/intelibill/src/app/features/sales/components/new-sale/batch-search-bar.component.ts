@@ -17,6 +17,11 @@ import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCamera, LucidePackage, LucideSearch } from '@lucide/angular';
 
+import {
+  nextComboboxIndex,
+  scrollComboboxOptionIntoView,
+} from '../../../../shared/utils/combobox-navigation.util';
+
 export interface SearchQueryEvent {
   readonly query: string;
 }
@@ -175,33 +180,34 @@ export class BatchSearchBarComponent implements OnChanges {
   }
 
   onInputKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown') {
+    const next = nextComboboxIndex(
+      event.key,
+      this.activeIndex(),
+      this.visibleSuggestions.length,
+      this.suggestionsOpen(),
+    );
+    if (next !== null) {
       event.preventDefault();
-      if (this.visibleSuggestions.length === 0) {
-        return;
-      }
       if (!this.suggestionsOpen()) {
         this.suggestionsOpen.set(true);
-        this.activeIndex.set(0);
-      } else {
-        this.activeIndex.set((this.activeIndex() + 1) % this.visibleSuggestions.length);
       }
+      this.activeIndex.set(next);
+      scrollComboboxOptionIntoView(
+        this.optionId(next),
+        (event.currentTarget as Element | null)?.ownerDocument,
+      );
       return;
     }
 
-    if (event.key === 'ArrowUp') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!this.suggestionsOpen() || this.visibleSuggestions.length === 0) {
-        return;
-      }
-      const next = this.activeIndex() <= 0 ? this.visibleSuggestions.length - 1 : this.activeIndex() - 1;
-      this.activeIndex.set(next);
       return;
     }
 
     if (event.key === 'Escape') {
       if (this.suggestionsOpen() || this.hasPendingDebounce) {
         event.preventDefault();
+        event.stopPropagation();
         this.closeSuggestions(false);
       }
       return;

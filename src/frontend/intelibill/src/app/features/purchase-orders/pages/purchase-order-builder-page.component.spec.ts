@@ -140,10 +140,10 @@ describe('PurchaseOrderBuilderPageComponent', () => {
       ['supplierReferenceNumber', 'input[formcontrolname="supplierReferenceNumber"]'],
       ['expectedDeliveryDate', 'input[formcontrolname="expectedDeliveryDate"]'],
     ]) {
-      const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+      const input = document.querySelector(selector) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       expect(input.getAttribute('aria-describedby')).toBe('po-builder-' + field + '-error');
-      const description = fixture.nativeElement.querySelector('#po-builder-' + field + '-error');
+      const description = document.querySelector('#po-builder-' + field + '-error');
       expect(description?.textContent).toContain('apiErrors.invalidField');
     }
   });
@@ -329,8 +329,10 @@ describe('PurchaseOrderBuilderPageComponent', () => {
     const fixture = TestBed.createComponent(PurchaseOrderBuilderPageComponent);
     await fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = document.body;
     expect(host.querySelector('input[role="combobox"][formcontrolname="supplierName"]')).toBeTruthy();
     expect(host.querySelectorAll('input[type="date"]').length).toBe(2);
     expect(host.querySelector('input[type="number"]')).toBeTruthy();
@@ -343,8 +345,9 @@ describe('PurchaseOrderBuilderPageComponent', () => {
     fixture.componentInstance.purchaseOrderId = 'po-1';
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = document.body;
     const placeButton = Array.from(host.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('purchaseOrders.actions.placeOrder'),
     ) as HTMLButtonElement;

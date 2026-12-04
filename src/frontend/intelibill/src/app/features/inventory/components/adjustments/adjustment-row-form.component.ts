@@ -30,6 +30,10 @@ import {
   InventoryBatchOption,
 } from '../../services/inventory.models';
 import { formatUtcIsoInstant } from '../../../../shared/utils/date-time.util';
+import {
+  nextComboboxIndex,
+  scrollComboboxOptionIntoView,
+} from '../../../../shared/utils/combobox-navigation.util';
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import {
   QuantityMessage,
@@ -73,6 +77,7 @@ export class AdjustmentRowFormComponent implements OnInit {
   readonly selectedBatch = signal<InventoryBatchOption | null>(null);
   readonly batchQuery = signal('');
   readonly batchMenuOpen = signal(false);
+  readonly activeBatchIndex = signal(-1);
   private readonly adjustmentDirectionValue = signal<InventoryAdjustmentDirection>('Decrease');
 
   readonly selectedBatchDecreaseBlocked = computed(() => {
@@ -167,6 +172,7 @@ export class AdjustmentRowFormComponent implements OnInit {
       )
       .slice(0, 15);
     this.batchSuggestions.set(matches);
+    this.activeBatchIndex.set(-1);
   }
 
   onBatchInput(raw: string): void {
@@ -186,14 +192,57 @@ export class AdjustmentRowFormComponent implements OnInit {
   onBatchBlur(): void {
     setTimeout(() => {
       this.batchMenuOpen.set(false);
+      this.activeBatchIndex.set(-1);
       const selected = this.selectedBatch();
       this.batchQuery.set(selected ? selected.label : '');
     }, 150);
   }
 
+  batchOptionId(index: number): string {
+    return `adjustment-batch-option-${index}`;
+  }
+
+  activeBatchOptionId(): string | null {
+    const index = this.activeBatchIndex();
+    return this.batchMenuOpen() && index >= 0 && index < this.batchSuggestions().length
+      ? this.batchOptionId(index)
+      : null;
+  }
+
+  onBatchKeydown(event: KeyboardEvent): void {
+    const suggestions = this.batchSuggestions();
+    const isOpen = this.batchMenuOpen() && suggestions.length > 0;
+    const next = nextComboboxIndex(event.key, this.activeBatchIndex(), suggestions.length, isOpen);
+    if (next !== null) {
+      event.preventDefault();
+      if (!this.batchMenuOpen()) {
+        this.batchMenuOpen.set(true);
+      }
+      this.activeBatchIndex.set(next);
+      scrollComboboxOptionIntoView(
+        this.batchOptionId(next),
+        (event.currentTarget as Element | null)?.ownerDocument,
+      );
+      return;
+    }
+    if (event.key === 'Enter' && isOpen && this.activeBatchIndex() >= 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onSelectBatch(suggestions[this.activeBatchIndex()]);
+      return;
+    }
+    if (event.key === 'Escape' && isOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.batchMenuOpen.set(false);
+      this.activeBatchIndex.set(-1);
+    }
+  }
+
   onClearBatch(): void {
     this.onBatchModelChange(null);
     this.batchMenuOpen.set(false);
+    this.activeBatchIndex.set(-1);
   }
 
   /** The refusal to show under the quantity: its unit and allowed decimals; null when the entry fits the item's unit. */
