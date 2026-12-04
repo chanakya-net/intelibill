@@ -505,6 +505,7 @@
     "balance": "Balance",
     "balanceDue": "Balance Due",
     "ledgerEntries": "Ledger Entries",
+    "ledgerEntriesSubtitle": "Review goods received, payments recorded, and the running balance for this supplier.",
     "entryType": "Entry Type",
     "amount": "Amount",
     "entryDate": "Entry Date",
@@ -647,7 +648,12 @@
       "overdue": "Overdue",
       "outstanding": "Outstanding",
       "dueDate": "Due Date",
-      "saleCancellationCredit": "Sale cancellation credit"
+      "saleCancellationCredit": "Sale cancellation credit",
+      "hidePaymentForm": "Hide payment form",
+      "fillFullDue": "Fill full due",
+      "showingTransactions": "Showing {{visible}} of {{total}} transactions",
+      "noOpenInvoices": "No open invoices",
+      "noReceipts": "No payment receipts"
     },
     "searchPlaceholder": "Search customers by name, phone, or address...",
     "summary": {
@@ -762,6 +768,7 @@
     "adjustmentVoided": "Adjustment voided successfully",
     "voidAdjustmentError": "Failed to void adjustment",
     "voidAdjustment": "Void",
+    "voidAdjustmentSubtitle": "Record a reason to void this stock adjustment and reverse its batch impact.",
     "voidedAt": "Voided at",
     "voidedBy": "Voided by",
     "voidReason": "Void reason",
@@ -770,6 +777,7 @@
     "voidReasonPlaceholder": "Enter the reason for voiding this adjustment",
     "voidReasonRequired": "Void reason is required.",
     "adjustBatch": "Adjust Batch",
+    "adjustBatchSubtitle": "Increase or decrease stock quantity for this batch with an audit reason.",
     "batchAdjusted": "Inventory batch adjusted successfully",
     "adjustBatchError": "Failed to adjust inventory batch",
     "countStock": "Count stock",
@@ -940,12 +948,14 @@
     "purchaseTaxModeMissingRows": "Some draft rows (marked below) were kept from an earlier version and their purchase cost tax was never confirmed. Edit each marked row, choose whether its purchase cost includes tax, then save.",
     "purchaseTaxModeRowUnconfirmed": "Purchase cost tax not confirmed. Edit this row to choose it.",
     "editPricesAndDetails": "Edit prices & details",
+    "editPricesSubtitle": "Update selling prices, tax settings, and lot details for this batch.",
     "editPricesHint": "This changes only selling prices and lot details. Change quantity with Count stock and purchase cost with Correct receipt cost.",
     "priceEditReason": "Reason (optional)",
     "priceEditReasonPlaceholder": "e.g. New MRP from the manufacturer",
     "batchPricesUpdated": "Batch prices and details updated",
     "correctReceiptCost": "Correct receipt cost",
     "receiptCostHint": "Enter the correct total for this receipt. Only the difference is posted to the supplier payable; stock and past sales are not changed.",
+    "receiptCostBlockedSubtitle": "Receipt cost correction is unavailable for this batch.",
     "receiptCostUnresolved": "The original receipt amount for this batch is not on record, so its cost cannot be corrected here.",
     "receiptOriginalTotal": "Original receipt total",
     "receiptCurrentTotal": "Current receipt total",
@@ -1087,6 +1097,7 @@
     "workspaceSetup": "Workspace Setup",
     "createFirstShop": "Create your first shop",
     "createFirstShopDescription": "Your account is ready, but you need a shop before accessing inventory workflows.",
+    "createShopDescription": "Set up a new shop with its address, tax status, and invoice numbering.",
     "shopManagement": "Shop Management",
     "manageShopDetails": "Manage shop details",
     "manageShopDescription": "Pick a shop, review its details, and save updates for your team.",
@@ -1525,6 +1536,7 @@
       "noBatchesFound": "No available batches found for this barcode.",
       "searchError": "Failed to search batches.",
       "selectBatch": "Select a Batch",
+      "selectBatchSubtitle": "Choose a matching batch or service to add to the current sale.",
       "expiry": "Exp",
       "stock": "Stock",
       "quantity": "Quantity",
@@ -1602,6 +1614,7 @@
       },
       "confirmation": {
         "title": "Sale Recorded",
+        "subtitle": "Review the invoice summary or print a copy for the customer.",
         "success": "The sale has been successfully recorded.",
         "invoiceNumber": "Invoice Number",
         "totalAmount": "Total Amount",
@@ -1623,6 +1636,7 @@
         "cachedCustomerOnlyNote": "Offline sales support cached customers or walk-in only. New customers can be added once the API is reachable.",
         "confirmation": {
           "title": "Sale Queued",
+          "subtitle": "Saved on this device and queued to sync when the connection returns.",
           "queued": "Sale Queued for Sync",
           "description": "This sale will be synced to the server when the connection is restored."
         },
@@ -1730,6 +1744,7 @@
     },
     "detail": {
       "title": "Sale Details",
+      "subtitle": "Review billed items, payment breakdown, print actions, and returns.",
       "invoiceNumber": "Invoice #",
       "date": "Date",
       "payment": "Payment",
@@ -1972,6 +1987,7 @@
       },
       "void": {
         "title": "Void return",
+        "subtitle": "Enter a reason to void this return and reverse its stock and refund entries.",
         "returnLabel": "Return",
         "reason": "Reason",
         "reasonRequired": "Void reason is required.",
@@ -1979,6 +1995,7 @@
       },
       "preview": {
         "title": "Return preview",
+        "subtitle": "Choose return quantities and review the refund and tax impact before confirming.",
         "invoice": "Invoice",
         "financialPreview": "Financial preview",
         "operationalPreview": "Operational preview",
@@ -2303,6 +2320,7 @@
       },
       "detail": {
         "title": "Case details",
+        "subtitle": "Inspect the offline invoice copy, audit trail, and resolution options.",
         "close": "Close",
         "loadError": "This case could not be loaded.",
         "reason": "Reason",
@@ -2572,6 +2590,7 @@
     },
     "cancellation": {
       "title": "Cancel sale",
+      "subtitle": "Review the refund impact and confirm goods recovery before cancelling this sale.",
       "cancelled": "Cancelled",
       "restricted": "Only an owner or manager can cancel a sale.",
       "sourceCompletionOnly": "Only eligible prior receipts can be cancelled while trading is restricted.",
@@ -2971,7 +2990,9 @@
     },
     "builder": {
       "newTitle": "New Purchase Order",
+      "newSubtitle": "Create a purchase order draft with supplier details and line items.",
       "editTitle": "Edit Purchase Order Draft",
+      "editSubtitle": "Update supplier details and line items for this purchase order draft.",
       "supplier": "Supplier",
       "orderDate": "Order date",
       "expectedDeliveryDate": "Expected delivery",
@@ -3025,6 +3046,7 @@
     },
     "receiveDialog": {
       "title": "Receive purchase order",
+      "subtitle": "Record received quantities, batch details, and pricing into active shop stock.",
       "line": "Line",
       "selectLine": "Select line",
       "batchNumber": "Batch number",
@@ -3271,7 +3293,26 @@
     "rejected": "The request was refused. Your fields were retained. Review the refreshed stock and receipt before submitting again.",
     "sourceIneligible": "The recorded receipt or shipment dates do not support this operation, or the source record is incomplete. Your entries have been kept.",
     "checkRetry": "Check / retry saved operation",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "backToReturns": "Returns",
+    "totalAcceptedCredit": "Total accepted credit",
+    "settlementStatus": "Settlement status",
+    "auditTimeline": "Audit timeline",
+    "linkedReceiptLots": "Linked receipt lots",
+    "shippedFrom": "Shipped from",
+    "returnedTo": "Returned to",
+    "loadedReturns": "Loaded returns",
+    "totalReturnValue": "Total return value",
+    "searchPlaceholder": "Filter return #, supplier, or item...",
+    "supplier": "Supplier",
+    "items": "Items",
+    "creditAmount": "Credit amount",
+    "proposedLabel": "Proposed",
+    "acceptedLabel": "Accepted",
+    "viewReturn": "View",
+    "reviewCredit": "Review credit",
+    "moreItems": "+{{count}} more",
+    "showingReturns": "Showing {{visible}} of {{total}} loaded returns"
   },
   "tills": {
     "settings": {
@@ -3368,7 +3409,7 @@
     "reviewReason": "Manager review reason",
     "review": "Acknowledge frozen variance",
     "reviewed": "Reviewed",
-    "sourceAudit": "Immutable source audit",
+    "sourceAudit": "Shift transactions",
     "supplements": "Late supplemental disclosures",
     "excluded": "Supplemental postings are excluded from the original count and from every current drawer. The original close remains unchanged.",
     "unknownAmount": "Amount unknown",
@@ -3441,7 +3482,13 @@
     "purposes": {
       "cashRefund": "Cash refund",
       "recordedSettlement": "Recorded settlement"
-    }
+    },
+    "selectSessionHint": "Select a session from the list to inspect cash counts, tender totals, and audit movements.",
+    "allCounters": "All counters",
+    "manageShopSettings": "Manage shop",
+    "exactCount": "Exact",
+    "transactionsTab": "Transactions",
+    "sourceRecordsTab": "Source records"
   },
   "expiry": {
     "policyTitle": "Expiry policy",
@@ -3481,6 +3528,7 @@
     "dateOrder": "Manufacturing date must be on or before expiry date.",
     "noActiveHolds": "No active quarantine holds for this batch. There is nothing to release or dispose of.",
     "historyTitle": "Quarantine and history",
+    "historySubtitle": "Review expiry holds, clearances, and write-offs for this batch.",
     "valuationNote": "Physical stock includes quarantined goods at recorded cost. Quarantine is a hold, not a valuation guarantee or an automatic write-off.",
     "sourceHold": "Original quarantine event",
     "selectHold": "Select a quarantine event",
@@ -3947,6 +3995,7 @@
     "pendingRetry": "The request did not finish. Retry to complete it without creating a second account.",
     "removal": {
       "action": "Remove billing manager",
+      "subtitle": "Remove billing access for this member without changing their shop permissions.",
       "confirm": "Remove member {{id}} from {{account}}? Their shop access stays the same.",
       "reason": "Reason for removal",
       "cancel": "Cancel",

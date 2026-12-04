@@ -1,15 +1,28 @@
 @if (document) {
   <article class="reference">
     <header class="reference__header">
-      <p class="reference__eyebrow">{{ 'supplierReturns.printTitle' | transloco }}</p>
+      <div class="reference__heading">
+        <p class="reference__eyebrow">{{ 'supplierReturns.printTitle' | transloco }}</p>
+        <h2 class="reference__number ib-num">{{ document.returnNumber }}</h2>
+      </div>
       <p class="reference__disclaimer">{{ 'supplierReturns.commercialDisclaimer' | transloco }}</p>
-      <h2 class="reference__number ib-num">{{ document.returnNumber }}</h2>
-      <p class="reference__parties">{{ document.shopName }} → {{ document.supplierName }}</p>
-      <p class="reference__meta ib-num">
-        {{ 'supplierReturns.shippedAt' | transloco }}: {{ document.shippedAt | date: 'medium' }}
-      </p>
-      <p class="reference__reason">{{ document.reason }}</p>
     </header>
+
+    <section class="reference__parties-grid">
+      <div class="reference__party-card">
+        <span class="reference__party-label">{{ 'supplierReturns.shippedFrom' | transloco }}</span>
+        <strong class="reference__party-name">{{ document.shopName }}</strong>
+        <span class="reference__party-meta ib-num">
+          {{ 'supplierReturns.shippedAt' | transloco }}: {{ document.shippedAt | date: 'medium' }}
+        </span>
+      </div>
+
+      <div class="reference__party-card">
+        <span class="reference__party-label">{{ 'supplierReturns.returnedTo' | transloco }}</span>
+        <strong class="reference__party-name">{{ document.supplierName }}</strong>
+        <span class="reference__party-meta">{{ document.reason }}</span>
+      </div>
+    </section>
 
     <div class="reference__table-wrap">
       <table class="reference__table">
@@ -24,15 +37,15 @@
         <tbody>
           @for (line of document.lines; track line.returnLineId) {
             <tr>
-              <td>{{ line.itemName }}</td>
+              <td class="reference__item-name">{{ line.itemName }}</td>
               <td class="reference__num ib-num">{{ line.quantity }} {{ line.uqc }}</td>
-              <td>
-                {{ line.batchNumberSnapshot || line.receiptValueId }}
+              <td class="reference__source">
+                <span class="ib-num">{{ line.batchNumberSnapshot || line.receiptValueId }}</span>
                 @if (line.sourceReference) {
-                  <br />{{ line.sourceReference }}
+                  <span class="reference__source-sub ib-num">{{ line.sourceReference }}</span>
                 }
               </td>
-              <td class="reference__num ib-num">
+              <td class="reference__num ib-num reference__credit-cell">
                 {{
                   line.acceptedAmount === null
                     ? ('supplierReturns.pending' | transloco)
@@ -42,10 +55,20 @@
             </tr>
           }
         </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" class="reference__total-label">
+              {{ 'supplierReturns.totalAcceptedCredit' | transloco }}
+            </td>
+            <td class="reference__num ib-num reference__total-value">
+              {{ totalAcceptedCredit | number: '1.2-2' }}
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
 
-    <footer class="reference__footer">
+    <footer class="reference__footer reference__print-only">
       @if (document.credit) {
         <p class="ib-num">
           {{ 'supplierReturns.acceptedAt' | transloco }}:

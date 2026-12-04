@@ -3,6 +3,12 @@
   [open]="visible"
   [eyebrow]="'shell.newSale' | transloco"
   [title]="titleKey | transloco"
+  [subtitle]="
+    (saleResult?.isOffline
+      ? 'sales.newSale.offline.confirmation.subtitle'
+      : 'sales.newSale.confirmation.subtitle'
+    ) | transloco
+  "
   size="sm"
   [dismissible]="false"
   [showFooter]="false"

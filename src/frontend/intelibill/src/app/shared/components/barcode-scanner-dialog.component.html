@@ -2,16 +2,14 @@
   [open]="visible"
   [eyebrow]="'inventory.title' | transloco"
   [title]="headerKey | transloco"
+  [subtitle]="subtitleKey | transloco"
   [closeLabel]="'common.close' | transloco"
   size="lg"
   panelClass="barcode-scanner-dialog"
   [showFooter]="false"
   (closed)="onVisibleChange(false)"
 >
-  <div class="scanner-dialog-content">
-    <p class="scanner-subtitle" tabindex="-1" data-dialog-initial-focus>
-      {{ subtitleKey | transloco }}
-    </p>
+  <div class="scanner-dialog-content" tabindex="-1" data-dialog-initial-focus>
 
     <div class="scanner-preview-shell">
       <video #scannerVideo class="scanner-video" autoplay muted playsinline></video>

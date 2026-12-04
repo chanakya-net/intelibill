@@ -161,7 +161,7 @@ async function inspect(page: Page) {
     .getByRole('button')
     .filter({ has: page.locator('strong', { hasText: 'Front counter' }) })
     .click();
-  await expect(page.getByRole('heading', { name: 'Immutable source audit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shift transactions' })).toBeVisible();
 }
 for (const width of [1440, 390])
   test(`normal till audit and count at ${width}px`, async ({ page }) => {

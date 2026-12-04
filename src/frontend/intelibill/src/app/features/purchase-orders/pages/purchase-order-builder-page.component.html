@@ -5,7 +5,14 @@
     (purchaseOrderId ? 'purchaseOrders.builder.editTitle' : 'purchaseOrders.builder.newTitle')
       | transloco
   "
-  [subtitle]="draftState.loadingDraft() ? ('purchaseOrders.builder.autosaveLoaded' | transloco) : ''"
+  [subtitle]="
+    (draftState.loadingDraft()
+      ? 'purchaseOrders.builder.autosaveLoaded'
+      : purchaseOrderId
+        ? 'purchaseOrders.builder.editSubtitle'
+        : 'purchaseOrders.builder.newSubtitle'
+    ) | transloco
+  "
   [closeLabel]="'common.close' | transloco"
   size="xl"
   [flushBody]="true"

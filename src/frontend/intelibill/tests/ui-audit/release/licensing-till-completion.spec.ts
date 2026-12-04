@@ -161,7 +161,7 @@ async function inspect(page: Page) {
     .getByRole('button')
     .filter({ has: page.locator('strong', { hasText: 'Front counter' }) })
     .click();
-  await expect(page.getByRole('heading', { name: 'Immutable source audit' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shift transactions' })).toBeVisible();
 }
 
 const EXPIRED = 'This shop’s trading access has ended.';

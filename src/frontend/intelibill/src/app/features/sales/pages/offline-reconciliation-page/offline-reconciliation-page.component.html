@@ -851,7 +851,9 @@
     @if (narrowCaseLayout()) {
       <ib-dialog
         [open]="selectedCaseId() !== null"
+        [eyebrow]="'sales.offlineReconciliation.eyebrow' | transloco"
         [title]="'sales.offlineReconciliation.detail.title' | transloco"
+        [subtitle]="'sales.offlineReconciliation.detail.subtitle' | transloco"
         [closeLabel]="'sales.offlineReconciliation.detail.close' | transloco"
         size="full"
         [flushBody]="true"

@@ -25,11 +25,15 @@ import { filter, firstValueFrom, Observable } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
+  LucideArrowLeft,
   LucideCheck,
   LucideChevronDown,
+  LucideChevronRight,
+  LucideHistory,
   LucidePackage,
   LucidePrinter,
   LucideRefreshCw,
+  LucideSearch,
   LucideSend,
   LucideUndo2,
 } from '@lucide/angular';
@@ -109,11 +113,15 @@ export function validCreditAmount(amount: unknown): boolean {
     IbErrorBannerComponent,
     IbKbdComponent,
     IbTagComponent,
+    LucideArrowLeft,
     LucideCheck,
     LucideChevronDown,
+    LucideChevronRight,
+    LucideHistory,
     LucidePackage,
     LucidePrinter,
     LucideRefreshCw,
+    LucideSearch,
     LucideSend,
     LucideUndo2,
     SupplierReturnPrintViewComponent,
@@ -192,6 +200,85 @@ export class SupplierReturnPageComponent implements OnInit {
     );
   });
   readonly frozen = computed(() => !!this.record()?.pending);
+  readonly lotSummary = computed(() =>
+    this.lots().reduce(
+      (acc, lot) => ({
+        received: acc.received + lot.receivedQuantity,
+        available: acc.available + lot.availableQuantity,
+        returned: acc.returned + lot.returnedQuantity,
+        netRetained: acc.netRetained + lot.netRetainedQuantity,
+        netPayable: acc.netPayable + lot.netPayableAmount,
+        outstanding: acc.outstanding + lot.outstandingAmount,
+        supplierCredit: acc.supplierCredit + lot.supplierCreditAmount,
+      }),
+      {
+        received: 0,
+        available: 0,
+        returned: 0,
+        netRetained: 0,
+        netPayable: 0,
+        outstanding: 0,
+        supplierCredit: 0,
+      },
+    ),
+  );
+  readonly lotHistoryCount = computed(() =>
+    this.lots().reduce((sum, lot) => sum + lot.returns.length + lot.reversals.length, 0),
+  );
+  readonly documentAcceptedTotal = computed(() =>
+    (this.document()?.lines ?? []).reduce((sum, line) => sum + (line.acceptedAmount ?? 0), 0),
+  );
+  readonly historySearch = signal('');
+  readonly historySummary = computed(() => {
+    let acceptedCount = 0;
+    let acceptedTotal = 0;
+    let pendingCount = 0;
+    let pendingTotal = 0;
+    for (const ret of this.history()) {
+      const amount = this.returnTotal(ret);
+      if (ret.status === 'CreditAccepted') {
+        acceptedCount += 1;
+        acceptedTotal += amount;
+      } else {
+        pendingCount += 1;
+        pendingTotal += amount;
+      }
+    }
+    return {
+      loadedCount: this.history().length,
+      acceptedCount,
+      acceptedTotal,
+      pendingCount,
+      pendingTotal,
+      totalValue: acceptedTotal + pendingTotal,
+    };
+  });
+  readonly filteredHistoryRows = computed(() => {
+    const query = this.historySearch().trim().toLowerCase();
+    return this.history()
+      .filter((ret) => {
+        if (!query) {
+          return true;
+        }
+        return (
+          ret.returnNumber.toLowerCase().includes(query) ||
+          ret.supplierName.toLowerCase().includes(query) ||
+          ret.reason.toLowerCase().includes(query) ||
+          (ret.credit?.supplierReference ?? '').toLowerCase().includes(query) ||
+          ret.lines.some((line) => line.itemName.toLowerCase().includes(query))
+        );
+      })
+      .map((ret) => {
+        const firstLine = ret.lines[0] ?? null;
+        return {
+          ret,
+          firstLine,
+          extraLines: Math.max(0, ret.lines.length - 1),
+          amount: this.returnTotal(ret),
+          accepted: ret.status === 'CreditAccepted',
+        };
+      });
+  });
   get printMode() {
     return this.view.print;
   }
@@ -388,6 +475,21 @@ export class SupplierReturnPageComponent implements OnInit {
   async loadMoreHistory() {
     if (!this.busy() && !this.securityNotice() && this.hasMoreHistory())
       await this.loadHistory(true);
+  }
+
+  setFilter(next: '' | 'PendingSupplierCredit' | 'CreditAccepted'): void {
+    if (this.filter === next || this.busy()) {
+      return;
+    }
+    this.filter = next;
+    void this.refresh();
+  }
+
+  private returnTotal(ret: SupplierReturnDetail): number {
+    if (ret.status === 'CreditAccepted') {
+      return ret.lines.reduce((sum, line) => sum + (line.acceptedAmount ?? 0), 0);
+    }
+    return ret.lines.reduce((sum, line) => sum + line.proposedCreditAmount, 0);
   }
   private async loadHistory(append: boolean) {
     const view = this.view;
