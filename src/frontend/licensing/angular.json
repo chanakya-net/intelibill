@@ -40,6 +40,11 @@
                 "output": "fonts"
               },
               {
+                "glob": "ib-theme-startup.v1.js",
+                "input": "node_modules/@intelibill/ui/bootstrap",
+                "output": "/"
+              },
+              {
                 "glob": "**/*.json",
                 "input": "src/assets/i18n",
                 "output": "assets/i18n"

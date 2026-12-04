@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { access, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import {
+  exerciseFailedThemeWrites,
+  exerciseFirstPaint,
+  fallbackThemeCases,
+  savedThemeCases,
+  storageDeniedCase,
+  type ThemeEntry,
+} from './theme-first-paint.fixture';
 import { startReleaseServer } from './release-server';
 
 const merchant = resolve('dist/INVENTORY/browser');
@@ -54,7 +62,50 @@ test('merchant ships the protected wrapper with both offline packs and the share
     .filter(({ installMode }: { installMode: string }) => installMode === 'prefetch')
     .flatMap(({ urls }: { urls: string[] }) => urls);
   expect(prefetched.some((url) => /^\/(api|hubs)(\/|$)/.test(url))).toBe(false);
+  expect(prefetched).toContain('/ib-theme-startup.v1.js');
+  await access(join(merchant, 'ib-theme-startup.v1.js'));
   const fonts = prefetched.filter((url) => url.startsWith('/fonts/') && url.endsWith('.woff2'));
   expect(fonts).toHaveLength(8);
   await Promise.all(fonts.map((font) => access(join(merchant, font))));
+});
+
+const merchantEntry: ThemeEntry = {
+  app: 'merchant',
+  path: '/login',
+  root: 'app-root',
+  shell: '.ib-auth-shell',
+  setup: (page) => page.route('**/api/auth/phone/availability', (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  ),
+};
+
+test.describe('production theme @first-paint', () => {
+  const scenarios = [
+    ...savedThemeCases.map((scenario) => [
+      `restores the saved Merchant canvas before and after bootstrap (${scenario.name})`,
+      scenario,
+    ] as const),
+    ...fallbackThemeCases.map((scenario) => [`resolves each appearance key independently (${scenario.name})`, scenario] as const),
+    ['renders the sign-in form with localStorage denied', storageDeniedCase] as const,
+  ];
+
+  for (const [title, scenario] of scenarios) {
+    test(title, async ({ browser }) => {
+      const server = await startReleaseServer(merchant);
+      try {
+        await exerciseFirstPaint(browser, server.origin, merchantEntry, scenario);
+      } finally {
+        await server.close();
+      }
+    });
+  }
+
+  test('keeps the new palette on this page after a write failure', async ({ browser }) => {
+    const server = await startReleaseServer(merchant);
+    try {
+      await exerciseFailedThemeWrites(browser, server.origin, merchantEntry);
+    } finally {
+      await server.close();
+    }
+  });
 });

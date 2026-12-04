@@ -102,6 +102,10 @@ describe('@intelibill/ui foundation', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+    document.querySelector('meta[name="theme-color"]')?.remove();
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.removeProperty('--ib-startup-canvas');
+    document.documentElement.style.removeProperty('color-scheme');
     storage.clear();
   });
 
@@ -306,6 +310,16 @@ describe('@intelibill/ui foundation', () => {
       expect(recreated.palette()).toBe('cobalt');
     });
 
+    it('falls back to System instead of persisting an invalid mode', () => {
+      mockMatchMedia(true);
+      const service = TestBed.inject(IbThemeService);
+      service.setPreference('invalid' as IbThemePreference);
+
+      expect(service.preference()).toBe('system');
+      expect(service.resolvedTheme()).toBe('dark');
+      expect(storage.get(IB_THEME_STORAGE_KEY)).toBe('system');
+    });
+
     it('survives unreadable storage, unavailable writer, and missing app identity writes', () => {
       mockMatchMedia(false);
       const throwingStorage: Storage = {
@@ -367,12 +381,16 @@ describe('@intelibill/ui foundation', () => {
       TestBed.configureTestingModule({
         providers: [{ provide: IB_THEME_APP_ID, useValue: 'merchant' }],
       });
+      const meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.append(meta);
       const service = TestBed.inject(IbThemeService);
       setItemSpy.mockClear();
 
       simulateRemoteStorage(MERCHANT_PALETTE_KEY, 'cobalt');
       expect(service.palette()).toBe('cobalt');
       expect(document.documentElement.dataset['palette']).toBe('cobalt');
+      expect(meta.content).toBe('#edf2fc');
       expect(setItemSpy).not.toHaveBeenCalled();
 
       simulateRemoteStorage(LICENSING_PALETTE_KEY, 'lagoon');
@@ -385,10 +403,14 @@ describe('@intelibill/ui foundation', () => {
       expect(service.preference()).toBe('system');
       expect(service.resolvedTheme()).toBe('dark');
       expect(service.palette()).toBe('cobalt');
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+      expect(document.documentElement.style.getPropertyValue('--ib-startup-canvas')).toBe('#10192b');
+      expect(meta.content).toBe('#10192b');
       expect(setItemSpy).not.toHaveBeenCalled();
 
       simulateRemoteStorage(MERCHANT_PALETTE_KEY, null);
       expect(service.palette()).toBe('ib-default');
+      expect(meta.content).toBe('#0f1115');
       expect(setItemSpy).not.toHaveBeenCalled();
 
       simulateRemoteStorage(IB_THEME_STORAGE_KEY, 'light');

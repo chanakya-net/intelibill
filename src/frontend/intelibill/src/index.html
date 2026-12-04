@@ -5,23 +5,19 @@
     <title>InteliBill</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f7f5" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <script>
-      (function () {
-        try {
-          var pref = localStorage.getItem('intelibill.theme.v1') || 'system';
-          var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var theme = dark ? 'dark' : 'light';
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.classList.toggle('dark', dark);
-        } catch (e) {}
-      })();
-    </script>
+    <style>
+      @media screen {
+        html[data-theme], html[data-theme] body {
+          background-color: var(--ib-startup-canvas);
+        }
+      }
+    </style>
+    <script src="ib-theme-startup.v1.js" data-app="merchant" blocking="render"></script>
   </head>
   <body>
     <app-root></app-root>

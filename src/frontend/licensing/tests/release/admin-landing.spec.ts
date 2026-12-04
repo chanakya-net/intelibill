@@ -2,6 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { access } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
+  exerciseFailedThemeWrites,
+  exerciseFirstPaint,
+  fallbackThemeCases,
+  savedThemeCases,
+  storageDeniedCase,
+  type ThemeEntry,
+} from '../../../intelibill/tests/ui-audit/release/theme-first-paint.fixture';
+import {
   CANONICAL_PALETTES,
   installAdminAuthRoutes,
   readAppearanceStorage,
@@ -315,3 +323,39 @@ appearanceTest(
     }
   },
 );
+
+const licensingEntry: ThemeEntry = {
+  app: 'licensing',
+  path: '/auth/sign-in',
+  root: 'adm-root',
+  shell: '.adm-auth-shell',
+  setup: (page) => installAdminAuthRoutes(page, false),
+};
+
+test.describe('production theme @first-paint', () => {
+  const scenarios = [
+    ...savedThemeCases.map((scenario) => [`restores the Provider Console canvas independently (${scenario.name})`, scenario] as const),
+    ...fallbackThemeCases.map((scenario) => [`resolves each appearance key independently (${scenario.name})`, scenario] as const),
+    ['renders the sign-in form with localStorage denied', storageDeniedCase] as const,
+  ];
+
+  for (const [title, scenario] of scenarios) {
+    test(title, async ({ browser }) => {
+      const server = await startStaticServer(admin);
+      try {
+        await exerciseFirstPaint(browser, server.origin, licensingEntry, scenario);
+      } finally {
+        await server.close();
+      }
+    });
+  }
+
+  test('keeps the new palette on this page after a write failure', async ({ browser }) => {
+    const server = await startStaticServer(admin);
+    try {
+      await exerciseFailedThemeWrites(browser, server.origin, licensingEntry);
+    } finally {
+      await server.close();
+    }
+  });
+});

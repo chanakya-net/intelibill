@@ -69,3 +69,8 @@ Screens that receive live updates can bind `refreshVersion` to refresh an open r
 ## Theme palettes
 
 `IbThemeService` supports five ordered palettes (`ib-default` IB-Default, `indigo-ink` Indigo Ink, `cobalt` Cobalt, `graphite` Graphite, `lagoon` Lagoon) alongside the shared brightness preference (`intelibill.theme.v1`). An app opts in by providing `IB_THEME_APP_ID` (`'merchant' | 'licensing'`), which persists its validated palette ID under `intelibill.<app>.palette.v1`, sets `html[data-palette]` alongside `html[data-theme]`, and syncs same-app tabs on `storage` events without writing received values back. Unconfigured consumers read and write no palette key and keep `<ib-theme-toggle>` in its mode-only cycle or segmented form. Consumers that opt in pass localized `paletteLabel` (and `appearanceLabel`/`modeLabel`) inputs to render the mode segmented control and `<ib-select>` palette picker inline (`mode="segmented"`) or inside a compact Spartan `BrnPopover` (`mode="cycle"`). Shared button rules in `ib-controls.css` bind `.ib-btn--primary:active` to `--ib-primary-active` and solid danger controls (`.ib-btn--danger`) to `--ib-danger-on-solid` and `--ib-danger-hover` so contrast stays AA-compliant in light and dark modes.
+
+Both app entry documents load `ui/bootstrap/ib-theme-startup.v1.js` with their app identity. This
+shared asset restores the palette and brightness before Angular starts. It uses the same fallback
+choices as `IbThemeService`, which keeps the screen canvas, native controls and browser theme colour
+aligned during live changes.

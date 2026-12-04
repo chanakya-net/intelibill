@@ -20,8 +20,14 @@ export const IB_DEFAULT_PALETTE: IbPaletteId = 'ib-default';
 export const IB_THEME_STORAGE_KEY = 'intelibill.theme.v1';
 export const IB_THEME_APP_ID = /* @__PURE__ */ new InjectionToken<IbThemeAppId>('IB_THEME_APP_ID');
 
-const LIGHT_THEME_COLOR = '#f7f7f5';
-const DARK_THEME_COLOR = '#0f1115';
+// Match tokens.css and the head bootstrap without depending on stylesheet load order.
+const PALETTE_CANVASES: Record<IbPaletteId, Record<IbResolvedTheme, string>> = {
+  'ib-default': { light: '#f7f7f5', dark: '#0f1115' },
+  'indigo-ink': { light: '#f1f2f7', dark: '#1a1b29' },
+  cobalt: { light: '#edf2fc', dark: '#10192b' },
+  graphite: { light: '#eaecef', dark: '#121315' },
+  lagoon: { light: '#e4f2f1', dark: '#0c2024' },
+};
 const PALETTE_IDS: ReadonlySet<string> = /* @__PURE__ */ new Set(
   IB_PALETTES.map((entry) => entry.id),
 );
@@ -68,8 +74,9 @@ export class IbThemeService {
   }
 
   setPreference(preference: IbThemePreference): void {
-    this.preferenceSignal.set(preference);
-    this.persistPreference(preference);
+    const next = isThemePreference(preference) ? preference : 'system';
+    this.preferenceSignal.set(next);
+    this.persistPreference(next);
     this.applyTheme(this.resolvedTheme(), this.paletteSignal());
   }
 
@@ -229,8 +236,10 @@ export class IbThemeService {
     }
     root.dataset['theme'] = resolved;
     root.dataset['palette'] = palette;
+    root.classList.toggle('dark', resolved === 'dark');
     root.style.colorScheme = resolved;
-    const themeColor = resolved === 'dark' ? DARK_THEME_COLOR : LIGHT_THEME_COLOR;
+    const themeColor = PALETTE_CANVASES[palette][resolved];
+    root.style.setProperty('--ib-startup-canvas', themeColor);
     const meta = this.document.querySelector('meta[name="theme-color"]:not([media])');
     if (meta) {
       meta.setAttribute('content', themeColor);
