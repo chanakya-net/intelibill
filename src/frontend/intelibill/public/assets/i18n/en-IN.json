@@ -245,7 +245,8 @@
       "last30Days": "Last 30 days",
       "custom": "Custom",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "tooLong": "Choose a range of no more than 90 days."
     },
     "kpis": {
       "customerAccounts": "Customer Accounts",
@@ -905,7 +906,7 @@
     "paginationFooter": "Showing {{start}} to {{end}} of {{total}} products",
     "printLabels": "Print labels",
     "printSelectedLabels": "Print Selected Labels",
-    "selectAllBatches": "Select all batches",
+    "selectPageBatches": "Select all batches on this page",
     "printSuccessfulRows": "Print labels for successful rows",
     "barcodeLabels": {
       "title": "Print Barcode Labels",

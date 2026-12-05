@@ -41,6 +41,7 @@ import {
   UpdateBatchPricesRequest,
 } from '../../services/inventory.models';
 import { InventoryService } from '../../services/inventory.service';
+import { BatchesDirectoryState } from './batches-directory.state';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
 import type { ShopScope } from '../../../../core/context/shop-scope';
@@ -106,6 +107,7 @@ interface SelectOption<T extends string | boolean> {
   selector: 'app-inventory-batches-list-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [BatchesDirectoryState],
   imports: [
     ReactiveFormsModule,
     TranslocoPipe,
@@ -156,13 +158,10 @@ export class InventoryBatchesListPageComponent {
   );
   readonly pendingCostCorrections = signal<readonly ReceiptCostDraftRecord[]>([]);
   private costDraftRead = 0;
-  private batchRead = 0;
-  private readonly authorizedBatchScope = signal<ShopScope | null>(null);
-
-  readonly batches = signal<InventoryBatchDto[]>([]);
-  readonly loading = signal(false);
-  readonly loadError = signal(false);
-  readonly selectedBatchIds = signal<readonly string[]>([]);
+  readonly directory = inject(BatchesDirectoryState);
+  readonly batches = this.directory.batches;
+  readonly loading = this.directory.loading;
+  readonly loadError = this.directory.loadError;
   readonly isEditDialogOpen = signal(false);
   readonly isAdjustmentDialogOpen = signal(false);
   readonly isCountDialogOpen = signal(false);
@@ -174,38 +173,9 @@ export class InventoryBatchesListPageComponent {
   readonly isCostCorrectionDialogOpen = signal(false);
   readonly isCostCorrectionSaving = signal(false);
   readonly selectedBatch = signal<InventoryBatchDto | null>(null);
-  readonly batchFilters = signal<BatchFilters>({
-    search: '',
-    status: 'all',
-    fromDate: '',
-    toDate: '',
-  });
-
-  readonly filteredBatches = computed(() => {
-    const filters = this.batchFilters();
-    const query = filters.search.trim().toLowerCase();
-    const fromBoundaryMs = this.toDateBoundary(filters.fromDate, false);
-    const toBoundaryMs = this.toDateBoundary(filters.toDate, true);
-    return this.batches().filter((batch) => {
-      if (!this.matchesStatusFilter(batch, filters.status)) {
-        return false;
-      }
-      if (query && !this.matchesSearchFilter(batch, query)) {
-        return false;
-      }
-      if (!this.matchesDateRange(batch, fromBoundaryMs, toBoundaryMs)) {
-        return false;
-      }
-      return true;
-    });
-  });
-
-  readonly printableCandidates = computed(() => {
-    const selectedIds = new Set(this.selectedBatchIds());
-    return this.filteredBatches()
-      .filter((batch) => selectedIds.has(batch.id) && !batch.isVoided)
-      .map((batch) => this.mapBatchToPrintCandidate(batch));
-  });
+  readonly printableCandidates = computed(() =>
+    this.directory.selectedRows().map(batch => this.mapBatchToPrintCandidate(batch)),
+  );
 
   readonly taxModeOptions = signal([
     { labelKey: 'inventory.withTax', value: true },
@@ -485,10 +455,8 @@ export class InventoryBatchesListPageComponent {
       if (!this.costSecurityHidden()) {
         return;
       }
-      this.authorizedBatchScope.set(null);
-      this.batches.set([]);
+      this.directory.clear();
       this.selectedBatch.set(null);
-      this.selectedBatchIds.set([]);
       this.isCostCorrectionDialogOpen.set(false);
       this.isAdjustmentDialogOpen.set(false);
       this.isCountDialogOpen.set(false);
@@ -500,7 +468,7 @@ export class InventoryBatchesListPageComponent {
   }
 
   onFiltersChange(filters: BatchFilters): void {
-    this.batchFilters.set(filters);
+    this.directory.updateFilters(filters);
   }
 
   onBatchTableAction(event: BatchTableAction): void {
@@ -533,7 +501,7 @@ export class InventoryBatchesListPageComponent {
   }
 
   onBatchSelectionChange(batchIds: readonly string[]): void {
-    this.selectedBatchIds.set([...batchIds]);
+    this.directory.updateSelection(batchIds);
   }
 
   onPrintSelectedBatches(): void {
@@ -563,7 +531,7 @@ export class InventoryBatchesListPageComponent {
           this.openOrDownloadLabelBlob(blob);
           this.barcodeLabelPrintDialogVisible.set(false);
           this.barcodeLabelPrintCandidates.set([]);
-          this.selectedBatchIds.set([]);
+          this.directory.clearSelection();
         },
         error: () => this.showError('inventory.barcodeLabels.printFailed'),
       });
@@ -575,47 +543,11 @@ export class InventoryBatchesListPageComponent {
   }
 
   loadBatches(): void {
-    const scope = this.shopContext.scope();
-    const read = ++this.batchRead;
-    const isCurrent = () => read === this.batchRead && scope === this.shopContext.scope();
-    this.authorizedBatchScope.set(null);
-    this.loading.set(true);
-    this.loadError.set(false);
-    this.inventoryService
-      .getInventoryBatches()
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => {
-          if (isCurrent()) {
-            this.loading.set(false);
-          }
-        }),
-      )
-      .subscribe({
-        next: (data) => {
-          if (!isCurrent() || this.costSecurityHidden()) {
-            return;
-          }
-          this.batches.set([...data]);
-          this.authorizedBatchScope.set(scope);
-        },
-        error: (error: HttpErrorResponse) => {
-          if (scope !== this.shopContext.scope()) {
-            return;
-          }
-          this.operatingAccess.reportRefusal(error, scope);
-          if (!isCurrent()) {
-            return;
-          }
-          this.batches.set([]);
-          this.loadError.set(true);
-          this.showError('inventory.loadBatchesError');
-        },
-      });
+    this.directory.load();
   }
 
   costRecoveryBatchNumber({ draft }: ReceiptCostDraftRecord): string | undefined {
-    const scope = this.authorizedBatchScope();
+    const scope = this.directory.authorizedScope();
     if (!scope || scope !== this.shopContext.scope() || this.costSecurityHidden()) {
       return undefined;
     }
@@ -1063,6 +995,7 @@ export class InventoryBatchesListPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.directory.updateSelection(this.directory.selectedIds().filter(id => id !== batchId));
           this.showSuccess('inventory.batchVoided');
           this.loadBatches();
         },
@@ -1139,56 +1072,6 @@ export class InventoryBatchesListPageComponent {
         : InputValidators.optionalText(500);
     this.adjustmentForm.controls.notes.setValidators(validators);
     this.adjustmentForm.controls.notes.updateValueAndValidity({ emitEvent: false });
-  }
-
-  private matchesSearchFilter(batch: InventoryBatchDto, query: string): boolean {
-    return (
-      batch.itemName.toLowerCase().includes(query) ||
-      batch.barcode.toLowerCase().includes(query) ||
-      batch.batchNumber.toLowerCase().includes(query)
-    );
-  }
-
-  private matchesStatusFilter(batch: InventoryBatchDto, status: BatchFilters['status']): boolean {
-    return status === 'all' ? true : status === 'active' ? !batch.isVoided : batch.isVoided;
-  }
-
-  private matchesDateRange(
-    batch: InventoryBatchDto,
-    fromBoundaryMs: number | null,
-    toBoundaryMs: number | null,
-  ): boolean {
-    if (!fromBoundaryMs && !toBoundaryMs) {
-      return true;
-    }
-    const batchCreatedAt = Date.parse(batch.createdAt);
-    if (Number.isNaN(batchCreatedAt)) {
-      return true;
-    }
-    if (fromBoundaryMs && batchCreatedAt < fromBoundaryMs) {
-      return false;
-    }
-    if (toBoundaryMs && batchCreatedAt > toBoundaryMs) {
-      return false;
-    }
-    return true;
-  }
-
-  private toDateBoundary(value: string, includeDayEnd: boolean): number | null {
-    const normalized = value.trim();
-    if (!normalized) {
-      return null;
-    }
-    const date = new Date(normalized);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-    if (includeDayEnd) {
-      date.setHours(23, 59, 59, 999);
-    } else {
-      date.setHours(0, 0, 0, 0);
-    }
-    return date.getTime();
   }
 
   private mapBatchToPrintCandidate(batch: InventoryBatchDto): BarcodeLabelPrintCandidate {

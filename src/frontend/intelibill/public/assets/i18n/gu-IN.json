@@ -245,7 +245,8 @@
       "ariaLabel": "ડેશબોર્ડ તારીખ શ્રેણી",
       "last7Days": "છેલ્લા 7 દિવસ",
       "from": "થી",
-      "to": "થી"
+      "to": "થી",
+      "tooLong": "વધુમાં વધુ 90 દિવસનો સમયગાળો પસંદ કરો."
     },
     "kpis": {
       "customerAccounts": "ગ્રાહક એકાઉન્ટ્સ",
@@ -905,7 +906,7 @@
     "paginationFooter": "{{total}} ઉત્પાદનોમાંથી {{start}} થી {{end}} દર્શાવે છે",
     "printLabels": "લેબલ્સ છાપો",
     "printSelectedLabels": "પસંદ કરેલ લેબલ્સ છાપો",
-    "selectAllBatches": "બધી બેચ પસંદ કરો",
+    "selectPageBatches": "આ પેજ પરની બધી બેચ પસંદ કરો",
     "printSuccessfulRows": "સફળ પંક્તિઓ માટે લેબલ્સ છાપો",
     "barcodeLabels": {
       "title": "બારકોડ લેબલ્સ છાપો",

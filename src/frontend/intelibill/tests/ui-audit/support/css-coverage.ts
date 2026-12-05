@@ -452,6 +452,7 @@ function isHandledByShellFixture(method: string, path: string): boolean {
 }
 
 const PALETTE_PAGED_PATHS = new Set([
+  '/api/inventory/batches/page',
   '/api/expenses',
   '/api/inventory/adjustments',
   '/api/purchase-orders',

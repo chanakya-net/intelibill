@@ -167,6 +167,9 @@
     </section>
   }
 
+  @if (initialLoading()) {
+    <app-page-skeleton variant="table" [rows]="6" [label]="'common.loading' | transloco" />
+  } @else {
   <div class="tills-workbench">
     <app-till-session-history
       [history]="history()"
@@ -444,4 +447,5 @@
       }
     </section>
   </div>
+  }
 </section>

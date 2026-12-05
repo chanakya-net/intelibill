@@ -86,6 +86,18 @@ export function parseDateOnly(value: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+export function dashboardRangeTooLong(from: string, to: string): boolean {
+  return !!from && !!to && Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) >= 90 * 86_400_000;
+}
+
+export function dashboardRangeBound(value: string, days: number): string | null {
+  if (!value) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function formatOfflineQueueSummary(counts: OfflineSalesVisibleQueueCounts): string {
   const parts: string[] = [];
   if (counts.pending > 0) {

@@ -19,9 +19,9 @@ import {
   mockExternalRequests,
   type BrowserFailure,
 } from '../support/audit-page';
+import { batchPage, isBatchPageUrl } from '../fixtures/batch-directory.fixture';
 import { chooseStatusFilter } from './filter.helpers';
 
-const BATCHES_URL = 'http://localhost:5277/api/inventory/batches';
 
 test.describe('inventory-batches-list', () => {
   test('opens the last visible batch action menu above the table scroll boundary', async ({ page }) => {
@@ -36,6 +36,32 @@ test.describe('inventory-batches-list', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  test('requests pages and searches batches beyond the first page', async ({ page }, testInfo) => {
+    const mobile = testInfo.project.name === 'chromium-mobile';
+    const rows = page.locator(mobile ? '.batch-card-item' : '.desktop-table tbody tr');
+    await openBatches(page, 'ready', DENSE_BATCHES);
+    await expect(rows).toHaveCount(10);
+    await expect(rows.filter({ hasText: 'Dense batch item 12' })).toHaveCount(0);
+
+    const secondPage = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return isBatchPageUrl(url) && url.searchParams.get('pageNumber') === '2';
+    });
+    await page.locator('.ib-pagination__controls button').last().click();
+    expect((await (await secondPage).json()).items).toHaveLength(2);
+    await expect(rows).toHaveCount(2);
+
+    const searchResult = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return isBatchPageUrl(url) && url.searchParams.get('search') === 'item 12';
+    });
+    await page.locator('input[name="batchFilterSearch"]').fill('item 12');
+    const result = await searchResult;
+    expect(new URL(result.url()).searchParams.get('pageNumber')).toBe('1');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('Dense batch item 12');
   });
 
   test('keeps batch stock and adjustment details aligned in the dialog viewport', async ({ page }, testInfo) => {
@@ -60,7 +86,12 @@ test.describe('inventory-batches-list', () => {
       reasonCode: 'Expiry.Expired', businessDate: '2026-07-29', sourceId: 'return-1', actorUserId: 'owner',
     };
     await page.route('**/api/inventory/batches/*/dispositions', (route) => route.fulfill({ json: [root] }));
+    const batchDetails = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return isBatchPageUrl(url) && url.searchParams.get('batchId') === batch.id;
+    });
     await row.getByRole('button', { name: 'Quarantine and history' }).click();
+    expect(new URL((await batchDetails).url()).searchParams.get('pageSize')).toBe('1');
     await expect(dialog.locator('.stock-summary strong')).toHaveText(['10.125', '3', '7.125']);
     await verifyMetricRows(page, 3);
     await expect(dialog.getByLabel('Original quarantine event')).toBeVisible();
@@ -74,8 +105,8 @@ test.describe('inventory-batches-list', () => {
     await expect(history.getByText(/return-1/)).toBeVisible();
 
     await page.route('**/api/inventory/batches/*/dispositions', (route) => route.fulfill({ json: [] }));
-    await page.route(BATCHES_URL, (route) => route.fulfill({
-      json: [{ ...batch, quarantinedQuantity: 0, availableQuantity: batch.quantity }],
+    await page.route(isBatchPageUrl, (route) => route.fulfill({
+      json: batchPage([{ ...batch, quarantinedQuantity: 0, availableQuantity: batch.quantity }]),
     }));
     await dialog.getByRole('button', { name: 'Refresh details' }).click();
     await expect(dialog.getByText('No active quarantine holds for this batch.')).toBeVisible();
@@ -124,7 +155,7 @@ test.describe('inventory-batches-list', () => {
 
     const errorCollector = collectBrowserFailures(page, {
       ignoreConsole: (message) => message.includes('503') && message.includes('Failed to load'),
-      ignoreResponse: (response) => response.url() === BATCHES_URL && response.status() === 503,
+      ignoreResponse: (response) => isBatchPageUrl(new URL(response.url())) && response.status() === 503,
     });
     try {
       await openBatches(page, 'error');
@@ -223,15 +254,15 @@ test.describe('inventory-batches-list', () => {
       await expect(page.locator('.ib-pagination')).toBeVisible();
       await expect(page.locator('.ib-table-wrap')).toHaveCount(1);
       await assertDesktopHorizontalScroll(page);
-      await page.locator('.ib-pagination__controls button').last().click();
-      await expect(page.locator('.desktop-table tbody')).toContainText('Dense batch item 9');
       await assertDesktopCellsBounded(page);
+      await page.locator('.ib-pagination__controls button').last().click();
+      await expect(page.locator('.desktop-table tbody')).toContainText('Dense batch item 11');
 
       await page.setViewportSize({ width: 375, height: 667 });
       await page.reload();
       await expect(page.locator('.mobile-grid-container')).toBeVisible();
       await expect(page.locator('.desktop-table')).toBeHidden();
-      await expect(page.locator('.batch-card-item')).toHaveCount(DENSE_BATCHES.length);
+      await expect(page.locator('.batch-card-item')).toHaveCount(10);
       const longCard = page.locator('.batch-card-item').filter({ hasText: LONG_BATCH.itemName });
       await expect(longCard).toHaveCount(1);
       await assertBounds(page, '.batches-filter-bar, ib-page-header');
@@ -429,18 +460,15 @@ async function openBatches(
   await page.route('http://localhost:5277/api/suppliers', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
-  await page.route(BATCHES_URL, async (route) => {
+  await page.route(isBatchPageUrl, async (route) => {
     if (state === 'loading') {
       await new Promise<void>(() => undefined);
       return;
     }
 
     if (state === 'ready') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(batches),
-      });
+      const params = new URL(route.request().url()).searchParams;
+      await route.fulfill({ json: filterBatchPage(batches, params) });
       return;
     }
 
@@ -452,6 +480,24 @@ async function openBatches(
   });
   await page.goto('/inventory/batches');
   await expect(page.locator('.batches-page')).toBeVisible();
+}
+
+function filterBatchPage(batches: readonly MockBatch[], params: URLSearchParams) {
+  const search = params.get('search')?.toLowerCase() ?? '';
+  const status = params.get('status');
+  const batchId = params.get('batchId');
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const items = batches.filter(batch => {
+    const matchesSearch = [batch.itemName, batch.barcode, batch.batchNumber].some(value => value.toLowerCase().includes(search));
+    const matchesStatus = !status || status === 'all' || batch.isVoided === (status === 'voided');
+    return (!batchId || batch.id === batchId)
+      && matchesSearch
+      && matchesStatus
+      && (!from || batch.createdAt >= from)
+      && (!to || batch.createdAt < to);
+  });
+  return batchPage(items, Number(params.get('pageNumber')), Number(params.get('pageSize')));
 }
 
 function createBatch(id: string, patch: Partial<MockBatch> = {}): MockBatch {
@@ -581,7 +627,7 @@ async function selectBatchDate(page: Page, inputId: string, isoDate: string): Pr
 
 function filterBatchRequestFailures(failures: readonly BrowserFailure[]): BrowserFailure[] {
   return failures.filter(
-    (failure) => !(failure.kind === 'response' && failure.url === BATCHES_URL),
+    (failure) => !(failure.kind === 'response' && isBatchPageUrl(new URL(failure.url))),
   );
 }
 

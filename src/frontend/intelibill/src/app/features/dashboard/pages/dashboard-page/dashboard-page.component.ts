@@ -34,6 +34,8 @@ import {
   type DashboardDisplayAlert,
   type DashboardPeriod,
   type TranslatableText,
+  dashboardRangeBound,
+  dashboardRangeTooLong,
   formatDateOnly,
   formatOfflineQueueSummary,
   parseDateOnly,
@@ -78,11 +80,23 @@ export class DashboardPageComponent {
   readonly dashboard = signal<DashboardDto | null>(null);
   readonly isLoading = signal(false);
   readonly errorMessage = signal('');
-  readonly selectedPeriod = signal<DashboardPeriod>('last30');
+  readonly selectedPeriod = signal<DashboardPeriod>('last7');
   customFrom: Date | null = null;
   customTo: Date | null = null;
   customFromIso = '';
   customToIso = '';
+
+  get customFromMin(): string | null {
+    return dashboardRangeBound(this.customToIso, -89);
+  }
+
+  get customToMax(): string | null {
+    return dashboardRangeBound(this.customFromIso, 89);
+  }
+
+  get customRangeTooLong(): boolean {
+    return dashboardRangeTooLong(this.customFromIso, this.customToIso);
+  }
 
   readonly pendingPurchaseOrderAlerts = computed(
     () => this.dashboard()?.alerts.filter((alert) => alert.alertType === 'PendingPurchaseOrder') ?? [],
@@ -259,6 +273,11 @@ export class DashboardPageComponent {
   }
 
   private loadDashboard(): void {
+    if (this.selectedPeriod() === 'custom' &&
+      (!this.customFrom || !this.customTo || this.customFrom > this.customTo ||
+        dashboardRangeTooLong(this.customFromIso, this.customToIso))) {
+      return;
+    }
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.alertsPage.set(1);

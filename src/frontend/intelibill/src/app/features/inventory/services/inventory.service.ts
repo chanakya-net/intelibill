@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 
 import {
   API_BASE_URL,
@@ -12,8 +12,10 @@ import {
 } from '../../../core/auth/auth.constants';
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
+import { parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import type { FinancialOperationLookup } from '../../../core/services/financial-operation-intent.service';
 import { RECEIPT_COST_CORRECTION } from './receipt-cost-correction-draft.service';
+import type { InventoryBatchPage, InventoryBatchPageQuery } from './inventory-batch-directory.models';
 import type {
   AddInventoryBatchRequest,
   AddInventoryBatchResponse,
@@ -105,6 +107,39 @@ export class InventoryService {
 
   getInventoryBatches(): Observable<readonly InventoryBatchDto[]> {
     return this.http.get<readonly InventoryBatchDto[]>(`${API_BASE_URL}/inventory/batches`);
+  }
+
+  getInventoryBatchPage(query: InventoryBatchPageQuery, owner: ScopeOwner): Observable<InventoryBatchPage> {
+    let params = new HttpParams()
+      .set('pageNumber', query.pageNumber)
+      .set('pageSize', query.pageSize);
+    if (query.status) params = params.set('status', query.status);
+    if (query.batchId) params = params.set('batchId', query.batchId);
+    const search = query.search?.trim();
+    if (search) params = params.set('search', search);
+    const from = this.localDateStart(query.fromDate);
+    if (from) params = params.set('from', from.toISOString());
+    const to = this.localDateStart(query.toDate);
+    if (to) {
+      to.setDate(to.getDate() + 1);
+      params = params.set('to', to.toISOString());
+    }
+
+    return this.http.get<InventoryBatchPage>(`${API_BASE_URL}/inventory/batches/page`, {
+      params,
+      context: scopedRequestContext(owner),
+    });
+  }
+
+  getInventoryBatch(batchId: string, owner: ScopeOwner): Observable<InventoryBatchDto | null> {
+    return this.getInventoryBatchPage({ pageNumber: 1, pageSize: 1, batchId }, owner)
+      .pipe(map(page => page.items[0] ?? null));
+  }
+
+  private localDateStart(iso: string | undefined): Date | null {
+    if (!iso) return null;
+    const date = parseDateOnlyAsLocalDate(iso);
+    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   /** Changes retail prices and lot details in place; stock and the supplier payable are untouched. */

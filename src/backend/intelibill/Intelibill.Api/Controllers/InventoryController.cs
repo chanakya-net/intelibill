@@ -32,8 +32,38 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
         var auth = CheckAuthAndShop();
         if (auth is not null) return auth;
 
-        var result = await Bus.InvokeAsync<ErrorOr<IReadOnlyList<InventoryBatchDto>>>(
+        var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryBatchDto>>>(
             new GetInventoryBatchesQuery(UserId!.Value, ActiveShopId!.Value),
+            cancellationToken);
+
+        return result.ToActionResult(page => Ok(page.Items));
+    }
+
+    [HttpGet("batches/page")]
+    [LicenceAction(LicenceAction.History)]
+    public async Task<IActionResult> GetInventoryBatchPage(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? search = null,
+        [FromQuery] BatchDirectoryStatus status = BatchDirectoryStatus.All,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? to = null,
+        [FromQuery] Guid? batchId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+            return auth;
+
+        bool? isVoided = status switch
+        {
+            BatchDirectoryStatus.Active => false,
+            BatchDirectoryStatus.Voided => true,
+            _ => null,
+        };
+        var request = new BatchDirectoryRequest(pageNumber, pageSize, search, isVoided, from, to, batchId);
+        var result = await Bus.InvokeAsync<ErrorOr<PaginatedList<InventoryBatchDto>>>(
+            new GetInventoryBatchesQuery(UserId!.Value, ActiveShopId!.Value, request),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -188,4 +218,11 @@ public sealed partial class InventoryController : AuthenticatedControllerBase
 
         return Ok(response);
     }
+}
+
+public enum BatchDirectoryStatus
+{
+    All,
+    Active,
+    Voided,
 }

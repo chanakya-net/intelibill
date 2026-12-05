@@ -1,3 +1,4 @@
+import { batchPage, isBatchPageUrl } from '../fixtures/batch-directory.fixture';
 import { expect, type Page, type Route } from '@playwright/test';
 import { session, SHOP_A, shops } from './purchase-receiving-server';
 
@@ -104,9 +105,9 @@ export async function installReceiptFixture(page: Page, role = 'Owner') {
     postBodies: [] as string[],
     sequence: [] as string[],
   };
-  await page.route('**/api/inventory/batches', (route) => state.security
+  await page.route(isBatchPageUrl, (route) => state.security
     ? route.fulfill({ status: 403, json: { code: 'Licence.SecuritySuspended' } })
-    : json(route, state.rows));
+    : json(route, batchPage(state.rows)));
   await page.route('**/api/licensing/shops/*/trading-authority', (route) =>
     route.fulfill({ status: 403, json: {
       code: state.security ? 'Licence.SecuritySuspended' : state.tradingCode,

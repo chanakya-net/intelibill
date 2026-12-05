@@ -229,6 +229,7 @@ route	GET api/financial-operations/{operationType}/{operationKey}	Recovery	M12	p
 route	GET api/inventory/adjustments	History	M05	protected/request
 route	GET api/inventory/batches	History	M05	protected/request
 route	GET api/inventory/batches/available	History	M05	protected/request
+route	GET api/inventory/batches/page	History	M05	protected/request
 route	GET api/inventory/batches/{id:guid}/dispositions	History	M05	protected/request
 route	GET api/items	History	M05	protected/request
 route	GET api/items/details	History	M05	protected/request

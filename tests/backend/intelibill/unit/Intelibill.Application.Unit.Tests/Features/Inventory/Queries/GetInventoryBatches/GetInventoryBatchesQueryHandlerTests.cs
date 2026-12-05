@@ -89,7 +89,7 @@ public class GetInventoryBatchesQueryHandlerTests
         var result = await _handler.Handle(query, CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Empty(result.Value);
+        Assert.Empty(result.Value.Items);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class GetInventoryBatchesQueryHandlerTests
         var result = await _handler.Handle(new GetInventoryBatchesQuery(userId, shopId), CancellationToken.None);
 
         Assert.False(result.IsError);
-        var dto = Assert.Single(result.Value);
+        var dto = Assert.Single(result.Value.Items);
         Assert.Equal("kg", dto.Uom);
         Assert.Equal(3, dto.QuantityScale);
     }

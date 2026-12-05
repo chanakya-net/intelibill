@@ -245,7 +245,8 @@
       "ariaLabel": "डॅशबोर्ड तारीख श्रेणी",
       "last7Days": "शेवटचे ७ दिवस",
       "from": "पासून",
-      "to": "ला"
+      "to": "ला",
+      "tooLong": "कमाल ९० दिवसांचा कालावधी निवडा."
     },
     "kpis": {
       "customerAccounts": "ग्राहक खाती",
@@ -905,7 +906,7 @@
     "paginationFooter": "{{total}} उत्पादनांपैकी {{start}} ते {{end}} दर्शवित आहे",
     "printLabels": "लेबल मुद्रित करा",
     "printSelectedLabels": "निवडलेली लेबले मुद्रित करा",
-    "selectAllBatches": "सर्व बॅच निवडा",
+    "selectPageBatches": "या पानावरील सर्व बॅच निवडा",
     "printSuccessfulRows": "यशस्वी पंक्तींसाठी लेबले मुद्रित करा",
     "barcodeLabels": {
       "title": "बारकोड लेबल मुद्रित करा",

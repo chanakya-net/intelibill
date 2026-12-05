@@ -2,7 +2,7 @@ import { knownExpiryPolicyProviders } from '../../../../../tests/expiry/expiry-p
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { IDBFactory } from 'fake-indexeddb';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, type HttpRequest } from '@angular/common/http';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import { OperatingAccessHintService } from '../../../billing/status/operating-access-hint.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -13,7 +13,6 @@ import { IbToastService } from '@intelibill/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InventoryBatchesListPageComponent } from './inventory-batches-list-page.component';
-import { InventoryService } from '../../services/inventory.service';
 import type { InventoryBatchDto } from '../../services/inventory.models';
 import { SuppliersFacade } from '../../../suppliers/state/suppliers.facade';
 import { API_BASE_URL } from '../../../../core/auth/auth.constants';
@@ -23,6 +22,12 @@ describe('InventoryBatchesListPageComponent', () => {
   let component: InventoryBatchesListPageComponent;
   let fixture: ComponentFixture<InventoryBatchesListPageComponent>;
   let httpMock: HttpTestingController;
+  const isBatchPage = (request: HttpRequest<unknown>) => request.url === `${API_BASE_URL}/inventory/batches/page`;
+
+  function flushPage(items: readonly InventoryBatchDto[] = mockBatches, totalCount = items.length, pageNumber = 1): void {
+    httpMock.expectOne(isBatchPage).flush({ items, totalCount, pageNumber, pageSize: 10 });
+  }
+
   const isOwner = signal(true);
   const scope = { userId: 'u1', shopId: 's1', epoch: 1 };
 
@@ -96,11 +101,12 @@ describe('InventoryBatchesListPageComponent', () => {
     httpMock.verify();
     fixture.destroy();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('rejects tax rates above one hundred when editing a batch', () => {
     component.editForm.controls.taxRatePercent.setValue(101);
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     expect(component.editForm.controls.taxRatePercent.hasError('max')).toBe(true);
   });
@@ -108,17 +114,63 @@ describe('InventoryBatchesListPageComponent', () => {
   it('rejects whitespace-only notes for other adjustment reasons', () => {
     component.adjustmentForm.controls.reason.setValue('OtherLoss');
     component.adjustmentForm.controls.notes.setValue('   ');
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     expect(component.adjustmentForm.controls.notes.hasError('required')).toBe(true);
+  });
+
+  it('requests a bounded first page from the server', () => {
+    const request = httpMock.expectOne(isBatchPage);
+    expect(request.request.params.get('pageNumber')).toBe('1');
+    expect(request.request.params.get('pageSize')).toBe('10');
+    request.flush({ items: mockBatches, totalCount: 41, pageNumber: 1, pageSize: 10 });
+
+    expect(component.batches()).toEqual(mockBatches);
+  });
+
+  it('resets to page one on search and cancels an older search', () => {
+    vi.useFakeTimers();
+    flushPage(mockBatches, 24);
+    component.directory.openPage(2);
+    expect(httpMock.expectOne(isBatchPage).request.params.get('pageNumber')).toBe('2');
+
+    const filters = { status: 'active', fromDate: '2026-07-28', toDate: '2026-07-28' } as const;
+    component.onFiltersChange({ ...filters, search: 'ric' });
+    const superseded = httpMock.expectOne(isBatchPage);
+    expect(superseded.request.params.get('pageNumber')).toBe('1');
+
+    component.onFiltersChange({ ...filters, search: ' rIce ' });
+    expect(superseded.cancelled).toBe(true);
+    httpMock.expectNone(isBatchPage);
+    vi.advanceTimersByTime(250);
+
+    const request = httpMock.expectOne(isBatchPage);
+    expect(request.request.params.get('pageNumber')).toBe('1');
+    expect(request.request.params.get('status')).toBe('active');
+    expect(request.request.params.get('search')).toBe('rIce');
+    expect(new Date(request.request.params.get('from') ?? '').getDate()).toBe(28);
+    expect(new Date(request.request.params.get('to') ?? '').getDate()).toBe(29);
+    const match = { ...mockBatches[0], id: 'matching-row' };
+    request.flush({ items: [match], totalCount: 1, pageNumber: 1, pageSize: 10 });
+    expect(component.batches()).toEqual([match]);
+  });
+
+  it('keeps selected rows when moving to another page', () => {
+    flushPage(mockBatches, 24);
+    component.onBatchSelectionChange(['b1']);
+    component.directory.openPage(2);
+    flushPage([{ ...mockBatches[0], id: 'b2' }], 24, 2);
+    component.onBatchSelectionChange(['b1', 'b2']);
+
+    expect(component.printableCandidates().map(row => row.inventoryBatchId)).toEqual(['b1', 'b2']);
   });
 
   it('should load batches on init', () => {
     fixture.detectChanges();
 
-    const req = httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    const req = httpMock.expectOne(isBatchPage);
     expect(req.request.method).toBe('GET');
-    req.flush(mockBatches);
+    req.flush({ items: mockBatches, totalCount: 1, pageNumber: 1, pageSize: 10 });
 
     expect(component.batches().length).toBe(1);
     expect(component.batches()[0].itemName).toBe('Rice');
@@ -128,7 +180,7 @@ describe('InventoryBatchesListPageComponent', () => {
     fixture.detectChanges();
 
     httpMock
-      .expectOne(`${API_BASE_URL}/inventory/batches`)
+      .expectOne(isBatchPage)
       .flush({ title: 'Inventory.LoadFailed' }, { status: 503, statusText: 'Service Unavailable' });
 
     expect(component.loadError()).toBe(true);
@@ -137,7 +189,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should open edit dialog with populated form', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onEditBatch(mockBatches[0]);
 
@@ -157,7 +209,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should open adjustment dialog with default decrease form values', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(mockBatches[0]);
 
@@ -181,7 +233,7 @@ describe('InventoryBatchesListPageComponent', () => {
     };
 
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(voidedBatch);
 
@@ -191,7 +243,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should filter adjustment reasons by direction', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(mockBatches[0]);
 
@@ -211,7 +263,7 @@ describe('InventoryBatchesListPageComponent', () => {
   });
 
   it('recomputes localized adjustment options after a language switch', () => {
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     const transloco = TestBed.inject(TranslocoService);
     vi.spyOn(transloco, 'translate').mockImplementation(
       (key) => `${transloco.getActiveLang()}:${String(key)}`,
@@ -226,7 +278,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should require notes for other gain or loss adjustment reasons', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(mockBatches[0]);
     component.adjustmentForm.patchValue({
@@ -245,7 +297,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should preview adjusted quantity and cost impact', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(mockBatches[0]);
     component.adjustmentForm.patchValue({
@@ -275,7 +327,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('edits prices in place through the prices endpoint without quantity, cost or supplier', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onBatchTableAction({ action: 'edit', batchId: 'b1' });
     component.editForm.patchValue({ mrp: 160, salesPrice: 150, reason: '  New MRP  ' });
@@ -297,13 +349,13 @@ describe('InventoryBatchesListPageComponent', () => {
     });
     editReq.flush({ batchId: 'b1', version: 2, priceRevisionId: 'rev-1' });
 
-    const reloadReq = httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    const reloadReq = httpMock.expectOne(isBatchPage);
     expect(reloadReq.request.method).toBe('GET');
     expect(component.isEditDialogOpen()).toBe(false);
   });
 
   it('keeps sales price at or below MRP when editing prices', () => {
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     component.onEditBatch(mockBatches[0]);
 
     component.editForm.patchValue({ salesPrice: 151 });
@@ -315,7 +367,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should send adjustment request and reload batches on success', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onAdjustBatch(mockBatches[0]);
     component.adjustmentForm.patchValue({
@@ -351,14 +403,14 @@ describe('InventoryBatchesListPageComponent', () => {
       performedAt: '2026-05-05T03:00:00.000Z',
     });
 
-    const reloadReq = httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    const reloadReq = httpMock.expectOne(isBatchPage);
     expect(reloadReq.request.method).toBe('GET');
     expect(component.isAdjustmentDialogOpen()).toBe(false);
   });
 
   it('should send void request when onVoidBatch is called', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onVoidBatch('b1');
 
@@ -366,12 +418,12 @@ describe('InventoryBatchesListPageComponent', () => {
     expect(voidReq.request.method).toBe('POST');
     voidReq.flush({});
 
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    httpMock.expectOne(isBatchPage);
   });
 
   it('sends the shown version with a batch edit and refreshes on a version conflict', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     component.onEditBatch(mockBatches[0]);
 
     component.onSaveEdit();
@@ -379,13 +431,13 @@ describe('InventoryBatchesListPageComponent', () => {
     expect(req.request.body.expectedVersion).toBe(1);
     req.flush({ title: 'Inventory.BatchVersionConflict' }, { status: 409, statusText: 'Conflict' });
 
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    httpMock.expectOne(isBatchPage);
     expect(component.isEditDialogOpen()).toBe(false);
   });
 
   it('explains why a consumed receipt cannot be voided', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
 
     component.onVoidBatch('b1');
@@ -403,7 +455,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('counts a batch against the version it was shown and requires a reason', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onBatchTableAction({ action: 'count', batchId: 'b1' });
     expect(component.isCountDialogOpen()).toBe(true);
@@ -421,13 +473,13 @@ describe('InventoryBatchesListPageComponent', () => {
     expect(req.request.body.operationKey).toMatch(/^count-/);
     req.flush({ adjustmentNumber: 'ADJ-1', delta: -2 });
 
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
+    httpMock.expectOne(isBatchPage);
     expect(component.isCountDialogOpen()).toBe(false);
   });
 
   it('resends an unchanged count with the same operation key, and a changed one with a new key', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     component.onCountBatch(mockBatches[0]);
     component.countForm.setValue({ countedQuantity: 8, reason: 'Shelf count' });
 
@@ -450,7 +502,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('on a version conflict refreshes the list and never resends the stale count', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
     component.onCountBatch(mockBatches[0]);
     component.countForm.setValue({ countedQuantity: 8, reason: 'Shelf count' });
@@ -460,7 +512,7 @@ describe('InventoryBatchesListPageComponent', () => {
       .expectOne(`${API_BASE_URL}/inventory/batches/b1/count`)
       .flush({ title: 'Inventory.BatchVersionConflict' }, { status: 409, statusText: 'Conflict' });
 
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
     httpMock.expectNone(`${API_BASE_URL}/inventory/batches/b1/count`);
     expect(component.isCountDialogOpen()).toBe(false);
     expect(show).toHaveBeenCalledWith(
@@ -477,7 +529,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     function load() {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush([pieces, weighed]);
+      flushPage([pieces, weighed]);
     }
 
     it('takes a third decimal in an adjustment and previews it unrounded', () => {
@@ -572,7 +624,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('posts the signed delta with a keyed operation under ordinary expiry', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       TestBed.inject(OperatingAccessHintService).reportRefusal(
         new HttpErrorResponse({ status: 403, error: { code: 'Licence.Expired' } }), scope,
@@ -605,7 +657,7 @@ describe('InventoryBatchesListPageComponent', () => {
       req.flush(response);
       await saved;
 
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
       expect(show).toHaveBeenCalledWith(
         'success',
@@ -617,7 +669,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('shows a distinct source chronology refusal and keeps the entered fields', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
@@ -637,7 +689,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('recovers a lost response using the frozen key and body after an explicit miss', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
 
@@ -664,13 +716,13 @@ describe('InventoryBatchesListPageComponent', () => {
       expect(resend.request.body).toEqual(frozen);
       resend.flush(response);
       await recovering;
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       await vi.waitFor(() => expect(component.pendingCostCorrections()).toEqual([]), waitOptions);
     });
 
     it('on a receipt version conflict closes, refreshes and never resends', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 900, reason: 'Credit note' });
@@ -679,7 +731,7 @@ describe('InventoryBatchesListPageComponent', () => {
       (await nextCorrection()).flush({ title: 'PurchaseReceipt.VersionConflict' }, { status: 409, statusText: 'Conflict' });
       await saved;
 
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       httpMock.expectNone(correctionUrl);
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
       expect(show).toHaveBeenCalledWith(
@@ -692,7 +744,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('does not submit an unchanged total', () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1000, reason: 'No change' });
 
@@ -710,7 +762,7 @@ describe('InventoryBatchesListPageComponent', () => {
         receiptTotalCost: null,
       };
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush([unresolved]);
+      flushPage([unresolved]);
 
       component.onCorrectReceiptCost(unresolved);
       fixture.detectChanges();
@@ -727,7 +779,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('refuses a revised total above the money column limit', () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       component.onCorrectReceiptCost(mockBatches[0]);
 
       component.costCorrectionForm.setValue({ revisedTotalCost: 100_000_000, reason: 'Typo' });
@@ -741,7 +793,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('hides the delta while the revised total is empty', () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       component.onCorrectReceiptCost(mockBatches[0]);
 
       component.costCorrectionForm.setValue({
@@ -769,7 +821,7 @@ describe('InventoryBatchesListPageComponent', () => {
       { title: 'Auth.Forbidden', status: 403 },
     ])('shows the server detail for an unmapped refusal ($title)', async ({ title, status }) => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
@@ -780,12 +832,12 @@ describe('InventoryBatchesListPageComponent', () => {
 
       expect(show).toHaveBeenCalledWith('danger', expect.any(String), 'Server explanation');
       expect(component.isCostCorrectionDialogOpen()).toBe(true);
-      httpMock.expectNone(`${API_BASE_URL}/inventory/batches`);
+      httpMock.expectNone(isBatchPage);
     });
 
     it('falls back to the generic message when an unmapped refusal has no detail', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
@@ -803,7 +855,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('on a voided batch shows the detail, closes and reloads', async () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       const show = vi.spyOn(TestBed.inject(IbToastService), 'show');
       component.onCorrectReceiptCost(mockBatches[0]);
       component.costCorrectionForm.setValue({ revisedTotalCost: 1100, reason: 'Invoice revised' });
@@ -815,7 +867,7 @@ describe('InventoryBatchesListPageComponent', () => {
         );
       await saved;
 
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
       expect(component.isCostCorrectionDialogOpen()).toBe(false);
       expect(show).toHaveBeenCalledWith('danger', expect.any(String), 'The batch was voided.');
     });
@@ -823,7 +875,7 @@ describe('InventoryBatchesListPageComponent', () => {
     it('is not offered to a manager', () => {
       isOwner.set(false);
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
 
       expect(component.canCorrectReceiptCost()).toBe(false);
       component.onBatchTableAction({ action: 'correctCost', batchId: 'b1' });
@@ -833,7 +885,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
     it('is not offered on a voided batch', () => {
       fixture.detectChanges();
-      httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+      flushPage();
 
       component.onCorrectReceiptCost({ ...mockBatches[0], isVoided: true });
 
@@ -843,7 +895,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should prepare selected batches for barcode label printing with batch quantities', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onBatchSelectionChange(['b1']);
     component.onPrintSelectedBatches();
@@ -862,7 +914,7 @@ describe('InventoryBatchesListPageComponent', () => {
 
   it('should prepare a single batch row for label printing from the table action', () => {
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onBatchTableAction({ action: 'printLabels', batchId: 'b1' });
 
@@ -883,7 +935,7 @@ describe('InventoryBatchesListPageComponent', () => {
     const createSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
 
     fixture.detectChanges();
-    httpMock.expectOne(`${API_BASE_URL}/inventory/batches`).flush(mockBatches);
+    flushPage();
 
     component.onBarcodeLabelPrintRequested({
       items: [{ itemId: 'i1', quantity: 10, inventoryBatchId: 'b1' }],

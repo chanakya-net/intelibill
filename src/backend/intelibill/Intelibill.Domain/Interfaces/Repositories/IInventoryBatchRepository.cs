@@ -7,6 +7,7 @@ public interface IInventoryBatchRepository : IRepository<InventoryBatch>
     Task<IReadOnlyList<InventoryBatch>> GetByItemAsync(Guid shopId, Guid itemId, CancellationToken cancellationToken = default);
     Task<InventoryBatch?> GetByBatchNumberAsync(Guid shopId, Guid itemId, string batchNumber, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<InventoryBatch>> GetByShopAsync(Guid shopId, CancellationToken cancellationToken = default);
+    Task<InventoryBatchPage> GetPageAsync(InventoryBatchPageFilter filter, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ExpiringBatchAlertReadModel>> GetExpiringBatchAlertsAsync(
         Guid shopId,
         DateOnly today,

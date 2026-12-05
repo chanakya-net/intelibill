@@ -152,6 +152,49 @@ public sealed class ExpiryOnlineSalesTests : IAsyncLifetime, IDisposable
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await switched.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
     }
     [Fact]
+    public async Task BatchDirectory_FiltersBeforePagingAndKeepsReceiptAndSellability()
+    {
+        var seed = await Shop();
+        using var client = seed.Client;
+        var barcode = Guid.NewGuid().ToString("N");
+        var oldest = await Receive(client, barcode, new(2020, 1, 1), "lot%older");
+        var middle = await Receive(client, barcode, null, "lotXmiddle");
+        var newest = await Receive(client, barcode, null, "lot_newest");
+        await Policy(client, "Block");
+
+        const string endpoint = "/api/inventory/batches/page";
+        var first = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?pageSize=2");
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, first.GetProperty("pageSize").GetInt32());
+        Assert.Equal(new[] { newest, middle }, first.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("id").GetGuid()));
+
+        var second = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?pageSize=2&pageNumber=2");
+        Assert.Equal(2, second.GetProperty("pageNumber").GetInt32());
+        Assert.Equal(oldest, Assert.Single(second.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        var search = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?pageSize=1&search=LOT%25");
+        Assert.Equal(1, search.GetProperty("totalCount").GetInt32());
+        var matching = Assert.Single(search.GetProperty("items").EnumerateArray());
+        Assert.Equal(oldest, matching.GetProperty("id").GetGuid());
+        Assert.NotEqual(Guid.Empty, matching.GetProperty("receiptValueId").GetGuid());
+        Assert.Equal(0m, matching.GetProperty("availableQuantity").GetDecimal());
+
+        var details = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?pageSize=1&batchId={middle}");
+        Assert.Equal(1, details.GetProperty("totalCount").GetInt32());
+        Assert.Equal(middle, Assert.Single(details.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        var empty = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?status=voided&search={barcode}");
+        Assert.Equal(0, empty.GetProperty("totalCount").GetInt32());
+        Assert.Empty(empty.GetProperty("items").EnumerateArray());
+
+        var beforeReceipt = await client.GetFromJsonAsync<JsonElement>($"{endpoint}?to=2000-01-01T00%3A00%3A00Z");
+        Assert.Equal(0, beforeReceipt.GetProperty("totalCount").GetInt32());
+
+        using var invalidStatus = await client.GetAsync($"{endpoint}?status=unknown");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidStatus.StatusCode);
+    }
+
+    [Fact]
     public async Task ExpiryBoundary_UsesShopBusinessDateAcrossBarcodeSearchPreviewAndPost()
     {
         var seed = await Shop(); using var client = seed.Client;
