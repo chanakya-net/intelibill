@@ -381,18 +381,62 @@ describe('subscription status', () => {
   });
 
   it('reads every account page for a billing-only member without a shop', () => {
-    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', items: [
+    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', observeOnly: true, items: [
       { status: term, coveredShops: [{ shopId: shopA, shopName: 'Fixture Shop' }], coveredShopCount: 1 },
     ] }));
     const { page } = render({ account: accountRead, shop: vi.fn() }, { accountId: account });
     expect(accountRead).toHaveBeenCalledWith(account);
     expect(page.querySelector('[data-testid="account-term"]')?.textContent).toContain('Fixture Shop');
+    expect(page.querySelector('[data-testid="observe-only"]')).toBeTruthy();
+    expect(page.querySelector('[data-testid="enforcement-active"]')).toBeNull();
+  });
+
+  it('shows enforced state and activation instant on shop and account views without observe-only copy', () => {
+    const activatedAt = '2027-02-09T12:30:45.123456Z';
+    const enforcedSync = {
+      state: 'Applied' as const, delivery: 'Acknowledged' as const, savedAccountRevision: 2, savedShopRevision: 3,
+      savedVerifiedAt: '2027-02-09T12:30:00Z', appliedAccountRevision: 2, appliedShopRevision: 3,
+      lastSynchronizedAt: activatedAt, attention: null, enforcementActivatedAt: activatedAt,
+    };
+    const observeSync = {
+      ...enforcedSync, enforcementActivatedAt: null,
+    };
+
+    const shopView = render({
+      shop: id => of(status(id, { observeOnly: false, synchronization: enforcedSync })),
+    });
+    expect(shopView.page.querySelector('[data-testid="observe-only"]')).toBeNull();
+    expect(shopView.page.querySelector('[data-testid="enforcement-active"]')?.textContent)
+      .toContain('Licence enforcement is active for this shop.');
+    expect(shopView.page.querySelector('[data-testid="sync-enforcement"]')?.textContent?.trim()).toBe('Enforced');
+    expect(shopView.page.querySelector('[data-testid="sync-enforcement-activated-at"]')?.textContent?.trim())
+      .toBe('9 Feb 2027, 18:00:45.123456 IST');
+    TestBed.resetTestingModule();
+
+    const accountRead = vi.fn(() => of({
+      evaluatedAt: '2027-02-10T00:00:00Z', observeOnly: false, items: [{
+        status: term, coveredShopCount: 2, coveredShops: [
+          { shopId: shopA, shopName: 'Enforced Shop', synchronization: enforcedSync },
+          { shopId: shopB, shopName: 'Observe Shop', synchronization: observeSync },
+        ],
+      }],
+    }));
+    const accountView = render({ account: accountRead, shop: vi.fn() }, { accountId: account });
+    expect(accountView.page.querySelector('[data-testid="observe-only"]')).toBeNull();
+    expect(accountView.page.querySelector('[data-testid="enforcement-active"]')?.textContent)
+      .toContain('Licence enforcement is active for one or more shops on this account.');
+    const syncBadges = [...accountView.page.querySelectorAll('[data-testid="sync-enforcement"]')]
+      .map(el => el.textContent?.trim());
+    expect(syncBadges).toEqual(['Enforced', 'Observe-only']);
+    const activatedNodes = accountView.page.querySelectorAll('[data-testid="sync-enforcement-activated-at"]');
+    expect(activatedNodes).toHaveLength(1);
+    expect(activatedNodes[0].textContent?.trim()).toBe('9 Feb 2027, 18:00:45.123456 IST');
   });
 
   it('offers withdrawal only for an account term whose cancellation is still scheduled', () => {
     const cancellation = { changeId: 'change', version: 1, effectiveAt: term.paidThrough, policyVersion: 'term-boundary/1' };
     const scheduled = { ...term, graceEndsAt: null, accessEndsAt: term.paidThrough, cancellation };
-    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', items: [
+    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', observeOnly: true, items: [
       { status: scheduled, coveredShops: [], coveredShopCount: 0 },
       { status: { ...term, termId: '55555555-5555-4555-8555-555555555555' }, coveredShops: [], coveredShopCount: 0 },
     ] }));
@@ -403,7 +447,7 @@ describe('subscription status', () => {
   });
 
   it('places a capacity-increase preview beside paid and trial account terms only', () => {
-    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', items: [
+    const accountRead = vi.fn(() => of({ evaluatedAt: '2027-02-10T00:00:00Z', observeOnly: true, items: [
       { status: term, coveredShops: [], coveredShopCount: 0 },
       { status: { ...term, termId: '66666666-6666-4666-8666-666666666666', basis: 'Trial' }, coveredShops: [], coveredShopCount: 0 },
       { status: { ...term, termId: '77777777-7777-4777-8777-777777777777', basis: 'Complimentary' }, coveredShops: [], coveredShopCount: 0 },

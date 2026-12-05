@@ -1,13 +1,24 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createOwner, signIn } from './admin-recovery-fixture';
+import { createOwner, signIn, type Enrolled } from './admin-recovery-fixture';
 
-import { confirm, draftPlan, draftTrial, enableCatalogue, history, name, openPlans, prepare, signInMerchant } from './catalogue-publication-fixture';
+import {
+  confirm,
+  draftPlan,
+  draftTrial,
+  enableCatalogue,
+  history,
+  name,
+  nextPublicationOtp,
+  openPlans,
+  prepare,
+  signInMerchant,
+} from './catalogue-publication-fixture';
 
 const evidence = process.env['CATALOGUE_PUBLICATION_EVIDENCE']!;
 
-async function dropConfirmationAfterCommit(page: Page) {
+async function dropConfirmationAfterCommit(page: Page, account: Enrolled): Promise<Enrolled> {
   const operation = new URL(page.url()).searchParams.get('publication');
   expect(Boolean(operation)).toBe(true);
   await page.route('**/api/admin/plans/*/versions/*/publish', async route => {
@@ -16,12 +27,15 @@ async function dropConfirmationAfterCommit(page: Page) {
     expect(route.request().postDataJSON().operationKey === operation).toBe(true);
     await route.abort('failed');
   }, { times: 1 });
+  const next = await nextPublicationOtp(account);
+  await page.locator('#publication-otp').fill(next.code);
   await page.getByLabel('I approve publication of these exact terms.').check();
   await page.getByRole('button', { name: 'Confirm publication' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'publication outcome is unconfirmed' })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Version published', { exact: true })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('publication') === operation).toBe(true);
+  return next.account;
 }
 
 test('publishes a local plan after preview and preserves its immutable version after a successor', async ({ browser }) => {
@@ -44,10 +58,10 @@ test('publishes a local plan after preview and preserves its immutable version a
     });
     await expect(shop.getByText('No plans are available for new purchase.')).toBeVisible();
 
-    await enableCatalogue(admin, await signIn(admin, await createOwner(admin)));
+    let account = await enableCatalogue(admin, await signIn(admin, await createOwner(admin)));
     await draftTrial(admin);
     await expect(await prepare(admin, 'trial policy')).toContainText('14 calendar days');
-    await confirm(admin);
+    account = await confirm(admin, account);
     await admin.getByRole('button', { name: 'Close publication' }).click();
     await draftPlan(admin);
     const preview = await prepare(admin, 'plan');
@@ -57,7 +71,7 @@ test('publishes a local plan after preview and preserves its immutable version a
     }
     await expect(shop.getByTestId('published-plan')).toHaveCount(0);
     await admin.getByRole('region', { name: 'Publish catalogue version' }).screenshot({ path: join(evidence, 'admin-preview.png') });
-    await confirm(admin);
+    account = await confirm(admin, account);
     const card = shop.getByTestId('published-plan');
     await expect(card).toHaveCount(1);
     await expect(card).toContainText('Development fixture');
@@ -84,7 +98,7 @@ test('publishes a local plan after preview and preserves its immutable version a
     expect(successorSave.request().postDataJSON()).toMatchObject({ expectedVersion: 1, expectedDraftVersionId: successorId });
     await expect(admin.getByText('Draft saved. It is not published and no customer can see it.')).toBeVisible();
     await expect(await prepare(admin, 'plan')).toContainText('₹17,990.00');
-    await dropConfirmationAfterCommit(admin);
+    await dropConfirmationAfterCommit(admin, account);
 
     await expect(card).toContainText('₹17,990.00');
     await expect.poll(() => latestOffers).toMatchObject([{ versionNumber: 2, annualPricePaise: 1799000, membersPerShop: 7,

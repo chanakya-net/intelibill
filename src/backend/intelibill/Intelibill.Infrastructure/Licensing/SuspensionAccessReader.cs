@@ -8,16 +8,23 @@ using Intelibill.Domain.Enums;
 using Intelibill.Domain.Policies;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Billing;
+using Intelibill.Infrastructure.Options;
 using Intelibill.Application.Features.Billing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using LicenceErrors = Intelibill.Application.Common.Errors.Errors.Licence;
 using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Infrastructure.Licensing;
 
-internal sealed class SuspensionAccessReader(ApplicationDbContext db, ILicenceActionPolicy policy, TimeProvider clock,
-    ITenantWriteScope scope, IServiceScopeFactory services) : ISuspensionAccessReader
+internal sealed class SuspensionAccessReader(
+    ApplicationDbContext db,
+    ILicenceActionPolicy policy,
+    TimeProvider clock,
+    ITenantWriteScope scope,
+    IServiceScopeFactory services,
+    IOptionsMonitor<LicensingEnforcementOptions>? enforcementOptions = null) : ISuspensionAccessReader
 {
     public Task<Error?> ReadActiveShopDenialAsync(Guid shopId, LicenceAction action, CancellationToken ct) =>
         ReadScopedDenialAsync(db, shopId, action, ct);
@@ -96,9 +103,11 @@ internal sealed class SuspensionAccessReader(ApplicationDbContext db, ILicenceAc
     {
         var heads = await ReadHeadsAsync(context, shopId, ct);
         var now = clock.GetUtcNow();
-        return heads is { Shop.EnforcementActivatedAt: not null } &&
-            LicenseProjectionPolicy.EffectiveSuspension(heads.Shop, heads.Account, now) is not null
-            ? policy.Decide(action, heads.Shop, heads.Account, null, now).Denial : null;
+        var enforcementEnabled = enforcementOptions?.CurrentValue.EnforcementEnabled == true;
+        var enforced = heads is not null && (heads.Shop.EnforcementActivatedAt is not null || enforcementEnabled);
+        return enforced && LicenseProjectionPolicy.EffectiveSuspension(heads!.Shop, heads.Account, now) is not null
+            ? policy.Decide(action, heads.Shop, heads.Account, null, now, enforcementEnabled: enforcementEnabled).Denial
+            : null;
     }
 
     internal static Task<Heads?> ReadHeadsAsync(ApplicationDbContext db, Guid shopId, CancellationToken ct) =>

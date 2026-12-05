@@ -10,12 +10,13 @@ public sealed partial class PlanRetirementTests
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, CataloguePublicationTests.LocalSettings());
         var (manager, seed) = await fixture.ManagerAsync();
         using var session = manager;
+        var signedInAt = fixture.Clock.GetUtcNow();
         var (plan, version, _, _) = await PublishedPlanAsync(manager);
         var key = Guid.NewGuid();
         var recovery = $"/api/admin/catalogue/retirements/{key}";
 
         await AssertInvalidRetirementRequestsAsync(manager, plan, version, key);
-        fixture.Clock.Advance(TimeSpan.FromSeconds(299));
+        fixture.Clock.Advance(signedInAt.AddSeconds(299) - fixture.Clock.GetUtcNow());
         using var accepted = await RetireAsync(manager, plan, version, key);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var initial = (await CatalogueAdminFixture.BodyAsync(accepted)).GetRawText();
@@ -55,8 +56,9 @@ public sealed partial class PlanRetirementTests
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, CataloguePublicationTests.LocalSettings());
         var (manager, _) = await fixture.ManagerAsync();
         using var session = manager;
+        var signedInAt = fixture.Clock.GetUtcNow();
         var (plan, version, _, _) = await PublishedPlanAsync(manager);
-        fixture.Clock.Advance(TimeSpan.FromSeconds(300));
+        fixture.Clock.Advance(signedInAt.AddSeconds(300) - fixture.Clock.GetUtcNow());
         using var expired = await RetireAsync(manager, plan, version, Guid.NewGuid());
         await AssertErrorAsync(expired, HttpStatusCode.Forbidden, "Catalogue.RecentMfaRequired");
         Assert.Equal(0L, await fixture.ScalarAsync("SELECT count(*) FROM catalogue_retirements"));

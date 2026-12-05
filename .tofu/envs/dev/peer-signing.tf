@@ -20,6 +20,8 @@ locals {
     EntitlementDelivery__Enabled       = "true"
     EntitlementDelivery__PeerOrigin    = local.licensing_origin
     EntitlementDelivery__KeyVaultKeyId = local.merchant_entitlement_key.id
+    # Activate one-way licence enforcement in Dev; set to "false" to pause new activations without releasing enforced shops.
+    Licensing__EnforcementEnabled = "true"
     # Licensing retries an undelivered snapshot itself; this routine request only recovers one it gave up on.
     EntitlementDelivery__ReconciliationSeconds = "14400"
     # Licensing announces billing changes over one connection, so an open billing page does not poll.

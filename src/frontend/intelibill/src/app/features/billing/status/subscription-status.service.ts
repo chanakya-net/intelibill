@@ -17,7 +17,7 @@ export class TradingAuthorityReadError extends Error {
   }
 }
 
-/** Fetches observe-only status; failures are classified so an outage is never shown as an expiry. */
+/** Fetches subscription status; failures are classified so an outage is never shown as an expiry. */
 @Injectable({ providedIn: 'root' })
 export class SubscriptionStatusService {
   private readonly http = inject(HttpClient);
@@ -36,13 +36,24 @@ export class SubscriptionStatusService {
   }
 
   /** Every page of the account's terms, in order: a list is never silently truncated. */
-  account(accountId: string): Observable<{ readonly evaluatedAt: string; readonly items: readonly AccountTermStatus[] }> {
-    const page = (after: string | null) => this.http.get<AccountSubscriptionStatus>(
-      `${API_BASE_URL}/billing/accounts/${encodeURIComponent(accountId)}/subscriptions`, { params: after ? { after } : {} });
+  account(
+    accountId: string,
+  ): Observable<{ readonly evaluatedAt: string; readonly items: readonly AccountTermStatus[]; readonly observeOnly: boolean }> {
+    const page = (after: string | null) =>
+      this.http.get<AccountSubscriptionStatus>(
+        `${API_BASE_URL}/billing/accounts/${encodeURIComponent(accountId)}/subscriptions`,
+        { params: after ? { after } : {} },
+      );
     return page(null).pipe(
-      expand(result => result.nextCursor ? page(result.nextCursor) : EMPTY),
-      reduce((all, result) => ({ evaluatedAt: all.evaluatedAt || result.evaluatedAt, items: [...all.items, ...result.items] }),
-        { evaluatedAt: '', items: [] as AccountTermStatus[] }),
+      expand((result) => (result.nextCursor ? page(result.nextCursor) : EMPTY)),
+      reduce(
+        (all, result) => ({
+          evaluatedAt: all.evaluatedAt || result.evaluatedAt,
+          items: [...all.items, ...result.items],
+          observeOnly: all.observeOnly && (result.observeOnly ?? true),
+        }),
+        { evaluatedAt: '', items: [] as AccountTermStatus[], observeOnly: true },
+      ),
       catchError(classify),
     );
   }

@@ -32,8 +32,18 @@ public sealed partial class CataloguePublicationTests(LicensingPostgreSqlFixture
         var prepared = await CatalogueAdminFixture.BodyAsync(preview);
         Assert.True(prepared.GetProperty("snapshot").GetProperty("developmentFixture").GetBoolean());
         Assert.Equal(1, await fixture.ScalarAsync($"SELECT status FROM trial_policy_versions WHERE id = '{id}'"));
-        using var published = await manager.SendAsync(HttpMethod.Post, path + "/publish",
-            new { expectedVersion = 2, operationKey, snapshotHash = prepared.GetProperty("snapshotHash").GetString(), confirmed = true }, proof);
+        using var published = await manager.SendAsync(
+            HttpMethod.Post,
+            path + "/publish",
+            new
+            {
+                expectedVersion = 2,
+                operationKey,
+                snapshotHash = prepared.GetProperty("snapshotHash").GetString(),
+                confirmed = true,
+                otp = manager.NextTotp(),
+            },
+            proof);
         Assert.Equal(HttpStatusCode.OK, published.StatusCode);
         Assert.Equal(2, await fixture.ScalarAsync($"SELECT status FROM trial_policy_versions WHERE id = '{id}'"));
     }
@@ -50,26 +60,28 @@ public sealed partial class CataloguePublicationTests(LicensingPostgreSqlFixture
         var versionId = draft.GetProperty("versionId").GetGuid();
         var path = $"/api/admin/plans/{planId}/versions/{versionId}";
         var key = Guid.NewGuid();
-        fixture.Clock.Advance(TimeSpan.FromSeconds(299));
+        fixture.Clock.Advance(TimeSpan.FromMinutes(6));
         var prepared = await PrepareAsync(manager, path, key, 1, trial);
         var terms = prepared.GetProperty("snapshot").GetProperty("plan");
         Assert.Equal(0, terms.GetProperty("monthlyPricePaise").GetInt64());
         Assert.Equal("TaxInclusiveFinal", terms.GetProperty("priceBasis").GetString());
         Assert.Equal(trial, terms.GetProperty("trialPolicy").GetProperty("versionId").GetGuid());
         Assert.Equal(1, await fixture.ScalarAsync($"SELECT status FROM plan_versions WHERE id = '{versionId}'"));
-        fixture.Clock.Advance(TimeSpan.FromSeconds(1));
-        using var expired = await ConfirmAsync(manager, path, prepared);
-        Assert.Equal(HttpStatusCode.Forbidden, expired.StatusCode);
-        Assert.Equal("Catalogue.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(expired));
+
+        using var missingOtp = await ConfirmWithOtpAsync(manager, path, prepared, otp: null);
+        Assert.Equal(HttpStatusCode.BadRequest, missingOtp.StatusCode);
+        Assert.Equal("Mfa.InvalidProof", await CatalogueAdminFixture.CodeAsync(missingOtp));
+        Assert.Equal(1, await fixture.ScalarAsync($"SELECT status FROM plan_versions WHERE id = '{versionId}'"));
+
+        using var confirmed = await ConfirmAsync(manager, path, prepared);
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        Assert.Equal(2, await fixture.ScalarAsync($"SELECT status FROM plan_versions WHERE id = '{versionId}'"));
     }
 
     internal static Dictionary<string, string?> LocalSettings() => new()
     {
         ["CataloguePublication:Mode"] = "LocalFixture",
         ["CataloguePublication:Revision"] = "local-1",
-        ["CataloguePublication:TrialTermsVersion"] = "trial-local-1",
-        ["CataloguePublication:CustomerTermsVersion"] = "customer-local-1",
-        ["CataloguePublication:RefundPolicyVersion"] = "refund-local-1",
         ["CataloguePublication:PriceBasis"] = "TaxInclusiveFinal",
         ["CataloguePublication:AccountingTreatmentReference"] = "fixture-accounting",
     };
@@ -112,11 +124,20 @@ public sealed partial class CataloguePublicationTests(LicensingPostgreSqlFixture
         return await CatalogueAdminFixture.BodyAsync(response);
     }
 
-    internal static async Task<HttpResponseMessage> ConfirmAsync(SessionRefreshCookieBrowser manager, string path, JsonElement prepared) =>
+    internal static Task<HttpResponseMessage> ConfirmAsync(SessionRefreshCookieBrowser manager, string path, JsonElement prepared) =>
+        ConfirmWithOtpAsync(manager, path, prepared, manager.NextTotp());
+
+    internal static async Task<HttpResponseMessage> ConfirmWithOtpAsync(
+        SessionRefreshCookieBrowser manager,
+        string path,
+        JsonElement prepared,
+        string? otp) =>
         await manager.SendAsync(HttpMethod.Post, path + "/publish", new
         {
             operationKey = prepared.GetProperty("operationKey").GetGuid(),
             expectedVersion = prepared.GetProperty("expectedVersion").GetInt32(),
-            snapshotHash = prepared.GetProperty("snapshotHash").GetString(), confirmed = true,
+            snapshotHash = prepared.GetProperty("snapshotHash").GetString(),
+            confirmed = true,
+            otp,
         }, await CatalogueAdminFixture.ProofAsync(manager));
 }

@@ -4,8 +4,9 @@ namespace Intelibill.Licensing.Domain.Policies;
 
 /// <summary>
 /// Seven elapsed days of grace after an eligible paid term, <c>[paidThrough, paidThrough + 7 days)</c>, fixed by
-/// the original boundary. Trial, courtesy, temporary and transition access, an effective scheduled cancellation
-/// at or before the boundary, a term already renewed by a paid successor and incomplete evidence never receive grace. Nothing is scheduled or written.
+/// the original boundary. Trial, courtesy and temporary access, an effective scheduled cancellation
+/// at or before the boundary, a term already renewed by a paid successor and incomplete evidence never receive grace.
+/// Nothing is scheduled or written.
 /// </summary>
 public static class GracePolicy
 {

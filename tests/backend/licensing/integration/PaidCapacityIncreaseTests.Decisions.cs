@@ -79,8 +79,9 @@ public sealed partial class PaidCapacityIncreaseTests
         Assert.Equal(7, visible.GetProperty("memberAllowance").GetInt32());
         var shop = package.Shops[1];
         var staff = await StaffAsync(fixture, shop.ShopId, 5);
+        var activatedAt = Intelibill.Shared.Contracts.V1.EntitlementSnapshotsV1.Instant(delivery.AuthClock);
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
-            $"UPDATE shop_license_states SET enforcement_activated_at=now() WHERE shop_id='{shop.ShopId}'");
+            $"UPDATE shop_license_states SET enforcement_activated_at='{activatedAt:O}'::timestamptz WHERE shop_id='{shop.ShopId}'");
         using var finalSeat = await ActivateAsync(shop, staff[0]);
         finalSeat.EnsureSuccessStatusCode();
         using var excess = await ActivateAsync(shop, staff[1]);

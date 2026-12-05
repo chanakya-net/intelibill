@@ -47,6 +47,11 @@ API enforces what it receives.
    budget.
 2. Licence enforcement: every route and handler carries a licence action classification; a suspended shop is
    refused before the controller, and writes check the shop's licence again inside their transaction.
+   Enforcement applies whenever `shop_license_states.enforcement_activated_at` is set or
+   `Licensing:EnforcementEnabled` (default `false`) is true. When enabled, entitlement projection and the
+   activation sweep record `enforcement_activated_at` once per shop, protected against clearing, modification or
+   deletion by a PostgreSQL trigger; turning `Licensing:EnforcementEnabled` off pauses further activation
+   without releasing already-enforced shops or retained restrictions.
 3. The controller sends a command or query through Wolverine, which validates it.
 4. The handler returns `ErrorOr<T>`; writes go through repositories and the unit of work.
 5. Expected failures become problem responses; unhandled exceptions use the shared

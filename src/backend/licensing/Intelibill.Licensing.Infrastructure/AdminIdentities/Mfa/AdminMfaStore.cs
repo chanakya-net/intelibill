@@ -23,6 +23,29 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         return result;
     }
 
+    // Verification never mutates admin_identities: FOR SHARE serializes against deactivation and recovery
+    // (which take FOR UPDATE) while letting concurrent business operations by the same admin coexist.
+    internal async Task<ErrorOr<T>> WithAdminShareAsync<T>(
+        Guid adminId,
+        Func<AdminIdentity, Task<ErrorOr<T>>> operation,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
+        var rows = await context.Set<AdminIdentity>()
+            .FromSql($"SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR SHARE")
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+        var admin = rows.SingleOrDefault();
+        if (admin is null)
+            return AdminMfaEnrollmentService.Refused;
+
+        var result = await operation(admin);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     // Resume and every MFA mutation serialize on this row before touching credentials.
     internal static async Task<AdminIdentity?> LockAdminAsync(
         LicensingDbContext context, Guid adminId, CancellationToken cancellationToken)
@@ -33,6 +56,17 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         if (tracked is not null) tracked.State = EntityState.Detached;
         var rows = await context.Set<AdminIdentity>()
             .FromSql($"SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        return rows.SingleOrDefault();
+    }
+
+    internal async Task<AdminTotp?> LockTotpAsync(Guid adminId, CancellationToken cancellationToken)
+    {
+        var tracked = context.Set<AdminTotp>().Local.FindEntry(adminId);
+        if (tracked is not null)
+            tracked.State = EntityState.Detached;
+        var rows = await context.Set<AdminTotp>()
+            .FromSql($"SELECT * FROM public.admin_totp WHERE admin_id = {adminId} FOR UPDATE")
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }

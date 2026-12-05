@@ -54,8 +54,11 @@ public sealed partial class CapacityReductionTests
         var candidate = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Staff, nonRouting.ShopId);
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
             $"UPDATE shop_memberships SET status = 'Suspended', authority_version = 1 WHERE shop_id = '{nonRouting.ShopId:D}' AND user_id = '{candidate.UserId:D}'");
-        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
-            $"UPDATE shop_license_states SET enforcement_activated_at = now() WHERE shop_id = '{nonRouting.ShopId:D}'");
+        var activatedAt = EntitlementSnapshotsV1.Instant(delivery.AuthClock);
+        await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
+            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
+            WHERE shop_id = '{nonRouting.ShopId:D}'
+            """);
 
         var targetPlan = await PublishReductionPlanAsync(fixture, "multi-shop", "Tight Dual", 2, 2, 8500L);
         var preview = await CreatePreviewAsync(package, term, targetPlan, 2, 3, 5, paidThrough);

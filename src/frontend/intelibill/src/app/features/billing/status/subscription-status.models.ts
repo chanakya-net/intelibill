@@ -75,7 +75,7 @@ export interface AccountSubscriptionStatus {
   readonly evaluatedAt: string;
   readonly items: readonly AccountTermStatus[];
   readonly nextCursor: string | null;
-  readonly observeOnly: true;
+  readonly observeOnly: boolean;
   readonly entitlementSynchronization: string;
   readonly paymentVerification: string;
 }

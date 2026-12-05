@@ -57,6 +57,7 @@ export interface AccountTerm {
 
 export interface AccountStatus {
   readonly evaluatedAt: string;
+  readonly observeOnly?: boolean;
   readonly items: readonly AccountTerm[];
 }
 
@@ -101,13 +102,21 @@ export class AccountStatusApi {
 
   /** Every page of the account's terms in order; a lookup is never silently truncated. */
   read(accountId: string): Observable<AccountStatus> {
-    const page = (after: string | null) => this.http.get<AccountStatusPage>(
-      `/api/admin/accounts/${encodeURIComponent(accountId)}/status`, { params: after ? { after } : {} });
+    const page = (after: string | null) =>
+      this.http.get<AccountStatusPage>(
+        `/api/admin/accounts/${encodeURIComponent(accountId)}/status`,
+        { params: after ? { after } : {} },
+      );
     return page(null).pipe(
-      expand(result => result.nextCursor ? page(result.nextCursor) : EMPTY),
-      reduce<AccountStatusPage, AccountStatus>((all, result) => ({
-        evaluatedAt: all.evaluatedAt || result.evaluatedAt, items: [...all.items, ...result.items],
-      }), { evaluatedAt: '', items: [] }),
+      expand((result) => (result.nextCursor ? page(result.nextCursor) : EMPTY)),
+      reduce<AccountStatusPage, AccountStatus>(
+        (all, result) => ({
+          evaluatedAt: all.evaluatedAt || result.evaluatedAt,
+          observeOnly: (all.observeOnly ?? true) && (result.observeOnly ?? true),
+          items: [...all.items, ...result.items],
+        }),
+        { evaluatedAt: '', observeOnly: true, items: [] },
+      ),
     );
   }
 }
@@ -137,6 +146,8 @@ export const stateLabels: Readonly<Partial<Record<string, string>>> = {
 };
 
 export const basisLabels: Readonly<Record<string, string>> = {
-  Paid: 'Paid subscription', Trial: 'Trial', Complimentary: 'Courtesy access', Temporary: 'Temporary access',
-  Transition: 'Transition access',
+  Paid: 'Paid subscription',
+  Trial: 'Trial',
+  Complimentary: 'Courtesy access',
+  Temporary: 'Temporary access',
 };

@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
-import { origin, required, scratch } from './foundation-authority-provider';
+import { otp } from './admin-recovery-fixture';
+import { origin, required, scratch, type Account } from './foundation-authority-provider';
 
 interface CreatedShopScope {
   readonly accessToken: string;
@@ -61,7 +62,7 @@ export interface OperationsReconciliationComposeContext {
   readonly billing: Page;
   readonly support: Page;
   readonly controlAccount: string;
-  readonly inviteRole: (owner: Page, operator: Page, role: 'Licensing Manager') => Promise<void>;
+  readonly inviteRole: (owner: Page, operator: Page, role: 'Licensing Manager') => Promise<Account>;
 }
 
 const caCert = () => readFileSync(join(scratch, 'ca.crt'));
@@ -102,14 +103,14 @@ async function adminHeaders(page: Page): Promise<Record<string, string>> {
   return { Origin: origin, 'X-Admin-CSRF': body.requestToken };
 }
 
-async function publishLocalMultiShopPlan(manager: Page): Promise<string> {
+async function publishLocalMultiShopPlan(manager: Page, account: Account): Promise<string> {
   const trialDraft = await manager.request.put(`${origin}/api/admin/trial-policy/draft`, {
     headers: await adminHeaders(manager),
     data: { expectedVersion: 0, activeMemberCap: 5, maxConcurrentTrialShops: 2, trialTermsVersion: 'trial-local-1' },
   });
   expect(trialDraft.status()).toBe(201);
   const trialVersionId = ((await trialDraft.json()) as { draft: { versionId: string } }).draft.versionId;
-  await publishVersion(manager, `/api/admin/trial-policy/versions/${trialVersionId}`, 1);
+  await publishVersion(manager, account, `/api/admin/trial-policy/versions/${trialVersionId}`, 1);
 
   const planId = randomUUID();
   const planDraft = await manager.request.put(`${origin}/api/admin/plans/${planId}/draft`, {
@@ -122,12 +123,13 @@ async function publishLocalMultiShopPlan(manager: Page): Promise<string> {
   });
   expect(planDraft.status()).toBe(201);
   const planVersionId = ((await planDraft.json()) as { draft: { versionId: string } }).draft.versionId;
-  await publishVersion(manager, `/api/admin/plans/${planId}/versions/${planVersionId}`, 1, trialVersionId);
+  await publishVersion(manager, account, `/api/admin/plans/${planId}/versions/${planVersionId}`, 1, trialVersionId);
   return planVersionId;
 }
 
 async function publishVersion(
   manager: Page,
+  account: Account,
   path: string,
   expectedVersion: number,
   trialPolicyVersionId?: string,
@@ -140,6 +142,9 @@ async function publishVersion(
   });
   expect(preview.status()).toBe(200);
   const prepared = (await preview.json()) as { operationKey: string; expectedVersion: number; snapshotHash: string };
+  const step = Math.max(account.step + 1, Math.floor(Date.now() / 30_000));
+  await expect.poll(() => Math.floor(Date.now() / 30_000) + 1, { timeout: 35_000 }).toBeGreaterThanOrEqual(step);
+  account.step = step;
   const publish = await manager.request.post(`${origin}${path}/publish`, {
     headers: await adminHeaders(manager),
     data: {
@@ -147,6 +152,7 @@ async function publishVersion(
       expectedVersion: prepared.expectedVersion,
       snapshotHash: prepared.snapshotHash,
       confirmed: true,
+      otp: otp(account.seed, step),
     },
   });
   expect(publish.status()).toBe(200);
@@ -317,8 +323,8 @@ export async function runP0709OperatorCheckout(ctx: OperationsReconciliationComp
   const manager = await ctx.browser.newPage();
   let planVersionId: string;
   try {
-    await ctx.inviteRole(ctx.owner, manager, 'Licensing Manager');
-    planVersionId = await publishLocalMultiShopPlan(manager);
+    const account = await ctx.inviteRole(ctx.owner, manager, 'Licensing Manager');
+    planVersionId = await publishLocalMultiShopPlan(manager, account);
   } finally {
     await manager.close();
   }

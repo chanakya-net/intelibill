@@ -178,11 +178,12 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
 
     internal static async Task EnrollAsync(EntitlementDeliveryFixture fixture, params Merchant[] shops)
     {
+        var activatedAt = EntitlementSnapshotsV1.Instant(fixture.AuthClock);
         foreach (var shop in shops)
         {
             var activated = await fixture.MerchantScalarAsync($"""
-                UPDATE shop_license_states SET enforcement_activated_at = now() WHERE shop_id = '{shop.ShopId:D}'
-                RETURNING shop_id
+                UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
+                WHERE shop_id = '{shop.ShopId:D}' RETURNING shop_id
                 """);
             Assert.Equal(shop.ShopId, activated);
         }

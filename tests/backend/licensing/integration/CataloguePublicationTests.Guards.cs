@@ -8,7 +8,9 @@ public sealed partial class CataloguePublicationTests
     [Fact]
     public async Task FixturePublication_IsRefusedByDisabledLiveAndNonLocalHosts()
     {
+        var mfaSettings = MfaEnrollmentTests.SignInMfaSettings();
         var settings = LocalSettings();
+        foreach (var (name, value) in mfaSettings) settings[name] = value;
         settings["AdminSessions:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, settings);
         var (manager, _) = await fixture.ManagerAsync();
@@ -16,9 +18,7 @@ public sealed partial class CataloguePublicationTests
         var draft = await CreateTrialDraftAsync(manager);
         var path = $"/api/admin/trial-policy/versions/{draft}";
         var prepared = await PrepareAsync(manager, path, Guid.NewGuid(), 1);
-        var settingsOverride = MfaEnrollmentTests.SignInMfaSettings();
-        foreach (var (name, value) in settings) settingsOverride[name] = value;
-        settingsOverride[$"CataloguePublication:ApprovedSnapshots:{draft:D}"] = prepared.GetProperty("snapshotHash").GetString();
+        var settingsOverride = new Dictionary<string, string?>(settings, StringComparer.Ordinal);
 
         foreach (var (environment, mode) in new[]
                  {
@@ -43,7 +43,7 @@ public sealed partial class CataloguePublicationTests
     }
 
     [Fact]
-    public async Task CompletePlanRequiresAllPricesAndConfiguredPolicyVersions()
+    public async Task CompletePlanRequiresAllPricesAndPolicyVersions()
     {
         await using var fixture = await CatalogueAdminFixture.StartAsync(database, LocalSettings());
         var (manager, _) = await fixture.ManagerAsync();
@@ -53,7 +53,7 @@ public sealed partial class CataloguePublicationTests
                  {
                      ("annualPricePaise", null, HttpStatusCode.BadRequest, "Catalogue.Incomplete"),
                      ("extraShopAnnualPricePaise", null, HttpStatusCode.BadRequest, "Catalogue.Incomplete"),
-                     ("refundPolicyVersion", "unapproved-terms", HttpStatusCode.Forbidden, "Catalogue.PublicationNotApproved"),
+                     ("refundPolicyVersion", null, HttpStatusCode.BadRequest, "Catalogue.Incomplete"),
                  })
         {
             var facts = PlanFacts(0);
@@ -97,9 +97,11 @@ public sealed partial class CataloguePublicationTests
         Assert.Equal(HttpStatusCode.Conflict, changedHash.StatusCode);
         using var confirmation = await ConfirmAsync(manager, path, prepared);
         Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
-        fixture.Clock.Advance(TimeSpan.FromMinutes(5));
-        using var expiredMfa = await manager.SendAsync(HttpMethod.Get, recoveryPath);
-        Assert.Equal("Catalogue.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(expiredMfa));
+        fixture.Clock.Advance(TimeSpan.FromMinutes(6));
+        using var recoveredAfterWindow = await manager.SendAsync(HttpMethod.Get, recoveryPath);
+        Assert.Equal(HttpStatusCode.OK, recoveredAfterWindow.StatusCode);
+        Assert.Equal((await CatalogueAdminFixture.BodyAsync(confirmation)).GetRawText(),
+            (await CatalogueAdminFixture.BodyAsync(recoveredAfterWindow)).GetRawText());
         using var fresh = await fixture.SignInOperatorAsync(seed);
         using var recovered = await fresh.SendAsync(HttpMethod.Get, recoveryPath);
         Assert.Equal(HttpStatusCode.OK, recovered.StatusCode);

@@ -69,6 +69,7 @@ async function invited(owner: Page, operator: Page, role: 'Billing' | 'Support' 
   await owner.getByRole('button', { name: 'Save administrator access' }).click();
   await expect(owner.getByRole('status')).toHaveText('Administrator access saved.');
   await signIn(operator, credentials);
+  return credentials;
 }
 
 async function loadPreview(page: Page) {

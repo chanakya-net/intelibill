@@ -1,15 +1,19 @@
 <section class="ib-panel" aria-labelledby="publication-heading">
   <div class="adm-panel-head">
     <div class="adm-panel-head__copy">
-      <h2 class="ib-panel__title" id="publication-heading">Publish catalogue version</h2>
-      <p class="adm-panel-sub">Review exact immutable terms before publishing a new plan or trial policy version.</p>
+      <h2 class="ib-panel__title" id="publication-heading">{{ 'catalogue.publication.heading' | transloco }}</h2>
+      <p class="adm-panel-sub">{{ 'catalogue.publication.subtitle' | transloco }}</p>
     </div>
   </div>
 
-  @if (error()) { <p class="ib-error-banner" role="alert">{{ error() }}</p> }
+  @if (error()) {
+    <p class="ib-error-banner" role="alert">{{ error() | transloco }}</p>
+  }
   @if (mfaNeeded()) {
     <div class="adm-subcard">
-      <a routerLink="/auth/sign-in" target="_blank" rel="noopener">Sign in again</a>
+      <a routerLink="/auth/sign-in" target="_blank" rel="noopener">
+        {{ 'catalogue.publication.signInAgain' | transloco }}
+      </a>
     </div>
   }
   @if (operation(); as result) {
@@ -17,49 +21,105 @@
       <adm-catalogue-snapshot [snapshot]="result.snapshot" />
     </div>
     @if (result.publishedAt) {
-      <p class="adm-callout adm-callout--success" role="status">Version published</p>
+      <p class="adm-callout adm-callout--success" role="status">
+        {{ 'catalogue.publication.published' | transloco }}
+      </p>
       <div class="adm-actions">
-        <button ibButton variant="secondary" type="button" (click)="close()">Close publication</button>
+        <button ibButton variant="secondary" type="button" (click)="close()">
+          {{ 'catalogue.publication.closePublication' | transloco }}
+        </button>
       </div>
     } @else {
-      <p class="adm-callout">Publication reason · <strong>{{ result.reason }}</strong><br />Existing agreements retain their accepted prices, capacity and policy.</p>
-      <label class="adm-choice-card acknowledgement">
-        <input type="checkbox" [checked]="acknowledged()" [disabled]="busy() || stale() || mfaNeeded()"
-          (change)="acknowledged.set($any($event.target).checked)" />
-        <span>I approve publication of these exact terms.</span>
-      </label>
-      <div class="actions adm-actions">
-        <button ibButton variant="primary" type="button" (click)="confirm()"
-          [disabled]="!acknowledged() || busy() || stale() || mfaNeeded()">Confirm publication</button>
-        <button ibButton variant="secondary" type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
-        @if (!error() || stale()) {
-          <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">Close preview</button>
-        }
-      </div>
+      <p class="adm-callout">
+        {{ 'catalogue.publication.reasonPrefix' | transloco }} · <strong>{{ result.reason }}</strong><br />
+        {{ 'catalogue.publication.existingAgreementsNote' | transloco }}
+      </p>
+      <form class="ib-form-section" novalidate (submit)="confirm($event, otpInput)">
+        <label class="adm-choice-card acknowledgement">
+          <input
+            type="checkbox"
+            [checked]="acknowledged()"
+            [disabled]="inputsDisabled()"
+            (change)="toggleAcknowledgement($event)"
+          />
+          <span>{{ 'catalogue.publication.acknowledge' | transloco }}</span>
+        </label>
+        <div class="adm-field">
+          <label for="publication-otp">{{ 'catalogue.publication.otpLabel' | transloco }}</label>
+          <input
+            #otpInput
+            id="publication-otp"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            placeholder="000000"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            aria-describedby="publication-otp-hint"
+            [value]="otp()"
+            [disabled]="inputsDisabled()"
+            (input)="updateOtp($event)"
+          />
+          <p class="adm-field__hint" id="publication-otp-hint">
+            {{ 'catalogue.publication.otpHint' | transloco }}
+          </p>
+        </div>
+        <div class="actions adm-actions">
+          <button ibButton variant="primary" type="submit" [disabled]="!canConfirm()">
+            {{ 'catalogue.publication.confirmAction' | transloco }}
+          </button>
+          <button ibButton variant="secondary" type="button" (click)="recover()" [disabled]="busy()">
+            {{ 'catalogue.publication.checkOutcome' | transloco }}
+          </button>
+          @if (canClosePreview()) {
+            <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">
+              {{ 'catalogue.publication.closePreview' | transloco }}
+            </button>
+          }
+        </div>
+      </form>
     }
   } @else if (key()) {
-    <p class="adm-callout adm-callout--warn">Operation <code>{{ key() }}</code></p>
+    <p class="adm-callout adm-callout--warn">
+      {{ 'catalogue.publication.operationLabel' | transloco }} <code>{{ key() }}</code>
+    </p>
     <div class="adm-actions">
-      <button ibButton variant="primary" type="button" (click)="recover()" [disabled]="busy()">Check publication outcome</button>
+      <button ibButton variant="primary" type="button" (click)="recover()" [disabled]="busy()">
+        {{ 'catalogue.publication.checkOutcome' | transloco }}
+      </button>
     </div>
   } @else if (target(); as draft) {
     <form class="ib-form-section" (submit)="prepare($event, reasonForm)" #reasonForm>
       <div class="adm-field">
-        <label for="publication-reason">Publication reason</label>
+        <label for="publication-reason">{{ 'catalogue.publication.reasonLabel' | transloco }}</label>
         <textarea id="publication-reason" name="publicationReason" required maxlength="500"></textarea>
       </div>
       <div class="actions adm-actions">
-        <button ibButton variant="primary" type="submit" [disabled]="busy()">Prepare {{ draft.planId ? 'plan' : 'trial policy' }} preview</button>
-        <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">Cancel preview</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">
+          @if (draft.planId) {
+            {{ 'catalogue.publication.preparePlanPreview' | transloco }}
+          } @else {
+            {{ 'catalogue.publication.prepareTrialPreview' | transloco }}
+          }
+        </button>
+        <button ibButton variant="secondary" type="button" (click)="close()" [disabled]="busy()">
+          {{ 'catalogue.publication.cancelPreview' | transloco }}
+        </button>
       </div>
     </form>
   } @else {
     <div class="actions adm-actions">
-      <button ibButton variant="secondary" type="button" (click)="chooseTrial()" [disabled]="!trial()?.complete">Review trial policy draft</button>
-      <button ibButton variant="primary" type="button" (click)="choosePlan()" [disabled]="!planReady()">Review selected plan draft</button>
+      <button ibButton variant="secondary" type="button" (click)="chooseTrial()" [disabled]="!trialReady()">
+        {{ 'catalogue.publication.reviewTrialDraft' | transloco }}
+      </button>
+      <button ibButton variant="primary" type="button" (click)="choosePlan()" [disabled]="!planReady()">
+        {{ 'catalogue.publication.reviewPlanDraft' | transloco }}
+      </button>
     </div>
-    @if (plan()?.draft?.complete && !currentTrialVersionId()) {
-      <p class="adm-callout adm-callout--info">Publish a trial policy before preparing a plan.</p>
+    @if (planNeedsTrial()) {
+      <p class="adm-callout adm-callout--info">
+        {{ 'catalogue.publication.publishTrialFirst' | transloco }}
+      </p>
     }
   }
 </section>

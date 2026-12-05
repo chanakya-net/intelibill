@@ -14,8 +14,8 @@ The licensing service is a separately deployed ASP.NET Core API with its own Pos
 - provider (InteliBill staff) administrator identities, MFA, sessions, capabilities and audit;
 - billing accounts, their members, and the shops affiliated to them;
 - the plan catalogue and trial policy (draft, publish, retire);
-- subscription terms: trials, complimentary grants, paid periods, capacity changes, cancellation,
-  suspension, closure and reopening;
+- subscription terms: trials, complimentary grants, temporary access, paid periods, capacity changes, cancellation,
+  suspension, closure and reopening (access bases are `Paid`, `Trial`, `Complimentary` and `Temporary`);
 - checkout orders, payments (gateway and manual), refunds and billing documents;
 - the entitlement snapshots delivered to the merchant API, and the merchant's signed replies.
 
@@ -94,6 +94,11 @@ All contracts are the `V1` types in `Intelibill.Shared.Contracts`. The services 
 - Each purpose has its own keys; a key reused for another purpose is refused.
 - Synchronous calls to the merchant use a signed request and a signed reply and treat any fault as unavailable.
 - Without a merchant origin or signing key, delivery is disabled rather than attempted.
+- A confirmed `Applied` entitlement acknowledgement (`EntitlementAcknowledgementV1`) may include
+  `enforcementActivatedAt` (a UTC microsecond instant at or before `appliedAt`). `EntitlementSynchronizationReader`
+  reads `enforcementActivatedAt` monotonically across confirmed acknowledgements (never regressing from non-null to
+  null), and `SubscriptionStatusProjection` (`observeOnly`) and access reporting (`PropagationV1`) surface that
+  confirmed state rather than hardcoding observe-only.
 
 ### Billing change stamps and hints
 
@@ -118,7 +123,10 @@ Merchant-side enforcement is described in the [merchant backend doc](../../intel
 - Refresh credentials rotate on every use; presenting a used one revokes the whole session. Refresh never
   extends the absolute session limit or the MFA time.
 - Session and capability claims are re-validated against PostgreSQL on every request and again inside write
-  transactions. Sensitive writes require recent MFA.
+  transactions. Sensitive writes require recent MFA; catalogue publication confirmation requires a live 6-digit
+  TOTP code from the Licensing Manager's enrolled authenticator (`IAdminMfaVerifier.ConsumeTotpAsync`), verified in
+  its own transaction before the publication commit transaction (replacing static snapshot hash pinning and
+  server-pinned policy version strings while preserving `LocalFixture` vs `Live` environment/mode separation).
 - Every `/api/admin` endpoint declares authorization or `AllowAnonymous`; otherwise the boundary answers 403.
   The default policy is `ProviderBusinessAccess`, so a bare `[Authorize]` is never weaker than the business
   routes. Admin and delegated responses are `no-store`.

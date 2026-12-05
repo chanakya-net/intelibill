@@ -25,8 +25,12 @@ public sealed partial class CataloguePublicationTests
         var version = draft.GetProperty("versionId").GetGuid();
         var prepared = await PrepareAsync(manager, PlanPath(plan, version), Guid.NewGuid(), 1, trial);
 
-        BillingAccountsFixture.ActorAssertion Sign() => BillingAccountsFixture.Sign(signing, actor, "billing.catalogue.read", [],
-            claims => claims["path"] = CustomerPlans);
+        BillingAccountsFixture.ActorAssertion Sign()
+        {
+            signing.Clock.Now = fixture.Clock.GetUtcNow();
+            return BillingAccountsFixture.Sign(signing, actor, "billing.catalogue.read", [],
+                claims => claims["path"] = CustomerPlans);
+        }
         using (var unavailable = await BillingAccountsFixture.SendAsync(client, Sign(), path: CustomerPlans))
         {
             Assert.Equal(HttpStatusCode.OK, unavailable.StatusCode);
@@ -82,8 +86,11 @@ public sealed partial class CataloguePublicationTests
         var actor = Guid.NewGuid();
         var trial = await PublishTrialAsync(manager);
         var ids = Enumerable.Range(0, PublishedCatalogueV1.PageSize + 1).Select(_ => Guid.NewGuid()).Order().ToArray();
-        foreach (var id in ids)
+        for (var index = 0; index < ids.Length; index++)
         {
+            if (index == 15)
+                await manager.RefreshAsync();
+            var id = ids[index];
             var facts = PlanFacts(0);
             facts["name"] = string.Concat(Enumerable.Repeat("🧾", 40));
             var draft = await SavePlanAsync(manager, id, facts, HttpStatusCode.Created);
@@ -93,6 +100,7 @@ public sealed partial class CataloguePublicationTests
             Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
         }
 
+        signing.Clock.Now = fixture.Clock.GetUtcNow();
         BillingAccountsFixture.ActorAssertion Sign(string path) => BillingAccountsFixture.Sign(signing, actor, PublishedCatalogueV1.Read, [],
             claims => claims["path"] = path);
         using var response = await BillingAccountsFixture.SendAsync(client, Sign(CustomerPlans), path: CustomerPlans);

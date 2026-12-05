@@ -239,13 +239,14 @@ internal sealed class LicensingClassHostPool : IAsyncDisposable
                 handler: () => delegationSlot,
                 configure: services =>
                 {
-                    services.AddSingleton<TimeProvider>(clockSlot);
                     services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, trialClockSlot);
                     RemoveIdleMerchantWorkers(services);
                     GateDeliveryKeys(services, ShopAffiliationDeliveryV1.Section, deliveryGate);
                     GateDeliveryKeys(services, ShopTrialsV1.DeliverySection, deliveryGate);
                     if (useDelivery)
                         ConfigureDeliveryShims(services, entitlementSlot, leaseClockSlot, trafficSlot);
+                    // Register the unkeyed TimeProvider after keyed clock descriptors so Lamar resolves it as default.
+                    services.AddSingleton<TimeProvider>(clockSlot);
                 },
                 settings: settings);
 

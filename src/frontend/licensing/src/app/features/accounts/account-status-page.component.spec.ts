@@ -27,8 +27,9 @@ const term: TermStatus = {
   nextPeriodEndsAt: '2027-03-31T04:30:00Z', coverageMode: 'Independent', purchasedCapacity: 1, memberAllowance: 5,
   sourceReference: 'local-fixture-access-status', developmentFixture: true, commercial: null,
 };
-const status = (commercial = false): AccountStatus => ({
+const status = (commercial = false, observeOnly = true): AccountStatus => ({
   evaluatedAt: '2027-03-01T00:00:00Z',
+  observeOnly,
   items: [{ status: { ...term, commercial: commercial ? { pricePaise: 149900, currency: 'INR', planVersionId: null } : null },
     coveredShops: [{ shopId: '11111111-1111-4111-8111-111111111111', shopName: 'Fixture Shop' }], coveredShopCount: 1 }],
 });
@@ -97,6 +98,40 @@ describe('provider account access status', () => {
       .toBe(state === 'Applied' ? 'Account 2 · Shop 3' : 'Account 2 · Shop 2');
     expect(page.querySelector('[data-testid="provider-sync-time"]')?.textContent).toBe('10 Feb 2027, 05:30:01.123456 IST');
     expect(page.querySelector('[data-testid="provider-sync-attention"]')?.textContent ?? null).toBe(attention);
+    expect(page.querySelector('[data-testid="provider-shop-enforcement"]')?.textContent?.trim()).toBe('Observe-only');
+    expect(page.querySelector('[data-testid="provider-sync-enforcement"]')?.textContent?.trim()).toBe('Observe-only');
+    expect(page.querySelector('[data-testid="provider-sync-enforcement-activated-at"]')).toBeNull();
+  });
+
+  it('displays account and per-shop enforced state with activation timestamp alongside observe-only shops', () => {
+    const activatedAt = '2027-02-10T00:00:01.123456Z';
+    const baseSync = {
+      state: 'Applied' as const, delivery: 'Acknowledged' as const, attention: null,
+      savedAccountRevision: 2, savedShopRevision: 3, savedVerifiedAt: '2027-02-10T00:00:00Z',
+      appliedAccountRevision: 2, appliedShopRevision: 3, lastSynchronizedAt: activatedAt,
+    };
+    const current = status(false, false);
+    const item = current.items[0];
+    const coveredShops = [
+      { shopId: '11111111-1111-4111-8111-111111111111', shopName: 'Enforced Shop',
+        synchronization: { ...baseSync, enforcementActivatedAt: activatedAt } },
+      { shopId: '22222222-2222-4222-8222-222222222222', shopName: 'Observe Shop',
+        synchronization: { ...baseSync, enforcementActivatedAt: null } },
+    ];
+    const { page, lookup } = render(() => of({ ...current, items: [{ ...item, coveredShops, coveredShopCount: 2 }] }));
+    expect(page.querySelector('[data-testid="provider-observe-only"]')).toBeNull();
+    expect(page.querySelector('[data-testid="provider-enforcement-active"]')).toBeNull();
+
+    lookup();
+    expect(page.querySelector('[data-testid="provider-observe-only"]')).toBeNull();
+    expect(page.querySelector('[data-testid="provider-enforcement-active"]')?.textContent)
+      .toContain('Licence enforcement is active');
+    const pills = [...page.querySelectorAll('[data-testid="provider-shop-enforcement"]')]
+      .map(el => el.textContent?.trim());
+    expect(pills).toEqual(['Enforced', 'Observe-only']);
+    const activatedNodes = page.querySelectorAll('[data-testid="provider-sync-enforcement-activated-at"]');
+    expect(activatedNodes).toHaveLength(1);
+    expect(activatedNodes[0].textContent?.trim()).toBe('10 Feb 2027, 05:30:01.123456 IST');
   });
 
   it('renders exact IST deadlines for Support without commercial details', () => {

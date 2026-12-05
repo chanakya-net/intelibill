@@ -72,6 +72,10 @@ internal sealed class MerchantStartupProbeFactory(
 
             TestHostResources.Configure(services);
             configure?.Invoke(services);
+            // Lamar resolves unkeyed TimeProvider to the last descriptor; fail fast if a fixture registers a keyed clock last.
+            var lastTimeProvider = services.LastOrDefault(service => service.ServiceType == typeof(TimeProvider));
+            if (lastTimeProvider is { IsKeyedService: true })
+                throw new InvalidOperationException("Unkeyed TimeProvider must be registered after all keyed TimeProvider services.");
         });
     }
 

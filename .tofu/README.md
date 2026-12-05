@@ -143,8 +143,13 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
 
 ## Operations
 
-- **Catalogue publication.** Dev approves only the drafts registered in `envs/dev/licensing.tf`. For a new or
-  changed draft, review its terms and add its version ID and snapshot hash there before preparing its publication.
+- **Licence enforcement switch.** `envs/dev/peer-signing.tf` sets `Licensing__EnforcementEnabled = "true"` on the Dev
+  Merchant API. Setting it to `"false"` and applying pauses activation of further shops without unlocking already-enforced
+  shops (see [licensing rollout](../docs/licensing-rollout.md#grants-ingress-and-switches)).
+- **Catalogue publication.** `envs/dev/licensing.tf` configures the Dev Licensing API with `CataloguePublication__Mode = "Live"`,
+  its catalogue revision, price basis and accounting treatment reference. Publication approval is confirmed live in Provider
+  Console with the Licensing Manager's enrolled TOTP authenticator code, so drafts do not need snapshot hashes registered
+  in OpenTofu.
 - **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
   and check the saved plan for changes to its dependencies.
 - **Replacing the Container Apps environment.** Pause the deployment workflow. Keep the old addresses in

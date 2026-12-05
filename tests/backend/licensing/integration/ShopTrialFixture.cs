@@ -202,7 +202,11 @@ internal sealed class ShopTrialFixture(
                 BaseAddress = new Uri(SessionRefreshCookieBrowser.Origin),
                 HandleCookies = false,
             });
-            var seededManager = SessionRefreshCookieBrowser.FromSnapshot(managerClient, template.ManagerCookies!);
+            var seededManager = SessionRefreshCookieBrowser.FromSnapshot(
+                managerClient,
+                template.ManagerCookies!,
+                seededCatalogue.Clock,
+                template.ManagerSeed);
             return new CreatedCatalogue(
                 seededCatalogue,
                 seededManager,
@@ -350,11 +354,13 @@ internal sealed class ShopTrialFixture(
                 : () => transport?.Invoke(licensing.Server.CreateHandler()) ?? licensing.Server.CreateHandler(),
             configure: services =>
             {
-                services.AddSingleton<TimeProvider>(prepareProvider ? signing.Clock : TimeProvider.System);
                 services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, businessClock);
                 if (useDelivery)
-                    EntitlementDeliveryFixture.Configure(services, setup!.Transport!, setup.MerchantTraffic!, licensing: false, liveDelivery);
+                    EntitlementDeliveryFixture.Configure(
+                        services, setup!.Transport!, setup.MerchantTraffic!, licensing: false, liveDelivery);
                 setup?.ConfigureMerchant?.Invoke(services);
+                // Register the unkeyed TimeProvider after all keyed clock descriptors so Lamar resolves it as default.
+                services.AddSingleton<TimeProvider>(prepareProvider ? signing.Clock : TimeProvider.System);
             },
             settings: merchantSettings);
         if (browser)

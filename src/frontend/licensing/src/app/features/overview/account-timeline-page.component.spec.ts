@@ -26,10 +26,45 @@ describe('AccountTimelinePageComponent', () => {
     expect(el.querySelector('[data-testid="overview-evaluated-at"]')?.textContent).toContain('28 Feb 2027, 18:29:59.999999 UTC');
     expect(el.querySelector('[data-testid="access-next-change"]')?.textContent).toContain('Paid period ends');
     expect(el.querySelector('[data-testid="propagation-acknowledged"]')?.textContent?.trim()).toBe('2/4');
+    expect(el.querySelector('[data-testid="propagation-enforcement"]')?.textContent?.trim()).toBe('Observe-only');
+    expect(el.querySelector('[data-testid="propagation-enforcement-activated-at"]')).toBeNull();
+    expect(el.querySelector('[data-testid="overview-enforcement"]')?.textContent)
+      .toContain('currently observe-only');
     expect(el.querySelector('[data-testid="devices-outstanding"]')?.textContent?.trim()).toBe('1');
     expect(el.querySelectorAll('[data-testid="timeline-row"]')).toHaveLength(1);
     expect(el.querySelector('[data-testid="workflow-restrictions"]')?.getAttribute('href'))
       .toBe(`/restrictions?account=${accountA}`);
+  });
+
+  it('shows enforced state and exact UTC activation timestamp when propagation carries enforcementActivatedAt', async () => {
+    const activatedAt = '2027-02-27T10:00:00.123456Z';
+    const base = overview(accountA, ['Access', 'Propagation']);
+    const enforced: AccessOverview = {
+      ...base,
+      items: [{
+        ...base.items[0],
+        propagation: { ...base.items[0].propagation!, enforcementActivatedAt: activatedAt },
+      }],
+    };
+    const { fixture, el } = setup({
+      overview: vi.fn(() => of(enforced)),
+      timeline: vi.fn(() => of(page([], null, ['Access', 'Propagation']))),
+    });
+    await settle(fixture);
+    expect(testId(el, 'overview-enforcement')?.textContent).toContain('Licence enforcement is active');
+    expect(testId(el, 'propagation-enforcement')?.textContent?.trim()).toBe('Enforced');
+    const activated = testId(el, 'propagation-enforcement-activated-at');
+    expect(activated?.textContent).toContain('27 Feb 2027, 10:00:00.123456 UTC');
+    expect(activated?.querySelector('time')?.getAttribute('datetime')).toBe(activatedAt);
+  });
+
+  it('omits overview enforcement notice when Propagation partition is not authorised', async () => {
+    const { fixture, el } = setup({
+      overview: vi.fn(() => of(overview(accountA, ['Access']))),
+      timeline: vi.fn(() => of(page([], null, ['Access']))),
+    });
+    await settle(fixture);
+    expect(testId(el, 'overview-enforcement')).toBeNull();
   });
 
   it('omits commercial and device sections a narrower grant did not receive', async () => {

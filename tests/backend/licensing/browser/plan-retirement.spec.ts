@@ -9,14 +9,14 @@ const reason = 'Withdraw local fixture offer';
 const versionApi = '/api/billing/plans/versions/';
 
 async function publishFixture(admin: Page) {
-  await enableCatalogue(admin, await signIn(admin, await createOwner(admin)));
+  let account = await enableCatalogue(admin, await signIn(admin, await createOwner(admin)));
   await draftTrial(admin);
   await prepare(admin, 'trial policy');
-  await confirm(admin);
+  account = await confirm(admin, account);
   await admin.getByRole('button', { name: 'Close publication' }).click();
   await draftPlan(admin);
   await prepare(admin, 'plan');
-  await confirm(admin);
+  await confirm(admin, account);
   await admin.getByRole('button', { name: 'Close publication' }).click();
   return (await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1)!;
 }

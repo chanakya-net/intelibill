@@ -352,6 +352,11 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
             GRANT EXECUTE ON FUNCTION public.claim_entitlement_delivery(timestamptz,uuid) TO merchant_runtime;
             GRANT EXECUTE ON FUNCTION public.finish_entitlement_delivery(uuid,uuid,timestamptz,boolean,boolean,text) TO merchant_runtime;
             GRANT EXECUTE ON FUNCTION public.due_merchant_entitlement_reconciliation(timestamptz) TO merchant_runtime;
+            DO $$ BEGIN
+                IF to_regprocedure('public.pending_shop_enforcement_activations()') IS NOT NULL THEN
+                    GRANT EXECUTE ON FUNCTION public.pending_shop_enforcement_activations() TO merchant_runtime;
+                END IF;
+            END $$;
             """);
     }
 

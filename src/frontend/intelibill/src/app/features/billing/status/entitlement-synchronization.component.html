@@ -26,6 +26,12 @@
       </dd>
       <dt>{{ 'billing.status.sync.delivery' | transloco }}</dt>
       <dd data-testid="sync-delivery">{{ 'billing.status.sync.deliveries.' + sync.delivery | transloco }}</dd>
+      <dt>{{ 'billing.status.sync.enforcement' | transloco }}</dt>
+      <dd data-testid="sync-enforcement">{{ enforcementLabelKey() | transloco }}</dd>
+      @if (enforcementActivatedAt(); as activatedAt) {
+        <dt>{{ 'billing.status.sync.enforcementActivatedAt' | transloco }}</dt>
+        <dd class="ib-num" data-testid="sync-enforcement-activated-at">{{ activatedAt }}</dd>
+      }
       @if (sync.attention; as attention) {
         <dt>{{ 'billing.status.sync.attention' | transloco }}</dt>
         <dd data-testid="sync-attention">{{ attention }}</dd>

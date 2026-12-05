@@ -47,7 +47,7 @@ public sealed partial class CataloguePublicationTests
         Assert.Equal(1L, await fixture.ScalarAsync($"SELECT count(*) FROM catalogue_publications WHERE version_id = '{latestId}'"));
         Assert.Equal(before, await AgreementFactsAsync(fixture, originalId));
 
-        using var replay = await ConfirmAsync(manager, firstPath, first);
+        using var replay = await ConfirmWithOtpAsync(manager, firstPath, first, otp: null);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(first.GetProperty("snapshot").GetRawText(),
             (await CatalogueAdminFixture.BodyAsync(replay)).GetProperty("snapshot").GetRawText());
@@ -81,10 +81,12 @@ public sealed partial class CataloguePublicationTests
         await using var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", connection, gate);
         hold.Parameters.AddWithValue($"catalogue:operation:{actor:D}:{key:D}");
         await hold.ExecuteNonQueryAsync();
-        var confirmations = new[] { ConfirmAsync(first, path, prepared), ConfirmAsync(second, path, prepared) };
+        var firstConfirm = ConfirmAsync(first, path, prepared);
+        await WaitForAdvisoryWaitersAsync(fixture, 1);
+        var secondConfirm = ConfirmAsync(second, path, prepared);
         await WaitForAdvisoryWaitersAsync(fixture, 2);
         await gate.CommitAsync();
-        foreach (var pending in confirmations)
+        foreach (var pending in new[] { firstConfirm, secondConfirm })
         {
             using var response = await pending;
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);

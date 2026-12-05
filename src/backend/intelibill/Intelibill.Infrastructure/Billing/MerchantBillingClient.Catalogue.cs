@@ -53,7 +53,7 @@ internal sealed partial class MerchantBillingClient
     private static bool ValidOffer(PublishedPlanTermsV1? offer) =>
         offer is { SchemaVersion: 1, Currency: "INR", PriceBasis: "TaxInclusiveFinal", BillingTimeZone: "Asia/Kolkata",
             TermCalendar: "CalendarMonthOrYear", EligiblePaidGraceDays: 7, PaymentConfirmationIsTaxInvoice: false,
-            GraceExclusions: ["Trial", "Complimentary", "Temporary", "Transition", "ScheduledCancellation", "Suspension"],
+            GraceExclusions: ["Trial", "Complimentary", "Temporary", "ScheduledCancellation", "Suspension"],
             Name.Length: > 0 and <= 80, VersionNumber: > 0, MonthlyPricePaise: >= 0 and <= 1_000_000_000_000,
             AnnualPricePaise: >= 0 and <= 1_000_000_000_000, MembersPerShop: >= 1 and <= 100_000 }
         && offer.PlanId != Guid.Empty && offer.VersionId != Guid.Empty && !offer.Name.Any(char.IsControl)

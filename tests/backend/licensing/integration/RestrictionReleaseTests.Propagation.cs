@@ -204,11 +204,14 @@ public sealed partial class RestrictionReleaseTests
     private Task<EntitlementDeliveryFixture> StartAsync() => EntitlementDeliveryFixture.StartAsync(database,
         businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() });
 
-    private static async Task EnrollAsync(EntitlementDeliveryFixture fixture, Merchant shop) =>
+    private static async Task EnrollAsync(EntitlementDeliveryFixture fixture, Merchant shop)
+    {
+        var activatedAt = Intelibill.Shared.Contracts.V1.EntitlementSnapshotsV1.Instant(fixture.AuthClock);
         Assert.Equal(shop.ShopId, await fixture.MerchantScalarAsync($"""
-            UPDATE shop_license_states SET enforcement_activated_at = now()
+            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
             WHERE shop_id = '{shop.ShopId:D}' RETURNING shop_id
             """));
+    }
 
     private static async Task<string?> TradingDecisionAsync(Merchant shop)
     {

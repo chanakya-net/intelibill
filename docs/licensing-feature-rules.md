@@ -7,14 +7,26 @@ steps: [licensing-rollout.md](licensing-rollout.md). Wire contracts: `tests/cont
 
 ## Enforcement scope
 
-- Licensing computes status and delivers snapshots. It never refuses merchant work, and its status answers always
-  carry `observeOnly: true`.
-- The merchant API enforces. Every route has a `LicenceAction`, but the gates (`LicenceGate.EnforcedDenial`, the
-  suspension reader, the member seat cap) act only for a shop whose `shop_license_states.enforcement_activated_at`
-  is set. The merchant then reports `observeOnly: false`.
-- No application code sets that column: `ShopLicenseState.ActivateEnforcement` has no caller, and tests set it as
-  the schema owner. Enrolling a shop is a deliberate launch decision. Once set it is never cleared or moved.
-- An enrolled shop's projection grants permission until the earliest of its access end, its next boundary, a
+- Licensing computes status and delivers snapshots. It never refuses merchant work directly; its `observeOnly`
+  reporting reflects merchant-confirmed `enforcementActivatedAt` read monotonically across confirmed `Applied`
+  entitlement acknowledgements (`observeOnly: false` once confirmed, `true` until then, never regressing to `true`).
+- The merchant API enforces. Every route has a `LicenceAction`, and the gates (`LicenceGate.EnforcedDenial`, the
+  suspension reader, the member seat cap) act for a shop whenever `shop_license_states.enforcement_activated_at IS
+  NOT NULL` or `Licensing:EnforcementEnabled` (default `false`, omitted from `appsettings*.json`) is `true`. When
+  `Licensing:EnforcementEnabled` is `true`, a shop with no entitlement projection yet is enforced immediately
+  against the pending/unverified policy row (blocking trading, general stock, purchase orders and operational
+  capacity while keeping basic owner setup, billing, trial start and purchase reachable).
+- When `Licensing:EnforcementEnabled` is `true`, the merchant API automatically persists `enforcement_activated_at`
+  once per shop on the first valid applied or superseded snapshot and via an idempotent activation sweep for
+  previously projected observe-only shops. Once set, `enforcement_activated_at` is one-way and immutable: guarded in
+  application code (`ShopLicenseState.ActivateEnforcement`) and enforced by the PostgreSQL
+  `BEFORE UPDATE OR DELETE` trigger (`retain_shop_enforcement_activation`) on `shop_license_states`.
+- Safe pause: setting `Licensing:EnforcementEnabled` back to `false` pauses further activations and stops enforcing
+  unactivated shops, without releasing any already-enforced shop or clearing expiry, trading or security
+  suspensions, closures, committed payment or refund outcomes, audit logs, billing documents, or supported offline
+  and historical recovery. Temporary commercial relaxation for an enforced shop requires an explicit, reasoned
+  complimentary grant—never a configuration bypass.
+- An enforced shop's projection grants permission until the earliest of its access end, its next boundary, a
   suspension start, or 48 hours after licensing verified it. Licensing re-verifies within 47 hours.
 
 ## Access status and time rules
@@ -27,8 +39,8 @@ Contracts: `time-v1.json`, `subscription-status-v1.json`.
   (0 to 1200), never by chaining clipped dates. 31 Jan 10:00 IST runs to 28 Feb, then 31 Mar. An annual 29 Feb
   anchor runs to 28 Feb in common years and 29 Feb in leap years. Anchors are whole seconds.
 - `access-grace/1`: only a complete Paid term gets grace, exactly seven elapsed days after paid-through. Trial,
-  complimentary, temporary and transition terms, incomplete evidence, a term renewed by a paid successor and a
-  cancellation effective at the boundary get none.
+  complimentary and temporary terms, incomplete evidence, a term renewed by a paid successor and a cancellation
+  effective at the boundary get none.
 - `subscription-access/1`: suspension overrides the state and never moves a deadline; a release reveals only the
   unelapsed interval.
 - Missing evidence never becomes access. An unknown calendar or policy version, or a Paid term whose anchor and
@@ -160,12 +172,12 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
   capacities are 1 to 100,000.
 - Single-shop: one shop, no extra shops. Multi-shop: at least two shops, extra shops priced only when offered.
   Custom: a negotiation reason of 1 to 500 characters, no extra shops, never listed in the merchant catalogue.
-- Publication is prepare then confirm, with MFA under five minutes old. It needs a complete draft
-  (`Catalogue.Incomplete`) and the published trial policy of the same source
-  (`Catalogue.PublishedTrialRequired`); a change after prepare answers `Catalogue.PublicationConflict`. A
-  successor retires the plan's previous version.
-- `CataloguePublication:Mode` is `LocalFixture` in Development and Testing, `Live` elsewhere. `Live` publishes
-  only a snapshot whose hash is in `ApprovedSnapshots` (403 `Catalogue.PublicationNotApproved`).
+- Publication is prepare then confirm. Confirming publication requires a live 6-digit TOTP code from the Licensing
+  Manager's enrolled authenticator, replacing server-pinned `ApprovedSnapshots` hashes and server-pinned policy
+  version strings (`TrialTermsVersion`, `CustomerTermsVersion`, `RefundPolicyVersion`). It needs a complete draft
+  (`Catalogue.Incomplete`) and the published trial policy of the same source (`Catalogue.PublishedTrialRequired`);
+  a change after prepare answers `Catalogue.PublicationConflict`. A successor retires the plan's previous version.
+- `CataloguePublication:Mode` separates `LocalFixture` (Development and Testing) from `Live` (Production).
 - Retirement names the published version and its revision, with a reason and recent MFA. The offer leaves the
   catalogue in the same transaction; a saved link still shows the frozen terms. The same administrator recovers
   the result by operation key.

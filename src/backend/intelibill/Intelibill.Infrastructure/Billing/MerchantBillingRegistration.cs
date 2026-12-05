@@ -42,10 +42,14 @@ internal static class MerchantBillingRegistration
         services.AddOptions<BillingChangeHintOptions>().BindConfiguration(BillingChangeHintOptions.Section);
         services.AddSingleton<BillingChangeSignals>();
         services.AddHostedService<BillingChangeHintListener>();
+        services.AddOptions<LicensingEnforcementOptions>()
+            .BindConfiguration(LicensingEnforcementOptions.Section)
+            .ValidateOnStart();
         services.AddSingleton<ILicenceActionPolicy, LicenceActionPolicy>();
         services.AddScoped<ShopLicenceFence>();
         services.AddScoped<IShopLicenceFence>(provider => provider.GetRequiredService<ShopLicenceFence>());
         services.AddScoped<EntitlementProjectionStore>();
+        services.AddScoped<ShopEnforcementActivationSweep>();
         services.AddScoped<ICapacityReservationReceiver, MerchantCapacityReservationStore>();
         services.AddScoped<IReductionReservationReceiver, MerchantReductionReservationStore>();
         services.AddScoped<ICoverageTransferReceiver, MerchantCoverageTransferReceiver>();

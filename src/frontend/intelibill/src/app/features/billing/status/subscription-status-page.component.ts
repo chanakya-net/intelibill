@@ -45,7 +45,12 @@ type StatusView =
   | { readonly kind: 'loading' | 'noShop' }
   | { readonly kind: 'failed'; readonly failure: StatusFailure }
   | { readonly kind: 'shop'; readonly status: ShopSubscriptionStatus }
-  | { readonly kind: 'account'; readonly evaluatedAt: string; readonly items: readonly AccountTermStatus[] };
+  | {
+      readonly kind: 'account';
+      readonly evaluatedAt: string;
+      readonly items: readonly AccountTermStatus[];
+      readonly observeOnly: boolean;
+    };
 
 type TradingAuthorityView =
   | { readonly kind: 'loading' }
@@ -113,6 +118,23 @@ export class SubscriptionStatusPageComponent {
   protected readonly zone = BILLING_TIME_ZONE;
   protected readonly view = signal<StatusView>({ kind: 'loading' });
   protected readonly trading = signal<TradingAuthorityView | null>(null);
+  protected readonly showObserveOnlyBanner = computed(() => {
+    const current = this.view();
+    if (current.kind === 'shop') {
+      return current.status.observeOnly && !current.status.closedAt;
+    }
+    return current.kind === 'account' && current.observeOnly;
+  });
+  protected readonly enforcedBannerKey = computed(() => {
+    const current = this.view();
+    if (current.kind === 'shop' && !current.status.observeOnly && !current.status.closedAt) {
+      return 'billing.status.enforced';
+    }
+    if (current.kind === 'account' && !current.observeOnly) {
+      return 'billing.status.enforcedAccount';
+    }
+    return null;
+  });
   private request?: Subscription;
   private authorityRequest?: Subscription;
   private generation = 0;

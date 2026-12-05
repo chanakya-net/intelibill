@@ -2,10 +2,18 @@
 services:
   backend:
     environment:
+      ASPNETCORE_URLS: http://+:8080;https://+:8443
+      # Keep plain HTTP on 8080 working for the local web proxy and loopback 5277
+      # while exposing HTTPS on 8443 for licensing-api inside the Compose network.
+      ASPNETCORE_HTTPS_PORT: "-1"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /run/intelibill/backend.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${REGISTRATION_PFX_PASSWORD:?}
       EntitlementDelivery__Enabled: "true"
       EntitlementDelivery__PeerOrigin: https://licensing-api:8443
       EntitlementDelivery__LocalKeyId: local-shop-registration
       EntitlementDelivery__LocalPrivateKeyPem: ${REGISTRATION_MERCHANT_PEM:?}
+      EntitlementDelivery__PublicKeys__local-licensing-entitlement: ${REGISTRATION_LICENSING_ENTITLEMENT_PUBLIC:?}
+      Licensing__EnforcementEnabled: "${INTELIBILL_LICENSING_ENFORCEMENT_ENABLED:-false}"
       MerchantBillingDelegation__LicensingOrigin: https://licensing-api:8443
       MerchantBillingDelegation__LocalKeyId: local-billing-delegation
       MerchantBillingDelegation__LocalPrivateKeyPem: ${REGISTRATION_BILLING_DELEGATION_PEM:?}
@@ -15,6 +23,7 @@ services:
       ShopTrialDelivery__LocalPrivateKeyPem: ${REGISTRATION_SHOP_TRIAL_PEM:?}
     volumes:
       - ${REGISTRATION_LOCAL_DIR:?}/ca.crt:/etc/ssl/certs/${REGISTRATION_CA_HASH:?}.0:ro
+      - ${REGISTRATION_LOCAL_DIR:?}/backend.pfx:/run/intelibill/backend.pfx:ro
   licensing-api:
     environment:
       AdminMfa__ActiveKeyId: local
@@ -23,10 +32,18 @@ services:
       ASPNETCORE_URLS: http://+:8080;https://+:8443
       ASPNETCORE_Kestrel__Certificates__Default__Path: /run/intelibill/registration.pfx
       ASPNETCORE_Kestrel__Certificates__Default__Password: ${REGISTRATION_PFX_PASSWORD:?}
+      CataloguePublication__Mode: LocalFixture
+      CataloguePublication__Revision: local-dev-1
+      CataloguePublication__PriceBasis: TaxInclusiveFinal
+      CataloguePublication__AccountingTreatmentReference: local-dev-plan-v1
       EntitlementDelivery__Enabled: "true"
+      EntitlementDelivery__PeerOrigin: https://backend:8443
+      EntitlementDelivery__LocalKeyId: local-licensing-entitlement
+      EntitlementDelivery__LocalPrivateKeyPem: ${REGISTRATION_LICENSING_ENTITLEMENT_PEM:?}
       EntitlementDelivery__PublicKeys__local-shop-registration: ${REGISTRATION_MERCHANT_PUBLIC:?}
       MerchantBillingVerification__PublicKeys__local-billing-delegation: ${REGISTRATION_BILLING_DELEGATION_PUBLIC:?}
       ShopAffiliationDelivery__PublicKeys__local-shop-affiliation: ${REGISTRATION_SHOP_AFFILIATION_PUBLIC:?}
       ShopTrialDelivery__PublicKeys__local-shop-trial: ${REGISTRATION_SHOP_TRIAL_PUBLIC:?}
     volumes:
+      - ${REGISTRATION_LOCAL_DIR:?}/ca.crt:/etc/ssl/certs/${REGISTRATION_CA_HASH:?}.0:ro
       - ${REGISTRATION_LOCAL_DIR:?}/server.pfx:/run/intelibill/registration.pfx:ro

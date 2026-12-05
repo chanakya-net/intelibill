@@ -56,8 +56,8 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         Assert.Equal("Unknown", empty.GetProperty("disconnectedQueues").GetString());
 
         var permit = await run.IssuePermitAsync(Device);
-        // The fixture's merchant host reads upload receipt time from the business clock.
-        run.Clock.Now = permit.NotBefore.AddHours(2).AddTicks(1230);
+        // Upload receipt time reads the merchant host's unkeyed TimeProvider (MerchantClock).
+        run.MerchantClock.Now = run.Clock.Now = permit.NotBefore.AddHours(2).AddTicks(1230);
         var received = run.Clock.Now;
         await run.SyncAsync(Device, invoices: 3);
         Assert.Equal(received.UtcDateTime, await run.Fixture.MerchantScalarAsync(

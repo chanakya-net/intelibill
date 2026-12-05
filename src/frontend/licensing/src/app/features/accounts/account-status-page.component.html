@@ -16,9 +16,15 @@
   </header>
 
   @if (mayRead()) {
-    <p class="adm-callout adm-callout--info" data-testid="provider-observe-only">
-      Observe-only subscription dates and commercial terms. Operational closure and its delivery are shown separately.
-    </p>
+    @if (accountEnforced() === true) {
+      <p class="adm-callout adm-callout--success" data-testid="provider-enforcement-active">
+        {{ 'resolution.account.enforcedNotice' | transloco }}
+      </p>
+    } @else if (accountEnforced() === false) {
+      <p class="adm-callout adm-callout--info" data-testid="provider-observe-only">
+        {{ 'resolution.account.observeOnlyNotice' | transloco }}
+      </p>
+    }
   }
 
   @if (!mayLookup()) {
@@ -263,7 +269,22 @@
                   <div class="shop__head">
                     <strong>{{ shop.shopName }}</strong>
                     @if (shop.synchronization; as sync) {
-                      <p class="adm-pill adm-pill--info"><strong data-testid="provider-sync-state">{{ syncStates[sync.state] }}</strong></p>
+                      <div class="adm-actions">
+                        <p class="adm-pill adm-pill--info">
+                          <strong data-testid="provider-sync-state">{{ syncStates[sync.state] }}</strong>
+                        </p>
+                        <p
+                          class="adm-pill"
+                          [class.adm-pill--success]="!!sync.enforcementActivatedAt"
+                          data-testid="provider-shop-enforcement"
+                        >
+                          {{
+                            (sync.enforcementActivatedAt
+                              ? 'resolution.account.enforced'
+                              : 'resolution.account.observeOnly') | transloco
+                          }}
+                        </p>
+                      </div>
                     }
                   </div>
                   @if (shop.synchronization; as sync) {
@@ -275,6 +296,14 @@
                         ? 'Not confirmed yet' : 'Account ' + sync.appliedAccountRevision + ' · Shop ' + sync.appliedShopRevision }}</dd>
                       <dt>Last synchronized</dt><dd data-testid="provider-sync-time">{{ exact(sync.lastSynchronizedAt) ?? 'Not confirmed yet' }}</dd>
                       <dt>Delivery</dt><dd data-testid="provider-sync-delivery">{{ deliveries[sync.delivery] }}</dd>
+                      <dt>{{ 'resolution.account.enforcement' | transloco }}</dt>
+                      <dd data-testid="provider-sync-enforcement">
+                        {{ (sync.enforcementActivatedAt ? 'resolution.account.enforced' : 'resolution.account.observeOnly') | transloco }}
+                      </dd>
+                      @if (sync.enforcementActivatedAt; as activatedAt) {
+                        <dt>{{ 'resolution.account.enforcementActivatedAt' | transloco }}</dt>
+                        <dd class="ib-num" data-testid="provider-sync-enforcement-activated-at">{{ exact(activatedAt) }}</dd>
+                      }
                       @if (sync.attention; as attention) {
                         <dt>Review reference</dt><dd data-testid="provider-sync-attention">{{ attention }}</dd>
                       }

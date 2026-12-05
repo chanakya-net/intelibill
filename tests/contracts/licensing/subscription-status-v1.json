@@ -18,7 +18,7 @@
   "maximumCoveredShops": 100,
   "states": ["PendingActivation", "Scheduled", "Active", "Grace", "Expired", "Suspended", "EvidenceIncomplete", "NeedsReview"],
   "evidenceStates": ["Complete", "Incomplete", "NeedsReview"],
-  "bases": ["Paid", "Trial", "Complimentary", "Temporary", "Transition"],
+  "bases": ["Paid", "Trial", "Complimentary", "Temporary"],
   "notAvailable": "NotAvailable",
   "synchronizationStates": ["Pending", "Applied", "NeedsReview"],
   "deliveryStates": ["Queued", "Retrying", "AwaitingAcknowledgement", "Acknowledged", "DeadLetter"],

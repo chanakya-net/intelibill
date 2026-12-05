@@ -41,37 +41,49 @@ NOBYPASSRLS NOINHERIT`, own nothing, cannot create objects and can connect only 
 
 ## How the two services trust each other locally
 
-The script creates `.env.registration/` (git-ignored) on first use: a local CA, a server certificate for
-`licensing-api`, four distinct merchant RSA signing keypairs (`merchant`, `billing-delegation`,
-`shop-affiliation`, `shop-trial`), the admin MFA and session-signing keys (`mfa-key`, `session-key`), and
-`mfa-key.fingerprint`.
+The script creates `.env.registration/` (git-ignored) on first use: a local CA, server certificates for both
+`licensing-api` (`server.pfx`) and `backend` (`backend.pfx`), five distinct 3072-bit RSA signing keypairs
+(`merchant`, `billing-delegation`, `shop-affiliation`, `shop-trial`, `licensing-entitlement`), the admin MFA and
+session-signing keys (`mfa-key`, `session-key`), and `mfa-key.fingerprint`.
 
-- Licensing also listens on `https://licensing-api:8443` inside the Compose network; the merchant container
-  trusts the local CA.
-- All four merchant-to-licensing signed channels are wired with separate 3072-bit RSA keypairs (each generated
-  lazily if its `.pem` or `.pub` is missing, so existing checkouts with `server.pfx` pick up new channels without
-  regenerating TLS trust):
-  - `EntitlementDelivery` (merchant-to-licensing): `local-shop-registration`
+- Both `licensing-api` and `backend` listen on `https://<service>:8443` inside the Compose network and trust the
+  local CA. `backend` sets `ASPNETCORE_HTTPS_PORT=-1` in the local overlay so plain HTTP on `8080` continues to
+  serve the web proxy and loopback port `5277` without redirecting.
+- All signed channels are wired bidirectionally with separate 3072-bit RSA keypairs (each generated lazily if its
+  `.pem` or `.pub` is missing, so existing checkouts pick up new channels without losing key material):
+  - `EntitlementDelivery` (merchant-to-licensing): `local-shop-registration` (`https://licensing-api:8443`)
+  - `EntitlementDelivery` (licensing-to-merchant snapshots): `local-licensing-entitlement` (`https://backend:8443`)
   - `MerchantBillingDelegation` / `MerchantBillingVerification`: `local-billing-delegation`
   - `ShopAffiliationDelivery`: `local-shop-affiliation`
   - `ShopTrialDelivery`: `local-shop-trial`
-- Licensing-to-merchant entitlement snapshots are still not wired locally because they require HTTPS on the
-  merchant backend (`backend`) and a licensing-side `EntitlementDelivery` signing key. To exercise snapshot
-  delivery, add the licensing-to-merchant keys under [Signed channels](#signed-channels) or use the integration
-  fixtures.
+- Local enforcement switch rehearsal: `scripts/dev/registration-compose.yml` passes
+  `Licensing__EnforcementEnabled=${INTELIBILL_LICENSING_ENFORCEMENT_ENABLED:-false}` to `backend` (defaulting to
+  `false` when unset). Run with the switch enabled or rehearse a safe pause without rebuilding:
+
+```bash
+INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true scripts/dev/start-registration-stack.sh up -d
+INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=false scripts/dev/start-registration-stack.sh up -d
+```
+
+- Local catalogue publication defaults: `scripts/dev/registration-compose.yml` wires
+  `CataloguePublication__Mode=LocalFixture` (with `CataloguePublication__Revision=local-dev-1`,
+  `CataloguePublication__PriceBasis=TaxInclusiveFinal` and
+  `CataloguePublication__AccountingTreatmentReference=local-dev-plan-v1`) on `licensing-api` for local catalogue
+  testing.
+
 - `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`, when exported in the environment,
   take precedence over `.env.registration/mfa-key` and `.env.registration/session-key`.
 - On first startup, the script records a 16-hex-character SHA-256 fingerprint of the effective admin MFA key in
   `.env.registration/mfa-key.fingerprint`. Later startups (excluding teardown and inspection commands such as
-  `down`) refuse to start if the effective key's fingerprint no longer matches, preventing `503 Mfa.KeyUnavailable`
-  from breaking existing administrator TOTP secrets and recovery codes.
+  `down` and `config`) refuse to start if the effective key's fingerprint no longer matches, preventing
+  `503 Mfa.KeyUnavailable` from breaking existing administrator TOTP secrets and recovery codes.
 - The fingerprint sits beside the key, so it cannot notice both being deleted together. For that case the script
   refuses to generate a new `mfa-key` while the stack's `postgres_data` volume exists. If no administrator has
   enrolled MFA in that database yet, rerun with `INTELIBILL_ACCEPT_NEW_MFA_KEY=1`; otherwise restore the key or
   reset the volume with `down -v`.
-- Keep `.env.registration/` as long as you keep the databases. The certificate lasts 365 days; deleting
-  `server.pfx` makes the next run regenerate the CA and server certificate, and deleting a channel's `.pem`/`.pub`
-  regenerates that channel's keypair.
+- Keep `.env.registration/` as long as you keep the databases. The certificates last 365 days; deleting
+  `server.pfx` or `backend.pfx` makes the next run regenerate the CA and both server certificates together, and
+  deleting a channel's `.pem`/`.pub` regenerates only that channel's keypair.
 
 ## Tests that span both services
 
@@ -126,6 +138,32 @@ is the key version.
   (merchant). The admin connections are WebSocket-only and need no connection affinity.
 - `Notifications:ChangeDriven` (licensing) and `BillingChangeHints:Enabled` (merchant) default to true; turning
   either off restores polling.
+- **`Licensing:EnforcementEnabled`** (merchant API; default `false`, omitted from all `appsettings*.json` files):
+  - When `false`, only shops whose `shop_license_states.enforcement_activated_at` is already set are enforced; new
+    and unactivated shops remain observe-only.
+  - When `true`, enforcement applies immediately to every shop—including shops with no entitlement projection yet,
+    which are blocked from new trading, general stock, purchase orders and operational capacity while basic owner
+    setup, billing, trial start and purchase remain reachable.
+  - Automatic one-way activation records `enforcement_activated_at` once per shop on its first applied or
+    superseded valid entitlement snapshot, and an idempotent activation sweep (`ShopEnforcementActivationSweep`,
+    run by the merchant entitlement delivery worker) backfills previously projected observe-only shops and queues
+    reconciliation so licensing receives the confirmed activation timestamp.
+- **Safe pause (`Licensing:EnforcementEnabled`: `true` → `false`)**:
+  - Turning the switch back to `false` stops further automatic activations and stops enforcing shops that were
+    never activated (including newly created shops after the pause).
+  - It **never** releases already-enforced shops: `shop_license_states.enforcement_activated_at` is one-way and
+    immutable, guarded in C# (`ShopLicenseState.ActivateEnforcement`) and by the PostgreSQL
+    `BEFORE UPDATE OR DELETE` trigger `retain_shop_enforcement_activation`.
+  - It **never** clears or unlocks expiry, trading or security suspensions, shop closures, committed payments or
+    refunds, audit logs, billing documents, or supported offline/historical recovery.
+  - Temporary commercial relaxation for an already-enforced shop requires an explicit, reasoned complimentary grant
+    by a Licensing Manager—never a configuration bypass or database edit.
+- **Dev catalogue publication**: removing `Transition` from `GraceExclusions` in published plan terms means any
+  already-published Dev catalogue offer whose stored snapshot still contains `Transition` will be rejected by
+  merchant catalogue validation until superseded by a new plan publication (or refreshed in the Dev database).
+  Publishing a successor plan version in Dev only requires confirming with a live 6-digit TOTP code in Provider
+  Console—no `.tofu/` snapshot hash approval or infrastructure apply is needed. For local testing,
+  `scripts/dev/registration-compose.yml` wires `CataloguePublication__Mode=LocalFixture` on `licensing-api`.
 
 ### Delivery in Needs review
 

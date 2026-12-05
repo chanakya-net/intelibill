@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Intelibill.Api.Controllers;
 
 /// <summary>
-/// Observe-only licensing status. The shop read is for any live member of the active shop; the account read is
+/// Licensing subscription status. The shop read is for any live member of the active shop; the account read is
 /// for billing members, with or without any shop. Neither result gates a merchant action.
 /// </summary>
 public sealed partial class BillingController

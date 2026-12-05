@@ -112,7 +112,8 @@ public sealed record EntitlementAcknowledgementV1(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ActivatedReplacementId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ActivatedExceptionId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ActivatedExceptionLeg = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ActivatedExceptionGeneration = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ActivatedExceptionGeneration = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? EnforcementActivatedAt = null);
 
 public sealed record EntitlementReconciliationV1(
     int SchemaVersion, Guid EventId, Guid AccountId, Guid ShopId, Guid AffiliationRequestId,

@@ -9,4 +9,5 @@ export interface EntitlementSynchronization {
   readonly appliedShopRevision: number | null;
   readonly lastSynchronizedAt: string | null;
   readonly attention: string | null;
+  readonly enforcementActivatedAt?: string | null;
 }

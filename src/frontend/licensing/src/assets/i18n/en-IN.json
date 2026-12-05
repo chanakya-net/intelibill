@@ -189,12 +189,17 @@
     "nextShops": "Next shops",
     "firstShops": "First shops",
     "laterShops": "These shops are a later page, evaluated at the time shown above.",
+    "enforcement": "Enforcement",
+    "enforced": "Enforced",
+    "observeOnly": "Observe-only",
+    "enforcementActivatedAt": "Enforcement activated",
+    "accountEnforced": "Licence enforcement is active for one or more shops in this overview.",
+    "accountObserveOnly": "All shops shown in this overview are currently observe-only.",
     "value": {
       "Paid": "Paid subscription",
       "Trial": "Trial",
       "Complimentary": "Courtesy access",
       "Temporary": "Temporary access",
-      "Transition": "Transition access",
       "PendingActivation": "Not yet active",
       "Scheduled": "Scheduled",
       "Active": "Active",
@@ -264,7 +269,6 @@
       "complimentary": "Courtesy access",
       "trial": "Trial",
       "temporary": "Temporary access",
-      "transition": "Transition access",
       "coverage-term": "Agreement",
       "trial-policy": "Trial started",
       "trial-extension": "Trial extended",
@@ -279,8 +283,7 @@
       "restriction-scope": "Restrictions",
       "closure": "Closure",
       "reopening": "Shop reopened",
-      "TemporaryCoverageStarts": "Temporary access · Term begins",
-      "TransitionCoverageStarts": "Transition access · Term begins"
+      "TemporaryCoverageStarts": "Temporary access · Term begins"
     }
   },
   "moneyReport": {
@@ -721,6 +724,12 @@
       "syncUnavailable": "Entitlement delivery to devices is not available yet.",
       "shopSyncUnavailable": "Entitlement synchronization is unavailable for this shop.",
       "noTerms": "This account has no subscription terms.",
+      "observeOnlyNotice": "Observe-only subscription dates and commercial terms. Operational closure and its delivery are shown separately.",
+      "enforcedNotice": "Licence enforcement is active for one or more shops on this account. Operational closure and its delivery are shown separately.",
+      "enforcement": "Enforcement",
+      "enforced": "Enforced",
+      "observeOnly": "Observe-only",
+      "enforcementActivatedAt": "Enforcement activated",
       "states": {
         "PendingActivation": "Not yet active",
         "Scheduled": "Scheduled",
@@ -735,8 +744,7 @@
         "Paid": "Paid subscription",
         "Trial": "Trial",
         "Complimentary": "Courtesy access",
-        "Temporary": "Temporary access",
-        "Transition": "Transition access"
+        "Temporary": "Temporary access"
       }
     },
     "recovery": {
@@ -1326,6 +1334,43 @@
         "MemberCapacityExceeded": "Active shop members exceed the transfer member allowance.",
         "PermitCrossesCutover": "An active offline device permit on the merchant service extends past the cutover time.",
         "TransferBusy": "Another transfer is already prepared for this shop on the merchant service."
+      }
+    }
+  },
+  "catalogue": {
+    "publication": {
+      "heading": "Publish catalogue version",
+      "subtitle": "Review exact immutable terms before publishing a new plan or trial policy version.",
+      "signInAgain": "Sign in again",
+      "published": "Version published",
+      "closePublication": "Close publication",
+      "reasonPrefix": "Publication reason",
+      "existingAgreementsNote": "Existing agreements retain their accepted prices, capacity and policy.",
+      "acknowledge": "I approve publication of these exact terms.",
+      "otpLabel": "Authenticator code",
+      "otpHint": "Enter the current 6-digit code from the same authenticator app you use to sign in.",
+      "confirmAction": "Confirm publication",
+      "checkOutcome": "Check publication outcome",
+      "closePreview": "Close preview",
+      "operationLabel": "Operation",
+      "reasonLabel": "Publication reason",
+      "preparePlanPreview": "Prepare plan preview",
+      "prepareTrialPreview": "Prepare trial policy preview",
+      "cancelPreview": "Cancel preview",
+      "reviewTrialDraft": "Review trial policy draft",
+      "reviewPlanDraft": "Review selected plan draft",
+      "publishTrialFirst": "Publish a trial policy before preparing a plan.",
+      "errors": {
+        "mfaInvalidProof": "The authenticator code was rejected or expired. Enter a current 6-digit code from your authenticator app and try again.",
+        "mfaThrottled": "Too many invalid authenticator attempts. Wait before trying again with a fresh 6-digit code.",
+        "mfaKeyUnavailable": "Authenticator verification is temporarily unavailable. Try again shortly.",
+        "mfaUnavailable": "Your authenticator is not active for this account. Sign in again or contact a Platform Owner.",
+        "recentMfa": "Sign in again with MFA, then return to this page and reload.",
+        "accessDenied": "Catalogue access could not be confirmed.",
+        "conflict": "The prepared terms changed. Close this preview and reload the catalogue before preparing a new one.",
+        "notApproved": "Publication is unavailable for this configuration.",
+        "prepareFailed": "The draft could not be prepared. Reload the catalogue and review its terms.",
+        "unconfirmed": "The publication outcome is unconfirmed. Check the original operation."
       }
     }
   }

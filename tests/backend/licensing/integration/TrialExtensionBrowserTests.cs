@@ -84,7 +84,12 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
             licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
             using var client = licensing.CreateClient();
             var merchant = signing.MerchantApi(client.BaseAddress!.AbsoluteUri,
-                configure: services => services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle),
+                configure: services =>
+                {
+                    services.AddKeyedSingleton<TimeProvider>(ShopTrialsV1.DeliverySection, lifecycle);
+                    // Register the unkeyed TimeProvider after keyed clock descriptors so Lamar resolves it as default.
+                    services.AddSingleton(TimeProvider.System);
+                },
                 settings: new Dictionary<string, string?>
                 {
                     [$"{ShopTrialsV1.DeliverySection}:LocalPrivateKeyPem"] = delivery.ExportPkcs8PrivateKeyPem(),

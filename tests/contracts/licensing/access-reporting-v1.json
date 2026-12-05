@@ -43,7 +43,7 @@
   "coverageReviewOnlyFields": ["items[].exceptionId"],
   "closureFields": ["state", "closureId", "closedAt"],
   "propagationFields": ["state", "delivery", "desiredAccountRevision", "desiredShopRevision", "sourceVerifiedAt",
-    "acknowledgedAccountRevision", "acknowledgedShopRevision", "merchantAppliedAt", "attention"],
+    "acknowledgedAccountRevision", "acknowledgedShopRevision", "merchantAppliedAt", "attention", "enforcementActivatedAt"],
   "deviceFields": ["devices", "outstandingPermits", "knownPermitEnd", "lastContactAt", "lastSynchronizedAt",
     "lastPermitIssuedAt", "authorityVerifiedAt", "accountRevision", "shopRevision", "disconnectedQueues"],
   "timelineFields": ["schemaVersion", "scope", "accountId", "shopId", "evaluatedAt", "partitions", "items", "nextCursor"],

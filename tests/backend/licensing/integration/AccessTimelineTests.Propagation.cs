@@ -26,10 +26,11 @@ public sealed partial class AccessTimelineTests
         var receivedAt = applied.GetProperty("merchantAppliedAt").GetDateTimeOffset();
 
         var permit = await run.IssuePermitAsync(Till);
-        run.Clock.Now = permit.NotBefore.AddHours(1).AddTicks(1230);
+        var syncedAt = permit.NotBefore.AddHours(1).AddTicks(1230);
+        run.MerchantClock.Now = run.Clock.Now = syncedAt;
         await run.SyncAsync(Till);
         await run.DeliverAsync();
-        await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: run.Clock.Now);
+        await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: syncedAt);
 
         var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{run.Account:D}/restrictions", "Account", null);
         var row = Single(await ItemsAsync(security, TimelinePath(run.Account)), "SuspensionRecorded", restriction);
