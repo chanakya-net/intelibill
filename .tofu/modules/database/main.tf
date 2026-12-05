@@ -38,9 +38,7 @@ resource "azurerm_postgresql_flexible_server" "main" {
   }
 }
 
-# Phase 7.1. One administrator for one server, covering both databases.
-# Managed through IaC rather than by hand so that it survives a rebuild — losing
-# the only administrator on a password-less server locks everyone out.
+# The operator and the dedicated Dev bootstrap job use separate Entra administrator entries.
 resource "azurerm_postgresql_flexible_server_active_directory_administrator" "admin" {
   server_name         = azurerm_postgresql_flexible_server.main.name
   resource_group_name = var.resource_group_name

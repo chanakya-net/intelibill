@@ -409,6 +409,8 @@ if (($# == 10)) &&
     intelibill-prod-api|intelibill-prod-web) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
   esac
+elif [[ "$1 $2 $3" == "containerapp job list" ]]; then
+  printf '[{"ips":["20.10.0.5"]}]\n'
 elif (($# == 11)) &&
   [[ "$1" == "containerapp" ]] &&
   [[ "$2" == "job" && "$3" == "show" ]] &&
@@ -505,6 +507,8 @@ append_expected_dev_calls() {
   append_expected_job_call intelibill-dev-migrate
   append_expected_app_call intelibill-dev-licensing-api
   append_expected_job_call intelibill-dev-licensing-migrate
+  append_expected_az_call containerapp job list --resource-group intellibill-close-ring1 \
+    --query "[?name=='intelibill-dev-db-bootstrap'].{ips:properties.outboundIpAddresses}" --output json
 }
 
 expect_az_call_sequence() {

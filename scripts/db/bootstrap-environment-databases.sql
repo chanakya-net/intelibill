@@ -1,5 +1,5 @@
 -- Bootstrap Dev Merchant and Licensing database access for their managed identities.
--- Start on dbname=postgres using the new server's Entra administrator.
+-- Start on dbname=postgres as the Dev bootstrap job or operator Entra administrator.
 -- Read the host and identity object IDs from `tofu -chdir=.tofu/envs/dev output`.
 -- Pass -v app_dev_oid=... -v mig_dev_oid=... -v lic_app_dev_oid=... -v lic_mig_dev_oid=... -f this-file.
 -- Use object (principal) IDs, not client IDs.
@@ -68,6 +68,17 @@ REVOKE CREATE, TEMPORARY ON DATABASE intelibill_licensing_dev FROM "id-licensing
 GRANT CONNECT ON DATABASE intelibill_dev TO "id-app-dev", "id-migrator-dev";
 GRANT CONNECT ON DATABASE intelibill_licensing_dev TO "id-licensing-app-dev", "id-licensing-migrator-dev";
 ALTER DATABASE intelibill_licensing_dev OWNER TO "id-licensing-migrator-dev";
+
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT FROM desired_dev_roles
+    CROSS JOIN (VALUES ('intelibill_dev'), ('intelibill_licensing_dev')) AS db(dbname)
+    WHERE has_database_privilege(role_name, dbname, 'CONNECT') IS DISTINCT FROM
+      ((role_name IN ('id-app-dev', 'id-migrator-dev')) = (dbname = 'intelibill_dev'))
+  ) THEN
+    RAISE EXCEPTION 'Dev database CONNECT grants do not isolate the two services';
+  END IF;
+END $$;
 COMMIT;
 
 \c intelibill_dev
@@ -91,6 +102,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "id-migrator-dev" IN SCHEMA public
 -- owns no table, so ALTER TABLE ... DISABLE ROW LEVEL SECURITY is refused for
 -- it; this states the intent so a future ownership change is a visible break.
 REVOKE CREATE ON SCHEMA public FROM "id-app-dev";
+DO $$ BEGIN
+  IF NOT has_schema_privilege('id-app-dev', 'public', 'USAGE')
+    OR has_schema_privilege('id-app-dev', 'public', 'CREATE')
+    OR NOT has_schema_privilege('id-migrator-dev', 'public', 'CREATE') THEN
+    RAISE EXCEPTION 'Unexpected merchant schema privileges';
+  END IF;
+END $$;
 COMMIT;
 
 \echo '== both dev roles need CONNECT. Runtime needs USAGE and no CREATE. =='
@@ -174,6 +192,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "id-licensing-migrator-dev" IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "id-licensing-app-dev";
 ALTER DEFAULT PRIVILEGES FOR ROLE "id-licensing-migrator-dev" IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO "id-licensing-app-dev";
+DO $$ BEGIN
+  IF NOT has_schema_privilege('id-licensing-app-dev', 'public', 'USAGE')
+    OR has_schema_privilege('id-licensing-app-dev', 'public', 'CREATE')
+    OR NOT has_schema_privilege('id-licensing-migrator-dev', 'public', 'CREATE') THEN
+    RAISE EXCEPTION 'Unexpected licensing schema privileges';
+  END IF;
+END $$;
 COMMIT;
 
 \echo '== Dev database isolation between Merchant and Licensing =='

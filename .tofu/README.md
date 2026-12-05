@@ -41,7 +41,7 @@ tofu -chdir=.tofu/envs/dev init \
 |---|---|---|
 | **Infrastructure Plan** (`infra-plan.yml`) | Same-repository PRs that touch `.tofu/` | Plans `envs/dev` with the read-only identity and posts the diff on the PR. |
 | **Build** (`build.yml`) | PRs, `main` pushes, by hand | Builds, tests and scans images. On `main` it publishes the changed stacks and records their digests. Deploys nothing. |
-| **Infra and App Deployment** (`deploy-dev.yml`), `apply-dev-infrastructure` | By hand | Plans `envs/dev`, waits for `dev-infra` approval when there are changes, then applies the reviewed plan. Changes no app image. |
+| **Infra and App Deployment** (`deploy-dev.yml`), `apply-dev-infrastructure` | By hand | Plans `envs/dev`, reviews infrastructure and missing Dev databases, then restores database access after `dev-infra` approval. |
 | **Infra and App Deployment** (`deploy-dev.yml`), `deploy-dev-apps` | By hand | Deploys the ticked apps from one `main` Build run after `dev` approval. |
 | **Dev OIDC smoke test** (`oidc-smoke-test.yml`) | By hand | Checks the plan identity can sign in and read the Dev state. |
 
@@ -82,7 +82,7 @@ exercise them by hand.
 
 ## First deployment
 
-For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off until step 8 passes.
+For a new subscription or resource group. Keep application releases paused until step 8 passes.
 
 1. **Subscription.** Select it explicitly. Register the resource providers the roots use (both disable automatic
    registration) and check the Container Apps quota in Central India.
@@ -123,25 +123,27 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
 
    And in the Licensing Console vault, two independently generated base64 32-byte keys: `console-mfa-v1` and
    `console-session-signing`. Then remove both tfvars overrides and apply.
-7. **Database roles.** As the Entra administrator, run
-   [the bootstrap script](../scripts/db/bootstrap-environment-databases.sql) with `app_dev_oid` and `mig_dev_oid`
-   from `tofu output -json identities` and `lic_app_dev_oid` and `lic_mig_dev_oid` from
-   `tofu output -json licensing`. Use the principal name Azure returns, since PostgreSQL can shorten long names, and
-   remove any temporary operator firewall rule afterwards. Connect with `psql`: password sign-in is off, so the
-   password is an Entra token
-   (`az account get-access-token --resource https://ossrdbms-aad.database.windows.net --query accessToken -o tsv`).
-   An address missing from `allowed_ip_rules` shows as a time-out, not a refusal.
+7. **Database roles.** Enable `RELEASE_DEPLOYMENTS_ENABLED` and run **apply-dev-infrastructure**. Approve **dev-infra**.
+   The manual Container Apps job `intelibill-dev-db-bootstrap` runs the
+   [database bootstrap SQL](../scripts/db/bootstrap-environment-databases.sql) with its system-assigned Entra
+   administrator identity. Wait for the execution to succeed.
 8. **Check before the first release.** From the Container Apps environment: each of the four identities signs in to
    its own database and is refused by the other; the internal HTTPS origins answer; each API can sign with its own
    keys; a second Licensing API start reads a file the first wrote to its key share.
-9. **First release.** Turn on `RELEASE_DEPLOYMENTS_ENABLED` and release as in [Publish and deploy the applications](#publish-and-deploy-the-applications). After the migrations, run the
-   bootstrap script again with `-v post_migration=true`, and as each API identity run
+9. **First release.** Deploy both APIs as in [Publish and deploy the applications](#publish-and-deploy-the-applications).
+   Each migration job creates its tables and reconciles the table and function grants. As each API identity run
    [the isolation probe](../scripts/db/verify-dev-runtime-isolation.sql). Then set up the
    [first provider owner](../src/backend/licensing/README.md#first-provider-owner), check an invitation reaches the
    Dev test inbox, and exercise signed calls both ways
    ([signed channels](../docs/licensing-rollout.md#signed-channels)).
 
 ## Operations
+
+- **Restore Dev databases and permissions.** Run **Infra and App Deployment → apply-dev-infrastructure** on
+  `main`. The review lists any missing Merchant or Licensing database. Apply recreates it with its configured
+  encoding and collation, then reconciles the roles, owners and grants in both databases. Existing data is
+  preserved. Run the same action to retry an interrupted bootstrap or repair grants with no resource changes.
+  After recreating a database, deploy its API to apply migrations before serving traffic.
 
 - **Licence enforcement switch.** `envs/dev/peer-signing.tf` sets `Licensing__EnforcementEnabled = "true"` on the Dev
   Merchant API. Setting it to `"false"` and applying pauses activation of further shops without unlocking already-enforced

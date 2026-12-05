@@ -167,8 +167,11 @@ assert(apply_jobs.keys == %w[plan apply], "infrastructure must plan and conditio
 assert(!apply_jobs.fetch("plan").key?("environment"), "the plan must run before approvals")
 assert(apply_jobs.dig("apply", "environment") == "dev-infra", "changed infrastructure needs its own approval")
 assert(apply_jobs.dig("apply", "needs") == "plan", "approval must follow the plan")
-assert(apply_jobs.dig("apply", "if").include?("needs.plan.outputs.has_changes == 'true'"),
-       "a no-change plan must never request infrastructure approval")
+assert(!apply_jobs.fetch("apply").key?("if"), "permission repair must be available on a no-change plan")
+apply_steps = apply_jobs.fetch("apply").fetch("steps").map { |step| step.fetch("run", "") }
+assert(apply_steps[-2].include?("dev-infrastructure.sh apply") &&
+       apply_steps.last.include?("intelibill-dev-db-bootstrap") && apply_steps.last.include?("wait-for-container-app-job.sh"),
+       "approved apply must finish infrastructure then wait for the database bootstrap execution")
 apply_commands = apply_jobs.values.map { |job| commands(job) }.join("\n")
 assert(commands(apply_jobs.fetch("plan")).include?("vars.AZURE_CLIENT_ID_PLAN"), "infra plan identity missing")
 assert(commands(apply_jobs.fetch("apply")).include?("vars.AZURE_CLIENT_ID_INFRA"), "infra apply identity missing")
