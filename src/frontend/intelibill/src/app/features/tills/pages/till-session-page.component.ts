@@ -35,6 +35,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { sameOwner } from '../../../core/context/shop-scope';
+import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import {
   OperatingAccessHintService,
@@ -75,6 +76,7 @@ import { TillService } from '../services/till.service';
     LucidePrinter,
     LucideRefreshCw,
     LucideUnlock,
+    PageSkeletonComponent,
     RouterLink,
     TillPendingActionsComponent,
     TillSessionLedgerComponent,
@@ -117,6 +119,7 @@ export class TillSessionPageComponent {
   readonly detail = this.ledger.detail;
   readonly error = signal('');
   readonly busy = signal(false);
+  readonly initialLoading = signal(true);
   readonly pending = signal(0);
   readonly page = signal(1);
   readonly total = signal(0);
@@ -156,6 +159,7 @@ export class TillSessionPageComponent {
   async reload(): Promise<void> {
     const owner = this.context.owner();
     if (!owner) {
+      this.initialLoading.set(false);
       return;
     }
     this.busy.set(true);
@@ -188,6 +192,7 @@ export class TillSessionPageComponent {
       }
     } finally {
       this.busy.set(false);
+      this.initialLoading.set(false);
     }
   }
 

@@ -53,7 +53,7 @@
           <select
             id="ib-sidebar-lang-select"
             class="ib-select ib-profile__select"
-            [value]="currentLanguage()"
+            [ngModel]="currentLanguage()"
             (change)="onLanguageChange($event)"
           >
             @for (option of languages; track option.code) {

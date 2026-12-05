@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { IbThemeToggleComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronsUpDown, LucideDynamicIcon } from '@lucide/angular';
@@ -18,6 +19,7 @@ import type { ShellProfileAction } from './shell-menu.service';
     BrnPopover,
     BrnPopoverContent,
     BrnPopoverTrigger,
+    FormsModule,
     IbThemeToggleComponent,
     LucideChevronsUpDown,
     LucideDynamicIcon,

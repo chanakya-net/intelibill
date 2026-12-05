@@ -109,6 +109,34 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
     });
     return { page, fixture };
   }
+  it('shows a skeleton until the initial till data has loaded', async () => {
+    let finishRefresh: () => void = () => undefined;
+    const context = TestBed.inject(TillContextService);
+    vi.spyOn(context, 'refresh').mockReturnValue(new Promise<void>(resolve => { finishRefresh = resolve; }));
+    const fixture = TestBed.createComponent(TillSessionPageComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-page-skeleton')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-till-session-history')).toBeNull();
+    finishRefresh();
+    await vi.waitFor(() => expect(fixture.componentInstance.busy()).toBe(false));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-page-skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-till-session-history')).not.toBeNull();
+  });
+  it('keeps the workbench and entered values during a later refresh', async () => {
+    const { page, fixture } = await setup();
+    page.reason = 'Count in progress';
+    let finishRefresh: () => void = () => undefined;
+    vi.spyOn(TestBed.inject(TillContextService), 'refresh')
+      .mockReturnValue(new Promise<void>(resolve => { finishRefresh = resolve; }));
+    const pending = page.reload();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-page-skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-till-session-history')).not.toBeNull();
+    expect(page.reason).toBe('Count in progress');
+    finishRefresh();
+    await pending;
+  });
   it('replaces ledger rows, ranges and links using the selected collection and the actual server page', async () => {
     const { page, fixture } = await setup();
     await page.inspect('d');

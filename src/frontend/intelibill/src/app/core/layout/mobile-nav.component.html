@@ -90,7 +90,7 @@
           <select
             class="ib-select"
             [attr.aria-label]="'shell.language' | transloco"
-            [value]="currentLanguage()"
+            [ngModel]="currentLanguage()"
             (change)="onLanguageChange($event)"
           >
             @for (option of languages; track option.code) {

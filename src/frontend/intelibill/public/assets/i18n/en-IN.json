@@ -245,7 +245,8 @@
       "last30Days": "Last 30 days",
       "custom": "Custom",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "tooLong": "Choose a range of no more than 90 days."
     },
     "kpis": {
       "customerAccounts": "Customer Accounts",

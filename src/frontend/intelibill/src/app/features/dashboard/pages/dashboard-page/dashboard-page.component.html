@@ -69,6 +69,7 @@
           class="ib-input"
           [ngModel]="customFromIso"
           (ngModelChange)="onCustomFromInput($event)"
+          [min]="customFromMin"
           [max]="customToIso || null"
           [disabled]="isLoading()"
         />
@@ -82,9 +83,13 @@
           [ngModel]="customToIso"
           (ngModelChange)="onCustomToInput($event)"
           [min]="customFromIso || null"
+          [max]="customToMax"
           [disabled]="isLoading()"
         />
       </div>
+      @if (customRangeTooLong) {
+        <p role="alert">{{ 'dashboard.ranges.tooLong' | transloco }}</p>
+      }
     </div>
   }
 

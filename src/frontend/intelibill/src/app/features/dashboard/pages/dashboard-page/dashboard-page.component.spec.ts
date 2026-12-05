@@ -107,6 +107,35 @@ describe('DashboardPageComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('loads the last seven days by default', () => {
+    dashboardService.getDashboard.mockReturnValue(of(createDashboard()));
+    fixture = TestBed.createComponent(DashboardPageComponent);
+    const query = dashboardService.getDashboard.mock.calls[0][0];
+    const days = (Date.parse(query.to) - Date.parse(query.from)) / 86_400_000;
+    expect(fixture.componentInstance.selectedPeriod()).toBe('last7');
+    expect(days).toBe(6);
+  });
+
+  it('allows 90 inclusive days but never requests a longer custom range', () => {
+    dashboardService.getDashboard.mockReturnValue(of(createDashboard()));
+    fixture = TestBed.createComponent(DashboardPageComponent);
+    const component = fixture.componentInstance;
+    component.setPeriod('custom');
+    component.onCustomFromInput('2026-01-01');
+    component.onCustomToInput('2026-03-31');
+    expect(dashboardService.getDashboard).toHaveBeenLastCalledWith({ from: '2026-01-01', to: '2026-03-31' });
+    dashboardService.getDashboard.mockClear();
+    component.onCustomToInput('2026-04-01');
+    component.refreshDashboard();
+    expect(dashboardService.getDashboard).not.toHaveBeenCalled();
+    expect(component.customRangeTooLong).toBe(true);
+    expect(component.customToMax).toBe('2026-03-31');
+    component.setPeriod('last7');
+    dashboardService.getDashboard.mockClear();
+    component.setPeriod('custom');
+    expect(dashboardService.getDashboard).not.toHaveBeenCalled();
+  });
+
   it.each(['Owner', 'Manager'] as const)('loads dashboard data for %s roles', (role) => {
     sessionSignal.set(createSession(role));
     dashboardService.getDashboard.mockReturnValue(
