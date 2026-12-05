@@ -115,6 +115,27 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<InventoryBatch>> SearchAvailableByProductNameOrBatchNumberAsync(
+        Guid shopId,
+        string searchTerm,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedSearchTerm = searchTerm.Trim();
+        return await DbSet
+            .Include(b => b.Item)
+            .Where(b => b.ShopId == shopId
+                && (EF.Functions.ILike(b.Item.Name, $"%{normalizedSearchTerm}%")
+                    || EF.Functions.ILike(b.BatchNumber, $"%{normalizedSearchTerm}%"))
+                && !b.IsVoided
+                && b.Quantity > 0)
+            .OrderBy(b => b.Item.Name)
+            .ThenBy(b => b.ExpiryDate)
+            .ThenBy(b => b.BatchNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    // The point-of-sale search: a typed or scanned barcode finds its item, which the inventory search
+    // above leaves to its own barcode lookup.
     public async Task<IReadOnlyList<InventoryBatch>> SearchAvailableByNameBatchNumberOrBarcodeAsync(
         Guid shopId,
         string searchTerm,

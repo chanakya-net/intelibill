@@ -40,13 +40,9 @@ public sealed class GetAvailableBatchesQueryHandler(
             var date = clock.Today(shop.BusinessTimeZoneId);
             var batches = query.IsBarcodeLookup
                 ? await inventoryBatchRepository.GetAvailableByBarcodeAsync(
-                    query.ShopId,
-                    query.SearchTerm,
-                    cancellationToken)
-                : await inventoryBatchRepository.SearchAvailableByNameBatchNumberOrBarcodeAsync(
-                    query.ShopId,
-                    query.SearchTerm,
-                    cancellationToken);
+                    query.ShopId, query.SearchTerm, cancellationToken)
+                : await inventoryBatchRepository.SearchAvailableByProductNameOrBatchNumberAsync(
+                    query.ShopId, query.SearchTerm, cancellationToken);
 
             var evaluation = await expiryGuard.BeginEvaluationAsync(query.ShopId, date, batches.Select(x => x.ItemId), ct);
             var projected = new List<AvailableBatchDto>();
