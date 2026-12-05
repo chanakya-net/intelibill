@@ -18,7 +18,7 @@ One entry point, `api/src/index.ts`. Every module is a type or a pure function w
 |---|---|---|
 | `problem-details.ts` | `ProblemDetails`, `problemCode` | Shape of an API error body (`type`, `title`, `status`, `code`, `detail`, `traceId`, `errors`). `problemCode` returns `code`, else `title`, else `null`, and tolerates any input. |
 | `session-port.ts` | `SESSION_PORT`, `SessionPort`, `SessionState` | Port for an app session: `state` (`'unauthenticated' \| 'authenticated'`) and `capabilities` as signals. The package defines the token only; an app provides the implementation (the admin app binds it in `app.config.ts`). |
-| `entitlement-synchronization.ts` | `EntitlementSynchronization` | Read-only type for the entitlement synchronisation facts of `subscription-status-v1` (state, delivery, saved and applied account/shop revisions). |
+| `entitlement-synchronization.ts` | `EntitlementSynchronization` | Read-only type for the entitlement synchronisation facts of `subscription-status-v1` (state, delivery, saved and applied account/shop revisions, and optional enforcement activation instant). |
 | `refund-outcome.ts` | `RefundOutcome`, `validRefundOutcome` | Refund outcome type and a guard that checks an untyped row's `providerState`, `status`, `accessDisposition` and amounts are mutually consistent. |
 
 There are no HTTP clients, services or generated API clients in this package. Each app owns its own `HttpClient` services, interceptors and feature models, and imports only these contract pieces.

@@ -57,6 +57,17 @@ export class AccountTimelinePageComponent {
   protected readonly outcome = signal<Outcome>('idle');
   protected readonly timelineOutcome = signal<Outcome>('idle');
   protected readonly links = computed(() => workflowLinks(this.overview(), this.session.capabilities(), this.account(), this.shop()));
+  protected readonly accountEnforcement = computed<'enforced' | 'observeOnly' | null>(() => {
+    const current = this.overview();
+    if (!current || !current.partitions.includes('Propagation')) {
+      return null;
+    }
+    const propagated = current.items.filter((item) => item.propagation != null);
+    if (propagated.length === 0) {
+      return null;
+    }
+    return propagated.some((item) => !!item.propagation?.enforcementActivatedAt) ? 'enforced' : 'observeOnly';
+  });
   protected readonly utc = (value: string | null) => formatUtcExact(value, this.language());
   protected readonly ist = (value: string | null) => formatIstExact(value, this.language());
   protected readonly inr = formatInr;

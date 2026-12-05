@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { EntitlementSynchronization } from '@intelibill/api';
 import { IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -16,6 +16,14 @@ import { formatBillingInstant } from './subscription-status.models';
 export class EntitlementSynchronizationComponent {
   readonly synchronization = input<EntitlementSynchronization | null>(null);
   private readonly localization = inject(LocalizationService);
+
+  protected readonly enforced = computed(() => !!this.synchronization()?.enforcementActivatedAt);
+  protected readonly enforcementActivatedAt = computed(() =>
+    this.instant(this.synchronization()?.enforcementActivatedAt ?? null),
+  );
+  protected readonly enforcementLabelKey = computed(() =>
+    this.enforced() ? 'billing.status.enforcement.enforced' : 'billing.status.enforcement.observeOnly',
+  );
 
   protected instant(value: string | null) {
     return formatBillingInstant(value, this.localization.currentLanguage(), true);

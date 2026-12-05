@@ -92,6 +92,14 @@ export class SubscriptionStatusStepComponent {
   protected readonly zone = BILLING_TIME_ZONE;
 
   protected readonly term = computed(() => this.shopStatus()?.term ?? null);
+  protected readonly enforcementTone = computed<IbTagTone>(() =>
+    this.shopStatus()?.observeOnly === false ? 'success' : 'info',
+  );
+  protected readonly enforcementLabelKey = computed(() =>
+    this.shopStatus()?.observeOnly === false
+      ? 'billing.status.enforcement.enforced'
+      : 'billing.status.enforcement.observeOnly',
+  );
 
   protected readonly memberAllowanceKey = computed(() => {
     const allowance = this.term()?.memberAllowance ?? null;

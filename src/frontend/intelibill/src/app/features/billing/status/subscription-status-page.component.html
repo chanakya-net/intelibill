@@ -29,9 +29,14 @@
   </div>
 
   @let current = view();
-  @if (accountId() || (current.kind === 'shop' && current.status.observeOnly === true && !current.status.closedAt)) {
+  @if (showObserveOnlyBanner()) {
     <p class="billing-banner billing-banner--info" data-testid="observe-only">
       {{ 'billing.status.observeOnly' | transloco }}
+    </p>
+  }
+  @if (enforcedBannerKey(); as enforcedKey) {
+    <p class="billing-banner billing-banner--success" data-testid="enforcement-active">
+      {{ enforcedKey | transloco }}
     </p>
   }
 

@@ -142,6 +142,12 @@ export class AccountStatusPageComponent {
   protected readonly hasSynchronization = computed(() =>
     this.status()?.items.some((item) => item.coveredShops.some((shop) => shop.synchronization)),
   );
+  protected readonly accountEnforced = computed<boolean | null>(() => {
+    const current = this.status();
+    if (!current) return null;
+    return current.observeOnly === false
+      || current.items.some((item) => item.coveredShops.some((shop) => !!shop.synchronization?.enforcementActivatedAt));
+  });
   protected readonly focusedSection = signal<LinkedFocus | null>(null);
   protected readonly focusedTerm = signal<string | null>(null);
   protected readonly linkedState = signal<LinkedState>('none');

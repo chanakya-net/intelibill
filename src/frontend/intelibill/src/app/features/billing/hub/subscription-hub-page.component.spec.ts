@@ -377,4 +377,41 @@ describe('SubscriptionHubPageComponent', () => {
     });
     expect(multiAllowanceStatus.page.textContent).toContain('Up to 3 members');
   });
+
+  it('clearly distinguishes observe-only and enforced state on the status step', () => {
+    const observeOnly = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({ observeOnly: true }),
+    });
+    expect(observeOnly.page.querySelector('[data-testid="hub-enforcement-mode"]')?.textContent?.trim())
+      .toBe('Observe-only');
+    TestBed.resetTestingModule();
+
+    const enforced = renderHub({
+      role: 'Owner',
+      accounts: [sampleAccount],
+      shopStatus: statusFixture({
+        observeOnly: false,
+        synchronization: {
+          state: 'Applied',
+          delivery: 'Acknowledged',
+          savedAccountRevision: 1,
+          savedShopRevision: 2,
+          savedVerifiedAt: '2026-12-01T06:40:00Z',
+          appliedAccountRevision: 1,
+          appliedShopRevision: 2,
+          lastSynchronizedAt: '2026-12-01T06:45:00Z',
+          attention: null,
+          enforcementActivatedAt: '2026-12-01T06:45:00Z',
+        },
+      }),
+    });
+    expect(enforced.page.querySelector('[data-testid="hub-enforcement-mode"]')?.textContent?.trim())
+      .toBe('Enforced');
+    expect(enforced.page.querySelector('[data-testid="sync-enforcement"]')?.textContent?.trim())
+      .toBe('Enforced');
+    expect(enforced.page.querySelector('[data-testid="sync-enforcement-activated-at"]')?.textContent?.trim())
+      .toBe('1 Dec 2026, 12:15:00 IST');
+  });
 });

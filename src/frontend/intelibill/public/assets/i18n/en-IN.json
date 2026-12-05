@@ -4112,6 +4112,12 @@
       "shopDescription": "How licensing currently evaluates access for your active shop.",
       "accountDescription": "How licensing currently evaluates each subscription term of this billing account.",
       "observeOnly": "Observe-only subscription dates and commercial terms. Shop restrictions are shown separately.",
+      "enforced": "Licence enforcement is active for this shop.",
+      "enforcedAccount": "Licence enforcement is active for one or more shops on this account.",
+      "enforcement": {
+        "enforced": "Enforced",
+        "observeOnly": "Observe-only"
+      },
       "evaluatedAt": "Evaluated at {{time}}",
       "pending": "This shop has no subscription coverage recorded yet.",
       "noTerms": "This billing account has no subscription terms yet.",
@@ -4133,6 +4139,8 @@
         "applied": "Confirmed by merchant",
         "lastSynchronized": "Last synchronized",
         "delivery": "Delivery",
+        "enforcement": "Enforcement",
+        "enforcementActivatedAt": "Enforcement activated",
         "attention": "Review reference",
         "unconfirmed": "Not confirmed yet",
         "revisions": "Account {{account}} · Shop {{shop}}",
@@ -4173,8 +4181,7 @@
         "Paid": "Paid subscription",
         "Trial": "Trial",
         "Complimentary": "Courtesy access",
-        "Temporary": "Temporary access",
-        "Transition": "Transition access"
+        "Temporary": "Temporary access"
       },
       "states": {
         "PendingActivation": "Not yet active",

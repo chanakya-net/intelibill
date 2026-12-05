@@ -465,5 +465,20 @@ describe('Global i18n coverage', () => {
         0,
       );
     });
+
+    it(`${locale} omits legacy Transition access basis and defines enforcement keys`, () => {
+      const localeJson = loadJson(locale);
+      expect(resolvePath(localeJson, 'billing.status.bases.Transition')).toBeUndefined();
+      for (const key of [
+        'billing.status.enforced',
+        'billing.status.enforcedAccount',
+        'billing.status.enforcement.enforced',
+        'billing.status.enforcement.observeOnly',
+        'billing.status.sync.enforcement',
+        'billing.status.sync.enforcementActivatedAt',
+      ]) {
+        expect(resolvePath(localeJson, key), `Missing ${key} in ${locale}`).toBeTruthy();
+      }
+    });
   }
 });

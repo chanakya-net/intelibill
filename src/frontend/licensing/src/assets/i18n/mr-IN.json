@@ -189,12 +189,17 @@
     "nextShops": "पुढील दुकाने",
     "firstShops": "पहिली दुकाने",
     "laterShops": "ही दुकाने नंतरचे पान आहेत, वर दाखवलेल्या वेळी मूल्यमापन.",
+    "enforcement": "अंमलबजावणी",
+    "enforced": "अंमलात",
+    "observeOnly": "केवळ निरीक्षण",
+    "enforcementActivatedAt": "अंमलबजावणी सक्रिय झाली",
+    "accountEnforced": "या आढाव्यातील एक किंवा अधिक दुकानांसाठी परवाना अंमलबजावणी सक्रिय आहे.",
+    "accountObserveOnly": "या आढाव्यात दाखवलेली सर्व दुकाने सध्या केवळ निरीक्षण मोडमध्ये आहेत.",
     "value": {
       "Paid": "सशुल्क सदस्यता",
       "Trial": "चाचणी",
       "Complimentary": "सौजन्य प्रवेश",
       "Temporary": "तात्पुरता प्रवेश",
-      "Transition": "संक्रमण प्रवेश",
       "PendingActivation": "अद्याप सक्रिय नाही",
       "Scheduled": "नियोजित",
       "Active": "सक्रिय",
@@ -264,7 +269,6 @@
       "complimentary": "सौजन्य प्रवेश",
       "trial": "चाचणी",
       "temporary": "तात्पुरता प्रवेश",
-      "transition": "संक्रमण प्रवेश",
       "coverage-term": "करार",
       "trial-policy": "चाचणी सुरू झाली",
       "trial-extension": "चाचणी मुदत वाढवली",
@@ -279,8 +283,7 @@
       "restriction-scope": "निर्बंध",
       "closure": "बंद",
       "reopening": "दुकान पुन्हा उघडले",
-      "TemporaryCoverageStarts": "तात्पुरता प्रवेश · मुदत सुरू",
-      "TransitionCoverageStarts": "संक्रमण प्रवेश · मुदत सुरू"
+      "TemporaryCoverageStarts": "तात्पुरता प्रवेश · मुदत सुरू"
     }
   },
   "moneyReport": {
@@ -721,6 +724,12 @@
       "syncUnavailable": "उपकरणांपर्यंत पात्रता वितरण अद्याप उपलब्ध नाही.",
       "shopSyncUnavailable": "या दुकानासाठी पात्रता सिंक्रोनायझेशन अनुपलब्ध आहे.",
       "noTerms": "या खात्यासाठी कोणतेही सदस्यत्व कालावधी नाहीत.",
+      "observeOnlyNotice": "सदस्यत्वाच्या तारखा आणि व्यावसायिक अटी केवळ निरीक्षणासाठी आहेत. संचालन बंद आणि त्याचे प्रेषण वेगळे दाखवले आहे.",
+      "enforcedNotice": "या खात्यावरील एक किंवा अधिक दुकानांसाठी परवाना अंमलबजावणी सक्रिय आहे. संचालन बंद आणि त्याचे प्रेषण वेगळे दाखवले आहे.",
+      "enforcement": "अंमलबजावणी",
+      "enforced": "अंमलात",
+      "observeOnly": "केवळ निरीक्षण",
+      "enforcementActivatedAt": "अंमलबजावणी सक्रिय झाली",
       "states": {
         "PendingActivation": "अद्याप सक्रिय नाही",
         "Scheduled": "नियोजित",
@@ -735,8 +744,7 @@
         "Paid": "सशुल्क सदस्यत्व",
         "Trial": "चाचणी",
         "Complimentary": "सौजन्य प्रवेश",
-        "Temporary": "तात्पुरता प्रवेश",
-        "Transition": "संक्रमण प्रवेश"
+        "Temporary": "तात्पुरता प्रवेश"
       }
     },
     "recovery": {

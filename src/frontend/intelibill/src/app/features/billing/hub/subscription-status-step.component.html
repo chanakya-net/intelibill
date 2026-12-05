@@ -93,6 +93,9 @@
                 {{ 'billing.status.bases.' + basis | transloco }}
               </ib-tag>
             }
+            <ib-tag [tone]="enforcementTone()" data-testid="hub-enforcement-mode">
+              {{ enforcementLabelKey() | transloco }}
+            </ib-tag>
             @if (remainingDays(); as days) {
               @if (status.state === 'Active' && days > 0) {
                 <span class="billing-muted ib-num">

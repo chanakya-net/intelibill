@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { basisLabels } from '../../features/accounts/account-status-api.service';
 import { COVERAGE_RESOLUTION_REQUIRED_KEYS } from '../../features/coverage-exceptions/coverage-resolution-codes';
 import { ADMIN_DEFAULT_LANGUAGE, ADMIN_SUPPORTED_LANGUAGE_CODES } from './admin-languages';
 
@@ -19,6 +20,28 @@ const APPEARANCE_REQUIRED_KEYS = [
 const APPEARANCE_LOCALIZED_KEYS = [
   'console.shell.themeAppearance',
   'console.shell.themePalette',
+] as const;
+
+const ENFORCEMENT_REQUIRED_KEYS = [
+  'resolution.account.observeOnlyNotice',
+  'resolution.account.enforcedNotice',
+  'resolution.account.enforcement',
+  'resolution.account.enforced',
+  'resolution.account.observeOnly',
+  'resolution.account.enforcementActivatedAt',
+  'reporting.enforcement',
+  'reporting.enforced',
+  'reporting.observeOnly',
+  'reporting.enforcementActivatedAt',
+  'reporting.accountEnforced',
+  'reporting.accountObserveOnly',
+] as const;
+
+const REMOVED_LEGACY_KEYS = [
+  'reporting.value.Transition',
+  'reporting.value.transition',
+  'reporting.value.TransitionCoverageStarts',
+  'resolution.account.bases.Transition',
 ] as const;
 
 function flatten(node: unknown, prefix = ''): Record<string, string> {
@@ -42,9 +65,13 @@ describe('admin i18n dictionary parity', () => {
     const base = read(ADMIN_DEFAULT_LANGUAGE);
     const baseKeys = Object.keys(base).sort();
     expect(baseKeys.some((key) => key.startsWith('resolution.'))).toBe(true);
-    for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_REQUIRED_KEYS]) {
+    for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_REQUIRED_KEYS, ...ENFORCEMENT_REQUIRED_KEYS]) {
       expect(base[key], `${ADMIN_DEFAULT_LANGUAGE} missing required key ${key}`).toBeTruthy();
     }
+    for (const legacy of REMOVED_LEGACY_KEYS) {
+      expect(base[legacy], `${ADMIN_DEFAULT_LANGUAGE} still defines legacy key ${legacy}`).toBeUndefined();
+    }
+    expect(basisLabels['Transition']).toBeUndefined();
 
     for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
       const current = read(code);
@@ -54,7 +81,7 @@ describe('admin i18n dictionary parity', () => {
         expect(placeholders(current[key]), `${code}:${key} placeholders`).toEqual(placeholders(base[key]));
       }
       if (code !== ADMIN_DEFAULT_LANGUAGE) {
-        for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_LOCALIZED_KEYS]) {
+        for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_LOCALIZED_KEYS, ...ENFORCEMENT_REQUIRED_KEYS]) {
           expect(current[key], `${code}:${key} copied English`).not.toBe(base[key]);
         }
       }

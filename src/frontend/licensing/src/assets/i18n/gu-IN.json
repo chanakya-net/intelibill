@@ -189,12 +189,17 @@
     "nextShops": "આગળની દુકાનો",
     "firstShops": "પ્રથમ દુકાનો",
     "laterShops": "આ દુકાનો પછીનું પાનું છે, ઉપર બતાવેલા સમયે મૂલ્યાંકિત.",
+    "enforcement": "અમલ",
+    "enforced": "અમલમાં",
+    "observeOnly": "માત્ર નિરીક્ષણ",
+    "enforcementActivatedAt": "અમલ સક્રિય થયો",
+    "accountEnforced": "આ ઝાંખીમાં એક અથવા વધુ દુકાનો માટે લાઇસન્સ અમલ સક્રિય છે.",
+    "accountObserveOnly": "આ ઝાંખીમાં બતાવેલી તમામ દુકાનો હાલમાં માત્ર નિરીક્ષણ મોડમાં છે.",
     "value": {
       "Paid": "ચૂકવેલ સબ્સ્ક્રિપ્શન",
       "Trial": "ટ્રાયલ",
       "Complimentary": "સૌજન્ય ઍક્સેસ",
       "Temporary": "અસ્થાયી ઍક્સેસ",
-      "Transition": "સંક્રમણ ઍક્સેસ",
       "PendingActivation": "હજી સક્રિય નથી",
       "Scheduled": "નિર્ધારિત",
       "Active": "સક્રિય",
@@ -264,7 +269,6 @@
       "complimentary": "સૌજન્ય ઍક્સેસ",
       "trial": "ટ્રાયલ",
       "temporary": "અસ્થાયી ઍક્સેસ",
-      "transition": "સંક્રમણ ઍક્સેસ",
       "coverage-term": "કરાર",
       "trial-policy": "અજમાયશ શરૂ થઈ",
       "trial-extension": "અજમાયશ લંબાવી",
@@ -279,8 +283,7 @@
       "restriction-scope": "પ્રતિબંધો",
       "closure": "બંધ",
       "reopening": "દુકાન ફરી ખૂલી",
-      "TemporaryCoverageStarts": "અસ્થાયી ઍક્સેસ · મુદત શરૂ",
-      "TransitionCoverageStarts": "સંક્રમણ ઍક્સેસ · મુદત શરૂ"
+      "TemporaryCoverageStarts": "અસ્થાયી ઍક્સેસ · મુદત શરૂ"
     }
   },
   "moneyReport": {
@@ -721,6 +724,12 @@
       "syncUnavailable": "ઉપકરણો સુધી અધિકાર વિતરણ હજુ ઉપલબ્ધ નથી.",
       "shopSyncUnavailable": "આ દુકાન માટે અધિકાર સિંક્રોનાઇઝેશન અનુપલબ્ધ છે.",
       "noTerms": "આ ખાતા માટે કોઈ સબ્સ્ક્રિપ્શન મુદત નથી.",
+      "observeOnlyNotice": "સબ્સ્ક્રિપ્શનની તારીખો અને વ્યાવસાયિક શરતો માત્ર નિરીક્ષણ માટે છે. કામગીરી બંધ અને તેની મોકલવાની સ્થિતિ અલગ બતાવવામાં આવી છે.",
+      "enforcedNotice": "આ ખાતાની એક અથવા વધુ દુકાનો માટે લાઇસન્સ અમલ સક્રિય છે. કામગીરી બંધ અને તેની મોકલવાની સ્થિતિ અલગ બતાવવામાં આવી છે.",
+      "enforcement": "અમલ",
+      "enforced": "અમલમાં",
+      "observeOnly": "માત્ર નિરીક્ષણ",
+      "enforcementActivatedAt": "અમલ સક્રિય થયો",
       "states": {
         "PendingActivation": "હજુ સક્રિય નથી",
         "Scheduled": "નિર્ધારિત",
@@ -735,8 +744,7 @@
         "Paid": "ચૂકવેલ સબ્સ્ક્રિપ્શન",
         "Trial": "ટ્રાયલ",
         "Complimentary": "સૌજન્ય ઍક્સેસ",
-        "Temporary": "અસ્થાયી ઍક્સેસ",
-        "Transition": "સંક્રમણ ઍક્સેસ"
+        "Temporary": "અસ્થાયી ઍક્સેસ"
       }
     },
     "recovery": {

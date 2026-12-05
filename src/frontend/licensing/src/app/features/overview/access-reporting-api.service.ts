@@ -62,6 +62,7 @@ export interface Propagation {
   readonly acknowledgedShopRevision: number | null;
   readonly merchantAppliedAt: string | null;
   readonly attention: string | null;
+  readonly enforcementActivatedAt?: string | null;
 }
 
 export interface DeviceWindow {
