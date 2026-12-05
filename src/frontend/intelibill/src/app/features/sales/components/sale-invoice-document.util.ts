@@ -92,6 +92,12 @@ export function redeemedCreditNoteCodes(sale: SaleDto): string[] {
     .filter((code) => code.length > 0);
 }
 
+/** What the discount took off the bill, tax included, so before-discount less this equals the total. */
+export function discountIncludingTax(sale: SaleDto): number {
+  const difference = sale.totalBeforeDiscount - sale.totalAmount;
+  return Math.max(0, Math.round(difference * 100) / 100);
+}
+
 export function paymentStatusKey(sale: SaleDto): PaymentStatusKey {
   if (sale.dueAmount <= 0) return 'sales.invoice.paid';
   // A redeemed credit note settles part of the bill just as a payment does.
