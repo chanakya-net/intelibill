@@ -137,10 +137,13 @@ export class CatalogueApi {
       { expectedVersion: target.expectedVersion, ...preparation }, { headers }));
   }
 
-  confirmPublication(prepared: PreparedPublication) {
+  confirmPublication(prepared: PreparedPublication, otp: string) {
     const { operationKey, expectedVersion, snapshotHash } = prepared;
     return this.withProof((headers) => this.http.post<PreparedPublication>(
-      this.publicationPath(prepared) + '/publish', { operationKey, expectedVersion, snapshotHash, confirmed: true }, { headers }));
+      this.publicationPath(prepared) + '/publish',
+      { operationKey, expectedVersion, snapshotHash, confirmed: true, otp },
+      { headers },
+    ));
   }
 
   recoverPublication(key: string) {

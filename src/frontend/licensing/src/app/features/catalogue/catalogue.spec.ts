@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { type Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService, type SessionNotice } from '../auth/admin-session.service';
 import { CatalogueApi, type PlanItem, type TrialDraft } from './catalogue-api.service';
 import { formatInr, invalid, paiseToRupees, parseCount, rupeesToPaise } from './catalogue-money';
@@ -47,6 +48,7 @@ function render(capabilities: string[] = ['licensing-manager'], trial: TrialDraf
     saveTrial: vi.fn(() => of({ draft: trialDraft })),
   };
   TestBed.configureTestingModule({
+    imports: [adminTestI18n()],
     providers: [
       provideRouter([]),
       { provide: AdminSessionService, useValue: { capabilities: grants, notice, adminId, sessionId, check: vi.fn(() => of('active')) } },

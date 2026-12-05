@@ -37,6 +37,20 @@ const ENFORCEMENT_REQUIRED_KEYS = [
   'reporting.accountObserveOnly',
 ] as const;
 
+const CATALOGUE_PUBLICATION_REQUIRED_KEYS = [
+  'catalogue.publication.heading',
+  'catalogue.publication.otpLabel',
+  'catalogue.publication.otpHint',
+  'catalogue.publication.confirmAction',
+  'catalogue.publication.errors.mfaInvalidProof',
+  'catalogue.publication.errors.mfaThrottled',
+  'catalogue.publication.errors.mfaKeyUnavailable',
+  'catalogue.publication.errors.mfaUnavailable',
+  'catalogue.publication.errors.recentMfa',
+  'catalogue.publication.errors.notApproved',
+  'catalogue.publication.errors.conflict',
+] as const;
+
 const REMOVED_LEGACY_KEYS = [
   'reporting.value.Transition',
   'reporting.value.transition',
@@ -65,7 +79,12 @@ describe('admin i18n dictionary parity', () => {
     const base = read(ADMIN_DEFAULT_LANGUAGE);
     const baseKeys = Object.keys(base).sort();
     expect(baseKeys.some((key) => key.startsWith('resolution.'))).toBe(true);
-    for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_REQUIRED_KEYS, ...ENFORCEMENT_REQUIRED_KEYS]) {
+    for (const key of [
+      ...COVERAGE_RESOLUTION_REQUIRED_KEYS,
+      ...APPEARANCE_REQUIRED_KEYS,
+      ...ENFORCEMENT_REQUIRED_KEYS,
+      ...CATALOGUE_PUBLICATION_REQUIRED_KEYS,
+    ]) {
       expect(base[key], `${ADMIN_DEFAULT_LANGUAGE} missing required key ${key}`).toBeTruthy();
     }
     for (const legacy of REMOVED_LEGACY_KEYS) {
@@ -81,7 +100,12 @@ describe('admin i18n dictionary parity', () => {
         expect(placeholders(current[key]), `${code}:${key} placeholders`).toEqual(placeholders(base[key]));
       }
       if (code !== ADMIN_DEFAULT_LANGUAGE) {
-        for (const key of [...COVERAGE_RESOLUTION_REQUIRED_KEYS, ...APPEARANCE_LOCALIZED_KEYS, ...ENFORCEMENT_REQUIRED_KEYS]) {
+        for (const key of [
+          ...COVERAGE_RESOLUTION_REQUIRED_KEYS,
+          ...APPEARANCE_LOCALIZED_KEYS,
+          ...ENFORCEMENT_REQUIRED_KEYS,
+          ...CATALOGUE_PUBLICATION_REQUIRED_KEYS,
+        ]) {
           expect(current[key], `${code}:${key} copied English`).not.toBe(base[key]);
         }
       }
