@@ -33,13 +33,15 @@ locals {
     AdminMail__FromName     = "InteliBill Provider Console"
   } : {}
 
-  licensing_secret_uris = merge(local.console_secret_uris, {
-    for alias, name in local.licensing_mail_secret_names :
-    alias => "${module.key_vault.vault_uri}secrets/${name}"
-  })
+  licensing_secret_uris = merge(
+    local.console_secret_uris,
+    { for alias, name in local.licensing_mail_secret_names : alias => "${module.key_vault.vault_uri}secrets/${name}" },
+    { for alias in keys(local.razorpay_test_secret_references) : alias => "${azurerm_key_vault.licensing_console.vault_uri}secrets/${alias}" },
+  )
 
   licensing_secret_environment = merge(
     { for alias, setting in local.console_secret_references : setting => alias },
     local.licensing_mail_secret_environment,
+    { for alias, setting in local.razorpay_test_secret_references : setting => alias },
   )
 }

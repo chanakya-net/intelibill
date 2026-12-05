@@ -447,6 +447,62 @@ run "licensing_placeholders_share_hosting_but_keep_separate_identities" {
   }
 }
 
+run "razorpay_checkout_is_test_mode_on_the_dev_licensing_api" {
+  command = plan
+
+  variables {
+    subscription_id = "00000000-0000-0000-0000-000000000001"
+  }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.value if startswith(setting.name, "Payments__") && setting.secret_name == null
+        } == {
+        Payments__Mode                           = "Razorpay"
+        Payments__Razorpay__Environment          = "Test"
+        Payments__Razorpay__AccountId            = "acc_Jo4ka1N2F4OO6g"
+        Payments__Razorpay__ConfigurationVersion = "dev-test-v1"
+        Payments__Razorpay__Currency             = "INR"
+        Payments__Razorpay__Methods__0           = "netbanking"
+        Payments__Razorpay__Methods__1           = "upi"
+        Payments__Razorpay__Methods__2           = "card"
+        Payments__Razorpay__MaxAmountPaise       = "1000000"
+        Payments__Razorpay__AllowPartialPayment  = "false"
+      } &&
+      !azurerm_container_app.licensing["api"].ingress[0].external_enabled &&
+      alltrue([
+        for setting in azurerm_container_app.licensing["web"].template[0].container[0].env :
+        !startswith(setting.name, "Payments__")
+      ])
+    )
+    error_message = "Razorpay checkout must use Test Mode for full INR payments on the private Dev Licensing API."
+  }
+
+  assert {
+    condition = (
+      { for setting in azurerm_container_app.licensing["api"].template[0].container[0].env :
+        setting.name => setting.secret_name if startswith(setting.name, "Payments__") && setting.secret_name != null
+        } == {
+        Payments__Razorpay__KeyId     = "razorpay-test-key-id"
+        Payments__Razorpay__KeySecret = "razorpay-test-key-secret"
+      } &&
+      toset(keys(azurerm_role_assignment.licensing_razorpay_test_secret)) == toset(["razorpay-test-key-id", "razorpay-test-key-secret"]) &&
+      alltrue([
+        for name, grant in azurerm_role_assignment.licensing_razorpay_test_secret :
+        grant.scope == "${azurerm_key_vault.licensing_console.id}/secrets/${name}" &&
+        grant.role_definition_name == "Key Vault Secrets User" &&
+        grant.principal_id == module.licensing_identities.identities.app.principal_id &&
+        one([for secret in azurerm_container_app.licensing["api"].secret : secret.key_vault_secret_id if secret.name == name]) ==
+        "${azurerm_key_vault.licensing_console.vault_uri}secrets/${name}" &&
+        one([for secret in azurerm_container_app.licensing["api"].secret : secret.identity if secret.name == name]) ==
+        module.licensing_identities.identities.app.id
+      ])
+    )
+    error_message = "The API must use versionless Key Vault references and the runtime identity may read only the two named checkout secrets."
+  }
+}
+
 run "preserves_deployed_images_on_infrastructure_plans" {
   command = plan
 

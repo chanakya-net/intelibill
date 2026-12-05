@@ -36,7 +36,7 @@ Each root has its own state container. No workflow identity can read or write th
 |---|---|
 | PostgreSQL server | One server for both stacks, one database each. In India South Central (Hyderabad); everything else is in Central India. |
 | Container Apps environment | Merchant API, web app and migration job; HSN finder; Licensing API, Provider Console and migration job. |
-| Key Vaults | The Dev vault (signing keys, mail and HSN secrets) and a separate vault for the Provider Console's secrets. |
+| Key Vaults | The Dev vault (signing keys, mail and HSN secrets) and a separate vault for licensing console and Razorpay test secrets. |
 | File share | Persistent key storage for the Licensing API, kept across revisions. |
 | DNS zone | Optional. Never destroyed by OpenTofu. |
 
@@ -48,6 +48,10 @@ Each root has its own state container. No workflow identity can read or write th
 | Merchant API, Licensing API, HSN finder | Internal HTTPS inside the environment only. |
 | PostgreSQL | TLS, from the exact outbound addresses of the apps and migration jobs that use it. |
 | Migration jobs | No ingress; started by hand, normally by a release. |
+
+Dev uses Razorpay Test Mode on the private Licensing API. Its managed identity can read only the named Razorpay
+secrets for checkout. The merchant browser opens Razorpay and the Licensing API verifies the payment over outbound
+HTTPS. The public apps do not route Razorpay webhooks.
 
 ## Identities
 
