@@ -99,6 +99,8 @@ if (($# == 10)) &&
     intelibill-prod-api|intelibill-prod-web) printf '["20.20.0.1"]\n' ;;
     *) exit 24 ;;
   esac
+elif [[ "$1 $2 $3" == "containerapp job list" ]]; then
+  printf '[]\n'
 elif (($# == 11)) &&
   [[ "$1" == "containerapp" && "$2" == "job" && "$3" == "show" ]] &&
   [[ "$4" == "--name" ]] &&
