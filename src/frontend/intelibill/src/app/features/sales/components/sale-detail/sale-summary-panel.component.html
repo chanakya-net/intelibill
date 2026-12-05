@@ -59,9 +59,9 @@
 
     @if (hasDiscount()) {
       <div class="sale-summary-row sale-summary-row-discount">
-        <span>{{ 'sales.detail.discount' | transloco }}</span>
+        <span>{{ 'sales.invoice.discountIncludingTax' | transloco }}</span>
         <strong class="ib-num">
-          -{{ sale.totalDiscountAmount | currency: currency : 'symbol' : '1.2-2' }}
+          -{{ discountIncludingTax() | currency: currency : 'symbol' : '1.2-2' }}
         </strong>
       </div>
     }
@@ -106,7 +106,7 @@
       <div class="sale-summary-savings">
         <span>{{ 'sales.detail.totalSavings' | transloco }}</span>
         <strong class="ib-num">
-          {{ sale.totalDiscountAmount | currency: currency : 'symbol' : '1.2-2' }}
+          {{ discountIncludingTax() | currency: currency : 'symbol' : '1.2-2' }}
         </strong>
       </div>
     }

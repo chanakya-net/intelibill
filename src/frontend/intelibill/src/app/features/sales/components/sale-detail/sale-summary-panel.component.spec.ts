@@ -170,6 +170,29 @@ describe('SaleSummaryPanelComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('₹860.00');
   });
+
+  it('shows the discount with its tax so before-discount less discount equals the total', async () => {
+    await setup();
+
+    const fixture = TestBed.createComponent(SaleSummaryPanelComponent);
+    fixture.componentInstance.sale = makeSale({
+      subtotalBeforeDiscount: 860,
+      totalBeforeDiscount: 968,
+      totalDiscountAmount: 50,
+      totalTaxAmount: 99,
+      totalAmount: 909,
+      paidAmount: 909,
+      dueAmount: 0,
+    });
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const discountRow = host.querySelector('.sale-summary-row-discount');
+    expect(discountRow?.textContent).toContain('Discount (incl. tax)');
+    expect(discountRow?.textContent).toContain('-₹59.00');
+    expect(host.querySelector('.sale-summary-savings')?.textContent).toContain('₹59.00');
+    expect(host.textContent).not.toContain('₹50.00');
+  });
 });
 
 async function setup(): Promise<void> {
