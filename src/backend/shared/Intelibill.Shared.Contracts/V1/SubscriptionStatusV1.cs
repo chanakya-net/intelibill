@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Intelibill.Shared.Contracts.V1;
 
 /// <summary>
-/// Versioned, observe-only subscription status shared by merchant and provider. One evaluation per response at
+/// Versioned subscription status shared by merchant and provider. One evaluation per response at
 /// <c>evaluatedAt</c>; every interval is end-exclusive UTC with its billing zone. Commercial facts are omitted
 /// server-side unless the caller holds commercial authority. Synchronization reports signed merchant confirmation.
 /// Payment verification reads <see cref="NotAvailable"/>.
@@ -22,7 +22,7 @@ public static class SubscriptionStatusV1
 
     public static readonly string[] States =
         ["PendingActivation", "Scheduled", "Active", "Grace", "Expired", "Suspended", "EvidenceIncomplete", "NeedsReview"];
-    public static readonly string[] Bases = ["Paid", "Trial", "Complimentary", "Temporary", "Transition"];
+    public static readonly string[] Bases = ["Paid", "Trial", "Complimentary", "Temporary"];
     public static readonly string[] EvidenceStates = ["Complete", "Incomplete", "NeedsReview"];
 
     public static readonly string[] SynchronizationStates = ["Pending", "Applied", "NeedsReview"];
@@ -119,7 +119,9 @@ public sealed record EntitlementSynchronizationV1(
     [property: JsonPropertyName("appliedAccountRevision")] long? AppliedAccountRevision,
     [property: JsonPropertyName("appliedShopRevision")] long? AppliedShopRevision,
     [property: JsonPropertyName("lastSynchronizedAt")] DateTimeOffset? LastSynchronizedAt,
-    [property: JsonPropertyName("attention")] string? Attention);
+    [property: JsonPropertyName("attention")] string? Attention,
+    [property: JsonPropertyName("enforcementActivatedAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? EnforcementActivatedAt = null);
 
 public sealed record CoveredShopV1(
     [property: JsonPropertyName("shopId")] Guid ShopId,

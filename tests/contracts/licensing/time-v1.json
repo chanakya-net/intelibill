@@ -63,8 +63,6 @@
       "expect": { "state": "Expired", "graceEndsAt": null } },
     { "name": "temporary-never-receives-grace", "term": "paid-jan31", "basis": "Temporary", "at": "2027-02-28T04:30:00Z",
       "expect": { "state": "Expired", "graceEndsAt": null } },
-    { "name": "transition-never-receives-grace", "term": "paid-jan31", "basis": "Transition", "at": "2027-02-28T04:30:00Z",
-      "expect": { "state": "Expired", "graceEndsAt": null } },
     { "name": "cancellation-at-boundary-prevents-grace", "term": "paid-jan31",
       "cancellation": { "effectiveAt": "2027-02-28T04:30:00Z" }, "at": "2027-02-28T04:30:00Z",
       "expect": { "state": "Expired", "graceEndsAt": null, "accessEndsAt": "2027-02-28T04:30:00Z" } },

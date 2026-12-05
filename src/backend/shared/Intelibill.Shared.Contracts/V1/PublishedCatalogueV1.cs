@@ -24,7 +24,7 @@ public sealed record PublishedPlanTermsV1(Guid PlanId, Guid VersionId, int Versi
     [JsonRequired]
     public int EligiblePaidGraceDays { get; init; } = 7;
     [JsonRequired]
-    public string[] GraceExclusions { get; init; } = ["Trial", "Complimentary", "Temporary", "Transition", "ScheduledCancellation", "Suspension"];
+    public string[] GraceExclusions { get; init; } = ["Trial", "Complimentary", "Temporary", "ScheduledCancellation", "Suspension"];
     [JsonRequired]
     public bool PaymentConfirmationIsTaxInvoice { get; init; }
 }
