@@ -214,12 +214,11 @@ public sealed partial class EnforcementSwitchE2ETests
             Assert.Equal(HttpStatusCode.OK, refunds.StatusCode);
             Assert.Contains(refundId.ToString("D"), await refunds.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
         }
-        using (var sync = await restartedA.PostAsJsonAsync("/api/sales/sync", new
+        using (var sync = await restartedA.PostAsJsonAsync(
+            "/api/sales/offline-sync", OfflineSyncRequest("safe-pause-till", fixture.Hosts.Fixture.Clock.Now)))
         {
-            deviceId = "safe-pause-till",
-            sales = Array.Empty<object>(),
-        }))
-            Assert.NotEqual(HttpStatusCode.Forbidden, sync.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, sync.StatusCode);
+        }
         using (var overview = await security.SendAsync(HttpMethod.Get, AccessTimelineTests.OverviewPath(account)))
             Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
         Assert.True((long)(await fixture.SourceScalarAsync("SELECT count(*) FROM provider_audit_events"))! > 0);
@@ -332,6 +331,32 @@ public sealed partial class EnforcementSwitchE2ETests
         }
         Assert.Fail("Restarted merchant delivery queue did not drain.");
     }
+
+    private static object OfflineSyncRequest(string deviceId, DateTimeOffset soldAt) => new
+    {
+        deviceId,
+        sales = new[]
+        {
+            new
+            {
+                clientSaleId = Guid.NewGuid().ToString("N"),
+                invoiceNumber = "A/2627/9" + Random.Shared.Next(10000, 99999),
+                soldAt,
+                customerName = "Walk-in Meera",
+                paymentMethod = 0,
+                paidAmount = 0m,
+                dueAmount = 0m,
+                subtotalBeforeDiscount = 0m,
+                totalBeforeDiscount = 0m,
+                totalDiscountAmount = 0m,
+                totalTaxAmount = 0m,
+                totalAmount = 0m,
+                saleDiscountOverrideType = 0,
+                saleDiscountOverrideValue = 0m,
+                items = Array.Empty<object>(),
+            },
+        },
+    };
 
     private sealed class RestartedMerchant(MerchantStartupProbeFactory api, HttpClient client) : IAsyncDisposable
     {
