@@ -5,7 +5,8 @@ import { Subscription, switchMap, timer } from 'rxjs';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../../core/context/shop-scope';
 import { OperatingAccessHintService, OPERATING_ACCESS_ERROR_KEYS } from '../../../billing/status/operating-access-hint.service';
-import type { BatchFilters, InventoryBatchDto, InventoryBatchPage, InventoryBatchPageQuery } from '../../services/inventory.models';
+import type { InventoryBatchPage, InventoryBatchPageQuery } from '../../services/inventory-batch-directory.models';
+import type { BatchFilters, InventoryBatchDto } from '../../services/inventory.models';
 import { InventoryService } from '../../services/inventory.service';
 
 const DEFAULT_FILTERS: BatchFilters = { search: '', status: 'all', fromDate: '', toDate: '' };
@@ -47,7 +48,9 @@ export class BatchesDirectoryState {
   updateFilters(filters: BatchFilters): void {
     const previous = this.activeFilters();
     this.activeFilters.set(filters);
-    const sameFacets = filters.status === previous.status && filters.fromDate === previous.fromDate && filters.toDate === previous.toDate;
+    const sameFacets = filters.status === previous.status
+      && filters.fromDate === previous.fromDate
+      && filters.toDate === previous.toDate;
     if (sameFacets && filters.search.trim() === previous.search.trim()) return;
 
     this.clearSelection();

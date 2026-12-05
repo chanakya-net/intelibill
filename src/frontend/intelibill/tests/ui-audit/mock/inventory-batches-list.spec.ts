@@ -491,7 +491,11 @@ function filterBatchPage(batches: readonly MockBatch[], params: URLSearchParams)
   const items = batches.filter(batch => {
     const matchesSearch = [batch.itemName, batch.barcode, batch.batchNumber].some(value => value.toLowerCase().includes(search));
     const matchesStatus = !status || status === 'all' || batch.isVoided === (status === 'voided');
-    return (!batchId || batch.id === batchId) && matchesSearch && matchesStatus && (!from || batch.createdAt >= from) && (!to || batch.createdAt < to);
+    return (!batchId || batch.id === batchId)
+      && matchesSearch
+      && matchesStatus
+      && (!from || batch.createdAt >= from)
+      && (!to || batch.createdAt < to);
   });
   return batchPage(items, Number(params.get('pageNumber')), Number(params.get('pageSize')));
 }

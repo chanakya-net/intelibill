@@ -15,6 +15,7 @@ import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { parseDateOnlyAsLocalDate } from '../../../shared/utils/date-time.util';
 import type { FinancialOperationLookup } from '../../../core/services/financial-operation-intent.service';
 import { RECEIPT_COST_CORRECTION } from './receipt-cost-correction-draft.service';
+import type { InventoryBatchPage, InventoryBatchPageQuery } from './inventory-batch-directory.models';
 import type {
   AddInventoryBatchRequest,
   AddInventoryBatchResponse,
@@ -28,8 +29,6 @@ import type {
   InventoryAdjustmentHistoryQuery,
   InventoryAdjustmentHistoryResponse,
   InventoryBatchDto,
-  InventoryBatchPage,
-  InventoryBatchPageQuery,
   InventoryCatalogQuery,
   InventoryCatalogResponse,
   BarcodeLabelPrintRequest,

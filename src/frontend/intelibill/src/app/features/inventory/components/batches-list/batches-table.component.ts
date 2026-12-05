@@ -7,7 +7,10 @@ import {
   EventEmitter,
   Input,
   Output,
+  computed,
   inject,
+  input,
+  output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -85,10 +88,11 @@ export class BatchesTableComponent {
   private readonly translocoService = inject(TranslocoService);
 
   @Input({ required: true }) batches: readonly InventoryBatchDto[] = [];
-  @Input() page = 1;
-  @Input() pageSize = 10;
-  @Input() totalCount = 0;
-  @Input() selectedRows: readonly InventoryBatchDto[] = [];
+  readonly page = input(1);
+  readonly pageSize = input(10);
+  readonly totalCount = input(0);
+  readonly selectedRows = input<readonly InventoryBatchDto[]>([]);
+  readonly hasMoreThanOnePage = computed(() => this.totalCount() > this.pageSize());
   @Input() loading = false;
   @Input() canCorrectReceiptCost = false;
   @Input() set selectedBatchIds(value: readonly string[] | null | undefined) {
@@ -103,7 +107,7 @@ export class BatchesTableComponent {
   @Output() batchAction = new EventEmitter<BatchTableAction>();
   @Output() selectionChange = new EventEmitter<readonly string[]>();
 
-  @Output() pageChange = new EventEmitter<number>();
+  readonly pageChange = output<number>();
 
   private _selectedBatchIds: readonly string[] = [];
   private selectedBatchIdSet = new Set<string>();
@@ -132,7 +136,7 @@ export class BatchesTableComponent {
   }
 
   selectedReceiptLots(): InventoryBatchDto[] {
-    return this.selectedRows.filter(row => !!row.receiptValueId);
+    return this.selectedRows().filter(row => !!row.receiptValueId);
   }
 
   selectedSupplierLots(): boolean {

@@ -216,14 +216,13 @@
       </table>
     }
   </div>
-
 </div>
 
-@if (totalCount > pageSize) {
+@if (hasMoreThanOnePage()) {
   <ib-pagination
-    [page]="page"
-    [pageSize]="pageSize"
-    [total]="totalCount"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="totalCount()"
     [prevLabel]="'shops.previousStep' | transloco"
     [nextLabel]="'shops.nextStep' | transloco"
     (pageChange)="pageChange.emit($event)"
