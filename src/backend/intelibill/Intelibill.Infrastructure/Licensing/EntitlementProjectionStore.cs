@@ -5,15 +5,21 @@ using Intelibill.Application.Features.Licensing;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Policies;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Infrastructure.Options;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
 using Intelibill.Shared.Web.Delivery;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Intelibill.Infrastructure.Licensing;
 
-public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, TimeProvider clock, ShopLicenceFence fence,
-    [Microsoft.Extensions.DependencyInjection.FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider? businessClock = null)
+public sealed partial class EntitlementProjectionStore(
+    ApplicationDbContext db,
+    TimeProvider clock,
+    ShopLicenceFence fence,
+    [Microsoft.Extensions.DependencyInjection.FromKeyedServices(ShopTrialsV1.DeliverySection)] TimeProvider? businessClock = null,
+    IOptionsMonitor<LicensingEnforcementOptions>? enforcementOptions = null)
 {
     private static Error Replayed => Error.Unauthorized("Entitlement.Replayed");
     private static Error Conflict => Error.Conflict("Entitlement.EventMismatch");
@@ -58,27 +64,22 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
         var appliedAt = EntitlementSnapshotsV1.Instant(clock);
         var nextAccount = plan.Reason is null && plan.NextAccountHead;
         var nextShop = plan.Reason is null && plan.NextShopHead;
+        var enforcementActivatedAt = ResolveEnforcementActivatedAt(plan, appliedAt);
         var receipt = JsonSerializer.SerializeToUtf8Bytes(
-            BuildAcknowledgement(snapshot, proof, plan, nextAccount, nextShop, appliedAt), EntitlementSnapshotsV1.Json);
+            BuildAcknowledgement(snapshot, proof, plan, nextAccount, nextShop, appliedAt, enforcementActivatedAt),
+            EntitlementSnapshotsV1.Json);
         if (!await ReserveInboxAsync(snapshot, proof.Digest, receipt, ct))
             return Conflict;
 
         db.Add(Evidence(snapshot, body, proof, received, appliedAt));
-        if (nextAccount) UpdateAccount(snapshot, plan.Account);
-        if (nextShop)
-        {
-            if (plan.Transferring)
-            {
-                db.Entry(plan.Shop!).Property(s => s.AccountId).CurrentValue = snapshot.AccountId;
-                db.Entry(plan.Shop!).Property(s => s.AffiliationRequestId).CurrentValue = snapshot.AffiliationRequestId;
-            }
-            UpdateShop(snapshot, plan.Shop);
-        }
+        if (nextAccount)
+            UpdateAccount(snapshot, plan.Account);
+        var activated = ApplyShopProjection(snapshot, plan, nextShop, appliedAt);
         await db.SaveChangesAsync(ct);
         await RecordActivationsAsync(snapshot, plan, appliedAt, ct);
         await new LeasedHttpOutbox(db).AppendAsync(snapshot.EventId, snapshot.AccountId, snapshot.ShopId,
             "Acknowledgement", receipt, SignedServiceAssertion.Digest(receipt), appliedAt, ct);
-        return new EntitlementProjectionReceipt(receipt, nextAccount || nextShop);
+        return new EntitlementProjectionReceipt(receipt, nextAccount || nextShop || activated);
     }
 
     // An already-seen event id is answered from the inbox; null means this is the first delivery.
@@ -194,7 +195,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
     }
 
     private static EntitlementAcknowledgementV1 BuildAcknowledgement(EntitlementSnapshotV1 snapshot, VerifiedServiceAssertion proof,
-        ApplyPlan plan, bool nextAccount, bool nextShop, DateTimeOffset appliedAt) =>
+        ApplyPlan plan, bool nextAccount, bool nextShop, DateTimeOffset appliedAt, DateTimeOffset? enforcementActivatedAt) =>
         new(1, snapshot.EventId, proof.Digest, snapshot.AccountId, snapshot.ShopId,
             snapshot.AffiliationRequestId, snapshot.Account?.Revision, snapshot.Shop?.Revision,
             nextAccount ? snapshot.Account!.Revision : plan.Bound ? plan.Account?.Revision : null,
@@ -202,7 +203,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
             plan.Reason is null ? "Applied" : "NeedsReview",
             plan.Reason ?? (nextAccount || nextShop ? "Applied" : "Superseded"),
             appliedAt, plan.ConfirmedReplacement, plan.ConfirmedException?.Id, plan.ConfirmedException?.Leg,
-            plan.ConfirmedException?.Generation);
+            plan.ConfirmedException?.Generation, enforcementActivatedAt);
 
     private async Task RecordActivationsAsync(EntitlementSnapshotV1 snapshot, ApplyPlan plan, DateTimeOffset appliedAt,
         CancellationToken ct)
@@ -341,7 +342,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
             source.Suspension?.EffectiveAt, source.Suspension?.CustomerExplanation, source.PreviousReleaseRevision);
     }
 
-    private void UpdateShop(EntitlementSnapshotV1 snapshot, ShopLicenseState? shop)
+    private ShopLicenseState UpdateShop(EntitlementSnapshotV1 snapshot, ShopLicenseState? shop)
     {
         var source = snapshot.Shop!;
         if (shop is null)
@@ -353,6 +354,7 @@ public sealed partial class EntitlementProjectionStore(ApplicationDbContext db, 
             source.AccessEndsAt, source.NextBoundary, source.ShopCapacity, source.MemberAllowance, snapshot.EventId,
             source.Suspension?.Mode, source.Suspension?.EffectiveAt, source.Suspension?.CustomerExplanation,
             source.ReleasedRevision, source.ReopenedRevision, source.ClosureRevision);
+        return shop;
     }
 
     private static LicenseGrantEvidence Evidence(EntitlementSnapshotV1 snapshot, byte[] body, VerifiedServiceAssertion proof,

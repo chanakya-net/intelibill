@@ -9,7 +9,8 @@ namespace Intelibill.Application.Common.Licensing;
 public sealed class LicenceActionPolicy : ILicenceActionPolicy
 {
     public LicenceDecision Decide(LicenceAction action, ShopLicenseState? shop, AccountLicenseRestriction? account,
-        LicenseProofIssuance? proofs, DateTimeOffset now, bool activationPending = false)
+        LicenseProofIssuance? proofs, DateTimeOffset now, bool activationPending = false,
+        bool enforcementEnabled = false)
     {
         var phase = GetPhase(shop, account, proofs, now);
         // An otherwise operating head stays in the pending row until this shop's own seat check activates its slot.
@@ -34,11 +35,12 @@ public sealed class LicenceActionPolicy : ILicenceActionPolicy
             _ => LicenceErrors.PendingActivation,
         };
         var denial = outcome == Blocked ? refusal : null;
+        var enforced = shop?.EnforcementActivatedAt is not null || enforcementEnabled;
         var decision = phase == Phase.Operating
-            ? new LicenceDecision(outcome, shop!.EnforcementActivatedAt is not null, denial,
-                LicenseProjectionPolicy.VerifiedAt(shop, account!),
-                LicenseProjectionPolicy.ValidUntil(shop, account!, EntitlementSnapshotsV1.Freshness))
-            : new LicenceDecision(outcome, shop?.EnforcementActivatedAt is not null, denial);
+            ? new LicenceDecision(outcome, enforced, denial,
+                LicenseProjectionPolicy.VerifiedAt(shop!, account!),
+                LicenseProjectionPolicy.ValidUntil(shop!, account!, EntitlementSnapshotsV1.Freshness))
+            : new LicenceDecision(outcome, enforced, denial);
         return decision with
         {
             OperatingRefusal = refusal,

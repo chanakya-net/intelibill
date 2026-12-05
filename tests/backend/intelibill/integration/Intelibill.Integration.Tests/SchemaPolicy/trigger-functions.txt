@@ -9,5 +9,6 @@ public.protect_return_settlement_evidence
 public.protect_source_settlement_evidence
 public.retain_entitlement_evidence
 public.retain_shop_affiliation_evidence
+public.retain_shop_enforcement_activation
 public.till_guard_closed_session
 public.till_reject_fact_mutation

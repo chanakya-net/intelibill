@@ -5,14 +5,20 @@ using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Policies;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using LicenceErrors = Intelibill.Application.Common.Errors.Errors.Licence;
 
 namespace Intelibill.Infrastructure.Licensing;
 
-public sealed class ShopLicenceFence(ApplicationDbContext db, ILicenceActionPolicy policy, TimeProvider clock)
+public sealed class ShopLicenceFence(
+    ApplicationDbContext db,
+    ILicenceActionPolicy policy,
+    TimeProvider clock,
+    IOptionsMonitor<LicensingEnforcementOptions>? enforcementOptions = null)
     : IShopLicenceFence
 {
     private const string Savepoint = "shop_licence_fence";
@@ -76,18 +82,29 @@ public sealed class ShopLicenceFence(ApplicationDbContext db, ILicenceActionPoli
         // A sibling can advance the shared account head; the shop's own slot activation still gates its trading.
         var pending = await CoverageActivationEvidence.IsPendingAsync(db, shop, ct);
         var now = clock.GetUtcNow();
+        var enforcementEnabled = enforcementOptions?.CurrentValue.EnforcementEnabled == true;
         return new ShopLicenceLease(shopId, accountId, account?.Revision, shop?.Revision,
-            policy.Decide(action, shop, account, proofs, now, pending))
+            policy.Decide(action, shop, account, proofs, now, pending, enforcementEnabled))
         {
-            Reevaluate = () => policy.Decide(action, shop, account, proofs, clock.GetUtcNow(), pending),
+            Reevaluate = () => policy.Decide(
+                action,
+                shop,
+                account,
+                proofs,
+                clock.GetUtcNow(),
+                pending,
+                enforcementOptions?.CurrentValue.EnforcementEnabled == true),
             EffectiveSuspension = LicenseProjectionPolicy.EffectiveSuspension(shop, account, now),
             ReleasedAccountRestriction = account?.ReleasedRevision ?? account?.PreviousReleaseRevision,
             ReleasedShopRestriction = Math.Max(shop?.ReleasedRevision ?? 0, shop?.ReopenedRevision ?? 0),
             UndatedTradingRestriction = shop?.State == "Closed" ||
                 (shop?.State == "Suspended" && shop.SuspensionEffectiveAt is null) ||
                 (account?.Restriction == "Trading" && account.SuspensionEffectiveAt is null),
-            MemberAllowance = shop is { TermId: { } term, EnforcementActivatedAt: not null } && action == LicenceAction.OperationalCapacity
-                ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance : shop?.MemberAllowance,
+            MemberAllowance = shop is { TermId: { } term }
+                && (shop.EnforcementActivatedAt is not null || enforcementEnabled)
+                && action == LicenceAction.OperationalCapacity
+                ? await AppliedAllowanceAsync(shop, term, now, ct) ?? shop.MemberAllowance
+                : shop?.MemberAllowance,
             AffiliationRequestId = shop?.AffiliationRequestId,
             AccountEvidenceId = account?.EvidenceId,
             ShopEvidenceId = shop?.EvidenceId,

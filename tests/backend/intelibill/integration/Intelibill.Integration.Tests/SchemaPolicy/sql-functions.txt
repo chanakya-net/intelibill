@@ -12,6 +12,7 @@ public.finish_entitlement_delivery
 public.merchant_licence_proof_issuance
 public.original_licence_proof_issuance
 public.pending_shop_affiliation_decisions
+public.pending_shop_enforcement_activations
 public.pending_shop_trial_consents
 public.reduction_fence_shops
 public.reduction_observe_shops

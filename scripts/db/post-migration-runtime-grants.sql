@@ -45,7 +45,12 @@ GRANT SELECT ON public."__EFMigrationsHistory" TO :"runtime";
   ] AS routines \gset
 \else
   \set private_sequence ''
-  SELECT ARRAY[:'claim', :'finish', 'public.due_merchant_entitlement_reconciliation(timestamptz)'] AS routines \gset
+  SELECT ARRAY[
+    :'claim',
+    :'finish',
+    'public.due_merchant_entitlement_reconciliation(timestamptz)',
+    'public.pending_shop_enforcement_activations()'
+  ] AS routines \gset
 \endif
 
 -- regprocedure resolves the exact overload and raises if it is missing.

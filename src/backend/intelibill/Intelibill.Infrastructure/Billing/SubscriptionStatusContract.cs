@@ -6,7 +6,8 @@ namespace Intelibill.Infrastructure.Billing;
 internal static class SubscriptionStatusContract
 {
     internal static bool IsValidShop(ShopSubscriptionStatusV1 status, Guid shop) =>
-        status is { SchemaVersion: SubscriptionStatusV1.SchemaVersion, ObserveOnly: true, EnforcedSuspensionMode: null }
+        status is { SchemaVersion: SubscriptionStatusV1.SchemaVersion, EnforcedSuspensionMode: null }
+        && status.ObserveOnly == (status.Synchronization?.EnforcementActivatedAt is null)
         && status is { ReopeningEnforced: null, ReopeningReceived: null, ReopenedVersion: null }
         && (status.ReopenedAt is { } reopened
             ? EntitlementSnapshotsV1.IsInstant(reopened) && status.ReopeningRequiredRevision > 1
@@ -22,11 +23,13 @@ internal static class SubscriptionStatusContract
 
     internal static bool IsValidAccount(AccountSubscriptionStatusV1 status, Guid account, Guid? after)
     {
-        if (status is not { SchemaVersion: SubscriptionStatusV1.SchemaVersion, ObserveOnly: true }
-            || status.AccountId != account || status.Items is not { Length: <= SubscriptionStatusV1.PageSize } items
+        if (status is not { SchemaVersion: SubscriptionStatusV1.SchemaVersion }
+            || status.AccountId != account
+            || status.Items is not { Length: <= SubscriptionStatusV1.PageSize } items
             || status.PaymentVerification != SubscriptionStatusV1.NotAvailable)
             return false;
         var previous = after;
+        var anyEnforced = false;
         foreach (var item in items)
         {
             if (item?.Status is not { } term || !IsValidTerm(term) || item.CoveredShops is not { } shops
@@ -34,9 +37,12 @@ internal static class SubscriptionStatusContract
                 || shops.Any(shop => shop is null || !IsValidSynchronization(shop.Synchronization))
                 || (previous is { } prior && term.TermId.CompareTo(prior) <= 0))
                 return false;
+            if (shops.Any(shop => shop.Synchronization?.EnforcementActivatedAt is not null))
+                anyEnforced = true;
             previous = term.TermId;
         }
-        return status.EntitlementSynchronization == SubscriptionStatusV1.Summarize(items.SelectMany(item => item.CoveredShops))
+        return status.ObserveOnly == !anyEnforced
+            && status.EntitlementSynchronization == SubscriptionStatusV1.Summarize(items.SelectMany(item => item.CoveredShops))
             && (status.NextCursor is null || (items.Length == SubscriptionStatusV1.PageSize && status.NextCursor == previous));
     }
 
@@ -64,8 +70,14 @@ internal static class SubscriptionStatusContract
 
     private static bool HasCoherentConfirmation(EntitlementSynchronizationV1 sync) =>
         sync.LastSynchronizedAt is { } at
-            ? sync.AppliedAccountRevision > 0 && sync.AppliedShopRevision > 0 && EntitlementSnapshotsV1.IsInstant(at)
-            : sync.AppliedAccountRevision is null && sync.AppliedShopRevision is null;
+            ? sync.AppliedAccountRevision > 0
+                && sync.AppliedShopRevision > 0
+                && EntitlementSnapshotsV1.IsInstant(at)
+                && (sync.EnforcementActivatedAt is not { } activated
+                    || (EntitlementSnapshotsV1.IsInstant(activated) && activated <= at))
+            : sync.AppliedAccountRevision is null
+                && sync.AppliedShopRevision is null
+                && sync.EnforcementActivatedAt is null;
 
     private static bool IsValidTerm(SubscriptionTermStatusV1 term) =>
         term.TermId != Guid.Empty && SubscriptionStatusV1.States.Contains(term.State)

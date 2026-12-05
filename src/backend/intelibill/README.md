@@ -52,6 +52,7 @@ checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-e
 | `HsnService` | `BaseUrl` and `ApiKey` of the [HSN finder](../hsn-finder-ai/README.md). |
 | `ProductLookup` | Barcode master API base URL and key. |
 | `EntitlementDelivery`, `MerchantBillingDelegation`, `ShopAffiliationDelivery`, `ShopTrialDelivery` | Licensing peer origin and the signing and verification keys for each signed channel. `EntitlementDelivery:ReconciliationSeconds` sets how often a shop asks for a fresh snapshot. |
+| `Licensing` | `EnforcementEnabled` (default `false`, omitted from `appsettings*.json`): enables licence enforcement for all shops and one-way `enforcement_activated_at` persistence on projections and sweep. Turning it off pauses new activations without releasing already-enforced shops. |
 | `BillingChangeHints` | `Enabled` (default true) and `IdleRecheckSeconds` (default 300) for live billing screens. |
 | `InvitationOnboarding` | `Enabled` (default true): invite an email that has no account yet. |
 | `Observability` | Logging level, PII masking, tracing and exporter settings. |

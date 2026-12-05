@@ -8,6 +8,7 @@ using Intelibill.Application.Features.Billing;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Infrastructure.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -22,7 +23,8 @@ internal sealed partial class MerchantBillingClient(
     ILogger<MerchantBillingClient> logger, ApplicationDbContext db, IPhoneAuthPolicy phones, ShopAffiliationConsentStore consents, TrialActivationConsentStore trials,
     TimeProvider clock, MerchantClosureConsentStore closures, CoverageSlotConsentStore slotConsents,
     ReplacementConsentStore replacementConsents, CoverageExceptionConsentStore exceptionConsents,
-    CoverageTransferShopConsentStore transferConsents)
+    CoverageTransferShopConsentStore transferConsents,
+    IOptionsMonitor<LicensingEnforcementOptions> enforcementOptions)
     : IMerchantBillingChanges, IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
         IMerchantSubscriptionStatus, IMerchantShopTrials, IMerchantSubscriptionCancellations, IMerchantCheckoutOrders, IMerchantShopClosures
 {

@@ -11,9 +11,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Intelibill.Infrastructure.Licensing;
 
 [LicenceAction(LicenceAction.InternalService)]
-internal sealed class MerchantEntitlementDelivery(ApplicationDbContext db, EntitlementProjectionStore projection,
-    MerchantEntitlementTransport transport, LeasedHttpOutbox outbox, IHttpClientFactory clients, TimeProvider clock,
-    EntitlementAcknowledgementMetrics acknowledgements)
+internal sealed class MerchantEntitlementDelivery(
+    ApplicationDbContext db,
+    EntitlementProjectionStore projection,
+    MerchantEntitlementTransport transport,
+    LeasedHttpOutbox outbox,
+    IHttpClientFactory clients,
+    TimeProvider clock,
+    EntitlementAcknowledgementMetrics acknowledgements,
+    ShopEnforcementActivationSweep activationSweep)
     : ILeasedHttpDestination
 {
     public bool Enabled => transport.Origin is not null;
@@ -54,6 +60,7 @@ internal sealed class MerchantEntitlementDelivery(ApplicationDbContext db, Entit
 
     public async Task QueueDueAsync(CancellationToken ct)
     {
+        await activationSweep.ActivatePendingAsync(ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
         var due = await db.Database.SqlQuery<Binding>(
             $"SELECT * FROM public.due_merchant_entitlement_reconciliation({now})").ToListAsync(ct);

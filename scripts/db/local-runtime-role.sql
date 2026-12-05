@@ -64,6 +64,9 @@ DO $$ BEGIN
   IF to_regprocedure('public.due_merchant_entitlement_reconciliation(timestamptz)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.due_merchant_entitlement_reconciliation(timestamptz) TO intelibill_app;
   END IF;
+  IF to_regprocedure('public.pending_shop_enforcement_activations()') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.pending_shop_enforcement_activations() TO intelibill_app;
+  END IF;
 END $$;
 
 
