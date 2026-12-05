@@ -125,7 +125,7 @@ public sealed partial class AuditHistoryTests(LicensingPostgreSqlFixture databas
     internal static async Task<SessionRefreshCookieBrowser> SignInAsync(LicensingApiFactory api, OwnerBootstrapTests.TestClock clock,
         string email, string password, string seed)
     {
-        var browser = new SessionRefreshCookieBrowser(RawClient(api));
+        var browser = new SessionRefreshCookieBrowser(RawClient(api), clock, seed);
         const string signIn = "/api/admin/auth/sign-in";
         using var context = await browser.SendAsync(HttpMethod.Get, signIn + "/context");
         Assert.Equal(HttpStatusCode.OK, context.StatusCode);

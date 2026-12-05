@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
-import { adminPost, createOwner, origin as admin, signIn } from './admin-recovery-fixture';
+import { adminPost, createOwner, origin as admin, otp, signIn, type Enrolled } from './admin-recovery-fixture';
 
 export const merchant = process.env['ENTITLEMENT_DELIVERY_MERCHANT_WEB']!;
 export const evidence = process.env['ENTITLEMENT_DELIVERY_EVIDENCE']!;
@@ -67,15 +67,14 @@ export async function prepareProvider(page: Page) {
   await page.getByLabel('I confirm these access changes.').check();
   await page.getByRole('button', { name: 'Save administrator access' }).click();
   await expect.poll(async () => (await page.request.get(admin + '/api/admin/auth/session')).status()).toBe(401);
-  const active = await signIn(page, owner);
-  await publishTrialPolicy(page);
+  const active = await publishTrialPolicy(page, await signIn(page, owner));
   await page.context().storageState({ path: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']! });
   writeFileSync(join(evidence, 'observations-prepare.json'), JSON.stringify({ signedInWithMfa: true, publishedLocalTrialPolicy: true }));
   return active;
 }
 
 
-async function publishTrialPolicy(page: Page) {
+async function publishTrialPolicy(page: Page, account: Enrolled): Promise<Enrolled> {
   const context = await page.request.get(admin + '/api/admin/auth/sign-in/context');
   expect(context.status()).toBe(200);
   const { requestToken } = await context.json();
@@ -91,6 +90,11 @@ async function publishTrialPolicy(page: Page) {
   });
   expect(prepared.status()).toBe(200);
   const { operationKey, expectedVersion, snapshotHash } = await prepared.json();
-  const published = await adminPost(page, path + '/publish', { operationKey, expectedVersion, snapshotHash, confirmed: true });
+  const step = Math.max(account.step + 1, Math.floor(Date.now() / 30_000));
+  await expect.poll(() => Math.floor(Date.now() / 30_000) + 1, { timeout: 35_000 }).toBeGreaterThanOrEqual(step);
+  const published = await adminPost(page, path + '/publish', {
+    operationKey, expectedVersion, snapshotHash, confirmed: true, otp: otp(account.seed, step),
+  });
   expect(published.status()).toBe(200);
+  return { ...account, step };
 }

@@ -36,10 +36,10 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
     private Task<ErrorOr<AdminMfaProof>> WithEnrolledAsync(Guid adminId,
         Func<AdminTotp, DateTimeOffset, Task<ErrorOr<AdminMfaProof>>> operation,
         CancellationToken cancellationToken) =>
-        store.WithAdminAsync<AdminMfaProof>(adminId, async admin =>
+        store.WithAdminShareAsync<AdminMfaProof>(adminId, async admin =>
         {
             if (admin.MfaEnrolledAt is null || admin.DeactivatedAt is not null) return AdminMfaEnrollmentService.Refused;
-            var totp = await store.ReadTotpAsync(adminId, cancellationToken);
+            var totp = await store.LockTotpAsync(adminId, cancellationToken);
             if (totp?.LastAcceptedStep is null) return AdminMfaEnrollmentService.Refused;
             var now = clock.GetUtcNow();
             if (CheckBudget(totp, now) is { } error) return error;

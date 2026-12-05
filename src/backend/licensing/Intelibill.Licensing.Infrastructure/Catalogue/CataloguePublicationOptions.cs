@@ -11,13 +11,10 @@ internal sealed class CataloguePublicationOptions
     public string? Revision { get; init; }
     public string? AccountingTreatmentReference { get; init; }
     public string? PriceBasis { get; init; }
-    public string? TrialTermsVersion { get; init; }
-    public string? CustomerTermsVersion { get; init; }
-    public string? RefundPolicyVersion { get; init; }
-    public Dictionary<string, string> ApprovedSnapshots { get; init; } = [];
 }
 
-internal sealed class CataloguePublicationApproval(IOptionsSnapshot<CataloguePublicationOptions> options,
+internal sealed class CataloguePublicationApproval(
+    IOptionsSnapshot<CataloguePublicationOptions> options,
     IHostEnvironment environment) : ICataloguePublicationApproval
 {
     private readonly CataloguePublicationOptions settings = options.Value;
@@ -41,15 +38,26 @@ internal sealed class CataloguePublicationApproval(IOptionsSnapshot<CataloguePub
         _ => false,
     };
 
-    public bool Approves(string snapshotHash, Guid versionId, string trialTerms, string? customerTerms = null,
+    public bool Approves(
+        string snapshotHash,
+        Guid versionId,
+        string trialTerms,
+        string? customerTerms = null,
         string? refundPolicy = null)
     {
-        if (settings.TrialTermsVersion != trialTerms) return false;
-        if (customerTerms is not null && (settings.CustomerTermsVersion != customerTerms
-            || settings.RefundPolicyVersion != refundPolicy || settings.PriceBasis != "TaxInclusiveFinal"))
+        if (string.IsNullOrWhiteSpace(snapshotHash) || versionId == Guid.Empty || string.IsNullOrWhiteSpace(trialTerms))
+        {
             return false;
-        return settings.Mode != "Live" || (settings.ApprovedSnapshots.TryGetValue(versionId.ToString("D"), out var approved)
-            && approved == snapshotHash);
+        }
+
+        if (customerTerms is null)
+        {
+            return refundPolicy is null;
+        }
+
+        return !string.IsNullOrWhiteSpace(customerTerms)
+            && !string.IsNullOrWhiteSpace(refundPolicy)
+            && settings.PriceBasis == "TaxInclusiveFinal";
     }
 
     private static string? ValidReference(string? value, int limit) =>

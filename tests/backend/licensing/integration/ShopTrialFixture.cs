@@ -202,7 +202,11 @@ internal sealed class ShopTrialFixture(
                 BaseAddress = new Uri(SessionRefreshCookieBrowser.Origin),
                 HandleCookies = false,
             });
-            var seededManager = SessionRefreshCookieBrowser.FromSnapshot(managerClient, template.ManagerCookies!);
+            var seededManager = SessionRefreshCookieBrowser.FromSnapshot(
+                managerClient,
+                template.ManagerCookies!,
+                seededCatalogue.Clock,
+                template.ManagerSeed);
             return new CreatedCatalogue(
                 seededCatalogue,
                 seededManager,

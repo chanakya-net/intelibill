@@ -5,7 +5,12 @@ using Intelibill.Licensing.Domain.Entities;
 namespace Intelibill.Licensing.Application.Catalogue;
 
 public sealed record PrepareCataloguePublication(Guid OperationKey, int ExpectedVersion, Guid? TrialPolicyVersionId, string? Reason);
-public sealed record ConfirmCataloguePublication(Guid OperationKey, int ExpectedVersion, string? SnapshotHash, bool Confirmed);
+public sealed record ConfirmCataloguePublication(
+    Guid OperationKey,
+    int ExpectedVersion,
+    string? SnapshotHash,
+    bool Confirmed,
+    string? Otp = null);
 public sealed record CataloguePublicationView(Guid OperationKey, Guid? PlanId, Guid VersionId, int ExpectedVersion,
     string SnapshotHash, JsonElement Snapshot, string Reason, DateTimeOffset? PublishedAt);
 

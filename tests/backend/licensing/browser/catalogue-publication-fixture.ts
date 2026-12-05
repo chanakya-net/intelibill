@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { origin, signIn, type Enrolled } from './admin-recovery-fixture';
+import { origin, otp, signIn, type Enrolled } from './admin-recovery-fixture';
 
 const merchant = process.env['CATALOGUE_PUBLICATION_MERCHANT_WEB']!;
 export const name = 'Fixture Growth';
@@ -18,9 +18,10 @@ export async function enableCatalogue(page: Page, owner: Enrolled) {
   await page.getByLabel('I confirm these access changes.').check();
   await page.getByRole('button', { name: 'Save administrator access' }).click();
   await expect.poll(async () => (await page.request.get(origin + '/api/admin/auth/session')).status()).toBe(401);
-  await signIn(page, owner);
+  const active = await signIn(page, owner);
   await page.getByRole('link', { name: 'Plan catalogue drafts' }).click();
   await expect(page.getByRole('heading', { name: 'Published versions' })).toBeVisible();
+  return active;
 }
 
 export async function signInMerchant(page: Page) {
@@ -60,10 +61,19 @@ export async function prepare(page: Page, action: 'trial policy' | 'plan') {
   return snapshot;
 }
 
-export async function confirm(page: Page) {
+export async function nextPublicationOtp(account: Enrolled): Promise<{ code: string; account: Enrolled }> {
+  const step = Math.max(account.step + 1, Math.floor(Date.now() / 30_000));
+  await expect.poll(() => Math.floor(Date.now() / 30_000) + 1, { timeout: 35_000 }).toBeGreaterThanOrEqual(step);
+  return { code: otp(account.seed, step), account: { ...account, step } };
+}
+
+export async function confirm(page: Page, account: Enrolled): Promise<Enrolled> {
+  const next = await nextPublicationOtp(account);
+  await page.locator('#publication-otp').fill(next.code);
   await page.getByLabel('I approve publication of these exact terms.').check();
   await page.getByRole('button', { name: 'Confirm publication' }).click();
   await expect(page.getByText('Version published', { exact: true })).toBeVisible();
+  return next.account;
 }
 
 export async function draftTrial(page: Page) {

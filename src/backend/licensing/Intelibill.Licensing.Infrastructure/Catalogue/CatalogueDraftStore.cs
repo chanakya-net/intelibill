@@ -4,7 +4,6 @@ using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Domain.Entities;
-using Intelibill.Licensing.Infrastructure.AdminIdentities;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -41,14 +40,19 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
         }
     }
 
-    public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockAuthorityAsync(AdminSessionCaller caller,
+    public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockAuthorityAsync(
+        AdminSessionCaller caller,
         CancellationToken token)
     {
         var actors = await context.Set<AdminIdentity>().FromSql($"""
             SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
             """).AsNoTracking().ToListAsync(token);
-        var session = await AdminAuthorityLocks.LockSessionAsync(context, caller, token);
-        return (actors.SingleOrDefault(), session);
+        // No-tracking ensures consecutive transactions in one request observe fresh session revocations under lock.
+        var sessions = await context.Set<AdminSession>().FromSql($"""
+            SELECT *, xmin FROM public.admin_sessions WHERE id = {caller.SessionId} AND admin_id = {caller.AdminId}
+            FOR UPDATE
+            """).AsNoTracking().ToListAsync(token);
+        return (actors.SingleOrDefault(), sessions.SingleOrDefault());
     }
 
     public Task EnterCatalogueAsync(Guid adminId, CancellationToken token) => context.Database.ExecuteSqlAsync(

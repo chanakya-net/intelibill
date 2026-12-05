@@ -123,7 +123,10 @@ Merchant-side enforcement is described in the [merchant backend doc](../../intel
 - Refresh credentials rotate on every use; presenting a used one revokes the whole session. Refresh never
   extends the absolute session limit or the MFA time.
 - Session and capability claims are re-validated against PostgreSQL on every request and again inside write
-  transactions. Sensitive writes require recent MFA.
+  transactions. Sensitive writes require recent MFA; catalogue publication confirmation requires a live 6-digit
+  TOTP code from the Licensing Manager's enrolled authenticator (`IAdminMfaVerifier.ConsumeTotpAsync`), verified in
+  its own transaction before the publication commit transaction (replacing static snapshot hash pinning and
+  server-pinned policy version strings while preserving `LocalFixture` vs `Live` environment/mode separation).
 - Every `/api/admin` endpoint declares authorization or `AllowAnonymous`; otherwise the boundary answers 403.
   The default policy is `ProviderBusinessAccess`, so a bare `[Authorize]` is never weaker than the business
   routes. Admin and delegated responses are `no-store`.
