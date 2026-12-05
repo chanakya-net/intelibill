@@ -677,22 +677,24 @@
                           {{ sale.currentOutstandingAmount ?? 0 | localeMoney }}
                         </td>
                         <td data-testid="invoice-due-status" class="ib-num">
-                          @if (sale.dueDate) {
-                            <span>{{ sale.dueDate | localeBusinessDate }}</span>
-                          }
-                          <span
-                            class="ib-tag statement-type"
-                            [class.ib-tag--danger]="sale.isOverdue"
-                            [class.ib-tag--warn]="!sale.isOverdue"
-                            [class.overdue]="sale.isOverdue"
-                          >
-                            {{
-                              (sale.isOverdue
-                                ? 'customers.account.overdue'
-                                : 'customers.account.outstanding'
-                              ) | transloco
-                            }}
-                          </span>
+                          <div class="statement-due-status">
+                            @if (sale.dueDate) {
+                              <span>{{ sale.dueDate | localeBusinessDate }}</span>
+                            }
+                            <span
+                              class="ib-tag statement-type"
+                              [class.ib-tag--danger]="sale.isOverdue"
+                              [class.ib-tag--warn]="!sale.isOverdue"
+                              [class.overdue]="sale.isOverdue"
+                            >
+                              {{
+                                (sale.isOverdue
+                                  ? 'customers.account.overdue'
+                                  : 'customers.account.outstanding'
+                                ) | transloco
+                              }}
+                            </span>
+                          </div>
                         </td>
                       </tr>
                     }

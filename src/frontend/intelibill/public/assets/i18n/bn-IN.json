@@ -27,6 +27,11 @@
     "supportReference": "সহায়তার সূত্র: {{reference}}"
   },
   "common": {
+    "pagination": {
+      "rowsPerPage": "প্রতি পৃষ্ঠায় সারি",
+      "previous": "পূর্ববর্তী",
+      "next": "পরবর্তী"
+    },
     "language": "ভাষা",
     "firstName": "নামের প্রথম অংশ",
     "lastName": "নামের শেষ অংশ",
@@ -3317,7 +3322,6 @@
     "rejected": "অনুরোধ প্রত্যাখ্যাত। ক্ষেত্রগুলি রাখা হয়েছে। হালনাগাদ মজুত দেখে আবার পাঠান।",
     "sourceIneligible": "নথিভুক্ত রসিদ বা পণ্য পাঠানোর তারিখ এই কাজের জন্য বৈধ নয়, অথবা উৎসের রেকর্ড অসম্পূর্ণ। আপনার দেওয়া তথ্য রাখা হয়েছে।",
     "checkRetry": "সেভ করা অনুরোধ পরীক্ষা / আবার পাঠান",
-    "loadMore": "আরও লোড করুন",
     "backToReturns": "রিটার্ন",
     "totalAcceptedCredit": "মোট গৃহীত ক্রেডিট",
     "settlementStatus": "নিষ্পত্তির অবস্থা",
@@ -3335,8 +3339,7 @@
     "acceptedLabel": "গৃহীত",
     "viewReturn": "দেখুন",
     "reviewCredit": "ক্রেডিট পর্যালোচনা",
-    "moreItems": "+{{count}} আরও",
-    "showingReturns": "{{total}} টি লোড করা রিটার্নের মধ্যে {{visible}} টি দেখানো হচ্ছে"
+    "moreItems": "+{{count}} আরও"
   },
   "tills": {
     "settings": {

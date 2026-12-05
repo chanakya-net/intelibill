@@ -7,12 +7,15 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class SupplierReturnRepository(ApplicationDbContext context)
     : RepositoryBase<SupplierReturn>(context), ISupplierReturnRepository
 {
-    private IQueryable<SupplierReturn> Details(Guid shopId) => Context.SupplierReturns
-        .AsNoTracking()
-        .Where(x=>x.ShopId==shopId)
-        .Include(x=>x.Lines)
-        .Include(x=>x.Credit)
-        .ThenInclude(x=>x!.Lines);
+    private IQueryable<SupplierReturn> ShopReturns(Guid shopId) =>
+        Context.SupplierReturns.AsNoTracking().Where(row => row.ShopId == shopId);
+
+    private IQueryable<SupplierReturn> Details(Guid shopId) => IncludeDetails(ShopReturns(shopId));
+
+    private static IQueryable<SupplierReturn> IncludeDetails(IQueryable<SupplierReturn> rows) => rows
+        .Include(row => row.Lines)
+        .Include(row => row.Credit)
+        .ThenInclude(credit => credit!.Lines);
     public Task<SupplierReturn?> GetDetailAsync(Guid shopId, Guid id, CancellationToken cancellationToken) => Details(shopId)
         .AsNoTracking()
         .FirstOrDefaultAsync(x=>x.Id==id,cancellationToken);
@@ -24,20 +27,40 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         .ToListAsync(cancellationToken);
     public async Task<IReadOnlyList<SupplierReturn>> ListAsync(
         Guid shopId,
-        Guid? supplierId,
-        Guid? receiptId,
-        string? status,
+        SupplierReturnHistoryFilter filter,
         int page,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => await IncludeDetails(MatchingReturns(shopId, filter))
+        .OrderByDescending(row => row.ShippedAt)
+        .ThenByDescending(row => row.Id)
+        .Skip(checked((page - 1) * pageSize))
+        .Take(pageSize)
+        .ToListAsync(cancellationToken);
+
+    public Task<int> CountAsync(Guid shopId, SupplierReturnHistoryFilter filter, CancellationToken cancellationToken) =>
+        MatchingReturns(shopId, filter).CountAsync(cancellationToken);
+
+    private IQueryable<SupplierReturn> MatchingReturns(Guid shopId, SupplierReturnHistoryFilter filter)
     {
-        var q=Details(shopId).AsNoTracking();
-        if(supplierId.HasValue) q=q.Where(x=>x.SupplierId==supplierId);
-        if(receiptId.HasValue) q=q.Where(x=>x.Lines.Any(l=>l.ReceiptValueId==receiptId));
-        if(Enum.TryParse<Intelibill.Domain.Enums.SupplierReturnStatus>(status,out var parsed))
-            q=q.Where(x=>x.Status==parsed);
-        return await q.OrderByDescending(x=>x.ShippedAt).Skip((page-1)*pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var rows = ShopReturns(shopId);
+        if (filter.SupplierId is { } supplierId)
+            rows = rows.Where(row => row.SupplierId == supplierId);
+        if (filter.ReceiptId is { } receiptId)
+            rows = rows.Where(row => row.Lines.Any(line => line.ReceiptValueId == receiptId));
+        if (filter.Status is { } status)
+            rows = rows.Where(row => row.Status == status);
+        if (filter.Search is not { Length: > 0 } search)
+            return rows;
+
+        var pattern = PartyDirectorySearch.Pattern(search);
+        return rows.Where(row =>
+            EF.Functions.ILike(row.ReturnNumber, pattern, "\\")
+            || EF.Functions.ILike(row.SupplierName, pattern, "\\")
+            || EF.Functions.ILike(row.Reason, pattern, "\\")
+            || (row.Credit != null && EF.Functions.ILike(row.Credit.SupplierReference ?? "", pattern, "\\"))
+            || row.Lines.Any(line => EF.Functions.ILike(line.ItemName, pattern, "\\")));
     }
+
     public async Task AddCreditAsync(
         SupplierReturnCredit credit,
         CancellationToken cancellationToken) => await Context.SupplierReturnCredits.AddAsync(credit,cancellationToken);

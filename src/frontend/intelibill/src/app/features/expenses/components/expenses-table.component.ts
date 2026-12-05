@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, output } from '@angular/core';
 import {
   IbButtonDirective,
   IbEmptyStateComponent,
@@ -38,11 +38,10 @@ export class ExpensesTableComponent {
   @Input() pageSize = 20;
   @Input() canManageExpenses = false;
   @Input() currentPage = 1;
-  @Input() totalPages = 1;
-  @Input() showPagination = false;
 
   @Output() correctExpense = new EventEmitter<string>();
   @Output() pageChange = new EventEmitter<number>();
+  readonly pageSizeChange = output<number>();
 
   readonly emptyIcon = LucideReceipt.icon;
 

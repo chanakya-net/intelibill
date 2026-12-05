@@ -63,17 +63,6 @@
       padding: 0.45rem 0.75rem;
     }
 
-    .ib-table-page :is(.po-pagination-bar, .suppliers-pagination-bar, .customers-pagination-bar) {
-      padding: 0.45rem 0.75rem;
-      border-top: 1px solid var(--ib-border);
-      background: var(--ib-surface);
-    }
-
-    .ib-table-page :is(.po-pagination-bar, .suppliers-pagination-bar, .customers-pagination-bar) .ib-pagination {
-      padding: 0;
-      border-top: 0;
-    }
-
     .ib-table-fill,
     .ib-table-viewport--fill {
       flex: 1 1 auto;
@@ -243,6 +232,62 @@
     background: var(--ib-surface);
     font-size: 0.825rem;
     color: var(--ib-muted);
+  }
+
+  .ib-pagination-container {
+    display: block;
+    container: ib-pagination / inline-size;
+  }
+
+  .ib-pagination--sized {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .ib-pagination--sized .ib-pagination__summary:empty {
+    display: none;
+  }
+
+  .ib-pagination__size {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .ib-pagination__size .ib-select {
+    inline-size: 5.25rem;
+    flex: none;
+    font-weight: 400;
+  }
+
+  @container ib-pagination (min-width: 44rem) {
+    .ib-pagination--sized {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .ib-pagination--sized .ib-pagination__summary {
+      grid-column: 1;
+      justify-self: start;
+    }
+
+    .ib-pagination__size {
+      grid-column: 2;
+    }
+
+    .ib-pagination--sized .ib-pagination__controls {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    .ib-pagination--sized > * {
+      grid-row: 1;
+    }
   }
 
   .ib-pagination__controls {

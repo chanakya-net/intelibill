@@ -164,6 +164,34 @@ public sealed class SupplierReturnWorkflowTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task ReturnHistory_PagesAndSearchesMatchingRowsAcrossTheShop()
+    {
+        var source = await SetupAsync();
+        using var client = source.Client;
+        for (var index = 0; index < 3; index++)
+        {
+            var detail = await JsonAsync(await client.GetAsync($"/api/purchase-receipts/{source.Receipt}"));
+            var shipment = Shipment(detail, source.Supplier, source.Receipt, Guid.NewGuid().ToString(), 1m, 0m);
+            await JsonAsync(await client.PostAsJsonAsync("/api/supplier-returns", shipment));
+        }
+
+        var query = $"supplierId={source.Supplier}&status=PendingSupplierCredit&pageSize=2&search=RETURN%20ITEM";
+        var first = await JsonAsync(await client.GetAsync($"/api/supplier-returns/page?{query}"));
+        var second = await JsonAsync(await client.GetAsync($"/api/supplier-returns/page?{query}&page=2"));
+        Assert.Equal(3, first.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, first.GetProperty("items").GetArrayLength());
+        Assert.Equal(2, second.GetProperty("pageNumber").GetInt32());
+        var older = Assert.Single(second.GetProperty("items").EnumerateArray());
+        Assert.DoesNotContain(first.GetProperty("items").EnumerateArray(), row =>
+            row.GetProperty("returnId").GetGuid() == older.GetProperty("returnId").GetGuid());
+
+        var literal = await JsonAsync(await client.GetAsync("/api/supplier-returns/page?search=%25"));
+        Assert.Equal(0, literal.GetProperty("totalCount").GetInt32());
+        var legacy = await JsonAsync(await client.GetAsync("/api/supplier-returns?page=2&pageSize=2"));
+        Assert.Single(legacy.EnumerateArray());
+    }
+
+    [Fact]
     public async Task PendingThenAccepted_OneCreditOnAcceptanceDate()
     {
         var x=await SetupAsync(); using var client=x.Client;

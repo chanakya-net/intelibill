@@ -1,12 +1,25 @@
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 
 namespace Intelibill.Domain.Interfaces.Repositories;
+
+public sealed record SupplierReturnHistoryFilter(
+    Guid? SupplierId,
+    Guid? ReceiptId,
+    SupplierReturnStatus? Status,
+    string? Search);
 
 public interface ISupplierReturnRepository : IRepository<SupplierReturn>
 {
     Task<SupplierReturn?> GetDetailAsync(Guid shopId, Guid returnId, CancellationToken cancellationToken);
     Task<IReadOnlyList<SupplierReturn>> GetByReceiptsAsync(Guid shopId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
-    Task<IReadOnlyList<SupplierReturn>> ListAsync(Guid shopId, Guid? supplierId, Guid? receiptId, string? status, int page, int pageSize, CancellationToken cancellationToken);
+    Task<IReadOnlyList<SupplierReturn>> ListAsync(
+        Guid shopId,
+        SupplierReturnHistoryFilter filter,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken);
+    Task<int> CountAsync(Guid shopId, SupplierReturnHistoryFilter filter, CancellationToken cancellationToken);
     Task AddCreditAsync(SupplierReturnCredit credit, CancellationToken cancellationToken);
     Task<IReadOnlyList<PurchaseReceiptValue>> GetReceiptsAsync(Guid shopId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
     Task<IReadOnlyList<PurchaseReceiptValue>> GetGroupReceiptsAsync(Guid shopId, Guid groupId, CancellationToken cancellationToken);

@@ -97,10 +97,9 @@
         [pageSize]="pagination().pageSize"
         [canManageExpenses]="canManageExpenses()"
         [currentPage]="pagination().currentPage"
-        [totalPages]="totalPages()"
-        [showPagination]="showPagination()"
         (correctExpense)="openCorrectOverlay($event)"
         (pageChange)="onPageChange($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
       />
     }
   </ib-card>

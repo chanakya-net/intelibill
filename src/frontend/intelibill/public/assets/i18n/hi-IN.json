@@ -27,6 +27,11 @@
     "supportReference": "सहायता संदर्भ: {{reference}}"
   },
   "common": {
+    "pagination": {
+      "rowsPerPage": "प्रति पृष्ठ पंक्तियाँ",
+      "previous": "पिछला",
+      "next": "अगला"
+    },
     "language": "भाषा",
     "firstName": "पहला नाम",
     "lastName": "अंतिम नाम",
@@ -3317,7 +3322,6 @@
     "rejected": "अनुरोध अस्वीकृत हुआ। भरे क्षेत्र सुरक्षित हैं। नया स्टॉक जाँचकर फिर भेजें।",
     "sourceIneligible": "दर्ज रसीद या माल भेजने की तारीखें इस कार्रवाई के लिए मान्य नहीं हैं, या स्रोत रिकॉर्ड अधूरा है। आपकी प्रविष्टियाँ सुरक्षित हैं।",
     "checkRetry": "सहेजा अनुरोध जाँचें / फिर भेजें",
-    "loadMore": "और लोड करें",
     "backToReturns": "रिटर्न",
     "totalAcceptedCredit": "कुल स्वीकृत क्रेडिट",
     "settlementStatus": "निपटान स्थिति",
@@ -3335,8 +3339,7 @@
     "acceptedLabel": "स्वीकृत",
     "viewReturn": "देखें",
     "reviewCredit": "क्रेडिट समीक्षा",
-    "moreItems": "+{{count}} और",
-    "showingReturns": "{{total}} लोड रिटर्न में से {{visible}} दिखाए जा रहे हैं"
+    "moreItems": "+{{count}} और"
   },
   "tills": {
     "settings": {

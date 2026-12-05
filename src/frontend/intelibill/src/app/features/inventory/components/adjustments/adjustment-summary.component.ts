@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Input, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, inject, input } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
@@ -21,6 +21,7 @@ export class AdjustmentSummaryComponent {
 
   @Input() rows: AdjustmentRowDto[] = [];
   @Input() loading = false;
+  readonly totalCount = input.required<number>();
 
   get totalRows(): number {
     return this.rows.length;

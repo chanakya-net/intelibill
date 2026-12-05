@@ -219,24 +219,14 @@
   </div>
 </div>
 
-<div class="suppliers-pagination-bar">
-  <div class="suppliers-page-size">
-    <select
-      class="ib-select suppliers-page-size__select"
-      [attr.aria-label]="'suppliers.title' | transloco"
-      [ngModel]="pageSize"
-      (ngModelChange)="onPageSizeChange($event)"
-    >
-      @for (size of pageSizeOptions; track size) {
-        <option [ngValue]="size">{{ size }}</option>
-      }
-    </select>
-  </div>
-  <ib-pagination
-    [page]="pageNumber"
-    [pageSize]="pageSize"
-    [total]="totalRows"
-    [summaryText]="pageSummaryText()"
-    (pageChange)="onIbPageChange($event)"
-  />
-</div>
+<ib-pagination
+  [page]="pageNumber"
+  [pageSize]="pageSize"
+  [total]="totalRows"
+  [summaryText]="pageSummaryText()"
+  [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+  [prevLabel]="'common.pagination.previous' | transloco"
+  [nextLabel]="'common.pagination.next' | transloco"
+  (pageChange)="onIbPageChange($event)"
+  (pageSizeChange)="onPageSizeChange($event)"
+/>

@@ -211,38 +211,17 @@
   </div>
 </section>
 
-<div class="customers-pagination-bar">
-  <p role="status" class="customers-pagination-bar__summary ib-num">
-    {{
-      'partyDirectory.pageSummary'
-        | transloco
-          : {
-              start: totalRows ? (pageNumber - 1) * pageSize + 1 : 0,
-              end: pageNumber * pageSize > totalRows ? totalRows : pageNumber * pageSize,
-              total: totalRows,
-            }
-    }}
-  </p>
-
-  <div class="flex flex-wrap items-center gap-2">
-    <select
-      class="ib-select customers-pagination-bar__size"
-      [value]="pageSize"
-      [attr.aria-label]="'customers.showingCount' | transloco: { visible: visibleRows, total: totalRows }"
-      (change)="onPageSizeSelect($event)"
-    >
-      @for (size of pageSizeOptions; track size) {
-        <option [value]="size">{{ size }}</option>
-      }
-    </select>
-
-    <ib-pagination
-      [page]="pageNumber"
-      [pageSize]="pageSize"
-      [total]="totalRows"
-      [prevLabel]="'tills.previous' | transloco"
-      [nextLabel]="'tills.next' | transloco"
-      (pageChange)="onIbPageChange($event)"
-    />
-  </div>
-</div>
+<ib-pagination
+  [page]="pageNumber"
+  [pageSize]="pageSize"
+  [total]="totalRows"
+  [summaryText]="
+    'partyDirectory.pageSummary'
+      | transloco: { start: firstVisibleRow, end: lastVisibleRow, total: totalRows }
+  "
+  [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+  [prevLabel]="'common.pagination.previous' | transloco"
+  [nextLabel]="'common.pagination.next' | transloco"
+  (pageChange)="onIbPageChange($event)"
+  (pageSizeChange)="onPageSizeChange($event)"
+/>

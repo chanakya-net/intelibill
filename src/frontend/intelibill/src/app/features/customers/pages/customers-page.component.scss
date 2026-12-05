@@ -321,6 +321,16 @@
   font-size: 0.8rem;
 }
 
+.statement-due-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.statement-due-status .ib-tag {
+  margin-inline-start: auto;
+}
+
 .statement-balance {
   color: var(--ib-ink);
   font-weight: 700;

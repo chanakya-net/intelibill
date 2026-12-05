@@ -10,7 +10,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbPaginationComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucidePencil, LucideUsers, LucideWallet } from '@lucide/angular';
@@ -25,7 +24,6 @@ import { SuppliersFilterBarComponent } from './suppliers-filter-bar.component';
   imports: [
     CommonModule,
     CurrencyPipe,
-    FormsModule,
     TranslocoPipe,
     IbButtonDirective,
     IbPaginationComponent,
@@ -42,7 +40,6 @@ export class SuppliersTableComponent {
   private readonly transloco = inject(TranslocoService);
 
   readonly suppliers = input.required<readonly Supplier[]>();
-  readonly pageSizeOptions = [20, 50, 100] as const;
 
   @Input() canManageSuppliers = false;
   @Input() canMakePayment = false;

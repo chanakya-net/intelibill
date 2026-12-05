@@ -456,7 +456,7 @@ const PALETTE_PAGED_PATHS = new Set([
   '/api/expenses',
   '/api/inventory/adjustments',
   '/api/purchase-orders',
-  '/api/supplier-returns',
+  '/api/supplier-returns/page',
   '/api/sales/credit-notes',
   '/api/sales/offline-reconciliation',
 ]);

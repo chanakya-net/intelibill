@@ -162,23 +162,17 @@
     }
   </div>
 
-  @if (showPagination) {
-    <ib-pagination
-      [page]="currentPage"
-      [pageSize]="pageSize"
-      [total]="totalRows"
-      [summaryText]="
-        'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows }
-      "
-      [prevLabel]="'expenses.previousPage' | transloco"
-      [nextLabel]="'expenses.nextPage' | transloco"
-      (pageChange)="onPageChange($event)"
-    />
-  } @else {
-    <div class="expenses-table-footer">
-      <span class="ib-num">
-        {{ 'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows } }}
-      </span>
-    </div>
-  }
+  <ib-pagination
+    [page]="currentPage"
+    [pageSize]="pageSize"
+    [total]="totalRows"
+    [summaryText]="
+      'expenses.showingCount' | transloco: { visible: visibleRows, total: totalRows }
+    "
+    [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+    [prevLabel]="'common.pagination.previous' | transloco"
+    [nextLabel]="'common.pagination.next' | transloco"
+    (pageChange)="onPageChange($event)"
+    (pageSizeChange)="pageSizeChange.emit($event)"
+  />
 </section>

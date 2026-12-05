@@ -199,18 +199,18 @@
     }
   </div>
 
-  @if (totalCount > pageSize) {
-    <ib-pagination
-      [page]="pageNumber"
-      [pageSize]="pageSize"
-      [total]="totalCount"
-      [summaryText]="
-        'services.paginationFooter'
-          | transloco: { start: footerStart, end: footerEnd, total: totalCount }
-      "
-      [prevLabel]="'shops.previousStep' | transloco"
-      [nextLabel]="'shops.nextStep' | transloco"
-      (pageChange)="onPaginationChange($event)"
-    />
-  }
+  <ib-pagination
+    [page]="pageNumber"
+    [pageSize]="pageSize"
+    [total]="totalCount"
+    [summaryText]="
+      'services.paginationFooter'
+        | transloco: { start: footerStart, end: footerEnd, total: totalCount }
+    "
+    [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+    [prevLabel]="'common.pagination.previous' | transloco"
+    [nextLabel]="'common.pagination.next' | transloco"
+    (pageChange)="onPaginationChange($event)"
+    (pageSizeChange)="onPageChange({ rows: $event })"
+  />
 </div>

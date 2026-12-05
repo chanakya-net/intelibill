@@ -26,11 +26,6 @@
   min-width: 11rem;
 }
 
-.page-size-select {
-  width: 4.75rem;
-  flex: 0 0 auto;
-}
-
 .verify-row {
   display: inline-flex;
   gap: 0.4rem;
@@ -214,19 +209,6 @@
     flex: 1 1 auto;
     max-width: 100%;
   }
-}
-
-.pager-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.page-chip {
-  min-width: 2rem;
-  text-align: center;
-  font-weight: 700;
-  color: var(--ib-ink);
 }
 
 .detail-mono {

@@ -81,6 +81,21 @@ export interface SupplierReturnLine {
   acceptedAmount: number | null;
   supplierLedgerEntryId: string | null;
 }
+export interface SupplierReturnHistoryPage {
+  readonly items: readonly SupplierReturnDetail[];
+  readonly totalCount: number;
+  readonly pageNumber: number;
+  readonly pageSize: number;
+}
+
+export interface SupplierReturnHistoryQuery {
+  readonly supplierId: string;
+  readonly status: '' | 'PendingSupplierCredit' | 'CreditAccepted';
+  readonly search: string;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
 export interface SupplierReturnDetail {
   returnId: string;
   supplierId: string;

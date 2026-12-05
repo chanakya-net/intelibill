@@ -27,6 +27,11 @@
     "supportReference": "સહાય સંદર્ભ: {{reference}}"
   },
   "common": {
+    "pagination": {
+      "rowsPerPage": "પૃષ્ઠ દીઠ પંક્તિઓ",
+      "previous": "પાછળ",
+      "next": "આગળ"
+    },
     "language": "ભાષા",
     "firstName": "પ્રથમ નામ",
     "lastName": "અટક",
@@ -3317,7 +3322,6 @@
     "rejected": "અનુરોધ નકારાયો. ક્ષેત્રો જળવાય છે. નવો સ્ટોક તપાસીને ફરી મોકલો.",
     "sourceIneligible": "નોંધાયેલી રસીદ અથવા માલ મોકલવાની તારીખ આ કાર્યવાહી માટે માન્ય નથી અથવા મૂળ રેકોર્ડ અધૂરો છે. તમે દાખલ કરેલી માહિતી સાચવી છે.",
     "checkRetry": "સાચવેલો અનુરોધ તપાસો / ફરી મોકલો",
-    "loadMore": "વધુ લોડ કરો",
     "backToReturns": "રિટર્ન",
     "totalAcceptedCredit": "કુલ સ્વીકૃત ક્રેડિટ",
     "settlementStatus": "પતાવટ સ્થિતિ",
@@ -3335,8 +3339,7 @@
     "acceptedLabel": "સ્વીકૃત",
     "viewReturn": "જુઓ",
     "reviewCredit": "ક્રેડિટ સમીક્ષા",
-    "moreItems": "+{{count}} વધુ",
-    "showingReturns": "{{total}} લોડ રિટર્નમાંથી {{visible}} દર્શાવાય છે"
+    "moreItems": "+{{count}} વધુ"
   },
   "tills": {
     "settings": {

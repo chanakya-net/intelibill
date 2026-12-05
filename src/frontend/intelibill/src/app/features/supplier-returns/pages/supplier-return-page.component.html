@@ -43,7 +43,7 @@
           @if (lots().length === 1) {
             <ib-tag tone="neutral" class="ib-num">{{ lots()[0].batchNumber }}</ib-tag>
           } @else if (!lots().length && ready() && !securityNotice()) {
-            <ib-tag tone="primary" class="ib-num">{{ history().length }}</ib-tag>
+            <ib-tag tone="primary" class="ib-num">{{ historyPage().totalCount }}</ib-tag>
           }
         </div>
         <p class="returns-command-bar__note">{{ 'supplierReturns.noRefund' | transloco }}</p>
@@ -670,7 +670,7 @@
             [attr.aria-label]="'supplierReturns.searchPlaceholder' | transloco"
             [placeholder]="'supplierReturns.searchPlaceholder' | transloco"
             [ngModel]="historySearch()"
-            (ngModelChange)="historySearch.set($event)"
+            (ngModelChange)="onHistorySearchChange($event)"
           />
         </label>
       </header>
@@ -694,7 +694,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of filteredHistoryRows(); track row.ret.returnId) {
+            @for (row of historyRows(); track row.ret.returnId) {
               <tr>
                 <td>
                   <a
@@ -780,27 +780,18 @@
         </table>
       </div>
 
-      <footer class="returns-history-rail__footer flex-wrap">
-        <span class="ib-num">
-          {{
-            'supplierReturns.showingReturns'
-              | transloco: { visible: filteredHistoryRows().length, total: history().length }
-          }}
-        </span>
-        @if (hasMoreHistory()) {
-          <button
-            ibButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            [disabled]="busy()"
-            (click)="loadMoreHistory()"
-          >
-            <svg lucideChevronDown [size]="14" aria-hidden="true" />
-            <span>{{ 'supplierReturns.loadMore' | transloco }}</span>
-          </button>
-        }
-      </footer>
+      <ib-pagination
+        [page]="historyPage().pageNumber"
+        [pageSize]="historyPage().pageSize"
+        [total]="historyPage().totalCount"
+        [summaryText]="'partyDirectory.pageSummary' | transloco: historyRange()"
+        [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+        [prevLabel]="'common.pagination.previous' | transloco"
+        [nextLabel]="'common.pagination.next' | transloco"
+        [loading]="busy()"
+        (pageChange)="onHistoryPageChange($event)"
+        (pageSizeChange)="onHistoryPageSizeChange($event)"
+      />
     </section>
   }
 </section>

@@ -12,7 +12,7 @@
         {{ 'inventory.summary.totalAdjustments' | transloco }}
       </div>
       <div class="summary-card__value ib-kpi__value" data-testid="summary-total">
-        {{ totalRows | number: '1.0-0' }}
+        {{ totalCount() | number: '1.0-0' }}
       </div>
     </article>
 

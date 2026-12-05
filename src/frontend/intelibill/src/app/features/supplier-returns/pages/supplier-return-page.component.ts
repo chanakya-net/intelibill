@@ -15,19 +15,19 @@ import {
   IbButtonDirective,
   IbErrorBannerComponent,
   IbKbdComponent,
+  IbPaginationComponent,
   IbShortcutRegistryService,
   IbTagComponent,
 } from '@intelibill/ui';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter, firstValueFrom, Observable } from 'rxjs';
+import { filter, firstValueFrom, Observable, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideArrowLeft,
   LucideCheck,
-  LucideChevronDown,
   LucideChevronRight,
   LucideHistory,
   LucidePackage,
@@ -50,6 +50,8 @@ import { SupplierReturnDraftService } from '../services/supplier-return-draft.se
 import type {
   PurchaseReceiptDetail,
   SupplierReturnDetail,
+  SupplierReturnHistoryPage,
+  SupplierReturnHistoryQuery,
   SupplierReturnAction,
   SupplierReturnDraftRecord,
   SupplierReturnEditableDraft,
@@ -69,6 +71,9 @@ import {
 import { SupplierReturnPrintViewComponent } from '../components/supplier-return-print-view.component';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
+const EMPTY_HISTORY: SupplierReturnHistoryPage = { items: [], totalCount: 0, pageNumber: 1, pageSize: 20 };
+const HISTORY_SEARCH_DELAY_MS = 250;
+
 interface SourceView {
   id: string;
   group: string | null;
@@ -112,11 +117,11 @@ export function validCreditAmount(amount: unknown): boolean {
     IbButtonDirective,
     IbErrorBannerComponent,
     IbKbdComponent,
+    IbPaginationComponent,
     IbTagComponent,
     LucideArrowLeft,
     LucideCheck,
-    LucideChevronDown,
-    LucideChevronRight,
+      LucideChevronRight,
     LucideHistory,
     LucidePackage,
     LucidePrinter,
@@ -134,9 +139,8 @@ export function validCreditAmount(amount: unknown): boolean {
 export class SupplierReturnPageComponent implements OnInit {
   private readonly printCurrent = injectScopedPrint();
   private readonly destroyRef = inject(DestroyRef);
-  readonly hasMoreHistory = signal(false);
-  private historyPage = 1;
   private historyRevision = 0;
+  private requestedHistoryPageSize = EMPTY_HISTORY.pageSize;
   private readonly api = inject(SupplierReturnService);
   private readonly drafts = inject(SupplierReturnDraftService);
   private readonly route = inject(ActivatedRoute);
@@ -146,7 +150,17 @@ export class SupplierReturnPageComponent implements OnInit {
   private readonly access = inject(OperatingAccessHintService);
   readonly lots = signal<PurchaseReceiptDetail[]>([]);
   readonly document = signal<SupplierReturnDetail | null>(null);
-  readonly history = signal<SupplierReturnDetail[]>([]);
+  readonly historyPage = signal(EMPTY_HISTORY);
+  readonly history = computed(() => this.historyPage().items);
+  readonly historyRange = computed(() => {
+    const { items, pageNumber, pageSize, totalCount } = this.historyPage();
+    const first = (pageNumber - 1) * pageSize + 1;
+    return {
+      start: items.length ? first : 0,
+      end: items.length ? first + items.length - 1 : 0,
+      total: totalCount,
+    };
+  });
   readonly record = signal<SupplierReturnDraftRecord | null>(null);
   readonly busy = signal(false);
   readonly previewing = signal(false);
@@ -253,32 +267,13 @@ export class SupplierReturnPageComponent implements OnInit {
       totalValue: acceptedTotal + pendingTotal,
     };
   });
-  readonly filteredHistoryRows = computed(() => {
-    const query = this.historySearch().trim().toLowerCase();
-    return this.history()
-      .filter((ret) => {
-        if (!query) {
-          return true;
-        }
-        return (
-          ret.returnNumber.toLowerCase().includes(query) ||
-          ret.supplierName.toLowerCase().includes(query) ||
-          ret.reason.toLowerCase().includes(query) ||
-          (ret.credit?.supplierReference ?? '').toLowerCase().includes(query) ||
-          ret.lines.some((line) => line.itemName.toLowerCase().includes(query))
-        );
-      })
-      .map((ret) => {
-        const firstLine = ret.lines[0] ?? null;
-        return {
-          ret,
-          firstLine,
-          extraLines: Math.max(0, ret.lines.length - 1),
-          amount: this.returnTotal(ret),
-          accepted: ret.status === 'CreditAccepted',
-        };
-      });
-  });
+  readonly historyRows = computed(() => this.history().map(ret => ({
+    ret,
+    firstLine: ret.lines[0] ?? null,
+    extraLines: Math.max(0, ret.lines.length - 1),
+    amount: this.returnTotal(ret),
+    accepted: ret.status === 'CreditAccepted',
+  })));
   get printMode() {
     return this.view.print;
   }
@@ -295,7 +290,7 @@ export class SupplierReturnPageComponent implements OnInit {
   set action(value: SupplierReturnAction) {
     this.actionState.set(value);
   }
-  filter = '';
+  filter: SupplierReturnHistoryQuery['status'] = '';
   private scope: ShopScope | null = null;
   private view = this.readView();
   get group() {
@@ -341,8 +336,7 @@ export class SupplierReturnPageComponent implements OnInit {
       if (!this.securityNotice()) return;
       this.lots.set([]);
       this.document.set(null);
-      this.history.set([]);
-      this.hasMoreHistory.set(false);
+      this.historyPage.set(EMPTY_HISTORY);
       this.status.set('');
     });
     const group = this.transloco?.translate('shell.shortcutGroups.screen') ?? 'Current screen';
@@ -406,8 +400,8 @@ export class SupplierReturnPageComponent implements OnInit {
     this.record.set(null);
     this.lots.set([]);
     this.document.set(null);
-    this.history.set([]);
-    this.hasMoreHistory.set(false);
+    this.requestedHistoryPageSize = EMPTY_HISTORY.pageSize;
+    this.historyPage.set(EMPTY_HISTORY);
     this.error.set('');
     this.status.set('');
     this.reason = this.reference = '';
@@ -455,7 +449,7 @@ export class SupplierReturnPageComponent implements OnInit {
         const result = await Promise.all(ids.map((id) => firstValueFrom(this.api.getReceipt(id))));
         if (this.current(view) && !this.securityNotice()) this.applyLots(result);
       } else {
-        await this.loadHistory(false);
+        await this.loadHistory(this.historyPage().pageNumber);
       }
     } catch (error) {
       this.reportFailure(error, 'supplierReturns.loadError', view);
@@ -472,17 +466,38 @@ export class SupplierReturnPageComponent implements OnInit {
     }
   }
 
-  async loadMoreHistory() {
-    if (!this.busy() && !this.securityNotice() && this.hasMoreHistory())
-      await this.loadHistory(true);
+  async onHistoryPageChange(page: number): Promise<void> {
+    if (!this.busy()) {
+      await this.loadHistory(page);
+    }
   }
 
-  setFilter(next: '' | 'PendingSupplierCredit' | 'CreditAccepted'): void {
+  async onHistoryPageSizeChange(size: number): Promise<void> {
+    if (!this.busy()) {
+      await this.loadHistory(1, size);
+    }
+  }
+
+  onHistorySearchChange(search: string): void {
+    const previous = this.historySearch().trim();
+    this.historySearch.set(search);
+    if (previous !== search.trim()) {
+      this.resetHistoryResults();
+      void this.loadHistory(1, this.requestedHistoryPageSize, HISTORY_SEARCH_DELAY_MS);
+    }
+  }
+
+  setFilter(next: SupplierReturnHistoryQuery['status']): void {
     if (this.filter === next || this.busy()) {
       return;
     }
     this.filter = next;
-    void this.refresh();
+    this.resetHistoryResults();
+    void this.loadHistory(1);
+  }
+
+  private resetHistoryResults(): void {
+    this.historyPage.set({ ...EMPTY_HISTORY, pageSize: this.requestedHistoryPageSize });
   }
 
   private returnTotal(ret: SupplierReturnDetail): number {
@@ -491,52 +506,47 @@ export class SupplierReturnPageComponent implements OnInit {
     }
     return ret.lines.reduce((sum, line) => sum + line.proposedCreditAmount, 0);
   }
-  private async loadHistory(append: boolean) {
+  private async loadHistory(page: number, pageSize = this.requestedHistoryPageSize, delay = 0): Promise<void> {
     const view = this.view;
-    const revision = append ? this.historyRevision : ++this.historyRevision;
-    const status = this.filter;
-    const supplierId = view.supplierId;
-    const page = append ? this.historyPage + 1 : 1;
-    if (!append) {
-      this.history.set([]);
-      this.hasMoreHistory.set(false);
-    }
+    const scope = this.scope;
+    if (!scope || !this.current(view) || this.securityNotice()) return;
+
+    const revision = ++this.historyRevision;
+    this.requestedHistoryPageSize = pageSize;
+    const query: SupplierReturnHistoryQuery = {
+      supplierId: view.supplierId,
+      status: this.filter,
+      search: this.historySearch().trim(),
+      page,
+      pageSize,
+    };
     this.busy.set(true);
     try {
-      const result = await firstValueFrom(
-        this.api.listReturns({
-          ...(supplierId ? { supplierId } : {}),
-          ...(status ? { status } : {}),
-          page: String(page),
-          pageSize: '20',
-        }),
-      );
-      if (
-        !this.current(view) ||
-        !!this.securityNotice() ||
-        revision !== this.historyRevision ||
-        status !== this.filter
-      )
-        return;
-      this.history.set(
-        append
-          ? [
-              ...new Map(
-                [...this.history(), ...result].map((value) => [value.returnId, value]),
-              ).values(),
-            ]
-          : result,
-      );
-      this.historyPage = page;
-      this.hasMoreHistory.set(result.length === 20);
-      this.error.set('');
+      if (delay) {
+        await firstValueFrom(timer(delay));
+      }
+      if (!this.historyRequestIsCurrent(view, revision)) return;
+
+      const result = await firstValueFrom(this.api.getHistoryPage(scope, query));
+      if (this.historyRequestIsCurrent(view, revision)) {
+        this.requestedHistoryPageSize = result.pageSize;
+        this.historyPage.set(result);
+        this.error.set('');
+      }
     } catch (error) {
-      if (revision === this.historyRevision)
+      if (this.historyRequestIsCurrent(view, revision)) {
+        this.requestedHistoryPageSize = this.historyPage().pageSize;
         this.reportFailure(error, 'supplierReturns.loadError', view);
+      }
     } finally {
       if (this.current(view) && revision === this.historyRevision) this.busy.set(false);
     }
   }
+
+  private historyRequestIsCurrent(view: SourceView, revision: number): boolean {
+    return this.current(view) && !this.securityNotice() && revision === this.historyRevision;
+  }
+
   async choose(action: 'shipment' | 'reversal') {
     if (
       this.frozen() ||
