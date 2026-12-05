@@ -218,16 +218,17 @@
   </div>
 </div>
 
-@if (hasMoreThanOnePage()) {
-  <ib-pagination
-    [page]="page()"
-    [pageSize]="pageSize()"
-    [total]="totalCount()"
-    [prevLabel]="'shops.previousStep' | transloco"
-    [nextLabel]="'shops.nextStep' | transloco"
-    (pageChange)="pageChange.emit($event)"
-  />
-}
+<ib-pagination
+  [page]="page()"
+  [pageSize]="pageSize()"
+  [total]="totalCount()"
+  [pageSizeOptions]="pageSizeOptions"
+  [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+  [prevLabel]="'common.pagination.previous' | transloco"
+  [nextLabel]="'common.pagination.next' | transloco"
+  (pageChange)="pageChange.emit($event)"
+  (pageSizeChange)="pageSizeChange.emit($event)"
+/>
 
 @if (dispositionBatch; as batch) {
   <app-batch-disposition-dialog

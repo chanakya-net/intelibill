@@ -190,6 +190,7 @@ export const DASHBOARD_ENDPOINTS = {
 } as const;
 
 export const SUPPLIER_RETURN_ENDPOINTS = {
+  page: `${API_BASE_URL}/supplier-returns/page`,
   list: `${API_BASE_URL}/supplier-returns`,
   preview: `${API_BASE_URL}/supplier-returns/preview`,
   detail: (id: string) => `${API_BASE_URL}/supplier-returns/${id}`,

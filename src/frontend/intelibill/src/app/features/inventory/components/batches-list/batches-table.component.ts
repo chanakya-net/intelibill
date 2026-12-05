@@ -7,7 +7,6 @@ import {
   EventEmitter,
   Input,
   Output,
-  computed,
   inject,
   input,
   output,
@@ -92,7 +91,7 @@ export class BatchesTableComponent {
   readonly pageSize = input(10);
   readonly totalCount = input(0);
   readonly selectedRows = input<readonly InventoryBatchDto[]>([]);
-  readonly hasMoreThanOnePage = computed(() => this.totalCount() > this.pageSize());
+  readonly pageSizeOptions = [10, 20, 50, 100] as const;
   @Input() loading = false;
   @Input() canCorrectReceiptCost = false;
   @Input() set selectedBatchIds(value: readonly string[] | null | undefined) {
@@ -108,6 +107,7 @@ export class BatchesTableComponent {
   @Output() selectionChange = new EventEmitter<readonly string[]>();
 
   readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
 
   private _selectedBatchIds: readonly string[] = [];
   private selectedBatchIdSet = new Set<string>();

@@ -266,6 +266,7 @@ route	GET api/shops/{shopId:guid}/setup/preferences	History	M05	protected/reques
 route	GET api/shops/{shopId:guid}/setup/sample	History	M05	protected/request
 route	GET api/shops/{shopId:guid}/till-settings	History	M05	protected/request
 route	GET api/supplier-returns	History	M05	protected/request
+route	GET api/supplier-returns/page	History	M05	protected/request
 route	GET api/supplier-returns/{id:guid}	History	M05	protected/request
 route	GET api/suppliers	History	M05	protected/request
 route	GET api/suppliers/directory	History	M05	protected/request

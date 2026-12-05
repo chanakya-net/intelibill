@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { API_BASE_URL, SUPPLIER_RETURN_ENDPOINTS as E } from '../../../core/auth/auth.constants';
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
@@ -10,6 +10,8 @@ import type {
   ReceiptReversalRequest,
   GroupReceiptReversalRequest,
   SupplierReturnDetail,
+  SupplierReturnHistoryPage,
+  SupplierReturnHistoryQuery,
   PurchaseReceiptDetail,
   ReceiptReversalResult,
 } from './supplier-return.models';
@@ -53,9 +55,16 @@ export class SupplierReturnService {
   getReturn(id: string) {
     return this.http.get<SupplierReturnDetail>(E.detail(id));
   }
-  listReturns(filters: Record<string, string> = {}) {
-    return this.http.get<SupplierReturnDetail[]>(E.list, {
-      params: new HttpParams({ fromObject: filters }),
+  getHistoryPage(owner: ScopeOwner, query: SupplierReturnHistoryQuery) {
+    return this.http.get<SupplierReturnHistoryPage>(E.page, {
+      context: scopedRequestContext(owner),
+      params: {
+        page: query.page,
+        pageSize: query.pageSize,
+        ...(query.supplierId ? { supplierId: query.supplierId } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.search ? { search: query.search } : {}),
+      },
     });
   }
   getOperation(

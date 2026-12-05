@@ -27,6 +27,11 @@
     "supportReference": "సహాయ సూచన: {{reference}}"
   },
   "common": {
+    "pagination": {
+      "rowsPerPage": "ప్రతి పేజీకి వరుసలు",
+      "previous": "మునుపటి",
+      "next": "తదుపరి"
+    },
     "language": "భాష",
     "firstName": "మొదటి పేరు",
     "lastName": "చివరి పేరు",
@@ -3317,7 +3322,6 @@
     "rejected": "అభ్యర్థన తిరస్కరించబడింది. నమోదు చేసినవి ఉంచబడ్డాయి. కొత్త స్టాక్ తనిఖీ చేసి మళ్ళీ పంపండి.",
     "sourceIneligible": "నమోదైన రసీదు లేదా సరుకు పంపిన తేదీలు ఈ చర్యకు చెల్లవు, లేదా మూల రికార్డు అసంపూర్ణంగా ఉంది. మీరు నమోదు చేసిన వివరాలు భద్రపరిచాం.",
     "checkRetry": "సేవ్ చేసిన అభ్యర్థన తనిఖీ / మళ్ళీ పంపండి",
-    "loadMore": "మరిన్ని లోడ్ చేయండి",
     "backToReturns": "రిటర్నులు",
     "totalAcceptedCredit": "మొత్తం ఆమోదించిన క్రెడిట్",
     "settlementStatus": "సెటిల్మెంట్ స్థితి",
@@ -3335,8 +3339,7 @@
     "acceptedLabel": "ఆమోదించబడింది",
     "viewReturn": "చూడండి",
     "reviewCredit": "క్రెడిట్ సమీక్ష",
-    "moreItems": "+{{count}} మరిన్ని",
-    "showingReturns": "{{total}} లోడ్ అయిన రిటర్నులలో {{visible}} చూపబడుతున్నాయి"
+    "moreItems": "+{{count}} మరిన్ని"
   },
   "tills": {
     "settings": {

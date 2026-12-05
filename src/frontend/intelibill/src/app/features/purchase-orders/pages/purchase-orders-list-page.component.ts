@@ -112,7 +112,6 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   protected readonly actionMenuPosition = signal<{ readonly top: number; readonly right: number } | null>(null);
   protected readonly orderDateFromValue = signal('');
   protected readonly orderDateToValue = signal('');
-  protected readonly pageSizeOptions = [20, 50, 100] as const;
 
   protected readonly statusOptions: { labelKey: string; value: PurchaseOrderStatus | '' }[] = [
     { labelKey: 'common.all', value: '' },

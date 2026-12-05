@@ -10,7 +10,7 @@ import type { BatchFilters, InventoryBatchDto } from '../../services/inventory.m
 import { InventoryService } from '../../services/inventory.service';
 
 const DEFAULT_FILTERS: BatchFilters = { search: '', status: 'all', fromDate: '', toDate: '' };
-const PAGE_SIZE = 10;
+const DEFAULT_PAGE_SIZE = 10;
 const SEARCH_DELAY_MS = 250;
 
 @Injectable()
@@ -26,6 +26,7 @@ export class BatchesDirectoryState {
   private readonly resultScope = signal<ShopScope | null>(null);
   private readonly selections = signal<readonly InventoryBatchDto[]>([]);
   private readonly requestedPage = signal(1);
+  private readonly requestedSize = signal(DEFAULT_PAGE_SIZE);
   private readonly activeFilters = signal(DEFAULT_FILTERS);
   private readonly pending = signal(false);
   private readonly failed = signal(false);
@@ -38,7 +39,7 @@ export class BatchesDirectoryState {
   readonly batches = computed(() => this.authorizedScope() ? this.result()?.items ?? [] : []);
   readonly pageNumber = this.requestedPage.asReadonly();
   readonly totalCount = computed(() => this.authorizedScope() ? this.result()?.totalCount ?? 0 : 0);
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = this.requestedSize.asReadonly();
   readonly filters = this.activeFilters.asReadonly();
   readonly loading = this.pending.asReadonly();
   readonly loadError = this.failed.asReadonly();
@@ -63,6 +64,11 @@ export class BatchesDirectoryState {
     this.load();
   }
 
+  changePageSize(size: number): void {
+    this.requestedSize.set(size);
+    this.openPage(1);
+  }
+
   load(delay = 0): void {
     this.request?.unsubscribe();
     const scope = this.shopContext.scope();
@@ -75,7 +81,11 @@ export class BatchesDirectoryState {
     this.pending.set(!!scope);
     if (!scope) return;
 
-    const query: InventoryBatchPageQuery = { ...this.activeFilters(), pageNumber: this.requestedPage(), pageSize: PAGE_SIZE };
+    const query: InventoryBatchPageQuery = {
+      ...this.activeFilters(),
+      pageNumber: this.requestedPage(),
+      pageSize: this.requestedSize(),
+    };
     const read = delay ? timer(delay).pipe(switchMap(() => this.inventory.getInventoryBatchPage(query, scope)))
       : this.inventory.getInventoryBatchPage(query, scope);
     this.request = read.pipe(takeUntilDestroyed(this.destroy)).subscribe({
@@ -118,6 +128,7 @@ export class BatchesDirectoryState {
     this.selections.update(rows => rows.map(row => currentRows.get(row.id) ?? row).filter(row => !row.isVoided));
     this.result.set(page);
     this.requestedPage.set(page.pageNumber);
+    this.requestedSize.set(page.pageSize);
     this.resultScope.set(scope);
     this.pending.set(false);
   }

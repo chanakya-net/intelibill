@@ -359,42 +359,71 @@ test('a second tab confirms and cleans an uncertain operation without resurrecti
   console.log('Cross-tab confirmation: the original tab issued zero further GETs or POSTs.');
 });
 
-test('supplier history reaches older pending approvals with the same filters', async ({ page }) => {
+test('supplier history pages and searches older pending approvals with the same filters', async ({ page }) => {
   await setup(page);
   const queries: URL[] = [];
-  await page.route('**/api/supplier-returns**', (route) => {
+  let delayedSize: Route | undefined;
+  const older = { ...returned(), returnId: 'older-return', returnNumber: 'SR-OLDER-PENDING' };
+  const returns = [
+    ...Array.from({ length: 20 }, (_, index) => ({ ...returned(), returnId: `r-${index}`, returnNumber: `SR-${index}` })),
+    older,
+  ];
+  await page.route('**/api/supplier-returns/older-return', (route) => json(route, older));
+  await page.route('**/api/supplier-returns/page?*', (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/older-return'))
-      return json(route, {
-        ...returned(),
-        returnId: 'older-return',
-        returnNumber: 'SR-OLDER-PENDING',
-      });
     queries.push(url);
-    const pageNumber = Number(url.searchParams.get('page') ?? 1);
-    return json(
-      route,
-      pageNumber === 1
-        ? Array.from({ length: 20 }, (_, i) => ({
-            ...returned(),
-            returnId: `r-${i}`,
-            returnNumber: `SR-${i}`,
-          }))
-        : [{ ...returned(), returnId: 'older-return', returnNumber: 'SR-OLDER-PENDING' }],
-    );
+    const pageNumber = Number(url.searchParams.get('page'));
+    const pageSize = Number(url.searchParams.get('pageSize'));
+    const search = url.searchParams.get('search');
+    if (pageSize === 50 && !search) {
+      delayedSize = route;
+      return;
+    }
+    if (search === 'Failed search') {
+      return json(route, { code: 'Test.Unavailable' }, 503);
+    }
+    const matches = search ? [older] : returns;
+    return json(route, {
+      items: matches.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      totalCount: matches.length,
+      pageNumber,
+      pageSize,
+    });
   });
   await page.goto(`${server.origin}/supplier-returns?supplierId=supplier-one`);
-  await page
-    .getByRole('combobox', { name: 'Status', exact: true })
-    .selectOption('PendingSupplierCredit');
-  await page.getByRole('button', { name: 'Load more', exact: true }).click();
-  await page.getByRole('link', { name: 'SR-OLDER-PENDING', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Accept supplier credit', exact: true }),
-  ).toBeVisible();
-  const older = queries.find((url) => url.searchParams.get('page') === '2');
-  expect(older?.searchParams.get('supplierId')).toBe('supplier-one');
-  expect(older?.searchParams.get('status')).toBe('PendingSupplierCredit');
+  await page.getByRole('button', { name: 'Pending supplier credit', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const olderLink = page.getByRole('link', { name: older.returnNumber, exact: true });
+  await expect(olderLink).toBeVisible();
+  await expect(page.getByRole('link', { name: 'SR-0', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Previous', exact: true }).click();
+  await expect(olderLink).toHaveCount(0);
+  const rowsPerPage = page.getByRole('combobox', { name: 'Rows per page' });
+  await rowsPerPage.selectOption('50');
+  await expect.poll(() => !!delayedSize).toBe(true);
+  const searchbox = page.getByRole('searchbox');
+  await searchbox.fill('Failed search');
+  await expect(page.getByRole('alert')).toBeVisible();
+  const delayed = delayedSize;
+  if (!delayed) throw new Error('Expected the page-size response to be delayed');
+  await json(delayed, { items: returns, totalCount: returns.length, pageNumber: 1, pageSize: 50 });
+  await expect(page.getByRole('link', { name: 'SR-0', exact: true })).toHaveCount(0);
+  await expect(rowsPerPage).toHaveValue('50');
+
+  await searchbox.fill('SR-OLDER-PENDING');
+  await expect(olderLink).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'SR-0', exact: true })).toHaveCount(0);
+  await olderLink.click();
+  await expect(page.getByRole('heading', { name: 'Accept supplier credit', exact: true })).toBeVisible();
+
+  const secondPage = queries.find((url) => url.searchParams.get('page') === '2');
+  expect(secondPage?.searchParams.get('supplierId')).toBe('supplier-one');
+  expect(secondPage?.searchParams.get('status')).toBe('PendingSupplierCredit');
+  const search = queries.find((url) => url.searchParams.has('search'));
+  expect(search?.searchParams.get('page')).toBe('1');
+  expect(search?.searchParams.get('pageSize')).toBe('50');
 });
 
 test('return references print frozen lot identity and navigate to the actual source', async ({

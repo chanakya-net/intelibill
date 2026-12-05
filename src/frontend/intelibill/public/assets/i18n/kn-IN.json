@@ -27,6 +27,11 @@
     "supportReference": "ಸಹಾಯ ಉಲ್ಲೇಖ: {{reference}}"
   },
   "common": {
+    "pagination": {
+      "rowsPerPage": "ಪ್ರತಿ ಪುಟಕ್ಕೆ ಸಾಲುಗಳು",
+      "previous": "ಹಿಂದಿನದು",
+      "next": "ಮುಂದೆ"
+    },
     "language": "ಭಾಷೆ",
     "firstName": "ಮೊದಲ ಹೆಸರು",
     "lastName": "ಕೊನೆಯ ಹೆಸರು",
@@ -3317,7 +3322,6 @@
     "rejected": "ವಿನಂತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ನಮೂದುಗಳು ಉಳಿದಿವೆ. ಹೊಸ ದಾಸ್ತಾನು ಪರಿಶೀಲಿಸಿ ಮರುಕಳುಹಿಸಿ.",
     "sourceIneligible": "ದಾಖಲಾಗಿರುವ ರಸೀದಿ ಅಥವಾ ಸರಕು ರವಾನೆಯ ದಿನಾಂಕಗಳು ಈ ಕಾರ್ಯಾಚರಣೆಗೆ ಮಾನ್ಯವಾಗಿಲ್ಲ, ಅಥವಾ ಮೂಲ ದಾಖಲೆ ಅಪೂರ್ಣವಾಗಿದೆ. ನೀವು ನಮೂದಿಸಿದ ಮಾಹಿತಿಯನ್ನು ಉಳಿಸಲಾಗಿದೆ.",
     "checkRetry": "ಉಳಿಸಿದ ವಿನಂತಿ ಪರಿಶೀಲಿಸಿ / ಮರುಕಳುಹಿಸಿ",
-    "loadMore": "ಇನ್ನಷ್ಟು ಲೋಡ್ ಮಾಡಿ",
     "backToReturns": "ರಿಟರ್ನ್ಸ್",
     "totalAcceptedCredit": "ಒಟ್ಟು ಸ್ವೀಕೃತ ಕ್ರೆಡಿಟ್",
     "settlementStatus": "ಇತ್ಯರ್ಥ ಸ್ಥಿತಿ",
@@ -3335,8 +3339,7 @@
     "acceptedLabel": "ಸ್ವೀಕೃತ",
     "viewReturn": "ನೋಡಿ",
     "reviewCredit": "ಕ್ರೆಡಿಟ್ ಪರಿಶೀಲಿಸಿ",
-    "moreItems": "+{{count}} ಇನ್ನಷ್ಟು",
-    "showingReturns": "{{total}} ಲೋಡ್ ಆದ ರಿಟರ್ನ್ಸ್‌ನಲ್ಲಿ {{visible}} ತೋರಿಸಲಾಗುತ್ತಿದೆ"
+    "moreItems": "+{{count}} ಇನ್ನಷ್ಟು"
   },
   "tills": {
     "settings": {

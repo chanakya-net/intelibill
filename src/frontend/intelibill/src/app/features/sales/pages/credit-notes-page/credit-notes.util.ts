@@ -15,11 +15,7 @@ export const CREDIT_NOTE_STATUS_OPTIONS: readonly CreditNoteStatusOption[] = [
   { label: 'sales.creditNotes.filters.voided', value: 'Voided' },
 ];
 
-export const CREDIT_NOTE_PAGE_SIZE_OPTIONS = [
-  { label: '10', value: 10 },
-  { label: '20', value: 20 },
-  { label: '50', value: 50 },
-] as const;
+export const CREDIT_NOTE_PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 
 export function creditNoteStatusTone(status: CreditNoteStatus): IbTagTone {
   switch (status) {

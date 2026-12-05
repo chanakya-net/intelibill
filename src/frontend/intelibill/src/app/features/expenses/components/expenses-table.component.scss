@@ -152,15 +152,6 @@
   font-weight: 700;
 }
 
-.expenses-table-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.7rem 0.85rem 0.1rem;
-  color: var(--ib-muted);
-  font-size: 0.825rem;
-}
-
 @media (min-width: 1024px) {
   .mobile-grid-container {
     display: none;

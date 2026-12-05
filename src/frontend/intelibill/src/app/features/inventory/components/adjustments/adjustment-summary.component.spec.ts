@@ -57,6 +57,7 @@ describe('AdjustmentSummaryComponent', () => {
     });
 
     const fixture = TestBed.createComponent(AdjustmentSummaryComponent);
+    fixture.componentRef.setInput('totalCount', rows.length);
     fixture.componentInstance.rows = rows;
     fixture.componentInstance.loading = loading;
     fixture.detectChanges();

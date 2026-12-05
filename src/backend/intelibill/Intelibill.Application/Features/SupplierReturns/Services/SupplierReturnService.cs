@@ -257,22 +257,6 @@ public sealed class SupplierReturnService(
         var document=await returns.GetDetailAsync(shopId,id,ct);
         return document is null?Errors.SupplierReturn.NotFound:Map(document);
     }
-    public async Task<ErrorOr<IReadOnlyList<SupplierReturnDetailDto>>> ListAsync(
-        Guid actor,
-        Guid shopId,
-        Guid? supplierId,
-        Guid? receiptId,
-        string? status,
-        int page,
-        int pageSize,
-        CancellationToken ct)
-    {
-        var auth=await access.AuthorizeAsync(actor,shopId,false,ct);
-        if(auth.IsError) return auth.Errors;
-        if(page<1 || pageSize is <1 or >100 || (!string.IsNullOrWhiteSpace(status) && !Enum.TryParse<SupplierReturnStatus>(status,out _)))
-            return Invalid("PagingInvalid","Page and status are invalid.");
-        return (await returns.ListAsync(shopId,supplierId,receiptId,status,page,pageSize,ct)).Select(Map).ToArray();
-    }
     public async Task<ErrorOr<PurchaseReceiptDetailDto>> GetReceiptAsync(Guid actor,Guid shopId,Guid id,CancellationToken ct)
     {
         var auth=await access.AuthorizeAsync(actor,shopId,false,ct);

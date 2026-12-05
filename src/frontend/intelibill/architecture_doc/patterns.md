@@ -74,6 +74,11 @@ the view keeps showing what it has until the new answer arrives.
   repeating page titles, eyebrows, or KPI chips inside the table panel header. Collapse secondary multi-field
   filters behind a toggle row where needed, keep filters on a single row where space permits, and use the
   pagination footer for totals that belong with the result count.
+- For resizable lists, use the shared `IbPagination` with the translated `common.pagination` labels.
+  Handle `pageSizeChange` by returning to the first page and keeping the active filters.
+  Keep the footer available on single-page and empty results so operators can still change the page size.
+- Supplier Returns searches the matching shop records on the server. Its KPI values describe the displayed
+  page, and its footer count describes all matching returns.
 - The shop subscription cue renders as a compact inline status pill in the shell topbar so it does not consume
   vertical viewport height above page content.
 - In details, editors and forms with multiple record collections, use a bounded `ib-table-viewport` per

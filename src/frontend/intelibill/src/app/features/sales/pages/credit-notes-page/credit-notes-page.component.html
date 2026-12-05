@@ -56,18 +56,6 @@
         }
       </div>
 
-      <select
-        id="credit-notes-page-size"
-        class="ib-select page-size-select"
-        [attr.aria-label]="'sales.creditNotes.controls.pageSize' | transloco"
-        [ngModel]="pageSize()"
-        (ngModelChange)="onPageSizeChange($event)"
-      >
-        @for (option of pageSizeOptions; track option.value) {
-          <option [ngValue]="option.value">{{ option.label }}</option>
-        }
-      </select>
-
       <button
         type="button"
         ibButton
@@ -388,39 +376,21 @@
         }
       </div>
 
-      <footer class="ib-pagination pager">
-        <div class="showing ib-num">
-          {{
-            'sales.creditNotes.pagination.showing'
-              | transloco: { total: totalCount(), page: pageNumber(), pages: totalPages() }
-          }}
-        </div>
-        <div class="pager-actions">
-          <button
-            type="button"
-            ibButton
-            variant="outline"
-            size="icon"
-            [attr.aria-label]="'sales.history.pagination.prev' | transloco"
-            (click)="onPageChange(pageNumber() - 1)"
-            [disabled]="pageNumber() === 1"
-          >
-            <svg lucideChevronLeft [size]="16" aria-hidden="true" />
-          </button>
-          <span class="page-chip ib-num">{{ pageNumber() }}</span>
-          <button
-            type="button"
-            ibButton
-            variant="outline"
-            size="icon"
-            [attr.aria-label]="'sales.history.pagination.next' | transloco"
-            (click)="onPageChange(pageNumber() + 1)"
-            [disabled]="pageNumber() >= totalPages()"
-          >
-            <svg lucideChevronRight [size]="16" aria-hidden="true" />
-          </button>
-        </div>
-      </footer>
+      <ib-pagination
+        [page]="pageNumber()"
+        [pageSize]="pageSize()"
+        [total]="totalCount()"
+        [pageSizeOptions]="pageSizeOptions"
+        [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+        [prevLabel]="'common.pagination.previous' | transloco"
+        [nextLabel]="'common.pagination.next' | transloco"
+        [summaryText]="
+          'sales.creditNotes.pagination.showing'
+            | transloco: { total: totalCount(), page: pageNumber(), pages: totalPages() }
+        "
+        (pageChange)="onPageChange($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      />
     }
   </section>
 </section>

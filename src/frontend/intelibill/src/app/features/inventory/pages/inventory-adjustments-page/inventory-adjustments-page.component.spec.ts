@@ -185,13 +185,13 @@ describe('InventoryAdjustmentsPageComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  function flushInitialLoad(): void {
+  function flushInitialLoad(totalCount = 1): void {
     const historyReq = httpMock.expectOne(
       (req) => req.url === `${API_BASE_URL}/inventory/adjustments`,
     );
     expect(historyReq.request.params.get('pageNumber')).toBe('1');
     expect(historyReq.request.params.get('pageSize')).toBe('20');
-    historyReq.flush({ items: [adjustment], totalCount: 1, pageNumber: 1, pageSize: 20 });
+    historyReq.flush({ items: [adjustment], totalCount, pageNumber: 1, pageSize: 20 });
 
     const batchesReq = httpMock.expectOne(`${API_BASE_URL}/inventory/batches`);
     batchesReq.flush(batches);
@@ -235,6 +235,22 @@ describe('InventoryAdjustmentsPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.desktop-table')?.textContent).toContain('ADJ-0001');
     expect(host.querySelector('.mobile-grid-container')?.textContent).toContain('Rice');
+  });
+
+  it('shows the matching adjustment count independently of the current page', () => {
+    fixture.detectChanges();
+    flushInitialLoad(70);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const summaryTotal = () => host.querySelector('[data-testid="summary-total"]')?.textContent?.trim();
+    expect(summaryTotal()).toBe('70');
+
+    component.onPageChange(2);
+    const page = httpMock.expectOne(request => request.url === `${API_BASE_URL}/inventory/adjustments`);
+    page.flush({ items: [adjustment], totalCount: 70, pageNumber: 2, pageSize: 20 });
+    fixture.detectChanges();
+    expect(summaryTotal()).toBe('70');
   });
 
   it('allows void action only for owners on active adjustments', () => {
@@ -436,6 +452,28 @@ describe('InventoryAdjustmentsPageComponent', () => {
     expect(req.request.params.get('pageNumber')).toBe('3');
     expect(req.request.params.get('pageSize')).toBe('20');
     req.flush({ items: [], totalCount: 41, pageNumber: 3, pageSize: 20 });
+  });
+
+  it('refreshes the selected page size and cancels a pending history request', () => {
+    fixture.detectChanges();
+    flushInitialLoad();
+    component.filterForm.patchValue({ direction: 'Decrease' });
+    const historyUrl = `${API_BASE_URL}/inventory/adjustments`;
+
+    component.loadHistory(1, 50);
+    const previous = httpMock.expectOne(request => request.url === historyUrl);
+
+    component.loadHistory();
+    const latest = httpMock.expectOne(request => request.url === historyUrl);
+    expect(previous.cancelled).toBe(true);
+    expect(component.loading()).toBe(true);
+    expect(latest.request.params.get('pageNumber')).toBe('1');
+    expect(latest.request.params.get('pageSize')).toBe('50');
+    expect(latest.request.params.get('direction')).toBe('Decrease');
+    latest.flush({ items: [adjustment], totalCount: 1, pageNumber: 1, pageSize: 50 });
+
+    expect(component.pageSize()).toBe(50);
+    expect(component.loading()).toBe(false);
   });
 
   it('creates an adjustment and refreshes history when form emits rowChange', () => {

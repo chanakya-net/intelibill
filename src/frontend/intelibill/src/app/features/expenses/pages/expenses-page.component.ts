@@ -113,9 +113,6 @@ export class ExpensesPageComponent {
   readonly canManageExpenses = computed(() =>
     ['owner', 'manager'].includes(this.activeShopRole().toLowerCase()),
   );
-  readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.pagination().totalCount / this.pagination().pageSize)),
-  );
 
   readonly filteredExpenses = this.expenses;
   readonly totalExpenses = computed(() => this.pagination().totalCount);
@@ -132,9 +129,6 @@ export class ExpensesPageComponent {
     () => this.expenses().filter((expense) => expense.isVoided).length,
   );
   readonly filteredRowCount = computed(() => this.filteredExpenses().length);
-  readonly showPagination = computed(
-    () => this.pagination().totalCount > this.pagination().pageSize,
-  );
 
   readonly kpiItems = computed<readonly IbKpiItem[]>(() => [
     {
@@ -218,6 +212,10 @@ export class ExpensesPageComponent {
 
   onPageChange(page: number): void {
     this.expensesFacade.loadExpenses({ ...this.query(), page });
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.expensesFacade.loadExpenses({ ...this.query(), page: 1, pageSize });
   }
 
   openRecordOverlay(): void {

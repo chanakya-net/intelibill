@@ -316,31 +316,21 @@
             </table>
           </div>
 
-          <div class="po-pagination-bar">
-            <select
-              class="ib-select po-page-size__select"
-              [attr.aria-label]="'purchaseOrders.title' | transloco"
-              [ngModel]="pagination.pageSize"
-              (ngModelChange)="onPageSizeChange($event)"
-            >
-              @for (size of pageSizeOptions; track size) {
-                <option [ngValue]="size">{{ size }}</option>
-              }
-            </select>
-            <ib-pagination
-              [page]="pagination.pageNumber"
-              [pageSize]="pagination.pageSize"
-              [total]="pagination.totalCount"
-              [summaryText]="
-                'purchaseOrders.showingCount'
-                  | transloco: { visible: facade.orders().length, total: pagination.totalCount }
-              "
-              [prevLabel]="'tills.previous' | transloco"
-              [nextLabel]="'tills.next' | transloco"
-              [loading]="facade.isLoadingList()"
-              (pageChange)="onIbPageChange($event)"
-            />
-          </div>
+          <ib-pagination
+            [page]="pagination.pageNumber"
+            [pageSize]="pagination.pageSize"
+            [total]="pagination.totalCount"
+            [summaryText]="
+              'purchaseOrders.showingCount'
+                | transloco: { visible: facade.orders().length, total: pagination.totalCount }
+            "
+            [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+            [prevLabel]="'common.pagination.previous' | transloco"
+            [nextLabel]="'common.pagination.next' | transloco"
+            [loading]="facade.isLoadingList()"
+            (pageChange)="onIbPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
+          />
         }
       }
     </section>

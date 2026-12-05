@@ -31,7 +31,7 @@ import {
   LucideSearch,
   LucideSlidersHorizontal,
 } from '@lucide/angular';
-import { finalize } from 'rxjs';
+import { finalize, type Subscription } from 'rxjs';
 
 import {
   formatLocalIsoDate,
@@ -102,6 +102,9 @@ export class InventoryAdjustmentsPageComponent {
   });
   private readonly authService = inject(AuthService);
 
+  private historyRequest?: Subscription;
+  private requestedHistoryPage = { pageNumber: 1, pageSize: 20 };
+
   readonly adjustments = signal<InventoryAdjustmentHistoryItem[]>([]);
   readonly batches = signal<InventoryBatchDto[]>([]);
   readonly loading = signal(false);
@@ -110,8 +113,8 @@ export class InventoryAdjustmentsPageComponent {
   readonly isAdjustmentDialogOpen = signal(false);
   readonly isVoidDialogOpen = signal(false);
   readonly totalCount = signal(0);
-  readonly pageNumber = signal(1);
-  readonly pageSize = signal(20);
+  readonly pageNumber = signal(this.requestedHistoryPage.pageNumber);
+  readonly pageSize = signal(this.requestedHistoryPage.pageSize);
   readonly selectedAdjustment = signal<InventoryAdjustmentHistoryItem | null>(null);
   readonly fromDateValue = signal<Date | null>(null);
   readonly toDateValue = signal<Date | null>(null);
@@ -310,12 +313,17 @@ export class InventoryAdjustmentsPageComponent {
     this.loadBatches();
   }
 
-  loadHistory(pageNumber = this.pageNumber()): void {
+  loadHistory(
+    pageNumber = this.requestedHistoryPage.pageNumber,
+    pageSize = this.requestedHistoryPage.pageSize,
+  ): void {
+    this.historyRequest?.unsubscribe();
+    this.requestedHistoryPage = { pageNumber, pageSize };
     this.loading.set(true);
     const filterValue = this.filterForm.getRawValue();
     const query: InventoryAdjustmentHistoryQuery = {
       pageNumber,
-      pageSize: this.pageSize(),
+      pageSize,
       itemId: this.nullable(filterValue.itemId),
       batchId: this.nullable(filterValue.batchId),
       direction: filterValue.direction,
@@ -325,7 +333,7 @@ export class InventoryAdjustmentsPageComponent {
       includeVoided: filterValue.includeVoided ?? false,
     };
 
-    this.inventoryService
+    this.historyRequest = this.inventoryService
       .getAdjustmentHistory(query)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
@@ -337,14 +345,12 @@ export class InventoryAdjustmentsPageComponent {
           this.totalCount.set(response.totalCount);
           this.pageNumber.set(response.pageNumber);
           this.pageSize.set(response.pageSize);
+          this.requestedHistoryPage = { pageNumber: response.pageNumber, pageSize: response.pageSize };
         },
-        error: () =>
-          this.toast.show(
-            'danger',
-            this.translate('inventory.loadAdjustmentsError'),
-            undefined,
-            3500,
-          ),
+        error: () => {
+          this.requestedHistoryPage = { pageNumber: this.pageNumber(), pageSize: this.pageSize() };
+          this.toast.show('danger', this.translate('inventory.loadAdjustmentsError'), undefined, 3500);
+        },
       });
   }
 

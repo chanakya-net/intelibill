@@ -8,7 +8,10 @@ using Wolverine;
 
 namespace Intelibill.Api.Controllers;
 [ApiController, Authorize, Route("api/supplier-returns")]
-public sealed class SupplierReturnsController(IMessageBus bus, SupplierReturnService service) : AuthenticatedControllerBase(bus)
+public sealed class SupplierReturnsController(
+    IMessageBus bus,
+    SupplierReturnService service,
+    SupplierReturnHistoryReader history) : AuthenticatedControllerBase(bus)
 {
     [HttpPost("preview")]
     [LicenceAction(LicenceAction.SourceCorrection)]
@@ -36,27 +39,34 @@ public sealed class SupplierReturnsController(IMessageBus bus, SupplierReturnSer
     }
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
-    public async Task<IActionResult> List(
-        CancellationToken ct,
-        Guid? supplierId=null,
-        Guid? receiptValueId=null,
-        string? status=null,
-        int page=1,
-        int pageSize=20)
+    public async Task<IActionResult> List([FromQuery] SupplierReturnHistoryRequest request, CancellationToken cancellationToken)
     {
-        var auth=CheckAuthAndShop();
-        if(auth is not null) return auth;
-        return (
-            await service.ListAsync(
-                UserId!.Value,
-                ActiveShopId!.Value,
-                supplierId,
-                receiptValueId,
-                status,
-                page,
-                pageSize,
-                ct)).ToActionResult(Ok);
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+            return auth;
+
+        return (await history.ListAsync(
+            UserId!.Value,
+            ActiveShopId!.Value,
+            request with { Search = null },
+            cancellationToken)).ToActionResult(Ok);
     }
+
+    [HttpGet("page")]
+    [LicenceAction(LicenceAction.History)]
+    public async Task<IActionResult> ListPage([FromQuery] SupplierReturnHistoryRequest request, CancellationToken cancellationToken)
+    {
+        var auth = CheckAuthAndShop();
+        if (auth is not null)
+            return auth;
+
+        return (await history.PageAsync(
+            UserId!.Value,
+            ActiveShopId!.Value,
+            request,
+            cancellationToken)).ToActionResult(Ok);
+    }
+
     [HttpPost("{id:guid}/credit")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<IActionResult> Credit(Guid id,SupplierReturnCreditRequest request,CancellationToken ct)

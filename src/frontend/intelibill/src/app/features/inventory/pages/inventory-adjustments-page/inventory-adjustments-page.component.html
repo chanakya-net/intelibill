@@ -48,6 +48,7 @@
     data-testid="adjustment-summary"
     [attr.aria-busy]="loading()"
     [rows]="adjustmentSummaryRows()"
+    [totalCount]="totalCount()"
     [loading]="loading()"
   />
 
@@ -378,17 +379,17 @@
           }
         </div>
 
-        @if (totalCount() > pageSize()) {
-          <ib-pagination
-            [page]="pageNumber()"
-            [pageSize]="pageSize()"
-            [total]="totalCount()"
-            [prevLabel]="'shops.previousStep' | transloco"
-            [nextLabel]="'shops.nextStep' | transloco"
-            [loading]="loading()"
-            (pageChange)="onPageChange($event)"
-          />
-        }
+        <ib-pagination
+          [page]="pageNumber()"
+          [pageSize]="pageSize()"
+          [total]="totalCount()"
+          [pageSizeLabel]="'common.pagination.rowsPerPage' | transloco"
+          [prevLabel]="'common.pagination.previous' | transloco"
+          [nextLabel]="'common.pagination.next' | transloco"
+          [loading]="loading()"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="loadHistory(1, $event)"
+        />
       </div>
     </ib-card>
   }

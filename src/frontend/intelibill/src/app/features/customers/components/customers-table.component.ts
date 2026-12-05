@@ -50,7 +50,6 @@ export class CustomersTableComponent {
   @Output() newTransaction = new EventEmitter<Customer>();
 
   readonly emptyIcon = LucideUsers.icon;
-  readonly pageSizeOptions = [20, 50, 100];
 
   readonly customerStatus = deriveCustomerStatus;
   readonly customerStatusLabelKey = deriveCustomerStatusLabelKey;
@@ -61,6 +60,14 @@ export class CustomersTableComponent {
 
   get tableCustomers(): Customer[] {
     return [...this.customers];
+  }
+
+  get firstVisibleRow(): number {
+    return this.totalRows ? (this.pageNumber - 1) * this.pageSize + 1 : 0;
+  }
+
+  get lastVisibleRow(): number {
+    return Math.min(this.pageNumber * this.pageSize, this.totalRows);
   }
 
   statusTone(customer: Customer): IbTagTone {
@@ -86,8 +93,7 @@ export class CustomersTableComponent {
     this.pageChange.emit({ page: nextPage, rows: this.pageSize });
   }
 
-  onPageSizeSelect(event: Event): void {
-    const rows = Number((event.target as HTMLSelectElement).value) || this.pageSize;
+  onPageSizeChange(rows: number): void {
     this.pageChange.emit({ page: 1, rows });
   }
 
