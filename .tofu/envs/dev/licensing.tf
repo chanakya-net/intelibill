@@ -39,7 +39,8 @@ locals {
         Notifications__IntervalMilliseconds = "60000"
         # Safety-net full sweep runs twice a day so missed triggers are still caught without hourly KV traffic.
         Notifications__SweepIntervalMinutes = "720"
-      }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment)
+        }, local.licensing_peer_environment, local.licensing_mail_environment, local.licensing_catalogue_publication_environment,
+      local.licensing_razorpay_test_environment)
     }
     web = {
       port      = 4000
@@ -198,7 +199,10 @@ resource "azurerm_container_app" "licensing" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.licensing_console_secret]
+  depends_on = [
+    azurerm_role_assignment.licensing_console_secret,
+    azurerm_role_assignment.licensing_razorpay_test_secret,
+  ]
 }
 
 resource "azurerm_container_app_job" "licensing_migrate" {

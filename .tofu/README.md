@@ -150,6 +150,11 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
   its catalogue revision, price basis and accounting treatment reference. Publication approval is confirmed live in Provider
   Console with the Licensing Manager's enrolled TOTP authenticator code, so drafts do not need snapshot hashes registered
   in OpenTofu.
+- **Razorpay checkout.** Before applying Dev infrastructure, populate `razorpay-test-key-id` and
+  `razorpay-test-key-secret` in `intellibill-ring1-lic-kv` with the Razorpay Test Mode key pair. The licensing
+  API reads the latest secret versions, so rotate both for the same Razorpay account and verify a new checkout
+  after the revision picks them up. Dev checkout accepts full INR payments by net banking, UPI or card, up to
+  ₹10,000 per order. Test with a Dev shop and verify both capture in Razorpay and applied access in Intelibill.
 - **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`
   and check the saved plan for changes to its dependencies.
 - **Replacing the Container Apps environment.** Pause the deployment workflow. Keep the old addresses in
