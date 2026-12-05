@@ -1268,7 +1268,8 @@
       "cannotIssue": {
         "noTrustedKey": "This app build does not trust an offline signing key and cannot issue offline invoices.",
         "permitMissing": "No offline permission is stored for this device yet. Refresh while online before going offline.",
-        "permitUnverified": "The stored offline permission could not be verified on this device. Re-enable offline billing while online."
+        "permitUnverified": "The stored offline permission could not be verified on this device. Re-enable offline billing while online.",
+        "permitNotCurrent": "The stored offline permission has expired or was issued for another sign-in. Refresh while online before going offline."
       }
     }
   },

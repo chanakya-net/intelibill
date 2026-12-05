@@ -11,6 +11,7 @@ import {
   toOfflinePermitDisplaySummary,
   verifyDeliveredOfflineLicencePermit,
   type OfflineLicencePermitBinding,
+  type OfflineLicensePermitPayload,
   type StoredOfflineLicencePermit,
 } from '../utils/offline-licence-permit';
 import {
@@ -19,7 +20,14 @@ import {
   verifyOfflinePermitSignature,
 } from '../utils/offline-permit-signature';
 
-export type OfflineIssuanceReadiness = 'ready' | 'noTrustedKey' | 'permitMissing' | 'permitUnverified';
+export type OfflineIssuanceReadiness =
+  | 'ready'
+  | 'noTrustedKey'
+  | 'permitMissing'
+  | 'permitUnverified'
+  | 'permitNotCurrent';
+
+const NANOS_PER_MS = 1_000_000n;
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLicencePermitService {
@@ -56,7 +64,7 @@ export class OfflineLicencePermitService {
     }
 
     const stored = lease?.offlinePermit;
-    if (!stored) {
+    if (!lease || !stored) {
       return 'permitMissing';
     }
 
@@ -65,7 +73,47 @@ export class OfflineLicencePermitService {
       return 'permitUnverified';
     }
 
-    return 'ready';
+    const current = this.permitIsCurrent(verified.payload, lease, shopId, settings.deviceId);
+    return current ? 'ready' : 'permitNotCurrent';
+  }
+
+  /**
+   * The bounds issuing enforces that are known here: this sign-in, this device, this lease and its licence
+   * grant, inside the signed window. The snapshot, clock and till are left to the counter, where they are known.
+   */
+  private permitIsCurrent(
+    signed: OfflineLicensePermitPayload,
+    lease: InvoiceLeaseSnapshot,
+    shopId: string,
+    deviceId: string,
+  ): boolean {
+    const session = this.auth.session();
+    const evidence = lease.licenceEvidence;
+    if (!session || !isValidLeaseLicenceEvidence(evidence)) {
+      return false;
+    }
+
+    const scopeMatches =
+      signed.shopId === shopId &&
+      signed.userId === session.user?.id &&
+      signed.sessionId === session.sessionId &&
+      signed.deviceId === deviceId &&
+      signed.leaseId === lease.leaseId &&
+      signed.grantId === evidence.grantId &&
+      signed.grantSha256 === evidence.grantSha256;
+    if (!scopeMatches) {
+      return false;
+    }
+
+    const notBefore = parseInstantNanos(signed.notBefore);
+    const validUntil = parseInstantNanos(signed.validUntil);
+    const leaseExpires = parseInstantNanos(lease.expiresAt);
+    if (notBefore === null || validUntil === null || leaseExpires === null || validUntil > leaseExpires) {
+      return false;
+    }
+
+    const now = BigInt(Date.now()) * NANOS_PER_MS;
+    return now >= notBefore && now < validUntil;
   }
 
   async resolveBinding(shopId: string): Promise<OfflineLicencePermitBinding | null> {

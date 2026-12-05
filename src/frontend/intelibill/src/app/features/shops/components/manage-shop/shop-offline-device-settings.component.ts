@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  resource,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -64,8 +65,32 @@ export class ShopOfflineDeviceSettingsComponent {
   readonly deviceSettings = signal<OfflineSalesDeviceSettings | null>(null);
   readonly deviceLabel = signal('');
   readonly enablementErrorKey = signal('');
-  readonly issuanceReadiness = signal<OfflineIssuanceReadiness | undefined>(undefined);
-  private readinessCheckId = 0;
+  // Names the lease and permit this device holds. A write that changes neither (a label, a snapshot time)
+  // must not re-check: the check drops its answer while it runs, and the status would flicker.
+  private readonly issuanceReadinessSubject = computed(
+    () => {
+      const settings = this.deviceSettings();
+      if (!settings?.enabled) {
+        return undefined;
+      }
+      const held = [
+        settings.deviceId,
+        settings.lastReservedLease?.leaseId,
+        settings.lastOfflinePermit?.permitId,
+        settings.permitRefreshNotice,
+      ];
+      return { shopId: this.shopId(), held: held.join('|') };
+    },
+    { equal: (a, b) => a?.shopId === b?.shopId && a?.held === b?.held },
+  );
+  // No value while offline billing is disabled on this device.
+  private readonly issuanceReadinessCheck = resource({
+    params: () => this.issuanceReadinessSubject(),
+    loader: ({ params }) => this.offlineLicencePermit.issuanceReadiness(params.shopId),
+  });
+  readonly issuanceReadiness = computed<OfflineIssuanceReadiness | undefined>(() =>
+    this.issuanceReadinessCheck.hasValue() ? this.issuanceReadinessCheck.value() : undefined,
+  );
 
   readonly offlinePackStatus = this.offlinePack.status;
   readonly offlinePackNeedsUpdate = this.offlinePack.reloadRequired;
@@ -141,6 +166,8 @@ export class ShopOfflineDeviceSettingsComponent {
         return 'shops.offline.cannotIssue.permitMissing';
       case 'permitUnverified':
         return 'shops.offline.cannotIssue.permitUnverified';
+      case 'permitNotCurrent':
+        return 'shops.offline.cannotIssue.permitNotCurrent';
       default:
         return '';
     }
@@ -178,25 +205,6 @@ export class ShopOfflineDeviceSettingsComponent {
       this.deviceSettings.set(settings);
       this.deviceLabel.set(settings?.label ?? '');
     });
-
-    effect(() => {
-      const id = this.shopId();
-      const settings = this.deviceSettings();
-      if (!id || !settings?.enabled) {
-        this.readinessCheckId += 1;
-        this.issuanceReadiness.set(undefined);
-        return;
-      }
-      void this.refreshIssuanceReadiness(id);
-    });
-  }
-
-  private async refreshIssuanceReadiness(shopId: string): Promise<void> {
-    const checkId = ++this.readinessCheckId;
-    const readiness = await this.offlineLicencePermit.issuanceReadiness(shopId);
-    if (checkId === this.readinessCheckId && this.shopId() === shopId) {
-      this.issuanceReadiness.set(readiness);
-    }
   }
 
   onOfflineStorageChange(event: StorageEvent): void {
@@ -246,7 +254,6 @@ export class ShopOfflineDeviceSettingsComponent {
       }
       this.deviceSettings.set(result.settings);
       this.deviceLabel.set(result.settings.label);
-      await this.refreshIssuanceReadiness(id);
     } finally {
       this.isEnablePending.set(false);
     }

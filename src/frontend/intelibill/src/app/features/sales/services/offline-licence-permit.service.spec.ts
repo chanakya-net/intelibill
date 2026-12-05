@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthSession } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -62,6 +62,7 @@ describe('OfflineLicencePermitService', () => {
   };
 
   const clock = { rebase: vi.fn(async () => true) };
+  const insidePermitWindow = new Date(Date.parse(fields['notBefore']) + 1_000);
 
   function setup(pins: Record<string, string> = {}): OfflineLicencePermitService {
     TestBed.configureTestingModule({
@@ -129,6 +130,10 @@ describe('OfflineLicencePermitService', () => {
       licenceEvidence: deliveryFixture.leaseEvidence,
     };
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('resolves binding for an unexpired anchored lease belonging to the signed-in user', async () => {
@@ -319,7 +324,7 @@ describe('OfflineLicencePermitService', () => {
     expect(await pinnedService.issuanceReadiness(shopId)).toBe('permitUnverified');
   });
 
-  it('reports ready when the stored permit verifies against a pinned key and matches its signed fields', async () => {
+  async function storeDeliveredPermit(): Promise<OfflineLicencePermitService> {
     const service = setup({ [permitFixture.key.keyId]: permitFixture.key.publicKeySpki });
     const binding = (await service.resolveBinding(shopId))!;
     await service.acceptDeliveredPermitUnderLock(
@@ -328,7 +333,52 @@ describe('OfflineLicencePermitService', () => {
       fields['snapshotId'],
       fields['snapshotCompletedAt'],
     );
+    return service;
+  }
+
+  it('reports ready when the stored permit verifies, belongs to this sign-in and is inside its window', async () => {
+    const service = await storeDeliveredPermit();
+    // Only the date is faked: signature verification still needs real timers.
+    vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
 
     expect(await service.issuanceReadiness(shopId)).toBe('ready');
+  });
+
+  it('reports permitNotCurrent once the signed window has passed', async () => {
+    const service = await storeDeliveredPermit();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(fields['validUntil']) });
+
+    expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
+  });
+
+  it('reports permitNotCurrent when the permit was issued for another sign-in', async () => {
+    const service = await storeDeliveredPermit();
+    vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
+    sessionSignal.update((session) => ({ ...session!, sessionId: 'a-later-sign-in' }));
+
+    expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
+  });
+
+  it('stays ready for a shop being managed while another shop is the active one', async () => {
+    const service = await storeDeliveredPermit();
+    vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
+    sessionSignal.update((session) => ({ ...session!, activeShopId: 'another-shop' }));
+
+    expect(await service.issuanceReadiness(shopId)).toBe('ready');
+  });
+
+  it('reports permitNotCurrent when the lease lost its licence grant or ends before the permit does', async () => {
+    const service = await storeDeliveredPermit();
+    vi.useFakeTimers({ toFake: ['Date'], now: insidePermitWindow });
+    const leaseWithPermit = storedLease!;
+
+    storedLease = { ...leaseWithPermit, licenceEvidence: null };
+    expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
+
+    storedLease = { ...leaseWithPermit, licenceEvidence: { ...deliveryFixture.leaseEvidence, grantId: 'another-grant' } };
+    expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
+
+    storedLease = { ...leaseWithPermit, expiresAt: fields['notBefore'] };
+    expect(await service.issuanceReadiness(shopId)).toBe('permitNotCurrent');
   });
 });
