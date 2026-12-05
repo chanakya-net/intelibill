@@ -143,6 +143,9 @@ For a new subscription or resource group. Keep `RELEASE_DEPLOYMENTS_ENABLED` off
 
 ## Operations
 
+- **Licence enforcement switch.** `envs/dev/peer-signing.tf` sets `Licensing__EnforcementEnabled = "true"` on the Dev
+  Merchant API. Setting it to `"false"` and applying pauses activation of further shops without unlocking already-enforced
+  shops (see [licensing rollout](../docs/licensing-rollout.md#grants-ingress-and-switches)).
 - **Catalogue publication.** Dev approves only the drafts registered in `envs/dev/licensing.tf`. For a new or
   changed draft, review its terms and add its version ID and snapshot hash there before preparing its publication.
 - **Firewall-only change.** Plan with `-target=module.database.azurerm_postgresql_flexible_server_firewall_rule.allowed`

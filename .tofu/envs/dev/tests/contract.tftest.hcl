@@ -253,9 +253,12 @@ run "peer_signing_keeps_api_keys_and_receiver_trust_separate" {
       ] == "https://intelibill-dev-licensing-api.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io" &&
       { for env in azurerm_container_app.licensing["api"].template[0].container[0].env : env.name => env.value }[
         "EntitlementDelivery__PeerOrigin"
-      ] == "https://intelibill-dev-api.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io"
+      ] == "https://intelibill-dev-api.internal.cae-intelibill-dev.centralindia.azurecontainerapps.io" &&
+      { for env in module.environment_infrastructure.resolved_contract.api.env : env.name => env.value }[
+        "Licensing__EnforcementEnabled"
+      ] == "true"
     )
-    error_message = "The API containers must use each other's internal HTTPS origins."
+    error_message = "The API containers must use each other's internal HTTPS origins and enable licence enforcement in Dev."
   }
 }
 
