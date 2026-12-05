@@ -31,8 +31,9 @@ public sealed partial class PaidCapacityIncreaseTests
         var order = await IncreaseSeatsAsync(fixture, package, term, purchase.PreviewEndsAt);
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
+        var activatedAt = EntitlementSnapshotsV1.Instant(delivery.AuthClock);
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb,
-            $"UPDATE shop_license_states SET enforcement_activated_at=now() WHERE shop_id='{shop.ShopId}'");
+            $"UPDATE shop_license_states SET enforcement_activated_at='{activatedAt:O}'::timestamptz WHERE shop_id='{shop.ShopId}'");
         await PayAsync(package, order);
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);

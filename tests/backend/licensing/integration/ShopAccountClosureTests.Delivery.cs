@@ -26,9 +26,10 @@ public sealed partial class ShopAccountClosureTests
         await EntitlementDeliveryFixture.LinkAsync(account, owner, owner, term);
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
+        var activatedAt = Intelibill.Shared.Contracts.V1.EntitlementSnapshotsV1.Instant(fixture.AuthClock);
         await fixture.MerchantScalarAsync($"""
-            UPDATE shop_license_states SET enforcement_activated_at = now() WHERE shop_id = '{owner.ShopId:D}'
-            RETURNING shop_id
+            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
+            WHERE shop_id = '{owner.ShopId:D}' RETURNING shop_id
             """);
         var till = await RestrictionPropagationTests.OpenTillAsync(fixture, owner);
         var before = await fixture.LatestSnapshotAsync(owner.ShopId);

@@ -77,11 +77,14 @@ public sealed partial class ReviewedShopReopeningTests
         }
     }
 
-    private static async Task ActivateAsync(EntitlementDeliveryFixture fixture, Merchant owner) =>
+    private static async Task ActivateAsync(EntitlementDeliveryFixture fixture, Merchant owner)
+    {
+        var activatedAt = Intelibill.Shared.Contracts.V1.EntitlementSnapshotsV1.Instant(fixture.AuthClock);
         await fixture.MerchantScalarAsync($"""
-            UPDATE shop_license_states SET enforcement_activated_at = now() WHERE shop_id = '{owner.ShopId:D}'
-            RETURNING shop_id
+            UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
+            WHERE shop_id = '{owner.ShopId:D}' RETURNING shop_id
             """);
+    }
 
     private static async Task AssertTradingHeldAsync(Merchant owner)
     {
