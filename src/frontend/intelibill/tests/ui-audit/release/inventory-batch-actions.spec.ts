@@ -1,3 +1,4 @@
+import { batchPage, isBatchPageUrl } from '../fixtures/batch-directory.fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { session, SHOP_A, USER, startPurchaseReceivingServer } from './purchase-receiving-server';
@@ -41,7 +42,7 @@ for (const width of [1440, 390]) {
       session(),
     );
     const voids: string[] = [];
-    await page.route('**/api/inventory/batches', (route) => json(route, [batch, targetBatch]));
+    await page.route(isBatchPageUrl, (route) => json(route, batchPage([batch, targetBatch])));
     await page.route('**/api/inventory/batches/batch-target/void', (route) => {
       voids.push(route.request().method());
       return route.fulfill({ status: 204 });
@@ -289,14 +290,14 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
         const dialog = await enterReceiptCorrection(page, '500');
         await dialog.getByRole('button', { name: 'Post correction' }).click();
         await expect(check(page)).toBeEnabled();
-        await page.route('**/api/inventory/batches', async (route) => {
+        await page.route(isBatchPageUrl, async (route) => {
           await readGate.promise;
           if (read === 'failed') return route.abort('failed');
           if (read === 'denied' && state.security)
             return route.fulfill({ status: 403, json: { code: 'Licence.SecuritySuspended' } });
-          return json(route, state.rows);
+          return json(route, batchPage(state.rows));
         });
-        const loading = page.waitForRequest('**/api/inventory/batches');
+        const loading = page.waitForRequest(request => isBatchPageUrl(new URL(request.url())));
         await page.reload();
         await loading;
         const banner = page.getByTestId('receipt-cost-recovery');
@@ -305,8 +306,8 @@ test.describe('ReceiptCorrectionGate receipt correction recovery', () => {
         await page.screenshot({ path: info.outputPath('read-pending.png') });
 
         const finished = read === 'failed'
-          ? page.waitForEvent('requestfailed', { predicate: (request) => request.url().endsWith('/api/inventory/batches') })
-          : page.waitForResponse('**/api/inventory/batches').then(async (response) => {
+          ? page.waitForEvent('requestfailed', { predicate: (request) => isBatchPageUrl(new URL(request.url())) })
+          : page.waitForResponse(response => isBatchPageUrl(new URL(response.url()))).then(async (response) => {
             if (read === 'denied') {
               expect(response.status()).toBe(403);
               expect(await response.json()).toMatchObject({ code: 'Licence.SecuritySuspended' });

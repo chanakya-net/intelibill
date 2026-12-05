@@ -6,7 +6,7 @@ using Intelibill.Application.Common.Time;
 using ErrorOr;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Features.Inventory.DTOs;
-using Intelibill.Application.Features.Inventory.Queries.GetInventoryBatches;
+using Intelibill.Application.Features.Expenses.DTOs;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
 
@@ -16,10 +16,16 @@ public sealed class GetInventoryBatchesQueryHandler(
     IUserRepository userRepository,
     IShopRepository shopRepository,
     IInventoryBatchRepository inventoryBatchRepository,
-    IPurchaseReceiptValueRepository purchaseReceiptValueRepository, SaleExpiryGuard expiryGuard, IBusinessClock clock, IExpiryPolicyFence expiryFence, IUnitOfWork unitOfWork)
+    IPurchaseReceiptValueRepository purchaseReceiptValueRepository,
+    SaleExpiryGuard expiryGuard,
+    IBusinessClock clock,
+    IExpiryPolicyFence expiryFence,
+    IUnitOfWork unitOfWork)
 {
     [LicenceAction(LicenceAction.History)]
-    public async Task<ErrorOr<IReadOnlyList<InventoryBatchDto>>> Handle(GetInventoryBatchesQuery query, CancellationToken cancellationToken)
+    public async Task<ErrorOr<PaginatedList<InventoryBatchDto>>> Handle(
+        GetInventoryBatchesQuery query,
+        CancellationToken cancellationToken)
     {
         var user = await userRepository.GetByIdAsync(query.UserId, cancellationToken);
         if (user is null)
@@ -34,24 +40,64 @@ public sealed class GetInventoryBatchesQueryHandler(
         if (membership is null)
             return Errors.Shop.MembershipNotFound;
 
-        return await PostingTransaction.RunAsync<IReadOnlyList<InventoryBatchDto>>(unitOfWork, async ct =>
+        return await PostingTransaction.RunAsync<PaginatedList<InventoryBatchDto>>(unitOfWork, async ct =>
         {
             var locked = await expiryFence.AcquireAsync(query.ShopId, false, ct);
-            if (locked.IsError) return locked.Errors;
-            var date = clock.Today(shop.BusinessTimeZoneId);
-            var batches = await inventoryBatchRepository.GetByShopAsync(query.ShopId, cancellationToken);
-            var receipts = (await purchaseReceiptValueRepository.GetByShopAsync(query.ShopId, cancellationToken))
-                .ToDictionary(r => r.InventoryBatchId);
+            if (locked.IsError)
+                return locked.Errors;
 
-            var result = new List<InventoryBatchDto>();
-            var evaluation = await expiryGuard.BeginEvaluationAsync(query.ShopId, date, batches.Select(x => x.ItemId), ct);
-            foreach (var batch in batches)
+            var date = clock.Today(shop.BusinessTimeZoneId);
+            if (query.Directory is not { } directory)
             {
-                var decision = evaluation.EvaluateBatch(batch);
-                result.Add(ToDto(batch, receipts.GetValueOrDefault(batch.Id)) with { QuarantinedQuantity = batch.QuarantinedQuantity, AvailableQuantity = decision.AvailableQuantity, Sellability = decision });
+                var batches = await inventoryBatchRepository.GetByShopAsync(query.ShopId, ct);
+                var receipts = await purchaseReceiptValueRepository.GetByShopAsync(query.ShopId, ct);
+                var items = await MapBatchesAsync(query.ShopId, date, batches, receipts, ct);
+                return new PaginatedList<InventoryBatchDto>(items, items.Count, 1, items.Count);
             }
-            return result;
+
+            var pageSize = directory.PageSize > 0 ? Math.Min(directory.PageSize, 100) : 10;
+            var filter = new InventoryBatchPageFilter(
+                query.ShopId,
+                Math.Max(directory.PageNumber, 1),
+                pageSize,
+                directory.Search,
+                directory.IsVoided,
+                directory.From?.ToUniversalTime(),
+                directory.To?.ToUniversalTime(),
+                directory.BatchId);
+            var page = await inventoryBatchRepository.GetPageAsync(filter, ct);
+            if (page.Items.Count == 0)
+                return new PaginatedList<InventoryBatchDto>([], page.TotalCount, page.PageNumber, pageSize);
+
+            var pageReceipts = await purchaseReceiptValueRepository.GetByBatchIdsAsync(
+                query.ShopId, page.Items.Select(batch => batch.Id).ToArray(), ct);
+            var pageItems = await MapBatchesAsync(query.ShopId, date, page.Items, pageReceipts, ct);
+            return new PaginatedList<InventoryBatchDto>(pageItems, page.TotalCount, page.PageNumber, pageSize);
         }, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<InventoryBatchDto>> MapBatchesAsync(
+        Guid shopId,
+        DateOnly date,
+        IReadOnlyList<InventoryBatch> batches,
+        IReadOnlyList<PurchaseReceiptValue> receipts,
+        CancellationToken cancellationToken)
+    {
+        var receiptByBatch = receipts.ToDictionary(receipt => receipt.InventoryBatchId);
+        var evaluation = await expiryGuard.BeginEvaluationAsync(shopId, date, batches.Select(batch => batch.ItemId), cancellationToken);
+        var result = new List<InventoryBatchDto>(batches.Count);
+        foreach (var batch in batches)
+        {
+            var decision = evaluation.EvaluateBatch(batch);
+            result.Add(ToDto(batch, receiptByBatch.GetValueOrDefault(batch.Id)) with
+            {
+                QuarantinedQuantity = batch.QuarantinedQuantity,
+                AvailableQuantity = decision.AvailableQuantity,
+                Sellability = decision,
+            });
+        }
+
+        return result;
     }
 
     private static InventoryBatchDto ToDto(InventoryBatch b, PurchaseReceiptValue? receipt) =>

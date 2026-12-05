@@ -438,3 +438,16 @@ export interface BatchFilters {
   readonly fromDate: string;
   readonly toDate: string;
 }
+
+export interface InventoryBatchPageQuery extends Partial<BatchFilters> {
+  readonly pageNumber: number;
+  readonly pageSize: number;
+  readonly batchId?: string;
+}
+
+export interface InventoryBatchPage {
+  readonly items: readonly InventoryBatchDto[];
+  readonly totalCount: number;
+  readonly pageNumber: number;
+  readonly pageSize: number;
+}

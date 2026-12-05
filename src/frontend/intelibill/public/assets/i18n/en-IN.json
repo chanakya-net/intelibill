@@ -906,7 +906,7 @@
     "paginationFooter": "Showing {{start}} to {{end}} of {{total}} products",
     "printLabels": "Print labels",
     "printSelectedLabels": "Print Selected Labels",
-    "selectAllBatches": "Select all batches",
+    "selectPageBatches": "Select all batches on this page",
     "printSuccessfulRows": "Print labels for successful rows",
     "barcodeLabels": {
       "title": "Print Barcode Labels",

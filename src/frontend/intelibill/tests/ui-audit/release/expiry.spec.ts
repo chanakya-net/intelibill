@@ -1,3 +1,4 @@
+import { batchPage } from '../fixtures/batch-directory.fixture';
 import { observeOnlyShopSetup } from '../support/shop-setup-mock';
 import { customerDirectoryResponse } from '../support/party-directory-mock';
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test';
@@ -321,8 +322,8 @@ async function fixtures(page: Page) {
           eInvoiceAttestedAt: null,
         },
       });
-    if (path === '/api/inventory/batches')
-      return json(r, [
+    if (path === '/api/inventory/batches/page')
+      return json(r, batchPage([
         controls.noHolds
           ? { ...batch, quantity: 0, quarantinedQuantity: 0, availableQuantity: 0 }
           : controls.fullyQuarantined
@@ -345,7 +346,7 @@ async function fixtures(page: Page) {
                 },
               }
             : batch,
-      ]);
+      ]));
     if (path.endsWith('/dispositions')) {
       if (r.request().method() !== 'POST') {
         if (controls.noHolds) return json(r, []);

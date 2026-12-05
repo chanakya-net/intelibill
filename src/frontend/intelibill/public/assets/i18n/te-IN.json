@@ -906,7 +906,7 @@
     "paginationFooter": "{{total}} ఉత్పత్తులలో {{start}} నుండి {{end}} వరకు చూపుతోంది",
     "printLabels": "లేబుల్‌లను ముద్రించండి",
     "printSelectedLabels": "ఎంచుకున్న లేబుల్‌లను ప్రింట్ చేయండి",
-    "selectAllBatches": "అన్ని బ్యాచ్‌లను ఎంచుకోండి",
+    "selectPageBatches": "ఈ పేజీలోని అన్ని బ్యాచ్‌లను ఎంచుకోండి",
     "printSuccessfulRows": "విజయవంతమైన అడ్డు వరుసల కోసం లేబుల్‌లను ముద్రించండి",
     "barcodeLabels": {
       "title": "బార్‌కోడ్ లేబుల్‌లను ప్రింట్ చేయండి",

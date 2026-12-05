@@ -221,7 +221,8 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
   }
 
   async load(): Promise<void> {
-    if (!this.isCurrent(this.generation)) {
+    const scope = this.openingScope;
+    if (!scope || !this.isCurrent(this.generation)) {
       return;
     }
     const generation = ++this.generation;
@@ -229,9 +230,9 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
     this.busy.set(true);
     this.message.set('');
     try {
-      const [history, batches, policy, zone] = await Promise.all([
+      const [history, batch, policy, zone] = await Promise.all([
         firstValueFrom(this.service.history(batchId)),
-        firstValueFrom(this.inventory.getInventoryBatches()),
+        firstValueFrom(this.inventory.getInventoryBatch(batchId, scope)),
         firstValueFrom(this.policies.read(this.batch.itemId)),
         firstValueFrom(this.policies.businessTimeZone()),
         this.access.refresh(),
@@ -240,7 +241,7 @@ export class BatchDispositionDialogComponent implements OnChanges, OnDestroy {
         return;
       }
       this.history.set(history);
-      this.current = batches.find((x) => x.id === batchId) ?? null;
+      this.current = batch;
       this.policy = policy.effectivePolicy;
       this.catalogVersion = policy.catalogVersion;
       this.businessTimeZone = zone;

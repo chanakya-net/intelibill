@@ -108,7 +108,7 @@
     role="region"
     [attr.aria-label]="'inventory.batchListTitle' | transloco"
   >
-    @if (pagedBatches.length === 0) {
+    @if (batches.length === 0) {
       <ib-empty-state [description]="'inventory.noItemsFound' | transloco" />
     } @else {
       <table class="ib-table">
@@ -120,7 +120,7 @@
                 class="row-checkbox"
                 [checked]="isAllSelectableSelected()"
                 [disabled]="!hasSelectableBatches()"
-                [attr.aria-label]="'inventory.selectAllBatches' | transloco"
+                [attr.aria-label]="'inventory.selectPageBatches' | transloco"
                 (change)="onSelectAllCheckbox($event)"
               />
             </th>
@@ -134,7 +134,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (batch of pagedBatches; track batch.id) {
+          @for (batch of batches; track batch.id) {
             <tr
               class="ib-table__row--clickable"
               [class.batch-row--voided]="batch.isVoided"
@@ -217,17 +217,18 @@
     }
   </div>
 
-  @if (batches.length > pageSize) {
-    <ib-pagination
-      [page]="currentPage()"
-      [pageSize]="pageSize"
-      [total]="batches.length"
-      [prevLabel]="'shops.previousStep' | transloco"
-      [nextLabel]="'shops.nextStep' | transloco"
-      (pageChange)="currentPage.set($event)"
-    />
-  }
 </div>
+
+@if (totalCount > pageSize) {
+  <ib-pagination
+    [page]="page"
+    [pageSize]="pageSize"
+    [total]="totalCount"
+    [prevLabel]="'shops.previousStep' | transloco"
+    [nextLabel]="'shops.nextStep' | transloco"
+    (pageChange)="pageChange.emit($event)"
+  />
+}
 
 @if (dispositionBatch; as batch) {
   <app-batch-disposition-dialog

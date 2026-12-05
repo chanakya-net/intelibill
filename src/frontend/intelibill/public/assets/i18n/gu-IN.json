@@ -906,7 +906,7 @@
     "paginationFooter": "{{total}} ઉત્પાદનોમાંથી {{start}} થી {{end}} દર્શાવે છે",
     "printLabels": "લેબલ્સ છાપો",
     "printSelectedLabels": "પસંદ કરેલ લેબલ્સ છાપો",
-    "selectAllBatches": "બધી બેચ પસંદ કરો",
+    "selectPageBatches": "આ પેજ પરની બધી બેચ પસંદ કરો",
     "printSuccessfulRows": "સફળ પંક્તિઓ માટે લેબલ્સ છાપો",
     "barcodeLabels": {
       "title": "બારકોડ લેબલ્સ છાપો",

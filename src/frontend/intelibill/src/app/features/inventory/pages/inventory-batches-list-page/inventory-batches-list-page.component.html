@@ -59,7 +59,7 @@
     <ib-card class="ib-table-fill">
       <div class="batches-panel-body ib-table-fill">
         <app-batches-filter-bar
-          [filters]="batchFilters()"
+          [filters]="directory.filters()"
           (filtersChange)="onFiltersChange($event)"
         />
 
@@ -74,9 +74,14 @@
         } @else {
           <app-batches-table
             class="ib-table-fill"
-            [batches]="filteredBatches()"
-            [selectedBatchIds]="selectedBatchIds()"
+            [batches]="batches()"
+            [page]="directory.pageNumber()"
+            [pageSize]="directory.pageSize"
+            [totalCount]="directory.totalCount()"
+            [selectedBatchIds]="directory.selectedIds()"
+            [selectedRows]="directory.selectedRows()"
             [canCorrectReceiptCost]="canCorrectReceiptCost()"
+            (pageChange)="directory.openPage($event)"
             (batchClicked)="onBatchTableSelect($event)"
             (batchAction)="onBatchTableAction($event)"
             (selectionChange)="onBatchSelectionChange($event)"

@@ -111,7 +111,7 @@ function setup(reasonCode = 'Expiry.RequiredDateMissing') {
           businessTimeZone: () => of('Asia/Kolkata'),
         },
       },
-      { provide: InventoryService, useValue: { getInventoryBatches: () => of([batch]) } },
+      { provide: InventoryService, useValue: { getInventoryBatch: () => of(batch) } },
     ],
   });
   const fixture = TestBed.createComponent(BatchDispositionDialogComponent);

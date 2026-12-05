@@ -8,7 +8,6 @@ import {
   Input,
   Output,
   inject,
-  signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -85,7 +84,11 @@ export class BatchesTableComponent {
   readonly expiryStatusKey = expiryStatusKey;
   private readonly translocoService = inject(TranslocoService);
 
-  @Input({ required: true }) batches: InventoryBatchDto[] = [];
+  @Input({ required: true }) batches: readonly InventoryBatchDto[] = [];
+  @Input() page = 1;
+  @Input() pageSize = 10;
+  @Input() totalCount = 0;
+  @Input() selectedRows: readonly InventoryBatchDto[] = [];
   @Input() loading = false;
   @Input() canCorrectReceiptCost = false;
   @Input() set selectedBatchIds(value: readonly string[] | null | undefined) {
@@ -100,18 +103,12 @@ export class BatchesTableComponent {
   @Output() batchAction = new EventEmitter<BatchTableAction>();
   @Output() selectionChange = new EventEmitter<readonly string[]>();
 
-  readonly pageSize = 10;
-  readonly currentPage = signal(1);
+  @Output() pageChange = new EventEmitter<number>();
 
   private _selectedBatchIds: readonly string[] = [];
   private selectedBatchIdSet = new Set<string>();
   rowMenuItems: BatchRowMenuItem[] = [];
   private pendingRowMenu: { menu: RowMenuHandle; target: EventTarget | null } | null = null;
-
-  get pagedBatches(): InventoryBatchDto[] {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.batches.slice(start, start + this.pageSize);
-  }
 
   prepareRowActions(batch: InventoryBatchDto): void {
     this.rowMenuItems = this.rowActionItems(batch);
@@ -135,7 +132,7 @@ export class BatchesTableComponent {
   }
 
   selectedReceiptLots(): InventoryBatchDto[] {
-    return this.batches.filter((x) => this.selectedBatchIdSet.has(x.id) && !!x.receiptValueId);
+    return this.selectedRows.filter(row => !!row.receiptValueId);
   }
 
   selectedSupplierLots(): boolean {
@@ -201,8 +198,15 @@ export class BatchesTableComponent {
   }
 
   onSelectAllChange(selected: boolean): void {
-    const selectableIds = this.batches.filter((batch) => !batch.isVoided).map((batch) => batch.id);
-    this.selectionChange.emit(selected ? selectableIds : []);
+    const selection = new Set(this.selectedBatchIds);
+    for (const batch of this.batches) {
+      if (selected && !batch.isVoided) {
+        selection.add(batch.id);
+      } else {
+        selection.delete(batch.id);
+      }
+    }
+    this.selectionChange.emit([...selection]);
   }
 
   isBatchSelected(batchId: string): boolean {

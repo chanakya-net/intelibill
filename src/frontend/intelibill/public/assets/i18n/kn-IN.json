@@ -906,7 +906,7 @@
     "paginationFooter": "{{total}} ಉತ್ಪನ್ನಗಳ {{start}} ರಿಂದ {{end}} ವರೆಗೆ ತೋರಿಸಲಾಗುತ್ತಿದೆ",
     "printLabels": "ಲೇಬಲ್‌ಗಳನ್ನು ಮುದ್ರಿಸಿ",
     "printSelectedLabels": "ಆಯ್ಕೆಮಾಡಿದ ಲೇಬಲ್‌ಗಳನ್ನು ಮುದ್ರಿಸಿ",
-    "selectAllBatches": "ಎಲ್ಲಾ ಬ್ಯಾಚ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "selectPageBatches": "ಈ ಪುಟದಲ್ಲಿರುವ ಎಲ್ಲಾ ಬ್ಯಾಚ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
     "printSuccessfulRows": "ಯಶಸ್ವಿ ಸಾಲುಗಳಿಗಾಗಿ ಲೇಬಲ್‌ಗಳನ್ನು ಮುದ್ರಿಸಿ",
     "barcodeLabels": {
       "title": "ಬಾರ್‌ಕೋಡ್ ಲೇಬಲ್‌ಗಳನ್ನು ಮುದ್ರಿಸಿ",

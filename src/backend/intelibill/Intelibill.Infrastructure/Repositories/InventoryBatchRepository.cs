@@ -79,6 +79,44 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 
+    public async Task<InventoryBatchPage> GetPageAsync(
+        InventoryBatchPageFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        var query = DbSet.AsNoTracking().Where(batch => batch.ShopId == filter.ShopId);
+        if (filter.BatchId is { } batchId)
+            query = query.Where(batch => batch.Id == batchId);
+        if (filter.IsVoided is { } isVoided)
+            query = query.Where(batch => batch.IsVoided == isVoided);
+        if (filter.From is { } from)
+            query = query.Where(batch => batch.CreatedAt >= from);
+        if (filter.To is { } to)
+            query = query.Where(batch => batch.CreatedAt < to);
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var pattern = "%" + EscapeLikePattern(filter.Search.Trim()) + "%";
+            query = query.Where(batch =>
+                EF.Functions.ILike(batch.Item.Name, pattern, "\\")
+                || EF.Functions.ILike(batch.Item.Barcode, pattern, "\\")
+                || EF.Functions.ILike(batch.BatchNumber, pattern, "\\"));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        if (totalCount == 0)
+            return new([], 0, 1);
+
+        // A refresh can remove the last row from a filtered page.
+        var lastPage = (totalCount - 1) / filter.PageSize + 1;
+        var pageNumber = Math.Min(filter.PageNumber, lastPage);
+        var items = await query.Include(batch => batch.Item)
+            .OrderByDescending(batch => batch.CreatedAt)
+            .ThenByDescending(batch => batch.Id)
+            .Skip((pageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
+            .ToListAsync(cancellationToken);
+        return new(items, totalCount, pageNumber);
+    }
+
     public async Task<IReadOnlyList<InventoryBatch>> GetByItemIdsAndBatchNumbersAsync(
         Guid shopId,
         IReadOnlyList<Guid> itemIds,

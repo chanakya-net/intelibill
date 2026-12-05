@@ -906,7 +906,7 @@
     "paginationFooter": "{{total}} পণ্যের মধ্যে {{start}} থেকে {{end}} দেখানো হচ্ছে",
     "printLabels": "লেবেল প্রিন্ট করুন",
     "printSelectedLabels": "নির্বাচিত লেবেল প্রিন্ট করুন",
-    "selectAllBatches": "সব ব্যাচ নির্বাচন করুন",
+    "selectPageBatches": "এই পৃষ্ঠার সব ব্যাচ নির্বাচন করুন",
     "printSuccessfulRows": "সফল সারিগুলির জন্য লেবেল প্রিন্ট করুন",
     "barcodeLabels": {
       "title": "বারকোড লেবেল প্রিন্ট করুন",
