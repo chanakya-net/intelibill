@@ -33,7 +33,11 @@ public interface IOfflineLicencePermitIssuer
     /// signature, so <c>OfflinePermit.SigningUnavailable</c> is only ever answered while those bounds
     /// still hold; one that passed during the wait is answered as itself.
     /// </remarks>
-    Task<ErrorOr<OfflineGrantEvidence>> CaptureGrantAsync(SessionClaims? session, InvoiceLease lease, CancellationToken ct);
+    Task<ErrorOr<OfflineGrantEvidence>> CaptureGrantAsync(
+        SessionClaims? session,
+        InvoiceLease lease,
+        DateTimeOffset reservedAt,
+        CancellationToken ct);
 
     /// <summary>
     /// Starts a server-owned snapshot capture fixed at start to one authenticated grant and lease scope.

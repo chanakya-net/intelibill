@@ -8,7 +8,7 @@ const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
 const ITEM = {
   id: 'item-1', name: 'Fixture widget', barcode: 'EXISTING-1', description: null,
   uom: 'pcs', isActive: true, quantityScale: 0, unitCode: 'PCS', currentStock: 3,
-  unitPrice: 20, currentStockValue: 60, reorderLevel: 0, stockStatus: 'healthy',
+  unitPrice: 20, stockValueAtSalesPrice: 60, reorderLevel: 0, stockStatus: 'healthy',
   defaultTaxRatePercent: 0, defaultTaxIncluded: false,
 };
 const SERVICE = {
@@ -87,7 +87,7 @@ async function installFixture(page: Page) {
     if (route.request().method() === 'GET') return json(route, {
       items, totalCount: items.length, pageNumber: 1, pageSize: 20,
       summary: { totalItems: items.length, activeItems: items.length, inactiveItems: 0,
-        totalStockValue: 60, runningLowStockCount: 0, criticalStockCount: 0 },
+        totalStockValueAtSalesPrice: 60, runningLowStockCount: 0, criticalStockCount: 0 },
     });
     if (state.writeDenial) return refuse(log, route, url, state.writeDenial);
     const item = { ...ITEM, ...route.request().postDataJSON(), id: 'item-' + (items.length + 1) };

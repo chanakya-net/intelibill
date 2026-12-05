@@ -265,6 +265,49 @@ public class OfflineInvoiceArithmeticValidatorTests
         Assert.Contains("items[0].preTaxAmountBeforeDiscount supplied 10.00 expected 11.00", summary, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Validate_AuditBasket_ExpectsTotalBeforeDiscountOf968()
+    {
+        var coffee = Line(2.5m, 236m, 18m, true, preTax: 500m, taxable: 450m, tax: 81m, total: 531m) with
+        {
+            ItemDiscountAmount = 50m,
+            ItemDiscountOverrideType = InstantDiscountType.Percentage,
+            ItemDiscountOverrideValue = 10m,
+        };
+        var lentils = Line(3m, 120m, 5m, false, preTax: 360m, taxable: 360m, tax: 18m, total: 378m);
+        var itemDiscountOnly = Sale([coffee, lentils], calculationVersion: 1) with
+        {
+            TotalBeforeDiscount = 968m,
+        };
+
+        var verdict = OfflineInvoiceArithmeticValidator.Validate(itemDiscountOnly);
+        Assert.Empty(verdict.Mismatches);
+
+        var withSaleDiscountCoffee = coffee with
+        {
+            SaleDiscountAmount = 6.67m,
+            TaxableAmount = 443.33m,
+            TaxAmount = 79.80m,
+            TotalAmount = 523.13m,
+        };
+        var withSaleDiscountLentils = lentils with
+        {
+            SaleDiscountAmount = 5.33m,
+            TaxableAmount = 354.67m,
+            TaxAmount = 17.73m,
+            TotalAmount = 372.40m,
+        };
+        var withSaleDiscount = Sale([withSaleDiscountCoffee, withSaleDiscountLentils], calculationVersion: 1) with
+        {
+            TotalBeforeDiscount = 968m,
+            SaleDiscountOverrideType = InstantDiscountType.Flat,
+            SaleDiscountOverrideValue = 12m,
+        };
+
+        var saleDiscountVerdict = OfflineInvoiceArithmeticValidator.Validate(withSaleDiscount);
+        Assert.Empty(saleDiscountVerdict.Mismatches);
+    }
+
     private static IEnumerable<JsonElement> ContractCases(string fileName)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Contracts", fileName)));

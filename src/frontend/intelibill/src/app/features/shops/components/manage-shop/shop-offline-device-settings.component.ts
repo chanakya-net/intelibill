@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  resource,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +22,10 @@ import {
   OfflineSalesDeviceSettingsStorage,
 } from '../../../../core/storage/offline-sales-device-settings.storage';
 import { LocaleInstantPipe } from '../../../../shared/pipes/locale-instant.pipe';
+import {
+  OfflineLicencePermitService,
+  type OfflineIssuanceReadiness,
+} from '../../../sales/services/offline-licence-permit.service';
 import { OfflineSalesDeviceEnablementService } from '../../../sales/services/offline-sales-device-enablement.service';
 import {
   formatOfflinePackVersion,
@@ -30,6 +35,7 @@ import {
   getOfflineReadinessState,
   offlineEnablementErrorKeyForReason,
   offlineEnablementProgressKey,
+  type OfflineReadinessState,
 } from './manage-shop-offline.helper';
 
 @Component({
@@ -46,6 +52,7 @@ export class ShopOfflineDeviceSettingsComponent {
   readonly networkStatus = inject(NetworkStatusService);
   private readonly offlineDeviceSettingsStorage = inject(OfflineSalesDeviceSettingsStorage);
   private readonly offlineDeviceEnablement = inject(OfflineSalesDeviceEnablementService);
+  private readonly offlineLicencePermit = inject(OfflineLicencePermitService);
   private readonly offlinePack = inject(OfflinePackService);
   private readonly localeFormatting = inject(LocaleFormattingService);
 
@@ -58,6 +65,32 @@ export class ShopOfflineDeviceSettingsComponent {
   readonly deviceSettings = signal<OfflineSalesDeviceSettings | null>(null);
   readonly deviceLabel = signal('');
   readonly enablementErrorKey = signal('');
+  // Names the lease and permit this device holds. A write that changes neither (a label, a snapshot time)
+  // must not re-check: the check drops its answer while it runs, and the status would flicker.
+  private readonly issuanceReadinessSubject = computed(
+    () => {
+      const settings = this.deviceSettings();
+      if (!settings?.enabled) {
+        return undefined;
+      }
+      const held = [
+        settings.deviceId,
+        settings.lastReservedLease?.leaseId,
+        settings.lastOfflinePermit?.permitId,
+        settings.permitRefreshNotice,
+      ];
+      return { shopId: this.shopId(), held: held.join('|') };
+    },
+    { equal: (a, b) => a?.shopId === b?.shopId && a?.held === b?.held },
+  );
+  // No value while offline billing is disabled on this device.
+  private readonly issuanceReadinessCheck = resource({
+    params: () => this.issuanceReadinessSubject(),
+    loader: ({ params }) => this.offlineLicencePermit.issuanceReadiness(params.shopId),
+  });
+  readonly issuanceReadiness = computed<OfflineIssuanceReadiness | undefined>(() =>
+    this.issuanceReadinessCheck.hasValue() ? this.issuanceReadinessCheck.value() : undefined,
+  );
 
   readonly offlinePackStatus = this.offlinePack.status;
   readonly offlinePackNeedsUpdate = this.offlinePack.reloadRequired;
@@ -90,8 +123,8 @@ export class ShopOfflineDeviceSettingsComponent {
     return display.kind === 'deadline' ? this.localeFormatting.formatExactInstant(display.validUntil) : '';
   });
 
-  readonly readinessState = computed<'enabled' | 'needsSetup'>(() =>
-    getOfflineReadinessState(this.shopId(), this.deviceSettings()),
+  readonly readinessState = computed<OfflineReadinessState>(() =>
+    getOfflineReadinessState(this.shopId(), this.deviceSettings(), this.issuanceReadiness()),
   );
 
   readonly isPackIncomplete = computed(
@@ -99,10 +132,45 @@ export class ShopOfflineDeviceSettingsComponent {
   );
 
   readonly statusTone = computed<IbTagTone>(() => {
-    if (this.readinessState() !== 'enabled') {
+    const state = this.readinessState();
+    if (state === 'cannotIssue') {
+      return 'warn';
+    }
+    if (state !== 'enabled') {
       return 'neutral';
     }
     return this.isPackIncomplete() ? 'warn' : 'success';
+  });
+
+  readonly statusLabelKey = computed<string>(() => {
+    const state = this.readinessState();
+    if (state === 'cannotIssue') {
+      return 'shops.offline.statusCannotIssue';
+    }
+    if (state === 'enabled') {
+      return this.isPackIncomplete()
+        ? 'offlineSalesDevice.statusPackIncomplete'
+        : 'offlineSalesDevice.statusEnabled';
+    }
+    return 'offlineSalesDevice.statusNeedsSetup';
+  });
+
+  readonly cannotIssueReasonKey = computed<string>(() => {
+    if (this.readinessState() !== 'cannotIssue') {
+      return '';
+    }
+    switch (this.issuanceReadiness()) {
+      case 'noTrustedKey':
+        return 'shops.offline.cannotIssue.noTrustedKey';
+      case 'permitMissing':
+        return 'shops.offline.cannotIssue.permitMissing';
+      case 'permitUnverified':
+        return 'shops.offline.cannotIssue.permitUnverified';
+      case 'permitNotCurrent':
+        return 'shops.offline.cannotIssue.permitNotCurrent';
+      default:
+        return '';
+    }
   });
 
   readonly snapshotAgeLabel = computed(() =>

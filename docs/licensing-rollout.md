@@ -42,18 +42,36 @@ NOBYPASSRLS NOINHERIT`, own nothing, cannot create objects and can connect only 
 ## How the two services trust each other locally
 
 The script creates `.env.registration/` (git-ignored) on first use: a local CA, a server certificate for
-`licensing-api`, a merchant RSA signing key, and the admin MFA and session-signing keys.
+`licensing-api`, four distinct merchant RSA signing keypairs (`merchant`, `billing-delegation`,
+`shop-affiliation`, `shop-trial`), the admin MFA and session-signing keys (`mfa-key`, `session-key`), and
+`mfa-key.fingerprint`.
 
 - Licensing also listens on `https://licensing-api:8443` inside the Compose network; the merchant container
   trusts the local CA.
-- The merchant signs with key ID `local-shop-registration`; licensing holds its public key under
-  `EntitlementDelivery__PublicKeys__local-shop-registration`.
-- Only merchant-to-licensing `EntitlementDelivery` is wired, which is what shop registration needs. Billing
-  delegation, affiliation and trial delivery, and licensing-to-merchant snapshots are not: merchant Billing calls
-  answer 503 `Billing.DelegationUnavailable` and owner decisions stay pending. To exercise them, add the keys
-  under [Signed channels](#signed-channels) or use the integration fixtures.
+- All four merchant-to-licensing signed channels are wired with separate 3072-bit RSA keypairs (each generated
+  lazily if its `.pem` or `.pub` is missing, so existing checkouts with `server.pfx` pick up new channels without
+  regenerating TLS trust):
+  - `EntitlementDelivery` (merchant-to-licensing): `local-shop-registration`
+  - `MerchantBillingDelegation` / `MerchantBillingVerification`: `local-billing-delegation`
+  - `ShopAffiliationDelivery`: `local-shop-affiliation`
+  - `ShopTrialDelivery`: `local-shop-trial`
+- Licensing-to-merchant entitlement snapshots are still not wired locally because they require HTTPS on the
+  merchant backend (`backend`) and a licensing-side `EntitlementDelivery` signing key. To exercise snapshot
+  delivery, add the licensing-to-merchant keys under [Signed channels](#signed-channels) or use the integration
+  fixtures.
+- `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`, when exported in the environment,
+  take precedence over `.env.registration/mfa-key` and `.env.registration/session-key`.
+- On first startup, the script records a 16-hex-character SHA-256 fingerprint of the effective admin MFA key in
+  `.env.registration/mfa-key.fingerprint`. Later startups (excluding teardown and inspection commands such as
+  `down`) refuse to start if the effective key's fingerprint no longer matches, preventing `503 Mfa.KeyUnavailable`
+  from breaking existing administrator TOTP secrets and recovery codes.
+- The fingerprint sits beside the key, so it cannot notice both being deleted together. For that case the script
+  refuses to generate a new `mfa-key` while the stack's `postgres_data` volume exists. If no administrator has
+  enrolled MFA in that database yet, rerun with `INTELIBILL_ACCEPT_NEW_MFA_KEY=1`; otherwise restore the key or
+  reset the volume with `down -v`.
 - Keep `.env.registration/` as long as you keep the databases. The certificate lasts 365 days; deleting
-  `server.pfx` makes the next run regenerate the CA, certificate and merchant key.
+  `server.pfx` makes the next run regenerate the CA and server certificate, and deleting a channel's `.pem`/`.pub`
+  regenerates that channel's keypair.
 
 ## Tests that span both services
 

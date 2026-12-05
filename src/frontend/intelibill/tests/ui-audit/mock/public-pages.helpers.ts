@@ -105,12 +105,7 @@ export async function assertActiveLocale(page: Page, language: SupportedLanguage
 }
 
 export async function fillRegisterForm(page: Page): Promise<void> {
-  await page.locator('#firstName').fill('Audit');
-  await page.locator('#lastName').fill('User');
   await page.locator('#email').fill('audit@example.com');
-  await page.locator('#phoneNumber').fill('9800000000');
-  await page.locator('#password').fill('longenough1');
-  await page.locator('#confirmPassword').fill('longenough1');
 }
 
 export async function fillResetForm(page: Page): Promise<void> {
@@ -161,5 +156,6 @@ function statusText(status: number): string {
     409: 'Conflict',
     429: 'Too Many Requests',
     500: 'Internal Server Error',
+    503: 'Service Unavailable',
   }[status] ?? 'Error';
 }

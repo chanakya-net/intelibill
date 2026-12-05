@@ -10,7 +10,7 @@ export const account = process.env['ENTITLEMENT_DELIVERY_ACCOUNT']!;
 
 export async function merchantSession(page: Page, role: 'owner' | 'staff'): Promise<string> {
   await page.goto(merchant + '/login');
-  await page.locator('#identifier').fill(process.env[`EntitlementDelivery_${role.toUpperCase()}_EMAIL`]!);
+  await page.locator('#identifier').fill(process.env[`ENTITLEMENT_DELIVERY_${role.toUpperCase()}_EMAIL`]!);
   await page.locator('#password').evaluate((input: HTMLInputElement, secret) => {
     input.value = secret;
     input.dispatchEvent(new Event('input', { bubbles: true }));

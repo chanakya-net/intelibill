@@ -252,7 +252,7 @@
       "customerCreditDue": "ग्राहक क्रेडिट देय",
       "expenses": "नोंदवलेले खर्च / देयके",
       "supplierPayables": "पुरवठादार देय",
-      "stockValue": "स्टॉक मूल्य",
+      "stockValue": "खरेदी किमतीवर स्टॉक मूल्य",
       "salesRevenue": "विक्री महसूल",
       "invoiceCount": "पावत्या",
       "netProfit": "निव्वळ नफा",
@@ -892,7 +892,7 @@
     "optionalDetailsCollapseLabel": "पर्यायी तपशील संकुचित करा",
     "pricingGuard": "ही पंक्ती जोडण्यापूर्वी MRP आणि विक्री किंमत जोडा.",
     "activeProducts": "सक्रिय उत्पादने",
-    "currentStockValue": "वर्तमान स्टॉक मूल्य",
+    "currentStockValue": "विक्री किमतीवर स्टॉक मूल्य",
     "lowStock": "कमी स्टॉक",
     "outOfStock": "स्टॉक संपला",
     "productCatalog": "उत्पादन कॅटलॉग",
@@ -1262,6 +1262,15 @@
       "bankSaved": "बँक तपशील जतन केला.",
       "operatingUnavailable": "या दुकानासाठी कार्यचालन सेटिंग्ज सध्या उपलब्ध नाहीत.",
       "offlineDiagnostics": "तांत्रिक तपशील (पॅक आणि परवानगी)"
+    },
+    "offline": {
+      "statusCannotIssue": "ऑफलाइन जारी करता येत नाही",
+      "cannotIssue": {
+        "noTrustedKey": "या अॅप बिल्डमध्ये कोणतीही विश्वासार्ह ऑफलाइन सायनिंग की नाही आणि ते ऑफलाइन पावत्या जारी करू शकत नाही.",
+        "permitMissing": "या डिव्हाइससाठी अद्याप कोणतीही ऑफलाइन परवानगी जतन केलेली नाही. ऑफलाइन जाण्यापूर्वी ऑनलाइन असताना रिफ्रेश करा.",
+        "permitUnverified": "या डिव्हाइसवर जतन केलेली ऑफलाइन परवानगी पडताळता आली नाही. ऑनलाइन असताना ऑफलाइन बिलिंग पुन्हा सक्षम करा.",
+        "permitNotCurrent": "जतन केलेल्या ऑफलाइन परवानगीची मुदत संपली आहे किंवा ती दुसऱ्या साइन-इनसाठी दिली गेली होती. ऑफलाइन जाण्यापूर्वी ऑनलाइन असताना रिफ्रेश करा."
+      }
     }
   },
   "notFound": {
@@ -1744,7 +1753,12 @@
       "servicePriceOf": "{{item}} ची किंमत",
       "advancedLineEditOf": "{{item}} साठी प्रगत संपादन",
       "hsnCodeOf": "{{item}} साठी HSN कोड",
-      "taxRatePercentOf": "{{item}} साठी कर दर"
+      "taxRatePercentOf": "{{item}} साठी कर दर",
+      "scanner": {
+        "eyebrow": "नवीन विक्री",
+        "title": "वस्तू स्कॅन करा",
+        "subtitle": "प्रत्येक बारकोडकडे कॅमेरा धरा. स्कॅन केलेली वस्तू विक्रीत जोडली जाते."
+      }
     },
     "detail": {
       "title": "विक्री तपशील",
@@ -1803,6 +1817,7 @@
       "totalAmount": "एकूण रक्कम",
       "totalBeforeDiscount": "उपएकूण (सवलतीपूर्वी)",
       "discount": "सवलत",
+      "discountIncludingTax": "सवलत (करासह)",
       "creditNoteSettlement": "क्रेडिट नोट सेटलमेंट",
       "creditNoteSettlementWithCodes": "क्रेडिट नोट सेटलमेंट ({{ codes }})",
       "tax": "कर",
@@ -2099,7 +2114,11 @@
           "sourceCancelled": "ही विक्री रद्द झाली आहे आणि तिचा परतावा करता येत नाही.",
           "sourceQuantityChanged": "परत करता येणारे उर्वरित प्रमाण बदलले आहे. विक्री रीफ्रेश करून उपलब्ध प्रमाण तपासा.",
           "serverQuantityPrecision": "एका परतीच्या प्रमाणात त्याच्या वस्तूच्या एककाला अनुमत असलेल्यापेक्षा जास्त दशांश स्थाने आहेत. दुरुस्त करून पुन्हा प्रयत्न करा."
-        }
+        },
+        "selectLineFor": "परतीसाठी {{item}}, ओळ {{line}} निवडा",
+        "quantityToReturnFor": "{{item}}, ओळ {{line}} साठी परत करण्याचे प्रमाण",
+        "decreaseQuantityFor": "{{item}}, ओळ {{line}} साठी परत प्रमाण कमी करा",
+        "increaseQuantityFor": "{{item}}, ओळ {{line}} साठी परत प्रमाण वाढवा"
       }
     },
     "creditNotes": {
@@ -4561,7 +4580,9 @@
         "staffPerShop": "प्रति दुकान कमाल {{count}} सदस्य",
         "graceIncluded": "{{days}} दिवसांचा नूतनीकरण ग्रेस कालावधी समाविष्ट",
         "choosePlan": "{{name}} सह पुढे जा",
-        "createAccountFirst": "आधी बिलिंग खाते तयार करा"
+        "createAccountFirst": "आधी बिलिंग खाते तयार करा",
+        "oneStaff": "१ सदस्य",
+        "oneStaffPerShop": "प्रति दुकान १ सदस्य"
       },
       "status": {
         "noPlanHeading": "अद्याप कोणताही सक्रिय प्लॅन नाही",

@@ -34,6 +34,7 @@ export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
   private readonly cameraStreamService = inject(CameraStreamService);
 
   @Input() visible = false;
+  @Input() eyebrowKey = 'inventory.title';
   @Input() headerKey = 'inventory.scannerTitle';
   @Input() subtitleKey = 'inventory.scannerSubtitle';
 

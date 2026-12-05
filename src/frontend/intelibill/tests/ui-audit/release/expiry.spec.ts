@@ -746,7 +746,10 @@ for (const width of [1440, 390]) {
         .filter({ visible: true })
         .first()
         .click();
-      await expect(page.getByRole('heading', { name: 'Expiry policy', exact: true })).toBeVisible();
+      await page.getByTestId('shop-tab-operations').click();
+      await expect(
+        page.locator('app-expiry-policy-form').getByRole('heading', { name: 'Expiry policy', exact: true }),
+      ).toBeVisible();
       await page.locator('app-expiry-policy-form').scrollIntoViewIfNeeded();
       await expect(page.locator('app-expiry-policy-form')).toContainText('Missing expiry dates: 1');
       await expect(
@@ -1173,7 +1176,7 @@ for (const width of [1440, 390]) {
       isActive: true,
       currentStock: 10,
       unitPrice: 50,
-      currentStockValue: 400,
+      stockValueAtSalesPrice: 400,
       reorderLevel: 2,
       stockStatus: 'inStock',
       hsnCode: '0401',
@@ -1192,7 +1195,7 @@ for (const width of [1440, 390]) {
           inactiveItems: 0,
           runningLowStockCount: 0,
           criticalStockCount: 0,
-          totalStockValue: 400,
+          totalStockValueAtSalesPrice: 400,
         },
       }),
     );

@@ -7,6 +7,8 @@ import {
   mockExternalRequests,
   waitForStablePage,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
+import { assertNoClippedControls } from './layout-clipping.helpers';
 
 const LONG_CUSTOMER: Customer = {
   customerId: '1',
@@ -64,7 +66,7 @@ test.describe('customers', () => {
       await page.locator('input[placeholder*="search" i]').fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('select#customers-status-filter').selectOption('inactive');
+      await chooseStatusFilter(page, 'customers-status-filter', 'Inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Customer');
       await expect(rows).not.toContainText('Active Audit Customer');
@@ -76,13 +78,15 @@ test.describe('customers', () => {
 
   test('renders loading, error, and empty customer states', async ({ page }) => {
     await openCustomers(page, { customersState: 'loading' });
-    await expect(page.locator('.directory-panel--loading[aria-busy="true"]')).toBeVisible();
+    await expect(
+      page.locator('ib-card[aria-busy="true"] .customers-page__skeletons'),
+    ).toBeVisible();
 
     const collector = collectBrowserFailures(page, customerErrorIgnores('/api/customers', 503));
     try {
       await openCustomers(page, { customersState: 'error' });
-      await expect(page.locator('.error')).toHaveText('Unable to load customers.');
-      await expect(page.locator('.directory-panel__surface')).toBeVisible();
+      await expect(page.locator('.error')).toContainText('Unable to load customers.');
+      await expect(page.locator('app-customers-table')).toBeVisible();
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -255,6 +259,31 @@ test.describe('customers', () => {
         const account = await openCustomerAccount(page, LONG_CUSTOMER.name);
         await assertWithinViewport(page, account);
         await assertNoHorizontalOverflow(page);
+        await page.keyboard.press('Escape');
+        await expect(account).toBeHidden();
+      }
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
+
+  test('keeps customer account tabs and filters unclipped across responsive widths', async ({
+    page,
+  }) => {
+    const collector = collectBrowserFailures(page);
+    try {
+      await mockExternalRequests(page, { authenticated: true });
+      for (const viewport of [
+        { width: 320, height: 800 },
+        { width: 640, height: 800 },
+        { width: 1280, height: 900 },
+      ]) {
+        await page.setViewportSize(viewport);
+        await visitCustomers(page);
+        const account = await openCustomerAccount(page);
+        await expect(account.locator('.account-workspace__bar')).toBeVisible();
+        await assertNoClippedControls(account.locator('.account-workspace__bar'));
         await page.keyboard.press('Escape');
         await expect(account).toBeHidden();
       }

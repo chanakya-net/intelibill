@@ -87,6 +87,12 @@ API enforces what it receives.
   sale that adds due is decided under the customer lock. Only an owner or manager may exceed an enforced limit, and
   only against the exposure they saw. An offline bill is never refused for credit; a violation posts with a
   reconciliation issue.
+- **Sale totals before discount**: `Sale.SubtotalBeforeDiscount` is the sum of each line's pre-tax amount before
+  discounts (`PreTaxAmountBeforeDiscount`). `Sale.TotalBeforeDiscount` is the sum of each line's undiscounted
+  tax-inclusive price (`SaleItem.GrossAmountBeforeDiscount`: shelf gross `Round(Quantity * SalesPrice)` for
+  tax-inclusive taxed lines; `PreTaxAmountBeforeDiscount + Round(PreTaxAmountBeforeDiscount * TaxRatePercent / 100)`
+  otherwise), so it includes the tax that discounts remove (`TotalBeforeDiscount - TotalAmount` equals the
+  tax-inclusive discount) and matches the undiscounted invoice total across online and offline arithmetic.
 - **Exports**: an accounting export is refused whole if any voucher does not balance.
 
 ## Persistence

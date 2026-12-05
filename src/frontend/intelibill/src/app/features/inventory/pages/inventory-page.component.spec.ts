@@ -55,7 +55,7 @@ describe('InventoryPageComponent', () => {
       isActive: true,
       currentStock: 10,
       unitPrice: 45,
-      currentStockValue: 450,
+      stockValueAtSalesPrice: 450,
       reorderLevel: 5,
       stockStatus: 'inStock',
       hsnCode: '0401',
@@ -79,7 +79,7 @@ describe('InventoryPageComponent', () => {
     inactiveItems: 0,
     runningLowStockCount: 0,
     criticalStockCount: 0,
-    totalStockValue: 450,
+    totalStockValueAtSalesPrice: 450,
   });
 
   const store = {
@@ -171,7 +171,7 @@ describe('InventoryPageComponent', () => {
         isActive: true,
         currentStock: 10,
         unitPrice: 45,
-        currentStockValue: 450,
+        stockValueAtSalesPrice: 450,
         reorderLevel: 5,
         stockStatus: 'inStock',
         hsnCode: '0401',

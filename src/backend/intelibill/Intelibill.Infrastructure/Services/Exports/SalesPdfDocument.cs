@@ -92,20 +92,7 @@ internal sealed class SalesPdfDocument : IDocument
 
     private void ComposeSummaryMetrics(IContainer container)
     {
-        var summaryRows = _dataset.SummaryRows;
-
-        var totalInvoices = summaryRows.Count;
-        var grossSales = summaryRows.Sum(r => r.TotalBeforeDiscount);
-        var totalDiscounts = summaryRows.Sum(r => r.DiscountAmount);
-        var taxableAmount = summaryRows.Sum(r => r.TaxableAmount);
-        var taxAmount = summaryRows.Sum(r => r.TaxAmount);
-        var returnTotals = SummarizeReturns(_dataset);
-        var returnAmount = returnTotals.Adjustment;
-        var netSales = returnTotals.NetSales;
-        var paidAmount = summaryRows.Sum(r => r.PaidAmount);
-        var dueAmount = summaryRows.Sum(r => r.DueAmount);
-        var creditNoteAppliedAmount = summaryRows.Sum(r => r.CreditNoteAppliedAmount);
-        var creditNoteIssuedAmount = returnTotals.StoreCreditIssued;
+        var metrics = SummarizeMetrics(_dataset);
 
         container.Column(column =>
         {
@@ -131,40 +118,68 @@ internal sealed class SalesPdfDocument : IDocument
 
                 var culture = CultureInfo.InvariantCulture;
                 LabelCell("Total invoices");
-                ValueCell(totalInvoices.ToString("N0", culture));
-                LabelCell("Gross sales");
-                ValueCell(grossSales.ToString("N2", culture));
+                ValueCell(metrics.TotalInvoices.ToString("N0", culture));
+                LabelCell("Gross sales (before discounts, incl. tax)");
+                ValueCell(metrics.GrossSales.ToString("N2", culture));
 
-                LabelCell("Discounts");
-                ValueCell(totalDiscounts.ToString("N2", culture));
+                LabelCell("Discounts (before tax)");
+                ValueCell(metrics.TotalDiscounts.ToString("N2", culture));
+                LabelCell("Tax reduced by discounts");
+                ValueCell(metrics.TaxReducedByDiscounts.ToString("N2", culture));
+
                 LabelCell("Taxable amount");
-                ValueCell(taxableAmount.ToString("N2", culture));
-
+                ValueCell(metrics.TaxableAmount.ToString("N2", culture));
                 LabelCell("Tax amount");
-                ValueCell(taxAmount.ToString("N2", culture));
+                ValueCell(metrics.TaxAmount.ToString("N2", culture));
+
                 LabelCell("Return adjustments");
-                ValueCell(returnAmount.ToString("N2", culture));
-
+                ValueCell(metrics.ReturnAmount.ToString("N2", culture));
                 LabelCell("Cancellation count");
-                ValueCell(_dataset.CancellationAdjustments.Count.ToString("N0", culture));
+                ValueCell(metrics.CancellationCount.ToString("N0", culture));
+
                 LabelCell("Cancellation amount");
-                ValueCell(_dataset.CancellationAdjustments.Sum(c => c.TotalAmount).ToString("N2", culture));
-
+                ValueCell(metrics.CancellationAmount.ToString("N2", culture));
                 LabelCell("Net sales");
-                ValueCell(netSales.ToString("N2", culture));
-                LabelCell("Paid amount");
-                ValueCell(paidAmount.ToString("N2", culture));
+                ValueCell(metrics.NetSales.ToString("N2", culture));
 
+                LabelCell("Paid amount");
+                ValueCell(metrics.PaidAmount.ToString("N2", culture));
                 LabelCell("Credit note applied");
-                ValueCell(creditNoteAppliedAmount.ToString("N2", culture));
+                ValueCell(metrics.CreditNoteAppliedAmount.ToString("N2", culture));
 
                 LabelCell("Credit notes issued");
-                ValueCell(creditNoteIssuedAmount.ToString("N2", culture));
-
+                ValueCell(metrics.CreditNoteIssuedAmount.ToString("N2", culture));
                 LabelCell("Due amount");
-                ValueCell(dueAmount.ToString("N2", culture));
+                ValueCell(metrics.DueAmount.ToString("N2", culture));
             });
         });
+    }
+
+    internal static SalesPdfSummaryMetrics SummarizeMetrics(SalesExportDatasetDto dataset)
+    {
+        var summaryRows = dataset.SummaryRows;
+        var grossSales = summaryRows.Sum(r => r.TotalBeforeDiscount);
+        var totalDiscounts = summaryRows.Sum(r => r.DiscountAmount);
+        var invoicedSales = summaryRows.Sum(r => r.TotalAmount);
+        var taxReducedByDiscounts = grossSales - totalDiscounts - invoicedSales;
+        var returnTotals = SummarizeReturns(dataset);
+        var cancellationAmount = dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
+
+        return new SalesPdfSummaryMetrics(
+            TotalInvoices: summaryRows.Count,
+            GrossSales: grossSales,
+            TotalDiscounts: totalDiscounts,
+            TaxReducedByDiscounts: taxReducedByDiscounts,
+            TaxableAmount: summaryRows.Sum(r => r.TaxableAmount),
+            TaxAmount: summaryRows.Sum(r => r.TaxAmount),
+            ReturnAmount: returnTotals.Adjustment,
+            CancellationCount: dataset.CancellationAdjustments.Count,
+            CancellationAmount: cancellationAmount,
+            NetSales: returnTotals.NetSales,
+            PaidAmount: summaryRows.Sum(r => r.PaidAmount),
+            DueAmount: summaryRows.Sum(r => r.DueAmount),
+            CreditNoteAppliedAmount: summaryRows.Sum(r => r.CreditNoteAppliedAmount),
+            CreditNoteIssuedAmount: returnTotals.StoreCreditIssued);
     }
 
     private void ComposeTable(IContainer container)
@@ -399,3 +414,19 @@ internal sealed class SalesPdfDocument : IDocument
 }
 
 internal sealed record SalesPdfReturnTotals(decimal Adjustment, decimal StoreCreditIssued, decimal NetSales);
+
+internal sealed record SalesPdfSummaryMetrics(
+    int TotalInvoices,
+    decimal GrossSales,
+    decimal TotalDiscounts,
+    decimal TaxReducedByDiscounts,
+    decimal TaxableAmount,
+    decimal TaxAmount,
+    decimal ReturnAmount,
+    int CancellationCount,
+    decimal CancellationAmount,
+    decimal NetSales,
+    decimal PaidAmount,
+    decimal DueAmount,
+    decimal CreditNoteAppliedAmount,
+    decimal CreditNoteIssuedAmount);

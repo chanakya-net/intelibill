@@ -12,12 +12,40 @@ using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 using NSubstitute;
 using System.Globalization;
+using System.Text.Json;
 
 namespace Intelibill.Application.Unit.Tests.Features.Dashboard.Queries.GetDashboard;
 
 public sealed class GetDashboardQueryHandlerTests
 {
     private static readonly SalesHistorySummaryReadModel DefaultSummary = new(0m, 0, 0m);
+    private static readonly JsonSerializerOptions CamelCaseJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+    private static readonly string[] RemovedDashboardFields =
+    [
+        "salesBooked",
+        "wastageCost",
+        "cashCollected",
+        "profitBeforeTax",
+        "profitAfterTax",
+        "expenseRecorded",
+        "expenseCorrection",
+        "creditSalesAmount",
+        "creditSalesPercentage",
+        "paymentMix",
+        "creditNoteSettlementAmount",
+        "creditShareWarning",
+        "runningLowStockCount",
+        "criticalStockCount",
+        "rankedShortageList",
+        "highestDueCustomer",
+        "topFiveDueCustomers",
+        "profitTrendSeries",
+        "paymentMixTrendSeries",
+        "previousPeriodSummary",
+    ];
 
     private readonly ISaleRepository _saleRepository = Substitute.For<ISaleRepository>();
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
@@ -135,7 +163,6 @@ public sealed class GetDashboardQueryHandlerTests
         Assert.Equal(412.75m, result.Value.SalesRevenue);
         Assert.Equal(0m, result.Value.CustomerCreditDue);
         Assert.Equal(412.75m, result.Value.NetSalesBooked);
-        Assert.Equal(0m, result.Value.SalesBooked);
     }
 
     [Fact]
@@ -546,7 +573,7 @@ public sealed class GetDashboardQueryHandlerTests
 
         await _handler.HandleAsync(query, CancellationToken.None);
 
-        await _inventoryBatchRepository.Received(1).GetCurrentStockValueByShopAsync(
+        await _inventoryBatchRepository.Received(1).GetStockValueAtCostByShopAsync(
             shopId,
             Arg.Any<CancellationToken>());
     }
@@ -726,19 +753,21 @@ public sealed class GetDashboardQueryHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_CreditNoteSettlementStaysSeparateFromPaymentMix()
+    public async Task Handle_ReturnsOnlyComputedFields()
     {
         var query = new GetDashboardQuery(Guid.NewGuid(), Guid.NewGuid(), null, null, "Owner");
 
         var result = await _handler.HandleAsync(query, CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.NotNull(result.Value.PaymentMix);
-        Assert.Equal(0m, result.Value.PaymentMix!.Cash);
-        Assert.Equal(0m, result.Value.PaymentMix.Upi);
-        Assert.Equal(0m, result.Value.PaymentMix.Card);
-        Assert.Equal(0m, result.Value.PaymentMix.Credit);
-        Assert.Equal(0m, result.Value.CreditNoteSettlementAmount);
+        var json = JsonSerializer.Serialize(result.Value, CamelCaseJsonOptions);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        foreach (var field in RemovedDashboardFields)
+        {
+            Assert.False(root.TryGetProperty(field, out _), $"Unexpected constant field '{field}' on DashboardDto.");
+        }
     }
 
     [Fact]
@@ -868,7 +897,7 @@ public sealed class GetDashboardQueryHandlerTests
     private void ConfigureStockValue(decimal value)
     {
         _inventoryBatchRepository
-            .GetCurrentStockValueByShopAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .GetStockValueAtCostByShopAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(value));
     }
 
@@ -998,52 +1027,18 @@ public sealed class GetDashboardQueryHandlerTests
         Assert.Equal(0, dto.SalesCount);
         Assert.Equal(0m, dto.SalesRevenue);
         Assert.True(dto.HasNoSalesActivity);
-        Assert.Equal(0m, dto.SalesBooked);
         Assert.Equal(0m, dto.NetSalesBooked);
-        Assert.Equal(0m, dto.WastageCost);
-        Assert.Equal(0m, dto.CashCollected);
-        Assert.Equal(0m, dto.ProfitBeforeTax);
-        Assert.Equal(0m, dto.ProfitAfterTax);
         Assert.Equal(0m, dto.NetProfit);
         Assert.Null(dto.NetProfitChangePercent);
-        Assert.Equal(0m, dto.ExpenseRecorded);
-        Assert.Equal(0m, dto.ExpenseCorrection);
         Assert.Equal(0m, dto.NetExpense);
         Assert.Equal(0m, dto.SupplierPayables);
-        Assert.Equal(0m, dto.CreditSalesAmount);
-        Assert.Equal(0m, dto.CreditSalesPercentage);
         Assert.Equal(0m, dto.CustomerCreditDue);
-        Assert.NotNull(dto.PaymentMix);
-        Assert.Equal(0m, dto.PaymentMix!.Cash);
-        Assert.Equal(0m, dto.PaymentMix.Upi);
-        Assert.Equal(0m, dto.PaymentMix.Card);
-        Assert.Equal(0m, dto.PaymentMix.Credit);
-        Assert.Equal(0m, dto.CreditNoteSettlementAmount);
-        Assert.False(dto.CreditShareWarning);
-        Assert.Equal(0, dto.RunningLowStockCount);
         Assert.Equal(0, dto.LowStockItemCount);
-        Assert.Equal(0, dto.CriticalStockCount);
-        Assert.Empty(dto.RankedShortageList);
-        Assert.NotNull(dto.HighestDueCustomer);
-        Assert.Equal(Guid.Empty, dto.HighestDueCustomer!.CustomerId);
-        Assert.Equal(string.Empty, dto.HighestDueCustomer.DisplayName);
-        Assert.Equal(0m, dto.HighestDueCustomer.OutstandingDue);
-        Assert.NotNull(dto.TopFiveDueCustomers);
-        Assert.Empty(dto.TopFiveDueCustomers);
         Assert.Empty(dto.Alerts);
         Assert.NotNull(dto.SalesTrendSeries);
         AssertSalesTrendSeries(dto);
         Assert.NotNull(dto.RevenueVsExpenses);
         AssertRevenueVsExpensesSeries(dto);
-        Assert.NotNull(dto.ProfitTrendSeries);
-        Assert.Empty(dto.ProfitTrendSeries);
-        Assert.NotNull(dto.PaymentMixTrendSeries);
-        Assert.Empty(dto.PaymentMixTrendSeries);
-        Assert.NotNull(dto.PreviousPeriodSummary);
-        var previousPeriod = GetPreviousPeriodRange(dto.StartDate, dto.EndDate);
-        Assert.Equal(previousPeriod.From, dto.PreviousPeriodSummary!.StartDate);
-        Assert.Equal(previousPeriod.To, dto.PreviousPeriodSummary.EndDate);
-        Assert.Equal(0, dto.PreviousPeriodSummary.SalesCount);
         Assert.NotNull(dto.LatestSales);
         Assert.Empty(dto.LatestSales);
         Assert.Equal(0m, dto.StockValue);

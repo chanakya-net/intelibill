@@ -93,6 +93,14 @@ export class SubscriptionStatusStepComponent {
 
   protected readonly term = computed(() => this.shopStatus()?.term ?? null);
 
+  protected readonly memberAllowanceKey = computed(() => {
+    const allowance = this.term()?.memberAllowance ?? null;
+    if (allowance === null) {
+      return 'billing.status.notRecorded';
+    }
+    return allowance === 1 ? 'billing.hub.plans.oneStaff' : 'billing.hub.plans.upToStaff';
+  });
+
   protected readonly remainingDays = computed(() => {
     const status = this.shopStatus();
     const term = status?.term;

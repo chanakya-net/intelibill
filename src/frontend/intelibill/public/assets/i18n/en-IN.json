@@ -252,7 +252,7 @@
       "customerCreditDue": "Customer Credit Due",
       "expenses": "Recorded expenses / outflows",
       "supplierPayables": "Supplier Payables",
-      "stockValue": "Stock Value",
+      "stockValue": "Stock value at cost",
       "salesRevenue": "Sales Revenue",
       "invoiceCount": "Invoices",
       "netProfit": "Net Profit",
@@ -892,7 +892,7 @@
     "optionalDetailsCollapseLabel": "Collapse optional details",
     "pricingGuard": "Add MRP and Sales Price before adding this row.",
     "activeProducts": "Active Products",
-    "currentStockValue": "Current Stock Value",
+    "currentStockValue": "Stock value at selling price",
     "lowStock": "Low Stock",
     "outOfStock": "Out of Stock",
     "productCatalog": "Product Catalog",
@@ -1262,6 +1262,15 @@
       "bankSaved": "Bank details saved.",
       "operatingUnavailable": "Operating settings are unavailable for this shop right now.",
       "offlineDiagnostics": "Technical diagnostics (pack & permit)"
+    },
+    "offline": {
+      "statusCannotIssue": "Cannot issue offline",
+      "cannotIssue": {
+        "noTrustedKey": "This app build does not trust an offline signing key and cannot issue offline invoices.",
+        "permitMissing": "No offline permission is stored for this device yet. Refresh while online before going offline.",
+        "permitUnverified": "The stored offline permission could not be verified on this device. Re-enable offline billing while online.",
+        "permitNotCurrent": "The stored offline permission has expired or was issued for another sign-in. Refresh while online before going offline."
+      }
     }
   },
   "notFound": {
@@ -1744,7 +1753,12 @@
       "servicePriceOf": "Price of {{item}}",
       "advancedLineEditOf": "Advanced editing for {{item}}",
       "hsnCodeOf": "HSN code for {{item}}",
-      "taxRatePercentOf": "Tax rate for {{item}}"
+      "taxRatePercentOf": "Tax rate for {{item}}",
+      "scanner": {
+        "eyebrow": "New sale",
+        "title": "Scan items",
+        "subtitle": "Point the camera at each barcode. A scanned item is added to the sale."
+      }
     },
     "detail": {
       "title": "Sale Details",
@@ -1803,6 +1817,7 @@
       "totalAmount": "Total Amount",
       "totalBeforeDiscount": "Subtotal (Before Discount)",
       "discount": "Discount",
+      "discountIncludingTax": "Discount (incl. tax)",
       "creditNoteSettlement": "Credit Note Settlement",
       "creditNoteSettlementWithCodes": "Credit Note Settlement ({{ codes }})",
       "tax": "Tax",
@@ -2099,7 +2114,11 @@
           "sourceCancelled": "This sale was cancelled and cannot be returned.",
           "sourceQuantityChanged": "The remaining returnable quantity has changed. Refresh the sale and check the available quantity.",
           "serverQuantityPrecision": "A return quantity has more decimal places than its item's unit allows. Correct it and try again."
-        }
+        },
+        "selectLineFor": "Select {{item}}, line {{line}} for return",
+        "quantityToReturnFor": "Quantity to return for {{item}}, line {{line}}",
+        "decreaseQuantityFor": "Decrease return quantity for {{item}}, line {{line}}",
+        "increaseQuantityFor": "Increase return quantity for {{item}}, line {{line}}"
       }
     },
     "creditNotes": {
@@ -4561,7 +4580,9 @@
         "staffPerShop": "Up to {{count}} members per shop",
         "graceIncluded": "{{days}}-day renewal grace period included",
         "choosePlan": "Continue with {{name}}",
-        "createAccountFirst": "Create billing account first"
+        "createAccountFirst": "Create billing account first",
+        "oneStaff": "1 member",
+        "oneStaffPerShop": "1 member per shop"
       },
       "status": {
         "noPlanHeading": "No active plan yet",

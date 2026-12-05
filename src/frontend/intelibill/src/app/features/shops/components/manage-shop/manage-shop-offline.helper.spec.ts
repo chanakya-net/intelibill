@@ -1,6 +1,7 @@
 import {
   formatOfflinePackVersion,
   getOfflinePermitDisplayState,
+  getOfflineReadinessState,
   offlineEnablementErrorKeyForReason,
   offlineEnablementProgressKey,
 } from './manage-shop-offline.helper';
@@ -116,5 +117,40 @@ describe('getOfflinePermitDisplayState', () => {
     ).toEqual({ kind: 'none' });
     expect(getOfflinePermitDisplayState({ ...baseSettings, enabled: false })).toEqual({ kind: 'none' });
     expect(getOfflinePermitDisplayState(null)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('getOfflineReadinessState', () => {
+  const enabledSettings = {
+    shopId: 'shop-1',
+    deviceId: 'device-1',
+    label: 'Counter 1',
+    enabled: true,
+    enabledAt: '2026-11-20T12:00:00Z',
+    enabledByUserId: 'user-1',
+    enabledByUserName: 'Owner',
+    lastCompleteSnapshotAt: '2026-11-20T12:00:00Z',
+    lastApiVerifiedAt: '2026-11-20T12:00:00Z',
+    lastSnapshotWarningMarker: null,
+    lastReservedLease: null,
+  };
+
+  it('returns cannotIssue when enabled settings cannot issue offline', () => {
+    expect(getOfflineReadinessState('shop-1', enabledSettings, 'noTrustedKey')).toBe('cannotIssue');
+    expect(getOfflineReadinessState('shop-1', enabledSettings, 'permitMissing')).toBe('cannotIssue');
+    expect(getOfflineReadinessState('shop-1', enabledSettings, 'permitUnverified')).toBe('cannotIssue');
+  });
+
+  it('returns enabled when settings are enabled and issuance readiness is ready or unspecified', () => {
+    expect(getOfflineReadinessState('shop-1', enabledSettings, 'ready')).toBe('enabled');
+    expect(getOfflineReadinessState('shop-1', enabledSettings)).toBe('enabled');
+  });
+
+  it('returns needsSetup when shop, device, or enabled flag is missing', () => {
+    expect(getOfflineReadinessState('', enabledSettings, 'ready')).toBe('needsSetup');
+    expect(getOfflineReadinessState('shop-1', { ...enabledSettings, enabled: false }, 'noTrustedKey')).toBe(
+      'needsSetup',
+    );
+    expect(getOfflineReadinessState('shop-1', null, 'ready')).toBe('needsSetup');
   });
 });

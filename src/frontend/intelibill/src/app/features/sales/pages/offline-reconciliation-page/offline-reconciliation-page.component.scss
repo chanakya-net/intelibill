@@ -41,10 +41,11 @@
 .console-tabs,
 .detail-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.2rem;
+  min-width: 0;
   border-bottom: 1px solid var(--ib-border);
-  overflow-x: auto;
   flex-shrink: 0;
 }
 
@@ -208,6 +209,17 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.case-status-filter {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  min-width: 0;
+
+  .ib-segmented__item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .case-search-wrap {
@@ -478,6 +490,15 @@
 }
 
 @media (max-width: 640px) {
+  .console-tab,
+  .detail-tab {
+    flex-wrap: wrap;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
   .detail-grid,
   .tech-ref-grid {
     grid-template-columns: minmax(0, 1fr);

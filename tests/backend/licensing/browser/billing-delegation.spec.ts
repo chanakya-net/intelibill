@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 function setting(name: string): string {
-  const value = process.env['BillingDelegation_' + name];
+  const value = process.env['BILLING_DELEGATION_' + name];
   if (!value) throw new Error('Missing local fixture setting ' + name);
   return value;
 }

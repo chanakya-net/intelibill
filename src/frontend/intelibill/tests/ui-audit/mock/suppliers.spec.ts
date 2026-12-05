@@ -7,6 +7,7 @@ import {
   mockExternalRequests,
   waitForStablePage,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 
 const LONG_SUPPLIER: Supplier = {
   supplierId: '1',
@@ -75,7 +76,7 @@ test.describe('suppliers', () => {
       await searchInput.fill('');
       await expect(rows).toHaveCount(2);
 
-      await page.locator('select#suppliers-status-filter').selectOption('inactive');
+      await chooseStatusFilter(page, 'suppliers-status-filter', 'Inactive');
       await expect(rows).toHaveCount(1);
       await expect(rows).toContainText('Inactive Audit Supplier');
       await expect(rows).not.toContainText('Active Audit Supplier');

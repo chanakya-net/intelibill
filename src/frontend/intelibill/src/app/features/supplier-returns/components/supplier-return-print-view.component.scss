@@ -21,6 +21,8 @@
 .reference__heading {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .reference__eyebrow {

@@ -171,7 +171,7 @@ describe('calculateOfflineFrozenSale', () => {
     });
     expect(result.calculationVersion).toBe(1);
     expect(result.totals.subtotalBeforeDiscount).toBe(250);
-    expect(result.totals.totalBeforeDiscount).toBe(283.03);
+    expect(result.totals.totalBeforeDiscount).toBe(288.5);
     expect(result.totals.totalDiscount).toBe(34);
     expect(result.totals.totalTax).toBe(33.03);
     expect(result.totals.grandTotal).toBe(249.03);
@@ -468,5 +468,68 @@ describe('calculateOfflineFrozenSale', () => {
     expect(result.lines[0].itemDiscountAmount).toBe(0);
     expect(result.lines[0].saleDiscountAmount).toBe(0);
     expect(result.lines[0].lineType).toBe('service');
+  });
+
+  it('totals the undiscounted tax-inclusive price before discount', () => {
+    const baseInput: OfflineSalePricingInput = {
+      soldAt: '2026-05-22T10:00:00.000Z',
+      paymentMethod: 1,
+      paidAmount: 909,
+      customerId: null,
+      customerName: null,
+      customerPhone: null,
+      saleDiscount: { type: 0, value: 0 },
+      rules: [],
+      lines: [
+        {
+          inventoryBatchId: 'batch-coffee',
+          itemId: 'item-coffee',
+          barcode: 'BC-COFFEE',
+          itemName: 'Coffee',
+          batchNumber: 'B-COFFEE',
+          quantity: 2.5,
+          salesPrice: 236,
+          mrp: 250,
+          costPrice: 150,
+          taxRatePercent: 18,
+          taxIncluded: true,
+          itemDiscount: { type: 1, value: 10 },
+          hsnCode: null,
+        },
+        {
+          inventoryBatchId: 'batch-lentils',
+          itemId: 'item-lentils',
+          barcode: 'BC-LENTILS',
+          itemName: 'Lentils',
+          batchNumber: 'B-LENTILS',
+          quantity: 3,
+          salesPrice: 120,
+          mrp: 150,
+          costPrice: 80,
+          taxRatePercent: 5,
+          taxIncluded: false,
+          itemDiscount: { type: 0, value: 0 },
+          hsnCode: null,
+        },
+      ],
+    };
+
+    const itemDiscountResult = calculateOfflineFrozenSale(baseInput);
+    expect(itemDiscountResult.totals.subtotalBeforeDiscount).toBe(860);
+    expect(itemDiscountResult.totals.totalBeforeDiscount).toBe(968);
+    expect(itemDiscountResult.totals.totalDiscount).toBe(50);
+    expect(itemDiscountResult.totals.totalTax).toBe(99);
+    expect(itemDiscountResult.totals.grandTotal).toBe(909);
+
+    const withSaleDiscount = calculateOfflineFrozenSale({
+      ...baseInput,
+      paidAmount: 895.53,
+      saleDiscount: { type: 2, value: 12 },
+    });
+    expect(withSaleDiscount.totals.subtotalBeforeDiscount).toBe(860);
+    expect(withSaleDiscount.totals.totalBeforeDiscount).toBe(968);
+    expect(withSaleDiscount.totals.totalDiscount).toBe(62);
+    expect(withSaleDiscount.totals.totalTax).toBe(97.53);
+    expect(withSaleDiscount.totals.grandTotal).toBe(895.53);
   });
 });

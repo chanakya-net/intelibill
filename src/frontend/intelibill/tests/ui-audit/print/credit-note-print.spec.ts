@@ -115,6 +115,52 @@ test.describe('credit-note-print (A4 media audit)', () => {
       declaredError,
     );
   });
+
+  test('fits screen preview inside a 360px phone viewport without horizontal overflow', async ({
+    page,
+  }) => {
+    const creditNote = {
+      ...DENSE_CREDIT_NOTE,
+      code: 'CN-2026-UNBROKEN-MOBILE-PREVIEW-CODE-000001',
+      invoiceNumber: 'INV-2026-UNBROKEN-MOBILE-PREVIEW-000001',
+      returnNumber: 'RET-2026-UNBROKEN-MOBILE-PREVIEW-000001',
+    };
+    const collector = collectBrowserFailures(page);
+    try {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await installCreditNoteFixture(page, createCreditNoteScenario({ creditNotes: [creditNote] }));
+      await page.goto(`${ROUTE}/${creditNote.code}/print`);
+      await page.emulateMedia({ media: 'screen', colorScheme: 'light' });
+      await waitForStablePage(page);
+      await assertDocumentSections(page);
+
+      const metrics = await page.evaluate(() => {
+        const selectors = [
+          'article.credit-note',
+          '.credit-note__header',
+          '.credit-note__status',
+          '.credit-note__grid',
+          '.credit-note__totals',
+          '.credit-note__terms',
+        ];
+        const overflowing = selectors.filter((selector) => {
+          const element = document.querySelector<HTMLElement>(selector);
+          return !element || element.getBoundingClientRect().right > window.innerWidth;
+        });
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          overflowing,
+        };
+      });
+
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
+      expect(metrics.overflowing).toEqual([]);
+      assertNoUnexpectedBrowserFailures(collector.failures);
+    } finally {
+      collector.dispose();
+    }
+  });
 });
 
 async function withPrintDocument(

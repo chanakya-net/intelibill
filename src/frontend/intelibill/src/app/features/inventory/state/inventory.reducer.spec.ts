@@ -11,7 +11,7 @@ const milkItem: Item = {
   isActive: true,
   currentStock: 10,
   unitPrice: 45,
-  currentStockValue: 450,
+  stockValueAtSalesPrice: 450,
   reorderLevel: 5,
   stockStatus: 'inStock',
   hsnCode: '0401',
@@ -62,7 +62,7 @@ describe('inventoryReducer', () => {
           inactiveItems: 1,
           runningLowStockCount: 3,
           criticalStockCount: 1,
-          totalStockValue: 4500,
+          totalStockValueAtSalesPrice: 4500,
         },
       })
     );
@@ -79,7 +79,7 @@ describe('inventoryReducer', () => {
       inactiveItems: 1,
       runningLowStockCount: 3,
       criticalStockCount: 1,
-      totalStockValue: 4500,
+      totalStockValueAtSalesPrice: 4500,
     });
   });
 

@@ -24,6 +24,7 @@ public sealed partial class BoundedOfflineAcceptanceTests
             database, browser: true, prepareProvider: true, businessClock: new BillingDelegationClock { Now = start },
             merchantExtras: PermitSigningSettings(pinned));
         fixture.Hosts.Fixture.Clock.Now = start;
+        fixture.Transport.LeaseClock.Now = start;
 
         var (shop, account, barcode) = await PrepareTemporaryShopAsync(fixture, start.AddDays(-1), termEnd);
         using var client = shop.Client;
@@ -82,6 +83,7 @@ public sealed partial class BoundedOfflineAcceptanceTests
             database, browser: true, prepareProvider: true, businessClock: businessClock,
             merchantExtras: PermitSigningSettings(pinned));
         fixture.Hosts.Fixture.Clock.Now = start;
+        fixture.Transport.LeaseClock.Now = start;
 
         var (shop, account, barcode) = await PreparePaidShopAsync(fixture, start);
         using var actors = await ReviewActors.CreateAsync(fixture, shop, start);

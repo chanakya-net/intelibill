@@ -44,6 +44,7 @@ import {
   LONG_INVENTORY_ITEM,
   type InventoryScenario,
 } from '../fixtures/inventory.fixture';
+import { chooseStatusFilter } from './filter.helpers';
 
 const ROUTE = '/inventory';
 const ITEMS_URL = 'http://localhost:5277/api/items';
@@ -57,7 +58,7 @@ const RUNNING_LOW_ITEM: Item = {
   isActive: true,
   currentStock: 4,
   unitPrice: 85,
-  currentStockValue: 340,
+  stockValueAtSalesPrice: 340,
   reorderLevel: 10,
   stockStatus: 'runningLow',
   hsnCode: '1006',
@@ -186,9 +187,9 @@ test.describe('inventory-list', () => {
 
       const addDialog = await openAddDialog(page);
       await submitDialog(addDialog, /Add New Product/i);
-      await expect(addDialog.locator('.field:has(#add-product-name) .validation-message')).toBeVisible();
+      await expect(addDialog.locator('.ib-field:has(#add-product-name) .ib-field__error')).toBeVisible();
       await expect(
-        addDialog.locator('.field:has(app-inventory-barcode-field) .validation-message'),
+        addDialog.locator('.ib-field:has(app-inventory-barcode-field) .ib-field__error'),
       ).toBeVisible();
       const addScannerButton = barcodeScannerButton(addDialog);
       await expect(addScannerButton).toBeVisible();
@@ -207,7 +208,7 @@ test.describe('inventory-list', () => {
       await page.getByRole('button', { name: /Keep current/i }).click();
       await expect(page.locator('app-inventory-barcode-field input')).toHaveValue('EXISTING-BARCODE');
       await assertDialogFits(page);
-      await page.locator('.dialog-actions button').first().click();
+      await page.locator('.ib-modal__footer-end button').first().click();
 
       await openInventory(
         page,
@@ -218,13 +219,13 @@ test.describe('inventory-list', () => {
       await submitDialog(failingAddDialog, /Add New Product/i);
       await expect(page.getByRole('alert')).toBeVisible();
       await expect(
-        failingAddDialog.locator('.field:has(app-inventory-barcode-field) .validation-message'),
+        failingAddDialog.locator('.ib-field:has(app-inventory-barcode-field) .ib-field__error'),
       ).toBeHidden();
       await expect(listingFor(page)).toBeVisible();
       await expect(page.locator('app-inventory-filter-bar')).toBeVisible();
       await expect(page.locator('.desktop-table tbody')).toContainText('Fresh milk');
 
-      await page.locator('.dialog-actions button').first().click();
+      await page.locator('.ib-modal__footer-end button').first().click();
       await expect(page.locator('[role="dialog"] .ib-modal:visible')).toHaveCount(0);
 
       const closingAddDialog = await openAddDialog(page);
@@ -242,10 +243,10 @@ test.describe('inventory-list', () => {
       await editDialog.locator('app-inventory-barcode-field input').fill('');
       await submitDialog(editDialog, /Save/i);
       await expect(
-        editDialog.locator('.field:has(#edit-product-name) .validation-message'),
+        editDialog.locator('.ib-field:has(#edit-product-name) .ib-field__error'),
       ).toBeVisible();
       await expect(
-        editDialog.locator('.field:has(app-inventory-barcode-field) .validation-message'),
+        editDialog.locator('.ib-field:has(app-inventory-barcode-field) .ib-field__error'),
       ).toBeVisible();
       await expect(barcodeScannerButton(editDialog)).toBeVisible();
 
@@ -255,8 +256,8 @@ test.describe('inventory-list', () => {
       await expect(page.getByRole('alert')).toBeVisible();
       await expect(page.locator('#edit-product-name')).toHaveValue('Fresh milk retry');
       await expect(page.locator('.inventory-page')).toBeVisible();
-      await expect(page.locator('.dialog-actions button').first()).toBeEnabled();
-      await expect(page.locator('.dialog-actions button').last()).toBeEnabled();
+      await expect(page.locator('.ib-modal__footer-end button').first()).toBeEnabled();
+      await expect(page.locator('.ib-modal__footer-end button').last()).toBeEnabled();
       await assertDialogFits(page);
 
       await page.keyboard.press('Escape');
@@ -272,8 +273,8 @@ test.describe('inventory-list', () => {
       await expect(page.locator('.scanner-preview-shell')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('app-inventory-barcode-field input')).toHaveValue('SCANNED-AUDIT-001');
-      await expect(page.locator('.dialog-actions button').last()).toBeEnabled();
-      await expect(page.locator('.dialog-actions button').first()).toBeEnabled();
+      await expect(page.locator('.ib-modal__footer-end button').last()).toBeEnabled();
+      await expect(page.locator('.ib-modal__footer-end button').first()).toBeEnabled();
       await page.keyboard.press('Escape');
 
       await openInventory(
@@ -288,7 +289,7 @@ test.describe('inventory-list', () => {
       await assertDialogFits(page);
       await page.keyboard.press('Escape');
       await expect(scannerError).toHaveCount(0);
-      await errorScannerAddDialog.locator('.dialog-actions button').first().click();
+      await errorScannerAddDialog.locator('.ib-modal__footer-end button').first().click();
       await expect(errorScannerAddDialog).toBeHidden();
 
       await openInventory(page, createInventoryScenario({ role: 'Staff', items: INVENTORY_ITEMS }));
@@ -560,7 +561,7 @@ async function selectStatus(page: Page, label: string, value: string): Promise<v
     }
     return status === value;
   });
-  await page.locator('app-inventory-filter-bar select#inventory-status-filter').selectOption(value);
+  await chooseStatusFilter(page, 'inventory-status-filter', label);
   await expect(page.locator('[data-status-filter-value]')).toHaveText(value);
   const request = await statusRequest;
   const requestUrl = new URL(request.url());
@@ -619,7 +620,7 @@ async function openEditDialog(page: Page): Promise<Locator> {
 
 async function submitDialog(dialog: Locator, name: RegExp): Promise<void> {
   await expect(dialog).toBeVisible();
-  const submitButton = dialog.locator('.dialog-actions button').filter({ hasText: name });
+  const submitButton = dialog.locator('.ib-modal__footer-end button').filter({ hasText: name });
   await expect(submitButton).toHaveCount(1);
   await submitButton.click();
 }
@@ -710,7 +711,7 @@ async function withInventoryMatrixPage(
 
     if (viewport.width >= 1024) {
       await expect(
-        page.locator('app-inventory-filter-bar select#inventory-status-filter'),
+        page.locator('app-inventory-filter-bar #inventory-status-filter.ib-seg-filter'),
       ).toBeVisible();
       await page
         .locator('.desktop-table .ib-pagination__controls button')
@@ -723,10 +724,10 @@ async function withInventoryMatrixPage(
     }
 
     const addDialog = await openAddDialog(page);
-    await expect(addDialog.locator('.dialog-actions button')).toHaveCount(2);
+    await expect(addDialog.locator('.ib-modal__footer-end button')).toHaveCount(2);
     const addScannerButton = barcodeScannerButton(addDialog);
     await expect(addScannerButton).toBeVisible();
-    await addDialog.locator('.dialog-actions button').first().click();
+    await addDialog.locator('.ib-modal__footer-end button').first().click();
     await expect(addDialog).toBeHidden();
 
     const editDialog = await openEditDialog(page);

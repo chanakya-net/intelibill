@@ -16,7 +16,8 @@
 # Ownership follows the directory layout, with shared code fanning out to every
 # consumer:
 #
-#   merchant backend    src/backend/intelibill, tests/backend/intelibill
+#   merchant backend    src/backend/intelibill, tests/backend/intelibill,
+#                       tests/release
 #   licensing backend   src/backend/licensing, tests/backend/licensing,
 #                       tests/contracts/licensing
 #   both backends       src/backend/shared, scripts/db, scripts/dev,
@@ -72,7 +73,7 @@ classify() {
       merchant_backend=true
       licensing_backend=true
       ;;
-    src/backend/intelibill/* | tests/backend/intelibill/*)
+    src/backend/intelibill/* | tests/backend/intelibill/* | tests/release/*)
       merchant_backend=true
       ;;
     src/backend/licensing/* | tests/backend/licensing/* | tests/contracts/licensing/*)

@@ -6,7 +6,7 @@ import {
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function required(name: string) {
-  const value = process.env['LicenceNoticePlanning_' + name];
+  const value = process.env['LICENCE_NOTICE_PLANNING_' + name];
   if (!value) throw new Error('Missing LicenceNoticePlanning variable ' + name);
   return value;
 }

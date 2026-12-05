@@ -83,7 +83,7 @@
             <div>
               <span class="sub-fact__label">{{ 'billing.hub.plans.staffLogins' | transloco }}</span>
               <strong class="sub-fact__value">
-                {{ 'billing.hub.plans.upToStaff' | transloco: { count: policy.memberCap } }}
+                {{ trialStaffKey() | transloco: { count: policy.memberCap } }}
               </strong>
             </div>
             @if (trial.eligible) {
@@ -202,7 +202,7 @@
                   {{ 'billing.hub.plans.coversShops' | transloco: { count: plan.includedShops } }}
                 </li>
                 <li>
-                  {{ 'billing.hub.plans.staffPerShop' | transloco: { count: plan.membersPerShop } }}
+                  {{ planStaffKeyById()[plan.planId] | transloco: { count: plan.membersPerShop } }}
                 </li>
                 @if (plan.eligiblePaidGraceDays > 0) {
                   <li>

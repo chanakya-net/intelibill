@@ -203,11 +203,7 @@
           <div>
             <span class="sub-fact__label">{{ 'billing.hub.status.staffAllowed' | transloco }}</span>
             <strong class="sub-fact__value">
-              @if (activeTerm.memberAllowance !== null) {
-                {{ 'billing.hub.plans.upToStaff' | transloco: { count: activeTerm.memberAllowance } }}
-              } @else {
-                {{ 'billing.status.notRecorded' | transloco }}
-              }
+              {{ memberAllowanceKey() | transloco: { count: activeTerm.memberAllowance } }}
             </strong>
           </div>
           <div>

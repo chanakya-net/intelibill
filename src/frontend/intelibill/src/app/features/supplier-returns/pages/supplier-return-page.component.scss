@@ -47,10 +47,12 @@
 .returns-command-bar,
 .returns-command-bar__lead {
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .returns-command-bar__lead {
   justify-content: flex-start;
+  max-width: 100%;
 }
 
 .returns-command-bar__copy {
@@ -62,11 +64,14 @@
 
 .returns-command-bar__title {
   margin: 0;
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--ib-font-display);
   font-size: clamp(1.25rem, 2vw, 1.55rem);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .returns-command-bar__note,

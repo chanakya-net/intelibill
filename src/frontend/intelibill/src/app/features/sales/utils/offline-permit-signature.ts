@@ -5,6 +5,7 @@ import {
   decodeOfflineLicencePermitToken,
   decodePermitSegment,
   type OfflineLicensePermitPayload,
+  type StoredOfflineLicencePermit,
 } from './offline-licence-permit';
 
 /**
@@ -156,4 +157,34 @@ export async function verifyOfflinePermitSignature(
   } catch {
     return null;
   }
+}
+
+/** Every stored display field must repeat what the signature covers; an edited record is refused, never trusted. */
+export function storedMatchesSigned(
+  stored: StoredOfflineLicencePermit,
+  keyId: string,
+  signed: OfflineLicensePermitPayload,
+): boolean {
+  const members = [
+    'permitId',
+    'grantId',
+    'grantSha256',
+    'leaseId',
+    'snapshotId',
+    'shopId',
+    'userId',
+    'sessionId',
+    'deviceId',
+    'authorityVerifiedAt',
+    'deviceVerifiedAt',
+    'snapshotCompletedAt',
+    'issuedAt',
+    'notBefore',
+    'validUntil',
+    'limitingReason',
+    'tillSessionId',
+  ] as const;
+  return stored.version === 1
+    && stored.keyId === keyId
+    && members.every((member) => stored[member] === signed[member]);
 }

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Browser, type BrowserContext, type Page, type Response } from '@playwright/test';
 
 function setting(name: string): string {
-  const value = process.env['OwnershipTransfer_' + name];
+  const value = process.env['OWNERSHIP_TRANSFER_' + name];
   if (!value) throw new Error('Missing local fixture setting ' + name);
   return value;
 }

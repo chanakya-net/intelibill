@@ -226,8 +226,9 @@ public static class DependencyInjection
             services.AddSingleton<KeyVaultJwtValidationKeyProvider>();
         }
 
-        services.AddSingleton(TimeProvider.System);
         services.AddMerchantBillingDelegation();
+        // Register the unkeyed TimeProvider after keyed clock descriptors so the default remains last.
+        services.AddSingleton(TimeProvider.System);
         services.Configure<Options.SaleCancellationOptions>(configuration.GetSection(Options.SaleCancellationOptions.SectionName));
         services.AddScoped<Application.Features.Sales.Services.Cancellations.ISaleCancellationRollout, Services.Sales.SaleCancellationRollout>();
         services.AddSingleton<Application.Common.Time.IBusinessClock, Services.Time.BusinessClock>();

@@ -252,7 +252,7 @@
       "customerCreditDue": "ગ્રાહક ક્રેડિટ બાકી",
       "expenses": "નોંધાયેલ ખર્ચ / ચુકવણી",
       "supplierPayables": "સપ્લાયર ચૂકવવાપાત્ર",
-      "stockValue": "સ્ટોક મૂલ્ય",
+      "stockValue": "ખરીદ કિંમતે સ્ટોક મૂલ્ય",
       "salesRevenue": "વેચાણ આવક",
       "invoiceCount": "ઇન્વૉઇસેસ",
       "netProfit": "ચોખ્ખો નફો",
@@ -892,7 +892,7 @@
     "optionalDetailsCollapseLabel": "વૈકલ્પિક વિગતો સંકુચિત કરો",
     "pricingGuard": "આ પંક્તિ ઉમેરતા પહેલા MRP અને વેચાણ કિંમત ઉમેરો.",
     "activeProducts": "સક્રિય ઉત્પાદનો",
-    "currentStockValue": "વર્તમાન સ્ટોક મૂલ્ય",
+    "currentStockValue": "વેચાણ કિંમતે સ્ટોક મૂલ્ય",
     "lowStock": "લો સ્ટોક",
     "outOfStock": "સ્ટોક આઉટ",
     "productCatalog": "ઉત્પાદન કેટલોગ",
@@ -1262,6 +1262,15 @@
       "bankSaved": "બૅન્ક વિગતો સાચવવામાં આવી.",
       "operatingUnavailable": "આ દુકાન માટે સંચાલન સેટિંગ્સ હાલમાં ઉપલબ્ધ નથી.",
       "offlineDiagnostics": "ટેકનિકલ વિગતો (પૅક અને પરવાનગી)"
+    },
+    "offline": {
+      "statusCannotIssue": "ઑફલાઇન જારી કરી શકાતું નથી",
+      "cannotIssue": {
+        "noTrustedKey": "આ એપ બિલ્ડ કોઈ ઑફલાઇન સાઇનિંગ કી પર વિશ્વાસ કરતું નથી અને ઑફલાઇન બિલ જારી કરી શકતું નથી.",
+        "permitMissing": "આ ઉપકરણ માટે હજી સુધી કોઈ ઑફલાઇન પરવાનગી સંગ્રહિત નથી. ઑફલાઇન જતા પહેલાં ઑનલાઇન રહીને રિફ્રેશ કરો.",
+        "permitUnverified": "આ ઉપકરણ પર સંગ્રહિત ઑફલાઇન પરવાનગી ચકાસી શકાઈ નથી. ઑનલાઇન રહીને ઑફલાઇન બિલિંગ ફરીથી સક્ષમ કરો.",
+        "permitNotCurrent": "સંગ્રહિત ઑફલાઇન પરવાનગીની મુદત પૂરી થઈ ગઈ છે અથવા તે બીજા સાઇન-ઇન માટે આપવામાં આવી હતી. ઑફલાઇન જતા પહેલાં ઑનલાઇન રહીને રિફ્રેશ કરો."
+      }
     }
   },
   "notFound": {
@@ -1744,7 +1753,12 @@
       "servicePriceOf": "{{item}} ની કિંમત",
       "advancedLineEditOf": "{{item}} માટે અદ્યતન સંપાદન",
       "hsnCodeOf": "{{item}} માટે HSN કોડ",
-      "taxRatePercentOf": "{{item}} માટે કર દર"
+      "taxRatePercentOf": "{{item}} માટે કર દર",
+      "scanner": {
+        "eyebrow": "નવું વેચાણ",
+        "title": "વસ્તુઓ સ્કૅન કરો",
+        "subtitle": "દરેક બારકોડ તરફ કૅમેરા ધરો. સ્કૅન કરેલી વસ્તુ વેચાણમાં ઉમેરાઈ જશે."
+      }
     },
     "detail": {
       "title": "વેચાણ વિગતો",
@@ -1803,6 +1817,7 @@
       "totalAmount": "કુલ રકમ",
       "totalBeforeDiscount": "પેટાટોટલ (ડિસ્કાઉન્ટ પહેલાં)",
       "discount": "ડિસ્કાઉન્ટ",
+      "discountIncludingTax": "ડિસ્કાઉન્ટ (કર સહિત)",
       "creditNoteSettlement": "ક્રેડિટ નોટ સેટલમેન્ટ",
       "creditNoteSettlementWithCodes": "ક્રેડિટ નોટ સેટલમેન્ટ ({{ codes }})",
       "tax": "કર",
@@ -2099,7 +2114,11 @@
           "sourceCancelled": "આ વેચાણ રદ થયું છે અને તે પરત કરી શકાતું નથી.",
           "sourceQuantityChanged": "પરત કરી શકાય તેવી બાકી માત્રા બદલાઈ છે. વેચાણ રિફ્રેશ કરો અને ઉપલબ્ધ માત્રા તપાસો.",
           "serverQuantityPrecision": "કોઈ પરત જથ્થામાં તેની વસ્તુના એકમ કરતાં વધુ દશાંશ સ્થાન છે. તેને સુધારીને ફરી પ્રયાસ કરો."
-        }
+        },
+        "selectLineFor": "પરત કરવા માટે {{item}}, લાઇન {{line}} પસંદ કરો",
+        "quantityToReturnFor": "{{item}}, લાઇન {{line}} માટે પરત કરવાની માત્રા",
+        "decreaseQuantityFor": "{{item}}, લાઇન {{line}} માટે પરત માત્રા ઘટાડો",
+        "increaseQuantityFor": "{{item}}, લાઇન {{line}} માટે પરત માત્રા વધારો"
       }
     },
     "creditNotes": {
@@ -4561,7 +4580,9 @@
         "staffPerShop": "દરેક દુકાન દીઠ મહત્તમ {{count}} સભ્યો",
         "graceIncluded": "{{days}} દિવસની નવીકરણ ગ્રેસ અવધિ શામેલ",
         "choosePlan": "{{name}} સાથે આગળ વધો",
-        "createAccountFirst": "પહેલા બિલિંગ ખાતું બનાવો"
+        "createAccountFirst": "પહેલા બિલિંગ ખાતું બનાવો",
+        "oneStaff": "1 સભ્ય",
+        "oneStaffPerShop": "દરેક દુકાન દીઠ 1 સભ્ય"
       },
       "status": {
         "noPlanHeading": "હજુ કોઈ સક્રિય પ્લાન નથી",

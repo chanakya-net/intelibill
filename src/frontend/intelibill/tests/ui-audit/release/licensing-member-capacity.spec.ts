@@ -54,6 +54,9 @@ async function installFixture(page: Page) {
   })), 200));
   await page.route(`**/api/shops/${SHOP_A}/invitations`, (route) => respond(route, [], 200));
   await page.route('**/api/auth/token/refresh', (route) => respond(route, session(), 200));
+  await page.route('**/api/invitations/*/onboarding/context', (route) =>
+    respond(route, { action: 'SignIn' }, 200),
+  );
   await page.route(`**/api/invitations/${INVITATION.invitationId}/accept`, (route) => {
     // The device's access token lapsed in flight: the first answer is a 401, then the renewed
     // session's replay is judged on the seats like any other attempt.

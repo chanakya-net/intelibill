@@ -57,7 +57,7 @@ public sealed class GetDashboardQueryHandler(
             data.ProfitLossReport.Summary.NetProfitAfterTax,
             data.PreviousProfitLossReport.Summary.NetProfitAfterTax);
 
-        return BuildDashboardDto(data, today, appliedFrom, appliedTo, previousPeriod, netProfitChangePercent);
+        return BuildDashboardDto(data, today, appliedFrom, appliedTo, netProfitChangePercent);
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ public sealed class GetDashboardQueryHandler(
         var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var latestSales = await saleRepository.GetLatestDashboardSalesAsync(query.ShopId, cancellationToken);
         var expenseTotal = await expenseRepository.GetSumByShopAndDateRangeAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
-        var stockValue = await inventoryBatchRepository.GetCurrentStockValueByShopAsync(query.ShopId, cancellationToken);
+        var stockValue = await inventoryBatchRepository.GetStockValueAtCostByShopAsync(query.ShopId, cancellationToken);
         var quarantine = await inventoryBatchRepository.GetQuarantineStockValuationAsync(query.ShopId, cancellationToken);
         var customerCreditDue = await customerLedgerEntryRepository.GetCustomerCreditDueAsync(query.ShopId, cancellationToken);
         var pendingPurchaseOrderAlerts = await purchaseOrderRepository.GetPendingPurchaseOrderAlertsAsync(
@@ -131,7 +131,6 @@ public sealed class GetDashboardQueryHandler(
         DateOnly today,
         DateOnly appliedFrom,
         DateOnly appliedTo,
-        (DateOnly From, DateOnly To) previousPeriod,
         decimal? netProfitChangePercent)
     {
         var result = new DashboardDto(
@@ -142,29 +141,12 @@ public sealed class GetDashboardQueryHandler(
             SalesRevenue: data.Summary.PeriodSales,
             HasNoSalesActivity: data.Summary.InvoiceCount == 0 && data.Summary.CancellationCount == 0,
             CustomerCreditDue: data.CustomerCreditDue,
-            SalesBooked: 0m,
             NetSalesBooked: data.Summary.PeriodSales,
-            WastageCost: 0m,
-            CashCollected: 0m,
-            ProfitBeforeTax: 0m,
-            ProfitAfterTax: 0m,
             NetProfit: data.ProfitLossReport.Summary.NetProfitAfterTax,
             NetProfitChangePercent: netProfitChangePercent,
-            ExpenseRecorded: 0m,
-            ExpenseCorrection: 0m,
             NetExpense: data.ExpenseTotal,
             SupplierPayables: data.SupplierPayables,
-            CreditSalesAmount: 0m,
-            CreditSalesPercentage: 0m,
-            PaymentMix: new PaymentMixDto(0m, 0m, 0m, 0m),
-            CreditNoteSettlementAmount: 0m,
-            CreditShareWarning: false,
-            RunningLowStockCount: 0,
             LowStockItemCount: data.LowStockItemCount,
-            CriticalStockCount: 0,
-            RankedShortageList: Array.Empty<StockShortageItemDto>(),
-            HighestDueCustomer: new CustomerDueDto(Guid.Empty, string.Empty, 0m),
-            TopFiveDueCustomers: Array.Empty<CustomerDueDto>(),
             Alerts: data.PendingPurchaseOrderAlerts.Select(MapPendingPurchaseOrderAlert)
                 .Concat(data.LowStockAlerts.Select(MapLowStockAlert))
                 .Concat(data.ExpiringBatchAlerts.Select(alert => MapExpiringBatchAlert(alert, today)))
@@ -175,17 +157,6 @@ public sealed class GetDashboardQueryHandler(
                 appliedTo,
                 data.SalesTrendBuckets,
                 data.ExpenseTrendBuckets),
-            ProfitTrendSeries: Array.Empty<ProfitTrendPointDto>(),
-            PaymentMixTrendSeries: Array.Empty<PaymentMixTrendPointDto>(),
-            PreviousPeriodSummary: new PreviousPeriodSummaryDto(
-                StartDate: previousPeriod.From,
-                EndDate: previousPeriod.To,
-                SalesCount: 0,
-                SalesBooked: 0m,
-                NetSalesBooked: 0m,
-                ProfitAfterTax: 0m,
-                NetExpense: 0m,
-                CreditSalesPercentage: 0m),
             LatestSales: data.LatestSales.Select(MapLatestSale).ToList(),
             StockValue: data.StockValue,
             Economics: data.ProfitLossReport.Summary.Economics,

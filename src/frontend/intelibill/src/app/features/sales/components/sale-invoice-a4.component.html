@@ -365,8 +365,8 @@
         </span>
       </div>
       <div class="invoice__totals-row">
-        <span class="invoice__totals-label">{{ 'sales.invoice.discount' | transloco }}</span>
-        <span class="invoice__totals-value"> -{{ sale.totalDiscountAmount | localeMoney }} </span>
+        <span class="invoice__totals-label">{{ 'sales.invoice.discountIncludingTax' | transloco }}</span>
+        <span class="invoice__totals-value"> -{{ legacyDiscountIncludingTax | localeMoney }} </span>
       </div>
       <div *ngIf="!sampleDocument && sale.creditNoteAppliedAmount > 0" class="invoice__totals-row">
         <span class="invoice__totals-label">

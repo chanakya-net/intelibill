@@ -7,7 +7,7 @@ import {
   type SaleCreditNoteRedemptionDto,
   type SaleDto,
 } from '../../services/sale.models';
-import { paymentStatusKey } from '../sale-invoice-document.util';
+import { discountIncludingTax, paymentStatusKey } from '../sale-invoice-document.util';
 
 @Component({
   selector: 'app-sale-summary-panel',
@@ -24,11 +24,15 @@ export class SaleSummaryPanelComponent {
   @Input() currency = 'INR';
 
   subtotalAmount(): number {
-    return this.sale.totalBeforeDiscount - this.sale.totalTaxAmount;
+    return this.sale.subtotalBeforeDiscount ?? (this.sale.totalBeforeDiscount - this.sale.totalTaxAmount);
   }
 
   hasDiscount(): boolean {
     return this.sale.totalDiscountAmount > 0;
+  }
+
+  discountIncludingTax(): number {
+    return discountIncludingTax(this.sale);
   }
 
   hasCreditNoteSettlement(): boolean {

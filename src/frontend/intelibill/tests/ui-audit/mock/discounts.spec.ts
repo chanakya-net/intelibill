@@ -12,6 +12,7 @@ import {
   collectBrowserFailures,
   waitForStablePage,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 
 const API = 'http://localhost:5277/api';
 const LONG = `International seasonal promotion ${'with-extra-long-content-'.repeat(7)}`;
@@ -66,7 +67,7 @@ test.describe('discounts', () => {
     const data = state({ rules });
     const clean = auditFailures(page, scenario);
     await open(page, scenario, data);
-    await select(page, 'discounts-status-filter', 'All');
+    await chooseStatusFilter(page, 'discounts-status-filter', 'All');
     await expect(page.getByText('Expired', { exact: true })).toBeVisible();
     await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
     await page.locator('[data-testid="discounts-row-rule-expired"]').click();
@@ -78,7 +79,7 @@ test.describe('discounts', () => {
     await expect(clearSearch).toBeVisible();
     await clearSearch.click();
     await expect(page.locator('[data-testid="discounts-search"]')).toHaveValue('');
-    await select(page, 'discounts-status-filter', 'Active');
+    await chooseStatusFilter(page, 'discounts-status-filter', 'Active');
     await select(page, 'discounts-type-filter', 'Batch Discount');
     await select(page, 'discounts-type-filter', 'All types');
     await page.getByRole('button', { name: 'Next page' }).click();
@@ -171,6 +172,21 @@ test.describe('discounts', () => {
     await expect(page.locator('.detail-panel')).toContainText('Disabled');
     await expect(page.locator('[data-testid="discounts-edit-rule"]')).toHaveCount(0);
     await expect(page.locator('[data-testid="discounts-disable"]')).toHaveCount(0);
+    clean();
+  });
+
+  test('keeps long discount rule header tag within a 360px viewport', async ({ page }) => {
+    const scenario = createShellScenario();
+    const data = state({ rules: [rule({ name: LONG, description: LONG })] });
+    const clean = auditFailures(page, scenario);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page, scenario, data);
+    const ruleTag = page.locator('.discounts-meta ib-tag').filter({ hasText: LONG });
+    await expect(ruleTag).toBeVisible();
+    const fits = await ruleTag.evaluate(
+      (element) => element.getBoundingClientRect().right <= window.innerWidth,
+    );
+    expect(fits).toBe(true);
     clean();
   });
 

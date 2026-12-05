@@ -191,6 +191,14 @@ public class SyncOfflineSalesCommandHandlerTests
         var tax = effectiveItems.Sum(x => x.TaxAmount);
         var subtotal = effectiveItems.Sum(x => x.PreTaxAmountBeforeDiscount);
         var discount = Math.Max(0m, effectiveItems.Sum(x => x.ItemDiscountAmount + x.SaleDiscountAmount));
+        var totalBeforeDiscount = effectiveItems.Sum(x =>
+            x.IsPriceIncludingTax && x.TaxRatePercent > 0m
+                ? decimal.Round(x.Quantity * x.SalesPrice, 2, MidpointRounding.AwayFromZero)
+                : x.PreTaxAmountBeforeDiscount
+                    + decimal.Round(
+                        x.PreTaxAmountBeforeDiscount * x.TaxRatePercent / 100m,
+                        2,
+                        MidpointRounding.AwayFromZero));
 
         return new OfflineSaleSyncCommand(
             clientSaleId,
@@ -203,7 +211,7 @@ public class SyncOfflineSalesCommandHandlerTests
             paidAmount,
             dueAmount,
             subtotal,
-            total + discount,
+            totalBeforeDiscount,
             discount,
             tax,
             total,

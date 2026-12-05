@@ -20,6 +20,7 @@ import {
   waitForStablePage,
 } from '../support/audit-page';
 import { createShellScenario, installShellFixture } from '../fixtures/shell.fixture';
+import { chooseStatusFilter } from './filter.helpers';
 
 const API_BASE = 'http://localhost:5277/api';
 const ROUTE = '/sales/credit-notes';
@@ -114,7 +115,7 @@ test.describe('credit-notes-list', () => {
         page,
         (url) => url.searchParams.get('status') === 'Voided',
       );
-      await page.locator('select.credit-note-status-filter').selectOption({ label: 'Voided' });
+      await chooseStatusFilter(page, 'credit-notes-status', 'Voided');
       await filtered;
       await expect(visibleEntries(page)).toHaveCount(1);
 

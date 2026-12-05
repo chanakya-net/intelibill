@@ -85,7 +85,7 @@ public class GetItemsQueryHandlerTests
                 InactiveItems: 0,
                 RunningLowStockCount: 1,
                 CriticalStockCount: 1,
-                TotalStockValue: 1050m));
+                TotalStockValueAtSalesPrice: 1050m));
 
         ItemCatalogFilter? capturedFilter = null;
         _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(filter => capturedFilter = filter), Arg.Any<CancellationToken>())
@@ -112,7 +112,7 @@ public class GetItemsQueryHandlerTests
         Assert.Equal("Milk", result.Value.Items[0].Name);
         Assert.Equal(25m, result.Value.Items[0].CurrentStock);
         Assert.Equal(42m, result.Value.Items[0].UnitPrice);
-        Assert.Equal(1050m, result.Value.Items[0].CurrentStockValue);
+        Assert.Equal(1050m, result.Value.Items[0].StockValueAtSalesPrice);
         Assert.Equal(10m, result.Value.Items[0].ReorderLevel);
         Assert.Equal("reorder", result.Value.Items[0].StockStatus);
 
@@ -121,6 +121,6 @@ public class GetItemsQueryHandlerTests
         Assert.Equal(0, result.Value.Summary.InactiveItems);
         Assert.Equal(1, result.Value.Summary.RunningLowStockCount);
         Assert.Equal(1, result.Value.Summary.CriticalStockCount);
-        Assert.Equal(1050m, result.Value.Summary.TotalStockValue);
+        Assert.Equal(1050m, result.Value.Summary.TotalStockValueAtSalesPrice);
     }
 }

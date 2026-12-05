@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
 function required(name: string) {
-  const value = process.env['PaymentReview_' + name];
+  const value = process.env['PAYMENT_REVIEW_' + name];
   if (!value) throw new Error('Missing payment review fixture variable ' + name);
   return value;
 }

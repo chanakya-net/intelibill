@@ -11,9 +11,23 @@ import {
   toOfflinePermitDisplaySummary,
   verifyDeliveredOfflineLicencePermit,
   type OfflineLicencePermitBinding,
+  type OfflineLicensePermitPayload,
   type StoredOfflineLicencePermit,
 } from '../utils/offline-licence-permit';
-import { OFFLINE_PERMIT_PUBLIC_KEYS, verifyOfflinePermitSignature } from '../utils/offline-permit-signature';
+import {
+  OFFLINE_PERMIT_PUBLIC_KEYS,
+  storedMatchesSigned,
+  verifyOfflinePermitSignature,
+} from '../utils/offline-permit-signature';
+
+export type OfflineIssuanceReadiness =
+  | 'ready'
+  | 'noTrustedKey'
+  | 'permitMissing'
+  | 'permitUnverified'
+  | 'permitNotCurrent';
+
+const NANOS_PER_MS = 1_000_000n;
 
 @Injectable({ providedIn: 'root' })
 export class OfflineLicencePermitService {
@@ -26,6 +40,80 @@ export class OfflineLicencePermitService {
 
   activeLeaseId(shopId: string): string | null {
     return this.settingsStorage.loadSettings(shopId)?.lastReservedLease?.leaseId ?? null;
+  }
+
+  async issuanceReadiness(shopId: string): Promise<OfflineIssuanceReadiness> {
+    if (Object.keys(this.publicKeys).length === 0) {
+      return 'noTrustedKey';
+    }
+
+    const settings = this.settingsStorage.loadSettings(shopId);
+    if (!settings?.deviceId || !settings.lastReservedLease?.fiscalYear) {
+      return 'permitMissing';
+    }
+
+    let lease: InvoiceLeaseSnapshot | null;
+    try {
+      lease = await this.leaseDb.loadLease(
+        shopId,
+        settings.deviceId,
+        settings.lastReservedLease.fiscalYear,
+      );
+    } catch {
+      return 'permitMissing';
+    }
+
+    const stored = lease?.offlinePermit;
+    if (!lease || !stored) {
+      return 'permitMissing';
+    }
+
+    const verified = await verifyOfflinePermitSignature(stored.signedPermit, this.publicKeys);
+    if (!verified || !storedMatchesSigned(stored, verified.keyId, verified.payload)) {
+      return 'permitUnverified';
+    }
+
+    const current = this.permitIsCurrent(verified.payload, lease, shopId, settings.deviceId);
+    return current ? 'ready' : 'permitNotCurrent';
+  }
+
+  /**
+   * The bounds issuing enforces that are known here: this sign-in, this device, this lease and its licence
+   * grant, inside the signed window. The snapshot, clock and till are left to the counter, where they are known.
+   */
+  private permitIsCurrent(
+    signed: OfflineLicensePermitPayload,
+    lease: InvoiceLeaseSnapshot,
+    shopId: string,
+    deviceId: string,
+  ): boolean {
+    const session = this.auth.session();
+    const evidence = lease.licenceEvidence;
+    if (!session || !isValidLeaseLicenceEvidence(evidence)) {
+      return false;
+    }
+
+    const scopeMatches =
+      signed.shopId === shopId &&
+      signed.userId === session.user?.id &&
+      signed.sessionId === session.sessionId &&
+      signed.deviceId === deviceId &&
+      signed.leaseId === lease.leaseId &&
+      signed.grantId === evidence.grantId &&
+      signed.grantSha256 === evidence.grantSha256;
+    if (!scopeMatches) {
+      return false;
+    }
+
+    const notBefore = parseInstantNanos(signed.notBefore);
+    const validUntil = parseInstantNanos(signed.validUntil);
+    const leaseExpires = parseInstantNanos(lease.expiresAt);
+    if (notBefore === null || validUntil === null || leaseExpires === null || validUntil > leaseExpires) {
+      return false;
+    }
+
+    const now = BigInt(Date.now()) * NANOS_PER_MS;
+    return now >= notBefore && now < validUntil;
   }
 
   async resolveBinding(shopId: string): Promise<OfflineLicencePermitBinding | null> {

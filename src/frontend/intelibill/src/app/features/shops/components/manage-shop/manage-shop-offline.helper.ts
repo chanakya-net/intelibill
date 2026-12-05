@@ -1,12 +1,22 @@
 import { invoiceErrorKey } from '../../../sales/utils/invoice-error-keys';
+import type { OfflineIssuanceReadiness } from '../../../sales/services/offline-licence-permit.service';
 import { OfflineSalesDeviceSettings } from '../../../../core/storage/offline-sales-device-settings.storage';
 import type { OfflinePackStatus } from '../../../../core/storage/offline-pack-status.storage';
 
-export type OfflineReadinessState = 'enabled' | 'needsSetup';
+export type OfflineReadinessState = 'enabled' | 'cannotIssue' | 'needsSetup';
 
-export function getOfflineReadinessState(shopId: string, settings: OfflineSalesDeviceSettings | null): OfflineReadinessState {
-  if (!shopId || !settings?.deviceId) return 'needsSetup';
-  return settings.enabled ? 'enabled' : 'needsSetup';
+export function getOfflineReadinessState(
+  shopId: string,
+  settings: OfflineSalesDeviceSettings | null,
+  readiness?: OfflineIssuanceReadiness,
+): OfflineReadinessState {
+  if (!shopId || !settings?.deviceId || !settings.enabled) {
+    return 'needsSetup';
+  }
+  if (readiness && readiness !== 'ready') {
+    return 'cannotIssue';
+  }
+  return 'enabled';
 }
 
 export function formatOfflineSnapshotAgeLabel(completedAt: string | null | undefined): string {

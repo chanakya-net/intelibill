@@ -8,15 +8,7 @@
       <span class="offline-stat__label">{{ 'offlineSalesDevice.status' | transloco }}</span>
       <div class="mt-1">
         <ib-tag [tone]="statusTone()" [dot]="readinessState() === 'enabled'">
-          @if (readinessState() === 'enabled') {
-            {{
-              (isPackIncomplete()
-                ? 'offlineSalesDevice.statusPackIncomplete'
-                : 'offlineSalesDevice.statusEnabled') | transloco
-            }}
-          } @else {
-            {{ 'offlineSalesDevice.statusNeedsSetup' | transloco }}
-          }
+          {{ statusLabelKey() | transloco }}
         </ib-tag>
       </div>
     </div>
@@ -59,6 +51,9 @@
     </div>
   </div>
 
+  @if (cannotIssueReasonKey(); as reasonKey) {
+    <p class="offline-notice offline-cannot-issue-notice" role="status">{{ reasonKey | transloco }}</p>
+  }
   @if (permitNotice(); as notice) {
     <p class="offline-notice" role="status">{{ 'offlineSalesDevice.permit.' + notice | transloco }}</p>
   }

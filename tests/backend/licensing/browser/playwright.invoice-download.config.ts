@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const evidence = process.env['INVOICE_DOWNLOAD_EVIDENCE_DIR'];
-if (!evidence) throw new Error('INVOICE_DOWNLOAD_EVIDENCE_DIR is required.');
+const evidence = process.env['InvoiceDownload_EVIDENCE_DIR'];
+if (!evidence) throw new Error('InvoiceDownload_EVIDENCE_DIR is required.');
 
 export default defineConfig({
   testMatch: 'invoice-download-billing-document.spec.ts',

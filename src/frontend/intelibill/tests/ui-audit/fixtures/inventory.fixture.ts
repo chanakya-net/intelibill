@@ -226,7 +226,7 @@ function summaryFor(items: readonly Item[]) {
     inactiveItems: items.filter((item) => !item.isActive).length,
     runningLowStockCount: items.filter((item) => item.stockStatus === 'runningLow').length,
     criticalStockCount: items.filter((item) => item.stockStatus === 'critical').length,
-    totalStockValue: items.reduce((total, item) => total + item.currentStockValue, 0),
+    totalStockValueAtSalesPrice: items.reduce((total, item) => total + item.stockValueAtSalesPrice, 0),
   };
 }
 
@@ -243,7 +243,7 @@ async function addItem(route: Route, state: InventoryFixtureState): Promise<void
   const created = item(`created-${state.items.length + 1}`, {
     ...payload,
     currentStock: 0,
-    currentStockValue: 0,
+    stockValueAtSalesPrice: 0,
     unitPrice: null,
     stockStatus: 'critical',
   });
@@ -273,7 +273,7 @@ function item(id: string, overrides: Partial<Item> = {}): Item {
     isActive: true,
     currentStock: 25,
     unitPrice: 120,
-    currentStockValue: 3000,
+    stockValueAtSalesPrice: 3000,
     reorderLevel: 10,
     stockStatus: 'inStock',
     hsnCode: '0401',

@@ -28,7 +28,7 @@ public sealed record ItemCatalogReadModel(
     bool IsActive,
     decimal CurrentStock,
     decimal? UnitPrice,
-    decimal CurrentStockValue,
+    decimal StockValueAtSalesPrice,
     decimal ReorderLevel,
     string StockStatus,
     string? HsnCode,
@@ -43,4 +43,4 @@ public sealed record ItemCatalogSummaryReadModel(
     int InactiveItems,
     int RunningLowStockCount,
     int CriticalStockCount,
-    decimal TotalStockValue);
+    decimal TotalStockValueAtSalesPrice);

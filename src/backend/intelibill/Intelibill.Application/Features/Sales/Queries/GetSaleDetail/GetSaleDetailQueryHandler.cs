@@ -134,6 +134,7 @@ public sealed class GetSaleDetailQueryHandler(
                 .ToList(),
             [])
         {
+            SubtotalBeforeDiscount = sale.SubtotalBeforeDiscount,
             Status = sale.Status,
             Version = sale.Version,
             Cancellation = cancellation is null ? null : SaleCancellationDto.From(cancellation),

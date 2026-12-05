@@ -44,6 +44,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
+  min-width: 0;
 }
 
 .dialog-hint,
@@ -58,6 +59,7 @@
   align-items: baseline;
   gap: 0.5rem;
   flex-wrap: wrap;
+  min-width: 0;
   padding: 0.65rem 0.875rem;
   border: 1px solid var(--ib-border);
   border-radius: var(--ib-radius-sm);
@@ -67,6 +69,13 @@
     color: var(--ib-ink);
     font-weight: 600;
   }
+}
+
+.dialog-summary strong,
+.dialog-summary__name {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .dialog-summary__label {

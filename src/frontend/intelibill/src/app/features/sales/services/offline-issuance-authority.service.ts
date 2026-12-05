@@ -13,9 +13,13 @@ import {
   isValidLeaseLicenceEvidence,
   parseInstantNanos,
   type OfflineLicensePermitPayload,
-  type StoredOfflineLicencePermit,
 } from '../utils/offline-licence-permit';
-import { OFFLINE_PERMIT_PUBLIC_KEYS, verifyOfflinePermitSignature } from '../utils/offline-permit-signature';
+import {
+  OFFLINE_PERMIT_PUBLIC_KEYS,
+  storedMatchesSigned,
+  verifyOfflinePermitSignature,
+} from '../utils/offline-permit-signature';
+export { storedMatchesSigned } from '../utils/offline-permit-signature';
 import type { OfflineSaleLicenceEvidence } from './offline-sale-core.types';
 
 export type OfflineIssuanceRefusal =
@@ -70,16 +74,6 @@ export type OfflineIssuanceDecision =
 
 const NANOS_PER_MS = 1_000_000n;
 const INVALID = { ok: false, reason: 'OFFLINE_PERMIT_INVALID' } as const;
-
-/** Every stored display field must repeat what the signature covers; an edited record is refused, never trusted. */
-export function storedMatchesSigned(stored: StoredOfflineLicencePermit, keyId: string, signed: OfflineLicensePermitPayload): boolean {
-  const members = [
-    'permitId', 'grantId', 'grantSha256', 'leaseId', 'snapshotId', 'shopId', 'userId', 'sessionId', 'deviceId',
-    'authorityVerifiedAt', 'deviceVerifiedAt', 'snapshotCompletedAt', 'issuedAt', 'notBefore', 'validUntil',
-    'limitingReason', 'tillSessionId',
-  ] as const;
-  return stored.version === 1 && stored.keyId === keyId && members.every((member) => stored[member] === signed[member]);
-}
 
 /**
  * Decides whether this device may issue one offline invoice now. It trusts only the build's pinned public keys and

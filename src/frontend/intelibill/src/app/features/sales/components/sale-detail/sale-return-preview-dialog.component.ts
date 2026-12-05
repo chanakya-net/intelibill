@@ -14,10 +14,12 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideCheck, LucidePrinter, LucideRefreshCw } from '@lucide/angular';
+import { merge, scan } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   RETURN_PAYOUT_DESTINATION_OPTIONS,
@@ -51,6 +53,13 @@ interface ReturnLineDraft {
   readonly notes: string;
 }
 
+interface ReturnLineAriaLabels {
+  readonly select: string;
+  readonly quantity: string;
+  readonly decrease: string;
+  readonly increase: string;
+}
+
 @Component({
   selector: 'app-sale-return-preview-dialog',
   standalone: true,
@@ -77,6 +86,10 @@ export class SaleReturnPreviewDialogComponent {
   private readonly salesFacade = inject(SalesFacade);
   private readonly authService = inject(AuthService);
   private readonly transloco = inject(TranslocoService);
+  private readonly translationTick = toSignal(
+    merge(this.transloco.langChanges$, this.transloco.events$).pipe(scan((count) => count + 1, 0)),
+    { initialValue: 0 },
+  );
 
   readonly isVisible = signal(false);
 
@@ -146,6 +159,27 @@ export class SaleReturnPreviewDialogComponent {
   readonly returnableItems = computed(
     () => this.saleInput()?.items.filter((item) => item.returnableQuantity > 0) ?? [],
   );
+
+  readonly lineAriaLabels = computed<Readonly<Record<string, ReturnLineAriaLabels>>>(() => {
+    this.translationTick();
+    const items = this.saleInput()?.items ?? [];
+    const fallbackItem = this.transloco.translate('sales.detail.unknownItem');
+    const labels: Record<string, ReturnLineAriaLabels> = {};
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      const params = {
+        item: item.itemName || fallbackItem,
+        line: index + 1,
+      };
+      labels[item.saleItemId] = {
+        select: this.transloco.translate('sales.returns.preview.selectLineFor', params),
+        quantity: this.transloco.translate('sales.returns.preview.quantityToReturnFor', params),
+        decrease: this.transloco.translate('sales.returns.preview.decreaseQuantityFor', params),
+        increase: this.transloco.translate('sales.returns.preview.increaseQuantityFor', params),
+      };
+    }
+    return labels;
+  });
 
   readonly canPreviewReturns = computed(() => {
     const role = this.activeShopRole().toLowerCase();

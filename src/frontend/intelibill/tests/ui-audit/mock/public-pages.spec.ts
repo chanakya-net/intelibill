@@ -69,7 +69,7 @@ test.describe('public-pages: login', () => {
   test('shows validation errors', async ({ page }) => {
     await auditPublicPage(page, '/login', undefined, async (current) => {
       await current.locator('button[type="submit"]').click();
-      await expect(current.locator('.field-error').first()).toBeVisible();
+      await expect(current.locator('.ib-auth-field-error').first()).toBeVisible();
     });
   });
 
@@ -77,7 +77,7 @@ test.describe('public-pages: login', () => {
     await auditPublicPage(page, '/login', mockLoginDelayed, async (current) => {
       await fillLoginForm(current);
       await current.locator('button[type="submit"]').click();
-      await expect(current.locator('.form-overlay')).toBeVisible();
+      await expect(current.locator('.ib-auth-form-overlay')).toBeVisible();
     });
   });
 
@@ -115,8 +115,6 @@ test.describe('public-pages: register', () => {
   test('shows validation errors', async ({ page }) => {
     await auditPublicPage(page, '/register', undefined, async (current) => {
       await current.locator('#email').fill('not-an-email');
-      await current.locator('#password').fill('short');
-      await current.locator('#confirmPassword').fill('different');
       await current.locator('button[type="submit"]').click();
       await expect(current.getByText('Enter a valid email address.')).toBeVisible();
     });
@@ -126,7 +124,7 @@ test.describe('public-pages: register', () => {
     await auditPublicPage(page, '/register', mockRegisterDelayed, async (current) => {
       await fillRegisterForm(current);
       await current.locator('button[type="submit"]').click();
-      await expect(current.locator('.form-overlay')).toBeVisible();
+      await expect(current.locator('button[type="submit"]')).toBeDisabled();
     });
   });
 
@@ -134,18 +132,20 @@ test.describe('public-pages: register', () => {
     await auditPublicPage(page, '/register', mockRegisterError, async (current) => {
       await fillRegisterForm(current);
       await current.locator('button[type="submit"]').click();
-      await expect(current.getByText('An account with this email already exists.')).toBeVisible();
-    }, expectedError(AUTH_ENDPOINTS.registerWithEmail, 409));
+      await expect(
+        current.getByText(
+          'Verification email is unavailable or this address cannot be used. Try again later or contact support.',
+        ),
+      ).toBeVisible();
+    }, expectedError(AUTH_ENDPOINTS.requestEmailEnrollment, 503));
   });
 
-  test('reaches the expected protected destination', async ({ page }) => {
-    await auditPublicPage(page, '/register', async (current) => {
-      await mockAuthenticatedShellRequests(current);
-      await mockRegisterSuccess(current);
-    }, async (current) => {
+  test('shows inbox confirmation after requesting verification', async ({ page }) => {
+    await auditPublicPage(page, '/register', mockRegisterSuccess, async (current) => {
       await fillRegisterForm(current);
       await current.locator('button[type="submit"]').click();
-      await assertAuthenticatedDestination(current);
+      await expect(current.locator('#register-title')).toHaveText('Check your inbox');
+      await expect(current.locator('.register-inbox')).toContainText('audit@example.com');
     });
   });
 });
@@ -167,7 +167,7 @@ test.describe('public-pages: forgot password', () => {
     await auditPublicPage(page, '/forgot-password', mockForgotPasswordDelayed, async (current) => {
       await fillEmail(current);
       await current.locator('button[type="submit"]').click();
-      await expect(current.locator('form.form-busy')).toBeVisible();
+      await expect(current.locator('form.ib-form-busy')).toBeVisible();
       await expect(current.locator('button[type="submit"]')).toBeDisabled();
     });
   });
@@ -215,7 +215,7 @@ test.describe('public-pages: reset password', () => {
     await auditPublicPage(page, `/reset-password${RESET_QUERY}`, mockResetPasswordDelayed, async (current) => {
       await fillResetForm(current);
       await current.locator('button[type="submit"]').click();
-      await expect(current.locator('.form-overlay')).toBeVisible();
+      await expect(current.locator('.ib-auth-form-overlay')).toBeVisible();
     });
   });
 
@@ -261,7 +261,7 @@ test.describe('public-pages: locales and wildcard', () => {
       const wildcardPage = await isolatedLocalePage(page.context(), language);
       try {
         await auditPublicPage(wildcardPage, '/this-route-does-not-exist', undefined, async (current) => {
-          await expect(current.locator('h2')).not.toHaveText('notFound.title');
+          await expect(current.locator('h1')).not.toHaveText('notFound.title');
           const width = await current.evaluate(() => document.documentElement.scrollWidth);
           expect(width).toBeLessThanOrEqual(viewport.width + 1);
         });
@@ -275,7 +275,7 @@ test.describe('public-pages: locales and wildcard', () => {
       await auditPublicPage(longLabelPage, '/login', async (current) => {
         await mockLongTranslation(current, 'hi-IN');
       }, async (current) => {
-        await expect(current.locator('.auth-card h2')).toHaveText(/Sign in to continue managing every detail/);
+        await expect(current.locator('.ib-auth-card h1')).toHaveText(/Sign in to continue managing every detail/);
         await assertAuthLayout(current, viewport);
       });
     } finally {

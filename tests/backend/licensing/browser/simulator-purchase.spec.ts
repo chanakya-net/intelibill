@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 function required(name: string): string {
-  const value = process.env['SimulatorPurchase_' + name];
+  const value = process.env['SIMULATOR_PURCHASE_' + name];
   if (!value) throw new Error('Missing simulator purchase fixture variable ' + name);
   return value;
 }

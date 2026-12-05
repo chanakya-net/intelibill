@@ -27,6 +27,7 @@ import { ShopDetails } from '../../shops/services/shop.service';
 import {
   type TaxSummaryRow,
   declarationKey,
+  discountIncludingTax,
   documentTitleKey,
   groupTaxComponents,
   hasDistinctTradeName,
@@ -80,6 +81,10 @@ export class SaleInvoiceThermalComponent implements AfterViewInit, OnDestroy {
 
   get document(): InvoiceDocument | null {
     return this.sampleDocument ?? this.sale?.document ?? null;
+  }
+
+  get legacyDiscountIncludingTax(): number {
+    return discountIncludingTax(this.sale);
   }
 
   ngAfterViewInit(): void {

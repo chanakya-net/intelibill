@@ -6,7 +6,10 @@ import { expiryStatusKey } from '../../expiry/services/expiry-policy-evaluator';
 import { BatchPickerDialogComponent } from '../components/new-sale/batch-picker-dialog.component';
 import { OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { calculateOfflineFrozenSale } from './offline-sale-pricing-calculator';
+import { evaluateOfflineSaleEconomics } from './offline-sale-economics';
 import { buildOfflineInvoiceDocument } from './offline-invoice-document.builder';
+import { SaleCartStateService } from './sale-cart-state.service';
+import { batchToGoodsSellable, goodsSellableToBatch } from '../utils/sellable-goods.mapper';
 import type { SellableGoodsDto } from './sale.models';
 import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import { disabledTillProviders } from '../../../../tests/tills/disabled-till.providers';
@@ -686,5 +689,101 @@ describe('OfflineSaleStateService', () => {
     leaseDb.loadLease.mockResolvedValue({ leaseId: 'lease-1' } as never);
     await service.refreshSnapshot();
     expect(service.offlineLeaseNeedsRenewal()).toBe(false);
+  });
+
+  it('keeps recorded cost through batch picker into offline preview economics and keeps service cost at zero', async () => {
+    const [baseBatch] = await snapshotDb.getUsableBatches('shop-1');
+    snapshotDb.getUsableBatches.mockResolvedValue([
+      {
+        ...baseBatch,
+        batchId: 'batch-pack',
+        itemId: 'item-pack',
+        itemName: 'Tea Pack',
+        barcode: 'TEA-100',
+        batchNumber: 'LOT-TEA',
+        quantity: 10,
+        physicalQuantity: 10,
+        availableQuantity: 10,
+        costPrice: 60,
+        salesPrice: 120,
+        mrp: 130,
+        taxRatePercent: 5,
+        taxIncluded: false,
+        uom: 'PCS',
+        quantityScale: 0,
+        documentUnit: 'NOS',
+      },
+    ]);
+    snapshotDb.getUsableServices.mockResolvedValue([
+      {
+        serviceId: 'svc-1',
+        code: 'SVC-1',
+        name: 'Tea Gift Wrap',
+        price: 120,
+        hsnCode: '9988',
+        taxRatePercent: 5,
+        taxIncluded: false,
+      },
+    ]);
+    snapshotDb.getUsableDiscountRules.mockResolvedValue([]);
+
+    const service = setup();
+    const cartState = TestBed.inject(SaleCartStateService);
+    const matches = await service.searchOfflineCatalog('tea');
+    const batchResult = matches.find((row) => row.lineType === 'goods')!;
+    const serviceResult = matches.find((row) => row.lineType === 'service')!;
+
+    const pickedBatch = goodsSellableToBatch(batchToGoodsSellable(batchResult));
+    expect(cartState.addBatchToCart(pickedBatch, 1).added).toBe(true);
+
+    const preview = await service.buildOfflinePreview(cartState.cart(), {
+      paymentMethod: 1,
+      paidAmount: 126,
+      customerId: null,
+      customerName: null,
+      customerPhone: null,
+      saleDiscountType: 0,
+      saleDiscountValue: 0,
+    });
+
+    expect(preview.lines).toHaveLength(1);
+    expect(preview.lines[0].economics?.economicCost).toBe(60);
+    expect(preview.lines[0].economics?.grossProfit).toBe(60);
+    expect(preview.lines[0].maxAllowedItemDiscountFlat).toBe(60);
+
+    expect(serviceResult.costPrice).toBe(0);
+    const servicePricing = calculateOfflineFrozenSale({
+      soldAt: '2026-11-08T12:00:00Z',
+      paymentMethod: 1,
+      paidAmount: 126,
+      customerId: null,
+      customerName: null,
+      customerPhone: null,
+      saleDiscount: { type: 0, value: 0 },
+      rules: [],
+      lines: [
+        {
+          clientLineId: 'svc-line-1',
+          inventoryBatchId: 'batch-pack',
+          itemId: 'svc-1',
+          barcode: serviceResult.barcode,
+          itemName: serviceResult.itemName,
+          batchNumber: '',
+          quantity: 1,
+          salesPrice: serviceResult.salesPrice,
+          mrp: 0,
+          costPrice: 60,
+          taxRatePercent: serviceResult.taxRatePercent,
+          taxIncluded: serviceResult.taxIncluded,
+          itemDiscount: { type: 0, value: 0 },
+          hsnCode: serviceResult.hsnCode ?? null,
+          lineType: 'service',
+          serviceId: serviceResult.serviceId,
+        },
+      ],
+    });
+    const serviceEconomics = evaluateOfflineSaleEconomics(servicePricing).lines[0];
+    expect(serviceEconomics.economicCost).toBe(0);
+    expect(serviceEconomics.grossProfit).toBe(120);
   });
 });

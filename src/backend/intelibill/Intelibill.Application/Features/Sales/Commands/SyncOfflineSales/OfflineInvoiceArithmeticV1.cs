@@ -24,7 +24,9 @@ internal sealed record OfflineExpectedAmounts(
 // Version 1: money in paise, quantity in thousandths, percentages in basis points, every division rounded
 // half away from zero, sale discount allocated by capped largest remainder. A tax-inclusive line totals its
 // shelf price less the tax-inclusive equivalent of its discounts (as SalePricingMath does online), so an
-// inclusive price is never exceeded. Mirrors offline-sale-pricing-calculator.ts.
+// inclusive price is never exceeded. TotalBeforeDiscount sums each line's undiscounted tax-inclusive price
+// (shelf gross for tax-inclusive taxed lines; pre-tax plus undiscounted tax otherwise), matching
+// SaleItem.GrossAmountBeforeDiscount. Mirrors offline-sale-pricing-calculator.ts.
 internal static class OfflineInvoiceArithmeticV1
 {
     private const int MoneyScale = 2;
@@ -66,31 +68,54 @@ internal static class OfflineInvoiceArithmeticV1
         var allocation = AllocateLargestRemainder(saleDiscount, weights);
 
         var lines = new List<OfflineExpectedLine>(count);
-        BigInteger subtotal = 0, discounts = 0, taxes = 0, totals = 0;
+        var subtotal = BigInteger.Zero;
+        var grossBeforeDiscount = BigInteger.Zero;
+        var discounts = BigInteger.Zero;
+        var taxes = BigInteger.Zero;
+        var totals = BigInteger.Zero;
         for (var i = 0; i < count; i++)
         {
             var taxable = beforeSale[i] - allocation[i];
-            BigInteger tax, total;
+            BigInteger tax;
+            BigInteger total;
+            BigInteger lineGrossBeforeDiscount;
             if (IsTaxInclusive(sale.Items[i], rates[i]))
             {
                 var grossDiscount = RoundDiv((itemDiscount[i] + allocation[i]) * (PercentUnit + rates[i]), PercentUnit);
                 total = BigInteger.Max(BigInteger.Zero, gross[i] - grossDiscount);
                 tax = BigInteger.Max(BigInteger.Zero, total - taxable);
+                lineGrossBeforeDiscount = gross[i];
             }
             else
             {
                 tax = RoundDiv(taxable * rates[i], PercentUnit);
                 total = taxable + tax;
+                lineGrossBeforeDiscount = preTax[i] + RoundDiv(preTax[i] * rates[i], PercentUnit);
             }
 
             subtotal += preTax[i];
+            grossBeforeDiscount += lineGrossBeforeDiscount;
             discounts += itemDiscount[i] + allocation[i];
             taxes += tax;
             totals += total;
-            lines.Add(new OfflineExpectedLine(Money(preTax[i]), Money(itemDiscount[i]), Money(beforeSale[i]), Money(allocation[i]), Money(taxable), Money(tax), Money(total)));
+            lines.Add(new OfflineExpectedLine(
+                Money(preTax[i]),
+                Money(itemDiscount[i]),
+                Money(beforeSale[i]),
+                Money(allocation[i]),
+                Money(taxable),
+                Money(tax),
+                Money(total)));
         }
 
-        return new OfflineExpectedAmounts(lines, Money(eligible), Money(subtotal), Money(totals + discounts), Money(discounts), Money(taxes), Money(totals));
+        return new OfflineExpectedAmounts(
+            lines,
+            Money(eligible),
+            Money(subtotal),
+            Money(grossBeforeDiscount),
+            Money(discounts),
+            Money(taxes),
+            Money(totals));
     }
 
     internal static bool FitsScale(decimal value, int scale) => decimal.Round(value, scale) == value;

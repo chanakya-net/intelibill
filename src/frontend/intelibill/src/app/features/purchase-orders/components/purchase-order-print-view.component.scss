@@ -18,6 +18,7 @@ h2 {
 }
 
 .po-print-page {
+  box-sizing: border-box;
   min-height: 100vh;
   padding: 24px;
 }
@@ -70,6 +71,8 @@ h2 {
 }
 
 .po-document {
+  box-sizing: border-box;
+  width: 100%;
   min-height: 297mm;
   padding: 18mm;
   border: 1px solid #e4e4e7;
@@ -82,6 +85,11 @@ h2 {
   gap: 24px;
   border-bottom: 1px solid #d4d4d8;
   padding-bottom: 16px;
+}
+
+.po-document__header > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .po-document__header h1,
@@ -119,7 +127,8 @@ h2 {
 .po-document__order,
 .po-document__supplier--name,
 .po-document__supplier--reference {
-  overflow-wrap: break-word;
+  min-width: 0;
+  overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 1.4;
 }
@@ -146,13 +155,17 @@ dl div {
 }
 
 dt {
+  min-width: 0;
   color: #52525b;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 dd {
+  min-width: 0;
   margin: 0;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .po-document__notes,
@@ -165,6 +178,7 @@ dd {
 .po-document__notes p {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .receipt-status {
@@ -179,6 +193,7 @@ dd {
   font-size: 14px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 table {
@@ -192,6 +207,7 @@ td {
   padding: 8px;
   text-align: left;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 thead th,
@@ -237,5 +253,55 @@ tfoot th {
   table,
   tr {
     break-inside: avoid;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .po-print-page {
+    padding: 12px;
+  }
+
+  .screen-controls {
+    flex-wrap: wrap;
+  }
+
+  .po-document {
+    min-height: auto;
+    padding: 16px;
+  }
+
+  .po-document__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .po-document__shop {
+    text-align: left;
+  }
+
+  .po-document__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  dl div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  table {
+    font-size: 12px;
+  }
+
+  th,
+  td {
+    padding: 6px 4px;
+  }
+}
+
+@media screen and (max-width: 400px) {
+  .po-print-page {
+    padding: 8px;
   }
 }

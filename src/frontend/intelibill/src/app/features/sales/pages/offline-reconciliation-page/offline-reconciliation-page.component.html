@@ -439,10 +439,12 @@
                     </div>
                     <div class="detail-field">
                       <dt>{{ 'sales.offlineReconciliation.detail.issueType' | transloco }}</dt>
-                      <dd>{{ issueTypeLabelKey(detail.issueType) | transloco }}</dd>
-                      @if (detail.issueType === 'ExpiryReview') {
-                        <p role="status">{{ 'expiry.offline.review' | transloco }}</p>
-                      }
+                      <dd>
+                        {{ issueTypeLabelKey(detail.issueType) | transloco }}
+                        @if (detail.issueType === 'ExpiryReview') {
+                          <p role="status">{{ 'expiry.offline.review' | transloco }}</p>
+                        }
+                      </dd>
                     </div>
                     <div class="detail-field wide">
                       <dt>{{ 'sales.offlineReconciliation.detail.message' | transloco }}</dt>
@@ -466,24 +468,25 @@
                         <dd>{{ detail.resolutionReason }}</dd>
                       </div>
                     }
-                    <div class="detail-field wide">
-                      <details>
-                        <summary>{{ 'recordReferences.details' | transloco }}</summary>
-                        <dl class="tech-ref-grid">
-                          <div class="detail-field">
-                            <dt>{{ 'sales.offlineReconciliation.detail.device' | transloco }}</dt>
-                            <dd class="mono">{{ detail.deviceId }}</dd>
-                          </div>
-                          <div class="detail-field">
-                            <dt>
-                              {{ 'sales.offlineReconciliation.detail.clientSaleId' | transloco }}
-                            </dt>
-                            <dd class="mono">{{ detail.clientSaleId }}</dd>
-                          </div>
-                        </dl>
-                      </details>
-                    </div>
                   </dl>
+
+                  <div class="detail-field">
+                    <details>
+                      <summary>{{ 'recordReferences.details' | transloco }}</summary>
+                      <dl class="tech-ref-grid">
+                        <div class="detail-field">
+                          <dt>{{ 'sales.offlineReconciliation.detail.device' | transloco }}</dt>
+                          <dd class="mono">{{ detail.deviceId }}</dd>
+                        </div>
+                        <div class="detail-field">
+                          <dt>
+                            {{ 'sales.offlineReconciliation.detail.clientSaleId' | transloco }}
+                          </dt>
+                          <dd class="mono">{{ detail.clientSaleId }}</dd>
+                        </div>
+                      </dl>
+                    </details>
+                  </div>
 
                   @if (detail.saleId) {
                     <p class="linked-sale">

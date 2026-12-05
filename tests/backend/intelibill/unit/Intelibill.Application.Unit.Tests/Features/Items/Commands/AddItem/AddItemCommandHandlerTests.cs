@@ -60,7 +60,7 @@ public class AddItemCommandHandlerTests
         Assert.Equal(3, result.Value.QuantityScale);
         Assert.Equal(0m, result.Value.CurrentStock);
         Assert.Null(result.Value.UnitPrice);
-        Assert.Equal(0m, result.Value.CurrentStockValue);
+        Assert.Equal(0m, result.Value.StockValueAtSalesPrice);
         Assert.Equal(0m, result.Value.ReorderLevel);
         Assert.Equal("critical", result.Value.StockStatus);
 

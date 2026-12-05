@@ -213,15 +213,16 @@ async function readDeviceSettings(page: Page): Promise<Record<string, unknown> |
 async function openManageShopOfflineStep(page: Page): Promise<void> {
   await page.locator('app-sidebar-profile-menu').getByRole('button').first().click();
   await page.getByText('Manage Shop', { exact: true }).filter({ visible: true }).click();
-  const dialog = page.locator('section.manage-shop-overlay');
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Offline billing for this device' }).click();
-  await expect(dialog.locator('.offline-card')).toBeVisible();
+  const settings = page.locator('section.shop-settings-page');
+  await expect(settings).toBeVisible();
+  await settings.getByTestId('shop-tab-offline-team').click();
+  await expect(settings.locator('app-shop-offline-device-settings')).toBeVisible();
 }
 
 async function closeManageShop(page: Page): Promise<void> {
-  await page.locator('section.manage-shop-overlay .overlay-close').click();
-  await expect(page.locator('section.manage-shop-overlay')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/sales\/new$/);
+  await expect(page.locator('section.shop-settings-page')).toHaveCount(0);
 }
 
 async function triggerStaleSnapshotRefresh(page: Page): Promise<void> {
@@ -278,7 +279,7 @@ test('enabling stores bound permit in IndexedDB, shows exact IST deadline, retai
   });
 
   await openManageShopOfflineStep(page);
-  const permitRow = page.locator('section.manage-shop-overlay .offline-permit-row');
+  const permitRow = page.locator('app-shop-offline-device-settings .offline-permit-row');
   await expect(permitRow).toBeVisible();
   await expect(permitRow).toContainText('Reconnect by');
   await expect(permitRow).toContainText('22 Nov 2026, 5:30:00 pm IST');
@@ -307,7 +308,9 @@ test('enabling stores bound permit in IndexedDB, shows exact IST deadline, retai
   expect(server!.assets.requests.length).toBe(staticBefore);
 
   await openManageShopOfflineStep(page);
-  await expect(page.locator('section.manage-shop-overlay .offline-permit-row')).toContainText('22 Nov 2026, 5:30:00 pm IST');
+  await expect(page.locator('app-shop-offline-device-settings .offline-permit-row')).toContainText(
+    '22 Nov 2026, 5:30:00 pm IST',
+  );
   expect(pageErrors.filter((message) => !/fetch|network|Failed to load/i.test(message))).toEqual([]);
 });
 
@@ -327,6 +330,6 @@ test('legacy lease without licenceEvidence performs one snapshot request and ren
   expect((await readStoredLeaseFromIndexedDb(page))?.['offlinePermit']).toBeNull();
 
   await openManageShopOfflineStep(page);
-  await expect(page.locator('section.manage-shop-overlay .offline-permit-row')).toHaveCount(0);
+  await expect(page.locator('app-shop-offline-device-settings .offline-permit-row')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });

@@ -156,7 +156,7 @@ public sealed partial class Sale
 
             var saleItem = saleItemOrError.Value;
             subtotalBeforeDiscount += saleItem.PreTaxAmountBeforeDiscount;
-            totalBeforeDiscount += saleItem.TotalAmount + saleItem.ItemDiscountAmount + saleItem.SaleDiscountAmount;
+            totalBeforeDiscount += saleItem.GrossAmountBeforeDiscount();
             totalDiscountAmount += saleItem.ItemDiscountAmount + saleItem.SaleDiscountAmount;
             totalAmount += saleItem.TotalAmount;
             totalTaxAmount += saleItem.TaxAmount;

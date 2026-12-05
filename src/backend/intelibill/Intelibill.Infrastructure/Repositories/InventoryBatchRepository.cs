@@ -134,13 +134,45 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
             .ToListAsync(cancellationToken);
     }
 
+    // The point-of-sale search: a typed or scanned barcode finds its item, which the inventory search
+    // above leaves to its own barcode lookup.
+    public async Task<IReadOnlyList<InventoryBatch>> SearchAvailableByNameBatchNumberOrBarcodeAsync(
+        Guid shopId,
+        string searchTerm,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedSearchTerm = searchTerm.Trim();
+        var escapedTerm = EscapeLikePattern(normalizedSearchTerm);
+        var containsPattern = $"%{escapedTerm}%";
+        var prefixPattern = $"{escapedTerm}%";
+
+        return await DbSet
+            .Include(b => b.Item)
+            .Where(b => b.ShopId == shopId
+                && (EF.Functions.ILike(b.Item.Name, containsPattern, "\\")
+                    || EF.Functions.ILike(b.BatchNumber, containsPattern, "\\")
+                    || EF.Functions.ILike(b.Item.Barcode, prefixPattern, "\\"))
+                && !b.IsVoided
+                && b.Quantity > 0)
+            .OrderBy(b => b.Item.Name)
+            .ThenBy(b => b.ExpiryDate)
+            .ThenBy(b => b.BatchNumber)
+            .ToListAsync(cancellationToken);
+    }
+
+    // An explicit PostgreSQL escape character keeps %, _ and backslash literal in ILIKE patterns.
+    private static string EscapeLikePattern(string term) => term
+        .Replace(@"\", @"\\", StringComparison.Ordinal)
+        .Replace("%", @"\%", StringComparison.Ordinal)
+        .Replace("_", @"\_", StringComparison.Ordinal);
+
     public async Task<QuarantineStockValuation> GetQuarantineStockValuationAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         var value = await DbSet.AsNoTracking().Where(x => x.ShopId == shopId && !x.IsVoided).GroupBy(x => 1)
             .Select(x => new { Quantity = x.Sum(b => b.QuarantinedQuantity), Value = x.Sum(b => b.QuarantinedQuantity * b.CostPrice) }).SingleOrDefaultAsync(cancellationToken);
         return new(value?.Quantity ?? 0m, value?.Value ?? 0m);
     }
-    public async Task<decimal> GetCurrentStockValueByShopAsync(
+    public async Task<decimal> GetStockValueAtCostByShopAsync(
         Guid shopId,
         CancellationToken cancellationToken = default)
     {

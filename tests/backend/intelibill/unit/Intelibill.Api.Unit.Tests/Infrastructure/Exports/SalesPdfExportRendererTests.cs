@@ -151,6 +151,45 @@ public sealed class SalesPdfExportRendererTests
         Assert.Equal(126m, totals.NetSales);
     }
 
+    [Fact]
+    public async Task Summary_GrossSales_EqualsUndiscountedTaxInclusivePrices()
+    {
+        var summaryRows = new List<SalesExportSummaryRowDto>
+        {
+            new(
+                "INV-001",
+                new DateTimeOffset(2026, 5, 1, 10, 0, 0, TimeSpan.Zero),
+                new DateOnly(2026, 5, 1),
+                "Alice",
+                "Cash",
+                PaidAmount: 909m,
+                DueAmount: 0m,
+                TotalBeforeDiscount: 968m,
+                DiscountAmount: 50m,
+                TaxableAmount: 810m,
+                TaxAmount: 99m,
+                TotalAmount: 909m,
+                ReturnNumbers: null,
+                ReturnAmount: 0m,
+                ReturnTaxableAmount: 0m,
+                ReturnTaxAmount: 0m,
+                NetSalesAmount: 909m,
+                HasReturns: false,
+                ItemCount: 2),
+        };
+        var dataset = new SalesExportDatasetDto(Metadata(), summaryRows, [], [], []);
+
+        var metrics = SalesPdfDocument.SummarizeMetrics(dataset);
+        var rendered = await new SalesPdfExportRenderer().RenderAsync(dataset, CancellationToken.None);
+
+        Assert.Equal(968m, metrics.GrossSales);
+        Assert.Equal(50m, metrics.TotalDiscounts);
+        Assert.Equal(9m, metrics.TaxReducedByDiscounts);
+        Assert.Equal(909m, metrics.NetSales);
+        Assert.Equal(metrics.NetSales, metrics.GrossSales - metrics.TotalDiscounts - metrics.TaxReducedByDiscounts);
+        Assert.NotEmpty(rendered.Content);
+    }
+
     private static SalesExportMetadataDto Metadata() =>
         new(
             "Green Mart",

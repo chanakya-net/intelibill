@@ -60,7 +60,7 @@ describe('EditItemOverlayComponent', () => {
     isActive: true,
     currentStock: 50,
     unitPrice: 60,
-    currentStockValue: 3000,
+    stockValueAtSalesPrice: 3000,
     reorderLevel: 10,
     stockStatus: 'inStock',
     hsnCode: '10063090',

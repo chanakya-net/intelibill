@@ -67,23 +67,23 @@ export function mockLoginError(page: Page): Promise<void> {
 }
 
 export function mockRegisterSuccess(page: Page): Promise<void> {
-  return mockEndpoint(page, AUTH_ENDPOINTS.registerWithEmail, {
-    status: 200,
-    body: MOCK_AUTH_RESULT,
+  return mockEndpoint(page, AUTH_ENDPOINTS.requestEmailEnrollment, {
+    status: 202,
+    body: { message: 'Accepted' },
   });
 }
 
 export function mockRegisterDelayed(page: Page, delayMs = 1500): Promise<void> {
-  return mockEndpoint(page, AUTH_ENDPOINTS.registerWithEmail, {
-    status: 200,
-    body: MOCK_AUTH_RESULT,
+  return mockEndpoint(page, AUTH_ENDPOINTS.requestEmailEnrollment, {
+    status: 202,
+    body: { message: 'Accepted' },
     delayMs,
   });
 }
 
 export function mockRegisterError(page: Page): Promise<void> {
-  const error: ApiErrorPayload = { title: 'Auth.EmailAlreadyInUse' };
-  return mockEndpoint(page, AUTH_ENDPOINTS.registerWithEmail, { status: 409, body: error });
+  const error: ApiErrorPayload = { title: 'Auth.EmailDeliveryUnavailable' };
+  return mockEndpoint(page, AUTH_ENDPOINTS.requestEmailEnrollment, { status: 503, body: error });
 }
 
 export function mockForgotPasswordSuccess(page: Page): Promise<void> {

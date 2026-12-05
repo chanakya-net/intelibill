@@ -15,6 +15,7 @@ import {
   collectBrowserFailures,
   waitForStablePage,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 const API_BASE = 'http://localhost:5277/api';
 interface UsersScenarioOptions {
   readonly role?: ShellRole;
@@ -70,9 +71,11 @@ test.describe('users', () => {
     const assertStateClean = auditFailures(page, stateScenario);
     await openUsers(page, stateScenario);
     if (isMobile) {
-      await expect(page.locator('.directory-panel--loading[aria-busy="true"]')).toBeVisible();
+      await expect(page.locator('.users-skeletons[aria-busy="true"]')).toBeVisible();
     } else {
-      await expect(page.locator('.error')).toHaveText('Unable to load shop users right now. Please try again.');
+      await expect(page.locator('ib-error-banner')).toContainText(
+        'Unable to load shop users right now. Please try again.',
+      );
     }
     assertStateClean();
     await page.context().close();
@@ -86,10 +89,10 @@ test.describe('users', () => {
     await expect(visibleUser(page, 'Legacy Staff')).toHaveCount(1);
     await expect(page.locator('.users-hero__meta')).toContainText('Showing 1 of 4 members');
     await search.fill('');
-    await page.locator('select#users-role-filter').selectOption('staff');
+    await chooseStatusFilter(page, 'users-role-filter', 'Staff');
     await expect(page.locator('.user-card:visible, .desktop-table tbody tr:visible')).toHaveCount(2);
     await search.fill('no matching account');
-    await expect(page.locator('.empty-state:visible')).toBeVisible();
+    await expect(page.locator('ib-empty-state .ib-empty:visible')).toBeVisible();
     assertClean();
   });
   test('validates and submits the add user overlay', async ({ page }) => {

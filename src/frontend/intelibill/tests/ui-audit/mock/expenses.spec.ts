@@ -6,6 +6,7 @@ import {
   mockExternalRequests,
   waitForStablePage,
 } from '../support/audit-page';
+import { chooseStatusFilter } from './filter.helpers';
 
 interface MockExpense {
   readonly id: string;
@@ -119,7 +120,7 @@ test.describe('expenses', () => {
       await expect(resultRows).toContainText('Utilities');
       await search.fill('');
       await expect(resultRows).toHaveCount(3);
-      await page.locator('select#expenses-status-filter').selectOption({ label: 'Voided' });
+      await chooseStatusFilter(page, 'expenses-status-filter', 'Voided');
       await expect(resultRows).toHaveCount(1);
       await expect(resultRows).toContainText('Utilities');
       await expect(resultRows).not.toContainText('Office Rent');
@@ -166,13 +167,13 @@ test.describe('expenses', () => {
     const mobile = testInfo.project.name === 'chromium-mobile';
     const rows = mobile ? page.locator('.expense-card') : page.locator('.desktop-table tbody tr');
     const chooseStatus = async (name: string) => {
-      await page.locator('select#expenses-status-filter').selectOption({ label: name });
+      await chooseStatusFilter(page, 'expenses-status-filter', name);
     };
     const summary = (label: string) =>
       page
-        .locator('.summary-card')
-        .filter({ has: page.locator('.summary-card__label', { hasText: label }) })
-        .locator('.summary-card__value');
+        .locator('.summary-grid .ib-kpi')
+        .filter({ has: page.locator('.ib-kpi__label', { hasText: label }) })
+        .locator('.ib-kpi__value');
     await expect(rows).toHaveCount(20);
     await expect(rows.filter({ hasText: 'Needle Archived' })).toHaveCount(0);
     await chooseStatus('Voided');
@@ -229,18 +230,18 @@ test.describe('expenses', () => {
 
   test('renders loading, error, and empty list states', async ({ page }) => {
     await openExpenses(page, { state: 'loading' });
-    await expect(page.locator('.directory-panel--loading[aria-busy="true"]')).toBeVisible();
+    await expect(page.locator('ib-card[aria-busy="true"] .expenses-page__skeletons')).toBeVisible();
 
     await openExpenses(page, { state: 'error' });
     await expect(page.locator('.error')).toContainText('Unable to load expenses right now.');
-    await expect(page.locator('.directory-panel__surface')).toBeHidden();
+    await expect(page.locator('app-expenses-table')).toBeHidden();
     await expect(page.locator('.empty-state')).toBeHidden();
     await expect(page.locator('app-expenses-filter-bar')).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await openExpenses(page, { state: 'empty' });
     await expect(page.locator('.empty-state')).toBeVisible();
-    await expect(page.locator('.empty-state h2')).toHaveText('No expenses found');
+    await expect(page.locator('.empty-state .ib-empty__title')).toHaveText('No expenses found');
   });
 
   test('validates, records, and corrects expenses with translated overlay values', async ({
@@ -365,7 +366,7 @@ test.describe('expenses', () => {
       await openExpenses(page, { locale, postError: 'expenses.errors.unexpected' });
       await page.setViewportSize({ width: 1440, height: 900 });
 
-      await page.locator('.expenses-hero__actions button').click();
+      await page.locator('.expenses-page ib-page-header button.ib-btn--primary').click();
       const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await fillExpenseForm(page, record, 'Travel');
       await record.locator('button[type="submit"]').click();
@@ -515,7 +516,7 @@ test.describe('expenses', () => {
         await page.setViewportSize(viewport);
         await expect(page.locator('.expenses-page')).toBeVisible();
         await assertNoHorizontalOverflow(page);
-        await page.locator('.expenses-hero__actions').getByRole('button').click();
+        await page.locator('.expenses-page ib-page-header button.ib-btn--primary').click();
         const overlay = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
         await expect(overlay).toBeVisible();
         await assertOverlayFits(page, overlay);

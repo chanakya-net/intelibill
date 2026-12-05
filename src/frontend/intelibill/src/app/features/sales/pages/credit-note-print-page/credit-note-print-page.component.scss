@@ -11,6 +11,7 @@
 }
 
 .credit-note-print-page {
+  box-sizing: border-box;
   min-height: 100vh;
   padding: 24px;
   background: var(--ib-bg);
@@ -53,6 +54,8 @@
   --paper-ink-2: #4b4843;
   --paper-muted: #6e6a63;
 
+  box-sizing: border-box;
+  width: 100%;
   min-height: 297mm;
   padding: 18mm;
   background: var(--paper-surface);
@@ -69,6 +72,11 @@
   gap: 24px;
   border-bottom: 1px solid var(--paper-border);
   padding-bottom: 16px;
+}
+
+.credit-note__shop {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .credit-note__shop h1,
@@ -144,6 +152,7 @@
   font-family: var(--ib-font-mono);
   font-size: 0.875rem;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .credit-note__grid {
@@ -154,6 +163,7 @@
 }
 
 .credit-note__panel {
+  min-width: 0;
   border: 1px solid var(--paper-border);
   border-radius: var(--ib-radius-md);
   background: var(--paper-surface-2);
@@ -192,6 +202,7 @@
   color: var(--paper-ink);
   margin: 0;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .credit-note__totals {
@@ -202,6 +213,7 @@
 }
 
 .credit-note__metric {
+  min-width: 0;
   border: 1px solid var(--paper-border);
   border-radius: var(--ib-radius-md);
   background: var(--paper-surface-2);
@@ -223,6 +235,7 @@
   font-size: 1.4rem;
   font-variant-numeric: tabular-nums;
   margin-top: 6px;
+  overflow-wrap: anywhere;
 }
 
 .credit-note__markers {
@@ -305,5 +318,46 @@
   .credit-note__terms {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .credit-note-print-page {
+    padding: 12px;
+  }
+
+  .screen-controls {
+    flex-wrap: wrap;
+  }
+
+  .credit-note {
+    min-height: auto;
+    padding: 16px;
+  }
+
+  .credit-note__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .credit-note__status {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .credit-note__grid,
+  .credit-note__totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .credit-note__markers {
+    flex-wrap: wrap;
+  }
+}
+
+@media screen and (max-width: 400px) {
+  .credit-note-print-page {
+    padding: 8px;
   }
 }

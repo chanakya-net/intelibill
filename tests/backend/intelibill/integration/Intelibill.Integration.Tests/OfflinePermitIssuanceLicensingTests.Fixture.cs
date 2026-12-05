@@ -218,7 +218,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
             leaseExpiresAt ?? (fullTerm < year.NextStartsAt ? fullTerm : year.NextStartsAt), actor.User, actor.Session, profile);
         await services.GetRequiredService<IInvoiceLeaseRepository>().AddAsync(lease, Ct);
         var grant = await services.GetRequiredService<IOfflineLicencePermitIssuer>()
-            .CaptureGrantAsync(useClaims ? claims ?? actor.Claims : null, lease, Ct);
+            .CaptureGrantAsync(useClaims ? claims ?? actor.Claims : null, lease, reservedAt, Ct);
         if (grant.IsError && !commitLegacyOnRefusal)
         {
             await work.RollbackTransactionAsync(Ct);
