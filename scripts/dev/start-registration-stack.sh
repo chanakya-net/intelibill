@@ -13,23 +13,31 @@ cleanup_staging() {
   fi
 }
 
-if [[ ! -f "$REGISTRATION_LOCAL_DIR/server.pfx" ]]; then
+if [[ ! -f "$REGISTRATION_LOCAL_DIR/server.pfx" || ! -f "$REGISTRATION_LOCAL_DIR/backend.pfx" \
+  || ! -f "$REGISTRATION_LOCAL_DIR/ca.crt" || ! -f "$REGISTRATION_LOCAL_DIR/pfx-password" ]]; then
   staging="$(mktemp -d "$REGISTRATION_LOCAL_DIR/keys.XXXXXX")"
   trap cleanup_staging EXIT
   openssl req -x509 -newkey rsa:3072 -nodes -days 365 -subj '/CN=Intelibill local registration CA' \
     -keyout "$staging/ca.key" -out "$staging/ca.crt" >/dev/null 2>&1
-  openssl req -new -newkey rsa:2048 -nodes -subj '/CN=licensing-api' \
-    -keyout "$staging/server.key" -out "$staging/server.csr" >/dev/null 2>&1
-  printf '%s\n' 'subjectAltName=DNS:licensing-api' 'extendedKeyUsage=serverAuth' > "$staging/server.ext"
-  openssl x509 -req -days 365 -in "$staging/server.csr" -CA "$staging/ca.crt" -CAkey "$staging/ca.key" \
-    -CAcreateserial -extfile "$staging/server.ext" -out "$staging/server.crt" >/dev/null 2>&1
   openssl rand -hex 24 > "$staging/pfx-password"
-  openssl pkcs12 -export -inkey "$staging/server.key" -in "$staging/server.crt" \
-    -passout "file:$staging/pfx-password" -out "$staging/server.pfx"
-  # Readable by the non-root container process. The containing directory is private to this OS user.
-  chmod 644 "$staging/ca.crt" "$staging/server.pfx"
+  issue_server_pfx() {
+    local host="$1"
+    local pfx_name="$2"
+    openssl req -new -newkey rsa:2048 -nodes -subj "/CN=$host" \
+      -keyout "$staging/$host.key" -out "$staging/$host.csr" >/dev/null 2>&1
+    printf '%s\n' "subjectAltName=DNS:$host" 'extendedKeyUsage=serverAuth' > "$staging/$host.ext"
+    openssl x509 -req -days 365 -in "$staging/$host.csr" -CA "$staging/ca.crt" -CAkey "$staging/ca.key" \
+      -CAcreateserial -CAserial "$staging/ca.srl" -extfile "$staging/$host.ext" \
+      -out "$staging/$host.crt" >/dev/null 2>&1
+    openssl pkcs12 -export -inkey "$staging/$host.key" -in "$staging/$host.crt" \
+      -passout "file:$staging/pfx-password" -out "$staging/$pfx_name"
+  }
+  issue_server_pfx licensing-api server.pfx
+  issue_server_pfx backend backend.pfx
+  # Readable by the non-root container processes. The containing directory is private to this OS user.
+  chmod 644 "$staging/ca.crt" "$staging/server.pfx" "$staging/backend.pfx"
   mv "$staging/ca.crt" "$staging/pfx-password" "$REGISTRATION_LOCAL_DIR/"
-  mv "$staging/server.pfx" "$REGISTRATION_LOCAL_DIR/"
+  mv "$staging/server.pfx" "$staging/backend.pfx" "$REGISTRATION_LOCAL_DIR/"
   # Remove staging explicitly because exec below replaces the shell without firing the EXIT trap.
   rm -rf "$staging"
   staging=""
@@ -59,6 +67,7 @@ ensure_rsa_keypair merchant
 ensure_rsa_keypair billing-delegation
 ensure_rsa_keypair shop-affiliation
 ensure_rsa_keypair shop-trial
+ensure_rsa_keypair licensing-entitlement
 
 REGISTRATION_CA_HASH="$(openssl x509 -hash -noout -in "$REGISTRATION_LOCAL_DIR/ca.crt")"
 REGISTRATION_PFX_PASSWORD="$(cat "$REGISTRATION_LOCAL_DIR/pfx-password")"
@@ -70,11 +79,14 @@ REGISTRATION_SHOP_AFFILIATION_PEM="$(cat "$REGISTRATION_LOCAL_DIR/shop-affiliati
 REGISTRATION_SHOP_AFFILIATION_PUBLIC="$(cat "$REGISTRATION_LOCAL_DIR/shop-affiliation.pub")"
 REGISTRATION_SHOP_TRIAL_PEM="$(cat "$REGISTRATION_LOCAL_DIR/shop-trial.pem")"
 REGISTRATION_SHOP_TRIAL_PUBLIC="$(cat "$REGISTRATION_LOCAL_DIR/shop-trial.pub")"
+REGISTRATION_LICENSING_ENTITLEMENT_PEM="$(cat "$REGISTRATION_LOCAL_DIR/licensing-entitlement.pem")"
+REGISTRATION_LICENSING_ENTITLEMENT_PUBLIC="$(cat "$REGISTRATION_LOCAL_DIR/licensing-entitlement.pub")"
 export REGISTRATION_CA_HASH REGISTRATION_PFX_PASSWORD \
   REGISTRATION_MERCHANT_PEM REGISTRATION_MERCHANT_PUBLIC \
   REGISTRATION_BILLING_DELEGATION_PEM REGISTRATION_BILLING_DELEGATION_PUBLIC \
   REGISTRATION_SHOP_AFFILIATION_PEM REGISTRATION_SHOP_AFFILIATION_PUBLIC \
-  REGISTRATION_SHOP_TRIAL_PEM REGISTRATION_SHOP_TRIAL_PUBLIC
+  REGISTRATION_SHOP_TRIAL_PEM REGISTRATION_SHOP_TRIAL_PUBLIC \
+  REGISTRATION_LICENSING_ENTITLEMENT_PEM REGISTRATION_LICENSING_ENTITLEMENT_PUBLIC
 
 # Keep enrollment and session keys independent and stable when the two services restart.
 read_local_key() {
@@ -93,7 +105,7 @@ read_local_key() {
 # would let the next start skip the refusal below.
 starts_services=1
 case "${1:-up}" in
-  down|--down|stop|rm|ps|logs)
+  down|--down|stop|rm|ps|logs|config)
     starts_services=0
     ;;
 esac
