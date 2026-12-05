@@ -28,8 +28,10 @@ public sealed partial class ReadProviderStatusHandler(ISubscriptionStatusStore s
         await store.UseAccountAsync(account, token);
         var rows = await reader.ReadAccountAsync(account, after, SubscriptionStatusV1.PageSize + 1, token);
         var sync = await synchronization.ReadPageAsync(account, rows, token);
+        var enforced = sync.Values.Any(item => item.EnforcementActivatedAt is not null)
+            || await synchronization.HasEnforcedShopAsync(account, token);
         return SubscriptionStatusProjection.Account(account, SubscriptionStatusProjection.EvaluationInstant(statusClock),
-            rows, grant.Value, sync);
+            rows, grant.Value, sync, enforced);
     }, ct);
 
     public Task<ErrorOr<ShopSubscriptionStatusV1>> ReadShopAsync(AdminSessionCaller caller, Guid account, Guid shop,

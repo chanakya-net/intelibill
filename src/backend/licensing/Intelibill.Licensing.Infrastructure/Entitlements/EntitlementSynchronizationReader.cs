@@ -58,6 +58,33 @@ internal sealed class EntitlementSynchronizationReader(LicensingDbContext db, Li
         return rows.ToDictionary(row => row.ShopId, Project);
     }
 
+    public async Task<bool> HasEnforcedShopAsync(Guid account, CancellationToken ct)
+    {
+        if (transport.Origin is null)
+            return false;
+
+        var payloads = await db.Database.SqlQuery<byte[]>($"""
+            SELECT i.payload AS "Value"
+            FROM public.current_shop_affiliations a
+            JOIN public.entitlement_snapshots s
+                ON s.account_id = a.account_id AND s.shop_id = a.shop_id AND s.affiliation_request_id = a.request_id
+            JOIN public.entitlement_outbox o
+                ON o.event_id = s.event_id AND o.status = 'Applied'
+            JOIN public.entitlement_merchant_inbox i
+                ON i.event_id = s.event_id AND i.account_id = s.account_id AND i.kind = 'Acknowledgement'
+            WHERE a.account_id = {account}
+                AND CASE
+                    WHEN position('"enforcementActivatedAt"'::bytea in i.payload) > 0
+                        AND pg_input_is_valid(convert_from(i.payload, 'UTF8'), 'jsonb')
+                    THEN convert_from(i.payload, 'UTF8')::jsonb->>'enforcementActivatedAt' IS NOT NULL
+                    ELSE false
+                END
+            ORDER BY s.shop_revision DESC
+            """).ToListAsync(ct);
+
+        return payloads.Any(payload => ValidConfirmed(ReadReceipt(payload))?.EnforcementActivatedAt is not null);
+    }
+
     private static EntitlementSynchronizationV1 Project(DeliveryRow row)
     {
         var snapshot = JsonSerializer.Deserialize<EntitlementSnapshotV1>(row.Snapshot, EntitlementSnapshotsV1.Json)!;

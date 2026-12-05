@@ -150,6 +150,25 @@ public sealed class EnforcementPropagationTests(LicensingPostgreSqlFixture datab
     }
 
     [Fact]
+    public async Task AccountWithoutSubscriptionTermsReportsEnforcedWhenAffiliatedShopIsActivated()
+    {
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database);
+        var (owner, account) = await SynchronizationStatusTests.LinkAndConfirmAsync(fixture);
+        var manager = fixture.Trial.CatalogueManager!;
+        await fixture.DrainAsync(source: true);
+        await fixture.DrainAsync(source: false);
+
+        await AssertProviderEnforcementAsync(fixture, manager, account, owner.ShopId, expectedActivatedAt: null);
+
+        var refresh = await QueueRefreshAsync(fixture, owner.ShopId);
+        var receipt = await EntitlementDeliveryTests.SendReceiptAsync(fixture, refresh);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await PostAcknowledgementAsync(fixture, receipt with { EnforcementActivatedAt = receipt.AppliedAt })).StatusCode);
+
+        await AssertProviderEnforcementAsync(fixture, manager, account, owner.ShopId, expectedActivatedAt: receipt.AppliedAt);
+    }
+
+    [Fact]
     public async Task MigrationDropsTransitionFromBasisCheckConstraintsWithNoPendingModelChanges()
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database);

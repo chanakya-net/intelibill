@@ -87,12 +87,14 @@ public sealed class SubscriptionStatusContractTests
             observeOnly: false,
             items: [new AccountTermStatusV1(Term(), [observeOnlyShop, enforcedShop], 2)]);
         var mixedClaimingObserveOnly = mixedEnforced with { ObserveOnly = true };
-        var observeOnlyClaimingEnforced = allObserveOnly with { ObserveOnly = false };
+        var enforcedWithoutCoveredTerm = AccountStatus(accountId, observeOnly: false, items: []);
+        var enforcedViaUnlistedShop = allObserveOnly with { ObserveOnly = false };
 
         Assert.True(SubscriptionStatusContract.IsValidAccount(allObserveOnly, accountId, after: null));
         Assert.True(SubscriptionStatusContract.IsValidAccount(mixedEnforced, accountId, after: null));
         Assert.False(SubscriptionStatusContract.IsValidAccount(mixedClaimingObserveOnly, accountId, after: null));
-        Assert.False(SubscriptionStatusContract.IsValidAccount(observeOnlyClaimingEnforced, accountId, after: null));
+        Assert.True(SubscriptionStatusContract.IsValidAccount(enforcedWithoutCoveredTerm, accountId, after: null));
+        Assert.True(SubscriptionStatusContract.IsValidAccount(enforcedViaUnlistedShop, accountId, after: null));
     }
 
     private static EntitlementSynchronizationV1 AppliedSync(DateTimeOffset? enforcementActivatedAt) => new(

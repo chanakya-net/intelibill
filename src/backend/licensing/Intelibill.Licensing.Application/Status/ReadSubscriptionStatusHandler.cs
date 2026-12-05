@@ -56,7 +56,9 @@ public sealed class ReadSubscriptionStatusHandler(
             var at = SubscriptionStatusProjection.EvaluationInstant(clock);
             var rows = await reader.ReadAccountAsync(account, after, SubscriptionStatusV1.PageSize + 1, token);
             var sync = await synchronization.ReadPageAsync(account, rows, token);
-            return SubscriptionStatusProjection.Account(account, at, rows, commercial: true, sync);
+            var enforced = sync.Values.Any(item => item.EnforcementActivatedAt is not null)
+                || await synchronization.HasEnforcedShopAsync(account, token);
+            return SubscriptionStatusProjection.Account(account, at, rows, commercial: true, sync, enforced);
         }, ct);
     }
 }

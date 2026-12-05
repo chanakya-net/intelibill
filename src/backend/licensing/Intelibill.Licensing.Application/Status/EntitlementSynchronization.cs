@@ -5,6 +5,7 @@ namespace Intelibill.Licensing.Application.Status;
 public interface IEntitlementSynchronizationReader
 {
     Task<IReadOnlyDictionary<Guid, EntitlementSynchronizationV1>> ReadAsync(Guid account, Guid[] shops, CancellationToken ct);
+    Task<bool> HasEnforcedShopAsync(Guid account, CancellationToken ct);
 }
 
 internal static class EntitlementSynchronization

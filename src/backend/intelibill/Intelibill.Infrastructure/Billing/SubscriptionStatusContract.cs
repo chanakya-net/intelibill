@@ -41,7 +41,7 @@ internal static class SubscriptionStatusContract
                 anyEnforced = true;
             previous = term.TermId;
         }
-        return status.ObserveOnly == !anyEnforced
+        return (!anyEnforced || !status.ObserveOnly)
             && status.EntitlementSynchronization == SubscriptionStatusV1.Summarize(items.SelectMany(item => item.CoveredShops))
             && (status.NextCursor is null || (items.Length == SubscriptionStatusV1.PageSize && status.NextCursor == previous));
     }

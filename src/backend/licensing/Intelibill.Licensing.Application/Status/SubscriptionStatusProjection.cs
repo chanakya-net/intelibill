@@ -143,13 +143,13 @@ public static class SubscriptionStatusProjection
     }
 
     public static AccountSubscriptionStatusV1 Account(Guid account, DateTimeOffset at, IReadOnlyList<AccountTermRow> rows,
-        bool commercial, IReadOnlyDictionary<Guid, EntitlementSynchronizationV1> sync)
+        bool commercial, IReadOnlyDictionary<Guid, EntitlementSynchronizationV1> sync, bool accountEnforced = false)
     {
         var page = rows.Take(SubscriptionStatusV1.PageSize).ToArray();
         var items = page.Select(row => new AccountTermStatusV1(Project(row.Term, at, commercial),
             [.. row.CoveredShops.Select(shop => shop with { Synchronization = sync.GetValueOrDefault(shop.ShopId) })],
             row.CoveredShopCount)).ToArray();
-        var enforced = items.SelectMany(item => item.CoveredShops)
+        var enforced = accountEnforced || items.SelectMany(item => item.CoveredShops)
             .Any(shop => shop.Synchronization?.EnforcementActivatedAt is not null);
         return new AccountSubscriptionStatusV1(SubscriptionStatusV1.SchemaVersion, account, at, items,
             rows.Count > page.Length ? page[^1].Term.TermId : null, ObserveOnly: !enforced,
