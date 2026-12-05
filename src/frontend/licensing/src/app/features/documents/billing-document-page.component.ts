@@ -4,7 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -51,7 +51,11 @@ export class BillingDocumentPageComponent {
   protected readonly order = computed(() => invoiceScopeId(this.params()?.get('order') ?? null));
   protected readonly authorityLost = signal<'none' | AuthorityLoss>('none');
   protected readonly allowed = computed(() => this.sessionHasBilling() && this.authorityLost() === 'none');
-  protected readonly billingTabs = computed(() => (this.language(), buildDocumentBillingTabs((k) => this.transloco.translate(k))));
+  private readonly tabTranslations = injectAdminTranslations();
+  protected readonly billingTabs = computed(() => {
+    this.tabTranslations();
+    return buildDocumentBillingTabs((key) => this.transloco.translate(key));
+  });
   protected readonly view = signal<InvoiceList | null>(null);
   protected readonly versionReferences = computed(() => new Map(this.view()?.documents.map((row) => [row.versionId, row.issuerReference])));
   protected readonly currentDocument = computed(() => this.view()?.documents[0] ?? null);

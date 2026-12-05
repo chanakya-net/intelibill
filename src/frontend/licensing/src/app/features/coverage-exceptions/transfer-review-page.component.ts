@@ -6,7 +6,7 @@ import { problemCode } from '@intelibill/api';
 import { IbButtonDirective, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -76,8 +76,9 @@ export class TransferReviewPageComponent {
       : '/accounts';
     return { returnTo };
   });
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly subTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildCoverageTabs(this.transloco, this.account(), true);
   });
 

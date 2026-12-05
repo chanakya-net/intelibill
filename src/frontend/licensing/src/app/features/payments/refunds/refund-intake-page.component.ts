@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../../core/live/admin-finance-live';
 import { readVisibleFinancePages } from '../../../core/live/visible-finance-pages';
 import { WorkspaceHeaderComponent } from '../../../core/ui/workspace-header.component';
@@ -52,8 +52,9 @@ export class RefundIntakePageComponent {
   protected readonly account = computed(() => canonicalAccountId(this.params()?.get('account') ?? '') ?? '');
   protected readonly order = computed(() => canonicalAccountId(this.params()?.get('order') ?? '') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.updates().denied);
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly billingTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildBillingHubTabs((key) => this.transloco.translate(key));
   });
   protected readonly items = signal<readonly RefundIntakeItem[]>([]);

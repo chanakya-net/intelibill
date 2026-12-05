@@ -72,12 +72,13 @@
       <p class="adm-callout adm-callout--info" role="status">{{ 'governance.common.working' | transloco }}</p>
     }
 
-    <div class="adm-split cap-split">
-      <section class="adm-split-pane" [attr.aria-label]="'governance.adminAccess.listAria' | transloco">
+    <div class="adm-split adm-focused-split cap-split" [class.is-editing]="selected() !== null">
+      <section class="adm-split-pane adm-focused-split__list" [attr.aria-label]="'governance.adminAccess.listAria' | transloco">
         <div class="adm-filter-bar">
           <div class="adm-search-wrap">
             <svg class="cap-search-icon" lucideSearch [size]="15" aria-hidden="true" />
             <input
+              #adminFilter
               id="admin-filter"
               type="search"
               class="cap-search-input"
@@ -172,8 +173,21 @@
         </div>
       </section>
 
-      <section class="adm-split-pane" [attr.aria-label]="'governance.adminAccess.grantsLegend' | transloco">
+      <section class="adm-split-pane adm-focused-split__detail" [attr.aria-label]="'governance.adminAccess.grantsLegend' | transloco">
         @for (row of selectedList(); track row.id) {
+          <button
+            #backToAdministratorsButton
+            class="adm-focused-split__back"
+            ibButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            [disabled]="busy()"
+            (click)="backToAdministrators()"
+          >
+            <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+            {{ 'governance.adminAccess.listAria' | transloco }}
+          </button>
           <div class="adm-inspector-head">
             <div class="cap-inspector-title">
               <h2>{{ row.email }}</h2>

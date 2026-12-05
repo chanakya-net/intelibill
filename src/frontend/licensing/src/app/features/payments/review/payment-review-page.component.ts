@@ -6,7 +6,7 @@ import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../../core/live/admin-finance-live';
 import { WorkspaceHeaderComponent } from '../../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../../core/ui/workspace-tabs.component';
@@ -64,8 +64,9 @@ export class PaymentReviewPageComponent {
   });
   protected readonly id = computed(() => this.params()?.get('case')?.toLowerCase() ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.live().denied);
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly billingTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildBillingHubTabs((key) => this.transloco.translate(key));
   });
   protected readonly cases = signal<ReviewCase[]>([]);

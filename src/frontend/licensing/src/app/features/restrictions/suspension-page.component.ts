@@ -7,7 +7,7 @@ import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact, statusReaders } from '../accounts/account-status-api.service';
@@ -74,8 +74,9 @@ export class SuspensionPageComponent {
   });
   protected readonly backQueryParams = computed(() => (this.validAccount() ? { account: this.validAccount() } : null));
   protected readonly devicePermitsQuery = computed(() => (this.validAccount() ? { account: this.validAccount(), tab: 'devices' } : null));
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly subTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     const opts = { includeSuspensions: true, includeReopening: this.canReadReopening() };
     return buildRestrictionsTabs(this.transloco, this.validAccount(), opts);
   });

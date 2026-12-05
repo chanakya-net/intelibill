@@ -131,17 +131,6 @@
     color: var(--ib-primary-ink);
   }
 
-  .adm-tab-purpose {
-    margin: 0;
-    padding: 0.45rem 0.9rem;
-    border-bottom: 1px solid var(--ib-border);
-    background: var(--ib-surface);
-    color: var(--ib-muted);
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    flex-shrink: 0;
-  }
-
   /* Segmented Hairline KPI Ticker */
   .adm-kpi-ticker {
     display: grid;
@@ -382,5 +371,23 @@
     .adm-kpi-cell:first-child {
       border-top: 0;
     }
+  }
+}
+
+.adm-focused-split__back {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  /* These visibility rules also apply to panes styled by the shared form-page stylesheet. */
+  .adm-focused-split:not(.is-editing) > .adm-focused-split__detail,
+  .adm-focused-split.is-editing > .adm-focused-split__list {
+    display: none;
+  }
+
+  .adm-focused-split__back {
+    display: inline-flex;
+    align-self: flex-start;
+    margin: 0.35rem 0.5rem 0;
   }
 }

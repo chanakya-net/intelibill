@@ -24,18 +24,18 @@ export function buildAccountTabs(
   const t = (key: string) => transloco.translate(`resolution.account.tabs.${key}`);
   const list: WorkspaceTabItem[] = [];
   if (perms.mayRead) {
-    list.push({ id: 'overview', label: t('overview'), purpose: t('overviewPurpose') });
-    list.push({ id: 'timeline', label: t('timeline'), purpose: t('timelinePurpose') });
+    list.push({ id: 'overview', label: t('overview') });
+    list.push({ id: 'timeline', label: t('timeline') });
   }
   if (perms.mayRead || perms.mayReadDevicePermits) {
-    list.push({ id: 'devices', label: t('devices'), purpose: t('devicesPurpose') });
+    list.push({ id: 'devices', label: t('devices') });
   }
   if (perms.mayGrant) {
-    list.push({ id: 'grants', label: t('grants'), purpose: t('grantsPurpose') });
-    list.push({ id: 'coverage', label: t('coverage'), purpose: t('coveragePurpose') });
+    list.push({ id: 'grants', label: t('grants') });
+    list.push({ id: 'coverage', label: t('coverage') });
   }
   if (perms.mayRead || perms.mayRestrictions) {
-    list.push({ id: 'restrictions', label: t('restrictions'), purpose: t('restrictionsPurpose') });
+    list.push({ id: 'restrictions', label: t('restrictions') });
   }
   return list;
 }

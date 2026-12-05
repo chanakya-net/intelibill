@@ -6,7 +6,7 @@ import { problemCode } from '@intelibill/api';
 import { IbButtonDirective, ZonedInstantComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -69,7 +69,11 @@ export class CoverageExceptionPageComponent {
   });
   protected readonly reauthenticate = signal(false);
   protected readonly backQueryParams = computed(() => (this.account() ? { account: this.account() } : null));
-  protected readonly subTabs = computed(() => { this.language(); return buildCoverageTabs(this.transloco, this.account()); });
+  private readonly tabTranslations = injectAdminTranslations();
+  protected readonly subTabs = computed(() => {
+    this.tabTranslations();
+    return buildCoverageTabs(this.transloco, this.account());
+  });
   protected readonly canSubmit = computed(() =>
     !!this.preview()?.canApprove && !this.pending() && !this.busy()
     && !!normalizeReviewReason(this.reason()) && this.confirmed(),

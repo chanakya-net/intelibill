@@ -3,18 +3,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucidePlus, LucideRefreshCw, LucideSearch } from '@lucide/angular';
+import { LucideArrowLeft, LucidePlus, LucideRefreshCw, LucideSearch } from '@lucide/angular';
 import { finalize } from 'rxjs';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent, type WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
@@ -47,6 +51,7 @@ const governanceTabSpecs = [
   standalone: true,
   imports: [
     IbButtonDirective,
+    LucideArrowLeft,
     LucidePlus,
     LucideRefreshCw,
     LucideSearch,
@@ -64,6 +69,9 @@ export class AdminCapabilitiesPageComponent {
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly adminFilter = viewChild<ElementRef<HTMLInputElement>>('adminFilter');
+  private readonly backToAdministratorsButton = viewChild<ElementRef<HTMLButtonElement>>('backToAdministratorsButton');
   private readonly cursors = signal<(string | null)[]>([null]);
   private readonly loadedTranslations = toSignal(this.transloco.selectTranslation());
 
@@ -104,7 +112,6 @@ export class AdminCapabilitiesPageComponent {
       .map((tab) => ({
         id: tab.id,
         label: this.transloco.translate(`governance.tabs.${tab.id}`),
-        purpose: this.transloco.translate(`governance.tabPurpose.${tab.id}`),
         route: tab.route,
         exact: true,
       }));
@@ -133,6 +140,17 @@ export class AdminCapabilitiesPageComponent {
     this.selected.set(this.rows().find((row) => row.id === id) ?? null);
     this.errorKey.set('');
     this.savedKey.set('');
+    afterNextRender(() => {
+      const back = this.backToAdministratorsButton()?.nativeElement;
+      if (back?.getClientRects().length) {
+        back.focus();
+      }
+    }, { injector: this.injector });
+  }
+
+  protected backToAdministrators(): void {
+    this.selected.set(null);
+    afterNextRender(() => this.adminFilter()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected reload(): void {

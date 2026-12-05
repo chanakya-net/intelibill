@@ -15,7 +15,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
@@ -110,15 +110,16 @@ export class BillingMoneyReportPageComponent {
   protected readonly mayRead = computed(
     () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly billingTabs = computed<readonly WorkspaceTabItem[]>(() => {
-    this.language();
+    this.tabTranslations();
     const t = (key: string) => this.transloco.translate(key);
     return [
-      { id: 'payments', label: t('billingHub.tabs.payments'), purpose: t('billingHub.purpose.payments') },
-      { id: 'review', label: t('billingHub.tabs.review'), purpose: t('billingHub.purpose.review') },
-      { id: 'documents', label: t('billingHub.tabs.documents'), purpose: t('billingHub.purpose.documents') },
-      { id: 'refunds', label: t('billingHub.tabs.refunds'), purpose: t('billingHub.purpose.refunds') },
-      { id: 'report', label: t('billingHub.tabs.report'), purpose: t('billingHub.purpose.report') },
+      { id: 'payments', label: t('billingHub.tabs.payments') },
+      { id: 'review', label: t('billingHub.tabs.review') },
+      { id: 'documents', label: t('billingHub.tabs.documents') },
+      { id: 'refunds', label: t('billingHub.tabs.refunds') },
+      { id: 'report', label: t('billingHub.tabs.report') },
     ];
   });
   private readonly authority = computed(() =>

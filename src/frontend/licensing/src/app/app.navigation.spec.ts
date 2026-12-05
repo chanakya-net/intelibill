@@ -278,7 +278,7 @@ describe('provider console navigation', () => {
     toggle(el).click();
     await settle(fixture);
     const finance = sidebar()!.querySelector('a[href="/attention/finance"]') as HTMLAnchorElement;
-    expect(finance.textContent).toContain('Finance Attention');
+    expect(finance.textContent).toContain('Work queue');
     finance.click();
     await settle(fixture);
     await settle(fixture);
@@ -340,10 +340,10 @@ describe('provider console navigation', () => {
     expect(desktopSidebar.classList.contains('is-collapsed')).toBe(true);
     expect(collapseBtn.getAttribute('aria-expanded')).toBe('false');
     expect(localStorage.getItem('intelibill.licensing.sidebar-collapsed.v1')).toBe('true');
-    expect(desktopSidebar.querySelector('a[href="/attention/finance"]')?.getAttribute('aria-label')).toBe('Finance Attention');
+    expect(desktopSidebar.querySelector('a[href="/attention/finance"]')?.getAttribute('aria-label')).toBe('Work queue');
   });
 
-  it('exposes every operational route in sidebar navigation and command palette for authorized grants', () => {
+  it('keeps authorized leaf destinations in the command and shortcut inventory', () => {
     const fullGrants = [
       'billing',
       'support',
@@ -446,22 +446,23 @@ describe('provider console navigation', () => {
     await settle(fixture);
     expect(document.documentElement.lang).toBe('hi-IN');
     expect(toggle(el).getAttribute('aria-label')).toBe(hi.console.shell.openNavigation);
-    expect(el.querySelector('.adm-sidebar__nav')?.textContent).toContain(hi.console.groups.commercial);
-    expect(el.querySelector('.adm-sidebar__nav')?.textContent).toContain(hi.financeAttention.navLabel);
+    expect(el.querySelector('.adm-sidebar__nav')?.textContent).toContain(hi.console.workspaces.billing);
+    expect(el.querySelector('.adm-sidebar__nav')?.textContent).toContain(hi.console.workspaces.queue);
     expect(el.querySelector('.adm-sidebar__footer')?.textContent).toContain(hi.console.shell.sessionActive);
   });
 
-  it('removes queue links and topbar attention pill when the grant is withdrawn', async () => {
+  it('removes workspace links when a grant is withdrawn and keeps personal sessions reachable', async () => {
     stubViewport(false);
     const { fixture, el, capabilities } = await render(['billing']);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeTruthy();
-    expect(el.querySelector('[data-testid="topbar-attention-pill"]')).toBeTruthy();
+    expect(el.querySelectorAll('a[href="/attention/finance"]')).toHaveLength(1);
+    expect(el.querySelector('.adm-sidebar__nav a[href="/payments/review"]')).toBeNull();
 
     capabilities.set([]);
     await settle(fixture);
     expect(el.querySelector('a[href="/attention/finance"]')).toBeNull();
     expect(el.querySelector('a[href="/reports/money"]')).toBeNull();
-    expect(el.querySelector('[data-testid="topbar-attention-pill"]')).toBeNull();
+    expect(el.querySelector('.adm-sidebar__nav a[href="/security/sessions"]')).toBeTruthy();
   });
 
   it('opens sign-in in the saved mode and changes only the licensing palette', async () => {

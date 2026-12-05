@@ -7,7 +7,7 @@ import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { basisLabels, formatIstExact, stateLabels, statusReaders, type ProviderClosure } from '../accounts/account-status-api.service';
@@ -95,8 +95,9 @@ export class ReopeningReviewComponent {
     return uuid.test(id) ? id : null;
   });
   protected readonly backQueryParams = computed(() => (this.validAccount() ? { account: this.validAccount() } : null));
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly subTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildRestrictionsTabs(this.transloco, this.validAccount(), {
       includeSuspensions: this.canReadSuspensions(),
       includeReopening: true,

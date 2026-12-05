@@ -125,7 +125,6 @@ export class ReviewRecoveryPageComponent {
       .map((tab) => ({
         id: tab.id,
         label: this.transloco.translate(`governance.tabs.${tab.id}`),
-        purpose: this.transloco.translate(`governance.tabPurpose.${tab.id}`),
         route: tab.route,
         exact: true,
       }));

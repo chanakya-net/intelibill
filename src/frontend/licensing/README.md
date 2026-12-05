@@ -41,10 +41,11 @@ src/frontend/licensing/
 │   ├── assets/i18n/        # 9 locale JSON dictionaries
 │   └── app/
 │       ├── app.ts, app.html, app.config.ts, app.css   # shell, providers, routes
-│       ├── console-navigation.ts            # grant-filtered sidebar groups
+│       ├── console-navigation.ts            # capability-filtered destinations for search and shortcuts
+│       ├── console-workspaces.ts            # groups those destinations for the sidebar, drawer and overview
 │       ├── landing-page.component.*         # capability-driven overview
 │       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader),
-│       │                                    # live/ (SignalR feeds), ui/ (Option 2 primitives & shell widgets)
+│       │                                    # live/ (SignalR feeds), ui/ (workspace primitives & shell widgets)
 │       └── features/                        # accounts, admin-users, attention, audit, auth,
 │                                            # catalogue, coverage-exceptions, documents,
 │                                            # notifications, overview, payments, refunds,
@@ -133,22 +134,18 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
   uses **IB-Default** and the operating system appearance. A choice still applies on the current
   page if storage rejects the write.
 
-## Option 2 Split Master-Detail workspaces
+## Grouped workspaces
 
-Provider Console uses a shared Bazaar Ledger Option 2 layout across every operational domain:
+The sidebar, mobile navigation drawer and Start here overview use the same capability-filtered workspaces.
+Work queue opens finance or access attention. Billing, Catalogue and Administration each open one page,
+with related tasks in that workspace's sections. Accounts expands to the account directory and other
+permitted account tools. Select an account for its timeline or coverage transfers. The InteliBill brand
+returns to Overview. Operators with personal session access only can open My sessions.
 
-- **Command strip & tab purpose**: every page opens with a compact command strip (`adm-workspace-header`)
-  and an explanatory page subheading, paired with underline sub-tabs (`adm-workspace-tabs`) whose
-  active tab renders a one-line explanatory purpose bar.
-- **Split Master-Detail workbenches**: **Accounts & Access Status** (`/accounts`), **Plan Catalogue**
-  (`/catalogue`), and **Administrator Access** (`/admin-users`) place a searchable master list on the
-  left and a live inspector pane on the right, collapsing cleanly on narrow viewports.
-- **Unified navigation & reachability**: every operational route (including Account Timeline,
-  Coverage Exceptions & Transfers, Registered Shops, Accounting Invoices, Refunds, Money Report,
-  and Administrator Invitations) is reachable from the capability-filtered sidebar, workspace tabs,
-  Overview cards, and the `⌘K` command palette. `/admin-users/invite` requires an authenticated
-  provider session (`requireAdminSession`), and `/security/recovery` gates its review form behind
-  `admin.recovery.review`.
+Desktop uses the shared workspace header, section tabs and split list/detail layouts. At phone widths
+a section picker replaces rows of four or more tabs. Plan and administrator editors have a focused
+narrow-screen view with a return to the list. The command palette and keyboard shortcuts still open
+individual permitted destinations directly. Appearance and language controls are shared across workspaces.
 
 ## Documentation
 

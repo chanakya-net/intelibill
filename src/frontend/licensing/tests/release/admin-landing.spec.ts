@@ -141,7 +141,7 @@ async function exerciseDesktopConsoleAndSignOut(
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.keyboard.press('Escape');
   await expect(profilePopover).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: 'Finance Attention' })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Work queue' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
 
   const signOutRequest = page.waitForRequest(
@@ -375,11 +375,10 @@ for (const width of [1440, 390]) {
         await installAdminAuthRoutes(page, true);
         await page.goto(server.origin + '/');
         await expect(page.getByRole('heading', { name: 'Provider Console' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Start here' })).toBeVisible();
-        await expect(page.getByRole('tab', { name: /My Access & Grants/ })).toBeVisible();
+        const startHere = page.getByRole('region', { name: 'Start here' });
+        await expect(startHere.getByRole('link')).toHaveText(['Work queue', 'Account access status', 'Billing', 'My sessions']);
         await assertConsolePalette(page, spec, mode);
-        await expect(page.locator('.adm-split-pane').first()).toHaveCSS('background-color',
-          hexToCssRgb(spec[mode].surface));
+        await expect(startHere).toHaveCSS('background-color', hexToCssRgb(spec[mode].surface));
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       } finally {
         await server.close();

@@ -1,4 +1,11 @@
-<div class="adm-workspace-tabs" [class.is-flush]="flush()">
+<div class="adm-workspace-tabs" [class.is-flush]="flush()" [class.is-compact]="compact()">
+  @if (compact()) {
+    <select #section class="adm-section-select" [attr.aria-label]="ariaLabel()" (change)="selectSection(section)">
+      @for (tab of tabs(); track tab.id) {
+        <option [value]="tab.id" [selected]="selectedId() === tab.id">{{ tab.label }}</option>
+      }
+    </select>
+  }
   @if (hasRoutes()) {
     <nav class="adm-tabs" [attr.aria-label]="ariaLabel()">
       @for (tab of tabs(); track tab.id) {
@@ -35,8 +42,5 @@
         </button>
       }
     </div>
-  }
-  @if (resolvedPurpose()) {
-    <p class="adm-tab-purpose">{{ resolvedPurpose() }}</p>
   }
 </div>

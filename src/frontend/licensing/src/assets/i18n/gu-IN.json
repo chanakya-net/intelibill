@@ -596,6 +596,11 @@
     "resultCount": "{{total}} માંથી {{shown}} વસ્તુઓ બતાવી રહ્યાં છીએ."
   },
   "console": {
+    "workspaces": {
+      "queue": "કાર્ય કતાર",
+      "billing": "બિલિંગ",
+      "administration": "વહીવટ"
+    },
     "shell": {
       "eyebrow": "પ્રદાતા કન્સોલ",
       "sidebar": "કન્સોલ સાઇડબાર",

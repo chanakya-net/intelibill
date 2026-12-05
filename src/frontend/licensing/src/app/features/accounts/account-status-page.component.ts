@@ -8,7 +8,7 @@ import { SESSION_PORT } from '@intelibill/api';
 import { IbButtonDirective, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
@@ -99,8 +99,9 @@ export class AccountStatusPageComponent {
   protected readonly accountShops = this.reader.accountShops;
   protected readonly accountEnforced = this.reader.accountEnforced;
 
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly tabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildAccountTabs(this.transloco, {
       mayRead: this.mayRead(), mayReadDevicePermits: this.mayReadDevicePermits(),
       mayGrant: this.mayGrant(), mayRestrictions: this.mayRestrictions(),

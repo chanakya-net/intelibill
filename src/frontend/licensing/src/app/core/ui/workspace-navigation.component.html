@@ -1,0 +1,30 @@
+<nav class="adm-sidebar__nav" [class.is-collapsed]="collapsed()" [attr.aria-label]="'console.shell.sections' | transloco">
+  @for (entry of entries(); track entry.id) {
+    @if (entry.children.length) {
+      <button type="button" class="adm-nav-link" [class.is-active]="entry.active"
+        [attr.aria-label]="entry.labelKey | transloco" [attr.title]="collapsed() ? (entry.labelKey | transloco) : null"
+        aria-controls="account-destinations" [attr.aria-expanded]="showChildren()" (click)="toggleAccounts()">
+        <svg [lucideIcon]="entry.home.icon" [size]="17" class="adm-nav-link__icon" aria-hidden="true" />
+        @if (!collapsed()) {
+          <span class="adm-nav-link__label">{{ entry.labelKey | transloco }}</span>
+          <svg lucideChevronDown [size]="15" class="disclosure" [class.is-open]="showChildren()" aria-hidden="true" />
+        }
+      </button>
+      <div id="account-destinations" [hidden]="!showChildren()">
+        @for (item of entry.children; track item.route) {
+          <a class="adm-nav-link" [routerLink]="item.route" routerLinkActive="is-current" ariaCurrentWhenActive="page"
+            [queryParams]="item.queryParams" [routerLinkActiveOptions]="matchPage" (click)="navigate.emit()">
+            {{ item.labelKey | transloco }}
+          </a>
+        }
+      </div>
+    } @else {
+      <a class="adm-nav-link" [routerLink]="entry.home.route" [class.is-active]="entry.active"
+        [attr.aria-current]="entry.active ? 'location' : null" [attr.aria-label]="entry.labelKey | transloco"
+        [attr.title]="collapsed() ? (entry.labelKey | transloco) : null" (click)="navigate.emit()">
+        <svg [lucideIcon]="entry.home.icon" [size]="17" class="adm-nav-link__icon" aria-hidden="true" />
+        @if (!collapsed()) { <span class="adm-nav-link__label">{{ entry.labelKey | transloco }}</span> }
+      </a>
+    }
+  }
+</nav>

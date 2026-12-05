@@ -16,6 +16,25 @@
   border-radius: 0;
 }
 
-.adm-workspace-tabs .adm-tab-purpose {
-  border-bottom: 0;
+.adm-section-select {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .adm-workspace-tabs.is-compact {
+    border: 0;
+    overflow: visible;
+  }
+
+  .is-compact > .adm-section-select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--ib-touch-min);
+    font-weight: 600;
+  }
+
+  .is-compact > .adm-tabs {
+    display: none;
+  }
 }

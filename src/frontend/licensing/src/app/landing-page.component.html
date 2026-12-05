@@ -14,133 +14,36 @@
         </ib-tag>
       </ng-container>
     }
-    @if (authenticated() && primaryCta(); as cta) {
-      <a admHeaderActions ibButton variant="primary" size="sm" [routerLink]="cta.route">
-        <span>{{ (cta.landingLabelKey ?? cta.labelKey) | transloco }}</span>
-        <svg lucideArrowRight [size]="15" aria-hidden="true" />
-      </a>
-    }
   </adm-workspace-header>
 
   @if (authenticated()) {
-    <div class="adm-split landing-split">
-      <section class="adm-split-pane ib-panel landing-pane" aria-labelledby="start-here-heading">
-        <div class="adm-section-card__head">
-          <div class="landing-pane__head-copy">
-            <h2 id="start-here-heading">{{ 'console.landing.startHereTitle' | transloco }}</h2>
-            <p class="adm-cmd-strip__meta">{{ 'console.landing.startHereSub' | transloco }}</p>
-          </div>
-        </div>
-        <div class="landing-list">
-          @for (item of startHereItems(); track item.route) {
-            <article class="adm-action-card landing-row">
-              <span
-                class="adm-action-card__icon"
-                [class.adm-action-card__icon--warn]="!!item.warnTone"
-                aria-hidden="true"
-              >
-                <svg [lucideIcon]="item.icon" [size]="17" />
-              </span>
-              <div class="adm-action-card__body">
-                <div class="adm-action-card__title-row">
-                  <a class="adm-action-card__link" [routerLink]="item.route">
-                    {{ (item.landingLabelKey ?? item.labelKey) | transloco }}
-                  </a>
-                  @if (item.shortcut; as shortcutKeys) {
-                    @if (shortcutKeys.length) {
-                      <ib-kbd [keys]="shortcutKeys" />
-                    }
-                  }
-                </div>
-                @if (item.descriptionKey; as descKey) {
-                  <p class="adm-action-card__desc">{{ descKey | transloco }}</p>
-                }
-              </div>
-              <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
-            </article>
-          }
-        </div>
-      </section>
-
-      <section class="adm-split-pane ib-panel landing-pane landing-right-pane" aria-labelledby="explore-heading">
-        <div class="adm-section-card__head">
-          <div class="landing-pane__head-copy">
-            <h2 id="explore-heading">{{ 'console.landing.exploreTitle' | transloco }}</h2>
-            <p class="adm-cmd-strip__meta">{{ 'console.landing.exploreSub' | transloco }}</p>
-          </div>
-        </div>
-
-        <adm-workspace-tabs
-          [tabs]="exploreTabs()"
-          [activeId]="activeTabId()"
-          [ariaLabel]="'console.landing.exploreTitle' | transloco"
-          [flush]="true"
-          (tabSelected)="selectExploreTab($event)"
-        />
-
-        @if (activeTabId() === 'access') {
-          <div class="landing-access-body">
-            @if (capabilities().length) {
-              <ul class="landing-grant-chips" [attr.aria-label]="'console.landing.capabilitiesTitle' | transloco">
-                @for (capability of capabilities(); track capability) {
-                  <li class="landing-grant-chip">
-                    <ib-tag tone="primary">{{ capabilityLabel(capability) }}</ib-tag>
-                    @if (capabilityLabel(capability) !== capability) {
-                      <code class="landing-grant-code">{{ capability }}</code>
-                    }
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="adm-callout">{{ 'console.landing.noCapabilities' | transloco }}</p>
-            }
-
-            <article class="adm-action-card landing-row landing-session-row">
-              <span class="adm-action-card__icon" aria-hidden="true">
-                <svg lucideMonitor [size]="17" />
-              </span>
-              <div class="adm-action-card__body">
-                <a class="adm-action-card__link" routerLink="/security/sessions">
-                  {{ 'console.landing.deviceSessions' | transloco }}
-                </a>
-                <p class="adm-action-card__desc">{{ 'console.landing.allSessionsNote' | transloco }}</p>
-              </div>
-              <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
-            </article>
-          </div>
-        } @else {
-          <div class="landing-list">
-            @for (item of activeAreaItems(); track item.route) {
-              <article class="adm-action-card landing-row">
-                <span
-                  class="adm-action-card__icon"
-                  [class.adm-action-card__icon--warn]="!!item.warnTone"
-                  aria-hidden="true"
-                >
-                  <svg [lucideIcon]="item.icon" [size]="17" />
-                </span>
-                <div class="adm-action-card__body">
-                  <div class="adm-action-card__title-row">
-                    <a class="adm-action-card__link" [routerLink]="item.route">
-                      {{ (item.landingLabelKey ?? item.labelKey) | transloco }}
-                    </a>
-                    @if (item.shortcut; as shortcutKeys) {
-                      @if (shortcutKeys.length) {
-                        <ib-kbd [keys]="shortcutKeys" />
-                      }
-                    }
-                  </div>
-                  @if (item.descriptionKey; as descKey) {
-                    <p class="adm-action-card__desc">{{ descKey | transloco }}</p>
-                  }
-                </div>
-                <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
-              </article>
-            }
+    <section class="landing-pane ib-panel" aria-labelledby="start-here-heading">
+      <div class="adm-section-card__head">
+        <h2 id="start-here-heading">{{ 'console.landing.startHereTitle' | transloco }}</h2>
+      </div>
+      <div class="landing-list">
+        @for (workspace of workspaces(); track workspace.id) {
+          <div class="adm-action-card landing-row">
+            <span
+              class="adm-action-card__icon"
+              [class.adm-action-card__icon--warn]="workspace.home.warnTone"
+              aria-hidden="true"
+            >
+              <svg [lucideIcon]="workspace.home.icon" [size]="17" />
+            </span>
+            <div class="adm-action-card__body">
+              <a class="adm-action-card__link" [routerLink]="workspace.home.route">
+                {{ workspace.labelKey | transloco }}
+              </a>
+              @if (workspace.home.descriptionKey; as descKey) {
+                <p class="adm-action-card__desc">{{ descKey | transloco }}</p>
+              }
+            </div>
+            <svg lucideArrowRight [size]="15" class="adm-action-card__arrow" aria-hidden="true" />
           </div>
         }
-      </section>
-    </div>
+      </div>
+    </section>
   } @else {
     <section class="ib-panel session-notice-card" [attr.aria-label]="'console.landing.sessionStatus' | transloco">
       @switch (notice()) {

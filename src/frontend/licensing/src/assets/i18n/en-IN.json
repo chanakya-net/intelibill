@@ -596,6 +596,11 @@
     "resultCount": "Showing {{shown}} of {{total}} items."
   },
   "console": {
+    "workspaces": {
+      "queue": "Work queue",
+      "billing": "Billing",
+      "administration": "Administration"
+    },
     "shell": {
       "eyebrow": "Provider Console",
       "sidebar": "Console sidebar",

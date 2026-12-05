@@ -13,7 +13,6 @@ export function buildRestrictionsTabs(
     tabs.push({
       id: 'suspensions',
       label: t('suspensions'),
-      purpose: t('suspensionsPurpose'),
       route: '/restrictions',
       queryParams,
       exact: true,
@@ -23,7 +22,6 @@ export function buildRestrictionsTabs(
     tabs.push({
       id: 'reopening',
       label: t('reopening'),
-      purpose: t('reopeningPurpose'),
       route: '/restrictions/reopening',
       queryParams,
       exact: true,

@@ -12,11 +12,11 @@ const BILLING_TAB_ROUTES: Readonly<Record<BillingTabId, string>> = {
 
 export function buildBillingHubTabs(translate: (key: string) => string): readonly WorkspaceTabItem[] {
   return [
-    { id: 'payments', label: translate('billingHub.tabs.payments'), purpose: translate('billingHub.purpose.payments') },
-    { id: 'review', label: translate('billingHub.tabs.review'), purpose: translate('billingHub.purpose.review') },
-    { id: 'documents', label: translate('billingHub.tabs.documents'), purpose: translate('billingHub.purpose.documents') },
-    { id: 'refunds', label: translate('billingHub.tabs.refunds'), purpose: translate('billingHub.purpose.refunds') },
-    { id: 'report', label: translate('billingHub.tabs.report'), purpose: translate('billingHub.purpose.report') },
+    { id: 'payments', label: translate('billingHub.tabs.payments') },
+    { id: 'review', label: translate('billingHub.tabs.review') },
+    { id: 'documents', label: translate('billingHub.tabs.documents') },
+    { id: 'refunds', label: translate('billingHub.tabs.refunds') },
+    { id: 'report', label: translate('billingHub.tabs.report') },
   ];
 }
 

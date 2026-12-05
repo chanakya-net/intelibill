@@ -72,10 +72,10 @@ export function buildAttentionTabs(
 ): readonly WorkspaceTabItem[] {
   const tabs: WorkspaceTabItem[] = [];
   if (capabilities.includes('billing')) {
-    tabs.push({ id: 'finance', label: translate('attentionHub.financeTab'), purpose: translate('attentionHub.financePurpose') });
+    tabs.push({ id: 'finance', label: translate('attentionHub.financeTab') });
   }
   if (allowedAccessKinds(capabilities).length > 0) {
-    tabs.push({ id: 'access', label: translate('attentionHub.accessTab'), purpose: translate('attentionHub.accessPurpose') });
+    tabs.push({ id: 'access', label: translate('attentionHub.accessTab') });
   }
   return tabs;
 }

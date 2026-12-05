@@ -8,7 +8,7 @@ import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService, IbTagComp
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw, LucideRotateCcw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -72,8 +72,9 @@ export class AccessAttentionPageComponent {
   protected readonly mayRead = computed(() => this.session.state() === 'authenticated' && this.allowedKinds().length > 0);
   protected readonly showEndingWindow = computed(() => this.allowedKinds().includes('EndingException'));
   protected readonly showAckWindow = computed(() => this.allowedKinds().includes('StaleAcknowledgement'));
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly attentionTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildAttentionTabs(this.session.capabilities(), (key) => this.transloco.translate(key));
   });
   private readonly authority = computed(() => attentionAuthorityKey(this.session, this.mayRead()));

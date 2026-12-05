@@ -209,13 +209,17 @@ export async function verifyBlockedCoveragePagesAt320px(
 
   // Reach /accounts via the narrow drawer, look up the account, then open the localized coverage-exception destination.
   await page.getByRole('button', { name: dictText(dict, 'console.shell.openNavigation') }).click();
-  await page.getByRole('navigation', { name: dictText(dict, 'console.shell.sections') })
-    .getByRole('link', { name: dictText(dict, 'console.nav.accounts') }).click();
+  const nav = page.getByRole('navigation', { name: dictText(dict, 'console.shell.sections') });
+  const accounts = nav.getByRole('button', { name: dictText(dict, 'console.nav.accounts'), exact: true });
+  if (await accounts.getAttribute('aria-expanded') === 'false') {
+    await accounts.click();
+  }
+  await nav.getByRole('link', { name: dictText(dict, 'console.landing.accountStatus') }).click();
   await expect(page).toHaveURL(/\/accounts$/);
   await selectFixture(page.locator('#status-account'), fx.accountId);
   await page.getByRole('button', { name: dictText(dict, 'resolution.account.readStatus') }).click();
 
-  await page.getByRole('tab', { name: dictText(dict, 'resolution.account.tabs.coverage') }).click();
+  await page.getByRole('combobox', { name: dictText(dict, 'resolution.account.tabs.ariaLabel') }).selectOption('coverage');
   await expect(page.getByRole('heading', { level: 3, name: dictText(dict, 'resolution.coverageExceptions.title') })).toBeVisible();
   const excLink = page.getByTestId('provider-coverage-exceptions-link');
   await expect(excLink).toHaveText(dictText(dict, 'resolution.account.inspector.openCoverageExceptions'));

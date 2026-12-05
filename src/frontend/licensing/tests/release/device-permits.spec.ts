@@ -95,7 +95,11 @@ for (const width of [1440, 390]) {
       const read = page.getByRole('button', { name: 'Read access status' });
       await selectFixture(entry, account);
       await read.click();
-      await page.getByRole('tab', { name: 'Devices & Notices' }).click();
+      if (width <= 640) {
+        await page.getByRole('combobox', { name: 'Account inspection sections' }).selectOption('devices');
+      } else {
+        await page.getByRole('tab', { name: 'Devices & Notices' }).click();
+      }
       const panel = page.getByTestId('device-permit-panel');
       await expect(panel.getByTestId('device-permit-device')).toHaveCount(2);
       await expectContrastAtLeast(panel.locator('.device-facts dt').first(), 4.5, 'device permission label');
@@ -147,7 +151,11 @@ for (const width of [1440, 390]) {
       await page.getByRole('button', { name: 'Read access status' }).click();
       await expect(page.getByTestId('device-permit-panel')).toHaveCount(0);
       expect(reads.length).toBe(before);
-      await page.getByRole('tab', { name: 'Status & Shops' }).click();
+      if (width <= 640) {
+        await page.getByRole('combobox', { name: 'Account inspection sections' }).selectOption('overview');
+      } else {
+        await page.getByRole('tab', { name: 'Status & Shops' }).click();
+      }
       await expect(page.getByText('Counter Shop').first()).toBeVisible();
       await expect(page.getByTestId('device-permit-panel')).toHaveCount(0);
       expect(reads.length).toBe(before);

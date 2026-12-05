@@ -596,6 +596,11 @@
     "resultCount": "{{total}} లో {{shown}} అంశాలు చూపుతున్నాం."
   },
   "console": {
+    "workspaces": {
+      "queue": "పనుల వరుస",
+      "billing": "బిల్లింగ్",
+      "administration": "పరిపాలన"
+    },
     "shell": {
       "eyebrow": "ప్రొవైడర్ కన్సోల్",
       "sidebar": "కన్సోల్ సైడ్‌బార్",

@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import {
   FormSectionStylesComponent,
   IbButtonDirective,
@@ -29,7 +29,6 @@ import {
 } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  LucideDynamicIcon,
   LucideGlobe,
   LucideKeyboard,
   LucideLogOut,
@@ -43,7 +42,9 @@ import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/br
 import { BrnSheet, BrnSheetClose, BrnSheetContent, BrnSheetOverlay, BrnSheetTitle } from '@spartan-ng/brain/sheet';
 import { filter, map, startWith } from 'rxjs';
 
-import { consoleNavGroups, primaryAttentionRoute } from './console-navigation';
+import { consoleNavGroups } from './console-navigation';
+import { consoleWorkspaces, workspaceAccount } from './console-workspaces';
+import { WorkspaceNavigationComponent } from './core/ui/workspace-navigation.component';
 import { ADMIN_NOTIFICATION_LANGUAGES, injectAdminLanguage } from './core/i18n/admin-languages';
 import {
   buildConsoleCommands,
@@ -76,7 +77,6 @@ const narrowQuery = '(max-width: 960px)';
     IbShortcutsDialogComponent,
     IbThemeToggleComponent,
     IbToastHostComponent,
-    LucideDynamicIcon,
     LucideGlobe,
     LucideKeyboard,
     LucideLogOut,
@@ -87,8 +87,8 @@ const narrowQuery = '(max-width: 960px)';
     LucideX,
     NgTemplateOutlet,
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
+    WorkspaceNavigationComponent,
     SidebarProfilePopoverComponent,
     TranslocoPipe,
   ],
@@ -121,7 +121,7 @@ export class App {
 
   private navigatingFromSheet = false;
 
-  private readonly currentUrl = toSignal(
+  protected readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       map((event) => event.urlAfterRedirects),
@@ -144,7 +144,9 @@ export class App {
   });
 
   protected readonly navGroups = computed(() => consoleNavGroups(this.session.capabilities()));
-  protected readonly attentionRoute = computed(() => primaryAttentionRoute(this.session.capabilities()));
+  protected readonly workspaces = computed(() =>
+    consoleWorkspaces(this.navGroups(), workspaceAccount(this.router.parseUrl(this.currentUrl()))),
+  );
 
   private cleanupShortcuts: (() => void) | null = null;
   private cleanupCommands: (() => void) | null = null;

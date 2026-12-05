@@ -13,46 +13,6 @@
 </ng-template>
 @if (showConsoleShell()) {
   <div class="adm-shell">
-    <ng-template #sidebarNavList let-isCollapsed="collapsed">
-      <nav
-        class="adm-sidebar__nav"
-        [class.is-collapsed]="isCollapsed"
-        [attr.aria-label]="'console.shell.sections' | transloco"
-      >
-        @for (group of navGroups(); track group.headingKey) {
-          <div class="adm-nav-group" role="group" [attr.aria-labelledby]="'adm-nav-' + group.id">
-            @if (!isCollapsed) {
-              <span class="adm-nav-group__label" [id]="'adm-nav-' + group.id">{{ group.headingKey | transloco }}</span>
-            } @else {
-              <span class="sr-only" [id]="'adm-nav-' + group.id">{{ group.headingKey | transloco }}</span>
-            }
-            @for (item of group.items; track item.route) {
-              <a
-                class="adm-nav-link"
-                [routerLink]="item.route"
-                routerLinkActive="is-active"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                [attr.title]="isCollapsed ? (item.labelKey | transloco) : null"
-                [attr.aria-label]="isCollapsed ? (item.labelKey | transloco) : null"
-                (click)="onNavigate()"
-              >
-                <svg [lucideIcon]="item.icon" [size]="17" class="adm-nav-link__icon" aria-hidden="true" />
-                @if (!isCollapsed) {
-                  <span class="adm-nav-link__label">{{ item.labelKey | transloco }}</span>
-                  @if (item.shortcut; as shortcutKeys) {
-                    @if (shortcutKeys.length) {
-                      <ib-kbd [keys]="shortcutKeys" class="adm-nav-link__kbd" />
-                    }
-                  }
-                }
-              </a>
-            }
-          </div>
-        }
-      </nav>
-    </ng-template>
-
     @if (!narrow()) {
       <aside
         class="adm-sidebar adm-sidebar--desktop"
@@ -60,7 +20,7 @@
         [attr.aria-label]="'console.shell.sidebar' | transloco"
       >
         <div class="adm-brand">
-          <a class="adm-brand__home" routerLink="/">
+          <a class="adm-brand__home" routerLink="/" [attr.aria-label]="'console.nav.overview' | transloco">
             <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
             @if (!sidebarCollapsed()) {
               <div class="adm-brand__text">
@@ -87,7 +47,8 @@
           </button>
         </div>
 
-        <ng-container [ngTemplateOutlet]="sidebarNavList" [ngTemplateOutletContext]="{ collapsed: sidebarCollapsed() }" />
+        <adm-workspace-navigation [workspaces]="workspaces()" [url]="currentUrl()" [collapsed]="sidebarCollapsed()"
+          (expandRail)="toggleSidebarCollapsed()" />
 
         <adm-sidebar-profile-popover
           [collapsed]="sidebarCollapsed()"
@@ -116,7 +77,8 @@
             <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
             <div class="adm-brand__text">
               <span brnSheetTitle class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
-              <span class="adm-brand__name">InteliBill</span>
+              <a class="adm-brand__name" routerLink="/" (click)="onNavigate()"
+                [attr.aria-label]="'console.nav.overview' | transloco">InteliBill</a>
             </div>
             <button
               brnSheetClose
@@ -128,7 +90,7 @@
             </button>
           </div>
 
-          <ng-container [ngTemplateOutlet]="sidebarNavList" [ngTemplateOutletContext]="{ collapsed: false }" />
+          <adm-workspace-navigation [workspaces]="workspaces()" [url]="currentUrl()" (navigate)="onNavigate()" />
 
           <div class="adm-sidebar__appearance">
             <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'segmented' }" />
@@ -165,14 +127,6 @@
             <span class="adm-cmdk-trigger__text">{{ 'console.shell.searchJump' | transloco }}</span>
             <ib-kbd [keys]="cmdkKeys" class="adm-cmdk-trigger__kbd" />
           </button>
-
-          @if (attentionRoute(); as queueRoute) {
-            <a class="adm-topbar-pill" [routerLink]="queueRoute" data-testid="topbar-attention-pill">
-              <span class="adm-topbar-pill__dot" aria-hidden="true"></span>
-              <span class="adm-topbar-pill__text">{{ 'console.shell.attentionQueues' | transloco }}</span>
-              <span class="adm-topbar-pill__cta">{{ 'console.shell.openAttention' | transloco }}</span>
-            </a>
-          }
         </div>
 
         <div class="adm-topbar__right">

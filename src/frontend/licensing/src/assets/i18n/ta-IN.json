@@ -596,6 +596,11 @@
     "resultCount": "{{total}} இல் {{shown}} உருப்படிகள் காட்டப்படுகின்றன."
   },
   "console": {
+    "workspaces": {
+      "queue": "பணி வரிசை",
+      "billing": "பில்லிங்",
+      "administration": "நிர்வாகம்"
+    },
     "shell": {
       "eyebrow": "வழங்குநர் கன்சோல்",
       "sidebar": "கன்சோல் பக்கப்பட்டி",

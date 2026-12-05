@@ -596,6 +596,11 @@
     "resultCount": "{{total}} ರಲ್ಲಿ {{shown}} ಐಟಂಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ."
   },
   "console": {
+    "workspaces": {
+      "queue": "ಕಾರ್ಯ ಸರದಿ",
+      "billing": "ಬಿಲ್ಲಿಂಗ್",
+      "administration": "ಆಡಳಿತ"
+    },
     "shell": {
       "eyebrow": "ಪೂರೈಕೆದಾರ ಕನ್ಸೋಲ್",
       "sidebar": "ಕನ್ಸೋಲ್ ಪಾರ್ಶ್ವಪಟ್ಟಿ",

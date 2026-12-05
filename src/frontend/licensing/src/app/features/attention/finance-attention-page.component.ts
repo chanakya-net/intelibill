@@ -8,7 +8,7 @@ import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService, IbTagComp
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
@@ -69,8 +69,9 @@ export class FinanceAttentionPageComponent {
   protected readonly mayRead = computed(
     () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly attentionTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildAttentionTabs(this.session.capabilities(), (key) => this.transloco.translate(key));
   });
   private readonly authority = computed(() => attentionAuthorityKey(this.session, this.mayRead()));

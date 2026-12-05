@@ -37,7 +37,7 @@ export class PlanDraftEditorComponent {
   protected readonly chosenKind = signal<PlanKind>('multi-shop');
   protected readonly kind = computed(() => this.plan()?.kind ?? this.chosenKind());
   protected readonly draft = computed(() => this.plan()?.draft ?? null);
-  protected readonly busy = signal(false);
+  readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly cleared = signal(false);

@@ -102,14 +102,11 @@ for (const width of [1440, 390]) {
       await page.getByTestId('console-language').click();
       await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
       await expect(page.getByRole('heading', { level: 1, name: 'वित्त ध्यान सूची' })).toBeVisible();
-      const sidebarFinanceLink = page.locator('aside.adm-sidebar a[href="/attention/finance"]');
-      if (width < 960) {
-        await page.locator('.adm-menu-toggle').click();
-        await expect(sidebarFinanceLink).toContainText('वित्त ध्यान सूची');
-        await page.keyboard.press('Escape');
-      } else {
-        await expect(sidebarFinanceLink).toContainText('वित्त ध्यान सूची');
-      }
+      if (width <= 960) await page.locator('.adm-menu-toggle').click();
+      const queueLink = page.getByRole('navigation', { name: 'कंसोल अनुभाग' }).getByRole('link', { name: 'कार्य कतार' });
+      await expect(queueLink).toHaveAttribute('href', '/attention/finance');
+      await expect(queueLink).toHaveAttribute('aria-current', 'location');
+      if (width <= 960) await page.keyboard.press('Escape');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`finance-attention-hindi-${width}.png`), fullPage: true });
       await page.getByTestId('console-language').click();
@@ -123,6 +120,9 @@ for (const width of [1440, 390]) {
       await expect(page.getByTestId('attention-row')).toHaveCount(0);
       await expect(page.getByTestId('attention-action')).toHaveCount(0);
       expect(fixture.pages.length).toBe(callsBefore);
+      if (width <= 960) await page.getByRole('button', { name: 'Open navigation' }).click();
+      const nav = page.getByRole('navigation', { name: 'Console sections' });
+      await expect(nav.getByRole('link', { name: 'Work queue' })).toHaveAttribute('href', '/attention/access');
 
       expect(fixture.mutations).toEqual([]);
       expect(fixture.problems).toEqual([]);
@@ -350,7 +350,7 @@ async function openAttentionViaKeyboard(page: Page, origin: string, width: numbe
     // The open drawer moves focus to its close control; links are reachable only once it is open.
     await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
   }
-  const link = page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Finance Attention' });
+  const link = page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Work queue' });
   await link.focus();
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');

@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
@@ -47,8 +47,9 @@ export class ManualPaymentPageComponent {
   protected readonly account = computed(() => this.params()?.get('account') ?? '');
   protected readonly order = computed(() => this.params()?.get('order') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing') && !this.live().denied);
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly billingTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildBillingHubTabs((key) => this.transloco.translate(key));
   });
   protected readonly view = signal<ManualPaymentView | null>(null);

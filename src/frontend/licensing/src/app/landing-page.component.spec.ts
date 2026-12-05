@@ -75,7 +75,7 @@ describe('provider console landing', () => {
 
   it('links the catalogue drafts only for the Licensing Manager grant', () => {
     const { page } = render('none', ['licensing-manager']);
-    expect(page.querySelector('a[href="/catalogue"]')?.textContent).toContain('Plan catalogue drafts');
+    expect(page.querySelector('a[href="/catalogue"]')).toBeTruthy();
     TestBed.resetTestingModule();
     const other = render('none', ['support', 'platform-owner']);
     expect(other.page.querySelector('a[href="/catalogue"]')).toBeNull();
@@ -94,8 +94,8 @@ describe('provider console landing', () => {
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
   });
 
-  it('renders a calm 2-pane split home with capped start-here rows, tabbed area exploration, and Alt+Shift shortcuts', () => {
-    const { view, page } = render('none', [
+  it('shows one home link per available workspace', () => {
+    const { page } = render('none', [
       'billing',
       'support',
       'licensing-manager',
@@ -103,38 +103,18 @@ describe('provider console landing', () => {
       'admin.access.manage',
       'admin.audit.identity.read',
     ]);
-    const startHereRows = page.querySelectorAll('section[aria-labelledby="start-here-heading"] .landing-row');
-    expect(startHereRows.length).toBe(6);
-
-    const tabs = Array.from(page.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    expect(tabs.length).toBe(4);
-    expect(page.querySelector('.landing-right-pane a[href="/accounts"]')).toBeTruthy();
-
-    tabs[1]!.click();
-    view.detectChanges();
-    expect(page.querySelector('.landing-right-pane a[href="/payments/documents"]')).toBeTruthy();
-    expect(page.querySelector('.landing-right-pane a[href="/payments/refunds"]')).toBeTruthy();
-    expect(page.querySelector('.landing-right-pane a[href="/catalogue"]')).toBeTruthy();
-
-    tabs[2]!.click();
-    view.detectChanges();
-    expect(page.querySelector('.landing-right-pane a[href="/audit"]')).toBeTruthy();
-    expect(page.querySelector('.landing-right-pane a[href="/admin-users"]')).toBeTruthy();
-
-    tabs[3]!.click();
-    view.detectChanges();
-    expect(page.querySelectorAll('.landing-grant-chip').length).toBe(6);
-    expect(page.querySelector('.landing-right-pane a[href="/security/sessions"]')).toBeTruthy();
-
-    const kbds = Array.from(page.querySelectorAll('ib-kbd')).map((el) =>
-      Array.from(el.querySelectorAll('kbd'))
-        .map((part) => part.textContent?.trim())
-        .join('+'),
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('main a[href]'), (link) =>
+      link.getAttribute('href'),
     );
-    expect(kbds).toContain('Alt+Shift+A');
-    expect(kbds).toContain('Alt+Shift+P');
-    expect(kbds).not.toContain('Alt+A');
-    expect(kbds).not.toContain('Alt+P');
+    expect(links.sort()).toEqual(['/accounts', '/admin-users', '/attention/finance', '/catalogue', '/payments']);
+  });
+
+  it('links device sessions when the operator has no grants', () => {
+    const { page } = render('none', []);
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('main a[href]'), (link) =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/security/sessions']);
   });
 
   it('translates the overview when the console language changes', () => {

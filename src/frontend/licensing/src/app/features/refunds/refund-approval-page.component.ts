@@ -6,7 +6,7 @@ import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../accounts/account-status-api.service';
@@ -54,8 +54,9 @@ export class RefundApprovalPageComponent {
   protected readonly request = computed(() => canonicalAccountId(this.params()?.get('request') ?? '') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
   protected readonly language = injectAdminLanguage();
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly billingTabs = computed(() => {
-    this.language();
+    this.tabTranslations();
     return buildRefundBillingTabs((key) => this.transloco.translate(key));
   });
   protected readonly item = signal<RefundIntakeItem | null>(null);

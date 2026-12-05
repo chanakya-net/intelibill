@@ -45,7 +45,7 @@ export interface ConsoleNavGroup {
 const statusReaderGrants = ['support', 'billing', 'licensing-manager'] as const;
 
 /**
- * Sidebar destinations for the current grants. A link only reveals a page; each page and route guard still checks
+ * Searchable destinations for the current grants. A link only reveals a page; each page and route guard still checks
  * its own capability, so a withdrawn grant removes the link and the page refuses on its own.
  */
 export function consoleNavGroups(capabilities: readonly string[]): readonly ConsoleNavGroup[] {
@@ -83,17 +83,6 @@ export function consoleNavGroups(capabilities: readonly string[]): readonly Cons
     }
   }
   return groups;
-}
-
-export function primaryAttentionRoute(capabilities: readonly string[]): string | null {
-  const has = (grant: string) => capabilities.includes(grant);
-  if (has('billing')) {
-    return '/attention/finance';
-  }
-  if (accessAttentionReaders.some(has)) {
-    return '/attention/access';
-  }
-  return null;
 }
 
 function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {

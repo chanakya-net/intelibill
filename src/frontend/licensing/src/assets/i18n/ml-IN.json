@@ -596,6 +596,11 @@
     "resultCount": "{{total}} ഇനങ്ങളിൽ {{shown}} എണ്ണം കാണിക്കുന്നു."
   },
   "console": {
+    "workspaces": {
+      "queue": "ജോലി ക്യൂ",
+      "billing": "ബില്ലിംഗ്",
+      "administration": "ഭരണം"
+    },
     "shell": {
       "eyebrow": "ദാതാവിന്റെ കൺസോൾ",
       "sidebar": "കൺസോൾ സൈഡ്ബാർ",

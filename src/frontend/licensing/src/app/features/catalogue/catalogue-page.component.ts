@@ -1,12 +1,16 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector,
+  afterNextRender, computed, effect, inject, signal, untracked, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideArrowLeft } from '@lucide/angular';
 import { finalize, forkJoin } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
 import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
 import { WorkspaceTabsComponent, type WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
@@ -35,6 +39,7 @@ function initialCatalogueTab(route: ActivatedRoute | null, location: Location): 
     CatalogueRetirementComponent,
     CatalogueSnapshotComponent,
     IbButtonDirective,
+    LucideArrowLeft,
     PlanDraftEditorComponent,
     RouterLink,
     TranslocoPipe,
@@ -53,6 +58,9 @@ export class CataloguePageComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly location = inject(Location);
+  private readonly injector = inject(Injector);
+  private readonly planListHeading = viewChild<ElementRef<HTMLElement>>('planListHeading');
+  private readonly backToPlansButton = viewChild<ElementRef<HTMLButtonElement>>('backToPlansButton');
   private editors = 0;
 
   protected readonly language = injectAdminLanguage();
@@ -68,6 +76,7 @@ export class CataloguePageComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly reloadRequired = signal(false);
+  protected readonly editing = computed(() => !this.reloadRequired() && !!this.editorKey());
   protected readonly history = signal<readonly PublishedVersion[]>([]);
   protected readonly retirementTarget = signal<PublishedVersion | null>(null);
   protected readonly historyCursor = signal<string | null>(null);
@@ -77,14 +86,15 @@ export class CataloguePageComponent {
   protected readonly kinds = planKinds;
   protected readonly inr = formatInr;
 
+  private readonly tabTranslations = injectAdminTranslations();
   protected readonly catalogueTabs = computed<readonly WorkspaceTabItem[]>(() => {
-    this.language();
+    this.tabTranslations();
     const t = (key: string) => this.transloco.translate(key);
     return [
-      { id: 'drafts', label: t('catalogue.tabs.drafts'), purpose: t('catalogue.purpose.drafts'), count: this.plans().length },
-      { id: 'trial', label: t('catalogue.tabs.trial'), purpose: t('catalogue.purpose.trial') },
-      { id: 'publication', label: t('catalogue.tabs.publication'), purpose: t('catalogue.purpose.publication') },
-      { id: 'history', label: t('catalogue.tabs.history'), purpose: t('catalogue.purpose.history'), count: this.history().length },
+      { id: 'drafts', label: t('catalogue.tabs.drafts'), count: this.plans().length },
+      { id: 'trial', label: t('catalogue.tabs.trial') },
+      { id: 'publication', label: t('catalogue.tabs.publication') },
+      { id: 'history', label: t('catalogue.tabs.history'), count: this.history().length },
     ];
   });
 
@@ -145,6 +155,17 @@ export class CataloguePageComponent {
     this.activeTab.set('drafts');
     this.selected.set(item);
     this.editorKey.set(item ? item.planId : 'new-' + ++this.editors);
+    afterNextRender(() => {
+      const back = this.backToPlansButton()?.nativeElement;
+      if (back?.getClientRects().length) {
+        back.focus();
+      }
+    }, { injector: this.injector });
+  }
+
+  protected backToPlans(): void {
+    this.editorKey.set(null);
+    afterNextRender(() => this.planListHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected planSaved(item: PlanItem) {

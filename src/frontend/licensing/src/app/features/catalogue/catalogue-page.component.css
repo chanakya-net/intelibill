@@ -97,6 +97,17 @@ fieldset {
 }
 
 @media (max-width: 720px) {
+  .catalogue-split.is-editing .adm-detail-scroll {
+    padding-block-start: 0.25rem;
+  }
+
+  .plan-editor-panel {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+  }
+
   .terms {
     grid-template-columns: minmax(0, 1fr);
   }

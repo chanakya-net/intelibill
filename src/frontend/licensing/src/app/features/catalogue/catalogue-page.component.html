@@ -54,11 +54,11 @@
     @if (loaded()) {
       @switch (activeTab()) {
         @case ('drafts') {
-          <div class="adm-split catalogue-split">
-            <section class="adm-split-pane" aria-labelledby="plans-heading">
+          <div class="adm-split adm-focused-split catalogue-split" [class.is-editing]="editing()">
+            <section class="adm-split-pane adm-focused-split__list" aria-labelledby="plans-heading">
               <div class="adm-inspector-head">
                 <div>
-                  <h2 id="plans-heading">{{ 'catalogue.plansHeading' | transloco }}</h2>
+                  <h2 #planListHeading id="plans-heading" tabindex="-1">{{ 'catalogue.plansHeading' | transloco }}</h2>
                   <p class="adm-cmd-strip__meta">{{ 'catalogue.plansNote' | transloco }}</p>
                 </div>
                 @if (nextCursor()) {
@@ -109,11 +109,24 @@
               </div>
             </section>
 
-            <section class="adm-split-pane catalogue-detail-pane">
+            <section class="adm-split-pane adm-focused-split__detail catalogue-detail-pane">
               <div class="adm-detail-scroll">
                 @if (!reloadRequired() && editorKey()) {
-                  @for (key of [editorKey()!]; track key) {
-                    <adm-plan-draft-editor [plan]="selected()" (saved)="planSaved($event)" (conflict)="conflicted()" />
+                  @for (key of [editorKey()]; track key) {
+                    <button
+                      #backToPlansButton
+                      class="adm-focused-split__back"
+                      ibButton
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="editor.busy()"
+                      (click)="backToPlans()"
+                    >
+                      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
+                      {{ 'catalogue.tabs.drafts' | transloco }}
+                    </button>
+                    <adm-plan-draft-editor #editor [plan]="selected()" (saved)="planSaved($event)" (conflict)="conflicted()" />
                   }
                   @if (selected()?.draft?.complete && currentTrial()) {
                     <div class="adm-actions">

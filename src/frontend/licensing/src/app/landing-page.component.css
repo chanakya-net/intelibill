@@ -2,21 +2,12 @@
   gap: 1rem;
 }
 
-.landing-split {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  align-items: start;
-}
-
 .landing-pane.ib-panel {
+  width: 100%;
+  max-width: 48rem;
   padding: 0;
   gap: 0;
   border-radius: var(--ib-radius-md);
-}
-
-.landing-pane__head-copy {
-  display: grid;
-  gap: 0.12rem;
-  min-width: 0;
 }
 
 .landing-list {
@@ -69,14 +60,6 @@
   flex: 1 1 auto;
 }
 
-.adm-action-card__title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
 .adm-action-card__link {
   font-family: var(--ib-font-display);
   font-size: 0.89rem;
@@ -120,43 +103,6 @@
   transform: translateX(3px);
 }
 
-.landing-access-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.landing-grant-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  list-style: none;
-  margin: 0;
-  padding: 0.9rem 0.95rem;
-  border-bottom: 1px solid var(--ib-border);
-}
-
-.landing-grant-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.55rem;
-  border-radius: var(--ib-radius-md);
-  border: 1px solid var(--ib-border);
-  background: var(--ib-surface-2);
-}
-
-.landing-grant-code {
-  font-size: 0.75rem;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--ib-muted-on-surface-2);
-}
-
-.landing-access-body > .adm-callout {
-  margin: 0.9rem 0.95rem;
-}
-
 .session-notice-card {
   max-width: 34rem;
 }
@@ -165,10 +111,4 @@
   display: flex;
   align-items: center;
   gap: 0.85rem;
-}
-
-@media (max-width: 1080px) {
-  .landing-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

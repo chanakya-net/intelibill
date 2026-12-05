@@ -596,6 +596,11 @@
     "resultCount": "{{total}} টির মধ্যে {{shown}} টি আইটেম দেখানো হচ্ছে।"
   },
   "console": {
+    "workspaces": {
+      "queue": "কাজের সারি",
+      "billing": "বিলিং",
+      "administration": "প্রশাসন"
+    },
     "shell": {
       "eyebrow": "প্রদানকারী কনসোল",
       "sidebar": "কনসোল সাইডবার",

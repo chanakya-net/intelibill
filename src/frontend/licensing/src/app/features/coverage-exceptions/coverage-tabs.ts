@@ -18,14 +18,12 @@ export function buildCoverageTabs(
   const tabs: WorkspaceTabItem[] = [{
     id: 'exceptions',
     label: t('exceptions'),
-    purpose: t('exceptionsPurpose'),
     route: accountId ? ['/accounts', accountId, 'coverage-exceptions'] : '/coverage-exceptions',
   }];
   if (accountId || includeTransfersWithoutAccount) {
     tabs.push({
       id: 'transfers',
       label: t('transfers'),
-      purpose: t('transfersPurpose'),
       route: accountId ? ['/accounts', accountId, 'coverage-transfers'] : '/accounts',
     });
   }
