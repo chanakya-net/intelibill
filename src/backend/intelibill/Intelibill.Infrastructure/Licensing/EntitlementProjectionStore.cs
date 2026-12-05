@@ -61,10 +61,9 @@ public sealed partial class EntitlementProjectionStore(
         if (await GateReplacementExceptionAsync(snapshot, plan, ct) is { } exceptionError)
             return exceptionError;
 
-        var appliedAt = EntitlementSnapshotsV1.Instant(clock);
+        var (appliedAt, enforcementActivatedAt) = ResolveApplicationInstants(plan, EntitlementSnapshotsV1.Instant(clock));
         var nextAccount = plan.Reason is null && plan.NextAccountHead;
         var nextShop = plan.Reason is null && plan.NextShopHead;
-        var enforcementActivatedAt = ResolveEnforcementActivatedAt(plan, appliedAt);
         var receipt = JsonSerializer.SerializeToUtf8Bytes(
             BuildAcknowledgement(snapshot, proof, plan, nextAccount, nextShop, appliedAt, enforcementActivatedAt),
             EntitlementSnapshotsV1.Json);

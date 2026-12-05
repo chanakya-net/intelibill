@@ -175,6 +175,33 @@ public sealed class LicenceEnforcementSwitchLicensingTests(PostgreSqlTestFixture
     }
 
     [Fact]
+    public async Task Projection_clamps_applied_at_to_existing_activation_when_clock_steps_backward()
+    {
+        var binding = await SeedBoundShopAsync();
+        var options = new MutableOptionsMonitor<LicensingEnforcementOptions>(new() { EnforcementEnabled = true });
+
+        await using var db = CreateDb();
+        _clock.Now = BaseTime.AddMinutes(5);
+        var initialAck = await ApplySnapshotAsync(db, binding, options, shopRevision: 1, accountRevision: 1);
+        Assert.Equal("Applied", initialAck.Outcome);
+        Assert.Equal(BaseTime.AddMinutes(5), initialAck.EnforcementActivatedAt);
+
+        // Simulate a backward NTP step: current clock is earlier than the persisted activation instant.
+        _clock.Now = BaseTime.AddMinutes(4).AddSeconds(30);
+        var skewedAck = await ApplyRawAsync(
+            db,
+            Snapshot(binding, shopRevision: 2, accountRevision: 2, verifiedAt: BaseTime.AddMinutes(4).AddSeconds(20)),
+            options);
+        var ack = DeserializeAck(skewedAck.Acknowledgement);
+
+        Assert.Equal("Applied", ack.Outcome);
+        Assert.Equal(BaseTime.AddMinutes(5), ack.EnforcementActivatedAt);
+        Assert.Equal(BaseTime.AddMinutes(5), ack.AppliedAt);
+        Assert.True(ack.EnforcementActivatedAt <= ack.AppliedAt);
+        Assert.Equal(BaseTime.AddMinutes(5), await ReadActivatedAtAsync(binding.ShopId));
+    }
+
+    [Fact]
     public async Task Activation_sweep_activates_existing_observe_only_projections_idempotently()
     {
         await GrantSweepRoutineAsync();

@@ -7,13 +7,16 @@ public sealed partial class EntitlementProjectionStore
 {
     private bool IsEnforcementEnabled => enforcementOptions?.CurrentValue.EnforcementEnabled == true;
 
-    private DateTimeOffset? ResolveEnforcementActivatedAt(ApplyPlan plan, DateTimeOffset appliedAt)
+    // Keep AppliedAt >= existing EnforcementActivatedAt across small backward NTP steps without mutating activation evidence.
+    private (DateTimeOffset AppliedAt, DateTimeOffset? EnforcementActivatedAt) ResolveApplicationInstants(
+        ApplyPlan plan,
+        DateTimeOffset now)
     {
         if (plan.Reason is not null)
-            return null;
+            return (now, null);
         if (plan.Shop?.EnforcementActivatedAt is { } existing)
-            return existing;
-        return IsEnforcementEnabled ? appliedAt : null;
+            return (existing > now ? existing : now, existing);
+        return (now, IsEnforcementEnabled ? now : null);
     }
 
     private bool ApplyShopProjection(
