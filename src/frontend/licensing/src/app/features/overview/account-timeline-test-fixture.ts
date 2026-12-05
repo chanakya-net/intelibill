@@ -7,6 +7,7 @@ import { BehaviorSubject } from 'rxjs';
 import en from '../../../assets/i18n/en-IN.json';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { type AccessOverview, AccessReportingApi, type AccountTimeline, type TimelineItem } from './access-reporting-api.service';
 import { AccountTimelinePageComponent } from './account-timeline-page.component';
 
@@ -68,6 +69,7 @@ function setup(api: Partial<AccessReportingApi>, grants: string[] = ['support'],
       preloadLangs: true,
     })],
     providers: [
+      emptyAdminLookups,
       provideRouter([]),
       { provide: ActivatedRoute, useValue: { paramMap: params, queryParamMap: query } },
       { provide: AdminSessionService, useValue: { state, capabilities, adminId, sessionId } },

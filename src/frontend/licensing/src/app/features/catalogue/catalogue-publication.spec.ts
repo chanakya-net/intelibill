@@ -203,7 +203,10 @@ describe('CataloguePublicationComponent', () => {
 
     expect(page.textContent).toContain('authenticator is not active');
     expect(page.querySelector('[data-testid="publication-snapshot"]')).not.toBeNull();
-    expect(page.querySelector('a[href="/auth/sign-in"]')).not.toBeNull();
+    const signInLink = page.querySelector<HTMLAnchorElement>('a[href^="/auth/sign-in"]');
+    expect(signInLink).not.toBeNull();
+    expect(signInLink?.getAttribute('target')).toBeNull();
+    expect(signInLink?.getAttribute('href')).toContain('returnTo=%2Fcatalogue%3Fpublication%3D');
     expect(button('Confirm publication')!.disabled).toBe(true);
   });
 

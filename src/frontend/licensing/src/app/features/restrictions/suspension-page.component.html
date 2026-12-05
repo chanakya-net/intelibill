@@ -1,44 +1,72 @@
 <main class="restriction-page">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
-    </a>
-    <p class="ib-eyebrow">Trust &amp; Safety</p>
-    <h1 class="ib-page-title">{{ 'resolution.restrictions.title' | transloco }}</h1>
-    <p class="ib-subtitle">Preview affected shops, apply trading or security suspensions, and track merchant delivery acknowledgement.</p>
-  </header>
+  <adm-workspace-header
+    [title]="'resolution.restrictions.title' | transloco"
+    [description]="'resolution.restrictions.subtitle' | transloco"
+    backLink="/accounts"
+    [backQueryParams]="backQueryParams()"
+    [backLabel]="(validAccount() ? 'resolution.restrictions.backToAccount' : 'resolution.account.title') | transloco"
+  >
+    <ng-container ngProjectAs="[admHeaderActions]">
+      @if (devicePermitsQuery(); as permitsQuery) {
+        <a
+          ibButton
+          variant="secondary"
+          size="sm"
+          routerLink="/accounts"
+          [queryParams]="permitsQuery"
+          data-testid="restrictions-device-permits-link"
+        >
+          {{ 'resolution.restrictions.verifyDevicePermits' | transloco }}
+        </a>
+      }
+    </ng-container>
+  </adm-workspace-header>
 
   @if (canRead()) {
+    <adm-workspace-tabs
+      [tabs]="subTabs()"
+      activeId="suspensions"
+      [ariaLabel]="'resolution.restrictionsTabs.ariaLabel' | transloco"
+    />
+
     <form [formGroup]="form" class="ib-panel restriction-form" (ngSubmit)="suspend()">
       <div class="adm-panel-head">
         <div class="adm-panel-head__copy">
-          <h2 class="ib-panel__title">Target scope &amp; impact review</h2>
-          <p class="adm-panel-sub">Select a billing account and scope to preview impact before recording a suspension.</p>
+          <h2 class="ib-panel__title">{{ 'resolution.restrictions.targetHeading' | transloco }}</h2>
+          <p class="adm-panel-sub">{{ 'resolution.restrictions.targetSubtitle' | transloco }}</p>
         </div>
       </div>
 
       <div class="adm-grid-2">
         <div class="adm-field">
-          <label for="restriction-account">Billing account</label>
-          <adm-record-picker controlId="restriction-account" purpose="suspension"
-            [value]="form.controls.accountId.value" (picked)="form.controls.accountId.setValue($event?.id ?? '')" />
+          <label for="restriction-account">{{ 'resolution.restrictions.billingAccount' | transloco }}</label>
+          <adm-record-picker
+            controlId="restriction-account"
+            purpose="suspension"
+            [value]="form.controls.accountId.value"
+            (picked)="form.controls.accountId.setValue($event?.id ?? '')"
+          />
         </div>
         @if (canSuspend()) {
           <div class="adm-field">
-            <label for="restriction-scope">Suspension scope</label>
+            <label for="restriction-scope">{{ 'resolution.restrictions.scopeLabel' | transloco }}</label>
             <select id="restriction-scope" formControlName="scope">
-              <option value="">Choose scope</option>
-              <option value="Shop">One shop</option>
-              <option value="Account">Entire billing account</option>
+              <option value="">{{ 'resolution.restrictions.scopeChoose' | transloco }}</option>
+              <option value="Shop">{{ 'resolution.restrictions.scopeShop' | transloco }}</option>
+              <option value="Account">{{ 'resolution.restrictions.scopeAccount' | transloco }}</option>
             </select>
           </div>
           @if (form.controls.scope.value === 'Shop') {
             <div class="adm-field adm-span-2">
-              <label for="restriction-shop">Shop</label>
-              <adm-record-picker controlId="restriction-shop" purpose="suspension" kind="shops"
-                [parent]="form.controls.accountId.value" [value]="form.controls.shopId.value"
-                (picked)="form.controls.shopId.setValue($event?.id ?? '')" />
+              <label for="restriction-shop">{{ 'resolution.restrictions.shopLabel' | transloco }}</label>
+              <adm-record-picker
+                controlId="restriction-shop"
+                purpose="suspension"
+                kind="shops"
+                [parent]="form.controls.accountId.value"
+                [value]="form.controls.shopId.value"
+                (picked)="form.controls.shopId.setValue($event?.id ?? '')"
+              />
             </div>
           }
         }
@@ -46,7 +74,9 @@
 
       @if (canSuspend()) {
         <div class="adm-actions">
-          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="preview()">{{ 'resolution.restrictions.previewImpact' | transloco }}</button>
+          <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="preview()">
+            {{ 'resolution.restrictions.previewImpact' | transloco }}
+          </button>
         </div>
 
         @if (pending(); as draft) {
@@ -58,18 +88,24 @@
                 {{ 'resolution.restrictions.pendingAccount' | transloco: {
                   account: draft.accountId,
                   mode: draft.command.mode,
-                  effective: draft.command.effectiveAt ? format(draft.command.effectiveAt) : ('resolution.restrictions.applyImmediately' | transloco)
+                  effective: draft.command.effectiveAt
+                    ? format(draft.command.effectiveAt)
+                    : ('resolution.restrictions.applyImmediately' | transloco)
                 } }}
               } @else {
                 {{ 'resolution.restrictions.pendingShop' | transloco: {
                   shop: draft.command.shopId,
                   mode: draft.command.mode,
-                  effective: draft.command.effectiveAt ? format(draft.command.effectiveAt) : ('resolution.restrictions.applyImmediately' | transloco)
+                  effective: draft.command.effectiveAt
+                    ? format(draft.command.effectiveAt)
+                    : ('resolution.restrictions.applyImmediately' | transloco)
                 } }}
               }
             </p>
             <div class="adm-actions">
-              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="retry()">{{ 'resolution.restrictions.retrySaved' | transloco }}</button>
+              <button ibButton variant="secondary" type="button" [disabled]="busy()" (click)="retry()">
+                {{ 'resolution.restrictions.retrySaved' | transloco }}
+              </button>
             </div>
           </div>
         }
@@ -77,64 +113,81 @@
         @if (impact(); as preview) {
           <section class="adm-subcard restriction-impact-box" aria-labelledby="restriction-impact">
             <div class="restriction-impact-head">
-              <h2 class="ib-panel__title" id="restriction-impact">Affected shops</h2>
+              <h2 class="ib-panel__title" id="restriction-impact">
+                {{ 'resolution.restrictions.affectedShopsHeading' | transloco }}
+              </h2>
               <span class="adm-pill adm-pill--accent">
-                {{ preview.selection.scope === 'Account' ? 'Entire account' : 'One shop' }}
+                {{
+                  (preview.selection.scope === 'Account'
+                    ? 'resolution.restrictions.scopeAccountBadge'
+                    : 'resolution.restrictions.scopeShop') | transloco
+                }}
               </span>
             </div>
-            <p><strong>{{ preview.accountName }}</strong> · {{ preview.selection.scope === 'Account' ? 'Entire account' : 'One shop' }}</p>
+            <p>
+              <strong>{{ preview.accountName }}</strong> ·
+              {{
+                (preview.selection.scope === 'Account'
+                  ? 'resolution.restrictions.scopeAccountBadge'
+                  : 'resolution.restrictions.scopeShop') | transloco
+              }}
+            </p>
             @if (preview.selection.scope === 'Account') {
-              <p class="adm-callout adm-callout--warn">Applies to all current and future affiliated shops, including independent subscriptions.</p>
+              <p class="adm-callout adm-callout--warn">{{ 'resolution.restrictions.scopeAccountWarning' | transloco }}</p>
             }
             <ul class="restriction-shops">
               @for (shop of preview.shops; track shop.shopId) {
                 <li>{{ shop.shopName }} @if (shop.coverageMode) { ({{ shop.coverageMode }}) }</li>
               } @empty {
-                <li>No currently affiliated shops</li>
+                <li>{{ 'resolution.restrictions.noAffiliatedShops' | transloco }}</li>
               }
             </ul>
           </section>
 
           @if (preview.alreadySuspended) {
-            <p class="adm-callout adm-callout--warn" role="status">{{ 'resolution.restrictions.alreadySuspended' | transloco }}</p>
+            <p class="adm-callout adm-callout--warn" role="status">
+              {{ 'resolution.restrictions.alreadySuspended' | transloco }}
+            </p>
           } @else {
             <div class="ib-form-section">
               <div class="adm-grid-2">
                 <div class="adm-field">
-                  <label for="restriction-mode">Suspension mode</label>
+                  <label for="restriction-mode">{{ 'resolution.restrictions.modeLabel' | transloco }}</label>
                   <select id="restriction-mode" formControlName="mode">
-                    <option value="">Choose mode</option>
-                    <option value="Trading">Trading</option>
-                    <option value="Security">Security</option>
+                    <option value="">{{ 'resolution.restrictions.modeChoose' | transloco }}</option>
+                    <option value="Trading">{{ 'resolution.restrictions.modeTrading' | transloco }}</option>
+                    <option value="Security">{{ 'resolution.restrictions.modeSecurity' | transloco }}</option>
                   </select>
                 </div>
                 <div class="adm-field">
-                  <label for="restriction-effective">Effective time in IST (optional)</label>
+                  <label for="restriction-effective">{{ 'resolution.restrictions.effectiveLabel' | transloco }}</label>
                   <input id="restriction-effective" formControlName="effectiveAt" placeholder="YYYY-MM-DD HH:mm" autocomplete="off" />
-                  <p class="adm-field__hint">Leave blank to apply immediately after delivery.</p>
+                  <p class="adm-field__hint">{{ 'resolution.restrictions.effectiveHint' | transloco }}</p>
                 </div>
               </div>
 
               @if (form.controls.mode.value === 'Security') {
-                <p class="adm-callout adm-callout--danger">Blocks shop data, exports, trading and ordinary recovery.</p>
+                <p class="adm-callout adm-callout--danger">{{ 'resolution.restrictions.securityWarning' | transloco }}</p>
               } @else if (form.controls.mode.value === 'Trading') {
-                <p class="adm-callout adm-callout--info">Blocks new trading and preserves eligible history and completion.</p>
+                <p class="adm-callout adm-callout--info">{{ 'resolution.restrictions.tradingNotice' | transloco }}</p>
               }
 
               <div class="adm-field">
-                <label for="restriction-customer">Customer explanation</label>
+                <label for="restriction-customer">{{ 'resolution.restrictions.customerExplanation' | transloco }}</label>
                 <textarea id="restriction-customer" formControlName="customerExplanation" maxlength="500" rows="3"></textarea>
               </div>
               <div class="adm-field">
-                <label for="restriction-internal">Internal review reason</label>
+                <label for="restriction-internal">{{ 'resolution.restrictions.internalReason' | transloco }}</label>
                 <textarea id="restriction-internal" formControlName="internalReason" maxlength="1000" rows="3"></textarea>
               </div>
               <div class="adm-field">
-                <label for="restriction-reference">Review reference</label>
+                <label for="restriction-reference">{{ 'resolution.restrictions.reviewReference' | transloco }}</label>
                 <input id="restriction-reference" formControlName="reviewReference" maxlength="120" placeholder="CASE-878" />
               </div>
               <div class="adm-actions">
-                <button ibButton variant="danger" type="submit" [disabled]="busy() || !!pending()">{{ 'resolution.restrictions.applyAction' | transloco }}</button>
+                <button ibButton variant="danger" type="submit" [disabled]="busy() || !!pending()">
+                  {{ 'resolution.restrictions.applyAction' | transloco }}
+                </button>
               </div>
             </div>
           }
@@ -146,8 +199,8 @@
     <section class="ib-panel restriction-saved" aria-labelledby="restriction-saved">
       <div class="adm-panel-head">
         <div class="adm-panel-head__copy">
-          <h2 class="ib-panel__title" id="restriction-saved">Saved restrictions</h2>
-          <p class="adm-panel-sub">Active and released restrictions recorded for this billing account.</p>
+          <h2 class="ib-panel__title" id="restriction-saved">{{ 'resolution.restrictions.savedHeading' | transloco }}</h2>
+          <p class="adm-panel-sub">{{ 'resolution.restrictions.savedSubtitle' | transloco }}</p>
         </div>
         <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
           <svg lucideRefreshCw [size]="14" aria-hidden="true" />
@@ -158,7 +211,14 @@
       @for (restriction of saved(); track restriction.id) {
         <article class="adm-subcard restriction-status">
           <div class="restriction-status__head">
-            <h3>{{ restriction.mode }} · {{ restriction.shopId ? 'One shop' : 'Entire account' }}</h3>
+            <h3>
+              {{ restriction.mode }} ·
+              {{
+                (restriction.shopId
+                  ? 'resolution.restrictions.scopeShop'
+                  : 'resolution.restrictions.scopeAccountBadge') | transloco
+              }}
+            </h3>
             <p
               class="adm-pill"
               [class.adm-pill--success]="restriction.propagation === 'Acknowledged'"
@@ -167,7 +227,12 @@
               role="status"
             ><strong>{{ propagationLabel(restriction.propagation) }}</strong></p>
           </div>
-          <p class="adm-panel-sub">Saved {{ format(restriction.recordedAt) }} · Effective {{ format(restriction.effectiveAt) }}</p>
+          <p class="adm-panel-sub">
+            {{
+              'resolution.restrictions.savedMeta'
+                | transloco: { recorded: format(restriction.recordedAt) ?? '', effective: format(restriction.effectiveAt) ?? '' }
+            }}
+          </p>
           <p class="restriction-explanation">{{ restriction.customerExplanation }}</p>
 
           <ul class="restriction-shops">
@@ -175,7 +240,7 @@
               <li>
                 {{ shop.shopName }} · {{ propagationLabel(shop.status) }}
                 @if (shop.accountRevision !== null && shop.shopRevision !== null) {
-                  · Account revision {{ shop.accountRevision }}, shop revision {{ shop.shopRevision }}
+                  · {{ 'resolution.restrictions.shopRevisionMeta' | transloco: { account: shop.accountRevision, shop: shop.shopRevision } }}
                 }
               </li>
             }
@@ -184,7 +249,7 @@
           @if (restriction.release; as release) {
             <div class="restriction-release-record">
               <div class="restriction-status__head">
-                <h4>Release saved {{ format(release.releasedAt) }}</h4>
+                <h4>{{ 'resolution.restrictions.releaseSaved' | transloco: { at: format(release.releasedAt) ?? '' } }}</h4>
                 <p
                   class="adm-pill"
                   [class.adm-pill--success]="release.propagation === 'Acknowledged'"
@@ -195,9 +260,13 @@
               </div>
               <ul class="restriction-shops">
                 @for (shop of release.shops; track shop.shopId) {
-                  <li>{{ shop.shopName }} · {{ propagationLabel(shop.status) }}
+                  <li>
+                    {{ shop.shopName }} · {{ propagationLabel(shop.status) }}
                     @if (shop.accountRevision !== null && shop.shopRevision !== null) {
-                      · Account revision {{ shop.accountRevision }}, shop revision {{ shop.shopRevision }}
+                      · {{
+                        'resolution.restrictions.shopRevisionMeta'
+                          | transloco: { account: shop.accountRevision, shop: shop.shopRevision }
+                      }}
                     }
                   </li>
                 }
@@ -205,30 +274,51 @@
             </div>
           } @else if (canSuspend()) {
             <div class="adm-actions">
-              <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || !!pending()" (click)="previewRelease(restriction)">{{ 'resolution.restrictions.previewRelease' | transloco }}</button>
+              <button
+                ibButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="busy() || !!pending()"
+                (click)="previewRelease(restriction)"
+              >
+                {{ 'resolution.restrictions.previewRelease' | transloco }}
+              </button>
             </div>
             @if (releaseImpact(); as preview) {
               @if (preview.restrictionId === restriction.id) {
                 <section class="ib-form-section restriction-release" aria-labelledby="release-impact">
                   <h4 id="release-impact">{{ 'resolution.restrictions.releaseHeading' | transloco }}</h4>
-                  <p class="adm-panel-sub">Existing subscription deadlines still apply.</p>
+                  <p class="adm-panel-sub">{{ 'resolution.restrictions.releaseDeadlinesNote' | transloco }}</p>
                   <ul class="restriction-shops">
                     @for (shop of preview.shops; track shop.shopId) {
                       <li>
-                        <strong>{{ shop.shopName }}</strong> · {{ shop.state }} @if (shop.basis) { ({{ shop.basis }}) }
-                        @if (shop.paidThrough) { <br />Term end {{ format(shop.paidThrough) }} }
-                        @if (shop.graceEndsAt) { <br />Grace ends {{ format(shop.graceEndsAt) }} }
+                        <strong>{{ shop.shopName }}</strong> · {{ shop.state }}
+                        @if (shop.basis) { ({{ shop.basis }}) }
+                        @if (shop.paidThrough) {
+                          <br />{{ 'resolution.restrictions.termEnd' | transloco: { at: format(shop.paidThrough) ?? '' } }}
+                        }
+                        @if (shop.graceEndsAt) {
+                          <br />{{ 'resolution.restrictions.graceEnds' | transloco: { at: format(shop.graceEndsAt) ?? '' } }}
+                        }
                         @if (shop.survivingSuspension; as remaining) {
-                          <br />{{ remaining.mode }} suspension remains
-                          @if (remaining.effectiveAt) { · Effective {{ format(remaining.effectiveAt) }} }
+                          <br />{{
+                            'resolution.restrictions.survivingSuspension' | transloco: { mode: remaining.mode }
+                          }}
+                          @if (remaining.effectiveAt) {
+                            · {{
+                              'resolution.restrictions.effectiveAtMeta'
+                                | transloco: { at: format(remaining.effectiveAt) ?? '' }
+                            }}
+                          }
                         }
                       </li>
                     } @empty {
-                      <li>No currently affiliated shops</li>
+                      <li>{{ 'resolution.restrictions.noAffiliatedShops' | transloco }}</li>
                     }
                   </ul>
                   <div class="adm-field">
-                    <label for="restriction-release-reason">Release reason</label>
+                    <label for="restriction-release-reason">{{ 'resolution.restrictions.releaseReasonLabel' | transloco }}</label>
                     <textarea id="restriction-release-reason" maxlength="1000" rows="3" [formControl]="releaseReason"></textarea>
                   </div>
                   <div class="adm-actions">

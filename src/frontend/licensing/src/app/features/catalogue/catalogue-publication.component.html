@@ -11,7 +11,7 @@
   }
   @if (mfaNeeded()) {
     <div class="adm-subcard">
-      <a routerLink="/auth/sign-in" target="_blank" rel="noopener">
+      <a routerLink="/auth/sign-in" [queryParams]="signInQueryParams()">
         {{ 'catalogue.publication.signInAgain' | transloco }}
       </a>
     </div>

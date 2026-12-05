@@ -1,22 +1,139 @@
-<main *transloco="let t">
-  <header class="adm-page-head">
-    <h1 class="ib-page-title">{{ t('registeredShops.heading') }}</h1>
-  </header>
+<main class="adm-table-page shops-page" *transloco="let t">
+  <adm-workspace-header
+    [title]="t('registeredShops.heading')"
+    [description]="t('registeredShops.pageDesc')"
+  >
+    <a ibButton variant="secondary" size="sm" routerLink="/accounts" admHeaderActions>
+      <span>{{ t('registeredShops.inspectAccounts') }}</span>
+      <svg lucideArrowRight [size]="14" aria-hidden="true" />
+    </a>
+  </adm-workspace-header>
+
   @if (scope(); as session) {
-    <section class="ib-panel">
-      <div class="adm-field">
-        <label for="registered-shop">{{ t('recordPicker.shops') }}</label>
-        <ib-record-picker controlId="registered-shop" [load]="load" [scope]="session" [refreshVersion]="refreshVersion()"
-          [value]="selected()?.id ?? null" [valueLabel]="selected()?.label ?? ''"
-          [labels]="{choose: t('recordPicker.shops'), filter: t('recordPicker.filter'), more: t('recordPicker.more'),
-            empty: t('recordPicker.empty'), retry: t('recordPicker.retry'), clear: t('recordPicker.clear')}"
-          (picked)="select($event)" />
+    <section class="adm-table-card">
+      <div class="adm-filter-bar shops-toolbar">
+        <div class="adm-search-wrap shops-search">
+          <svg lucideSearch [size]="14" class="shops-search__icon" aria-hidden="true" />
+          <input
+            type="search"
+            class="shops-search__input"
+            [attr.aria-label]="t('registeredShops.searchLabel')"
+            [placeholder]="t('registeredShops.searchPlaceholder')"
+            [value]="searchQuery()"
+            (input)="onSearch($event)"
+          />
+        </div>
+        <div class="shops-picker-wrap">
+          <label class="shops-picker-label" for="registered-shop">{{ t('registeredShops.quickPickerLabel') }}</label>
+          <ib-record-picker
+            controlId="registered-shop"
+            [load]="load"
+            [scope]="session"
+            [refreshVersion]="refreshVersion()"
+            [value]="selected()?.id ?? null"
+            [valueLabel]="selected()?.label ?? ''"
+            [labels]="{
+              choose: t('recordPicker.shops'),
+              filter: t('recordPicker.filter'),
+              more: t('recordPicker.more'),
+              empty: t('recordPicker.empty'),
+              retry: t('recordPicker.retry'),
+              clear: t('recordPicker.clear')
+            }"
+            (picked)="select($event)"
+          />
+        </div>
+        <span class="adm-cmd-strip__meta shops-live-status">{{ t('registeredShops.liveConnected') }}</span>
       </div>
+
+      @if (unavailable()) {
+        <div class="shops-state">
+          <p class="adm-callout adm-callout--warn" role="alert">{{ t('registeredShops.unavailable') }}</p>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="retryDirectory()">
+            {{ t('recordPicker.retry') }}
+          </button>
+        </div>
+      } @else {
+        <div class="adm-table-viewport">
+          <table class="adm-table" data-testid="registered-shops-table">
+            <thead>
+              <tr>
+                <th>{{ t('registeredShops.colShop') }}</th>
+                <th>{{ t('registeredShops.colCity') }}</th>
+                <th>{{ t('registeredShops.colReference') }}</th>
+                <th class="num">{{ t('registeredShops.colActions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (shop of rows(); track shop.shopId) {
+                <tr
+                  [class.is-selected]="selected()?.id === shop.shopId"
+                  [attr.data-shop-id]="shop.shopId"
+                  (click)="selectShop(shop)"
+                >
+                  <td>
+                    <span class="adm-cell-primary">{{ shop.name }}</span>
+                    <span class="adm-cell-sub adm-mono">{{ shop.shopId }}</span>
+                  </td>
+                  <td>{{ shop.city }}</td>
+                  <td class="adm-mono">{{ shop.shopReference }}</td>
+                  <td class="num">
+                    <a ibButton variant="ghost" size="sm" routerLink="/accounts" (click)="$event.stopPropagation()">
+                      <span>{{ t('registeredShops.inspectAccounts') }}</span>
+                      <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                    </a>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="shops-empty">
+                    {{ loading() ? t('registeredShops.loading') : t('registeredShops.empty') }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="adm-table-footer">
+          <span class="adm-tabular">{{ t('registeredShops.showingCount', { count: rows().length }) }}</span>
+          @if (nextCursor()) {
+            <button ibButton variant="secondary" size="sm" type="button" [disabled]="loading()" (click)="loadMore()">
+              {{ t('registeredShops.loadMore') }}
+            </button>
+          }
+        </div>
+      }
     </section>
+
     @if (selected(); as choice) {
-      <section class="ib-panel" aria-live="polite" data-testid="registered-shop-summary">
-        <h2 class="ib-panel__title">{{ choice.shop.name }}</h2>
-        <p class="adm-panel-sub">{{ choice.shop.city }} · {{ choice.shop.shopReference }}</p>
+      <section class="adm-section-card" aria-live="polite" data-testid="registered-shop-summary">
+        <div class="adm-section-card__head">
+          <h2>{{ choice.shop.name }}</h2>
+          <span class="adm-pill adm-pill--accent">{{ t('registeredShops.selectedBadge') }}</span>
+        </div>
+        <div class="adm-section-card__body shops-summary-body">
+          <div class="adm-kv-grid">
+            <div class="adm-kv-tile">
+              <div class="adm-kv-tile__k">{{ t('registeredShops.colCity') }}</div>
+              <div class="adm-kv-tile__v">{{ choice.shop.city }}</div>
+            </div>
+            <div class="adm-kv-tile">
+              <div class="adm-kv-tile__k">{{ t('registeredShops.colReference') }}</div>
+              <div class="adm-kv-tile__v adm-mono">{{ choice.shop.shopReference }}</div>
+            </div>
+            <div class="adm-kv-tile">
+              <div class="adm-kv-tile__k">{{ t('registeredShops.shopIdLabel') }}</div>
+              <div class="adm-kv-tile__v adm-mono">{{ choice.shop.shopId }}</div>
+            </div>
+          </div>
+          <div class="adm-actions">
+            <a ibButton variant="primary" size="sm" routerLink="/accounts">
+              <span>{{ t('registeredShops.inspectAccounts') }}</span>
+              <svg lucideArrowRight [size]="14" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
       </section>
     }
   } @else {

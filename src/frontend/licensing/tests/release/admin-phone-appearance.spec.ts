@@ -62,7 +62,7 @@ async function exercisePhoneSheetInlineAppearance(page: Page): Promise<void> {
   await menuToggle.tap();
   const sheet = page.locator('aside.adm-mobile-sheet');
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole('link', { name: 'Finance Attention' })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'Work queue' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await sheet.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light' }).tap();

@@ -7,6 +7,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { AdminLookupHttp } from '../../lookups/admin-lookup-http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
+import { ADMIN_LIVE_TRANSPORT } from '../../../core/live/admin-live-transport';
 import hi from '../../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import { PaymentReviewApi, type ReviewCommand, type ReviewDecision, type ReviewDetail } from './payment-review-api.service';
@@ -219,5 +220,35 @@ describe('payment review', () => {
       expect(page.querySelector('[data-testid="review-classification"]')?.textContent?.trim())
         .toBe(hi.resolution.paymentReview.labels.CoverageChanged);
     });
+  });
+
+  it('links to manual payments and refund intake when referred for refund and refreshes on live finance updates', async () => {
+    let notify = () => {};
+    const referredDecision: ReviewDecision = { ...decision, disposition: 'RefundReviewPending' };
+    const read = vi.fn(async (): Promise<ReviewDetail> => ({ ...detail, decision: referredDecision }));
+    TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
+      provideRouter([]),
+      { provide: ADMIN_LIVE_TRANSPORT, useValue: (_path: string, _session: string, onChange: () => void) => {
+        notify = onChange;
+        return () => {};
+      } },
+      { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ account, case: id })) } },
+      { provide: AdminSessionService, useValue: { adminId: signal(scope.admin), sessionId: signal('session'), capabilities: signal(['billing']) } },
+      { provide: PaymentReviewApi, useValue: { list: vi.fn(async () => []), read } },
+      { provide: PaymentReviewDrafts, useValue: { read: vi.fn(async () => ({ revision: 0 })) } },
+    ] });
+    const fixture = TestBed.createComponent(PaymentReviewPageComponent);
+    const page = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('[data-testid="review-payments-link"]')).not.toBeNull();
+    });
+    expect(page.querySelector<HTMLAnchorElement>('[data-testid="review-payments-link"]')?.getAttribute('href'))
+      .toContain(`/payments?account=${account}&order=${other}`);
+    expect(page.querySelector<HTMLAnchorElement>('[data-testid="review-referred-refund-link"]')?.getAttribute('href'))
+      .toContain(`/payments/refunds?account=${account}&order=${other}`);
+    expect(read).toHaveBeenCalledTimes(1);
+    notify();
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 });

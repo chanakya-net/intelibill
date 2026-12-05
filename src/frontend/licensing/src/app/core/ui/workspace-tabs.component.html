@@ -1,0 +1,46 @@
+<div class="adm-workspace-tabs" [class.is-flush]="flush()" [class.is-compact]="compact()">
+  @if (compact()) {
+    <select #section class="adm-section-select" [attr.aria-label]="ariaLabel()" (change)="selectSection(section)">
+      @for (tab of tabs(); track tab.id) {
+        <option [value]="tab.id" [selected]="selectedId() === tab.id">{{ tab.label }}</option>
+      }
+    </select>
+  }
+  @if (hasRoutes()) {
+    <nav class="adm-tabs" [attr.aria-label]="ariaLabel()">
+      @for (tab of tabs(); track tab.id) {
+        <a
+          class="adm-tab"
+          [routerLink]="tab.route"
+          [queryParams]="tab.queryParams ?? null"
+          routerLinkActive="is-active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: !!tab.exact }"
+        >
+          <span>{{ tab.label }}</span>
+          @if (tab.count !== null && tab.count !== undefined) {
+            <span class="adm-tab__count">{{ tab.count }}</span>
+          }
+        </a>
+      }
+    </nav>
+  } @else {
+    <div class="adm-tabs" role="tablist" [attr.aria-label]="ariaLabel()">
+      @for (tab of tabs(); track tab.id) {
+        <button
+          type="button"
+          role="tab"
+          class="adm-tab"
+          [class.is-active]="activeId() === tab.id"
+          [attr.aria-selected]="activeId() === tab.id"
+          (click)="tabSelected.emit(tab.id)"
+        >
+          <span>{{ tab.label }}</span>
+          @if (tab.count !== null && tab.count !== undefined) {
+            <span class="adm-tab__count">{{ tab.count }}</span>
+          }
+        </button>
+      }
+    </div>
+  }
+</div>

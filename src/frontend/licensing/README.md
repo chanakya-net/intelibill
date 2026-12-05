@@ -41,9 +41,11 @@ src/frontend/licensing/
 │   ├── assets/i18n/        # 9 locale JSON dictionaries
 │   └── app/
 │       ├── app.ts, app.html, app.config.ts, app.css   # shell, providers, routes
-│       ├── console-navigation.ts            # grant-filtered sidebar groups
+│       ├── console-navigation.ts            # capability-filtered destinations for search and shortcuts
+│       ├── console-workspaces.ts            # groups those destinations for the sidebar, drawer and overview
 │       ├── landing-page.component.*         # capability-driven overview
-│       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader)
+│       ├── core/                            # auth/ (session, refresh), i18n/ (Transloco loader),
+│       │                                    # live/ (SignalR feeds), ui/ (workspace primitives & shell widgets)
 │       └── features/                        # accounts, admin-users, attention, audit, auth,
 │                                            # catalogue, coverage-exceptions, documents,
 │                                            # notifications, overview, payments, refunds,
@@ -115,8 +117,11 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
 
 - **Compact popover**: available in the topbar on public authentication screens (`/auth/sign-in`,
   enrollment, recovery) and inside the authenticated console topbar.
-- **Expanded inline control**: rendered inside the desktop sidebar rail and the mobile navigation
-  drawer (`< 960 px`), staying synchronized with the compact topbar trigger.
+- **Sidebar profile popover & mobile drawer**: on desktop, appearance mode, 5-palette selection,
+  language switching, **My sessions**, and **Sign out** live in the bottom sidebar Profile Popover
+  (`BrnPopover`), keeping the collapsible sidebar rail focused on navigation. Inside the mobile
+  navigation drawer (`< 960 px`), an expanded inline control stays synchronized with the compact
+  topbar trigger.
 - **Palettes & modes**: choose **IB-Default**, **Indigo Ink**, **Cobalt**, **Graphite**, or
   **Lagoon** independently of **System**, **Light**, and **Dark**. Pressing `Alt+Shift+M` (or using
   the command-palette theme action) cycles brightness mode while keeping the active palette.
@@ -128,6 +133,19 @@ Provider Console exposes the shared `@intelibill/ui` appearance picker in both s
 - **Sign-in**: the saved palette and brightness appear from the first frame. Unreadable storage
   uses **IB-Default** and the operating system appearance. A choice still applies on the current
   page if storage rejects the write.
+
+## Grouped workspaces
+
+The sidebar, mobile navigation drawer and Start here overview use the same capability-filtered workspaces.
+Work queue opens finance or access attention. Billing, Catalogue and Administration each open one page,
+with related tasks in that workspace's sections. Accounts expands to the account directory and other
+permitted account tools. Select an account for its timeline or coverage transfers. The InteliBill brand
+returns to Overview. Operators with personal session access only can open My sessions.
+
+Desktop uses the shared workspace header, section tabs and split list/detail layouts. At phone widths
+a section picker replaces rows of four or more tabs. Plan and administrator editors have a focused
+narrow-screen view with a return to the list. The command palette and keyboard shortcuts still open
+individual permitted destinations directly. Appearance and language controls are shared across workspaces.
 
 ## Documentation
 

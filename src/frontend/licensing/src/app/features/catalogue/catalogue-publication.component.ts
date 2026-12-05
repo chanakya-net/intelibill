@@ -68,6 +68,10 @@ export class CataloguePublicationComponent {
     () => this.acknowledged() && this.otp().length === 6 && !this.inputsDisabled(),
   );
   protected readonly canClosePreview = computed(() => !this.outcomeUnconfirmed() || this.stale());
+  protected readonly signInQueryParams = computed(() => {
+    const key = this.key();
+    return key ? { returnTo: `/catalogue?publication=${key}` } : null;
+  });
 
   constructor() {
     if (this.key()) {

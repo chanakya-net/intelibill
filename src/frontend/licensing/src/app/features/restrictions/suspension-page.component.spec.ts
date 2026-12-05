@@ -75,7 +75,7 @@ function render(capabilities = ['security-administrator'], pending: PendingSuspe
 afterEach(() => TestBed.resetTestingModule());
 
 describe('restriction editor', () => {
-  it('fills a linked account and shop from the timeline without previewing or saving anything', async () => {
+  it('fills a linked account and shop from the timeline, auto-loads saved restrictions, and links to device permits', async () => {
     const view = render(undefined, null, `/?account=${account.toUpperCase()}&shop=${shopId}`);
     await view.settle();
     expect(view.page.querySelector<HTMLInputElement>('#restriction-account')!.value).toBe(account);
@@ -83,6 +83,11 @@ describe('restriction editor', () => {
     expect(view.page.querySelector<HTMLInputElement>('#restriction-shop')!.value).toBe(shopId);
     expect(view.preview).not.toHaveBeenCalled();
     expect(view.suspend).not.toHaveBeenCalled();
+    expect(view.list).toHaveBeenCalledWith(account, session);
+    expect(view.page.textContent).toContain('Contact support.');
+    expect(view.page.querySelector('a.adm-back-link')?.getAttribute('href')).toBe(`/accounts?account=${account}`);
+    expect(view.page.querySelector('[data-testid="restrictions-device-permits-link"]')?.getAttribute('href'))
+      .toBe(`/accounts?account=${account}&tab=devices`);
   });
 
   it('leaves a malformed shop link unselected', async () => {

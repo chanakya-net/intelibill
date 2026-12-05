@@ -23,7 +23,9 @@ describe('AccountTimelinePageComponent', () => {
     });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(el.querySelector('[data-testid="overview-evaluated-at"]')?.textContent).toContain('28 Feb 2027, 18:29:59.999999 UTC');
+    expect(el.querySelector('[data-testid="overview-evaluated-at"]')?.textContent).toContain('28 Feb 2027, 23:59:59.999999 IST');
+    expect(el.querySelector('[data-testid="overview-evaluated-at"] time')?.getAttribute('datetime'))
+      .toBe('2027-02-28T18:29:59.999999Z');
     expect(el.querySelector('[data-testid="access-next-change"]')?.textContent).toContain('Paid period ends');
     expect(el.querySelector('[data-testid="propagation-acknowledged"]')?.textContent?.trim()).toBe('2/4');
     expect(el.querySelector('[data-testid="propagation-enforcement"]')?.textContent?.trim()).toBe('Observe-only');
@@ -54,7 +56,7 @@ describe('AccountTimelinePageComponent', () => {
     expect(testId(el, 'overview-enforcement')?.textContent).toContain('Licence enforcement is active');
     expect(testId(el, 'propagation-enforcement')?.textContent?.trim()).toBe('Enforced');
     const activated = testId(el, 'propagation-enforcement-activated-at');
-    expect(activated?.textContent).toContain('27 Feb 2027, 10:00:00.123456 UTC');
+    expect(activated?.textContent).toContain('27 Feb 2027, 15:30:00.123456 IST');
     expect(activated?.querySelector('time')?.getAttribute('datetime')).toBe(activatedAt);
   });
 
@@ -194,9 +196,9 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
     expect(testId(el, 'access-evidence')?.textContent).toContain('Complete');
     expect(testId(el, 'access-revision')?.textContent).toContain('Paid subscription t');
     expect(testId(el, 'access-next-change')?.textContent).toContain('In grace period / Paid subscription');
-    expect(testId(el, 'account-closed-at')?.textContent).toContain('20 Feb 2027, 10:00:00.000123 UTC');
+    expect(testId(el, 'account-closed-at')?.textContent).toContain('20 Feb 2027, 15:30:00.000123 IST');
     expect(testId(el, 'timeline-ends')?.textContent).toContain('25 Feb 2027');
-    expect(testId(el, 'timeline-previous-ends')?.textContent).toContain('7 Mar 2027');
+    expect(testId(el, 'timeline-previous-ends')?.textContent).toContain('8 Mar 2027');
     expect(el.querySelector('[data-testid="timeline-row"]')?.textContent).toContain('Access ends on the specified date');
     expect(testId(el, 'workflow-refund')?.getAttribute('href')).toBe(`/payments/refunds/${accountA}/request-1/approve`);
   });
@@ -283,7 +285,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
     await settle(fixture);
     expect(el.textContent).toContain('South Shop');
     expect(el.textContent).not.toContain('North Shop');
-    expect(testId(el, 'overview-evaluated-at')?.textContent).toContain('18:30:00.5');
+    expect(testId(el, 'overview-evaluated-at')?.textContent).toContain('00:00:00.5 IST');
     expect(overviewRead).toHaveBeenLastCalledWith(accountA, null, 'shops-1');
     el.querySelector<HTMLButtonElement>('[data-testid="overview-first"]')!.click();
     await settle(fixture);
@@ -372,5 +374,20 @@ describe('Persisted reporting authority and workflow scope', () => {
     expect(links('CoverageTransferredIn')).toEqual([]);
     expect(links('CoverageHandoff', ['support'])).toEqual([]);
     expect(links('CoverageTransferredOut', ['licensing-manager'], ['Commercial'])).toEqual([]);
+  });
+
+  it('preserves ?account on back and workflow links and offers a clear-shop-filter chip when ?shop is active', async () => {
+    const overviewRead = vi.fn(() => of(overview(accountA, ['Access'])));
+    const { fixture, el, query } = setup({ overview: overviewRead, timeline: vi.fn(() => of(page([]))) });
+    await settle(fixture);
+    expect(el.querySelector('a.adm-back-link')?.getAttribute('href')).toBe(`/accounts?account=${accountA}`);
+    expect(testId(el, 'workflow-status')?.getAttribute('href')).toBe(`/accounts?account=${accountA}`);
+    expect(testId(el, 'shop-filter-chip')).toBeNull();
+
+    query.next(convertToParamMap({ shop }));
+    fixture.detectChanges();
+    await settle(fixture);
+    expect(testId(el, 'shop-filter-chip')).not.toBeNull();
+    expect(testId(el, 'clear-shop-filter')).not.toBeNull();
   });
 });

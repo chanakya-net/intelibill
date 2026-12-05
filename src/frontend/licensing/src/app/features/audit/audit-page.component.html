@@ -1,39 +1,63 @@
-<main>
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Provider Console</span>
-    </a>
-    <p class="ib-eyebrow">Compliance &amp; Forensics</p>
-    <h1 class="ib-page-title">Audit history</h1>
-    <p class="ib-subtitle">Inspect immutable provider identity, access-grant, and session security events in UTC.</p>
-  </header>
+<main class="adm-table-page">
+  <adm-workspace-header
+    [title]="'governance.audit.title' | transloco"
+    [description]="'governance.audit.subtitle' | transloco"
+  >
+    @if (mayRead()) {
+      <button
+        admHeaderActions
+        ibButton
+        variant="secondary"
+        size="sm"
+        type="button"
+        (click)="retry()"
+        [disabled]="loading()"
+      >
+        <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+        <span>{{ 'governance.common.refresh' | transloco }}</span>
+        <ib-kbd [keys]="['R']" />
+      </button>
+    }
+  </adm-workspace-header>
+
+  <adm-workspace-tabs
+    [tabs]="governanceTabs()"
+    [ariaLabel]="'governance.navLabel' | transloco"
+    activeId="audit"
+  />
 
   @if (mayRead()) {
-    <section class="ib-panel" aria-label="Provider identity audit history" [attr.aria-busy]="loading()">
-      <form class="ib-form-section audit-filters" (submit)="apply($event, action.value, from.value, to.value, size.value)">
+    <section
+      class="adm-table-card"
+      [attr.aria-label]="'governance.audit.panelAria' | transloco"
+      [attr.aria-busy]="loading()"
+    >
+      <form
+        class="adm-filter-bar audit-filters"
+        (submit)="apply($event, action.value, from.value, to.value, size.value)"
+      >
         <div class="audit-field">
           <label class="audit-label-row" for="audit-action">
-            <span>Action</span>
+            <span>{{ 'governance.audit.filterAction' | transloco }}</span>
             <ib-kbd [keys]="['/']" />
           </label>
           <select #action id="audit-action">
-            <option value="">All routine actions</option>
-            @for (entry of actions; track entry[0]) {
-              <option [value]="entry[0]">{{ entry[1] }}</option>
+            <option value="">{{ 'governance.audit.allActions' | transloco }}</option>
+            @for (key of actionKeys; track key) {
+              <option [value]="key">{{ 'governance.audit.actions.' + key | transloco }}</option>
             }
           </select>
         </div>
         <div class="audit-field">
-          <label for="audit-from">From (UTC)</label>
+          <label for="audit-from">{{ 'governance.audit.fromUtc' | transloco }}</label>
           <input #from id="audit-from" type="datetime-local" step="1" />
         </div>
         <div class="audit-field">
-          <label for="audit-to">Before (UTC)</label>
+          <label for="audit-to">{{ 'governance.audit.beforeUtc' | transloco }}</label>
           <input #to id="audit-to" type="datetime-local" step="1" />
         </div>
-        <div class="audit-field">
-          <label for="audit-size">Rows per page</label>
+        <div class="audit-field audit-field--size">
+          <label for="audit-size">{{ 'governance.audit.rowsPerPage' | transloco }}</label>
           <select #size id="audit-size">
             <option>25</option>
             <option>50</option>
@@ -41,71 +65,147 @@
           </select>
         </div>
         <div class="audit-filter-submit">
-          <button ibButton variant="primary" type="submit">Apply filters</button>
+          <button ibButton variant="primary" size="sm" type="submit">
+            {{ 'governance.audit.applyFilters' | transloco }}
+          </button>
         </div>
       </form>
 
       @if (loading()) {
-        <p class="adm-callout adm-callout--info" role="status">Loading audit history…</p>
-      } @else if (error()) {
-        <p class="ib-error-banner" role="alert">{{ error() }}</p>
-        <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Try again</button></div>
+        <div class="audit-state">
+          <p class="adm-callout adm-callout--info" role="status">{{ 'governance.audit.loading' | transloco }}</p>
+        </div>
+      } @else if (errorKey()) {
+        <div class="audit-state">
+          <p class="ib-error-banner" role="alert">{{ errorKey() | transloco }}</p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" size="sm" type="button" (click)="retry()">
+              {{ 'governance.common.tryAgain' | transloco }}
+            </button>
+          </div>
+        </div>
       } @else if (page(); as history) {
         @if (history.items.length) {
-          <ul class="audit-events" aria-label="Audit events">
-            @for (row of history.items; track row.id) {
-              <li class="audit-row">
-                <div class="event-summary">
-                  <strong class="event-title">{{ actionTitles[row.action] }}</strong>
-                  <span
-                    class="adm-pill"
-                    [class.adm-pill--success]="row.outcome === 'succeeded'"
-                    [class.adm-pill--danger]="row.outcome === 'denied' || row.outcome === 'failed'"
-                  >{{ row.outcome | titlecase }}</span>
-                  <time class="event-time" [attr.datetime]="row.occurredAt">{{ utcTime(row.occurredAt) }}</time>
-                </div>
-                <details>
-                  <summary>Event details</summary>
-                  <dl>
-                    <dt>Event ID</dt><dd><code>{{ row.id }}</code></dd>
-                    <dt>Scope</dt><dd>Provider identity</dd>
-                    <dt>Actor</dt><dd>{{ row.actorKind ? (row.actorKind | titlecase) : 'Unavailable' }} @if (row.actorId) { {{ row.actorId }} }</dd>
-                    <dt>Reason code</dt><dd>{{ row.reasonCode ?? 'Unavailable' }}</dd>
-                    <dt>Correlation ID</dt><dd>{{ row.correlationId ?? 'Unavailable' }}</dd>
-                    <dt>Before</dt><dd><ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: row.before }" /></dd>
-                    <dt>After</dt><dd><ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: row.after }" /></dd>
-                  </dl>
-                </details>
-              </li>
-            }
-          </ul>
+          <div class="adm-table-viewport">
+            <table class="adm-table" [attr.aria-label]="'governance.audit.eventsAria' | transloco">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'governance.audit.columns.timestamp' | transloco }}</th>
+                  <th scope="col">{{ 'governance.audit.columns.action' | transloco }}</th>
+                  <th scope="col">{{ 'governance.audit.columns.outcome' | transloco }}</th>
+                  <th scope="col">{{ 'governance.audit.columns.actor' | transloco }}</th>
+                  <th scope="col">{{ 'governance.audit.columns.details' | transloco }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of history.items; track row.id) {
+                  <tr>
+                    <td>
+                      <time class="event-time" [attr.datetime]="row.occurredAt">{{ utcTime(row.occurredAt) }}</time>
+                    </td>
+                    <td>
+                      <span class="adm-cell-primary">{{ 'governance.audit.actions.' + row.action | transloco }}</span>
+                      @if (row.reasonCode) {
+                        <span class="adm-cell-sub adm-mono">{{ row.reasonCode }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span
+                        class="adm-pill"
+                        [class.adm-pill--success]="row.outcome === 'succeeded'"
+                        [class.adm-pill--danger]="row.outcome === 'denied' || row.outcome === 'failed'"
+                      >
+                        {{ 'governance.audit.outcomes.' + row.outcome | transloco }}
+                      </span>
+                    </td>
+                    <td>
+                      <span class="adm-cell-primary">
+                        {{ row.actorKind ? (row.actorKind | titlecase) : ('governance.audit.fields.unavailable' | transloco) }}
+                      </span>
+                      @if (row.actorId) {
+                        <span class="adm-cell-sub adm-mono">{{ row.actorId }}</span>
+                      }
+                    </td>
+                    <td class="audit-details-cell">
+                      <details class="audit-details">
+                        <summary>{{ 'governance.audit.eventDetails' | transloco }}</summary>
+                        <dl class="audit-meta-dl">
+                          <dt>{{ 'governance.audit.fields.eventId' | transloco }}</dt>
+                          <dd><code>{{ row.id }}</code></dd>
+                          <dt>{{ 'governance.audit.fields.scope' | transloco }}</dt>
+                          <dd>{{ 'governance.audit.fields.scopeIdentity' | transloco }}</dd>
+                          <dt>{{ 'governance.audit.fields.actor' | transloco }}</dt>
+                          <dd>
+                            {{ row.actorKind ? (row.actorKind | titlecase) : ('governance.audit.fields.unavailable' | transloco) }}
+                            @if (row.actorId) { {{ row.actorId }} }
+                          </dd>
+                          <dt>{{ 'governance.audit.fields.reasonCode' | transloco }}</dt>
+                          <dd>{{ row.reasonCode ?? ('governance.audit.fields.unavailable' | transloco) }}</dd>
+                          <dt>{{ 'governance.audit.fields.correlationId' | transloco }}</dt>
+                          <dd>{{ row.correlationId ?? ('governance.audit.fields.unavailable' | transloco) }}</dd>
+                          <dt>{{ 'governance.audit.fields.before' | transloco }}</dt>
+                          <dd>
+                            <ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: row.before }" />
+                          </dd>
+                          <dt>{{ 'governance.audit.fields.after' | transloco }}</dt>
+                          <dd>
+                            <ng-container [ngTemplateOutlet]="reference" [ngTemplateOutletContext]="{ $implicit: row.after }" />
+                          </dd>
+                        </dl>
+                      </details>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         } @else {
-          <p class="adm-callout" role="status">No audit events match these filters.</p>
+          <div class="audit-state">
+            <p class="adm-callout" role="status">{{ 'governance.audit.empty' | transloco }}</p>
+          </div>
         }
-        <nav class="audit-paging" aria-label="Audit pages">
-          <button ibButton variant="secondary" type="button" (click)="previous()" [disabled]="pageIndex() === 0">Previous page</button>
-          <span class="audit-page-label ib-num" aria-live="polite">Page {{ pageIndex() + 1 }}</span>
-          <button ibButton variant="secondary" type="button" (click)="next()" [disabled]="!history.nextCursor">Next page</button>
+        <nav class="adm-table-footer" [attr.aria-label]="'governance.audit.pagingAria' | transloco">
+          <button ibButton variant="secondary" size="sm" type="button" (click)="previous()" [disabled]="pageIndex() === 0">
+            {{ 'governance.common.previousPage' | transloco }}
+          </button>
+          <span class="audit-page-label adm-tabular" aria-live="polite">
+            {{ 'governance.audit.pageLabel' | transloco: { page: pageIndex() + 1 } }}
+          </span>
+          <button ibButton variant="secondary" size="sm" type="button" (click)="next()" [disabled]="!history.nextCursor">
+            {{ 'governance.common.nextPage' | transloco }}
+          </button>
         </nav>
       }
     </section>
   } @else {
-    <section class="ib-panel" aria-label="Audit access">
+    <section class="ib-panel" [attr.aria-label]="'governance.audit.accessAria' | transloco">
       @switch (notice()) {
         @case ('expired') {
-          <p class="adm-callout adm-callout--warn" role="alert">Your provider access paused.</p>
-          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Continue session</button></div>
+          <p class="adm-callout adm-callout--warn" role="alert">
+            {{ 'governance.common.sessionPaused' | transloco }}
+          </p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" type="button" (click)="retry()">
+              {{ 'governance.common.continueSession' | transloco }}
+            </button>
+          </div>
         }
         @case ('uncertain') {
-          <p class="ib-error-banner" role="alert">We could not confirm your provider session.</p>
-          <div class="adm-actions"><button ibButton variant="primary" type="button" (click)="retry()">Try again</button></div>
+          <p class="ib-error-banner" role="alert">{{ 'governance.common.sessionUncertain' | transloco }}</p>
+          <div class="adm-actions">
+            <button ibButton variant="primary" type="button" (click)="retry()">
+              {{ 'governance.common.tryAgain' | transloco }}
+            </button>
+          </div>
         }
         @case ('ended') {
-          <p class="ib-error-banner" role="alert">Your provider session ended.</p>
-          <div class="adm-actions"><a routerLink="/auth/sign-in">Sign in again</a></div>
+          <p class="ib-error-banner" role="alert">{{ 'governance.common.sessionEnded' | transloco }}</p>
+          <div class="adm-actions">
+            <a routerLink="/auth/sign-in">{{ 'governance.common.signInAgain' | transloco }}</a>
+          </div>
         }
         @default {
-          <p class="ib-error-banner" role="alert">You cannot inspect provider audit history.</p>
+          <p class="ib-error-banner" role="alert">{{ 'governance.audit.denied' | transloco }}</p>
         }
       }
     </section>
@@ -114,13 +214,23 @@
 
 <ng-template #reference let-entry>
   @if (entry) {
-    <span>{{ entry.targetKind }} · {{ entry.state }}@if (entry.version !== null) { · version {{ entry.version }} }</span>
+    <span>
+      {{ entry.targetKind }} · {{ entry.state }}@if (entry.version !== null) {
+        · {{ 'governance.audit.fields.version' | transloco: { version: entry.version } }}
+      }
+    </span>
     @if (entry.capabilities) {
-      <span class="reference-value">{{ entry.capabilities.length ? entry.capabilities.join(', ') : 'No capability grants' }}</span>
+      <span class="reference-value">
+        {{ entry.capabilities.length ? entry.capabilities.join(', ') : ('governance.audit.fields.noGrants' | transloco) }}
+      </span>
     }
-    @if (entry.targetId) { <span class="reference-value">{{ entry.targetId }}</span> }
-    @if (entry.milestoneAt) { <time class="reference-value" [attr.datetime]="entry.milestoneAt">{{ utcTime(entry.milestoneAt) }}</time> }
+    @if (entry.targetId) {
+      <span class="reference-value adm-mono">{{ entry.targetId }}</span>
+    }
+    @if (entry.milestoneAt) {
+      <time class="reference-value adm-mono" [attr.datetime]="entry.milestoneAt">{{ utcTime(entry.milestoneAt) }}</time>
+    }
   } @else {
-    Unavailable
+    {{ 'governance.audit.fields.unavailable' | transloco }}
   }
 </ng-template>

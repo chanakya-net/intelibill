@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { LucideRefreshCw } from '@lucide/angular';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
+import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent } from '../../core/ui/workspace-tabs.component';
 import { formatIstExact } from '../accounts/account-status-api.service';
 import { AdminSessionService } from '../auth/admin-session.service';
 import {
@@ -14,13 +16,14 @@ import {
   providerOutcomeLabel, refundOutcomeMeta, RefundIntakeApi, type RefundIntakeItem,
 } from '../payments/refunds/refund-intake-api.service';
 import {
-  RefundApprovalApi, type ApproveRefundCommand, type RefundApprovalPreview, type RefundApprovalReceipt,
-  type RefundPreviewInput, type RefundTreatment,
+  RefundApprovalApi, type ApproveRefundCommand, type RefundApprovalPreview,
+  type RefundApprovalReceipt, type RefundPreviewInput, type RefundTreatment,
 } from './refund-approval-api.service';
 import { RefundApprovalDrafts } from './refund-approval-drafts';
 import {
-  assertMatchingRefundPreview, assertMatchingRefundReceipt, effectiveInstant, parseRupees, refusalDescriptor,
-  refundApprovedAmountKey, refundOutcomeKey, RELEASING_REFUSALS, TREATMENT_CHOICES, type RefundRefusalKey,
+  applyApprovalResult, assertMatchingRefundPreview, assertMatchingRefundReceipt, buildApproveRefundCommand,
+  buildRefundBillingTabs, effectiveInstant, parseRupees, refusalDescriptor, refundApprovedAmountKey,
+  refundBillingTarget, refundOutcomeKey, RELEASING_REFUSALS, TREATMENT_CHOICES, type RefundRefusalKey,
 } from './refund-approval-form';
 
 interface Invocation {
@@ -31,14 +34,9 @@ interface Invocation {
   readonly current: () => boolean;
 }
 
-/**
- * Billing approval of one refund request: a reviewed preview of the amount and the named access effect, then one
- * frozen command that is made durable before it is sent. An unknown outcome is only ever checked or retried under
- * its original key; an answer that arrives after the admin, session, account or request changed is ignored.
- */
 @Component({
   selector: 'adm-refund-approval-page',
-  imports: [IbButtonDirective, LucideArrowLeft, LucideRefreshCw, RouterLink, TranslocoPipe],
+  imports: [IbButtonDirective, LucideRefreshCw, RouterLink, TranslocoPipe, WorkspaceHeaderComponent, WorkspaceTabsComponent],
   templateUrl: './refund-approval-page.component.html',
   styleUrls: ['../form-page.css', './refund-approval-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,11 +47,18 @@ export class RefundApprovalPageComponent {
   private readonly drafts = inject(RefundApprovalDrafts);
   private readonly session = inject(AdminSessionService);
   private readonly transloco = inject(TranslocoService);
+  private readonly router = inject(Router);
   private readonly params = toSignal(inject(ActivatedRoute).paramMap);
 
   protected readonly account = computed(() => canonicalAccountId(this.params()?.get('account') ?? '') ?? '');
   protected readonly request = computed(() => canonicalAccountId(this.params()?.get('request') ?? '') ?? '');
   protected readonly allowed = computed(() => this.session.capabilities().includes('billing'));
+  protected readonly language = injectAdminLanguage();
+  private readonly tabTranslations = injectAdminTranslations();
+  protected readonly billingTabs = computed(() => {
+    this.tabTranslations();
+    return buildRefundBillingTabs((key) => this.transloco.translate(key));
+  });
   protected readonly item = signal<RefundIntakeItem | null>(null);
   protected readonly loaded = signal(false);
   protected readonly pending = signal<ApproveRefundCommand | null>(null);
@@ -77,13 +82,11 @@ export class RefundApprovalPageComponent {
   protected readonly treatment = signal<RefundTreatment | ''>('');
   protected readonly effective = signal('');
   protected readonly confirmed = signal(false);
-  protected readonly language = injectAdminLanguage();
   protected readonly choices = TREATMENT_CHOICES;
   protected readonly instant = (value: string | null) => formatIstExact(value, this.language());
   protected readonly money = (paise: number) =>
     new Intl.NumberFormat(this.language(), { style: 'currency', currency: 'INR' }).format(paise / 100);
   protected readonly outcomeLabel = (item: RefundIntakeItem) => this.translateOr(refundOutcomeKey(item), refundOutcomeMeta(item).label);
-  protected readonly outcomeDetail = (item: RefundIntakeItem) => refundOutcomeMeta(item).detail;
   protected readonly approvedLabel = (item: RefundIntakeItem) =>
     this.translateOr(refundApprovedAmountKey(item), approvedAmountLabel(item));
   protected readonly providerLabel = (item: RefundIntakeItem) => {
@@ -93,9 +96,7 @@ export class RefundApprovalPageComponent {
   protected readonly accessLabel = (disposition: RefundIntakeItem['accessDisposition']) =>
     this.translateOr(`resolution.refunds.accessDispositions.${disposition ?? 'Applied'}`, accessDispositionLabel(disposition));
   protected readonly treatmentLabel = (treatment: RefundTreatment) =>
-    TREATMENT_CHOICES.find(choice => choice.value === treatment)!.label;
-
-  /** The complete, valid form input, or null while anything is missing. */
+    TREATMENT_CHOICES.find((choice) => choice.value === treatment)?.label ?? treatment;
   protected readonly input = computed<RefundPreviewInput | null>(() => {
     const amountPaise = parseRupees(this.amount());
     const treatment = this.treatment();
@@ -103,8 +104,7 @@ export class RefundApprovalPageComponent {
     if (!amountPaise || !treatment || !normalizeRefundIntakeReason(this.reason())) return null;
     return treatment !== 'Preserve' && !effectiveAt ? null : { amountPaise, treatment, effectiveAt };
   });
-  protected readonly decidable = computed(() =>
-    this.item()?.status === 'Requested' && !this.pending() && !this.receipt());
+  protected readonly decidable = computed(() => this.item()?.status === 'Requested' && !this.pending() && !this.receipt());
   private generation = 0;
   private revision = 0;
 
@@ -120,7 +120,11 @@ export class RefundApprovalPageComponent {
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
 
-  /** Any edit invalidates the reviewed preview: only an exactly matching preview can be approved. */
+  protected openBillingTab(tabId: string): void {
+    const { route, queryParams } = refundBillingTarget(tabId, this.account(), this.item()?.orderId ?? '');
+    void this.router.navigate([route], { queryParams });
+  }
+
   protected edit(field: 'amount' | 'reason' | 'effective', event: Event) {
     this[field].set((event.target as HTMLInputElement | HTMLTextAreaElement).value);
     this.unreview();
@@ -138,7 +142,7 @@ export class RefundApprovalPageComponent {
   protected review() {
     const input = this.input();
     if (!input || !this.decidable()) return;
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       const preview = await this.api.preview(invocation, input);
       if (!invocation.current() || this.input() !== input) return;
       assertMatchingRefundPreview(preview, this.item());
@@ -151,15 +155,8 @@ export class RefundApprovalPageComponent {
     const input = this.input();
     const reason = normalizeRefundIntakeReason(this.reason());
     if (!preview || !input || !reason || !this.confirmed() || !this.decidable()) return;
-    const command: ApproveRefundCommand = {
-      operationKey: crypto.randomUUID(), ...input, reason, expectedVersion: preview.receiptVersion,
-      impactDigest: preview.impactDigest, confirmed: true, reviewedAccess: preview.access,
-      reviewedPayment: { orderId: preview.orderId, confirmationId: preview.confirmationId,
-        verifiedAmountPaise: preview.verifiedAmountPaise, requestedAmountPaise: preview.requestedAmountPaise,
-        remainingAmountPaise: preview.remainingAmountPaise },
-    };
-    void this.run(async invocation => {
-      // Durable before it is sent: a reload or another tab sees this exact command, never a new key.
+    const command = buildApproveRefundCommand(preview, input, reason);
+    void this.run(async (invocation) => {
       const draft = await this.drafts.claim(this.scope(invocation), this.revision, command);
       if (!invocation.current()) return;
       this.revision = draft.revision;
@@ -169,19 +166,19 @@ export class RefundApprovalPageComponent {
   }
 
   protected checkProvider() {
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       await this.api.recheck(invocation);
       if (invocation.current()) await this.load(invocation);
     });
   }
 
   protected refreshOutcome() {
-    void this.run(invocation => this.load(invocation));
+    void this.run((invocation) => this.load(invocation));
   }
 
   protected resolve(lookup: boolean) {
     const command = this.pending();
-    if (command) void this.run(invocation => this.send(invocation, command, lookup));
+    if (command) void this.run((invocation) => this.send(invocation, command, lookup));
   }
 
   private unreview() {
@@ -195,7 +192,7 @@ export class RefundApprovalPageComponent {
     for (const text of [this.amount, this.reason, this.effective]) text.set('');
     this.treatment.set('');
     for (const flag of [this.loaded, this.busy, this.confirmed, this.reauthenticate]) flag.set(false);
-    if (this.account() && this.request()) void this.run(invocation => this.load(invocation));
+    if (this.account() && this.request()) void this.run((invocation) => this.load(invocation));
   }
 
   private async load(invocation: Invocation) {
@@ -205,15 +202,14 @@ export class RefundApprovalPageComponent {
     this.pending.set(draft.pending ?? null);
     const listed = await this.intake.list(invocation.account, invocation.session, undefined, invocation.request);
     if (!invocation.current()) return;
-    this.item.set(listed.items.find(item => item.refundRequestId === invocation.request) ?? null);
+    this.item.set(listed.items.find((entry) => entry.refundRequestId === invocation.request) ?? null);
     this.loaded.set(true);
   }
 
   private async send(invocation: Invocation, command: ApproveRefundCommand, lookup: boolean) {
     let result: RefundApprovalReceipt;
     try {
-      result = lookup ? await this.api.recover(invocation, command.operationKey)
-        : await this.api.approve(invocation, command);
+      result = lookup ? await this.api.recover(invocation, command.operationKey) : await this.api.approve(invocation, command);
     } catch (error) {
       if (invocation.current()) await this.refuse(invocation, error, !lookup);
       return;
@@ -226,11 +222,7 @@ export class RefundApprovalPageComponent {
     this.revision++;
     this.pending.set(null);
     this.receipt.set(result);
-    this.item.update(item => item?.status === 'Requested' ? {
-      ...item, status: result.status, approvedAmountPaise: result.approvedAmountPaise,
-      providerState: item.paymentSource === 'Online' ? 'Reserved' : 'Manual',
-      accessDisposition: item.paymentSource === 'Online' ? 'AwaitingConfirmation' : 'Applied',
-    } : item);
+    this.item.update((current) => applyApprovalResult(current, result));
   }
 
   private scope(invocation: Invocation) {
@@ -244,16 +236,16 @@ export class RefundApprovalPageComponent {
     const request = this.request();
     if (!admin || !session || !this.allowed() || this.busy()) return;
     const generation = this.generation;
-    const current = () => generation === this.generation && this.allowed() && this.account() === account
+    const current = () =>
+      generation === this.generation && this.allowed() && this.account() === account
       && this.request() === request && this.session.adminId() === admin && this.session.sessionId() === session;
-    const invocation = { admin, session, account, request, current };
     this.busy.set(true);
     this.error.set(null);
     this.reauthenticate.set(false);
     try {
-      await work(invocation);
+      await work({ admin, session, account, request, current });
     } catch (error) {
-      if (current()) await this.refuse(invocation, error);
+      if (current()) await this.refuse({ admin, session, account, request, current }, error);
     } finally {
       if (current()) this.busy.set(false);
     }
@@ -262,7 +254,6 @@ export class RefundApprovalPageComponent {
   private async refuse(invocation: Invocation, error: unknown, approvalResponse = false) {
     const code = error instanceof HttpErrorResponse ? problemCode(error.error) : null;
     const pending = this.pending();
-    // A typed refusal under the frozen key proves nothing was recorded: release it and require a new preview.
     if (approvalResponse && pending && code && RELEASING_REFUSALS.has(code)) {
       try {
         await this.drafts.settle(this.scope(invocation), pending.operationKey);
@@ -278,11 +269,10 @@ export class RefundApprovalPageComponent {
     this.unreview();
     this.reauthenticate.set(code === 'ManualPayment.RecentMfaRequired');
     const remaining = error instanceof HttpErrorResponse ? error.error?.remainingAmountPaise : null;
-    const remainingPaise = code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0
-      ? remaining : null;
+    const remainingPaise = code === 'Refund.AmountExceedsRemaining' && Number.isSafeInteger(remaining) && remaining >= 0 ? remaining : null;
     this.error.set({ ...refusalDescriptor(code, !!this.pending(), !!pending), remainingPaise });
-    if (code === 'Refund.AlreadyDecided' && this.item()?.status === 'Requested')
-      this.item.set({ ...this.item()!, status: 'Pending' });
+    const currentItem = this.item();
+    if (code === 'Refund.AlreadyDecided' && currentItem?.status === 'Requested') this.item.set({ ...currentItem, status: 'Pending' });
   }
 
   private translateOr(key: string, fallback: string): string {

@@ -1,96 +1,123 @@
-<main class="attention-page" *transloco="let t; read: 'accessAttention'">
-  <header class="adm-page-head">
-    <h1 class="ib-page-title">{{ t('title') }}</h1>
-    <p class="ib-subtitle">{{ t('subtitle') }}</p>
-  </header>
+<main class="adm-table-page attention-page" *transloco="let t; read: 'accessAttention'">
+  <adm-workspace-header [title]="t('title')" [description]="t('subtitle')">
+    @if (response(); as page) {
+      <ib-tag admHeaderBadges tone="primary">
+        {{ 'attentionHub.openCount' | transloco: { count: page.counts.total } }}
+      </ib-tag>
+    }
+    <button
+      admHeaderActions
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="access-attention-refresh"
+      (click)="refresh()"
+    >
+      <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+      <span>{{ t('refresh') }}</span>
+      <ib-kbd [keys]="['R']" />
+    </button>
+  </adm-workspace-header>
 
-  <form class="ib-panel attention-filters" data-testid="access-attention-filters" (submit)="apply($event)">
-    <div class="access-window-grid">
-      <div class="adm-field">
-        <label class="attention-label-row" for="access-attention-account">
-          <span>{{ t('account') }}</span>
-          <ib-kbd [keys]="['/']" />
-        </label>
-        <adm-record-picker #accountField controlId="access-attention-account" purpose="access-attention" [clearable]="true"
-            [value]="accountInput()" (picked)="accountInput.set($event?.id ?? '')" />
+  @if (attentionTabs().length > 0) {
+    <adm-workspace-tabs
+      [tabs]="attentionTabs()"
+      activeId="access"
+      [ariaLabel]="'attentionHub.tabsLabel' | transloco"
+      (tabSelected)="openAttentionTab($event)"
+    />
+  }
+
+  <form class="adm-table-card" data-testid="access-attention-filters" (submit)="apply($event)">
+    <div class="adm-filter-bar access-filter-bar">
+      <div class="access-window-grid">
+        <div class="adm-field">
+          <label class="attention-label-row" for="access-attention-account">
+            <span>{{ t('account') }}</span>
+            <ib-kbd [keys]="['/']" />
+          </label>
+          <adm-record-picker
+            #accountField
+            controlId="access-attention-account"
+            purpose="access-attention"
+            [clearable]="true"
+            [value]="accountInput()"
+            (picked)="accountInput.set($event?.id ?? '')"
+          />
+        </div>
+
+        @if (showEndingWindow()) {
+          <div class="adm-field">
+            <label for="access-ending-window">{{ t('endingWindowLabel') }}</label>
+            <select
+              id="access-ending-window"
+              data-testid="access-ending-window"
+              [value]="endingWindowInput()"
+              (change)="onEndingWindowChange($event)"
+            >
+              <option value="">{{ t('windowAll') }}</option>
+              <option value="1440">{{ t('window1Day') }}</option>
+              <option value="10080">{{ t('window7Days') }}</option>
+              <option value="43200">{{ t('window30Days') }}</option>
+            </select>
+          </div>
+        }
+
+        @if (showAckWindow()) {
+          <div class="adm-field">
+            <label for="access-ack-window">{{ t('ackWindowLabel') }}</label>
+            <select
+              id="access-ack-window"
+              data-testid="access-ack-window"
+              [value]="ackAgeInput()"
+              (change)="onAckAgeChange($event)"
+            >
+              <option value="">{{ t('windowAllPending') }}</option>
+              <option value="15">{{ t('window15Min') }}</option>
+              <option value="60">{{ t('window1Hour') }}</option>
+              <option value="1440">{{ t('window24Hours') }}</option>
+            </select>
+          </div>
+        }
       </div>
 
-      @if (showEndingWindow()) {
-        <div class="adm-field">
-          <label for="access-ending-window">{{ t('endingWindowLabel') }}</label>
-          <select
-            id="access-ending-window"
-            data-testid="access-ending-window"
-            [value]="endingWindowInput()"
-            (change)="onEndingWindowChange($event)"
-          >
-            <option value="">{{ t('windowAll') }}</option>
-            <option value="1440">{{ t('window1Day') }}</option>
-            <option value="10080">{{ t('window7Days') }}</option>
-            <option value="43200">{{ t('window30Days') }}</option>
-          </select>
+      <p class="adm-field__hint access-window-note" data-testid="access-window-note">{{ t('windowNote') }}</p>
+
+      <div class="access-filter-controls">
+        <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
+          @for (option of kindOptions(); track option) {
+            <button
+              ibButton
+              type="button"
+              size="sm"
+              [variant]="selectedKind() === option ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="selectedKind() === option"
+              [attr.data-testid]="'access-kind-' + option"
+              (click)="selectKind(option)"
+            >
+              {{ t('kind.' + option) }}
+            </button>
+          }
         </div>
-      }
 
-      @if (showAckWindow()) {
-        <div class="adm-field">
-          <label for="access-ack-window">{{ t('ackWindowLabel') }}</label>
-          <select
-            id="access-ack-window"
-            data-testid="access-ack-window"
-            [value]="ackAgeInput()"
-            (change)="onAckAgeChange($event)"
+        <div class="attention-filter-actions">
+          <button ibButton variant="primary" size="sm" type="submit" data-testid="access-attention-apply">
+            {{ t('apply') }}
+          </button>
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            data-testid="access-attention-reset"
+            (click)="resetFilters()"
           >
-            <option value="">{{ t('windowAllPending') }}</option>
-            <option value="15">{{ t('window15Min') }}</option>
-            <option value="60">{{ t('window1Hour') }}</option>
-            <option value="1440">{{ t('window24Hours') }}</option>
-          </select>
+            <svg lucideRotateCcw [size]="15" aria-hidden="true" />
+            <span>{{ t('reset') }}</span>
+          </button>
         </div>
-      }
-    </div>
-
-    <p class="adm-field__hint" data-testid="access-window-note">{{ t('windowNote') }}</p>
-
-    <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
-      @for (option of kindOptions(); track option) {
-        <button
-          ibButton
-          type="button"
-          size="sm"
-          [variant]="selectedKind() === option ? 'primary' : 'secondary'"
-          [attr.aria-pressed]="selectedKind() === option"
-          [attr.data-testid]="'access-kind-' + option"
-          (click)="selectKind(option)"
-        >
-          {{ t('kind.' + option) }}
-        </button>
-      }
-    </div>
-
-    <div class="attention-filter-actions">
-      <button ibButton variant="primary" type="submit" data-testid="access-attention-apply">{{ t('apply') }}</button>
-      <button
-        ibButton
-        variant="secondary"
-        type="button"
-        data-testid="access-attention-reset"
-        (click)="resetFilters()"
-      >
-        <svg lucideRotateCcw [size]="15" aria-hidden="true" />
-        <span>{{ t('reset') }}</span>
-      </button>
-      <button
-        ibButton
-        variant="secondary"
-        type="button"
-        data-testid="access-attention-refresh"
-        (click)="refresh()"
-      >
-        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
-        <span>{{ t('refresh') }}</span>
-        <ib-kbd [keys]="['R']" />
-      </button>
+      </div>
     </div>
   </form>
 
@@ -142,39 +169,29 @@
   }
 
   @if (response(); as page) {
-    <section class="ib-panel" aria-labelledby="access-summary-heading" data-testid="access-attention-summary">
-      <div class="adm-panel-head">
-        <div class="adm-panel-head__copy">
-          <h2 id="access-summary-heading" class="ib-panel__title">{{ t('summaryHeading') }}</h2>
-          <p class="adm-panel-sub" data-testid="access-evaluated-at">
-            {{ t('evaluatedAt') }}:
-            <time [attr.datetime]="page.evaluatedAt">{{ ist(page.evaluatedAt) }} · {{ utc(page.evaluatedAt) }}</time> ·
-            {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
-          </p>
-        </div>
-      </div>
-
-      <dl class="attention-counts">
-        <div class="attention-count-card" data-testid="access-count-total">
-          <dt>{{ t('countTotal') }}</dt>
-          <dd class="ib-num">{{ page.counts.total }}</dd>
+    <section class="attention-summary-block" aria-labelledby="access-summary-heading" data-testid="access-attention-summary">
+      <h2 id="access-summary-heading" class="adm-sr-only">{{ t('summaryHeading') }}</h2>
+      <dl class="adm-kpi-ticker attention-counts">
+        <div class="adm-kpi-cell adm-kpi-cell--primary attention-count-card" data-testid="access-count-total">
+          <dt class="adm-kpi-cell__label">{{ t('countTotal') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.total }}</dd>
         </div>
         @for (kind of page.allowedKinds; track kind) {
-          <div class="attention-count-card" [attr.data-testid]="'access-count-' + kind">
-            <dt>{{ t('kind.' + kind) }}</dt>
-            <dd class="ib-num">{{ countFor(kind, page) }}</dd>
+          <div class="adm-kpi-cell attention-count-card" [attr.data-testid]="'access-count-' + kind">
+            <dt class="adm-kpi-cell__label">{{ t('kind.' + kind) }}</dt>
+            <dd class="adm-kpi-cell__value ib-num">{{ countFor(kind, page) }}</dd>
           </div>
         }
       </dl>
     </section>
 
-    <section class="ib-panel" aria-labelledby="access-queue-heading" data-testid="access-attention-queue">
-      <div class="adm-panel-head">
+    <section class="adm-table-card" aria-labelledby="access-queue-heading" data-testid="access-attention-queue">
+      <div class="adm-section-card__head">
         <div class="adm-panel-head__copy">
-          <h2 id="access-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
-          <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+          <h2 id="access-queue-heading">{{ t('queueHeading') }}</h2>
+          <p class="adm-cmd-strip__meta">{{ t('queueNote') }}</p>
         </div>
-        <p class="adm-panel-sub ib-num" role="status" tabindex="-1" data-testid="access-attention-result-count">
+        <p class="adm-cmd-strip__meta ib-num" role="status" tabindex="-1" data-testid="access-attention-result-count">
           {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
         </p>
       </div>
@@ -300,29 +317,28 @@
             }
 
             <div class="attention-row__ids" [id]="'access-row-ids-' + index">
-
               @if (descriptor(item); as current) {
-                <span>{{ current.accountName }} · {{ current.accountReference }}</span>
+                <span class="adm-cell-primary">{{ current.accountName }} · {{ current.accountReference }}</span>
               }
-              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
-              @if (item.accountId) {
-                <span>{{ t('accountLabel') }} <code data-testid="access-row-account">{{ item.accountId }}</code></span>
-              }
-              @if (item.shopId) {
-                <span>{{ t('shopLabel') }} <code data-testid="access-row-shop">{{ item.shopId }}</code></span>
-              }
-              @if (item.termId) {
-                <span>{{ t('termLabel') }} <code data-testid="access-row-term">{{ item.termId }}</code></span>
-              }
-              @if (item.affectedShopCount > 1) {
-                <span data-testid="access-row-shop-count">
-                  {{ t('affectedShops', { count: item.affectedShopCount }) }}
-                </span>
-              }
-              @if (item.itemKind === 'ReviewedRecovery') {
-                <span>{{ t('recoveryIdLabel') }} <code data-testid="access-row-recovery-id">{{ item.itemId }}</code></span>
-              }
-
+              <details>
+                <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                @if (item.accountId) {
+                  <span>{{ t('accountLabel') }} <code data-testid="access-row-account">{{ item.accountId }}</code></span>
+                }
+                @if (item.shopId) {
+                  <span>{{ t('shopLabel') }} <code data-testid="access-row-shop">{{ item.shopId }}</code></span>
+                }
+                @if (item.termId) {
+                  <span>{{ t('termLabel') }} <code data-testid="access-row-term">{{ item.termId }}</code></span>
+                }
+                @if (item.affectedShopCount > 1) {
+                  <span data-testid="access-row-shop-count">
+                    {{ t('affectedShops', { count: item.affectedShopCount }) }}
+                  </span>
+                }
+                @if (item.itemKind === 'ReviewedRecovery') {
+                  <span>{{ t('recoveryIdLabel') }} <code data-testid="access-row-recovery-id">{{ item.itemId }}</code></span>
+                }
               </details>
             </div>
           </li>
@@ -331,11 +347,17 @@
         }
       </ul>
 
-      @if (page.nextCursor) {
-        <div class="adm-actions">
+      <div class="adm-table-footer">
+        <span data-testid="access-evaluated-at">
+          {{ t('evaluatedAt') }}:
+          <time [attr.datetime]="page.evaluatedAt">{{ ist(page.evaluatedAt) }} · {{ utc(page.evaluatedAt) }}</time> ·
+          {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
+        </span>
+        @if (page.nextCursor) {
           <button
             ibButton
             variant="secondary"
+            size="sm"
             type="button"
             data-testid="access-attention-more"
             [disabled]="loadingMore()"
@@ -344,8 +366,8 @@
           >
             {{ loadingMore() ? t('loadingMore') : t('more') }}
           </button>
-        </div>
-      }
+        }
+      </div>
     </section>
   }
 </main>

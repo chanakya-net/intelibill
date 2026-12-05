@@ -13,52 +13,52 @@
 </ng-template>
 @if (showConsoleShell()) {
   <div class="adm-shell">
-    <ng-template #sidebarNavContent>
-      <nav class="adm-sidebar__nav" [attr.aria-label]="'console.shell.sections' | transloco">
-        @for (group of navGroups(); track group.headingKey) {
-          <div class="adm-nav-group" role="group" [attr.aria-labelledby]="'adm-nav-' + group.id">
-            <span class="adm-nav-group__label" [id]="'adm-nav-' + group.id">{{ group.headingKey | transloco }}</span>
-            @for (item of group.items; track item.route) {
-              <a
-                class="adm-nav-link"
-                [routerLink]="item.route"
-                routerLinkActive="is-active"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="{ exact: !!item.exact }"
-                (click)="onNavigate()"
-              >
-                <svg [lucideIcon]="item.icon" [size]="17" class="adm-nav-link__icon" />
-                <span class="adm-nav-link__label">{{ item.labelKey | transloco }}</span>
-                @if (item.shortcut?.length) {
-                  <ib-kbd [keys]="item.shortcut!" class="adm-nav-link__kbd" />
-                }
-              </a>
-            }
-          </div>
-        }
-      </nav>
-
-      <div class="adm-sidebar__appearance">
-        <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'segmented' }" />
-      </div>
-
-      <div class="adm-sidebar__footer">
-        <span class="adm-session-dot" aria-hidden="true"></span>
-        <span>{{ 'console.shell.sessionActive' | transloco }} · {{ grantSummaryKey() | transloco: { count: grantCount() } }}</span>
-      </div>
-    </ng-template>
-
     @if (!narrow()) {
-      <aside class="adm-sidebar adm-sidebar--desktop" [attr.aria-label]="'console.shell.sidebar' | transloco">
+      <aside
+        class="adm-sidebar adm-sidebar--desktop"
+        [class.is-collapsed]="sidebarCollapsed()"
+        [attr.aria-label]="'console.shell.sidebar' | transloco"
+      >
         <div class="adm-brand">
-          <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="34" height="34" />
-          <div class="adm-brand__text">
-            <span class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
-            <span class="adm-brand__name">InteliBill</span>
-          </div>
+          <a class="adm-brand__home" routerLink="/" [attr.aria-label]="'console.nav.overview' | transloco">
+            <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
+            @if (!sidebarCollapsed()) {
+              <div class="adm-brand__text">
+                <span class="adm-brand__name">InteliBill</span>
+                <span class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
+              </div>
+            }
+          </a>
+          <button
+            type="button"
+            class="ib-btn ib-btn--ghost ib-btn--icon adm-collapse-btn"
+            data-testid="sidebar-collapse-toggle"
+            [attr.aria-label]="
+              (sidebarCollapsed() ? 'console.shell.expandSidebar' : 'console.shell.collapseSidebar') | transloco
+            "
+            [attr.aria-expanded]="!sidebarCollapsed()"
+            (click)="toggleSidebarCollapsed()"
+          >
+            @if (sidebarCollapsed()) {
+              <svg lucidePanelLeftOpen [size]="17" aria-hidden="true" />
+            } @else {
+              <svg lucidePanelLeftClose [size]="17" aria-hidden="true" />
+            }
+          </button>
         </div>
 
-        <ng-container [ngTemplateOutlet]="sidebarNavContent" />
+        <adm-workspace-navigation [workspaces]="workspaces()" [url]="currentUrl()" [collapsed]="sidebarCollapsed()"
+          (expandRail)="toggleSidebarCollapsed()" />
+
+        <adm-sidebar-profile-popover
+          [collapsed]="sidebarCollapsed()"
+          [grantCount]="grantCount()"
+          [grantSummaryKey]="grantSummaryKey()"
+          [currentLanguage]="language()"
+          (languageSelected)="selectLanguage($event)"
+          (openSessions)="openSessions()"
+          (signOut)="session.signOut()"
+        />
       </aside>
     }
 
@@ -74,10 +74,11 @@
       <ng-template brnSheetContent class="ib-sheet-pane adm-sheet-pane">
         <aside class="adm-sidebar adm-mobile-sheet" [attr.aria-label]="'console.shell.sidebar' | transloco">
           <div class="adm-brand">
-            <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="34" height="34" />
+            <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
             <div class="adm-brand__text">
               <span brnSheetTitle class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
-              <span class="adm-brand__name">InteliBill</span>
+              <a class="adm-brand__name" routerLink="/" (click)="onNavigate()"
+                [attr.aria-label]="'console.nav.overview' | transloco">InteliBill</a>
             </div>
             <button
               brnSheetClose
@@ -89,7 +90,16 @@
             </button>
           </div>
 
-          <ng-container [ngTemplateOutlet]="sidebarNavContent" />
+          <adm-workspace-navigation [workspaces]="workspaces()" [url]="currentUrl()" (navigate)="onNavigate()" />
+
+          <div class="adm-sidebar__appearance">
+            <ng-container [ngTemplateOutlet]="appearancePicker" [ngTemplateOutletContext]="{ mode: 'segmented' }" />
+          </div>
+
+          <div class="adm-sidebar__footer">
+            <span class="adm-session-dot" aria-hidden="true"></span>
+            <span>{{ 'console.shell.sessionActive' | transloco }} · {{ grantSummaryKey() | transloco: { count: grantCount() } }}</span>
+          </div>
         </aside>
       </ng-template>
     </brn-sheet>
@@ -188,7 +198,7 @@
   <div class="adm-auth-shell">
     <header class="adm-auth-topbar">
       <div class="adm-auth-brand">
-        <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="34" height="34" />
+        <img class="adm-brand__mark" src="favicon.svg" alt="" aria-hidden="true" width="32" height="32" />
         <div class="adm-brand__text">
           <span class="adm-brand__eyebrow">{{ 'console.shell.eyebrow' | transloco }}</span>
           <span class="adm-brand__name">InteliBill</span>

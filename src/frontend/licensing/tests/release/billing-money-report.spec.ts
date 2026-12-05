@@ -235,7 +235,17 @@ async function openReport(page: Page, origin: string, width: number) {
     // The open drawer moves focus to its close control; links are reachable only once it is open.
     await expect(page.getByRole('button', { name: 'Close navigation' })).toBeFocused();
   }
-  await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Money Report' }).click();
+  await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Billing' }).click();
+  await expect(page).toHaveURL(origin + '/payments');
+  if (width <= 640) {
+    const section = page.getByRole('combobox', { name: 'Billing workspace sections' });
+    await expect(section).toHaveValue('payments');
+    await section.selectOption('report');
+    await expect(section).toHaveValue('report');
+  } else {
+    await page.getByRole('tab', { name: 'Money Report' }).click();
+    await expect(page.getByRole('tab', { name: 'Money Report' })).toHaveAttribute('aria-selected', 'true');
+  }
   await expect(page).toHaveURL(origin + '/reports/money');
   await expect(page.getByRole('heading', { level: 1, name: 'Money report' })).toBeVisible();
 }
@@ -320,12 +330,10 @@ async function switchLanguage(page: Page, width: number) {
   await page.locator('.adm-lang-option[data-lang="hi-IN"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'धन रिपोर्ट' })).toBeVisible();
   await expect(page.getByTestId('money-settlement')).toContainText('उपलब्ध नहीं');
-  if (width < 960) {
-    await page.locator('.adm-menu-toggle').click();
-    await expect(page.locator('a[href="/reports/money"]')).toContainText('धन रिपोर्ट');
-    await page.keyboard.press('Escape');
+  if (width <= 640) {
+    await expect(page.locator('adm-workspace-tabs select option:checked')).toContainText('धन रिपोर्ट');
   } else {
-    await expect(page.locator('a[href="/reports/money"]')).toContainText('धन रिपोर्ट');
+    await expect(page.getByRole('tab', { name: 'धन रिपोर्ट' })).toBeVisible();
   }
   await expect(page.getByTestId('money-evaluated-at')).toContainText('31 जन॰ 2028, 04:33:00 UTC');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

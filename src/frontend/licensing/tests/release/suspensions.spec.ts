@@ -60,7 +60,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       await serveChoices(page, [accountId], [shopId, otherShopId], false);
 
       await page.goto(server.origin + '/');
-      await page.getByRole('link', { name: 'Operational restrictions' }).click();
+      if (viewport.width < 960) await page.getByRole('button', { name: 'Open navigation' }).click();
+      const menu = page.getByRole('navigation', { name: 'Console sections' });
+      await menu.getByRole('button', { name: 'Accounts', exact: true }).click();
+      await menu.getByRole('link', { name: 'Restrictions', exact: true }).click();
+      await expect(page).toHaveURL(server.origin + '/restrictions');
       await selectFixture(page.locator('#restriction-account'), accountId);
       await page.getByRole('button', { name: 'Preview impact' }).click();
       await expect(page.getByRole('alert')).toContainText('Choose a shop');

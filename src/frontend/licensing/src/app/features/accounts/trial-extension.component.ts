@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
 import type { Observable, Subscription } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { formatIstExact, type AccountTerm } from './account-status-api.service';
@@ -12,7 +14,7 @@ type Phase = 'loading' | 'edit' | 'previewing' | 'sending' | 'unknown' | 'done' 
 
 @Component({
   selector: 'adm-trial-extension',
-  imports: [IbButtonDirective],
+  imports: [IbButtonDirective, TranslocoPipe],
   templateUrl: './trial-extension.component.html',
   styleUrls: ['../form-page.css', './account-status-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,6 +23,7 @@ export class TrialExtensionComponent {
   private readonly api = inject(TrialExtensionApi);
   private readonly drafts = inject(TrialExtensionDrafts);
   private readonly session = inject(AdminSessionService);
+  private readonly destroyRef = inject(DestroyRef);
   readonly accountId = input.required<string>();
   readonly trials = input.required<AccountTerm['coveredShops']>();
   readonly extended = output<void>();
@@ -47,7 +50,7 @@ export class TrialExtensionComponent {
       this.session.sessionId();
       untracked(() => void this.restore(account, admin));
     });
-    inject(DestroyRef).onDestroy(() => this.invalidate());
+    this.destroyRef.onDestroy(() => this.invalidate());
   }
 
   protected edit(field: 'shop' | 'endsAt' | 'reason' | 'reviewReference', value: string) {
@@ -175,7 +178,7 @@ export class TrialExtensionComponent {
     const generation = this.generation;
     const account = this.accountId();
     const session = this.session.sessionId();
-    this.request = request.subscribe({
+    this.request = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: value => { if (this.isCurrent(generation, account, session)) next(value); },
       error: (error: unknown) => {
         if (this.isCurrent(generation, account, session))

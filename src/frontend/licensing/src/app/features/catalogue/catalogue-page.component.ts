@@ -1,23 +1,52 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector,
+  afterNextRender, computed, effect, inject, signal, untracked, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideArrowLeft } from '@lucide/angular';
 import { finalize, forkJoin } from 'rxjs';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
+import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent, type WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { CatalogueApi, licensingManager, planKinds, type PlanItem, type TrialDraft } from './catalogue-api.service';
+import { formatInr } from './catalogue-money';
 import { CataloguePublicationComponent } from './catalogue-publication.component';
+import type { PreparedPublication, PublishedVersion } from './catalogue-publication.models';
 import { CatalogueRetirementComponent } from './catalogue-retirement.component';
 import { CatalogueSnapshotComponent } from './catalogue-snapshot.component';
-import type { PreparedPublication, PublishedVersion } from './catalogue-publication.models';
-import { formatInr } from './catalogue-money';
 import { PlanDraftEditorComponent } from './plan-draft-editor.component';
 import { TrialPolicyEditorComponent } from './trial-policy-editor.component';
 
+export type CatalogueTab = 'drafts' | 'trial' | 'publication' | 'history';
+
+function initialCatalogueTab(route: ActivatedRoute | null, location: Location): CatalogueTab {
+  const pathUrl = new URL(location.path() || '/catalogue', 'https://catalogue.invalid');
+  const hasPublication = Boolean(route?.snapshot?.queryParamMap?.get('publication') || pathUrl.searchParams.get('publication'));
+  const hasRetirement = Boolean(route?.snapshot?.queryParamMap?.get('retirement') || pathUrl.searchParams.get('retirement'));
+  return hasPublication || hasRetirement ? 'publication' : 'drafts';
+}
+
 @Component({
   selector: 'adm-catalogue-page',
-  imports: [IbButtonDirective, LucideArrowLeft, RouterLink, PlanDraftEditorComponent, TrialPolicyEditorComponent, CataloguePublicationComponent, CatalogueSnapshotComponent, CatalogueRetirementComponent],
+  imports: [
+    CataloguePublicationComponent,
+    CatalogueRetirementComponent,
+    CatalogueSnapshotComponent,
+    IbButtonDirective,
+    LucideArrowLeft,
+    PlanDraftEditorComponent,
+    RouterLink,
+    TranslocoPipe,
+    TrialPolicyEditorComponent,
+    WorkspaceHeaderComponent,
+    WorkspaceTabsComponent,
+  ],
   templateUrl: './catalogue-page.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,7 +55,16 @@ export class CataloguePageComponent {
   private readonly api = inject(CatalogueApi);
   private readonly session = inject(AdminSessionService);
   private readonly destroy = inject(DestroyRef);
+  private readonly transloco = inject(TranslocoService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly location = inject(Location);
+  private readonly injector = inject(Injector);
+  private readonly planListHeading = viewChild<ElementRef<HTMLElement>>('planListHeading');
+  private readonly backToPlansButton = viewChild<ElementRef<HTMLButtonElement>>('backToPlansButton');
   private editors = 0;
+
+  protected readonly language = injectAdminLanguage();
+  protected readonly activeTab = signal<CatalogueTab>(initialCatalogueTab(this.route, this.location));
   protected readonly access = computed(() => this.session.capabilities().includes(licensingManager));
   protected readonly notice = this.session.notice;
   protected readonly plans = signal<readonly PlanItem[]>([]);
@@ -38,6 +76,7 @@ export class CataloguePageComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly reloadRequired = signal(false);
+  protected readonly editing = computed(() => !this.reloadRequired() && !!this.editorKey());
   protected readonly history = signal<readonly PublishedVersion[]>([]);
   protected readonly retirementTarget = signal<PublishedVersion | null>(null);
   protected readonly historyCursor = signal<string | null>(null);
@@ -47,11 +86,29 @@ export class CataloguePageComponent {
   protected readonly kinds = planKinds;
   protected readonly inr = formatInr;
 
+  private readonly tabTranslations = injectAdminTranslations();
+  protected readonly catalogueTabs = computed<readonly WorkspaceTabItem[]>(() => {
+    this.tabTranslations();
+    const t = (key: string) => this.transloco.translate(key);
+    return [
+      { id: 'drafts', label: t('catalogue.tabs.drafts'), count: this.plans().length },
+      { id: 'trial', label: t('catalogue.tabs.trial') },
+      { id: 'publication', label: t('catalogue.tabs.publication') },
+      { id: 'history', label: t('catalogue.tabs.history'), count: this.history().length },
+    ];
+  });
+
   constructor() {
     effect(() => {
       if (this.access()) untracked(() => this.load());
       else untracked(() => this.reset());
     });
+  }
+
+  protected selectTab(tabId: string): void {
+    if (tabId === 'drafts' || tabId === 'trial' || tabId === 'publication' || tabId === 'history') {
+      this.activeTab.set(tabId);
+    }
   }
 
   protected load() {
@@ -69,7 +126,9 @@ export class CataloguePageComponent {
           this.trial.set(trial.draft);
           this.loaded.set(true);
         },
-        error: (error: HttpErrorResponse) => { if (this.access()) this.refuse(error); },
+        error: (error: HttpErrorResponse) => {
+          if (this.access()) this.refuse(error);
+        },
       });
   }
 
@@ -77,41 +136,67 @@ export class CataloguePageComponent {
     const cursor = this.nextCursor();
     if (!cursor || this.busy()) return;
     this.busy.set(true);
-    this.api.listPlans(cursor).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false))).subscribe({
-      next: (page) => {
-        if (!this.access()) return;
-        this.plans.update((items) => [...items, ...page.items]);
-        this.nextCursor.set(page.nextCursor);
-      },
-      error: (error: HttpErrorResponse) => { if (this.access()) this.refuse(error); },
-    });
+    this.api.listPlans(cursor)
+      .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (page) => {
+          if (!this.access()) return;
+          this.plans.update((items) => [...items, ...page.items]);
+          this.nextCursor.set(page.nextCursor);
+        },
+        error: (error: HttpErrorResponse) => {
+          if (this.access()) this.refuse(error);
+        },
+      });
   }
 
   protected edit(item: PlanItem | null) {
     if (this.reloadRequired()) return;
+    this.activeTab.set('drafts');
     this.selected.set(item);
     this.editorKey.set(item ? item.planId : 'new-' + ++this.editors);
+    afterNextRender(() => {
+      const back = this.backToPlansButton()?.nativeElement;
+      if (back?.getClientRects().length) {
+        back.focus();
+      }
+    }, { injector: this.injector });
+  }
+
+  protected backToPlans(): void {
+    this.editorKey.set(null);
+    afterNextRender(() => this.planListHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected planSaved(item: PlanItem) {
     this.selected.set(item);
-    this.plans.update((items) => items.some((row) => row.planId === item.planId)
-      ? items.map((row) => row.planId === item.planId ? item : row) : [...items, item]);
+    this.plans.update((items) =>
+      items.some((row) => row.planId === item.planId)
+        ? items.map((row) => (row.planId === item.planId ? item : row))
+        : [...items, item],
+    );
+  }
+
+  protected startRetirement(row: PublishedVersion): void {
+    this.retirementTarget.set(row);
+    this.activeTab.set('publication');
   }
 
   protected loadHistory(after: string | null = null) {
     if (!this.access() || this.historyBusy()) return;
     this.historyBusy.set(true);
     this.historyError.set('');
-    this.api.history(after).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false))).subscribe({
-      next: (page) => {
-        if (!this.access()) return;
-        this.history.update((items) => after ? [...items, ...page.items] : page.items);
-        this.historyCursor.set(page.nextCursor);
-        this.currentTrial.set(page.currentTrialVersionId);
-      },
-      error: (error: HttpErrorResponse) => this.refuseHistory(error),
-    });
+    this.api.history(after)
+      .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false)))
+      .subscribe({
+        next: (page) => {
+          if (!this.access()) return;
+          this.history.update((items) => (after ? [...items, ...page.items] : page.items));
+          this.historyCursor.set(page.nextCursor);
+          this.currentTrial.set(page.currentTrialVersionId);
+        },
+        error: (error: HttpErrorResponse) => this.refuseHistory(error),
+      });
   }
 
   protected publicationSaved(operation: PreparedPublication) {
@@ -131,29 +216,46 @@ export class CataloguePageComponent {
     if (!this.access() || this.historyBusy()) return;
     const source = { expectedVersion: 0, sourceVersionId: row.versionId, sourceExpectedVersion: row.version };
     if (row.planId && 'plan' in row.snapshot) {
-      const { kind, name, monthlyPricePaise, annualPricePaise, includedShops, membersPerShop, extraShopsOffered,
-        extraShopMonthlyPricePaise, extraShopAnnualPricePaise, customerTermsVersion, refundPolicyVersion } = row.snapshot.plan;
+      const {
+        kind, name, monthlyPricePaise, annualPricePaise, includedShops, membersPerShop,
+        extraShopsOffered, extraShopMonthlyPricePaise, extraShopAnnualPricePaise,
+        customerTermsVersion, refundPolicyVersion,
+      } = row.snapshot.plan;
       this.historyBusy.set(true);
-      this.api.savePlan(row.planId, { ...source, kind, name, monthlyPricePaise, annualPricePaise, includedShops,
-        membersPerShop, extraShopsOffered, extraShopMonthlyPricePaise, extraShopAnnualPricePaise, customerTermsVersion,
-        refundPolicyVersion, reason: row.snapshot.negotiationReason,
-      }).pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false))).subscribe({
-        next: (item) => { if (this.access()) { this.planSaved(item); this.edit(item); } },
-        error: (error: HttpErrorResponse) => this.refuseHistory(error),
-      });
+      this.api.savePlan(row.planId, {
+        ...source, kind, name, monthlyPricePaise, annualPricePaise, includedShops,
+        membersPerShop, extraShopsOffered, extraShopMonthlyPricePaise, extraShopAnnualPricePaise,
+        customerTermsVersion, refundPolicyVersion, reason: row.snapshot.negotiationReason,
+      })
+        .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false)))
+        .subscribe({
+          next: (item) => {
+            if (this.access()) {
+              this.planSaved(item);
+              this.edit(item);
+            }
+          },
+          error: (error: HttpErrorResponse) => this.refuseHistory(error),
+        });
     } else if (!row.planId && !('plan' in row.snapshot)) {
       const { activeMemberCap, maxConcurrentTrialShops, trialTermsVersion } = row.snapshot;
       this.historyBusy.set(true);
       this.api.saveTrial({ ...source, activeMemberCap, maxConcurrentTrialShops, trialTermsVersion })
-        .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false))).subscribe({
-          next: ({ draft }) => { if (this.access()) this.trial.set(draft); },
+        .pipe(takeUntilDestroyed(this.destroy), finalize(() => this.historyBusy.set(false)))
+        .subscribe({
+          next: ({ draft }) => {
+            if (this.access()) {
+              this.trial.set(draft);
+              this.activeTab.set('trial');
+            }
+          },
           error: (error: HttpErrorResponse) => this.refuseHistory(error),
         });
     }
   }
 
   protected publishedName(row: PublishedVersion) {
-    return 'plan' in row.snapshot ? row.snapshot.plan.name : 'Trial policy';
+    return 'plan' in row.snapshot ? row.snapshot.plan.name : this.transloco.translate('catalogue.tabs.trial');
   }
 
   protected publishedNumber(row: PublishedVersion) {
@@ -194,15 +296,20 @@ export class CataloguePageComponent {
       this.refuse(error);
       return;
     }
-    this.historyError.set(error.status === 409
-      ? 'A successor draft already exists or the version changed. Reload the catalogue.'
-      : 'Published catalogue history is unavailable. Try again.');
+    this.historyError.set(
+      error.status === 409
+        ? 'A successor draft already exists or the version changed. Reload the catalogue.'
+        : 'Published catalogue history is unavailable. Try again.',
+    );
   }
 
   private refuse(error: HttpErrorResponse) {
     this.reset();
-    this.error.set(error.status === 401 || error.status === 403
-      ? 'Catalogue access could not be confirmed.' : 'The catalogue could not be loaded. Try again.');
+    this.error.set(
+      error.status === 401 || error.status === 403
+        ? 'Catalogue access could not be confirmed.'
+        : 'The catalogue could not be loaded. Try again.',
+    );
     if (error.status === 401 || error.status === 403) this.reconfirm();
   }
 }

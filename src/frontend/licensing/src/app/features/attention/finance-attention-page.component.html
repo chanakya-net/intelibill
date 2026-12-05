@@ -1,48 +1,72 @@
-<main class="attention-page" *transloco="let t; read: 'financeAttention'">
-  <header class="adm-page-head">
-    <h1 class="ib-page-title">{{ t('title') }}</h1>
-    <p class="ib-subtitle">{{ t('subtitle') }}</p>
-  </header>
+<main class="adm-table-page attention-page" *transloco="let t; read: 'financeAttention'">
+  <adm-workspace-header [title]="t('title')" [description]="t('subtitle')">
+    @if (response(); as page) {
+      <ib-tag admHeaderBadges tone="primary">
+        {{ 'attentionHub.openCount' | transloco: { count: page.counts.total } }}
+      </ib-tag>
+    }
+    <button
+      admHeaderActions
+      ibButton
+      variant="secondary"
+      size="sm"
+      type="button"
+      data-testid="attention-refresh"
+      (click)="refresh()"
+    >
+      <svg lucideRefreshCw [size]="15" aria-hidden="true" />
+      <span>{{ t('refresh') }}</span>
+      <ib-kbd [keys]="['R']" />
+    </button>
+  </adm-workspace-header>
 
-  <form class="ib-panel attention-filters" data-testid="attention-filters" (submit)="apply($event)">
-    <div class="adm-field">
-      <label class="attention-label-row" for="attention-account">
-        <span>{{ t('account') }}</span>
-        <ib-kbd [keys]="['/']" />
-      </label>
-      <adm-record-picker #accountField controlId="attention-account" purpose="finance-attention" [clearable]="true"
-            [value]="accountInput()" (picked)="accountInput.set($event?.id ?? '')" />
-    </div>
+  @if (attentionTabs().length > 0) {
+    <adm-workspace-tabs
+      [tabs]="attentionTabs()"
+      activeId="finance"
+      [ariaLabel]="'attentionHub.tabsLabel' | transloco"
+      (tabSelected)="openAttentionTab($event)"
+    />
+  }
 
-    <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
-      @for (option of kindOptions; track option) {
-        <button
-          ibButton
-          type="button"
-          size="sm"
-          [variant]="selectedKind() === option ? 'primary' : 'secondary'"
-          [attr.aria-pressed]="selectedKind() === option"
-          [attr.data-testid]="'attention-kind-' + option"
-          (click)="selectKind(option)"
-        >
-          {{ t('kind.' + option) }}
+  <form class="adm-table-card" data-testid="attention-filters" (submit)="apply($event)">
+    <div class="adm-filter-bar attention-filter-bar">
+      <div class="adm-field attention-account-field">
+        <label class="attention-label-row" for="attention-account">
+          <span>{{ t('account') }}</span>
+          <ib-kbd [keys]="['/']" />
+        </label>
+        <adm-record-picker
+          #accountField
+          controlId="attention-account"
+          purpose="finance-attention"
+          [clearable]="true"
+          [value]="accountInput()"
+          (picked)="accountInput.set($event?.id ?? '')"
+        />
+      </div>
+
+      <div class="attention-kind-group" role="group" [attr.aria-label]="t('kindHeading')">
+        @for (option of kindOptions; track option) {
+          <button
+            ibButton
+            type="button"
+            size="sm"
+            [variant]="selectedKind() === option ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="selectedKind() === option"
+            [attr.data-testid]="'attention-kind-' + option"
+            (click)="selectKind(option)"
+          >
+            {{ t('kind.' + option) }}
+          </button>
+        }
+      </div>
+
+      <div class="attention-filter-actions">
+        <button ibButton variant="primary" size="sm" type="submit" data-testid="attention-apply">
+          {{ t('apply') }}
         </button>
-      }
-    </div>
-
-    <div class="attention-filter-actions">
-      <button ibButton variant="primary" type="submit" data-testid="attention-apply">{{ t('apply') }}</button>
-      <button
-        ibButton
-        variant="secondary"
-        type="button"
-        data-testid="attention-refresh"
-        (click)="refresh()"
-      >
-        <svg lucideRefreshCw [size]="15" aria-hidden="true" />
-        <span>{{ t('refresh') }}</span>
-        <ib-kbd [keys]="['R']" />
-      </button>
+      </div>
     </div>
   </form>
 
@@ -62,7 +86,14 @@
     @case ('restart') {
       <div class="adm-callout adm-callout--warn attention-inline-alert" role="alert" tabindex="-1" data-testid="attention-restart">
         <span>{{ t('restart') }}</span>
-        <button ibButton variant="secondary" size="sm" type="button" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          data-testid="attention-retry"
+          (click)="retry($any($event.currentTarget))"
+        >
           {{ t('retry') }}
         </button>
       </div>
@@ -70,7 +101,14 @@
     @case ('unavailable') {
       <div class="ib-error-banner attention-inline-alert" role="alert" tabindex="-1" data-testid="attention-unavailable">
         <span>{{ t('unavailable') }}</span>
-        <button ibButton variant="secondary" size="sm" type="button" data-testid="attention-retry" (click)="retry($any($event.currentTarget))">
+        <button
+          ibButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          data-testid="attention-retry"
+          (click)="retry($any($event.currentTarget))"
+        >
           {{ t('retry') }}
         </button>
       </div>
@@ -78,16 +116,30 @@
   }
 
   @if (response(); as page) {
-    <section class="ib-panel" aria-labelledby="attention-summary-heading" data-testid="attention-summary">
-      <div class="adm-panel-head">
-        <div class="adm-panel-head__copy">
-          <h2 id="attention-summary-heading" class="ib-panel__title">{{ t('summaryHeading') }}</h2>
-          <p class="adm-panel-sub" data-testid="attention-evaluated-at">
-            {{ t('evaluatedAt') }}: <time [attr.datetime]="page.evaluatedAt">{{ utc(page.evaluatedAt) }}</time> ·
-            {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
-          </p>
+    <section class="attention-summary-block" aria-labelledby="attention-summary-heading" data-testid="attention-summary">
+      <h2 id="attention-summary-heading" class="adm-sr-only">{{ t('summaryHeading') }}</h2>
+      <dl class="adm-kpi-ticker attention-counts">
+        <div class="adm-kpi-cell adm-kpi-cell--primary attention-count-card" data-testid="attention-count-total">
+          <dt class="adm-kpi-cell__label">{{ t('countTotal') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.total }}</dd>
         </div>
-      </div>
+        <div class="adm-kpi-cell adm-kpi-cell--danger attention-count-card" data-testid="attention-count-unknown-capture">
+          <dt class="adm-kpi-cell__label">{{ t('kind.UnknownCapture') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.unknownCapture }}</dd>
+        </div>
+        <div class="adm-kpi-cell adm-kpi-cell--warn attention-count-card" data-testid="attention-count-unmatched-money">
+          <dt class="adm-kpi-cell__label">{{ t('kind.UnmatchedMoney') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.unmatchedMoney }}</dd>
+        </div>
+        <div class="adm-kpi-cell adm-kpi-cell--warn attention-count-card" data-testid="attention-count-refund">
+          <dt class="adm-kpi-cell__label">{{ t('kind.RefundAttention') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.refundAttention }}</dd>
+        </div>
+        <div class="adm-kpi-cell attention-count-card" data-testid="attention-count-missing-invoice">
+          <dt class="adm-kpi-cell__label">{{ t('kind.MissingInvoice') }}</dt>
+          <dd class="adm-kpi-cell__value ib-num">{{ page.counts.missingInvoice }}</dd>
+        </div>
+      </dl>
 
       @let target = invoiceTarget();
       @if (target && target.kind !== 'invalid') {
@@ -105,38 +157,15 @@
           {{ t(target?.kind === 'invalid' ? 'policyInvalid' : 'policyNotConfigured') }}
         </p>
       }
-
-      <dl class="attention-counts">
-        <div class="attention-count-card" data-testid="attention-count-total">
-          <dt>{{ t('countTotal') }}</dt>
-          <dd class="ib-num">{{ page.counts.total }}</dd>
-        </div>
-        <div class="attention-count-card" data-testid="attention-count-unknown-capture">
-          <dt>{{ t('kind.UnknownCapture') }}</dt>
-          <dd class="ib-num">{{ page.counts.unknownCapture }}</dd>
-        </div>
-        <div class="attention-count-card" data-testid="attention-count-unmatched-money">
-          <dt>{{ t('kind.UnmatchedMoney') }}</dt>
-          <dd class="ib-num">{{ page.counts.unmatchedMoney }}</dd>
-        </div>
-        <div class="attention-count-card" data-testid="attention-count-refund">
-          <dt>{{ t('kind.RefundAttention') }}</dt>
-          <dd class="ib-num">{{ page.counts.refundAttention }}</dd>
-        </div>
-        <div class="attention-count-card" data-testid="attention-count-missing-invoice">
-          <dt>{{ t('kind.MissingInvoice') }}</dt>
-          <dd class="ib-num">{{ page.counts.missingInvoice }}</dd>
-        </div>
-      </dl>
     </section>
 
-    <section class="ib-panel" aria-labelledby="attention-queue-heading" data-testid="attention-queue">
-      <div class="adm-panel-head">
+    <section class="adm-table-card" aria-labelledby="attention-queue-heading" data-testid="attention-queue">
+      <div class="adm-section-card__head">
         <div class="adm-panel-head__copy">
-          <h2 id="attention-queue-heading" class="ib-panel__title">{{ t('queueHeading') }}</h2>
-          <p class="adm-panel-sub">{{ t('queueNote') }}</p>
+          <h2 id="attention-queue-heading">{{ t('queueHeading') }}</h2>
+          <p class="adm-cmd-strip__meta">{{ t('queueNote') }}</p>
         </div>
-        <p class="adm-panel-sub ib-num" role="status" tabindex="-1" data-testid="attention-result-count">
+        <p class="adm-cmd-strip__meta ib-num" role="status" tabindex="-1" data-testid="attention-result-count">
           {{ t('resultCount', { shown: items().length, total: page.counts.total }) }}
         </p>
       </div>
@@ -185,31 +214,33 @@
 
             <div class="attention-row__ids">
               @if (descriptor(item); as current) {
-                <span>{{ current.accountName }} · {{ current.accountReference }}</span>
-                @if (current.orderReference) { <span> · {{ current.orderName }} · {{ current.orderReference }}</span> }
+                <span class="adm-cell-primary">{{ current.accountName }} · {{ current.accountReference }}</span>
+                @if (current.orderReference) {
+                  <span> · {{ current.orderName }} · {{ current.orderReference }}</span>
+                }
               }
-              <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
-              <span>{{ t('accountLabel') }} <code data-testid="attention-row-account">{{ item.accountId }}</code></span>
-              <span>
-                {{ t('orderLabel') }}
-                <code data-testid="attention-row-order" [id]="'finance-row-order-' + index">{{ item.orderId }}</code>
-              </span>
-              @if (item.caseId) {
-                <span>{{ t('caseLabel') }} <code data-testid="attention-row-case">{{ item.caseId }}</code></span>
-              }
-              @if (item.refundRequestId) {
+              <details>
+                <summary>{{ 'recordPicker.details' | transloco }}</summary>
+                <span>{{ t('accountLabel') }} <code data-testid="attention-row-account">{{ item.accountId }}</code></span>
                 <span>
-                  {{ t('refundLabel') }}
-                  <code data-testid="attention-row-refund">{{ item.refundRequestId }}</code>
+                  {{ t('orderLabel') }}
+                  <code data-testid="attention-row-order" [id]="'finance-row-order-' + index">{{ item.orderId }}</code>
                 </span>
-              }
-              @if (item.attemptId && !item.caseId && !item.refundRequestId) {
-                <span>
-                  {{ t('attemptLabel') }}
-                  <code data-testid="attention-row-attempt">{{ item.attemptId }}</code>
-                </span>
-              }
-
+                @if (item.caseId) {
+                  <span>{{ t('caseLabel') }} <code data-testid="attention-row-case">{{ item.caseId }}</code></span>
+                }
+                @if (item.refundRequestId) {
+                  <span>
+                    {{ t('refundLabel') }}
+                    <code data-testid="attention-row-refund">{{ item.refundRequestId }}</code>
+                  </span>
+                }
+                @if (item.attemptId && !item.caseId && !item.refundRequestId) {
+                  <span>
+                    {{ t('attemptLabel') }}
+                    <code data-testid="attention-row-attempt">{{ item.attemptId }}</code>
+                  </span>
+                }
               </details>
             </div>
           </li>
@@ -218,11 +249,16 @@
         }
       </ul>
 
-      @if (page.nextCursor) {
-        <div class="adm-actions">
+      <div class="adm-table-footer">
+        <span data-testid="attention-evaluated-at">
+          {{ t('evaluatedAt') }}: <time [attr.datetime]="page.evaluatedAt">{{ utc(page.evaluatedAt) }}</time> ·
+          {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
+        </span>
+        @if (page.nextCursor) {
           <button
             ibButton
             variant="secondary"
+            size="sm"
             type="button"
             data-testid="attention-more"
             [disabled]="loadingMore()"
@@ -231,8 +267,8 @@
           >
             {{ loadingMore() ? t('loadingMore') : t('more') }}
           </button>
-        </div>
-      }
+        }
+      </div>
     </section>
   }
 </main>

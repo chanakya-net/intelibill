@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
+import { TranslocoPipe } from '@jsverse/transloco';
 import { type Observable, finalize } from 'rxjs';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { CatalogueApi } from './catalogue-api.service';
@@ -21,7 +22,7 @@ interface PendingRetirement {
 
 @Component({
   selector: 'adm-catalogue-retirement',
-  imports: [IbButtonDirective, RouterLink, CatalogueSnapshotComponent],
+  imports: [IbButtonDirective, RouterLink, TranslocoPipe, CatalogueSnapshotComponent],
   templateUrl: './catalogue-retirement.component.html',
   styleUrls: ['../form-page.css', './catalogue-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +46,10 @@ export class CatalogueRetirementComponent {
   protected readonly reason = signal('');
   protected readonly confirmed = signal(false);
   protected readonly canRetry = computed(() => !!this.session.sessionId() && this.pending()?.adminId === this.session.adminId());
+  protected readonly signInQueryParams = computed(() => {
+    const key = this.key();
+    return key ? { returnTo: `/catalogue?retirement=${key}` } : null;
+  });
 
   constructor() {
     effect(() => {

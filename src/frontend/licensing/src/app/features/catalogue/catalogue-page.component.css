@@ -7,6 +7,28 @@ fieldset {
   background: transparent;
 }
 
+.catalogue-split {
+  align-items: start;
+}
+
+.catalogue-detail-pane .ib-panel {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.catalogue-empty-detail,
+.catalogue-pub-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.plans-master-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -21,50 +43,12 @@ fieldset {
   font-weight: 700;
 }
 
-.plans {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: 0.7rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.plan {
-  display: grid;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--ib-border);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-surface-2);
-  color: var(--ib-ink);
-  text-align: start;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.plan:hover:not(:disabled) {
-  border-color: var(--ib-primary-border);
-  background: var(--ib-primary-soft);
-}
-
-.plan[aria-current='true'] {
-  border-color: var(--ib-primary);
-  background: var(--ib-primary-soft);
-  box-shadow: 0 0 0 2px var(--ib-ring);
-}
-
 .plan__top {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
 }
 
 .plan__meta {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   color: var(--ib-muted-on-surface-2);
   font-variant-numeric: tabular-nums;
 }
@@ -113,6 +97,17 @@ fieldset {
 }
 
 @media (max-width: 720px) {
+  .catalogue-split.is-editing .adm-detail-scroll {
+    padding-block-start: 0.25rem;
+  }
+
+  .plan-editor-panel {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+  }
+
   .terms {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -22,9 +22,9 @@ async function sample(origin: string, mode: string, width: number) {
     return Object.fromEntries(properties.map(property => [property, style[property as keyof CSSStyleDeclaration]]));
   }, fields);
   await page.goto(origin + '/');
-  await page.getByRole('heading', { name: 'Granted capabilities' }).waitFor();
+  await page.locator('.adm-action-card__link').first().waitFor();
   const result: Record<string, unknown> = {};
-  for (const selector of ['.adm-shell', '.landing-hero', 'h1', '.capability-card', '.capability-link']) {
+  for (const selector of ['.adm-shell', 'h1']) {
     result[selector] = await take(selector);
   }
   if (width < 960) await page.locator('.adm-menu-toggle').click();
@@ -38,8 +38,7 @@ async function sample(origin: string, mode: string, width: number) {
   await page.locator('.adm-lang-popover').waitFor();
   result.menu = await take('.adm-lang-popover');
   await page.goto(origin + '/security/sessions');
-  await page.getByText('Signed in', { exact: true }).waitFor();
-  result.label = await take('main dl dt');
+  result.label = await take('main :is(dl dt, table thead th):text-is("Signed in")');
   result.button = await take('main button.ib-btn');
   for (const [path, selector] of [
     ['/attention/finance', '.attention-count-card dt'],

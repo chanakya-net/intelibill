@@ -2,65 +2,28 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { SESSION_PORT } from '@intelibill/api';
-import { IbButtonDirective, IbKbdComponent, IbTagComponent } from '@intelibill/ui';
+import { IbButtonDirective, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import {
-  LucideArrowLeftRight,
-  LucideArrowRight,
-  LucideBan,
-  LucideBuilding,
-  LucideCircleCheck,
-  LucideClock,
-  LucideFileText,
-  LucideHistory,
-  LucideKeyRound,
-  LucideMail,
-  LucideMonitor,
-  LucideRefreshCw,
-  LucideShield,
-  LucideSmartphone,
-  LucideTags,
-  LucideUndo2,
-  LucideUsers,
-  LucideWallet,
-} from '@lucide/angular';
+import { LucideArrowRight, LucideClock, LucideDynamicIcon, LucideShield } from '@lucide/angular';
 
-import { adminGrants, manageAdminAccess, type AdminGrant } from './features/admin-users/admin-capabilities-api.service';
-import { statusReaders } from './features/accounts/account-status-api.service';
-import { devicePermitReaders } from './features/accounts/device-permit-api.service';
-import { identityAuditCapability } from './features/audit/admin-audit-api.service';
+import { consoleNavGroups } from './console-navigation';
+import { consoleWorkspaces } from './console-workspaces';
+import { WorkspaceHeaderComponent } from './core/ui/workspace-header.component';
 import { AdminSessionService } from './features/auth/admin-session.service';
-import { licensingManager } from './features/catalogue/catalogue-api.service';
-
-const invitationCapability = 'admin.invitations.manage';
-const recoveryCapability = 'admin.recovery.review';
 
 @Component({
   selector: 'adm-landing-page',
+  standalone: true,
   imports: [
     IbButtonDirective,
-    IbKbdComponent,
     IbTagComponent,
-    LucideArrowLeftRight,
     LucideArrowRight,
-    LucideBan,
-    LucideBuilding,
-    LucideCircleCheck,
     LucideClock,
-    LucideFileText,
-    LucideHistory,
-    LucideKeyRound,
-    LucideMail,
-    LucideMonitor,
-    LucideRefreshCw,
+    LucideDynamicIcon,
     LucideShield,
-    LucideSmartphone,
-    LucideTags,
-    LucideUndo2,
-    LucideUsers,
-    LucideWallet,
     RouterLink,
     TranslocoPipe,
+    WorkspaceHeaderComponent,
   ],
   templateUrl: './landing-page.component.html',
   styleUrl: './landing-page.component.css',
@@ -70,36 +33,23 @@ export class LandingPageComponent {
   private readonly session = inject(SESSION_PORT);
   private readonly admin = inject(AdminSessionService);
   private readonly destroy = inject(DestroyRef);
+
   protected readonly authenticated = computed(() => this.session.state() === 'authenticated');
   protected readonly notice = this.admin.notice;
   protected readonly capabilities = this.session.capabilities;
-  protected readonly invitationCapability = invitationCapability;
-  protected readonly auditCapability = identityAuditCapability;
-  protected readonly recoveryCapability = recoveryCapability;
-  protected readonly accessManagementCapability = manageAdminAccess;
-  protected readonly licensingManager = licensingManager;
-  protected readonly accountsShortcut = ['Alt', 'A'] as const;
-  protected readonly auditShortcut = ['Alt', 'L'] as const;
-  protected readonly paymentsShortcut = ['Alt', 'P'] as const;
-  protected readonly catalogueShortcut = ['Alt', 'C'] as const;
 
-  protected readonly canReadStatus = computed(() =>
-    this.capabilities().some((grant) => (statusReaders as readonly string[]).includes(grant)),
-  );
-  protected readonly canReadDevicePermitsOnly = computed(
-    () =>
-      !this.canReadStatus() &&
-      this.capabilities().some((grant) => (devicePermitReaders as readonly string[]).includes(grant)),
+  protected readonly workspaces = computed(() =>
+    consoleWorkspaces(consoleNavGroups(this.capabilities())).map(({ id, labelKey, home }) => ({
+      id,
+      home,
+      labelKey: id === 'accounts' ? home.landingLabelKey ?? home.labelKey : labelKey,
+    })),
   );
 
   protected readonly grantSummaryKey = computed(() => {
     const count = this.capabilities().length;
     return count === 0 ? 'console.shell.noGrants' : count === 1 ? 'console.shell.oneGrant' : 'console.shell.grantCount';
   });
-
-  protected capabilityLabel(capability: string): string {
-    return adminGrants[capability as AdminGrant] ?? capability;
-  }
 
   /** A user action, so renewing here counts as activity; nothing renews in the background. */
   protected resume(): void {

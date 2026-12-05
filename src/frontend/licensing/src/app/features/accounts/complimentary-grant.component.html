@@ -1,9 +1,11 @@
 <section class="ib-panel" aria-labelledby="grant-heading" data-testid="grant-editor">
   <div class="adm-panel-head">
     <div class="adm-panel-head__copy">
-      <h2 class="ib-panel__title" id="grant-heading">Grant complimentary access</h2>
-      <p class="adm-panel-sub">Courtesy access with explicit dates and capacity. No payment or revenue is recorded, no grace follows the end,
-        and existing paid or trial access, restrictions and suspensions are never displaced.</p>
+      <h2 class="ib-panel__title" id="grant-heading" tabindex="-1">Grant complimentary access</h2>
+      <p class="adm-panel-sub">
+        Courtesy access with explicit dates and capacity. No payment or revenue is recorded, no grace follows the end,
+        and existing paid or trial access, restrictions and suspensions are never displaced.
+      </p>
     </div>
   </div>
 
@@ -91,7 +93,8 @@
           <dt>Access basis</dt><dd>Courtesy access (complimentary)</dd>
           <dt>Courtesy access starts</dt><dd data-testid="grant-preview-starts">{{ instant(facts.startsAt) }}</dd>
           <dt>Courtesy access ends</dt><dd data-testid="grant-preview-ends">{{ instant(facts.endsAt) }} (access stops at this instant)</dd>
-          <dt>Included capacity</dt><dd data-testid="grant-preview-capacity">{{ facts.coverageMode }}, {{ facts.shopCapacity }} named shop(s)</dd>
+          <dt>Included capacity</dt>
+          <dd data-testid="grant-preview-capacity">{{ facts.coverageMode }}, {{ facts.shopCapacity }} named shop(s)</dd>
           <dt>Members per shop</dt><dd data-testid="grant-preview-members">{{ facts.memberAllowance }}</dd>
           <dt>Payment</dt><dd data-testid="grant-preview-payment">None recorded; this is not revenue</dd>
           <dt>Grace after the end</dt><dd data-testid="grant-preview-grace">No grace period</dd>
@@ -107,8 +110,12 @@
           @for (shop of facts.shops; track shop.shopId) {
             <li data-testid="grant-preview-shop">
               <strong>{{ shop.shopName }}</strong>: currently {{ states[shop.baselineState] ?? shop.baselineState }}
-              @if (shop.baselineBasis) { ({{ bases[shop.baselineBasis] }}@if (shop.baselineAccessEndsAt) {, until {{ instant(shop.baselineAccessEndsAt) }}}) }
-              @if (shop.baselineState === 'Active' || shop.baselineState === 'Grace') { <span> Existing access stays in effect first.</span> }
+              @if (shop.baselineBasis) {
+                ({{ bases[shop.baselineBasis] }}@if (shop.baselineAccessEndsAt) {, until {{ instant(shop.baselineAccessEndsAt) }}})
+              }
+              @if (shop.baselineState === 'Active' || shop.baselineState === 'Grace') {
+                <span> Existing access stays in effect first.</span>
+              }
             </li>
           }
         </ul>

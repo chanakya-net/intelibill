@@ -1,13 +1,8 @@
-import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
-import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
-import { injectRowDescriptors } from '../lookups/row-descriptors';
-import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   PendingTasks,
   computed,
   effect,
@@ -16,11 +11,18 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { IbButtonDirective, IbKbdComponent, IbShortcutRegistryService } from '@intelibill/ui';
 import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
-import { injectAdminLanguage } from '../../core/i18n/admin-languages';
+import { injectAdminLanguage, injectAdminTranslations } from '../../core/i18n/admin-languages';
+import { injectFinanceUpdates } from '../../core/live/admin-finance-live';
+import { readVisibleFinancePages } from '../../core/live/visible-finance-pages';
+import { WorkspaceHeaderComponent } from '../../core/ui/workspace-header.component';
+import { WorkspaceTabsComponent, type WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { AdminRecordPickerComponent } from '../lookups/admin-record-picker.component';
+import { injectRowDescriptors } from '../lookups/row-descriptors';
 import {
   type BillingMoneyReport,
   BillingMoneyReportApi,
@@ -37,13 +39,20 @@ type View = 'All' | MoneyFactKind;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const day = /^\d{4}-\d{2}-\d{2}$/;
 const istOffsetMs = 330 * 60_000;
+const BILLING_ROUTES: Readonly<Record<string, string>> = {
+  payments: '/payments',
+  review: '/payments/review',
+  documents: '/payments/documents',
+  refunds: '/payments/refunds',
+  report: '/reports/money',
+};
 
 /** Calendar day in India Standard Time for an instant, as `yyyy-mm-dd`. */
 export function istDay(at: Date): string {
   return new Date(at.getTime() + istOffsetMs).toISOString().slice(0, 10);
 }
 
-/** Inclusive IST days → offset-qualified `[from, to)`: midnight IST on the first day to midnight after the last. */
+/** Inclusive IST days -> offset-qualified `[from, to)`: midnight IST on the first day to midnight after the last. */
 export function istWindow(fromDay: string, toDay: string): { from: string; to: string } | null {
   if (!day.test(fromDay) || !day.test(toDay) || fromDay > toDay) return null;
   const next = new Date(`${toDay}T00:00:00Z`);
@@ -51,15 +60,23 @@ export function istWindow(fromDay: string, toDay: string): { from: string; to: s
   return { from: `${fromDay}T00:00:00+05:30`, to: `${next.toISOString().slice(0, 10)}T00:00:00+05:30` };
 }
 
-/**
- * Billing-only provider money report. Verified money, uncertain refunds, unpaid orders and the conditional forecast
- * stay in separate sections; bank settlement is always shown as unavailable. One request generation per admin,
- * session, grants and filter: a late or stale page is dropped and every change clears the visible finance facts.
- * At most one continuation runs at a time, and it is accepted only for the cursor it continued.
- */
+function initialAccount(route: ActivatedRoute | null): string {
+  const value = (route?.snapshot?.queryParamMap?.get('account') ?? '').trim().toLowerCase();
+  return uuid.test(value) ? value : '';
+}
+
 @Component({
   selector: 'adm-billing-money-report-page',
-  imports: [AdminRecordPickerComponent, IbButtonDirective, IbKbdComponent, TranslocoDirective, TranslocoPipe],
+  imports: [
+    AdminRecordPickerComponent,
+    IbButtonDirective,
+    IbKbdComponent,
+    RouterLink,
+    TranslocoDirective,
+    TranslocoPipe,
+    WorkspaceHeaderComponent,
+    WorkspaceTabsComponent,
+  ],
   templateUrl: './billing-money-report-page.component.html',
   styleUrls: ['../form-page.css', './billing-money-report-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +89,8 @@ export class BillingMoneyReportPageComponent {
   private readonly tasks = inject(PendingTasks);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly accountInputEl = viewChild<AdminRecordPickerComponent>('accountInputEl');
 
   protected readonly currencies = moneyReportCurrencies;
@@ -80,7 +99,7 @@ export class BillingMoneyReportPageComponent {
   protected readonly fromDay = signal(istDay(new Date()).slice(0, 8) + '01');
   protected readonly toDay = signal(istDay(new Date()));
   protected readonly currency = signal<string>('INR');
-  protected readonly account = signal('');
+  protected readonly account = signal(initialAccount(this.route));
   protected readonly filter = signal<MoneyReportFilter | null>(null);
   protected readonly report = signal<BillingMoneyReport | null>(null);
   protected readonly items = signal<readonly MoneyFact[]>([]);
@@ -91,6 +110,18 @@ export class BillingMoneyReportPageComponent {
   protected readonly mayRead = computed(
     () => this.session.state() === 'authenticated' && this.session.capabilities().includes('billing') && !this.updates().denied,
   );
+  private readonly tabTranslations = injectAdminTranslations();
+  protected readonly billingTabs = computed<readonly WorkspaceTabItem[]>(() => {
+    this.tabTranslations();
+    const t = (key: string) => this.transloco.translate(key);
+    return [
+      { id: 'payments', label: t('billingHub.tabs.payments') },
+      { id: 'review', label: t('billingHub.tabs.review') },
+      { id: 'documents', label: t('billingHub.tabs.documents') },
+      { id: 'refunds', label: t('billingHub.tabs.refunds') },
+      { id: 'report', label: t('billingHub.tabs.report') },
+    ];
+  });
   private readonly authority = computed(() =>
     [
       this.session.adminId(),
@@ -103,7 +134,6 @@ export class BillingMoneyReportPageComponent {
   protected readonly visible = computed(() =>
     this.view() === 'All' ? this.items() : this.items().filter((item) => item.factKind === this.view()),
   );
-  /** Nothing matches on the pages loaded so far, but later pages may still hold matching facts. */
   protected readonly partial = computed(() => this.visible().length === 0 && !!this.report()?.nextCursor);
   private generation = 0;
 
@@ -140,11 +170,17 @@ export class BillingMoneyReportPageComponent {
     this.destroyRef.onDestroy(() => this.generation++);
   }
 
+  protected openBillingTab(tabId: string): void {
+    if (tabId === 'report' || !this.router) return;
+    const rawAccount = this.account().trim().toLowerCase();
+    const queryParams = uuid.test(rawAccount) ? { account: rawAccount } : {};
+    void this.router.navigate([BILLING_ROUTES[tabId] ?? '/payments'], { queryParams });
+  }
+
   protected setText(target: { set(value: string): void }, event: Event): void {
     target.set((event.target as HTMLInputElement | HTMLSelectElement).value);
   }
 
-  /** Applying a filter discards every page read under the previous one. */
   protected apply(event: Event): void {
     event.preventDefault();
     this.load(this.draft());
@@ -165,11 +201,8 @@ export class BillingMoneyReportPageComponent {
     return `moneyReport.status.${status}`;
   }
 
-  /** Booking time label: a confirmed refund is dated by its confirmation, any other refund by its request. */
   protected eventKey(item: MoneyFact): string {
-    return item.factKind === 'Refund' && item.status === 'Confirmed'
-      ? 'eventAt.RefundConfirmed'
-      : `eventAt.${item.factKind}`;
+    return item.factKind === 'Refund' && item.status === 'Confirmed' ? 'eventAt.RefundConfirmed' : `eventAt.${item.factKind}`;
   }
 
   protected paise(value: string): string {
@@ -188,7 +221,9 @@ export class BillingMoneyReportPageComponent {
     this.loadingMore.set(false);
     try {
       const rows = await readVisibleFinancePages<BillingMoneyReport>(
-        this.items().length, after => firstValueFrom(this.api.read(filter, after)), current,
+        this.items().length,
+        (after) => firstValueFrom(this.api.read(filter, after)),
+        current,
       );
       if (rows && current()) {
         this.report.set(rows.page);
@@ -237,17 +272,8 @@ export class BillingMoneyReportPageComponent {
   private refuse(code: number): void {
     this.generation++;
     this.clear();
-    this.outcome.set(
-      code === 401
-        ? 'session'
-        : code === 403
-          ? 'denied'
-          : code === 400
-            ? 'invalid'
-            : code === 409
-              ? 'restart'
-              : 'unavailable',
-    );
+    const map: Readonly<Record<number, Outcome>> = { 401: 'session', 403: 'denied', 400: 'invalid', 409: 'restart' };
+    this.outcome.set(map[code] ?? 'unavailable');
   }
 
   private clear(): void {

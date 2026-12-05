@@ -179,7 +179,7 @@ async function noOverflow(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
 
-async function openQueue(page: Page, dict: Dictionary, narrow: boolean, route: string, labelKey: string) {
+async function openQueue(page: Page, dict: Dictionary, narrow: boolean, queue: 'finance' | 'access') {
   const nav = page.getByRole('navigation', { name: text(dict, 'console.shell.sections') });
   const fromContent = await page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
   if (narrow) {
@@ -189,11 +189,17 @@ async function openQueue(page: Page, dict: Dictionary, narrow: boolean, route: s
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: text(dict, 'console.shell.closeNavigation') })).toBeFocused();
   }
-  const link = nav.getByRole('link', { name: text(dict, labelKey) });
+  const link = nav.getByRole('link', { name: text(dict, 'console.workspaces.queue') });
   await tabTo(page, link, !narrow && fromContent);
   await expect(link).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`${route}$`));
+  await expect(page).toHaveURL(/\/attention\/finance$/);
+  if (queue === 'access') {
+    const accessTab = page.getByRole('tab', { name: text(dict, 'attentionHub.accessTab') });
+    await tabTo(page, accessTab);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/attention\/access$/);
+  }
 }
 
 async function checkFinanceAndInvoiceHandoff(page: Page, dict: Dictionary, locale: Locale, width: number) {
@@ -269,7 +275,7 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await tabTo(page, grantAction);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/accounts\?account=.+&focus=grant/);
-  await expect(page.getByRole('heading', { level: 1, name: text(dict, 'resolution.account.title') })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: text(dict, 'resolution.account.workbenchTitle') })).toBeFocused();
   const linkedRetry = page.getByTestId('linked-attention-retry');
   await expect(linkedRetry).toBeVisible();
   await tabTo(page, linkedRetry);
@@ -282,7 +288,13 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await expect(statusRetry).toBeVisible();
   await tabTo(page, statusRetry);
   await page.keyboard.press('Enter');
-  await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeFocused();
+  await expect(page.locator('[data-testid="focused-grant-panel"] h2').first()).toBeFocused();
+  if (narrow) {
+    await page.getByRole('combobox', { name: text(dict, 'resolution.account.tabs.ariaLabel') }).selectOption('overview');
+  } else {
+    await page.getByRole('tab', { name: text(dict, 'resolution.account.tabs.overview') }).click();
+  }
+  await expect(page.locator('[data-testid="provider-term"] h2').first()).toBeVisible();
 
   const paidExpected = await exactClock(page, locale, paidDeadline, 'Asia/Kolkata', 'IST', '123456');
   const graceExpected = await exactClock(page, locale, graceDeadline, 'Asia/Kolkata', 'IST', '654321');
@@ -300,7 +312,7 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   await noOverflow(page, width);
 
   // Return to access queue via keyboard navigation and follow ReviewedRecovery -> /security/recovery.
-  await openQueue(page, dict, narrow, '/attention/access', 'accessAttention.navLabel');
+  await openQueue(page, dict, narrow, 'access');
   const recoveryAction = page.locator('[data-kind="ReviewedRecovery"] [data-testid="access-attention-action"]').first();
   await tabTo(page, recoveryAction);
   await page.keyboard.press('Enter');
@@ -347,13 +359,13 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
         if (narrow) await expect(page.locator('aside.adm-sidebar')).toHaveCount(0);
         await noOverflow(page, width);
 
-        await openQueue(page, dict, narrow, '/attention/finance', 'financeAttention.navLabel');
+        await openQueue(page, dict, narrow, 'finance');
         await checkFinanceAndInvoiceHandoff(page, dict, locale, width);
         if (locale === 'hi-IN' || locale === 'ta-IN') {
           await page.screenshot({ path: info.outputPath(`billing-navigation-documents-${locale}-${width}.png`), fullPage: true });
         }
 
-        await openQueue(page, dict, narrow, '/attention/access', 'accessAttention.navLabel');
+        await openQueue(page, dict, narrow, 'access');
         await checkAccessAndDestinations(page, dict, locale, narrow, width);
         if (locale === 'hi-IN' || locale === 'ta-IN') {
           await page.screenshot({ path: info.outputPath(`billing-navigation-recovery-${locale}-${width}.png`), fullPage: true });
@@ -365,7 +377,7 @@ test.describe('BillingNavigation provider console navigation matrix', () => {
           await page.keyboard.press('Enter');
           await expect(page.getByRole('button', { name: text(dict, 'console.shell.closeNavigation') })).toBeFocused();
           await page.keyboard.press('Shift+Tab');
-          await expect(page.locator('aside.adm-sidebar')).toContainText(text(dict, 'console.groups.commercial'));
+          await expect(page.locator('aside.adm-sidebar')).toContainText(text(dict, 'console.workspaces.billing'));
           expect(await page.evaluate(() => !!document.activeElement?.closest('aside.adm-sidebar'))).toBe(true);
           await page.keyboard.press('Escape');
           await expect(toggle).toBeFocused();

@@ -53,7 +53,8 @@ describe('provider sign-in', () => {
     harness.detectChanges();
 
     const dashboard: HTMLElement = harness.routeNativeElement!;
-    expect(dashboard.textContent).toContain('Manage administrator invitations');
+    expect(dashboard.querySelector('a[href="/admin-users/invite"]')?.textContent)
+      .toContain(en.console.workspaces.administration);
     expect(dashboard.textContent).not.toMatch(/billing|security/i);
     http.verify();
   });

@@ -25,3 +25,8 @@ export function injectAdminLanguage(): Signal<string> {
   const transloco = inject(TranslocoService);
   return toSignal(transloco.langChanges$, { initialValue: transloco.getActiveLang() || ADMIN_DEFAULT_LANGUAGE });
 }
+
+/** Emits after the active dictionary loads, including when a language change needs a network request. */
+export function injectAdminTranslations() {
+  return toSignal(inject(TranslocoService).selectTranslation());
+}

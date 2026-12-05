@@ -1,19 +1,8 @@
-<main>
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>{{ 'resolution.common.backToConsole' | transloco }}</span>
-    </a>
-    <p class="ib-eyebrow">Merchant Licensing</p>
-    <h1 class="ib-page-title">{{ (!mayRead() && mayReadDevicePermits() ? 'resolution.account.deviceTitle' : 'resolution.account.title') | transloco }}</h1>
-    <p class="ib-subtitle">
-      @if (!mayRead() && mayReadDevicePermits()) {
-        Inspect observed device last contact and known offline permission windows before suspension, replacement or transfer.
-      } @else {
-        Inspect subscription terms, entitlement synchronization, operational closures, and courtesy grants.
-      }
-    </p>
-  </header>
+<main class="accounts-workbench">
+  <adm-workspace-header
+    [title]="(!mayRead() && mayReadDevicePermits() ? 'resolution.account.deviceTitle' : 'resolution.account.workbenchTitle') | transloco"
+    [description]="(!mayRead() && mayReadDevicePermits() ? 'resolution.account.devicePageDesc' : 'resolution.account.pageDesc') | transloco"
+  />
 
   @if (mayRead()) {
     @if (accountEnforced() === true) {
@@ -32,330 +21,288 @@
   } @else {
     @if (!mayRead()) {
       <p class="adm-callout adm-callout--info" data-testid="device-permits-only-notice">
-        {{ 'resolution.account.denied' | transloco }} Your Security Administrator grant
-        permits read-only device contact and offline permission lookup only; commercial and subscription terms are not loaded.
+        {{ 'resolution.account.denied' | transloco }}
+        {{ 'resolution.account.devicePermitsOnlyDetail' | transloco }}
       </p>
     }
-    <form class="ib-panel status-lookup" (submit)="lookup($event)">
-      <div class="adm-lookup-bar">
-        <div class="adm-field">
-          <label class="status-label-row" for="status-account">
-            <span>{{ 'recordPicker.billing-accounts' | transloco }}</span>
-            <ib-kbd [keys]="['/']" />
-          </label>
-          <adm-record-picker #accountInputEl controlId="status-account" [purpose]="mayRead() ? 'account-status' : 'device-permits'"
-            [value]="accountId()" (picked)="changeAccount($event?.id ?? '')" />
-        </div>
-        <button ibButton variant="primary" type="submit" [disabled]="outcome() === 'loading'">
-          {{ (mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco }}
-        </button>
-      </div>
-    </form>
 
-    @switch (linkedState()) {
-      @case ('invalid') {
-        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-invalid">
-          {{ 'resolution.account.linkedInvalid' | transloco }}
-        </p>
-      }
-      @case ('resolved') {
-        <p class="adm-callout adm-callout--info" role="status" tabindex="-1" data-testid="linked-attention-resolved">
-          {{ 'resolution.account.linkedResolved' | transloco }}
-        </p>
-      }
-      @case ('open') {
-        @if (linkedItem(); as focused) {
-          <section class="ib-panel" aria-labelledby="linked-attention-heading" aria-live="polite" data-testid="linked-attention-banner" [attr.data-focus]="focusedSection()">
-            <h2 id="linked-attention-heading" tabindex="-1" class="ib-panel__title">{{ 'resolution.account.linkedHeading' | transloco }}</h2>
-            <p class="adm-panel-sub">
-              {{ 'accessAttention.subKind.' + focused.subKind | transloco }} (<code>{{ focused.subKind }}</code>) ·
-              {{ 'accessAttention.status.' + focused.status | transloco }}
-              @if (focused.expiresAt) {
-                · {{ 'resolution.account.linkedEnds' | transloco }}
-                <ib-zoned-instant [value]="focused.expiresAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />
-                (<ib-zoned-instant [value]="focused.expiresAt" [locale]="language()" timeZone="UTC" zoneLabel="UTC" precision="exact" [trimFraction]="true" />)
+    <adm-account-linked-attention
+      [target]="linkedTarget()"
+      [staticState]="linkedStaticState()"
+      [focusedSection]="focusedSection()"
+      [mayRead]="mayRead()"
+      [language]="language()"
+    />
+
+    <div class="adm-split accounts-split">
+      <adm-account-master-list
+        #masterListEl
+        [purpose]="mayRead() ? 'account-status' : 'device-permits'"
+        [accountId]="accountId()"
+        [selectedAccountId]="selected()"
+        [loading]="outcome() === 'loading'"
+        [readLabel]="(mayRead() ? 'resolution.account.readStatus' : 'resolution.account.readPermits') | transloco"
+        (accountChanged)="changeAccount($event)"
+        (lookupSubmitted)="lookup($event)"
+        (accountSelected)="selectFromDirectory($event)"
+      />
+
+      <section class="adm-split-pane inspector-pane">
+        @if (selected(); as account) {
+          <header class="adm-inspector-head">
+            <div class="inspector-head__copy">
+              <div class="inspector-head__title">
+                <h2 tabindex="-1" data-testid="account-inspector-heading">
+                  {{ selectedMeta()?.name || ('resolution.account.title' | transloco) }}
+                </h2>
+                <span class="adm-mono inspector-head__ref">{{ selectedMeta()?.reference || account }}</span>
+              </div>
+              @if (selectedMeta()?.reference) {
+                <span class="adm-cmd-strip__meta adm-mono">{{ account }}</span>
               }
-            </p>
-            @if (focused.actorGuidance === 'MerchantBillingOwner') {
-              <p class="adm-callout adm-callout--warn" data-testid="linked-attention-guidance">
-                {{ 'resolution.account.linkedOwnerGuidance' | transloco }}
-              </p>
-            }
-          </section>
-        }
-      }
-      @case ('denied') {
-        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-denied">
-          {{ 'resolution.account.linkedDenied' | transloco }}
-        </p>
-      }
-      @case ('session') {
-        <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="linked-attention-session">
-          {{ 'resolution.account.linkedSession' | transloco }}
-        </p>
-      }
-      @case ('unavailable') {
-        <div class="adm-callout adm-callout--warn status-inline-alert" role="alert" data-testid="linked-attention-unavailable">
-          <span>{{ 'resolution.account.linkedUnavailable' | transloco }}</span>
-          <button #linkedRetry ibButton variant="secondary" size="sm" type="button" data-testid="linked-attention-retry" (click)="retryLinked(linkedRetry)">
-            {{ 'resolution.common.retry' | transloco }}
-          </button>
-        </div>
-      }
-    }
-
-    @if (mayRead()) {
-      @switch (outcome()) {
-        @case ('loading') { <p class="adm-callout adm-callout--info" role="status">{{ 'resolution.account.loading' | transloco }}</p> }
-        @case ('denied') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.account.denied' | transloco }}</p> }
-        @case ('missing') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.account.missing' | transloco }}</p> }
-        @case ('session') { <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">{{ 'resolution.common.sessionEnded' | transloco }}</p> }
-        @case ('unavailable') {
-          <div class="ib-error-banner status-inline-alert" role="alert">
-            <span>{{ 'resolution.account.unavailable' | transloco }}</span>
-            <button #statusRetry ibButton variant="secondary" size="sm" type="button" data-testid="account-status-retry" (click)="reload(statusRetry)">
-              {{ 'resolution.common.retry' | transloco }}
-            </button>
-          </div>
-        }
-      }
-    }
-
-    @if (closureUnavailable()) {
-      <p class="adm-callout adm-callout--warn" role="status">{{ 'resolution.account.closureUnavailable' | transloco }}</p>
-    }
-    @if (closures(); as saved) {
-      <section class="ib-panel" aria-labelledby="closure-heading" data-testid="provider-closure-detail">
-        <div class="adm-panel-head">
-          <div class="adm-panel-head__copy">
-            <h2 id="closure-heading" class="ib-panel__title">Operational closures</h2>
-            <p class="adm-panel-sub">Recorded closure decisions and merchant acknowledgement state.</p>
-          </div>
-          @if (saved.length) {
-            <span class="adm-pill adm-pill--warn ib-num">{{ saved.length }} {{ saved.length === 1 ? 'record' : 'records' }}</span>
-          }
-        </div>
-        @for (closure of saved; track closure.id) {
-          <article class="adm-subcard closure-record">
-            <div class="closure-record__head">
-              <h3>{{ closure.scope === 'Account' ? 'Billing account closure' : 'Single shop closure' }}</h3>
-              <span class="adm-pill ib-num">Saved {{ exact(closure.savedAt) }}</span>
-            </div>
-            <p class="adm-panel-sub">Subscriptions, payments and refunds remain unchanged by closure.</p>
-            <ul class="closure-shops">
-              @for (shop of closure.shops; track shop.shopId) {
-                <li class="closure-shop-item" data-testid="provider-closure-shop">
-                  <div class="closure-shop-item__top">
-                    <strong>{{ shop.shopName }}</strong>
-                    <p
-                      class="adm-pill"
-                      [class.adm-pill--success]="shop.propagation === 'Applied'"
-                      [class.adm-pill--warn]="shop.propagation === 'Pending'"
-                      [class.adm-pill--danger]="shop.propagation === 'NeedsReview'"
-                      data-testid="provider-closure-propagation"
-                    >{{ closureStates[shop.propagation] }}</p>
-                  </div>
-                  @if (shop.savedShopRevision) {
-                    <p class="closure-meta ib-num">Saved shop revision {{ shop.savedShopRevision }}</p>
-                  }
-                  @if (shop.appliedShopRevision && shop.acknowledgedAt) {
-                    <p class="closure-meta ib-num">Shop revision {{ shop.appliedShopRevision }} acknowledged {{ exact(shop.acknowledgedAt) }}</p>
-                  }
-                  @if (shop.reopening; as reopening) {
-                    <p class="closure-meta ib-num" data-testid="provider-reopening-propagation">
-                      Reopening reviewed {{ exact(reopening.reopenedAt) }} ·
-                      {{ closureStates[reopening.propagation === 'Acknowledged' ? 'Applied' : reopening.propagation] }}
-                    </p>
-                  } @else if (mayGrant()) {
-                    <a class="closure-reopen-link" routerLink="/restrictions/reopening" [queryParams]="{ account: selected() }">Review reopening</a>
-                  }
-                </li>
-              }
-            </ul>
-          </article>
-        } @empty {
-          <p class="adm-callout">No operational closures are recorded for this account.</p>
-        }
-        @if (saved.length) {
-          <p class="adm-field__hint">Merchant acknowledgement confirms the service projection. It does not establish enforcement on disconnected devices.</p>
-        }
-      </section>
-    }
-
-    @if (status(); as current) {
-      @if (!hasSynchronization()) {
-        <p class="adm-callout adm-callout--warn">{{ 'resolution.account.syncUnavailable' | transloco }}</p>
-      }
-      <p class="adm-field__hint ib-num" data-testid="provider-zone-note">
-        {{ 'resolution.account.evaluatedAt' | transloco }}
-        <ib-zoned-instant [value]="current.evaluatedAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" />.
-        {{ 'resolution.account.zoneNote' | transloco }}
-      </p>
-      @for (item of current.items; track item.status.termId) {
-        <section
-          class="ib-panel"
-          data-testid="provider-term"
-          [attr.data-focused]="focusedTerm() === item.status.termId ? 'true' : null"
-          [attr.aria-label]="'Term ' + item.status.termId"
-        >
-          <div class="adm-panel-head">
-            <div class="adm-panel-head__copy">
-              <h2 class="ib-panel__title" tabindex="-1">{{ stateLabel(item.status.state) }}</h2>
-              <p class="adm-panel-sub">{{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.basisNotRecorded' | transloco) }}</p>
             </div>
             <div class="adm-actions">
-              <span
-                class="adm-pill"
-                [class.adm-pill--success]="item.status.state === 'Active'"
-                [class.adm-pill--warn]="item.status.state === 'Grace'"
-                [class.adm-pill--danger]="item.status.state === 'Expired' || item.status.state === 'Suspended'"
-              >{{ stateLabel(item.status.state) }}</span>
-              @if (item.status.developmentFixture) {
-                <span class="adm-pill adm-pill--info"><strong>Development fixture</strong></span>
+              @if (mayRead()) {
+                <button
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="outcome() === 'loading'"
+                  (click)="reload()"
+                >
+                  <svg lucideRefreshCw [size]="14" aria-hidden="true" />
+                  <span>{{ 'resolution.account.inspector.refresh' | transloco }}</span>
+                </button>
+                <a
+                  ibButton
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="['/accounts', account, 'timeline']"
+                  data-testid="account-timeline-link"
+                >
+                  <span>{{ 'resolution.account.inspector.openTimeline' | transloco }}</span>
+                  <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                </a>
               }
             </div>
-          </div>
+          </header>
 
-          @if (item.status.evidenceState === 'Incomplete') {
-            <p class="adm-callout adm-callout--warn">{{ 'resolution.account.evidenceIncomplete' | transloco }}</p>
-          }
-          @if (item.status.evidenceState === 'NeedsReview') {
-            <p class="ib-error-banner">{{ 'resolution.account.evidenceNeedsReview' | transloco }}</p>
-          }
+          <adm-workspace-tabs
+            class="inspector-tabs"
+            [tabs]="tabs()"
+            [activeId]="resolvedTab()"
+            [ariaLabel]="'resolution.account.tabs.ariaLabel' | transloco"
+            (tabSelected)="selectTab($event)"
+          />
 
-          <dl class="status-facts">
-            <dt>{{ 'resolution.account.accessBasis' | transloco }}</dt><dd>{{ item.status.basis ? basisLabel(item.status.basis) : ('resolution.account.notRecorded' | transloco) }}</dd>
-            @if (item.status.basis === 'Complimentary') {
-              <dt>{{ 'resolution.account.courtesyStarts' | transloco }}</dt>
-              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>{{ 'resolution.account.courtesyEnds' | transloco }}</dt>
-              <dd data-testid="provider-courtesy-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>{{ 'resolution.account.payment' | transloco }}</dt><dd>{{ 'resolution.account.paymentComplimentary' | transloco }}</dd>
-            } @else if (item.status.basis === 'Trial') {
-              <dt>{{ 'resolution.account.trialStarts' | transloco }}</dt>
-              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>{{ 'resolution.account.trialEnds' | transloco }}</dt>
-              <dd data-testid="provider-trial-ends"><ib-zoned-instant [value]="item.status.accessEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>{{ 'resolution.account.payment' | transloco }}</dt><dd>{{ 'resolution.account.paymentTrial' | transloco }}</dd>
-            } @else {
-              <dt>{{ 'resolution.account.starts' | transloco }}</dt>
-              <dd><ib-zoned-instant [value]="item.status.startsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true" /></dd>
-              <dt>{{ 'resolution.account.paidThrough' | transloco }}</dt>
-              <dd data-testid="provider-paid-through">
-                <ib-zoned-instant [value]="item.status.paidThrough" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
-                  [fallback]="'resolution.account.notRecorded' | transloco" />
-              </dd>
-            }
-            <dt>{{ 'resolution.account.graceEnds' | transloco }}</dt>
-            <dd data-testid="provider-grace-ends">
-              <ib-zoned-instant [value]="item.status.graceEndsAt" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
-                [fallback]="(item.status.evidenceState === 'Complete' ? 'resolution.account.noGrace' : 'resolution.account.notRecorded') | transloco" />
-            </dd>
-            <dt>{{ 'resolution.account.nextDeadline' | transloco }}</dt>
-            <dd data-testid="provider-next-deadline">
-              <ib-zoned-instant [value]="item.status.nextDeadline" [locale]="language()" timeZone="Asia/Kolkata" zoneLabel="IST" precision="exact" [trimFraction]="true"
-                [fallback]="'resolution.account.none' | transloco" />
-            </dd>
-            <dt>{{ (item.status.basis === 'Complimentary' || item.status.basis === 'Trial' ? 'resolution.account.includedCapacity' : 'resolution.account.purchasedCapacity') | transloco }}</dt>
-            <dd>{{ item.status.coverageMode }}, {{ item.status.purchasedCapacity }}</dd>
-            <dt>{{ 'resolution.account.membersPerShop' | transloco }}</dt><dd>{{ item.status.memberAllowance ?? ('resolution.account.notRecorded' | transloco) }}</dd>
-            @if (item.status.commercial; as commercial) {
-              <dt>{{ 'resolution.account.subscriptionPrice' | transloco }}</dt><dd class="ib-num" data-testid="provider-price">{{ rupees(commercial.pricePaise) }}</dd>
-            }
-            <dt class="covered-shops-label">Covered shops ({{ item.coveredShopCount }})</dt>
-            <dd class="covered-shops">
-              @for (shop of item.coveredShops; track shop.shopId) {
-                <div class="shop">
-                  <div class="shop__head">
-                    <strong>{{ shop.shopName }}</strong>
-                    @if (shop.synchronization; as sync) {
-                      <div class="adm-actions">
-                        <p class="adm-pill adm-pill--info">
-                          <strong data-testid="provider-sync-state">{{ syncStates[sync.state] }}</strong>
-                        </p>
-                        <p
-                          class="adm-pill"
-                          [class.adm-pill--success]="!!sync.enforcementActivatedAt"
-                          data-testid="provider-shop-enforcement"
-                        >
-                          {{
-                            (sync.enforcementActivatedAt
-                              ? 'resolution.account.enforced'
-                              : 'resolution.account.observeOnly') | transloco
-                          }}
-                        </p>
-                      </div>
-                    }
+          <div class="adm-detail-scroll">
+            @if (mayRead()) {
+              @switch (outcome()) {
+                @case ('loading') {
+                  <p class="adm-callout adm-callout--info" role="status">
+                    {{ 'resolution.account.loading' | transloco }}
+                  </p>
+                }
+                @case ('denied') {
+                  <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">
+                    {{ 'resolution.account.denied' | transloco }}
+                  </p>
+                }
+                @case ('missing') {
+                  <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">
+                    {{ 'resolution.account.missing' | transloco }}
+                  </p>
+                }
+                @case ('session') {
+                  <p class="ib-error-banner" role="alert" tabindex="-1" data-testid="account-status-alert">
+                    {{ 'resolution.common.sessionEnded' | transloco }}
+                  </p>
+                }
+                @case ('unavailable') {
+                  <div class="ib-error-banner status-inline-alert" role="alert">
+                    <span>{{ 'resolution.account.unavailable' | transloco }}</span>
+                    <button
+                      #statusRetry
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      data-testid="account-status-retry"
+                      (click)="reload(statusRetry)"
+                    >
+                      {{ 'resolution.common.retry' | transloco }}
+                    </button>
                   </div>
-                  @if (shop.synchronization; as sync) {
-                    <dl class="status-facts shop-sync-dl">
-                      <dt>Saved in licensing</dt><dd data-testid="provider-sync-saved">Account {{ sync.savedAccountRevision }} · Shop {{ sync.savedShopRevision }}</dd>
-                      <dt>Saved policy verified</dt><dd>{{ exact(sync.savedVerifiedAt) }}</dd>
-                      <dt>Confirmed by merchant</dt>
-                      <dd data-testid="provider-sync-applied">{{ sync.appliedShopRevision === null
-                        ? 'Not confirmed yet' : 'Account ' + sync.appliedAccountRevision + ' · Shop ' + sync.appliedShopRevision }}</dd>
-                      <dt>Last synchronized</dt><dd data-testid="provider-sync-time">{{ exact(sync.lastSynchronizedAt) ?? 'Not confirmed yet' }}</dd>
-                      <dt>Delivery</dt><dd data-testid="provider-sync-delivery">{{ deliveries[sync.delivery] }}</dd>
-                      <dt>{{ 'resolution.account.enforcement' | transloco }}</dt>
-                      <dd data-testid="provider-sync-enforcement">
-                        {{ (sync.enforcementActivatedAt ? 'resolution.account.enforced' : 'resolution.account.observeOnly') | transloco }}
-                      </dd>
-                      @if (sync.enforcementActivatedAt; as activatedAt) {
-                        <dt>{{ 'resolution.account.enforcementActivatedAt' | transloco }}</dt>
-                        <dd class="ib-num" data-testid="provider-sync-enforcement-activated-at">{{ exact(activatedAt) }}</dd>
-                      }
-                      @if (sync.attention; as attention) {
-                        <dt>Review reference</dt><dd data-testid="provider-sync-attention">{{ attention }}</dd>
-                      }
-                    </dl>
-                  } @else if (hasSynchronization()) {
-                    <p class="adm-field__hint">{{ 'resolution.account.shopSyncUnavailable' | transloco }}</p>
+                }
+              }
+            }
+
+            @switch (resolvedTab()) {
+              @case ('overview') {
+                <adm-account-terms-panel
+                  [account]="account"
+                  [status]="status()"
+                  [closures]="closures()"
+                  [closureUnavailable]="closureUnavailable()"
+                  [focusedTerm]="focusedTerm()"
+                  [mayGrant]="mayGrant()"
+                  [language]="language()"
+                  (openShopTimeline)="openShopTimeline($event)"
+                />
+              }
+
+              @case ('timeline') {
+                <adm-account-timeline-panel
+                  [account]="account"
+                  [shop]="timelineShop()"
+                  [embedded]="true"
+                  (shopSelected)="openShopTimeline($event)"
+                  (shopCleared)="clearTimelineShop()"
+                />
+              }
+
+              @case ('devices') {
+                @if (mayReadDevicePermits()) {
+                  <adm-device-permit-panel [account]="account" [shops]="accountShops()" />
+                }
+                @if (mayRead()) {
+                  <adm-notification-preview [account]="account" />
+                }
+              }
+
+              @case ('grants') {
+                @if (mayGrant()) {
+                  <div [attr.data-testid]="focusedSection() === 'grant' ? 'focused-grant-panel' : null">
+                    <adm-complimentary-grant [accountId]="account" (granted)="reload()" />
+                  </div>
+                  <div [attr.data-testid]="focusedSection() === 'trial' ? 'focused-trial-panel' : null">
+                    <adm-trial-extension [accountId]="account" [trials]="trialShops()" (extended)="reload()" />
+                  </div>
+                }
+              }
+
+              @case ('coverage') {
+                @if (mayGrant()) {
+                  <div class="workflow-cards">
+                    <article class="adm-section-card">
+                      <div class="adm-section-card__head">
+                        <h3>{{ 'resolution.coverageExceptions.title' | transloco }}</h3>
+                      </div>
+                      <div class="adm-section-card__body workflow-card__body">
+                        <p class="adm-panel-sub">
+                          {{ 'resolution.account.inspector.coverageExceptionsDesc' | transloco }}
+                        </p>
+                        <a
+                          ibButton
+                          variant="primary"
+                          size="sm"
+                          [routerLink]="['/accounts', account, 'coverage-exceptions']"
+                          data-testid="provider-coverage-exceptions-link"
+                        >
+                          <span>{{ 'resolution.account.inspector.openCoverageExceptions' | transloco }}</span>
+                          <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
+
+                    <article class="adm-section-card">
+                      <div class="adm-section-card__head">
+                        <h3>{{ 'resolution.coverageTransfers.title' | transloco }}</h3>
+                      </div>
+                      <div class="adm-section-card__body workflow-card__body">
+                        <p class="adm-panel-sub">
+                          {{ 'resolution.account.inspector.coverageTransfersDesc' | transloco }}
+                        </p>
+                        <a
+                          ibButton
+                          variant="primary"
+                          size="sm"
+                          [routerLink]="['/accounts', account, 'coverage-transfers']"
+                          data-testid="provider-coverage-transfers-link"
+                        >
+                          <span>{{ 'resolution.account.inspector.openCoverageTransfers' | transloco }}</span>
+                          <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
+                  </div>
+                }
+              }
+
+              @case ('restrictions') {
+                <div class="workflow-cards">
+                  @if (mayRestrictions()) {
+                    <article class="adm-section-card">
+                      <div class="adm-section-card__head">
+                        <h3>{{ 'resolution.account.inspector.suspensionsTitle' | transloco }}</h3>
+                      </div>
+                      <div class="adm-section-card__body workflow-card__body">
+                        <p class="adm-panel-sub">
+                          {{ 'resolution.account.inspector.suspensionsDesc' | transloco }}
+                        </p>
+                        <div class="adm-actions">
+                          @if (mayReadDevicePermits()) {
+                            <button
+                              ibButton
+                              variant="secondary"
+                              size="sm"
+                              type="button"
+                              (click)="selectTab('devices')"
+                            >
+                              {{ 'resolution.account.inspector.verifyPermitsFirst' | transloco }}
+                            </button>
+                          }
+                          <a
+                            ibButton
+                            variant="primary"
+                            size="sm"
+                            routerLink="/restrictions"
+                            [queryParams]="{ account: account }"
+                            data-testid="provider-restrictions-link"
+                          >
+                            <span>{{ 'resolution.account.inspector.openSuspensions' | transloco }}</span>
+                            <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                          </a>
+                        </div>
+                      </div>
+                    </article>
+                  }
+
+                  @if (mayRead()) {
+                    <article class="adm-section-card">
+                      <div class="adm-section-card__head">
+                        <h3>{{ 'resolution.account.inspector.reopeningTitle' | transloco }}</h3>
+                      </div>
+                      <div class="adm-section-card__body workflow-card__body">
+                        <p class="adm-panel-sub">
+                          {{ 'resolution.account.inspector.reopeningDesc' | transloco }}
+                        </p>
+                        <a
+                          ibButton
+                          variant="primary"
+                          size="sm"
+                          routerLink="/restrictions/reopening"
+                          [queryParams]="{ account: account }"
+                          data-testid="provider-reopening-link"
+                        >
+                          <span>{{ 'resolution.account.inspector.openReopening' | transloco }}</span>
+                          <svg lucideArrowRight [size]="14" aria-hidden="true" />
+                        </a>
+                      </div>
+                    </article>
                   }
                 </div>
               }
-            </dd>
-          </dl>
-          @if (selected(); as account) {
-            @if (item.status.cancellation; as change) {
-              <adm-account-cancellation-detail [account]="account" [term]="item.status.termId" [change]="change" />
             }
-          }
-        </section>
-      } @empty {
-        <section class="ib-panel">
-          <p class="adm-callout" role="status" tabindex="-1" data-testid="account-status-empty">{{ 'resolution.account.noTerms' | transloco }}</p>
-        </section>
-      }
-    }
-    @if (selected(); as account) {
-      <p class="ib-panel status-nav-panel">
-        <a class="status-nav-link" [routerLink]="['/accounts', account, 'timeline']" data-testid="account-timeline-link">
-          <span>{{ 'reporting.title' | transloco }}</span>
-          <svg lucideArrowRight [size]="15" aria-hidden="true" />
-        </a>
-      </p>
-      @if (mayRead()) {
-        <adm-notification-preview [account]="account" />
-      }
-      <adm-device-permit-panel [account]="account" [shops]="accountShops()" />
-    }
-    @if (mayGrant() && selected(); as account) {
-      <section class="ib-panel status-nav-panel">
-        <a class="status-nav-link" [routerLink]="['/accounts', account, 'coverage-exceptions']" data-testid="provider-coverage-exceptions-link">
-          <span>{{ 'resolution.coverageExceptions.title' | transloco }}</span>
-          <svg lucideArrowRight [size]="15" aria-hidden="true" />
-        </a>
-        <a class="status-nav-link" [routerLink]="['/accounts', account, 'coverage-transfers']" data-testid="provider-coverage-transfers-link">
-          <span>{{ 'resolution.coverageTransfers.title' | transloco }}</span>
-          <svg lucideArrowRight [size]="15" aria-hidden="true" />
-        </a>
+          </div>
+        } @else {
+          <div class="inspector-empty" data-testid="account-inspector-empty">
+            <h2>{{ 'resolution.account.master.selectPromptTitle' | transloco }}</h2>
+            <p class="adm-panel-sub">{{ 'resolution.account.master.selectPromptDesc' | transloco }}</p>
+          </div>
+        }
       </section>
-      <div [attr.data-testid]="focusedSection() === 'grant' ? 'focused-grant-panel' : null">
-        <adm-complimentary-grant [accountId]="account" (granted)="reload()" />
-      </div>
-      <div [attr.data-testid]="focusedSection() === 'trial' ? 'focused-trial-panel' : null">
-        <adm-trial-extension [accountId]="account" [trials]="trialShops()" (extended)="reload()" />
-      </div>
-    }
+    </div>
   }
 </main>

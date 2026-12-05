@@ -1,8 +1,73 @@
+import type { WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import type { RefundIntakeItem } from '../payments/refunds/refund-intake-api.service';
 import {
   sameAccess, sameInstant, type ApproveRefundCommand, type RefundApprovalPreview,
   type RefundApprovalReceipt, type RefundTreatment,
 } from './refund-approval-api.service';
+
+const BILLING_ROUTES: Readonly<Record<string, string>> = {
+  payments: '/payments',
+  review: '/payments/review',
+  documents: '/payments/documents',
+  refunds: '/payments/refunds',
+  report: '/reports/money',
+};
+
+export function buildRefundBillingTabs(translate: (key: string) => string): readonly WorkspaceTabItem[] {
+  return [
+    { id: 'payments', label: translate('billingHub.tabs.payments') },
+    { id: 'review', label: translate('billingHub.tabs.review') },
+    { id: 'documents', label: translate('billingHub.tabs.documents') },
+    { id: 'refunds', label: translate('billingHub.tabs.refunds') },
+    { id: 'report', label: translate('billingHub.tabs.report') },
+  ];
+}
+
+export function refundBillingTarget(tabId: string, account: string, order: string) {
+  const queryParams: Record<string, string> = {};
+  if (account) queryParams['account'] = account;
+  if (order && tabId !== 'report') queryParams['order'] = order;
+  return { route: BILLING_ROUTES[tabId] ?? '/payments/refunds', queryParams };
+}
+
+export function applyApprovalResult(
+  item: RefundIntakeItem | null,
+  result: RefundApprovalReceipt,
+): RefundIntakeItem | null {
+  if (item?.status !== 'Requested') {
+    return item;
+  }
+  return {
+    ...item,
+    status: result.status,
+    approvedAmountPaise: result.approvedAmountPaise,
+    providerState: item.paymentSource === 'Online' ? 'Reserved' : 'Manual',
+    accessDisposition: item.paymentSource === 'Online' ? 'AwaitingConfirmation' : 'Applied',
+  };
+}
+
+export function buildApproveRefundCommand(
+  preview: RefundApprovalPreview,
+  input: { readonly amountPaise: number; readonly treatment: RefundTreatment; readonly effectiveAt: string | null },
+  reason: string,
+): ApproveRefundCommand {
+  return {
+    operationKey: crypto.randomUUID(),
+    ...input,
+    reason,
+    expectedVersion: preview.receiptVersion,
+    impactDigest: preview.impactDigest,
+    confirmed: true,
+    reviewedAccess: preview.access,
+    reviewedPayment: {
+      orderId: preview.orderId,
+      confirmationId: preview.confirmationId,
+      verifiedAmountPaise: preview.verifiedAmountPaise,
+      requestedAmountPaise: preview.requestedAmountPaise,
+      remainingAmountPaise: preview.remainingAmountPaise,
+    },
+  };
+}
 
 export const TREATMENT_CHOICES: readonly { readonly value: RefundTreatment; readonly label: string; readonly detail: string }[] = [
   { value: 'Preserve', label: 'Preserve access',

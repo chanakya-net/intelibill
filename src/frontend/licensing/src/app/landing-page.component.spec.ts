@@ -75,7 +75,7 @@ describe('provider console landing', () => {
 
   it('links the catalogue drafts only for the Licensing Manager grant', () => {
     const { page } = render('none', ['licensing-manager']);
-    expect(page.querySelector('a[href="/catalogue"]')?.textContent).toContain('Plan catalogue drafts');
+    expect(page.querySelector('a[href="/catalogue"]')).toBeTruthy();
     TestBed.resetTestingModule();
     const other = render('none', ['support', 'platform-owner']);
     expect(other.page.querySelector('a[href="/catalogue"]')).toBeNull();
@@ -94,14 +94,36 @@ describe('provider console landing', () => {
     expect(support.page.querySelector('a[href="/accounts"]')?.textContent).toContain('Account access status');
   });
 
+  it('shows one home link per available workspace', () => {
+    const { page } = render('none', [
+      'billing',
+      'support',
+      'licensing-manager',
+      'shop-registrations.read',
+      'admin.access.manage',
+      'admin.audit.identity.read',
+    ]);
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('main a[href]'), (link) =>
+      link.getAttribute('href'),
+    );
+    expect(links.sort()).toEqual(['/accounts', '/admin-users', '/attention/finance', '/catalogue', '/payments']);
+  });
+
+  it('links device sessions when the operator has no grants', () => {
+    const { page } = render('none', []);
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('main a[href]'), (link) =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/security/sessions']);
+  });
+
   it('translates the overview when the console language changes', () => {
     const { view, page } = render('none', ['billing', 'support']);
 
     TestBed.inject(TranslocoService).setActiveLang('ta-IN');
     view.detectChanges();
     expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('ta-IN');
-    expect(page.querySelector('h1')?.textContent).toBe(ta.console.shell.eyebrow);
-    expect(page.textContent).toContain(ta.console.landing.workspacesTitle);
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe(ta.console.shell.eyebrow);
     expect(page.textContent).toContain(ta.console.shell.grantCount.replace('{{count}}', '2'));
   });
 });

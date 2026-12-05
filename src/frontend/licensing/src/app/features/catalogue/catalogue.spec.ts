@@ -185,7 +185,8 @@ describe('catalogue draft editor', () => {
   });
 
   it('keeps trial caps explicit with a fixed fourteen-day trial', () => {
-    const { page, api, field, submit } = render(['licensing-manager'], trialDraft);
+    const { page, api, click, field, submit } = render(['licensing-manager'], trialDraft);
+    click('Trial Policy');
     expect(page.textContent).toContain('fixed 14 calendar days');
     expect(page.querySelector('[data-testid="trial-missing"]')?.textContent).toContain('Concurrent trial shop cap');
     field('#shop-cap', '0');
@@ -201,7 +202,8 @@ describe('catalogue draft editor', () => {
   });
 
   it('creates the first trial policy draft without naming a draft version', () => {
-    const { api, field, submit } = render();
+    const { api, click, field, submit } = render();
+    click('Trial Policy');
     field('#member-cap', '5');
     submit('adm-trial-policy-editor form');
     expect(api.saveTrial).toHaveBeenCalledWith({
@@ -211,7 +213,8 @@ describe('catalogue draft editor', () => {
 });
 
 it('shows immutable publication history on the Licensing Manager catalogue', () => {
-  const { page } = render();
+  const { page, click } = render();
+  click('Published History');
   expect([...page.querySelectorAll('h2')].map(heading => heading.textContent?.trim())).toContain('Published versions');
 });
 
@@ -228,6 +231,7 @@ const publishedPlan: PublishedVersion = {
 
 it('retires after confirmation and keeps the original key after an unknown outcome and missing lookup', () => {
   const { page, view, api, click, field, submit } = render(undefined, null, [publishedPlan]);
+  click('Published History');
   click('Retire from new purchase');
   const confirm = page.querySelector<HTMLButtonElement>('adm-catalogue-retirement button[type="submit"]')!;
   expect(confirm.disabled).toBe(true);
@@ -252,6 +256,7 @@ it('retires after confirmation and keeps the original key after an unknown outco
 it('retries an uncommitted retirement after fresh MFA only for the original administrator', () => {
   const initial = render(undefined, null, [publishedPlan]);
   const { api, adminId, sessionId, reload } = initial;
+  initial.click('Published History');
   initial.click('Retire from new purchase');
   initial.field('#retirement-reason', 'Local fixture withdrawal');
   initial.page.querySelector<HTMLInputElement>('adm-catalogue-retirement input[type="checkbox"]')!.click();

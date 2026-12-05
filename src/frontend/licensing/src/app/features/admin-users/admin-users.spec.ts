@@ -1,19 +1,35 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { importProvidersFrom } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../core/auth/admin-browser-coordination.testing';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { appConfig } from '../../app.config';
 import { AdminSessionService } from '../auth/admin-session.service';
 
 const token = 'i1_' + 'A'.repeat(43) + 'b'.repeat(43);
+const sessionUrl = '/api/admin/auth/session';
+const inviteSnapshot = () => ({
+  capabilities: ['admin.invitations.manage'],
+  accessExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+});
 
 async function open(url: string) {
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url);
+  return harness;
+}
+
+async function openGuarded(http: HttpTestingController, url: string) {
+  const harness = await RouterTestingHarness.create();
+  const navigation = harness.navigateByUrl(url);
+  await vi.waitFor(() => http.expectOne(sessionUrl).flush(inviteSnapshot()));
+  await navigation;
+  harness.detectChanges();
   return harness;
 }
 
@@ -28,7 +44,12 @@ describe('administrator invitations', () => {
   beforeEach(() => {
     stubAdminBrowserCoordination();
     TestBed.configureTestingModule({
-      providers: [...appConfig.providers, provideHttpClientTesting(), provideLocationMocks()],
+      providers: [
+        ...appConfig.providers,
+        importProvidersFrom(adminTestI18n()),
+        provideHttpClientTesting(),
+        provideLocationMocks(),
+      ],
     });
     http = TestBed.inject(HttpTestingController);
   });
@@ -92,32 +113,30 @@ describe('administrator invitations', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('expired or was already used');
   });
 
-  it('refuses the invitation form without a provider session', async () => {
-    const harness = await open('/admin-users/invite');
-    http.expectOne('/api/admin/invitations/context').flush(null, { status: 401, statusText: 'Unauthorized' });
-    // The expired access token is renewed once; a refused refresh credential ends the session.
+  it('redirects unauthenticated invitation route access to sign-in', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/admin-users/invite');
+    await vi.waitFor(() => http.expectOne(sessionUrl).flush(null, { status: 401, statusText: 'Unauthorized' }));
     await vi.waitFor(() => http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf' }));
-    await vi.waitFor(() => http.expectOne('/api/admin/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' }));
-    const page: HTMLElement = harness.routeNativeElement!;
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(page.querySelector('[role="alert"]')?.textContent).toContain('Sign in with your provider account');
-    });
-    expect(page.querySelector('form')).toBeNull();
+    await vi.waitFor(() =>
+      http.expectOne('/api/admin/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' }),
+    );
+    await navigation;
+    expect(TestBed.inject(Location).path()).toBe('/auth/sign-in');
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'sign-in-csrf' });
   });
 
   it('discards the authorized form after an uncertain submit and rechecks only on explicit recovery', async () => {
     const service = TestBed.inject(AdminSessionService);
-    const session = '/api/admin/auth/session';
     const context = '/api/admin/invitations/context';
     const signInContext = '/api/admin/auth/sign-in/context';
     const refresh = '/api/admin/auth/refresh';
-    const snapshot = { capabilities: ['admin.invitations.manage'], accessExpiresAt: new Date(Date.now() + 60_000).toISOString() };
+    const snapshot = inviteSnapshot();
     const unauthorized = { status: 401, statusText: 'Unauthorized' };
     const checking = firstValueFrom(service.check());
-    http.expectOne(session).flush(snapshot);
+    http.expectOne(sessionUrl).flush(snapshot);
     await checking;
-    const harness = await open('/admin-users/invite');
+    const harness = await openGuarded(http, '/admin-users/invite');
     http.expectOne(context).flush({ requestToken: 'old-proof' });
     harness.detectChanges();
 
@@ -139,11 +158,11 @@ describe('administrator invitations', () => {
 
     const recovery = Array.from(page.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Try again')!;
     recovery.click();
-    http.expectOne(session).flush(null, unauthorized);
-    await vi.waitFor(() => http.expectOne(session).flush(null, unauthorized));
+    http.expectOne(sessionUrl).flush(null, unauthorized);
+    await vi.waitFor(() => http.expectOne(sessionUrl).flush(null, unauthorized));
     await vi.waitFor(() => http.expectOne(signInContext).flush({ requestToken: 'new-csrf' }));
     await vi.waitFor(() => http.expectOne(refresh).flush({}));
-    await vi.waitFor(() => http.expectOne(session).flush(snapshot));
+    await vi.waitFor(() => http.expectOne(sessionUrl).flush(snapshot));
     await vi.waitFor(() => http.expectOne(context).flush({ requestToken: 'fresh-proof' }));
     harness.detectChanges();
 
@@ -156,7 +175,7 @@ describe('administrator invitations', () => {
   });
 
   it('sends an invitation with the request token and confirms delivery', async () => {
-    const harness = await open('/admin-users/invite');
+    const harness = await openGuarded(http, '/admin-users/invite');
     http.expectOne('/api/admin/invitations/context').flush({ requestToken: 'owner-token' });
     harness.detectChanges();
 

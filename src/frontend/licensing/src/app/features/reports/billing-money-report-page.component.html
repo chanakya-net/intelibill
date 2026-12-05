@@ -1,8 +1,14 @@
-<main class="money-page adm-wide-main" *transloco="let t; read: 'moneyReport'">
-  <header class="adm-page-head">
-    <h1 class="ib-page-title">{{ t('title') }}</h1>
-    <p class="ib-subtitle">{{ t('subtitle') }}</p>
-  </header>
+<main class="money-page adm-wide-main adm-table-page" *transloco="let t; read: 'moneyReport'">
+  <adm-workspace-header [title]="t('title')" [description]="t('subtitle')" />
+
+  @if (mayRead()) {
+    <adm-workspace-tabs
+      [tabs]="billingTabs()"
+      activeId="report"
+      [ariaLabel]="'billingHub.tabsLabel' | transloco"
+      (tabSelected)="openBillingTab($event)"
+    />
+  }
 
   <form class="ib-panel money-filters" data-testid="money-filters" (submit)="apply($event)">
     <div class="adm-field">
@@ -26,8 +32,14 @@
         <span>{{ t('account') }}</span>
         <ib-kbd [keys]="['/']" />
       </label>
-      <adm-record-picker #accountInputEl controlId="money-account" purpose="money-report" [clearable]="true"
-            [value]="account()" (picked)="account.set($event?.id ?? '')" />
+      <adm-record-picker
+        #accountInputEl
+        controlId="money-account"
+        purpose="money-report"
+        [clearable]="true"
+        [value]="account()"
+        (picked)="account.set($event?.id ?? '')"
+      />
     </div>
     <p class="adm-panel-sub money-filters__zone">{{ t('zone') }}</p>
     <div class="adm-actions money-filters__actions">
@@ -170,7 +182,9 @@
                 [attr.data-status]="item.status"
               >
                 <td class="money-row__head ib-num">
-                  <strong>{{ t('kind.' + item.factKind) }}</strong> · {{ statusKey(item.status) | transloco }} · {{ paise(item.amountPaise) }} {{ item.currency }}
+                  <strong>{{ t('kind.' + item.factKind) }}</strong> ·
+                  {{ statusKey(item.status) | transloco }} ·
+                  {{ paise(item.amountPaise) }} {{ item.currency }}
                 </td>
                 <td data-testid="money-row-evidence">
                   <time [attr.datetime]="item.eventAt">{{ t(eventKey(item), { at: utc(item.eventAt) }) }}</time>
@@ -186,13 +200,62 @@
                 </td>
                 <td class="money-row__ids">
                   @if (descriptor(item); as current) {
-                <span>{{ current.accountName }} · {{ current.accountReference }}</span>
-                @if (current.orderReference) { <span> · {{ current.orderName }} · {{ current.orderReference }}</span> }
-              }
-                  <details><summary>{{ 'recordPicker.details' | transloco }}</summary>
+                    <div class="money-row__links">
+                      <a
+                        routerLink="/accounts"
+                        [queryParams]="{ account: item.accountId }"
+                        data-testid="money-row-account-link"
+                      >
+                        {{ current.accountName }} · {{ current.accountReference }}
+                      </a>
+                      @if (current.orderReference) {
+                        <a
+                          routerLink="/payments"
+                          [queryParams]="{ account: item.accountId, order: item.orderId }"
+                          data-testid="money-row-order-link"
+                        >
+                          {{ current.orderName }} · {{ current.orderReference }}
+                        </a>
+                      }
+                    </div>
+                  }
+                  <div class="money-row__links">
+                    <a
+                      routerLink="/accounts"
+                      [queryParams]="{ account: item.accountId }"
+                      data-testid="money-row-account-action"
+                    >
+                      {{ 'billingHub.links.openAccount' | transloco }}
+                    </a>
+                    <a
+                      routerLink="/payments"
+                      [queryParams]="{ account: item.accountId, order: item.orderId }"
+                      data-testid="money-row-payment-action"
+                    >
+                      {{ 'billingHub.links.openPayments' | transloco }}
+                    </a>
+                    <a
+                      routerLink="/payments/documents"
+                      [queryParams]="{ account: item.accountId, order: item.orderId }"
+                      data-testid="money-row-invoice-action"
+                    >
+                      {{ 'billingHub.links.openInvoices' | transloco }}
+                    </a>
+                    @if (item.factKind === 'Refund') {
+                      <a
+                        routerLink="/payments/refunds"
+                        [queryParams]="{ account: item.accountId, order: item.orderId }"
+                        data-testid="money-row-refund-action"
+                      >
+                        {{ 'billingHub.links.openRefunds' | transloco }}
+                      </a>
+                    }
+                  </div>
+                  <details>
+                    <summary>{{ 'recordPicker.details' | transloco }}</summary>
                     {{ t('factLabel') }} <code data-testid="money-row-fact">{{ item.factId }}</code> ·
-                  {{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
-                  {{ t('orderLabel') }} <code>{{ item.orderId }}</code>
+                    {{ t('accountLabel') }} <code>{{ item.accountId }}</code> ·
+                    {{ t('orderLabel') }} <code>{{ item.orderId }}</code>
                   </details>
                 </td>
               </tr>

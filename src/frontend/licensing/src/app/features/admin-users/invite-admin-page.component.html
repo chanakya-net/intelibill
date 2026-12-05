@@ -1,59 +1,106 @@
-<main>
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Provider Console</span>
-    </a>
-    <p class="ib-eyebrow">Team Provisioning</p>
-    <h1 class="ib-page-title">Invite an administrator</h1>
-    <p class="ib-subtitle">Send a one-use email invitation for a new provider console administrator.</p>
-  </header>
+<main class="adm-wide-main">
+  <adm-workspace-header
+    [title]="'governance.invitations.title' | transloco"
+    [description]="'governance.invitations.subtitle' | transloco"
+    backLink="/admin-users"
+    [backLabel]="'governance.invitations.backToAdminUsers' | transloco"
+  />
 
-  <section class="ib-panel" aria-label="Administrator invitations" [attr.aria-busy]="busy() || view() === 'loading'">
-    @if (error()) {
-      <p class="ib-error-banner" role="alert">{{ error() }}</p>
+  <adm-workspace-tabs
+    [tabs]="governanceTabs()"
+    [ariaLabel]="'governance.navLabel' | transloco"
+    activeId="invitations"
+  />
+
+  <section
+    class="ib-panel"
+    [attr.aria-label]="'governance.invitations.panelAria' | transloco"
+    [attr.aria-busy]="busy() || view() === 'loading'"
+  >
+    @if (errorKey()) {
+      <p class="ib-error-banner" role="alert">{{ errorKey() | transloco }}</p>
+      @if (reauthenticate()) {
+        <div class="adm-actions">
+          <a routerLink="/auth/sign-in" [queryParams]="{ returnTo: '/admin-users/invite' }">
+            {{ 'governance.common.signInAgain' | transloco }}
+          </a>
+        </div>
+      }
     }
     @switch (view()) {
       @case ('loading') {
-        <p class="adm-callout adm-callout--info" role="status">Checking your access…</p>
+        <p class="adm-callout adm-callout--info" role="status">
+          {{ 'governance.invitations.checkingAccess' | transloco }}
+        </p>
       }
       @case ('uncertain') {
         <div class="adm-actions">
-          <button ibButton variant="primary" type="button" (click)="recover()">Try again</button>
+          <button ibButton variant="primary" type="button" (click)="recover()">
+            {{ 'governance.common.tryAgain' | transloco }}
+          </button>
         </div>
       }
       @case ('denied') {
         <div class="adm-footer-links">
-          <a routerLink="/">Return to the Provider Console</a>
+          <a routerLink="/">{{ 'governance.invitations.returnToConsole' | transloco }}</a>
         </div>
       }
       @case ('sent') {
         @let invitation = sent();
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
-            <h2 class="ib-panel__title">Invitation sent</h2>
+            <h2 class="ib-panel__title">{{ 'governance.invitations.sentHeading' | transloco }}</h2>
           </div>
-          <span class="adm-pill adm-pill--success">Email dispatched</span>
+          <span class="adm-pill adm-pill--success">{{ 'governance.invitations.sentPill' | transloco }}</span>
         </div>
-        <p class="adm-callout adm-callout--success" role="status">
-          An invitation was emailed to {{ invitation?.email }}. The one-use link expires
-          {{ invitation?.expiresAt | date: 'medium' }}.
-        </p>
-        <p class="adm-callout">The new administrator receives no capabilities until they are granted separately.</p>
+        @if (invitation) {
+          <p class="adm-callout adm-callout--success" role="status">
+            {{ 'governance.invitations.sentLead' | transloco: { email: invitation.email } }}
+            <ib-zoned-instant
+              [value]="invitation.expiresAt"
+              [locale]="language()"
+              timeZone="Asia/Kolkata"
+              zoneLabel="IST"
+              precision="exact"
+              [trimFraction]="true"
+            />
+            (<ib-zoned-instant
+              [value]="invitation.expiresAt"
+              [locale]="language()"
+              timeZone="UTC"
+              zoneLabel="UTC"
+              precision="exact"
+              [trimFraction]="true"
+            />).
+          </p>
+        }
+        <p class="adm-callout">{{ 'governance.invitations.noGrantsNote' | transloco }}</p>
         <div class="adm-actions">
-          <button ibButton variant="primary" type="button" (click)="inviteAnother()">Invite another administrator</button>
+          <button ibButton variant="primary" type="button" (click)="inviteAnother()">
+            {{ 'governance.invitations.inviteAnother' | transloco }}
+          </button>
         </div>
       }
       @default {
         <form class="ib-form-section" (submit)="submit($event, email)">
           <div class="adm-field">
-            <label for="invite-email">Administrator email</label>
-            <input #email id="invite-email" type="email" autocomplete="off" maxlength="254"
-              placeholder="colleague@company.com" required spellcheck="false" />
-            <p class="adm-field__hint">They will confirm this address, choose a password and set up an authenticator app.</p>
+            <label for="invite-email">{{ 'governance.invitations.emailLabel' | transloco }}</label>
+            <input
+              #email
+              id="invite-email"
+              type="email"
+              autocomplete="off"
+              maxlength="254"
+              placeholder="colleague@company.com"
+              required
+              spellcheck="false"
+            />
+            <p class="adm-field__hint">{{ 'governance.invitations.emailHint' | transloco }}</p>
           </div>
           <div class="adm-actions">
-            <button ibButton variant="primary" type="submit" [disabled]="busy()">Send invitation</button>
+            <button ibButton variant="primary" type="submit" [disabled]="busy()">
+              {{ 'governance.invitations.sendAction' | transloco }}
+            </button>
           </div>
         </form>
       }

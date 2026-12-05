@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import hi from '../../../assets/i18n/hi-IN.json';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { TransferDrafts, TransferReviewApi, type TransferCommand, type TransferReceipt, type TransferReview } from './transfer-review-api';
 import { TransferReviewPageComponent } from './transfer-review-page.component';
 
@@ -41,7 +42,7 @@ function mount(capabilities = ['licensing-manager']) {
   };
   const paramMap = convertToParamMap({ accountId: source }), queryParamMap = convertToParamMap({ transfer });
   TestBed.configureTestingModule({ imports: [adminTestI18n(), TransferReviewPageComponent], providers: [
-    provideRouter([]), { provide: AdminSessionService, useValue: {
+    emptyAdminLookups, provideRouter([]), { provide: AdminSessionService, useValue: {
       adminId: signal('reviewer'), sessionId: signal('session'), capabilities: signal(capabilities),
     } }, { provide: TransferDrafts, useValue: drafts }, { provide: TransferReviewApi, useValue: api },
     { provide: ActivatedRoute, useValue: { paramMap: of(paramMap), queryParamMap: of(queryParamMap),
@@ -72,11 +73,14 @@ describe('coverage transfer review', () => {
     }));
     const fixture = ui.create(), el = await render(fixture);
     await vi.waitFor(() => { fixture.detectChanges(); expect(el.textContent).toContain('Carry one funded slot for North'); });
-    const reason = el.querySelector('textarea')!, checked = el.querySelector<HTMLInputElement>('input')!;
-    reason.value = 'Owners confirmed the exact interval'; reason.dispatchEvent(new Event('input'));
-    checked.checked = true; checked.dispatchEvent(new Event('change'));
+    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]')!;
+    const checked = el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]')!;
+    reason.value = 'Owners confirmed the exact interval';
+    reason.dispatchEvent(new Event('input'));
+    checked.checked = true;
+    checked.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    el.querySelector('button')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')!.click();
     await vi.waitFor(() => { fixture.detectChanges(); expect(el.textContent).toContain(failure === 'lost response' ? 'Outcome unconfirmed' : 'Check the saved decision'); });
     const frozen = ui.pending()!;
     expect(frozen.acknowledgedHistoricalBillsStay).toBe(true);
@@ -87,8 +91,12 @@ describe('coverage transfer review', () => {
       ui.api.preview.mockRejectedValueOnce(new Error('Preview unavailable'));
     }
     const reopened = ui.create(), page = await render(reopened);
-    await vi.waitFor(() => { reopened.detectChanges(); expect(page.textContent).toContain(frozen.operationKey); expect(page.querySelector('button:disabled')).toBeNull(); });
-    page.querySelector('button')!.click();
+    await vi.waitFor(() => {
+      reopened.detectChanges();
+      expect(page.textContent).toContain(frozen.operationKey);
+      expect(page.querySelector<HTMLButtonElement>('[data-testid="transfer-check"]')?.disabled).toBe(false);
+    });
+    page.querySelector<HTMLButtonElement>('[data-testid="transfer-check"]')!.click();
     await vi.waitFor(() => { reopened.detectChanges(); expect(page.textContent).toContain('Applied'); });
     expect(ui.api.decide).toHaveBeenLastCalledWith(source, transfer, 'session', frozen, true);
     expect(page.textContent).toContain('Applied');
@@ -254,6 +262,46 @@ describe('coverage transfer review', () => {
       expect(outcome).toContain(reasons['PermitCrossesCutover']);
       expect(outcome).toContain('PermitCrossesCutover');
       expect(outcome).not.toContain('Permit Crosses Cutover');
+    });
+  });
+
+  it('preserves ?account on back-link, refreshes on demand, and shows safe MFA returnTo link when recent MFA is required', async () => {
+    const ui = mount();
+    ui.api.decide.mockRejectedValueOnce(new HttpErrorResponse({
+      status: 403, error: { code: 'Coverage.ExceptionRecentMfaRequired' },
+    }));
+    const fixture = ui.create();
+    const el = await render(fixture);
+    expect(el.querySelector('a.adm-back-link')?.getAttribute('href')).toBe(`/accounts?account=${source}`);
+
+    const refreshBtn = await vi.waitFor(() => {
+      fixture.detectChanges();
+      const btn = el.querySelector<HTMLButtonElement>('[data-testid="transfer-refresh"]')!;
+      expect(btn.disabled).toBe(false);
+      return btn;
+    });
+    refreshBtn.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(ui.api.list).toHaveBeenCalledTimes(2);
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(refreshBtn.disabled).toBe(false);
+    });
+
+    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]')!;
+    const checked = el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]')!;
+    reason.value = 'Verified transfer';
+    reason.dispatchEvent(new Event('input'));
+    checked.checked = true;
+    checked.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="transfer-sign-in"]')?.getAttribute('href'))
+        .toContain('/auth/sign-in?returnTo=');
     });
   });
 });

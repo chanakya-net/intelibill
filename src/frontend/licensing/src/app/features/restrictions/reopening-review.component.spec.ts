@@ -1,8 +1,8 @@
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../auth/admin-session.service';
 import { ReopeningApi, type ReopeningImpact } from './reopening-api.service';
@@ -15,7 +15,7 @@ const shopId = 'c0000000-0000-4000-8000-000000000000';
 const ownerId = 'd0000000-0000-4000-8000-000000000000';
 const at = '2026-11-21T04:00:00Z';
 
-async function render(capabilities = ['licensing-manager'], coverageAdequate = true) {
+async function render(capabilities = ['licensing-manager'], coverageAdequate = true, waitForShop = true) {
   const impact: ReopeningImpact = {
     closureId, shopId, shopName: 'Lake Shop', closedAt: at, version: 1, impactDigest: 'a'.repeat(64),
     ownerConsents: [{ reference: 'REVIEW-898', displayName: 'Lake Owner', consentedAt: at }],
@@ -25,10 +25,10 @@ async function render(capabilities = ['licensing-manager'], coverageAdequate = t
   const save = vi.fn(() => of({ id: closureId, closureId, shopId, reopenedAt: at }));
   const list = vi.fn(() => of([{ id: closureId, scope: 'Shop', savedAt: at, shops: [{ shopId, shopName: 'Lake Shop' }] }]));
   const claim = vi.fn(async (draft: PendingReopening) => draft);
+  const query = new BehaviorSubject(convertToParamMap({ account }));
   TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
     provideRouter([]),
-    { provide: Router, useValue: { navigate: vi.fn().mockResolvedValue(true) } },
-    { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ account }) } } },
+    { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable(), snapshot: { queryParamMap: query.value } } },
     { provide: AdminSessionService, useValue: {
       state: signal('authenticated'), capabilities: signal(capabilities), adminId: signal(ownerId), sessionId: signal('session'),
     } },
@@ -50,15 +50,17 @@ async function render(capabilities = ['licensing-manager'], coverageAdequate = t
   };
   const button = (text: string) => [...page.querySelectorAll('button')].find(item => item.textContent?.trim() === text);
   await update();
-  await vi.waitFor(() => {
-    fixture.detectChanges();
-    expect(page.textContent).toContain('Lake Shop');
-  });
+  if (waitForShop) {
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.textContent).toContain('Lake Shop');
+    });
+  }
   const until = (assert: () => void) => vi.waitFor(() => {
     fixture.detectChanges();
     assert();
   });
-  return { page, preview, save, claim, input, button, update, until };
+  return { page, preview, save, claim, list, query, input, button, update, until };
 }
 
 async function review(evidence: string) {
@@ -157,5 +159,20 @@ describe('shop reopening review', () => {
     const support = await render(['support']);
     expect(support.page.textContent).toContain('Lake Shop');
     expect(support.button('Review reopening')).toBeUndefined();
+    expect(support.page.querySelector('a.adm-back-link')?.getAttribute('href')).toBe(`/accounts?account=${account}`);
+    TestBed.resetTestingModule();
+
+    const denied = await render(['security-administrator'], true, false);
+    const alert = denied.page.querySelector('[data-testid="reopening-denied"]')?.textContent?.trim() ?? '';
+    expect(alert).toContain('shop reopening');
+    expect(alert).not.toContain('Account access status requires');
+  });
+
+  it('reacts to queryParamMap account changes without needing a full reload', async () => {
+    const view = await render();
+    const otherAccount = 'e0000000-0000-4000-8000-000000000000';
+    view.query.next(convertToParamMap({ account: otherAccount }));
+    await view.update();
+    await view.until(() => expect(view.list).toHaveBeenLastCalledWith(otherAccount, 'session'));
   });
 });

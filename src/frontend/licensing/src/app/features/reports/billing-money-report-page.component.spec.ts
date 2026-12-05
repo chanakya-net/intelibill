@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type { SessionState } from '@intelibill/api';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject, of, throwError } from 'rxjs';
@@ -34,6 +35,7 @@ function setup(read: BillingMoneyReportApi['read'], grants: string[] = ['billing
       preloadLangs: true,
     })],
     providers: [
+      provideRouter([]),
       { provide: AdminSessionService, useValue: { state, capabilities, adminId: signal('admin-1'), sessionId } },
       { provide: BillingMoneyReportApi, useValue: { read } },
     ],
@@ -240,6 +242,22 @@ describe('BillingMoneyReportPageComponent', () => {
     await settle(fixture);
     expect(el.querySelector('[data-testid="money-summary"]')).toBeNull();
     expect(el.querySelector('[data-testid="money-session"]')).not.toBeNull();
+  });
+
+  it('renders clickable account, payment, invoice and refund links on money report rows', async () => {
+    const { fixture, el } = setup(vi.fn(() => of(sample)));
+    await settle(fixture);
+    const refundRow = el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Refund"]')!;
+    const receiptRow = el.querySelector<HTMLElement>('[data-testid="money-row"][data-kind="Receipt"]')!;
+    expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-account-action"]')?.getAttribute('href'))
+      .toContain(`/accounts?account=${sample.items[2].accountId}`);
+    expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-payment-action"]')?.getAttribute('href'))
+      .toContain(`/payments?account=${sample.items[2].accountId}&order=${sample.items[2].orderId}`);
+    expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-invoice-action"]')?.getAttribute('href'))
+      .toContain(`/payments/documents?account=${sample.items[2].accountId}&order=${sample.items[2].orderId}`);
+    expect(refundRow.querySelector<HTMLAnchorElement>('[data-testid="money-row-refund-action"]')?.getAttribute('href'))
+      .toContain(`/payments/refunds?account=${sample.items[2].accountId}&order=${sample.items[2].orderId}`);
+    expect(receiptRow.querySelector('[data-testid="money-row-refund-action"]')).toBeNull();
   });
 });
 

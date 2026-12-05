@@ -230,6 +230,10 @@ describe('provider account access status', () => {
     TestBed.resetTestingModule();
     const manager = render(() => of(status()), ['licensing-manager']);
     manager.lookup();
+    const tabs = [...manager.page.querySelectorAll<HTMLButtonElement>('button[role="tab"]')];
+    const grantsTab = tabs.find((btn) => btn.textContent?.includes('Grants & Trials')) ?? tabs[3];
+    grantsTab?.click();
+    manager.view.detectChanges();
     expect(manager.page.querySelector('[data-testid="grant-editor"]')).not.toBeNull();
     expect(manager.page.querySelector('adm-trial-extension')).not.toBeNull();
     manager.capabilities.set(['support']);
@@ -399,4 +403,57 @@ it('updates an open Billing status on a finance hint and keeps support-only read
   billing.view.detectChanges();
   billing.lookup();
   expect(billing.live).toHaveBeenCalledTimes(1);
+});
+
+it('switches between Split Master-Detail inspector tabs and preserves account context in workflow links', () => {
+  const manager = render(() => of(status()), ['licensing-manager', 'support', 'security-administrator']);
+  manager.lookup();
+  const findTab = (label: string) =>
+    [...manager.page.querySelectorAll<HTMLButtonElement>('button[role="tab"]')]
+      .find((btn) => btn.textContent?.includes(label));
+
+  findTab('Devices & Notices')?.click();
+  manager.view.detectChanges();
+  expect(manager.page.querySelector('[data-testid="device-permit-panel"]')).not.toBeNull();
+  expect(manager.page.querySelector('[data-testid="provider-notifications-panel"]')).not.toBeNull();
+
+  findTab('Coverage & Transfers')?.click();
+  manager.view.detectChanges();
+  expect(manager.page.querySelector('[data-testid="provider-coverage-exceptions-link"]')?.getAttribute('href'))
+    .toBe(`/accounts/${account}/coverage-exceptions`);
+  expect(manager.page.querySelector('[data-testid="provider-coverage-transfers-link"]')?.getAttribute('href'))
+    .toBe(`/accounts/${account}/coverage-transfers`);
+
+  findTab('Restrictions & Reopening')?.click();
+  manager.view.detectChanges();
+  expect(manager.page.querySelector('[data-testid="provider-restrictions-link"]')?.getAttribute('href'))
+    .toBe(`/restrictions?account=${account}`);
+  expect(manager.page.querySelector('[data-testid="provider-reopening-link"]')?.getAttribute('href'))
+    .toBe(`/restrictions/reopening?account=${account}`);
+});
+
+it('shows status retry banner across non-overview tabs and hands focus cleanly after retry', async () => {
+  const read = vi
+    .fn<AccountStatusApi['read']>()
+    .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+    .mockReturnValueOnce(of(status()));
+  const manager = render(read, ['licensing-manager']);
+  document.body.appendChild(manager.page);
+  try {
+    manager.lookup();
+    const tabs = [...manager.page.querySelectorAll<HTMLButtonElement>('button[role="tab"]')];
+    tabs.find((btn) => btn.textContent?.includes('Grants & Trials'))?.click();
+    manager.view.detectChanges();
+    const retry = manager.page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]');
+    expect(retry).not.toBeNull();
+    retry!.focus();
+    retry!.click();
+    await manager.view.whenStable();
+    manager.view.detectChanges();
+    await manager.view.whenStable();
+    expect(manager.page.querySelector('[data-testid="account-status-retry"]')).toBeNull();
+    expect(document.activeElement).toBe(manager.page.querySelector('[data-testid="account-inspector-heading"]'));
+  } finally {
+    manager.page.remove();
+  }
 });

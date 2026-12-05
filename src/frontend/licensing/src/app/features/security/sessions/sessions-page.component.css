@@ -1,21 +1,48 @@
-dl {
+.sessions-feedback {
   display: grid;
-  gap: 0.3rem 0.9rem;
-  grid-template-columns: max-content 1fr;
-}
-
-dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-form > div,
-nav {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.55rem;
 }
 
-select {
-  min-height: var(--ib-touch-min);
+.sessions-state {
+  padding: 0.85rem 0.95rem;
+}
+
+.sessions-time {
+  font-family: var(--ib-font-mono);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.sessions-revoke-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-top: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+}
+
+.sessions-revoke-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.sessions-revoke-panel__head h2 {
+  margin: 0;
+  font-family: var(--ib-font-display);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ib-ink);
+}
+
+.sessions-revoke-panel__head .adm-cmd-strip__meta {
+  color: var(--ib-muted-on-surface-2);
+}
+
+.sessions-revoke-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 30rem;
 }

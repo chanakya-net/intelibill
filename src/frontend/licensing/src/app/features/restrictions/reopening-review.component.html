@@ -1,57 +1,79 @@
 <main class="admin-form-page adm-wide-main">
-  <header class="adm-page-head">
-    <a class="adm-back-link" routerLink="/accounts">
-      <svg lucideArrowLeft [size]="14" aria-hidden="true" />
-      <span>Account access status</span>
-    </a>
-    <p class="ib-eyebrow">Closure Governance</p>
-    <h1 class="ib-page-title">Shop reopening review</h1>
-    <p class="ib-subtitle">Verify active paid coverage and documented shop-owner consent before reopening a closed shop.</p>
-  </header>
+  <adm-workspace-header
+    [title]="'resolution.reopening.title' | transloco"
+    [description]="'resolution.reopening.subtitle' | transloco"
+    backLink="/accounts"
+    [backQueryParams]="backQueryParams()"
+    [backLabel]="(validAccount() ? 'resolution.reopening.backToAccount' : 'resolution.account.title') | transloco"
+  />
 
   @if (canRead()) {
+    <adm-workspace-tabs
+      [tabs]="subTabs()"
+      activeId="reopening"
+      [ariaLabel]="'resolution.restrictionsTabs.ariaLabel' | transloco"
+    />
+
     <form class="ib-panel" (submit)="lookup($event)">
       <div class="adm-lookup-bar">
         <div class="adm-field">
-          <label for="reopening-account">Billing account</label>
-          <adm-record-picker controlId="reopening-account" purpose="reopening"
-            [value]="account()" (picked)="changeAccount($event?.id ?? '')" />
+          <label for="reopening-account">{{ 'resolution.reopening.billingAccount' | transloco }}</label>
+          <adm-record-picker
+            controlId="reopening-account"
+            purpose="reopening"
+            [value]="account()"
+            (picked)="changeAccount($event?.id ?? '')"
+          />
         </div>
-        <button ibButton variant="primary" type="submit" [disabled]="busy()">Find closures</button>
+        <button ibButton variant="primary" type="submit" [disabled]="busy()">
+          {{ 'resolution.reopening.findClosures' | transloco }}
+        </button>
       </div>
     </form>
 
     @if (error(); as message) { <p class="ib-error-banner" role="alert">{{ message }}</p> }
 
     @if (pending()) {
-      <section class="ib-panel" aria-label="Unconfirmed reopening">
-        <p class="adm-callout adm-callout--warn">A reopening request is saved in this browser.</p>
+      <section class="ib-panel" [attr.aria-label]="'resolution.reopening.unconfirmedAria' | transloco">
+        <p class="adm-callout adm-callout--warn">{{ 'resolution.reopening.pendingNotice' | transloco }}</p>
         <div class="adm-actions">
-          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry()">Retry the same request</button>
+          <button ibButton variant="primary" type="button" [disabled]="busy()" (click)="retry()">
+            {{ 'resolution.reopening.retrySame' | transloco }}
+          </button>
         </div>
       </section>
     }
 
-    @if (saved()) { <p class="adm-callout adm-callout--success" role="status">Reopening decision saved.</p> }
+    @if (saved()) {
+      <p class="adm-callout adm-callout--success" role="status">{{ 'resolution.reopening.savedNotice' | transloco }}</p>
+    }
 
     @if (rows(); as closures) {
       <section class="ib-panel" aria-labelledby="reopening-closures">
         <div class="adm-panel-head">
           <div class="adm-panel-head__copy">
-            <h2 id="reopening-closures" class="ib-panel__title">Operational closures</h2>
-            <p class="adm-panel-sub">Select an eligible shop to review coverage and record reopening approval.</p>
+            <h2 id="reopening-closures" class="ib-panel__title">{{ 'resolution.reopening.closuresHeading' | transloco }}</h2>
+            <p class="adm-panel-sub">{{ 'resolution.reopening.closuresSubtitle' | transloco }}</p>
           </div>
           <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy()" (click)="refresh()">
             <svg lucideRefreshCw [size]="14" aria-hidden="true" />
-            <span>Refresh delivery status</span>
+            <span>{{ 'resolution.reopening.refreshDelivery' | transloco }}</span>
           </button>
         </div>
 
         @for (closure of closures; track closure.id) {
           <article class="adm-subcard">
             <div class="reopen-head">
-              <h3>{{ closure.scope === 'Account' ? 'Billing account closure' : 'Shop closure' }}</h3>
-              <span class="adm-pill">Closed {{ format(closure.savedAt) }}</span>
+              <h3>
+                {{
+                  (closure.scope === 'Account'
+                    ? 'resolution.reopening.accountClosure'
+                    : 'resolution.reopening.shopClosure') | transloco
+                }}
+              </h3>
+              <span class="adm-pill">
+                {{ 'resolution.reopening.closedAt' | transloco: { at: format(closure.savedAt) ?? '' } }}
+              </span>
             </div>
             <ul class="reopen-shop-list">
               @for (shop of closure.shops; track shop.shopId) {
@@ -65,8 +87,15 @@
                       data-testid="reopening-propagation"
                     >{{ statusLabels[reopening.propagation] }}</p>
                   } @else if (canReview()) {
-                    <button ibButton variant="secondary" size="sm" type="button" [disabled]="busy() || !!pending() || invalidDraft()" (click)="preview(closure.id, shop.shopId)">
-                      Review reopening
+                    <button
+                      ibButton
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [disabled]="busy() || !!pending() || invalidDraft()"
+                      (click)="preview(closure.id, shop.shopId)"
+                    >
+                      {{ 'resolution.reopening.reviewAction' | transloco }}
                     </button>
                   }
                 </li>
@@ -74,7 +103,7 @@
             </ul>
           </article>
         } @empty {
-          <p class="adm-callout">No operational closures are recorded for this account.</p>
+          <p class="adm-callout">{{ 'resolution.reopening.emptyClosures' | transloco }}</p>
         }
       </section>
     }
@@ -85,38 +114,50 @@
           <div class="adm-panel-head">
             <div class="adm-panel-head__copy">
               <h2 id="reopening-shop" class="ib-panel__title">{{ review.shopName }}</h2>
-              <p class="adm-panel-sub">Closed {{ format(review.closedAt) }}</p>
+              <p class="adm-panel-sub">
+                {{ 'resolution.reopening.closedAt' | transloco: { at: format(review.closedAt) ?? '' } }}
+              </p>
             </div>
             @if (review.coverageAdequate) {
-              <span class="adm-pill adm-pill--success">Coverage eligible</span>
+              <span class="adm-pill adm-pill--success">{{ 'resolution.reopening.coverageEligible' | transloco }}</span>
             } @else {
-              <span class="adm-pill adm-pill--danger">Coverage required</span>
+              <span class="adm-pill adm-pill--danger">{{ 'resolution.reopening.coverageRequired' | transloco }}</span>
             }
           </div>
 
           <div class="adm-subcard">
             @if (review.coverage; as coverage) {
-              <p><strong>Current coverage:</strong> {{ states[coverage.state] ?? coverage.state }} · {{ bases[coverage.basis ?? ''] ?? 'Basis unavailable' }}</p>
-              <p>Term ends {{ format(coverage.paidThrough) }}</p>
+              <p>
+                <strong>{{ 'resolution.reopening.currentCoverage' | transloco }}:</strong>
+                {{ states[coverage.state] ?? coverage.state }} ·
+                {{ bases[coverage.basis ?? ''] ?? ('resolution.reopening.basisUnavailable' | transloco) }}
+              </p>
+              <p>{{ 'resolution.reopening.termEnds' | transloco: { at: format(coverage.paidThrough) ?? '' } }}</p>
             }
             @if (review.survivingSuspension; as suspension) {
-              <p class="adm-callout adm-callout--warn"><strong>{{ suspension.mode }} suspension remains in force according to its recorded terms.</strong></p>
+              <p class="adm-callout adm-callout--warn">
+                <strong>{{ 'resolution.reopening.survivingSuspension' | transloco: { mode: suspension.mode } }}</strong>
+              </p>
             }
             @if (review.otherActiveClosures > 0) {
-              <p class="adm-callout adm-callout--info">The shop stays closed until the other closure has also been reviewed.</p>
+              <p class="adm-callout adm-callout--info">{{ 'resolution.reopening.otherClosuresNotice' | transloco }}</p>
             }
-            <p class="adm-field__hint">No trial is created. Existing subscription deadlines still apply.</p>
+            <p class="adm-field__hint">{{ 'resolution.reopening.noTrialHint' | transloco }}</p>
           </div>
 
           @if (!review.coverageAdequate) {
-            <p class="adm-callout adm-callout--warn" role="status">Reopening requires active coverage other than a trial.</p>
+            <p class="adm-callout adm-callout--warn" role="status">
+              {{ 'resolution.reopening.coverageInadequate' | transloco }}
+            </p>
           } @else {
             <form class="ib-form-section" [formGroup]="form" (ngSubmit)="confirm()">
               <div class="adm-field">
-                <label for="reopening-reason">Review reason</label>
+                <label for="reopening-reason">{{ 'resolution.reopening.reviewReason' | transloco }}</label>
                 <textarea id="reopening-reason" formControlName="reason" maxlength="1000"></textarea>
                 @if (form.controls.reason.hasError('unsupportedText')) {
-                  <p id="reopening-reason-unsupported" class="ib-error-banner" role="alert">Remove tabs and other control characters. Line breaks are allowed.</p>
+                  <p id="reopening-reason-unsupported" class="ib-error-banner" role="alert">
+                    {{ 'resolution.reopening.unsupportedChars' | transloco }}
+                  </p>
                 }
               </div>
 
@@ -125,7 +166,9 @@
                 <select id="reopening-reference" formControlName="ownerConsentReference">
                   <option value="" disabled>{{ 'recordPicker.ownerConsent' | transloco }}</option>
                   @for (consent of review.ownerConsents; track consent.reference) {
-                    <option [value]="consent.reference">{{ consent.displayName }} · {{ format(consent.consentedAt) }} · {{ consent.reference }}</option>
+                    <option [value]="consent.reference">
+                      {{ consent.displayName }} · {{ format(consent.consentedAt) }} · {{ consent.reference }}
+                    </option>
                   }
                 </select>
                 @if (!review.ownerConsents.length) {
@@ -134,22 +177,32 @@
               </div>
 
               <div class="adm-field">
-                <label for="reopening-evidence">Owner consent evidence</label>
-                <textarea id="reopening-evidence" formControlName="ownerConsentEvidence" maxlength="2000"
-                  aria-describedby="reopening-evidence-help"></textarea>
-                <p class="adm-field__hint" id="reopening-evidence-help">Record the source and the owner’s explicit request to reopen this shop.</p>
+                <label for="reopening-evidence">{{ 'resolution.reopening.ownerEvidence' | transloco }}</label>
+                <textarea
+                  id="reopening-evidence"
+                  formControlName="ownerConsentEvidence"
+                  maxlength="2000"
+                  aria-describedby="reopening-evidence-help"
+                ></textarea>
+                <p class="adm-field__hint" id="reopening-evidence-help">
+                  {{ 'resolution.reopening.ownerEvidenceHint' | transloco }}
+                </p>
                 @if (form.controls.ownerConsentEvidence.hasError('unsupportedText')) {
-                  <p id="reopening-evidence-unsupported" class="ib-error-banner" role="alert">Remove tabs and other control characters. Line breaks are allowed.</p>
+                  <p id="reopening-evidence-unsupported" class="ib-error-banner" role="alert">
+                    {{ 'resolution.reopening.unsupportedChars' | transloco }}
+                  </p>
                 }
               </div>
 
               <label class="adm-choice-card">
                 <input type="checkbox" formControlName="ownerConsentConfirmed" />
-                <span>I verified the current shop owner’s identity and explicit request to reopen {{ review.shopName }}.</span>
+                <span>{{ 'resolution.reopening.ownerConfirm' | transloco: { shop: review.shopName } }}</span>
               </label>
 
               <div class="adm-actions">
-                <button ibButton variant="primary" type="submit" [disabled]="busy() || invalidDraft() || form.invalid">Confirm reopening</button>
+                <button ibButton variant="primary" type="submit" [disabled]="busy() || invalidDraft() || form.invalid">
+                  {{ 'resolution.reopening.confirmAction' | transloco }}
+                </button>
               </div>
             </form>
           }
@@ -158,7 +211,9 @@
     }
   } @else {
     <section class="ib-panel">
-      <p class="ib-error-banner">Account access status requires Support, Billing or Licensing Manager access.</p>
+      <p class="ib-error-banner" role="alert" data-testid="reopening-denied">
+        {{ 'resolution.reopening.denied' | transloco }}
+      </p>
     </section>
   }
 </main>

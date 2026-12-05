@@ -1,0 +1,68 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
+import { ADMIN_LIVE_TRANSPORT } from '../../core/live/admin-live-transport';
+import { AdminSessionService } from '../auth/admin-session.service';
+import { RegisteredShopsPageComponent } from './registered-shops-page.component';
+
+function setup(capabilities = ['shop-registrations.read']) {
+  const live = vi.fn(() => () => {});
+  TestBed.configureTestingModule({
+    imports: [adminTestI18n(), RegisteredShopsPageComponent],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      { provide: ADMIN_LIVE_TRANSPORT, useValue: live },
+      {
+        provide: AdminSessionService,
+        useValue: {
+          state: signal('authenticated'),
+          sessionId: signal('sess-1'),
+          capabilities: signal(capabilities),
+          settle: vi.fn(),
+        },
+      },
+    ],
+  });
+  const http = TestBed.inject(HttpTestingController);
+  const fixture = TestBed.createComponent(RegisteredShopsPageComponent);
+  fixture.detectChanges();
+  return { fixture, http, el: fixture.nativeElement as HTMLElement, live };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('RegisteredShopsPageComponent', () => {
+  it('loads and renders the searchable shop directory and updates selection summary', () => {
+    const { fixture, http, el } = setup();
+    http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf-1' });
+    const req = http.expectOne('/api/admin/lookups/registered-shops');
+    expect(req.request.body).toEqual({ query: '', after: null });
+    req.flush({
+      items: [
+        { shopId: '11111111-1111-4111-8111-111111111111', name: 'Indiranagar Mart', city: 'Bengaluru', shopReference: 'SHP-001' },
+      ],
+      nextCursor: null,
+    });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="registered-shops-table"]')?.textContent).toContain('Indiranagar Mart');
+    el.querySelector<HTMLTableRowElement>('tbody tr')!.click();
+    fixture.detectChanges();
+    const summary = el.querySelector('[data-testid="registered-shop-summary"]');
+    expect(summary?.textContent).toContain('Indiranagar Mart');
+    expect(summary?.textContent).toContain('SHP-001');
+    http.verify();
+  });
+
+  it('denies operators without shop-registrations.read without issuing lookup calls', () => {
+    const { http, el } = setup(['support']);
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Registration read permission is required.');
+    http.verify();
+  });
+});
